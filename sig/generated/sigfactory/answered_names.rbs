@@ -4,16 +4,14 @@ module Sigfactory
   # The names an object answers although no signature can hold them, so that
   # "does not have method" says nothing of them:
   #
-  # - Any name, where the app's own class defines `method_missing`, or it is
-  #   an `OpenStruct`. What the method answers is not read: one that hands
-  #   some names to `super` counts as answering all.
+  # - Any name on an `OpenStruct`, called with no arguments or as a writer.
+  # - Any name on an object of a class of the app, where each `method_missing`
+  #   of the app does no more than look the name up, as `@data[name]`.
   # - Where the class sends what it lacks to another object, as
-  #   `SimpleDelegator` and `delegate_missing_to` do, any name that some
-  #   class is known to have. Which object it holds is not followed, but a
+  #   `SimpleDelegator` and `delegate_missing_to` do, or its
+  #   `method_missing` does anything else, such as `super`, any name that
+  #   some class is known to have. Which object it holds is not followed, but a
   #   name that nothing has is a mistake whatever it holds.
-  # - On a record, a name that the query it came from gives it:
-  #   `Order.select("orders.*, 3 AS extra")` gives `extra`. Where the text
-  #   does not show the query, a name that some query of the model gives.
   #
   # A library's own `method_missing` does not count: Rails, RSpec, and most
   # gems answer a few names there and refuse the rest.
@@ -31,36 +29,17 @@ module Sigfactory
 
     STRUCT: String
 
-    # The queries that take SQL. A string in one spells the names it gives.
-    QUERIES: Array[Symbol]
+    # The calls that take the name in a method_missing and refuse none of
+    # them for want of a method, and what turns the name into their key.
+    LOOKUPS: Array[Symbol]
 
-    # A string that is a query wherever it stands, the name it gives a value,
-    # and all the columns of a table.
-    SELECT: Regexp
-
-    ALIAS: Regexp
-
-    WORD: Regexp
-
-    ALL: Regexp
-
-    # The calls that give the records of the query they are written on, or
-    # the query itself, with the columns it had.
-    KEEPS: Array[Symbol]
-
-    # The calls whose block takes each record of what they are written on.
-    EACH: Array[Symbol]
+    KEYS: Array[Symbol]
 
     # What the checker says of `OpenStruct.new(id: 1)`: the signatures of
     # another library name the class and do not say what `new` takes.
     UNEXPECTED: Array[String]
 
-    # In place of a model, for a query whose model the text does not show.
-    ANY: String
-
-    @programs: Hash[String, Prism::Node]
-
-    @given: Hash[String, Set[String]]?
+    @own: Symbol?
 
     @answers: Hash[[ String, bool ], Symbol?]
 
@@ -102,17 +81,54 @@ module Sigfactory
     # method_missing.
     # @rbs type: String
     # @rbs name: String
-    # : (String, String) -> bool
-    def answers?: (String, String) -> bool
+    # @rbs diagnostic: Diagnostic
+    # : (String, String, Diagnostic) -> bool
+    def answers?: (String, String, Diagnostic) -> bool
+
+    # Whether the refused call has no arguments. The checker points at the
+    # name of a call, and at the start of one with `&.`.
+    # @rbs diagnostic: Diagnostic
+    # @rbs name: String
+    # : (Diagnostic, String) -> bool
+    def bare?: (Diagnostic, String) -> bool
 
     # What the method_missing of a class or module, or of one it takes
-    # methods from, answers, for itself or for its instances: any name, or
-    # the names of the object it holds.
+    # methods from, answers, for itself or for its instances: any name, the names of
+    # the object it holds, or any that an OpenStruct reads and writes.
     # @rbs name: String
     # @rbs singleton: bool
     # @rbs above: Array[String]
     # : (String, bool, Array[String]) -> Symbol?
     def missing: (String, bool, Array[String]) -> Symbol?
+
+    # What a method_missing of the app answers. The defs are read together
+    # and not by their class, so that a def the facts do not place, or one
+    # made from a symbol or a string, cannot pass for another.
+    # : () -> Symbol
+    def own: () -> Symbol
+
+    # Whether each method_missing in the tree is a def that only looks the
+    # name up.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def looks_up?: (Prism::Node) -> bool
+
+    # Whether the only calls in the tree are look-ups, with what they are
+    # written on and what makes their key. Another call may refuse the name:
+    # `super`, `raise`, a send, or a method of the class that does one.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def only_lookups?: (Prism::Node?) -> bool
+
+    # Whether a look-up is written on a variable, a constant, or a reader of
+    # the object.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def held?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def key?: (Prism::Node) -> bool
 
     # The app's classes and modules by name, and the ones of a library with
     # the methods that the app gives them.
@@ -120,115 +136,14 @@ module Sigfactory
     def namespaces: () -> Hash[String, Facts::Namespace]
 
     # Whether some class is known to have a method of the name: a signature
-    # declares it, the booted app holds it, a model has a column or an
-    # association that gives it, or a query of the app gives it.
+    # declares it, the booted app holds it, or a model has a column or an
+    # association that gives it.
     # @rbs name: String
     # : (String) -> bool
     def known?: (String) -> bool
 
     # : () -> Set[String]
     def names: () -> Set[String]
-
-    # Whether the type is a model's record, and the query it came from gives
-    # it the name.
-    # @rbs diagnostic: Diagnostic
-    # @rbs type: String
-    # @rbs name: String
-    # : (Diagnostic, String, String) -> bool
-    def given?: (Diagnostic, String, String) -> bool
-
-    # Whether one of the two classes descends from the other: a query of one
-    # can give the records of both.
-    # @rbs one: String
-    # @rbs other: String
-    # : (String, String) -> bool
-    def related?: (String, String) -> bool
-
-    # @rbs name: String
-    # : (String) -> Array[String]
-    def above: (String) -> Array[String]
-
-    # @rbs path: String
-    # : (String) -> Prism::Node
-    def program: (String) -> Prism::Node
-
-    # The refused call, with the nodes around it from the nearest def or class
-    # in. The checker points at the name of a call, and at the start of one
-    # with `&.`.
-    # @rbs node: Prism::Node
-    # @rbs name: Symbol
-    # @rbs at: [Integer, Integer]
-    # @rbs around: Array[Prism::Node]
-    # : (Prism::Node, Symbol, [Integer, Integer], Array[Prism::Node]) -> [Prism::CallNode, Array[Prism::Node]]?
-    def called: (Prism::Node, Symbol, [ Integer, Integer ], Array[Prism::Node]) -> [ Prism::CallNode, Array[Prism::Node] ]?
-
-    # Whether the query that a value comes from gives its records the name:
-    # :yes, :no, or nil where the text does not show the query. around are
-    # the nodes that the value stands in.
-    # @rbs node: Prism::Node?
-    # @rbs around: Array[Prism::Node]
-    # @rbs name: String
-    # @rbs seen: Array[Symbol]
-    # : (Prism::Node?, Array[Prism::Node], String, ?Array[Symbol]) -> Symbol?
-    def source: (Prism::Node?, Array[Prism::Node], String, ?Array[Symbol]) -> Symbol?
-
-    # The same of a local: of its one write in the def, or of what a call
-    # hands to its block.
-    # @rbs local: Symbol
-    # @rbs around: Array[Prism::Node]
-    # @rbs name: String
-    # @rbs seen: Array[Symbol]
-    # : (Symbol, Array[Prism::Node], String, Array[Symbol]) -> Symbol?
-    def source_of_local: (Symbol, Array[Prism::Node], String, Array[Symbol]) -> Symbol?
-
-    # Each node that writes the local.
-    # @rbs node: Prism::Node
-    # @rbs local: Symbol
-    # : (Prism::Node, Symbol) -> Array[Prism::Node]
-    def writes: (Prism::Node, Symbol) -> Array[Prism::Node]
-
-    # @rbs scope: Prism::Node
-    # @rbs local: Symbol
-    # : (Prism::Node, Symbol) -> bool
-    def parameter?: (Prism::Node, Symbol) -> bool
-
-    # Whether the arguments of a query are all in the text, so that it gives
-    # no name but the ones they spell.
-    # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> bool
-    def literal?: (Prism::Node?) -> bool
-
-    # The names that the queries of the app give, each with the models whose
-    # query gives it.
-    # : () -> Hash[String, Set[String]]
-    def given: () -> Hash[String, Set[String]]
-
-    # owner is the class the node stands in, as written.
-    # @rbs node: Prism::Node
-    # @rbs owner: String?
-    # @rbs found: Hash[String, Set[String]]
-    # : (Prism::Node, String?, Hash[String, Set[String]]) -> void
-    def queried: (Prism::Node, String?, Hash[String, Set[String]]) -> void
-
-    # The model that a query starts from: the constant at the start of its
-    # calls, or the class it stands in.
-    # @rbs node: Prism::CallNode
-    # @rbs owner: String?
-    # : (Prism::CallNode, String?) -> String
-    def model_of: (Prism::CallNode, String?) -> String
-
-    # What the queries at the start of a call are written on.
-    # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> Prism::Node?
-    def start_of: (Prism::Node?) -> Prism::Node?
-
-    # The names in a query's arguments: each word of its SQL, the new name of
-    # a column (`total: :sum`, `column.as("sum")`), and each column of a table
-    # that it takes whole.
-    # @rbs node: Prism::Node?
-    # @rbs found: Set[String]
-    # : (Prism::Node?, Set[String]) -> void
-    def given_in: (Prism::Node?, Set[String]) -> void
 
     # Whether the diagnostic refuses what an OpenStruct takes: names with
     # their values, as keywords or in one Hash.

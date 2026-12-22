@@ -16,10 +16,10 @@ class AnsweredNamesTest < Minitest::Test
     "Mixed.new.total" => false,
     "Side.total" => false,
     "(order.total ? Miss.new : Sub.new).total" => false,
-    "Order.select(\"orders.*, 3 AS extra\").first&.extra" => false,
-    "Order.joins(:customer).select(\"orders.*, customers.*\").first&.email" => false,
     "OpenStruct.new(id: 1).id" => false,
     "OpenStruct.new({ id: 1 }).id" => false,
+    "OpenStruct.new(id: 1).paid = true" => false,
+    "OpenStruct.new(id: 1).total(3)" => true,
     "Miss.total" => true,
     "Side.new.total" => true,
     "Plain.new.total" => true,
@@ -31,9 +31,6 @@ class AnsweredNamesTest < Minitest::Test
     "Forward.new.totl" => true,
     "plain = Order.where(id: 1).first!; plain.extra" => true,
     "Order.order(:id).each { |one| one.extra }" => true,
-    "rich = Order.select(\"orders.*, 3 AS extra\").first!; rich.extra" => false,
-    "Order.where(id: 1).select(\"orders.*, 3 AS extra\").each { |one| one.extra }" => false,
-    "found.extra" => false,
     "Order.first&.extraa" => true,
     "Order.first&.totl" => true,
     "Order.new.extra" => true,
@@ -72,7 +69,6 @@ class AnsweredNamesTest < Minitest::Test
       class Current < ActiveSupport::CurrentAttributes
         attribute :total
       end
-      def found = Order.find(1)
       def run(order)
     #{CALLS.keys.map { "    #{_1}\n" }.join}  end
     end
@@ -97,30 +93,26 @@ class AnsweredNamesTest < Minitest::Test
     Sigfactory::AnsweredNames.new(-> { facts }, -> { texts }) { |name| name == "upcase" }.answered?(diagnostic)
   end
 
-  # Whether a record is refused a name that the text may give it.
-  def given?(name, text) = answered?("Type `::Order` does not have method `#{name}`", { "app/models/report.rb" => text })
-
-  def test_a_query_of_the_app_gives_a_record_the_names_it_spells
-    ["Order.select(\"orders.*, count(*) AS extra\")", "Order.select(\"id\", \"count(*) extra\")", "SQL = \"SELECT 1 AS extra\"", "Order.find_by_sql(\"SELECT * FROM (\#{inner}) x WHERE extra\")",
-     "Order.select(Order.arel_table[:id].count.as(\"extra\"))", "Order.select(Order.arel_table[:id].count.as(:extra))", "Order.from(<<~SQL)\n  (SELECT id, 1 AS extra FROM orders) orders\nSQL\n",
-     "Order.select(id: :extra)", "Order.select({ id: :extra })"].each do |text|
-      assert given?("extra", text), text
-      refute given?("extraa", text), text
+  # What a method_missing does with a name decides which names pass: a
+  # look-up takes any, and any other call may refuse one that nothing has.
+  def test_a_method_missing_that_may_refuse_a_name_passes_known_names_only
+    missing = Sigfactory::Facts::Method.new(name: "method_missing", singleton: false, visibility: "public", parameters: [])
+    bag = Shop.facts.namespaces.find { _1.kind == "class" }.with(name: "Bag", superclass: nil, includes: [], defined_methods: [missing])
+    facts = Shop.facts.with(namespaces: [*Shop.facts.namespaces, bag])
+    passes = lambda do |body, name|
+      answered?("Type `::Bag` does not have method `#{name}`", { "app/models/bag.rb" => "class Bag\n  #{body}\nend" }, facts)
     end
-    assert given?("extra=", "Order.select(\"1 AS extra\")")
-    assert given?("email", "Order.joins(:customer).select(\"orders.*\", \"customers.*\")")
-    refute given?("email", "Order.joins(:customer).select(\"orders.*\")")
-    ["puts \"count as extra\"", "Order.select(:extra)", "Order.where(\"extra = 1\")", "Order.order(\"extra\")", "# select extra\nOrder.first"].each { |text| refute given?("extra", text), text }
-  end
-
-  def test_only_a_record_has_the_names_a_query_gives
-    texts = { "app/models/report.rb" => "Order.select(\"1 AS extra\")" }
-    ["singleton(::Order)", "::Order::ActiveRecord_Relation", "(::Order & ::Order::_Unsaved)", "::Integer", "(::Order | nil)"].each do |type|
-      refute answered?("Type `#{type}` does not have method `extra`", texts), type
+    ["def method_missing(name, *) = name", "def method_missing(name, *) = @data[name]", "def method_missing(name, *)\n    @data.fetch(name.to_s)\n  end",
+     "def method_missing(name, *) = data.dig(\"all\", name.to_sym)", "def method_missing(name, *) = DATA.key?(name) ? DATA[name] : nil"].each do |body|
+      assert passes.(body, "nothing_has_it"), body
     end
-    refute answered?("Type `(::Order | ::Customer)` does not have method `extra`", texts)
-    texts = { "app/models/report.rb" => "Coupon.select(\"1 AS extra\")" }
-    assert answered?("Type `(::Coupon | ::GiftCoupon)` does not have method `extra`", texts)
+    ["def method_missing(name, *) = @data.key?(name) ? @data[name] : super", "def method_missing(name, *) = super(name)", "def method_missing(name, *) = raise(NoMethodError, name)",
+     "def method_missing(name, *) = @inner.public_send(name)", "def method_missing(name, *) = refuse(name)", "def method_missing(name, *) = self[name]",
+     "def method_missing(name, *) = @data.fetch(name) { super }", "define_method(:method_missing) { |name, *| @data[name] }", "class_eval \"def method_missing(name) = 1\"",
+     "alias method_missing refuse", "def method_missing(name, *) = @data[name]\n  def self.method_missing(name, *) = super"].each do |body|
+      refute passes.(body, "nothing_has_it"), body
+      assert passes.(body, "total"), body
+    end
   end
 
   # A library's method_missing answers a few names and refuses the rest; the
@@ -141,20 +133,6 @@ class AnsweredNamesTest < Minitest::Test
     %w[total total= customer upcase].each { assert answered?("Type `::Row` does not have method `#{_1}`", {}, facts), _1 }
     refute answered?("Type `::Row` does not have method `totl`", {}, facts)
     refute answered?("Type `singleton(::Row)` does not have method `total`", {}, facts)
-    assert answered?("Type `::Row` does not have method `extra`", { "app/models/report.rb" => "Order.select(\"1 AS extra\")" }, facts)
-  end
-
-  # A query of one model gives nothing to the records of another, and a
-  # query whose model the text does not show may be of any.
-  def test_a_query_gives_the_records_of_its_own_model
-    all = %w[Order Customer Coupon GiftCoupon]
-    type = ->(name) { "Type `::#{name}` does not have method `extra`" }
-    { "Order.where(id: 1).select(\"1 AS extra\")" => %w[Order], "class Order\n  scope :rich, -> { where(id: 1).select(\"1 AS extra\") }\nend" => %w[Order],
-      "class Customer\n  def rich = orders.select(\"1 AS extra\")\nend" => all, "rows.select(\"1 AS extra\")" => all,
-      "Coupon.select(\"1 AS extra\")" => %w[Coupon GiftCoupon], "GiftCoupon.select(\"1 AS extra\")" => %w[Coupon GiftCoupon] }.each do |text, models|
-      found = all.select { answered?(type.(_1), { "app/models/report.rb" => text }) }
-      assert_equal models, found, text
-    end
   end
 
   def test_the_parts_of_a_type
