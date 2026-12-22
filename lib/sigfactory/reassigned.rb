@@ -40,6 +40,7 @@ module Sigfactory
     # write runs where the checker does not follow it, and the locals it
     # reads.
     class Locals
+      attr_accessor :closure_default #: bool
       attr_reader :writes #: Hash[Symbol, Array[Write]]
       # Each read, with the first lines of the nodes around it in the def.
       attr_reader :reads #: Hash[Symbol, Array[Array[Integer]]]
@@ -51,6 +52,7 @@ module Sigfactory
 
       #: () -> void
       def initialize
+        @closure_default = false
         @writes = Hash.new { |hash, key| hash[key] = [] }
         @reads = Hash.new { |hash, key| hash[key] = [] }
         @spread = Set.new
@@ -170,28 +172,32 @@ module Sigfactory
         # take the write as unconditional, even through copies or later
         # defaults. No single local-write record proves both paths.
         params = node.parameters
+        conditional = false
         if params && (!params.optionals.empty? || params.keywords.any? { _1.is_a?(Prism::OptionalKeywordParameterNode) })
           bindings = Locals.new
           walk(params, 0, true, false, bindings, [])
-          unless bindings.writes.empty?
-            first = node.location.start_line
-            last = node.location.end_line
-            affected = (first..last).to_set
-            defs << first
-            lines.merge(affected)
-            checks << Check.new(line: first, last: last, name: ANY.to_s, first: nil, again: [], same: [], lines: affected)
-            next
-          end
+          conditional = bindings.closure_default || !bindings.writes.empty?
         end
-        next unless node.body
 
+        body = node.body
         locals = Locals.new
-        walk(node.body, 0, false, retried?(node), locals, [])
+        walk(body, 0, false, retried?(node), locals, []) if body && !conditional
+        if conditional || locals.closure_default
+          first = node.location.start_line
+          last = node.location.end_line
+          affected = (first..last).to_set
+          defs << first
+          lines.merge(affected)
+          checks << Check.new(line: first, last: last, name: ANY.to_s, first: nil, again: [], same: [], lines: affected)
+          next
+        end
+        next unless body
+
         names = locals.unfollowed
         next if names.empty?
 
         defs << node.location.start_line
-        tested = tested(node.body)
+        tested = tested(body)
         names.each do |name|
           around = Set.new #: Set[Integer]
           locals.reads.fetch(name).each { around.merge(_1) }
@@ -438,6 +444,13 @@ end
     #: (Prism::Node, Integer, bool, bool, Locals, Array[Integer]) -> void
     def self.walk(node, depth, again, retried, locals, around)
       return if SCOPES.any? { node.is_a?(_1) }
+
+      # A block or lambda parameter belongs to its own frame. The
+      # depth filter below would miss writes to that frame, yet the
+      # closure result can reach the enclosing method and its callers.
+      if depth.positive? && (node.is_a?(Prism::OptionalParameterNode) || node.is_a?(Prism::OptionalKeywordParameterNode))
+        locals.closure_default = true if node.value.breadth_first_search { |part| WRITES.any? { part.is_a?(_1) } }
+      end
 
       around = [*around, node.location.start_line] if CARRIERS.any? { node.is_a?(_1) }
       own = ->(depth_of) { depth_of == depth }

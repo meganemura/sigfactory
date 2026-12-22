@@ -2912,16 +2912,8 @@ module Sigfactory
 
         # Keep contract evidence consistent with the registry even when
         # the association scope is active on the model's own class.
-        if member.answered_by && (PARTIAL_READS + RECORD_LISTS + GROUPED_READS).include?(member.name)
-          target = member.owner.delete_suffix(SINGLETON).sub(/::ActiveRecord_(?:AssociationRelation|Associations_CollectionProxy|Relation)\z/, "")
-          if GROUPED_READS.include?(member.name)
-            if (why = grouped_by(target))
-              return ["#{why}, and #{member.name} of a grouped relation gives a Hash, so it stays untyped", "count with SQL that groups nothing, or declare #{member.name} on #{member.owner} in the app's own signature files"]
-            end
-          elsif Signatures.partial_records?(@facts.model_line(target))
-            return ["a scope may group and project partial records, so this read cannot assume a complete #{target}",
-                    "check which columns the active scope selects"]
-          end
+        if (refused = scope_refusal(member))
+          return refused
         end
 
         # The association relation and the proxy write this name untyped
@@ -3006,6 +2998,27 @@ module Sigfactory
           return "#{ahead.name || "a #{ahead.kind} with no name"} answers #{name} ahead of #{owner}, which it calls on self"
         end
         nil
+      end
+
+      # Why a contract's read of a relation stays untyped where a scope of
+      # its model may group or select, with what the person can do: a
+      # finder or a list may load records with some of their columns only,
+      # and a count of a grouped relation is a Hash. nil when the member is
+      # no such read or its model has no such scope. The verified count
+      # reads this too, so its model of a refusal cannot fall behind the
+      # refusal itself.
+      # @rbs member: Contracts::Member
+      #: (Contracts::Member) -> [String, String]?
+      def scope_refusal(member)
+        return nil unless member.answered_by && (PARTIAL_READS + RECORD_LISTS + GROUPED_READS).include?(member.name)
+
+        target = member.owner.delete_suffix(SINGLETON).sub(/::ActiveRecord_(?:AssociationRelation|Associations_CollectionProxy|Relation)\z/, "")
+        if GROUPED_READS.include?(member.name)
+          why = grouped_by(target) or return nil
+          ["#{why}, and #{member.name} of a grouped relation gives a Hash, so it stays untyped", "count with SQL that groups nothing, or declare #{member.name} on #{member.owner} in the app's own signature files"]
+        elsif Signatures.partial_records?(@facts.model_line(target))
+          ["a scope may group and project partial records, so this read cannot assume a complete #{target}", "check which columns the active scope selects"]
+        end
       end
 
       # Why a finder or a batch method of an association relation or a
@@ -4696,6 +4709,7 @@ module Sigfactory
       # @rbs @grouped: String
       # @rbs @either: String
       # @rbs @joinless: bool
+      # @rbs @extended_scope: bool?
       # @rbs @key_reads: String
       # @rbs @string_id: bool
       # @rbs @scanned: bool
@@ -4731,6 +4745,7 @@ module Sigfactory
         # does the same inside that collection's scoping. Neither is a
         # class the signatures name, so those results stay untyped.
         @joinless = facts.models.any? { |each| each.associations.any? { _1.collection && _1.disable_joins && _1.model == model.name } } #: bool
+        @extended_scope = nil
         @either = @joinless ? "untyped" : "(#{@relation} | #{@associated})"
         key = model.key_attribute
         # The database casts an id used in a lookup. An assignment and
@@ -5603,9 +5618,18 @@ module Sigfactory
       # relation (the reason Reflect gives for a grouped relation), or an all
       # that the app defines on the model, on one of its app superclasses, or
       # in a module the model extends, since a class's query method calls all
-      # first.
+      # first. It reads the facts alone, and every receiver of the model
+      # asks, so it is decided once for a model.
       #: () -> bool
       def extended_scope?
+        decided = @extended_scope
+        return decided unless decided.nil?
+
+        @extended_scope = read_extended_scope?
+      end
+
+      #: () -> bool
+      def read_extended_scope?
         return true if grouped?(:relation)
 
         # The model and its superclasses the facts hold, nearest first; each

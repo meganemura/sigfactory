@@ -52,7 +52,9 @@ module Sigfactory
     # that something may call by name ("symbol", "string"), or a call of
     # the send family whose name is no literal ("dynamic", or "public" when
     # the call reaches public methods alone). owner is the class or module
-    # it is written in ("::Shop"), nil at the top.
+    # it is written in ("::Shop"), nil at the top. A "relay" passes
+    # another selector through a literal dispatch primitive. Its final
+    # visibility, receiver and argument count are not established.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -364,6 +366,9 @@ module Sigfactory
     #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
     def self.public_opening(method, by_name, calls, names)
       left = "so sigfactory leaves its parameters untyped"
+      relay = names.find { _1.how == "relay" }
+      return "a dispatch at #{relay.path}:#{relay.line} can forward another method name, #{left}" if relay
+
       bare = called_as(method)
       named = names.find { %w[symbol string].include?(_1.how) && _1.name == bare }
       if named
@@ -471,6 +476,9 @@ module Sigfactory
     #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
     def self.opening(method, by_name, calls, names, any_receiver: false, arity: false, new_shape: false)
       left = "so sigfactory leaves its parameters untyped"
+      relay = names.find { _1.how == "relay" }
+      return "a dispatch at #{relay.path}:#{relay.line} can forward another method name, #{left}" if relay
+
       callers = method.callers.to_set
       named = names.find { %w[symbol string].include?(_1.how) && _1.name == method.name }
       if named
@@ -751,6 +759,25 @@ module Sigfactory
       found
     end
 
+    # A literal chain ending at an ordinary selector already contributes
+    # its name through walk. A computed first selector uses the existing
+    # dynamic call checks. Only a hidden subsequent selector needs a veto.
+    #: (Prism::CallNode) -> bool
+    def self.relay?(node)
+      args = node.arguments
+      return false unless args
+
+      args.arguments.each_with_index do |arg, index|
+        return index.positive? unless arg.is_a?(Prism::SymbolNode) || arg.is_a?(Prism::StringNode)
+
+        name = arg.unescaped
+        next if IMMEDIATE.include?(name)
+
+        return BY_NAME.include?(name)
+      end
+      false
+    end
+
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]
     # @rbs path: String
@@ -774,6 +801,12 @@ module Sigfactory
       when Prism::StringNode
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "string", passes: nil) unless quiet
       when Prism::CallNode
+        # public_send(:send, name, value) can reach a private method
+        # with one argument. The checker reports a literal first selector
+        # and the syntax alone does not bound a different receiver.
+        if IMMEDIATE.include?(node.name.to_s) && relay?(node)
+          found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "relay", passes: nil)
+        end
         dynamic = BY_NAME.include?(node.name.to_s) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) &&
                   !%w[SymbolNode StringNode].include?(node.arguments&.arguments&.first&.class&.name&.split("::")&.last)
         how = PUBLIC_BY_NAME.include?(node.name.to_s) ? "public" : "dynamic"

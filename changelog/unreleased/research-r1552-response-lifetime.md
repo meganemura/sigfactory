@@ -1,0 +1,1 @@
+- Experimental response block inference now checks collector use after registration and inside captured blocks.

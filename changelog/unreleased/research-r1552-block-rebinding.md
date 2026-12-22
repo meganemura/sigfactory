@@ -1,0 +1,1 @@
+- With body inference, hold results and outgoing values when a block or lambda default can conditionally reassign a local.

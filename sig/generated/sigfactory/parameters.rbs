@@ -59,7 +59,9 @@ module Sigfactory
     # that something may call by name ("symbol", "string"), or a call of
     # the send family whose name is no literal ("dynamic", or "public" when
     # the call reaches public methods alone). owner is the class or module
-    # it is written in ("::Shop"), nil at the top.
+    # it is written in ("::Shop"), nil at the top. A "relay" passes
+    # another selector through a literal dispatch primitive. Its final
+    # visibility, receiver and argument count are not established.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -407,6 +409,12 @@ module Sigfactory
     # @rbs text: String
     # : (String, String) -> Array[Name]
     def self.names_in: (String, String) -> Array[Name]
+
+    # A literal chain ending at an ordinary selector already contributes
+    # its name through walk. A computed first selector uses the existing
+    # dynamic call checks. Only a hidden subsequent selector needs a veto.
+    # : (Prism::CallNode) -> bool
+    def self.relay?: (Prism::CallNode) -> bool
 
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]
