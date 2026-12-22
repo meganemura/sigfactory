@@ -609,6 +609,15 @@ class BootedContractsTest < Minitest::Test
 
       Probe.write(dir, "app/models/app_swap.rb", <<~RUBY)
         class AppSwap
+          def self.swap = Shop::Application.superclass.module_parent.with(application: 7) { Rails.application }
+        end
+      RUBY
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      assert_match(/^  def self.application: \(\) .*-> untyped$/, File.read(rails))
+      assert_match(/^  def self.configuration: \(\) .*-> untyped$/, File.read(rails))
+
+      Probe.write(dir, "app/models/app_swap.rb", <<~RUBY)
+        class AppSwap
           def self.swap(app) = Rails.application = app
         end
       RUBY

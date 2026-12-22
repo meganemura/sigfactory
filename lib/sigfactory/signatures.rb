@@ -2973,6 +2973,10 @@ module Sigfactory
           return ["sigfactory has a type for it #{as}, and a file of the app writes #{variable} (#{path}), so it stays untyped",
                   "leave #{variable} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
+        if member.writers.include?("application=") && (place = @written["with(application:)"])
+          return ["a call to with may replace Rails.application inside its block (#{place}), so it stays untyped",
+                  "leave application to Rails or declare its type in the app's own signature files if known"]
+        end
         # A variable name starts with @, so a writer's name never meets one.
         if (writer = member.writers.find { @written.key?(_1) })
           return ["sigfactory has a type for it #{as}, and a file of the app calls #{writer} (#{@written.fetch(writer)}), " \

@@ -768,6 +768,22 @@ end
   # an attribute, or send, public_send, __send__, or method with the name
   # as a literal, and the name of a writer as a symbol, which any code may
   # send. A def of the name and a computed name are no call.
+  def test_with_can_temporarily_replace_the_application
+    [
+      "Rails.with(application: 7) {}",
+      "Shop::Application.superclass.module_parent.with(application: 7) {}",
+      "target&.with(**opts) {}",
+      "target.with(*args) {}",
+      "with(key => 7) {}",
+      "def pass(...) = target.with(...)",
+      "Object.instance_method(:with).bind_call(target, application: 7) {}",
+      "target.public_send(:with, **opts) {}"
+    ].each { |text| assert Sigfactory::Outline.with_application?(text), text }
+    ["mock.with(value)", "target.with(locale: :en) {}", "target.without(application: 7)", "Rails.application"].each do |text|
+      refute Sigfactory::Outline.with_application?(text), text
+    end
+  end
+
   def test_calls_are_the_named_methods_the_text_calls
     text = <<~RUBY
       class Hand
