@@ -3,7 +3,6 @@
 
 require "prism"
 require_relative "closed_world"
-require_relative "given_names"
 require_relative "literal"
 require_relative "outline"
 
@@ -20,13 +19,19 @@ module Sigfactory
   # and when, then does not matter. What a library holds under the name
   # only the booted app can say (Facts#held_constants).
   #
-  # A text that may write a constant it does not name gives no constant a
-  # type, and `nil` gives none either: a constant that is always nil is
-  # written to be replaced.
+  # A text writes a constant without an assignment through a name and a
+  # method that takes one. Both are looked for by their spelling, wherever
+  # they stand, so a form this file does not know takes types away in place
+  # of going unseen: a string or symbol that spells the constant's name
+  # outside a known form takes that name's type, and one that spells a
+  # method of RUNNERS, or a computed name that may give one, every type.
+  # `nil` gives no type either: a constant that is always nil is written to
+  # be replaced.
   module LiteralConstants
     # Taken as given, as a def body's type takes ClosedWorld::METHOD_PREMISE.
     PREMISE = "from the first read during the boot to the last, reloads included, no library holds, writes, or removes a constant " \
-      "of that name but what the booted app showed, and what a computed require loads is one of the app's texts or a library's file" #: String
+      "of that name but what the booted app showed, the app's code hands no library a name it put together in place of spelling it, of a " \
+      "constant, of a method that writes one, or of a class that runs a string, and a computed require loads one of the app's texts or a library's file" #: String
 
     # The methods the types of a compound literal stand on: a text that may
     # define one, on any owner or in a refinement, takes those types away.
@@ -40,6 +45,24 @@ module Sigfactory
     FOLDS = %i[inject reduce].freeze #: Array[Symbol]
     # The names that write a constant, run a string, or reach one that does.
     RUNNERS = [:const_set, *EVALS, *SENDS, *ClosedWorld::METHOD_OBJECTS].map(&:to_s).freeze #: Array[String]
+    # The methods whose very name, spelled as a string or a symbol or
+    # defined again, may write a constant: some call runs it.
+    WRITERS = %w[const_set eval class_eval module_eval instance_eval stub_const stub_consts as_stubbed_const const_missing const_added
+                 autoload concerning define_method define_singleton_method].freeze #: Array[String]
+    # The calls that make a method, or an enumerator, that runs another by
+    # its name.
+    FORWARDERS = %i[delegate def_delegator def_delegators def_instance_delegator def_instance_delegators instance_delegate to_enum enum_for].freeze #: Array[Symbol]
+    # The calls whose value is a block and no name of a method. What they
+    # are given is read where they are called.
+    BLOCKS = %i[lambda proc method public_method instance_method to_proc curry new].freeze #: Array[Symbol]
+    # The calls that only read a constant by the name they are given, or
+    # change nothing of its value.
+    READERS = %i[const_get const_defined? const_source_location autoload? private_constant public_constant deprecate_constant remove_const].freeze #: Array[Symbol]
+    # The calls that put a path of the app's together.
+    ROOTED = %i[join expand_path dirname root to_s __dir__].freeze #: Array[Symbol]
+    # The constants Ruby itself sets when a script runs.
+    RUBYS = %w[DATA].freeze #: Array[String]
+    ASSIGNED = /\b([[:upper:]]\w*)\s*(?:\|\||&&|[-+*\/%|&^]|<<|>>|\*\*)?=(?![=~>])/ #: Regexp
     # The calls on a constant that give its value methods of its own.
     REOPENERS = %i[extend singleton_class define_singleton_method instance_eval instance_exec].freeze #: Array[Symbol]
     # The hooks that can answer a name with no write, or write one unasked.
@@ -49,9 +72,10 @@ module Sigfactory
     # What a template or another text no parser here reads may hold: a name
     # that writes a constant or runs a string, or a call by a computed name
     # with something to hand it.
-    UNREAD = /\b(?:const_set|const_missing|stub_const|eval|class_eval|module_eval|instance_eval|InstructionSequence)\b|\.\s*(?:__send__|public_send|send)\b(?!\s*\(?\s*:\w|\s*\([^,()*&]*\))|\.\s*(?:public_|instance_)?method\s*\((?!\s*:\w)/ #: Regexp
-    # The files that hold Ruby whose text is read here.
-    RUBY_FILES = ["", ".rb", ".rake", ".ru"].freeze #: Array[String]
+    UNREAD = /\b(?:const_set|const_missing|const_added|stub_consts?|as_stubbed_const|eval|class_eval|module_eval|instance_eval|InstructionSequence|inline:)(?!\w)
+              |(?:\.|::|<%=?\s*)\s*(?:__send__|public_send|send|try!?)\b(?!\s*\(?\s*:\w|\s*\([^,()*&]*\)|\s*[^\s(:\w])
+              |(?:\.|::)\s*(?:public_|instance_)?method\s*\((?!\s*:\w)
+              |\(&[a-z_]\w*\)/x #: Regexp
 
     # One write of a constant. path is its full name where the text settles
     # it: a statement of a class or module body, nested by plain names.
@@ -63,180 +87,66 @@ module Sigfactory
     )
 
     # The type of each constant, by its path, that the texts settle.
+    # templates are the texts that run without a parser here reading them,
+    # and others those that run only where a load names their file.
     # @rbs texts: Hash[String, String]
-    # @rbs unread: Array[String]
-    #: (Hash[String, String], ?Array[String]) -> Hash[String, String]
-    def self.types(texts, unread = [])
+    # @rbs templates: Array[String]
+    # @rbs others: Array[String]
+    #: (Hash[String, String], ?Array[String], ?Array[String]) -> Hash[String, String]
+    def self.types(texts, templates = [], others = [])
       none = {} #: Hash[String, String]
-      return none if unread.any? { _1.match?(UNREAD) }
+      return none if templates.any? { _1.match?(UNREAD) }
 
       parsed = texts.values.map { Prism.parse(_1) }
       return none unless parsed.all?(&:success?)
 
-      reader = Reader.new(Selectors.new(parsed.map(&:value)))
+      reader = Reader.new(texts.keys, parsed.map(&:value))
       parsed.each { reader.read(_1.value) }
-      reader.types
+      reader.types.reject { |path, _| (templates + others).any? { |text| spelled?(text, path.split("::").last.to_s) } }
     end
 
-    # The names a computed call can run: literals, or what the callers of
-    # the method around it spell for one of its parameters.
-    #
-    # A method whose callers are asked about must not be run by a name
-    # itself, since such a call would not show among its callers. The names
-    # some call runs are literals (@run) or were given by callers (@passed);
-    # a computed name that is neither makes the reader withhold every type,
-    # so the two sets are complete wherever a type is written.
-    class Selectors
-      # @rbs @calls: Hash[Symbol, Array[Prism::CallNode]]
-      # @rbs @defs: Hash[Symbol, Integer]
-      # @rbs @run: Set[String]
-      # @rbs @passed: Set[String]
-      # @rbs @asked: Set[String]
-      # @rbs @evaluated: Set[String]
-
-      #: (Array[Prism::Node]) -> void
-      def initialize(trees)
-        @calls = {}
-        @defs = Hash.new(0)
-        @run = Set.new
-        @passed = Set.new
-        @asked = Set.new
-        @evaluated = Set.new
-        nodes = trees.dup
-        nodes.each do |node|
-          nodes.concat(node.compact_child_nodes)
-          case node
-          when Prism::DefNode then @defs[node.name] += 1
-          when Prism::BlockArgumentNode then run(node.expression)
-          when Prism::AliasMethodNode then run(node.old_name)
-          when Prism::CallNode
-            (@calls[node.name] ||= []) << node
-            run(node.receiver) if node.name == :to_proc
-            arguments = node.arguments&.arguments || []
-            run(arguments[1]) if node.name == :alias_method
-            run(arguments.last) if FOLDS.include?(node.name)
-            run(arguments.first) if SENDS.include?(node.name) || ClosedWorld::METHOD_OBJECTS.include?(node.name)
-          end
-        end
-      end
-
-      # Whether a method whose callers gave a name may have callers the
-      # inventory does not hold: a call runs it by its name, or a string
-      # an eval runs calls it.
-      #: () -> bool
-      def hidden_callers? = @asked.any? { @run.include?(_1) || @passed.include?(_1) || @evaluated.include?(_1) }
-
-      # Notes what the code of an eval names.
-      #: (Prism::Node) -> void
-      def evaluated(tree)
-        nodes = [tree] #: Array[Prism::Node]
-        nodes.each do |node|
-          nodes.concat(node.compact_child_nodes)
-          case node
-          when Prism::CallNode, Prism::DefNode then @evaluated << node.name.to_s
-          when Prism::SymbolNode, Prism::StringNode then @evaluated << node.unescaped
-          end
-        end
-      end
-
-      # Whether the node may give one of the names, those of RUNNERS unless
-      # the caller asks about others.
-      # @rbs node: Prism::Node?
-      # @rbs around: Prism::DefNode?
-      # @rbs names: Array[String]
-      #: (Prism::Node?, Prism::DefNode?, ?Array[String]) -> bool
-      def runner?(node, around, names = RUNNERS)
-        case node
-        when Prism::SymbolNode, Prism::StringNode then names.include?(node.unescaped)
-        when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
-          pattern = node.parts.map { _1.is_a?(Prism::StringNode) ? Literal.pattern(_1.unescaped) : ".*" }.join
-          names.any? { _1.match?(/\A#{pattern}\z/m) }
-        when Prism::LocalVariableReadNode
-          given = around && given(around, node.name)
-          given.nil? || given.any? { names.include?(_1) }
-        else true
-        end
-      end
-
-      # The names the callers write for a required parameter, nil where a
-      # call the texts do not show may give another: another def has the
-      # method's name, a call hides its arguments, or a string may be
-      # changed in place on the way.
-      # @rbs method: Prism::DefNode
-      # @rbs name: Symbol
-      #: (Prism::DefNode, Symbol) -> Array[String]?
-      def given(method, name)
-        return nil if @defs[method.name] != 1 || GivenNames.bindings(method, name) != 1
-
-        index = (method.parameters&.requireds || []).index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == name } or return nil
-        found = @calls.fetch(method.name, []).filter_map do |call|
-          arguments = (call.arguments&.arguments || []).first(index + 1)
-          return nil if arguments.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
-
-          arguments[index]
-        end
-        return nil if found.empty? || (!found.all?(Prism::SymbolNode) && handed?(method, name))
-
-        names = found.map { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) ? _1.unescaped : (return nil) }
-        @asked << method.name.to_s
-        @passed.merge(names)
-        names.uniq
-      end
-
-      private
-
-      #: (Prism::Node?) -> void
-      def run(node)
-        @run << node.unescaped if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
-      end
-
-      # Whether the def does more with the parameter than run a method by
-      # its name or write it into another string.
-      #: (Prism::DefNode, Symbol) -> bool
-      def handed?(method, name)
-        nodes = [method] #: Array[Prism::Node]
-        kept = Set.new #: Set[Prism::Node]
-        nodes.any? do |node|
-          nodes.concat(node.compact_child_nodes)
-          if node.is_a?(Prism::CallNode) && SENDS.include?(node.name)
-            first = node.arguments&.arguments&.first
-            kept << first if first
-          elsif node.is_a?(Prism::EmbeddedStatementsNode)
-            only = node.statements&.body || []
-            kept.merge(only) if only.size == 1
-          end
-          node.is_a?(Prism::LocalVariableReadNode) && node.name == name && !kept.include?(node)
-        end
-      end
+    # Whether a text no parser here reads spells the name other than to read
+    # the constant: in quotes, as a symbol, or before an assignment.
+    #: (String, String) -> bool
+    def self.spelled?(text, name)
+      text.include?(name) && text.match?(/(?:["']|::)#{name}["']|(?<!:):#{name}\b|\b#{name}\s*(?:\|\||&&|[-+*])?=(?![=~>])/)
     end
 
     # Collects the writes of every text, and whether one may write a name
     # it does not give.
     class Reader
       # @rbs @defined: Set[String]
-      # @rbs @selectors: Selectors
+      # @rbs @files: Array[String]
+      # @rbs @trees: Array[Prism::Node]
+      # @rbs @known: Set[Prism::Node]
+      # @rbs @spelled: Set[String]
       # @rbs @writes: Array[Write]
       # @rbs @reopened: Set[String]
       # @rbs @unknown: bool
+      # @rbs @program: Prism::Node?
 
-      #: (Selectors) -> void
-      def initialize(selectors)
+      #: (Array[String], Array[Prism::Node]) -> void
+      def initialize(files, trees)
+        @trees = trees
+        @files = files
+        @known = Set.new.compare_by_identity
+        @spelled = Set.new(RUBYS)
         @defined = Set.new
-        @selectors = selectors
         @writes = []
         @reopened = Set.new
         @unknown = false
+        @program = nil
       end
 
       #: () -> Hash[String, String]
       def types
         none = {} #: Hash[String, String]
-        return none if @unknown || @selectors.hidden_callers?
+        return none if @unknown
 
         @writes.group_by(&:name).each_with_object(none) do |(name, writes), found|
           kinds = writes.map { type(_1.value) }.uniq
           type = kinds.first
-          next if type.nil? || kinds.size > 1 || @reopened.include?(name)
+          next if type.nil? || kinds.size > 1 || @reopened.include?(name) || @spelled.include?(name)
 
           writes.each { |write| (path = write.path) && found[path] = type }
         end
@@ -246,14 +156,17 @@ module Sigfactory
       # where a constant written there has no path the text settles.
       # @rbs node: Prism::Node
       # @rbs nesting: Array[String]?
-      # @rbs around: Prism::DefNode?
-      #: (Prism::Node, ?Array[String]?, ?Prism::DefNode?) -> void
-      def read(node, nesting = [], around = nil)
+      #: (Prism::Node, ?Array[String]?) -> void
+      def read(node, nesting = [])
         case node
         when Prism::ClassNode, Prism::ModuleNode
           path = Outline.written(node.constant_path)
-          write(path ? path.split("::").last.to_s : nil)
+          # `class A::B` opens A as well, a class or a module and no literal.
+          path ? path.split("::").each { write(_1) } : write(nil)
           nesting = nested(nesting, path)
+        when Prism::SymbolNode, Prism::StringNode then spell(node.unescaped) unless @known.include?(node)
+        when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
+          @unknown = true if composed?(node)
         when Prism::SingletonClassNode
           reopen(node.expression)
           nesting = nil
@@ -262,8 +175,9 @@ module Sigfactory
           reopen(node.receiver)
           define(node.name.to_s)
           nesting = nil
-          around = node
-        when Prism::StatementsNode, Prism::ProgramNode then nil
+        when Prism::ProgramNode then @program = node
+        when Prism::StatementsNode then nil
+        when Prism::AssocNode then inline(node)
         when Prism::ConstantWriteNode
           write(node.name.to_s, node.value, nesting && !nesting.empty? ? [*nesting, node.name].join("::") : nil)
         when Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode
@@ -276,18 +190,17 @@ module Sigfactory
           # ERB::Util only escapes text, and RubyVM::YJIT only sets the compiler.
           return if %w[ERB::Util RubyVM::YJIT].include?(node.slice.delete_prefix("::"))
         when Prism::BlockArgumentNode
-          expression = node.expression
-          @unknown = true if (expression.is_a?(Prism::SymbolNode) || expression.is_a?(Prism::InterpolatedSymbolNode)) && @selectors.runner?(expression, nil)
+          @unknown = true if named_block?(node.expression)
         when Prism::AliasMethodNode
-          @unknown = true if @selectors.runner?(node.old_name, nil)
-          defines(node.new_name, nil)
+          @unknown = true if runner?(node.old_name)
+          defines(node.new_name)
         when Prism::CallNode
           reopen(node.receiver) if REOPENERS.include?(node.name)
-          call(node, around)
+          call(node)
           nesting = nil unless node.receiver.nil? && node.block.nil?
         else nesting = nil
         end
-        node.compact_child_nodes.each { read(_1, nesting, around) }
+        node.compact_child_nodes.each { read(_1, nesting) }
       end
 
       private
@@ -303,13 +216,37 @@ module Sigfactory
       #: (String) -> void
       def define(name)
         @defined << name
-        @unknown = true if HOOKS.include?(name)
+        @unknown = true if HOOKS.include?(name) || (RUNNERS.include?(name) && !ClosedWorld::METHOD_OBJECTS.include?(name.to_sym))
       end
 
+      # A string or a symbol outside the forms this class knows.
+      #: (String) -> void
+      def spell(text)
+        return unless text.valid_encoding?
+
+        @unknown = true if WRITERS.include?(text) || text == "ERB" || Outline::STRING_RUNNERS.include?(text)
+        name = text[/(?:\A|::)([[:upper:]]\w*)\z/, 1]
+        @spelled << name if name
+        text.scan(ASSIGNED) { @spelled << $1.to_s }
+      end
+
+      # Whether a string with interpolations may give a name of WRITERS and
+      # says part of it: `"const_#{kind}"`. One that says no part of a name
+      # counts where a call takes it.
+      #: (Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode) -> bool
+      def composed?(node)
+        said = node.parts.sum { _1.is_a?(Prism::StringNode) ? _1.unescaped.size : 0 }
+        said > 3 && !@known.include?(node) && runner?(node, WRITERS)
+      end
+
+      # The nodes hold names a known form reads.
+      #: (Array[Prism::Node?]) -> void
+      def known(nodes) = @known.merge(nodes.compact)
+
       # The names a call or an alias defines, of those the types stand on.
-      #: (Prism::Node?, Prism::DefNode?) -> void
-      def defines(name, around)
-        [*HOOKS, *FREEZE, *ARITHMETIC].each { define(_1) if @selectors.runner?(name, around, [_1]) }
+      #: (Prism::Node?) -> void
+      def defines(name)
+        [*HOOKS, *FREEZE, *ARITHMETIC].each { define(_1) if runner?(name, [_1]) }
       end
 
       #: (Array[String]) -> bool
@@ -341,54 +278,150 @@ module Sigfactory
         name == "ERB" || Outline::STRING_RUNNERS.include?(name)
       end
 
-      #: (Prism::CallNode, Prism::DefNode?) -> void
-      def call(node, around)
+      #: (Prism::CallNode) -> void
+      def call(node)
         arguments = node.arguments&.arguments || []
         first = arguments.first
-        defines(first, around) if DEFINERS.include?(node.name)
-        if EVALS.include?(node.name) then evaluate(first, around)
+        defines(first) if DEFINERS.include?(node.name)
+        known(arguments) if READERS.include?(node.name) || node.receiver&.slice == "ENV"
+        if EVALS.include?(node.name) then evaluate(first)
         elsif SENDS.include?(node.name)
           # A runner with nothing to run or to set raises.
-          @unknown = true if (arguments.size > 1 || hidden?(arguments)) && (hidden?(arguments.first(1)) || @selectors.runner?(first, around))
+          @unknown = true if (arguments.size > 1 || hidden?(arguments)) && (hidden?(arguments.first(1)) || runner?(first))
+          @unknown = true if arguments.size > 1 && runner?(first, ["load"]) && !loaded?(arguments[1])
         elsif FOLDS.include?(node.name)
           runner = arguments.last
-          @unknown = true if runner && node.block.nil? && @selectors.runner?(runner, around)
+          @unknown = true if runner && node.block.nil? && runner?(runner)
         elsif ClosedWorld::METHOD_OBJECTS.include?(node.name)
-          @unknown = true if first && @selectors.runner?(first, around)
+          @unknown = true if first && runner?(first)
         end
-        # `Struct.new("Limit")` writes Struct::Limit, whatever name Struct goes by.
-        named = node.name == :new && first.is_a?(Prism::StringNode) ? first.unescaped : nil
-        write(named) if named&.match?(/\A[[:upper:]]\w*\z/)
         case node.name
-        when :const_set then write(literal(first), arguments.size == 2 ? arguments[1] : nil)
+        when *FORWARDERS then @unknown = true if arguments.any? { !literal(_1) && !_1.is_a?(Prism::KeywordHashNode) && !_1.is_a?(Prism::ConstantReadNode) && !_1.is_a?(Prism::ConstantPathNode) }
+        when :to_proc then @unknown = true if named_block?(node.receiver)
+        when :const_set then set(literal(first), arguments)
         when :stub_const then stub(node, arguments)
+        when :stub_consts
+          @unknown = true unless first.is_a?(Prism::KeywordHashNode) && arguments.size == 1 && first.elements.all? { _1.is_a?(Prism::AssocNode) && literal(_1.key) }
+        when :as_stubbed_const
+          double = node.receiver
+          name = double.arguments&.arguments&.first if double.is_a?(Prism::CallNode)
+          @unknown = true unless literal(name) || (name.is_a?(Prism::InterpolatedStringNode) && tail(name))
         when :autoload then write(literal(node.receiver.nil? || arguments.size == 2 ? first : nil))
+        when :concerning then @unknown = true unless literal(first)
+        when :new
+          # `Struct.new("Limit")` writes Struct::Limit.
+          named = first.nil? || literal(first) || first.is_a?(Prism::KeywordHashNode) || first.is_a?(Prism::SplatNode)
+          @unknown = true if %w[Struct ::Struct].include?(node.receiver&.slice) && !named
         when :using
           # A refinement of a library may hold another freeze or +, and no
           # method of the class then shows it.
-          [*FREEZE, *ARITHMETIC].each { define(_1) } if node.receiver.nil?
-        when :load
-          # A text of another kind is Ruby that none of the texts here holds.
-          loads = node.receiver.nil? || %w[self Kernel ::Kernel].include?(node.receiver&.slice)
-          strings = (loads ? [first].compact : []) #: Array[Prism::Node]
-          strings.each { strings.concat(_1.compact_child_nodes) }
-          last = strings.grep(Prism::StringNode).max_by { _1.location.start_offset } #: Prism::StringNode?
-          @unknown = true if last && !RUBY_FILES.include?(File.extname(last.unescaped))
-        when :render
-          arguments.each do |argument|
-            next unless argument.is_a?(Prism::KeywordHashNode)
-
-            # An inline template is a template no file holds.
-            argument.elements.each do |pair|
-              @unknown = true if pair.is_a?(Prism::AssocNode) && literal(pair.key) == "inline" && literal(pair.value)&.match?(UNREAD) != false
-            end
-          end
-        when :alias_method then @unknown = true if arguments.size != 2 || @selectors.runner?(arguments[1], around)
+          [*FREEZE, *ARITHMETIC].each { define(_1) } if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+        when :load then @unknown = true unless %w[self Kernel ::Kernel].none?(node.receiver&.slice || "self") || loaded?(first)
+        when :alias_method then @unknown = true if arguments.size != 2 || runner?(arguments[1])
         when :const_get
           # The class of a computed name can turn a string into code.
           name = literal(first)
-          @unknown = true if name && name.split("::").any? { Outline::STRING_RUNNERS.include?(_1) }
+          @unknown = true if name && name.split("::").any? { _1 == "ERB" || Outline::STRING_RUNNERS.include?(_1) }
+        when :[]= then @unknown = true if literal(first) == "inline"
         end
+      end
+
+      # `render(inline: code)` runs a template that no file holds. The key
+      # counts in any hash, which a call may be handed later.
+      #: (Prism::AssocNode) -> void
+      def inline(node)
+        return unless literal(node.key) == "inline"
+
+        code = literal(node.value)
+        @unknown = true if code.nil? ? !node.value.is_a?(Prism::TrueNode) && !node.value.is_a?(Prism::FalseNode) : code.match?(UNREAD) || code.match?(ASSIGNED)
+      end
+
+      # Whether one of the texts is the file a load names. The path is what
+      # its strings give, and what is no string in it is the app's root or
+      # the folder of the file. A local counts by what the text gives it.
+      #: (Prism::Node?) -> bool
+      def loaded?(argument)
+        return local_values(argument.name).then { |values| !values.nil? && values.all? { loaded?(_1) } } if argument.is_a?(Prism::LocalVariableReadNode)
+        # The binstub of a gem loads a file of that gem.
+        return true if argument.is_a?(Prism::CallNode) && argument.name == :bin_path && argument.receiver&.slice&.delete_prefix("::") == "Gem"
+        return false if argument.nil? || (argument.is_a?(Prism::StringNode) && argument.unescaped.start_with?("/"))
+
+        strings = [] #: Array[Prism::StringNode]
+        nodes = [argument] #: Array[Prism::Node]
+        nodes.each do |node|
+          case node
+          when Prism::StringNode then strings << node
+          when Prism::CallNode then return false unless ROOTED.include?(node.name)
+          when Prism::ArgumentsNode, Prism::InterpolatedStringNode, Prism::EmbeddedStatementsNode, Prism::StatementsNode,
+               Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::SourceFileNode then nil
+          else return false
+          end
+          nodes.concat(node.compact_child_nodes)
+        end
+        path = strings.sort_by { _1.location.start_offset }.map(&:unescaped).join("/").squeeze("/").sub(%r{\A(?:\.{0,2}/)*}, "")
+        !path.empty? && @files.any? { _1 == path || _1.end_with?("/#{path}") }
+      end
+
+      # The values that the text gives a local of the name, in any def, nil
+      # where one is not shown: a parameter, a target of several, or a
+      # string that a call may change.
+      # @rbs name: Symbol
+      # @rbs blocks: bool
+      #: (Symbol, ?blocks: bool) -> Array[Prism::Node]?
+      def local_values(name, blocks: false)
+        values = [] #: Array[Prism::Node]
+        shown = false
+        nodes = [@program].compact #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::LocalVariableWriteNode then values << node.value if node.name == name
+          when Prism::CallNode
+            return nil if !blocks && node.receiver.is_a?(Prism::LocalVariableReadNode) && node.receiver.name == name
+          when Prism::BlockParameterNode
+            return nil if node.name == name && !blocks
+
+            shown ||= node.name == name
+          # Every other node of a local, a parameter's included, says its
+          # name and no value.
+          when Prism::LocalVariableTargetNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode,
+               Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode, Prism::RequiredKeywordParameterNode,
+               Prism::OptionalKeywordParameterNode, Prism::KeywordRestParameterNode, Prism::BlockLocalVariableNode
+            return nil if node.name == name
+          end
+        end
+        (values.empty? && !shown) || values.any?(Prism::LocalVariableReadNode) ? nil : values
+      end
+
+      # The values that the texts give a constant of the name, on any owner,
+      # nil where one is not shown.
+      #: (Symbol) -> Array[Prism::Node?]
+      def constant_values(name)
+        nodes = @trees.dup
+        nodes.each { nodes.concat(_1.compact_child_nodes) }
+        nodes.filter_map do |node|
+          case node
+          when Prism::ConstantWriteNode then [node.value] if node.name == name
+          when Prism::ConstantPathWriteNode then [node.value] if node.target.name == name
+          when Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode
+            [nil] if node.name == name
+          when Prism::SymbolNode, Prism::StringNode then [nil] if node.unescaped == name.to_s
+          end
+        end.flatten(1)
+      end
+
+      # The name of a constant that a computed path ends with.
+      #: (Prism::InterpolatedStringNode) -> String?
+      def tail(node)
+        last = node.parts.last
+        last.is_a?(Prism::StringNode) ? last.unescaped[/::([[:upper:]]\w*)\z/, 1] : nil
+      end
+
+      # A write of the name by a call whose second argument is the value.
+      #: (String?, Array[Prism::Node]) -> void
+      def set(name, arguments)
+        known(arguments.first(1))
+        write(name, arguments.size == 2 ? arguments[1] : nil)
       end
 
       #: (Array[Prism::Node]) -> bool
@@ -398,53 +431,75 @@ module Sigfactory
       # module, as an argument or as the receiver.
       #: (Prism::CallNode, Array[Prism::Node]) -> void
       def stub(node, arguments)
-        named = node.receiver.nil? && !literal(arguments.first) ? arguments.drop(1) : arguments
-        write(literal(named[0])&.split("::")&.last, named[1])
-      end
+        path = arguments.first
+        return set(literal(path)&.split("::")&.last, arguments) if literal(path) && node.receiver.nil?
 
-      # An eval of a literal is read as the text it is, and so is a string
-      # whose every interpolation is a parameter that the callers of the
-      # method spell. Any other string is code the texts do not show.
-      # @rbs argument: Prism::Node?
-      # @rbs around: Prism::DefNode?
-      #: (Prism::Node?, Prism::DefNode?) -> void
-      def evaluate(argument, around)
-        return if argument.nil?
-
-        codes = argument.is_a?(Prism::InterpolatedStringNode) ? filled(argument, around) : [literal(argument)].compact
-        parsed = codes.map { Prism.parse(_1) }
-        return @unknown = true if parsed.empty? || !parsed.all?(&:success?)
-
-        parsed.each do |result|
-          @selectors.evaluated(result.value)
-          read(result.value, nil)
+        if path.is_a?(Prism::InterpolatedStringNode) then write(tail(path), arguments[1])
+        else
+          skipped = node.receiver || arguments.size < 3 ? 0 : 1
+          set(literal(arguments[skipped]), arguments.drop(skipped))
         end
       end
 
-      # The string with each name its one parameter is given, empty where the
-      # text does not settle it.
-      #: (Prism::InterpolatedStringNode, Prism::DefNode?) -> Array[String]
-      def filled(node, around)
-        none = [] #: Array[String]
-        slots = node.parts.reject { _1.is_a?(Prism::StringNode) }.map do |part|
-          body = (part.is_a?(Prism::EmbeddedStatementsNode) && part.statements&.body) || []
-          only = body.first if body.size == 1
-          only.is_a?(Prism::LocalVariableReadNode) ? only.name : (return none)
-        end
-        name = slots.first
-        return none if around.nil? || name.nil? || slots.uniq.size > 1
+      # An eval of a literal is read as the text it is. Any other string is
+      # code the texts do not show.
+      #: (Prism::Node?) -> void
+      def evaluate(argument)
+        return if argument.nil? || argument.is_a?(Prism::BlockArgumentNode)
 
-        (@selectors.given(around, name) || none).map { |value| node.parts.map { _1.is_a?(Prism::StringNode) ? _1.unescaped : value }.join }
+        code = literal(argument)
+        parsed = Prism.parse(code) if code
+        return @unknown = true unless parsed&.success?
+
+        read(parsed.value, nil)
+      end
+
+      # Whether the node may give one of the names: a literal that is one, an
+      # interpolated name whose parts fit one, or any other value. Which
+      # values a parameter takes is not asked: a library may call the method
+      # too, as Ruby calls method_added, and the texts do not show that call.
+      # @rbs node: Prism::Node?
+      # @rbs names: Array[String]
+      #: (Prism::Node?, ?Array[String]) -> bool
+      def runner?(node, names = RUNNERS)
+        case node
+        when Prism::SymbolNode, Prism::StringNode then names.include?(node.unescaped)
+        when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
+          pattern = node.parts.map { _1.is_a?(Prism::StringNode) ? Literal.pattern(_1.unescaped) : ".*" }.join
+          names.any? { _1.match?(/\A#{pattern}\z/m) }
+        else true
+        end
+      end
+
+      # Whether what follows `&` may be the name of a method of RUNNERS: a
+      # symbol, or a value that is no block the text shows. A method's own
+      # block is what its callers gave, and each of them is read too.
+      #: (Prism::Node?) -> bool
+      def named_block?(node)
+        case node
+        when nil, Prism::LambdaNode then false
+        when Prism::SymbolNode, Prism::InterpolatedSymbolNode then runner?(node)
+        when Prism::CallNode then !BLOCKS.include?(node.name)
+        when Prism::LocalVariableReadNode
+          values = local_values(node.name, blocks: true)
+          values.nil? || values.any? { named_block?(_1) }
+        when Prism::OrNode then named_block?(node.left) || named_block?(node.right)
+        when Prism::ConstantReadNode
+          values = constant_values(node.name)
+          values.empty? || values.any? { _1.nil? || named_block?(_1) }
+        else true
+        end
       end
 
       #: (Prism::Node?) -> String?
       def literal(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil
 
       # The type of a literal, nil for any other value.
-      # @rbs node: Prism::Node?
-      # @rbs frozen: bool
-      #: (Prism::Node?, ?bool) -> String?
-      def type(node, frozen = false)
+      # What a container holds is untyped: code may add to it, or to a copy
+      # of a frozen one (`KINDS.dup << 1`), and the checker would take the
+      # copy's elements for the literal's.
+      #: (Prism::Node?) -> String?
+      def type(node)
         case node
         when Prism::IntegerNode then "::Integer"
         when Prism::FloatNode then "::Float"
@@ -454,35 +509,14 @@ module Sigfactory
         when Prism::TrueNode, Prism::FalseNode then "bool"
         when Prism::ParenthesesNode
           body = node.body
-          body.is_a?(Prism::StatementsNode) && body.body.size == 1 ? type(body.body.first, frozen) : nil
+          body.is_a?(Prism::StatementsNode) && body.body.size == 1 ? type(body.body.first) : nil
         when Prism::RangeNode
           ends = [node.left, node.right].map { type(_1) }.uniq
           "::Range[#{ends.first}]" if ends.size == 1 && ends.first
-        when Prism::ArrayNode then "::Array[#{held(node.elements, frozen)}]"
-        when Prism::HashNode
-          keys = [] #: Array[Prism::Node]
-          values = [] #: Array[Prism::Node]
-          node.elements.each do |pair|
-            if pair.is_a?(Prism::AssocNode)
-              keys << pair.key
-              values << pair.value
-            else
-              frozen = false
-            end
-          end
-          "::Hash[#{held(keys, frozen)}, #{held(values, frozen)}]"
+        when Prism::ArrayNode then "::Array[untyped]"
+        when Prism::HashNode then "::Hash[untyped, untyped]"
         when Prism::CallNode then called(node)
         end
-      end
-
-      # What a container holds stays as written only where it is frozen as
-      # it is made: before a freeze on another line, any code may add to it.
-      #: (Array[Prism::Node], bool) -> String
-      def held(nodes, frozen)
-        return "untyped" unless frozen
-
-        types = nodes.map { type(_1) }.uniq
-        types.empty? || types.include?(nil) ? "untyped" : types.compact.sort.join(" | ")
       end
 
       #: (Prism::CallNode) -> String?
@@ -494,7 +528,7 @@ module Sigfactory
         if node.name == :freeze && arguments.empty?
           return nil unless rubys?(FREEZE) && !receiver.is_a?(Prism::CallNode)
 
-          type(receiver, true)
+          type(receiver)
         elsif ARITHMETIC.include?(node.name.to_s) && rubys?(ARITHMETIC) && arguments.size == 1
           "::Integer" if type(receiver) == "::Integer" && type(arguments.first) == "::Integer"
         end

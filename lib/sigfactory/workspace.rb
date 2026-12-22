@@ -441,9 +441,16 @@ module Sigfactory
       facts.with(expansions: (facts.expansions || {}).merge(rows.transform_values(&:uniq)))
     end
 
-    # The endings of templates, and of the files beside them that hold no Ruby.
+    # The files that Ruby reads as they are, by their ending and by their name.
+    RUBY_KINDS = %w[.rb .rake .ru .gemspec .thor].freeze #: Array[String]
+    RUBY_NAMES = %w[Rakefile Gemfile Thorfile Guardfile Capfile Steepfile Vagrantfile .irbrc .pryrc].freeze #: Array[String]
+    # The folders whose files are no code of the app: what tools and the app
+    # itself write, and the gems. A file there that a load names by a path
+    # still counts (LiteralConstants).
+    NOT_CODE = %w[.git .sigfactory node_modules tmp log storage public coverage sig vendor/bundle vendor/cache].freeze #: Array[String]
     TEMPLATES = %w[.erb .haml .slim .jbuilder .builder .rabl .ruby .arb .axlsx .prawn .jb].freeze #: Array[String]
-    ASSETS = %w[.js .mjs .ts .css .scss .sass .map .json .svg .png .jpg .jpeg .gif .webp .ico .woff .woff2 .ttf .md .txt].freeze #: Array[String]
+    # The endings of files that no template handler and no Ruby reads.
+    ASSETS = %w[.js .mjs .ts .css .scss .sass .map .json .svg .png .jpg .jpeg .gif .webp .ico .woff .woff2 .ttf .md .txt .pdf .zip .mp3 .mp4 .webm .mov .avif .sqlite3 .lock .rbs .coffee .less].freeze #: Array[String]
 
     # settle (LiteralConstants), where the class of the value agrees. Every
     # Ruby file of the app is read, checked or not, since each may write the
@@ -456,29 +463,56 @@ module Sigfactory
       none = {} #: Hash[String, String]
       return none if held.empty? || ENV["SIGFACTORY_LITERAL_CONSTANTS"] != "1"
 
+      texts, templates, others = code_files
+      types = LiteralConstants.types(texts, templates, others)
+      held.filter_map { |path, name| (type = types[path]) && (type == "bool" ? name.match?(/\A(?:True|False)Class\z/) : type.match?(/\A::#{name}\b/)) ? [path, type] : nil }.to_h
+    end
 
+    # Every file of the app that can hold code: the Ruby ones, each with its
+    # text, the texts of the templates, and the texts of the rest. The rest
+    # counts too: a file no list names, such as `config/limits.rules`, may be
+    # loaded all the same.
+    #: () -> [Hash[String, String], Array[String], Array[String]]
+    def code_files
       texts = {} #: Hash[String, String]
-      unread = [] #: Array[String]
-      Dir.glob("**/*", File::FNM_DOTMATCH, base: @root).sort.each do |path|
-        next if %w[.git .sigfactory node_modules tmp log vendor public coverage sig].include?(path.split("/").first)
-
+      templates = [] #: Array[String]
+      others = [] #: Array[String]
+      each_file(@root) do |path|
         full = File.join(@root, path)
-        next unless File.file?(full)
-
         kind = File.extname(path)
-        script = kind.empty? && %w[bin script exe].include?(path.split("/").first) && File.read(full, 100).to_s.b.match?(/\A#!.*ruby/n)
-        if %w[.rb .rake .ru .gemspec].include?(kind) || %w[Rakefile Gemfile].include?(File.basename(path)) || script
-          texts[path] = File.read(full, encoding: "UTF-8")
-        elsif TEMPLATES.include?(kind) || (path.include?("views/") && !ASSETS.include?(kind))
-          unread << File.read(full, encoding: "UTF-8").scrub
-        elsif %w[.yml .yaml].include?(kind)
-          # Rails runs a config file as an ERB template.
-          text = File.read(full, encoding: "UTF-8").scrub
-          unread << text if text.include?("<%")
+        next if ASSETS.include?(kind) || File.size(full) > 1_000_000
+
+        head = File.binread(full, 200).to_s
+        next if head.include?("\0") || head.match?(%r{\A#!.*/(?:env )?(?:ba|z|da)?sh\b}n)
+
+        text = File.read(full, encoding: "UTF-8").scrub
+        if RUBY_KINDS.include?(kind) || RUBY_NAMES.include?(File.basename(path)) || head.match?(/\A#!.*(?:ruby|rails)/n)
+          texts[path] = text
+        # Rails runs a config file as an ERB template too.
+        elsif TEMPLATES.include?(kind) || path.include?("views/") || text.include?("<%") then templates << text
+        else others << text
         end
       end
-      types = LiteralConstants.types(texts, unread)
-      held.filter_map { |path, name| (type = types[path]) && (type == "bool" ? name.match?(/\A(?:True|False)Class\z/) : type.match?(/\A::#{name}\b/)) ? [path, type] : nil }.to_h
+      [texts, templates, others]
+    end
+
+    # Each file under a folder, by its path from the root, through links to
+    # folders too, which a glob does not follow.
+    # @rbs folder: String
+    # @rbs seen: Set[String]
+    #: (String, ?Set[String]) { (String) -> void } -> void
+    def each_file(folder, seen = Set.new, &block)
+      return unless seen.add?(File.realpath(folder))
+
+      Dir.children(folder).sort.each do |name|
+        full = File.join(folder, name)
+        path = full.delete_prefix("#{@root}/")
+        next if NOT_CODE.include?(path)
+
+        if File.directory?(full) then each_file(full, seen, &block)
+        elsif File.file?(full) then yield path
+        end
+      end
     end
 
     # The test helpers that load the libraries of the tests, from the root.

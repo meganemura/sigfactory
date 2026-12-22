@@ -199,9 +199,19 @@ module Sigfactory
     # : (Facts, Array[String], Declarations) -> Facts
     def with_checked: (Facts, Array[String], Declarations) -> Facts
 
-    # The endings of templates, and of the files beside them that hold no Ruby.
+    # The files that Ruby reads as they are, by their ending and by their name.
+    RUBY_KINDS: Array[String]
+
+    RUBY_NAMES: Array[String]
+
+    # The folders whose files are no code of the app: what tools and the app
+    # itself write, and the gems. A file there that a load names by a path
+    # still counts (LiteralConstants).
+    NOT_CODE: Array[String]
+
     TEMPLATES: Array[String]
 
+    # The endings of files that no template handler and no Ruby reads.
     ASSETS: Array[String]
 
     # settle (LiteralConstants), where the class of the value agrees. Every
@@ -212,6 +222,20 @@ module Sigfactory
     # @rbs held: Hash[String, String]
     # : (Hash[String, String]) -> Hash[String, String]
     def literal_constants: (Hash[String, String]) -> Hash[String, String]
+
+    # Every file of the app that can hold code: the Ruby ones, each with its
+    # text, the texts of the templates, and the texts of the rest. The rest
+    # counts too: a file no list names, such as `config/limits.rules`, may be
+    # loaded all the same.
+    # : () -> [Hash[String, String], Array[String], Array[String]]
+    def code_files: () -> [ Hash[String, String], Array[String], Array[String] ]
+
+    # Each file under a folder, by its path from the root, through links to
+    # folders too, which a glob does not follow.
+    # @rbs folder: String
+    # @rbs seen: Set[String]
+    # : (String, ?Set[String]) { (String) -> void } -> void
+    def each_file: (String, ?Set[String]) { (String) -> void } -> void
 
     # The test helpers that load the libraries of the tests, from the root.
     TEST_HELPERS: Array[String]

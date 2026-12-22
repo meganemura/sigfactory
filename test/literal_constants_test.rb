@@ -10,15 +10,15 @@ require "sigfactory/literal_constants"
 class LiteralConstantsTest < Minitest::Test
   include Hegel::Syntax::Methods
 
-  def types(*texts, unread: []) = Sigfactory::LiteralConstants.types(texts.each_with_index.to_h { |text, index| ["#{index}.rb", text] }, unread)
+  def types(*texts, unread: [], others: []) = Sigfactory::LiteralConstants.types(texts.each_with_index.to_h { |text, index| ["lib/#{index}.rb", text] }, unread, others)
 
   VALUES = {
     "90" => "::Integer", "-1" => "::Integer", "1.5" => "::Float", "60 * 60 + 1" => "::Integer", "(2 - 1)" => "::Integer",
     '"a"' => "::String", '"a#{1}"' => "::String", '"a".freeze' => "::String", ":a" => "::Symbol", "/a/" => "::Regexp", "true" => "bool",
-    "1..2" => "::Range[::Integer]", "[1]" => "::Array[untyped]", "[1].freeze" => "::Array[::Integer]",
-    '[1, "a"].freeze' => "::Array[::Integer | ::String]", "[].freeze" => "::Array[untyped]", "[1, *LIST].freeze" => "::Array[untyped]",
-    "[build].freeze" => "::Array[untyped]", "[[1].freeze].freeze" => "::Array[::Array[::Integer]]", "[[1]].freeze" => "::Array[::Array[untyped]]",
-    "{ a: 1 }" => "::Hash[untyped, untyped]", "{ a: 1 }.freeze" => "::Hash[::Symbol, ::Integer]", "{ a: 1, **rest }.freeze" => "::Hash[untyped, untyped]"
+    "1..2" => "::Range[::Integer]", "[1]" => "::Array[untyped]", "[1].freeze" => "::Array[untyped]",
+    '[1, "a"].freeze' => "::Array[untyped]", "[].freeze" => "::Array[untyped]", "[1, *LIST].freeze" => "::Array[untyped]",
+    "[build].freeze" => "::Array[untyped]", "[[1].freeze].freeze" => "::Array[untyped]", "[[1]].freeze" => "::Array[untyped]",
+    "{ a: 1 }" => "::Hash[untyped, untyped]", "{ a: 1 }.freeze" => "::Hash[untyped, untyped]", "{ a: 1, **rest }.freeze" => "::Hash[untyped, untyped]"
   }.freeze
 
   def test_the_type_of_each_literal
@@ -43,7 +43,7 @@ class LiteralConstantsTest < Minitest::Test
   WRITES = [
     "class Late < Shop\n  LIMIT = :late\nend", "LIMIT = :top", "Shop::LIMIT = :late", "class Shop\n  LIMIT ||= build\nend", "class Shop\n  LIMIT, B = :a, 1\nend",
     "Shop.const_set(:LIMIT, :late)", 'Shop.const_set("LIMIT", build)', "Shop.send(:const_set, :LIMIT, :late)", 'stub_const("Shop::LIMIT", :late)',
-    "stub_const(Shop, :LIMIT, :late)", "Shop.stub_const(:LIMIT, :late) { }", "class Shop\n  autoload :LIMIT, \"x\"\nend",
+    "stub_const(Shop, :LIMIT, :late)", "stub_const(\"\#{described_class}::LIMIT\", :late)", "class_double(\"Shop::LIMIT\").as_stubbed_const", "name = :LIMIT\nShop.public_send(:remove_const, name)", "write(LIMIT: :late)", "run(\"Shop::LIMIT = :late\")", "Shop.stub_const(:LIMIT, :late) { }", "class Shop\n  autoload :LIMIT, \"x\"\nend",
     "Shop.autoload(:LIMIT, \"x\")", "class LIMIT\nend", "Struct.new(\"LIMIT\")", "S = Struct\nS.new(\"LIMIT\", :a)", "module Other\n  class LIMIT\n  end\nend",
     "Shop.class_eval(\"LIMIT = :late\")", "Shop.class_eval { const_set(:LIMIT, :late) }", "def Shop.write = const_set(:LIMIT, build)"
   ].freeze
@@ -53,6 +53,13 @@ class LiteralConstantsTest < Minitest::Test
     "Shop.const_set(name, :late)", "Shop.public_send(name, :LIMIT, :late)", "Shop.send(*args)", "Shop.method(:const_set).call(:LIMIT, :late)",
     "Shop.instance_method(name)", "eval(code)", "Shop.class_eval(code)", 'Shop.class_eval("#{name} = 1")', "ERB.new(code).result", "RubyVM::InstructionSequence.compile(code)",
     "Object.const_get(:ERB).new(code)", "names.each(&:eval)", "alias put const_set", "class Shop\n  alias_method :put, :const_set\nend", "[Shop, :LIMIT].inject(:const_set)",
+    "load path", "load \"/etc/limits.rb\"", "load \"tmp/override\"", "file = Rails.root.join(\"config\", \"limits.rules\")\nload file", "file = \"lib/1.rb\"\nfile << \"x\"\nload file",
+    "def run(file) = load(file)", 
+    "def put(name) = Shop.send(name, 1)\nput(:other)", "def make(name) = Shop.class_eval(\"def \#{name} = 1\")\nmake(:other)", "names.each(&name.to_sym)", "names.each(&NAME)",
+    "run = name.to_sym\nrows.inject(&run)", "delegate(*names, to: :shop)", "def_delegator :Shop, name, :put", "name.to_sym.to_proc.call(Shop, :LIMIT, 1.0)", "load \"\#{dir}/1.rb\"", "send(:load, \"tmp/override.rb\")", ":const_set.to_proc.call(Shop, :LIMIT, :late)", "run = :const_set\n[Shop, :LIMIT].inject(&run)",
+    "Shop.enum_for(:const_set, :LIMIT, :late).size", "def self.const_set(name, value) = super", "def_delegator :Shop, :const_set", "delegate :const_set, to: :Shop", "Shop.define_method(:const_set) { }",
+    "class Shop\n  def self.const_set(name, value) = 1\n  def self.method_added(name) = public_send(name, :LIMIT, :late)\nend", "\"ERB\".constantize.new(code)", "Struct.new(name)",
+    "send(:alias_method, :put, :const_set)", "options = { inline: code }\nrender(**options)", "def send(name, *rest) = super", "object_double(path).as_stubbed_const", "stub_const(path, :late)", "concerning(name) { }", "\"const_\#{kind}\".to_sym",
     "class Shop\n  def self.const_missing(name) = :early\nend", "class Module\n  def const_added(name) = super\nend", "class Module\n  define_method(name) { |*| 1 }\nend",
     "class Module\n  define_method(:const_missing) { |_| 1 }\nend", "class Module\n  alias_method :const_missing, :other\nend",
     "render(inline: code)", "load File.join(root, \"limits.conf\")", "Kernel.load(\"limits.conf\")", "class ??? broken",
@@ -68,9 +75,9 @@ class LiteralConstantsTest < Minitest::Test
   end
 
   def test_what_writes_no_other_type_keeps_it
-    ["class Late < Shop\n  LIMIT = 3\nend", 'stub_const("Shop::LIMIT", 1)', "Shop.const_set(:OTHER, build)", "Shop.send(:limit)", "Shop.send(name)", "Shop.const_get(name)", "load \"lib/other.rb\"", "load path", "Page.load(where(\"a > ?\"), :last)",
-     "names.map(&:to_s)", "values.inject(:+)", "def put(name) = Shop.send(name, 1)\nput(:other)", "Shop.class_eval(\"def a = 1\")", "Shop.class_eval { attr_reader name }",
-     "def make(name) = Shop.class_eval(\"def \#{name} = 1\")\nmake(:other)"]
+    ["class Late < Shop\n  LIMIT = 3\nend", 'stub_const("Shop::LIMIT", 1)', "Shop.const_set(:OTHER, build)", "Shop.send(:limit)", "Shop.send(name)", "Shop.const_get(name)", "load \"lib/1.rb\"", "load File.expand_path(\"../lib/1.rb\", __dir__)", "load Rails.root.join(\"lib\", \"1.rb\")", "file = Rails.root.join(\"lib\", \"1.rb\")\nload file", "load Gem.bin_path(\"rake\", \"rake\")", "execute :docker, :load, \"image.tar\"", "render inline: true", "CODES = %w[const_get]", "Page.load(where(\"a > ?\"), :last)",
+     "names.map(&:to_s)", "values.inject(:+)", "Shop.class_eval(\"def a = 1\")", "Shop.class_eval { attr_reader name }",
+     "def each(&block) = names.each(&block)", "DONE = proc { 1 }\nnames.each(&DONE)", "names.each(&method(:puts))", "delegate :name, to: :shop"]
       .each { |text| assert_equal "::Integer", types(HELD, text)["Shop::LIMIT"], text }
   end
 
@@ -78,6 +85,15 @@ class LiteralConstantsTest < Minitest::Test
     assert_equal({ "Shop::LIMIT" => "::Integer" }, types(HELD, unread: ["<%= Shop::LIMIT %>"]))
     ["<% Shop.const_set(name, 1) %>", "<%= shop.send(name, :LIMIT, 1) %>", "<%= Shop.public_send name, :LIMIT, 1 %>", "<%= Shop.method(name).call(:LIMIT, 1) %>", "<%= Shop.send(*args) %>"].each { assert_empty types(HELD, unread: [_1]), _1 }
     ["<%= shop.send(:total) %>", "<%= shop.public_send(\"#{name}?\") %>", "<% if request.method == 'GET' %>", "Click to send it."].each { refute_empty types(HELD, unread: [_1]), _1 }
+  end
+
+  def test_a_file_no_list_names_counts_by_what_it_assigns
+    refute_empty types(HELD, others: ["limit = Shop::LIMIT", "OTHER = 1", "LIMIT == 1"])
+    ["LIMIT = 1", "Shop::LIMIT ||= 1", "- LIMIT", "name: \"LIMIT\""].each { |text| assert_equal text == "- LIMIT", types(HELD, others: [text]).any?, text }
+  end
+
+  def test_a_string_that_is_no_text_stops_nothing
+    assert_equal({ "Shop::LIMIT" => "::Integer" }, types(HELD, "BYTES = \"\\xFF\""))
   end
 
   def test_a_method_of_the_value_takes_the_type_away
