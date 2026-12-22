@@ -41,6 +41,17 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def self.direct?: (Prism::Node) -> bool
 
+    # Whether any of the texts changes the parameters of an object it was
+    # handed, or may: a filter's object, a service, or a helper that holds
+    # the controller or its request writes what the controller reads next,
+    # from a file the reach does not follow. A name tells no class, so any
+    # receiver that is not a constant counts.
+    # : (Hash[String, String]) -> bool
+    def self.changes_handed?: (Hash[String, String]) -> bool
+
+    # : (Prism::Node, Prism::Node?) -> bool
+    def self.handed_change?: (Prism::Node, Prism::Node?) -> bool
+
     # : (Prism::Node, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
     def self.walk: (Prism::Node, Array[String], String, Hash[String, Hash[String, untyped]], Hash[String, Hash[String, untyped]]) -> void
 
@@ -90,6 +101,23 @@ module Sigfactory
     # : (Prism::Node?) -> bool
     def self.params_call?: (Prism::Node?) -> bool
 
+    # Whether a call takes a writer or a reader of the params by its name.
+    # : (Prism::CallNode) -> bool
+    def self.names_params?: (Prism::CallNode) -> bool
+
+    # Whether a receiver is an object the text was handed, which may be the
+    # controller: a block's parameter, a variable, or what a call gives, as
+    # `itself` does. A constant is no controller.
+    # : (Prism::Node?) -> bool
+    def self.handed?: (Prism::Node?) -> bool
+
+    # : (Prism::Node?) -> bool
+    def self.constant?: (Prism::Node?) -> bool
+
+    # The params of self or of an object the text was handed.
+    # : (Prism::Node?) -> bool
+    def self.params_of?: (Prism::Node?) -> bool
+
     # : (Prism::Node?) -> String?
     def self.literal: (Prism::Node?) -> String?
 
@@ -133,6 +161,9 @@ module Sigfactory
     # request's, and the one that gives it another request.
     REBINDERS: Array[String]
 
+    # The variables a controller keeps them in, which hand out the same objects.
+    VARIABLES: Array[String]
+
     # The readers that hand out the params a write can then change.
     HANDLES: Array[String]
 
@@ -175,8 +206,13 @@ module Sigfactory
     # : (Prism::Node?) -> bool
     def self.dynamic?: (Prism::Node?) -> bool
 
-    # The names that a view or a helper calls on its controller, and
-    # whether one calls one whose name its text does not give.
+    # A write of params in the text of a view or a helper, whose params are
+    # the controller's own object: an assignment of a key, in any form, or a
+    # call that changes them. A template is no Ruby text, so this is a pattern.
+    VIEW_WRITE: Regexp
+
+    # The names that a view or a helper calls on its controller, whether one
+    # calls one whose name its text does not give, and whether one changes params.
     # : (Hash[String, String]) -> Hash[String, untyped]
     def self.controller_calls: (Hash[String, String]) -> Hash[String, untyped]
 
@@ -185,8 +221,8 @@ module Sigfactory
     # conformance saw: the routes, each dispatched class with the classes
     # and modules of the application among its ancestors, the hooks, and
     # the key params wrapping writes.
-    # : (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], ?direct: bool) -> Hash[String, Array[Hash[String, untyped]]]
-    def self.held: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], ?direct: bool) -> Hash[String, Array[Hash[String, untyped]]]
+    # : (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], ?direct: bool, ?handed: bool) -> Hash[String, Array[Hash[String, untyped]]]
+    def self.held: (Hash[String, Hash[String, Hash[String, untyped]]], Hash[String, untyped], Hash[String, untyped], ?direct: bool, ?handed: bool) -> Hash[String, Array[Hash[String, untyped]]]
 
     # The reason no read holds in this application, or nil.
     # : (Hash[String, untyped], Hash[String, untyped]) -> String?
