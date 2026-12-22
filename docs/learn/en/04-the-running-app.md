@@ -2,8 +2,9 @@
 title: "How it works · Chat 4: Ask the running app"
 ---
 
-From here on, we look inside sigfactory.
-Where does it learn what to write in the manual, the RBS?
+::: summary In this chat
+From here on, we look inside sigfactory. It asks the running app what to write in the manual, the RBS. What it does not know, it says it does not know.
+:::
 
 ## 1. It is not in the code
 

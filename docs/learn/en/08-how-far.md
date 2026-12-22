@@ -2,8 +2,10 @@
 title: "How it works · Chat 8: How far along is it?"
 ---
 
-The last chat is about numbers.
+::: summary In this chat
+This chat shows in numbers how far sigfactory is today.
 They were measured on 22 December 2026, at sigfactory's commit [0c638d2](https://github.com/meganemura/sigfactory/commit/0c638d21ec9bd10a189e4fe64581546a0313b18a).
+:::
 
 ## 1. The goal
 
