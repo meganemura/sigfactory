@@ -31,6 +31,18 @@ class RenamedTest < Minitest::Test
     assert_equal "#{OPEN}Coupon.method(:extend).call(Loud)\n", plain(given, "Coupon.method(\"attach\").call(Loud)\n").last
   end
 
+  # A name in parts or by an escape is written out, so that a reader that
+  # looks for the word finds it, and each line stays where it was.
+  def test_a_name_that_a_literal_hides_is_written_out
+    call = "Coupon.attach(Loud)\n"
+    ['alias attach :"ex\x74end"', 'alias_method :attach, "ex" "tend"', 'alias_method :attach, "ex#{"tend"}"', 'alias_method(:"at\x74ach", :extend)'].each do |given|
+      assert_equal "Coupon.extend(Loud)\n", plain("class Module\n  #{given}\nend\n", call).last, given
+    end
+    assert_equal "Coupon.send(:extend, Loud) # é\n", plain("Coupon.send(:\"ex\\x74end\", Loud) # é\n").last
+    assert_equal "Coupon.send((:extend\n), Loud)\n", plain("Coupon.send(\"ex\" \\\n  \"tend\", Loud)\n").last
+    assert_equal "Coupon.send(:extend, Loud)\n", plain("class Module\n  alias attach extend\nend\n", "Coupon.send(:\"at\\x74ach\", Loud)\n").last
+  end
+
   def test_a_prefix_of_delegate_is_a_name
     assert_equal "shelf.extend(Loud)\n", plain("delegate :extend, to: :klass, prefix: true\n", "shelf.klass_extend(Loud)\n").last
     assert_equal "shelf.extend(Loud)\n", plain("delegate :extend, to: :klass, prefix: :its\n", "shelf.its_extend(Loud)\n").last
@@ -44,6 +56,8 @@ class RenamedTest < Minitest::Test
       "class Module\n  alias_method NAME, :extend\nend\n",
       "class Module\n  alias << include\nend\n",
       "class Module\n  alias attach include\n  alias attach prepend\nend\n",
+      "class Module\n  alias send extend\nend\n",
+      "class Module\n  alias_method :define_method, :include\nend\n",
       "HOW = Coupon.method(:extend)\n",
       "HOW = :extend.to_proc\n",
       "delegate :extend, to: :klass, prefix: PREFIX\n",
@@ -57,6 +71,7 @@ class RenamedTest < Minitest::Test
       "class Coupon\n  alias total count\n  alias_method :sum, :total\n  extend Loud\nend\n",
       "class Coupon\n  %w[total sum].each { |name| alias_method \"\#{name}_was\", name }\n  def as_json(*) = super(include: :lines)\nend\n",
       "class Coupon\n  define_method(:attach) { |on| on }\n  delegate :extend, to: :klass\n  respond_to?(:extend)\nend\n",
+      "class Module\n  alias_method :extend, :extend\n  def note = \"a\\nb\"\nend\n",
       "alias attach\n"
     ].each do |text|
       files = { "a.rb" => text, "b.rb" => "Coupon.sum(1)\nCoupon.attach(Loud)\n" }
