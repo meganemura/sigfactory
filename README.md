@@ -29,7 +29,7 @@ It also writes a skeleton of every other class and module the app defines—exac
 
 Ruby 3.4 or later, and Steep 2.1. sigfactory is tested with Rails 8.1.4.1 and SQLite.
 
-sigfactory boots the app with `bin/rails runner` to read its models (`init`, `facts`, and `rbs`, and `check` when the facts are out of date), and reads the tables from `db/schema.rb` or `db/structure.sql`, so with SQLite or PostgreSQL on Rails 8.1 or later the database can stay down. It asks the database only for a table that the file does not settle, such as a view or a column of a type that Active Record does not know. An app that uses another adapter or runs an older Rails needs a database that accepts connections. `check --frozen` boots nothing.
+sigfactory boots the app with `bin/rails runner` to read its models (`init`, `facts`, and `rbs`, and `check` when the facts are out of date), and reads the tables from `db/schema.rb` or `db/structure.sql`, so with SQLite or PostgreSQL on Rails 8.1 or later the database can stay down. It asks the database only for a table that the file does not settle, such as a view or a column of a type that Active Record does not know. An app that uses another adapter, changes the adapter in a way that may change a column's type, or runs an older Rails needs a database that accepts connections. `check --frozen` boots nothing.
 
 ## Quick start
 
