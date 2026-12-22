@@ -119,6 +119,36 @@ class ParametersTest < Minitest::Test
     assert_equal({ "item" => "::Integer" }, decide(method, [call, sent.with(arguments: [["sym", "::Symbol"]])]), "a literal name is read from the text")
   end
 
+  # An iterator of the checked code's own may run its block on any object.
+  def test_a_block_of_an_iterator_the_code_defines_opens_it
+    text = "class Other\n  def go(c) = c.map { pack(5) }\n  def map(&) = instance_exec(&)\nend"
+    assert_equal({ "item" => "the block around the call of pack at app/models/crate.rb:2 may run on another object, so sigfactory leaves its parameters untyped" },
+                 decide(method, [call], P.names_in(PATH, text)))
+  end
+
+  # A subclass may publish the method, and the receiver of an unresolved
+  # call is unknown, so the name alone decides.
+  def test_a_visibility_call_that_may_publish_the_name_opens_a_private_method
+    names = ->(line) { P.names_in(PATH, "class Case < Crate\n  #{line}\nend") }
+    reason = { "item" => "a visibility call at app/models/crate.rb:2 may make it public, so sigfactory leaves its parameters untyped" }
+    ["public :pack", "public \"pack\"", "protected :pack", "public(*private_instance_methods)", "public list", "Case.public(name)"].each do |line|
+      assert_equal reason, decide(method, [call], names.(line)), line
+    end
+    ["public :size", "private :pack", "public", "public def size = 1", "public attr_reader(:size)", "public memoize(def size = 1)"].each do |line|
+      assert_equal({ "item" => "::Integer" }, decide(method, [call], names.(line)), line)
+    end
+  end
+
+  def test_a_call_in_a_block_of_another_class_opens_it
+    names = ->(owner, body) { P.names_in(PATH, "class #{owner}\n  def go(c) = #{body}\nend") }
+    reason = { "item" => "the block around the call of pack at app/models/crate.rb:2 may run on another object, so sigfactory leaves its parameters untyped" }
+    ["c.instance_eval { pack(5) }", "c.instance_exec(5) { |n| self.pack(n) }", "-> { pack(5) }", "c.instance_eval { def x = pack(5) }", "c.instance_eval { map { pack(_1) } }", "super { pack(5) }"].each do |body|
+      assert_equal reason, decide(method, [call], names.("Other", body)), body
+      assert_equal({ "item" => "::Integer" }, decide(method, [call], names.("Crate", body)), body)
+    end
+    ["pack(5)", "c.each { _1.pack(5) }", "c.map { pack(5) }", "c.each { |x| x.map { pack(_1) } }"].each { |body| assert_equal({ "item" => "::Integer" }, decide(method, [call], names.("Other", body)), body) }
+  end
+
 # singleton_method hands out a Method of a singleton method, private or
 # not, as ClosedWorld lists among the method objects.
 def test_singleton_method_by_a_name_that_is_no_literal_opens_it

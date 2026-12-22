@@ -417,6 +417,20 @@ module Sigfactory
     # : (Hash[String, String], Array[String], Array[Contracts::Contract], Facts) -> Hash[String, String]
     def written_by_templates: (Hash[String, String], Array[String], Array[Contracts::Contract], Facts) -> Hash[String, String]
 
+    # The Ruby files whose top level the boot ran, so what the facts say of a
+    # class holds what they mix in: the ones it loaded, as the facts' inputs
+    # name them. A template runs when it is rendered, a file of
+    # config/environments in its own environment alone, and what defines
+    # test data when a test asks.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def ran: (Facts) -> Set[String]
+
+    # The last names of the classes and modules the booted app holds.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def booted_names: (Facts) -> Set[String]
+
     # The typed methods of a library, as "Owner#name", that a text gives
     # another body where the booted app cannot say so, each with the place:
     # on one object (`def response.headers`, `define_singleton_method`,

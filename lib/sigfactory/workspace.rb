@@ -20,6 +20,7 @@ require_relative "ledger"
 require_relative "inputs"
 require_relative "outline"
 require_relative "reassigned"
+require_relative "frame_writes"
 require_relative "next_values"
 require_relative "parameters"
 require_relative "plain"
@@ -950,7 +951,7 @@ module Sigfactory
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
-      found.merge!(replaced_readers(typed, Redefined.definitions(every), ClosedWorld.mixed_later(every), facts)) unless typed.empty?
+      found.merge!(replaced_readers(typed, Redefined.definitions(every), ClosedWorld.mixed_later(every, ran: ran(facts), held: booted_names(facts)), facts)) unless typed.empty?
       hierarchy = receivers(every.values, facts) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
@@ -1031,6 +1032,22 @@ module Sigfactory
       end
       found
     end
+
+    # The Ruby files whose top level the boot ran, so what the facts say of a
+    # class holds what they mix in: the ones it loaded, as the facts' inputs
+    # name them. A template runs when it is rendered, a file of
+    # config/environments in its own environment alone, and what defines
+    # test data when a test asks.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def ran(facts)
+      facts.inputs.files.keys.select { |path| path.end_with?(".rb") && !path.start_with?("config/environments/", "test/", "spec/") }.to_set - facts.unloaded
+    end
+
+    # The last names of the classes and modules the booted app holds.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def booted_names(facts) = known_classes(facts).flat_map(&:keys).to_set { _1.split("::").last.to_s }
 
     # The typed methods of a library, as "Owner#name", that a text gives
     # another body where the booted app cannot say so, each with the place:
@@ -2104,8 +2121,18 @@ module Sigfactory
       # callers of a gem outside its own text are not shown at all.
       apart = plain? ? {} : Assigned.run(other_texts(texts.keys + facts.templates.map(&:path))) #: Hash[String, String]
       sets = Workspace.variable_sets(apart.merge(texts), responders: responders(texts, facts))
+      # A Binding writes a local by its name, from any file (FrameWrites).
+      outside = library(facts, texts.keys)
+      rendered = facts.templates.filter_map { |template| (source = template.code) && [template.path, source] }.to_h
+      by_name = FrameWrites.anywhere(rendered.merge(apart, texts), outside.unread + (outside.others.keys - apart.keys).reject { _1.start_with?("test/", "spec/") }.map { outside.others.fetch(_1) })
+      named = {} #: Hash[[String, Integer], String]
+      texts.each do |path, text|
+        found = FrameWrites.scan(text, by_name)
+        found.defs.each { |line, why| named[[path, line]] = why }
+        found.lines.each { early_lines << [path, _1] }
+      end
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
-      code = Assigned::Code.new(texts, facts.templates, library: library(facts, texts.keys))
+      code = Assigned::Code.new(texts, facts.templates, library: outside)
 # Research: the parameters of a mailer's actions from the class calls
 # that deliver them (Signatures#own_mailer_actions).
 mailer_parameters = ENV["SIGFACTORY_MAILER_PARAMETERS"] == "1"
@@ -2125,7 +2152,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       shapes = call_shapes(texts, facts)
       replaced = Replaced.writes(code, facts.controllers)
-      lets = memoized(texts, facts)
+      lets = memoized(texts, facts).map { |path, owner, name, line, refused| [path, owner, name, line, refused || named[[path, line]]] } #: Array[[String, String, String, Integer, String?]]
       decisions = Results::NONE
       # What the last round saw, which the ledger reads its deps from.
       seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]?
@@ -2161,7 +2188,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         unfollowed_lines.merge(early_lines)
         observed = project.calls(typed)
         results = shaped(results, shapes, observed) unless shapes.empty?
-        reasons = early.merge(redefined)
+        reasons = named.merge(early, redefined)
         unless lets.empty?
           rows, refused = let_results(project, lets)
           results += rows
