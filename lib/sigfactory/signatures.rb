@@ -3748,7 +3748,7 @@ module Sigfactory
       def queries
         tableless = @writer.tableless(@name) or return []
         leave("table #{tableless.table}",
-              "it does not exist in the database sigfactory read, so the class answers the query methods untyped and a record answers no column",
+              "neither the schema file nor the database sigfactory could ask has it, so the class answers the query methods untyped and a record answers no column",
               "create the table with a migration; sigfactory reads the app again when db/schema.rb changes")
         rails?(CLASS_METHODS) ? ["extend ::#{CLASS_METHODS}[untyped, untyped, untyped]"] : []
       end
