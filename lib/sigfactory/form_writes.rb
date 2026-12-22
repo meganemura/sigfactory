@@ -35,6 +35,9 @@ module Sigfactory
     SET = "@attributes" #: String
     VARIABLES = [SET, "@default_attributes", "@attribute_types", "@pending_attribute_modifications", "@scale", "@precision", "@limit"].freeze #: Array[String]
     BY_NAME = %i[instance_variable_get instance_variable_set].freeze #: Array[Symbol]
+    # The calls that run a text. One that is no literal hides its code,
+    # which may change any attribute.
+    EVALS = ClosedWorld::STRING_EVALS #: Array[Symbol]
     # A text that holds code which reaches one of them.
     CODE = /(?:\A|[^\w.#:-])(?:#{CHANGERS.join("|")})[ (]+:|@attributes\b|instance_variable_[gs]et|instance_values|\b(?:#{HIDDEN.first(2).join("|")})\b/ #: Regexp
     # The blocks that run on another object than the text around them says.
@@ -165,7 +168,7 @@ module Sigfactory
       return if @read.include?(node)
 
       text = node.unescaped.scrub
-      names = CHANGERS.map(&:to_s) + HIDDEN + VARIABLES.first(4) + BY_NAME.map(&:to_s) + ["instance_values"]
+      names = CHANGERS.map(&:to_s) + HIDDEN + VARIABLES.first(4) + BY_NAME.map(&:to_s) + EVALS.map(&:to_s) + ["instance_values"]
       return any(node) if names.include?(text)
       return unless node.is_a?(Prism::StringNode) && text.match?(CODE)
 
@@ -176,7 +179,7 @@ module Sigfactory
     # @rbs place: Place
     #: (Prism::CallNode, Place) -> void
     def call(node, place)
-      return any(node) if HIDDEN.include?(node.name.to_s) || (node.name == :instance_values && lands?(node, place))
+      return any(node) if HIDDEN.include?(node.name.to_s) || (node.name == :instance_values && lands?(node, place)) || hides_code?(node, place)
       return variable(node, node.arguments&.arguments || [], place) if BY_NAME.include?(node.name)
 
       given = node.arguments&.arguments || []
@@ -205,6 +208,26 @@ module Sigfactory
       name = spelled(slot)
       @read << slot if slot && name
       any(node) if (name.nil? || VARIABLES.include?(name)) && lands?(node, place)
+    end
+
+    # Whether the call runs code that the text does not show, after the boot
+    # and where it may reach a form: on one, or in a frame, from which it
+    # reaches every class.
+    # @rbs node: Prism::CallNode
+    # @rbs place: Place
+    #: (Prism::CallNode, Place) -> bool
+    def hides_code?(node, place)
+      given = node.arguments&.arguments || []
+      name = node.name
+      if ClosedWorld::SENDS.include?(name) && (first = given.first) && EVALS.map(&:to_s).include?(spelled(first))
+        @read << first
+        name = spelled(first).to_s.to_sym
+        given = given.drop(1)
+      end
+      return false unless EVALS.include?(name) && !given.empty? && !given.first.is_a?(Prism::StringNode)
+      return false if boot_ran?(node, place)
+
+      name == :eval || lands?(node, place)
     end
 
     # The attributes a changer names, or any where the text does not say.
@@ -236,6 +259,16 @@ module Sigfactory
       # called.
       return true if on_self && place.method && @macros.include?(place.method)
 
+      boot_ran?(node, place)
+    end
+
+    # Whether the boot ran the call, and nothing runs it again.
+    # @rbs node: Prism::CallNode
+    # @rbs place: Place
+    #: (Prism::CallNode, Place) -> bool
+    def boot_ran?(node, place)
+      receiver = node.receiver
+      on_self = receiver.nil? || receiver.is_a?(Prism::SelfNode)
       concern, offset = place.hosted
       return false if @skipped.any? { _1.cover?(offset || node.location.start_offset) }
       # The concern's block runs where a class body mixes the concern in,

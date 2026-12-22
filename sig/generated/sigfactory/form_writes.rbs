@@ -28,6 +28,10 @@ module Sigfactory
 
     BY_NAME: Array[Symbol]
 
+    # The calls that run a text. One that is no literal hides its code,
+    # which may change any attribute.
+    EVALS: Array[Symbol]
+
     # A text that holds code which reaches one of them.
     CODE: Regexp
 
@@ -160,6 +164,14 @@ module Sigfactory
     # : (Prism::CallNode, Array[Prism::Node], Place) -> void
     def variable: (Prism::CallNode, Array[Prism::Node], Place) -> void
 
+    # Whether the call runs code that the text does not show, after the boot
+    # and where it may reach a form: on one, or in a frame, from which it
+    # reaches every class.
+    # @rbs node: Prism::CallNode
+    # @rbs place: Place
+    # : (Prism::CallNode, Place) -> bool
+    def hides_code?: (Prism::CallNode, Place) -> bool
+
     # The attributes a changer names, or any where the text does not say.
     # @rbs node: Prism::CallNode
     # @rbs given: Array[Prism::Node]
@@ -173,6 +185,12 @@ module Sigfactory
     # @rbs place: Place
     # : (Prism::CallNode, Place) -> bool
     def settled?: (Prism::CallNode, Place) -> bool
+
+    # Whether the boot ran the call, and nothing runs it again.
+    # @rbs node: Prism::CallNode
+    # @rbs place: Place
+    # : (Prism::CallNode, Place) -> bool
+    def boot_ran?: (Prism::CallNode, Place) -> bool
 
     # Whether the receiver of a call may be a form, or an object of one.
     # @rbs node: Prism::CallNode

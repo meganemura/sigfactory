@@ -1850,12 +1850,12 @@ module Sigfactory
       end
 
       # Why the cast of an attribute may read as another class, where the
-      # app's code plainly makes an object that converts to one.
+      # app's code gives an object a conversion that may give one.
       # @rbs attribute: Facts::FormAttribute
       #: (Facts::FormAttribute) -> String?
       def strange_conversion(attribute)
         name = FORM_CONVERSIONS.fetch(attribute.cast.to_s, []).find { @written.key?("#{FORM_READER} #{_1}") } or return
-        "#{@written.fetch("#{FORM_READER} #{name}")} makes an object whose #{name} gives another class than Ruby's own does, and the attribute would read as that"
+        "#{@written.fetch("#{FORM_READER} #{name}")} gives an object a #{name} that may give another class than Ruby's own does, and the attribute would read as that"
       end
 
       # What the types of the forms' attributes take for granted.

@@ -21,8 +21,9 @@ Where the conditions below hold, the reader of an attribute returns the class of
 |---|---|
 | `:integer`, `:big_integer` | `Integer?` |
 | `:float` | `Float?` |
-| `:decimal` with no scale, or one above 0 | `BigDecimal?` |
+| `:decimal` with no scale, or a whole one above 0 | `BigDecimal?` |
 | `:decimal` with a scale of 0 or below | `Integer?`, since `BigDecimal#round(0)` gives an `Integer` |
+| `:decimal` with another scale, as 0.5 | untyped, since `round` takes the scale's own `to_int` |
 | `:boolean` | `bool?` |
 | `:string`, `:immutable_string` | `String?` |
 
@@ -47,6 +48,7 @@ An attribute has a type where all of these hold, for its class and for each clas
 - **C3. Nothing changes the reader or the type after the boot.**
   - This is the question that `Workspace#replaced_readers` asks for a model's columns, so a form class joins its owners. It reads sent names, code in a text, modules mixed in later, and class bodies that the boot did not run.
   - What changes a reader is every class method of Active Model's modules that writes one or its type: `attribute`, `alias_attribute`, `define_attribute_method` and its plural, `attribute_method_prefix`, `_suffix`, and `_affix`, `undefine_attribute_methods`, `decorate_attributes`, and `normalizes`. A test holds this list to the class methods of the installed Active Model, so a new one fails it.
+  - A text that is run and not shown, as `OrderForm.class_eval(File.read(path))` runs one, may change any attribute. It counts on a form, on a value of an unknown class, and with a plain `eval` anywhere, unless the boot ran it.
 - **C4. The set of values is written only through the cast.** It is the variable `@attributes`, so the rule on written variables holds it: `Outline.writes_on` with `Receivers` says which writes can land on an object of the class, and a controller's own `@attributes` cannot. A read counts as a write here, since the set can be changed in place. So do `instance_variable_get`, `instance_variable_set`, and `instance_values` with a name that the text does not give, called or sent, and a loader that can build an object of the class.
 - **C5. A writer says what the cast can read.** No text shows every object that answers `to_i`. So the writer takes the type, as a model's does, and the caller's value is checked against it.
 
@@ -58,7 +60,7 @@ An attribute has a type where all of these hold, for its class and for each clas
 | `:string`, `:immutable_string` | `::_ToS` | every object has one |
 | `:boolean` | `untyped` | every value gives true, false, or nil |
 
-- **C6. No conversion in plain sight is strange.** A cast calls `to_i`, `to_f`, `to_d`, or `to_s` on a value it does not know, and keeps the answer. So the types that call one go where a text of the app plainly gives an object another kind of answer: a `Struct` or a `Data` with a member of that name, an `OpenStruct` with that key, an `attr_reader`, a `define_method` or an alias of it, or a def whose last value or `return` is a literal of another class. `map(&:to_i)`, `send(:to_i)`, and `def to_s = name` take nothing away. A `delegate` is as good as the conversion it reaches, which is read where it is written.
+- **C6. Every conversion the app writes shows its class.** A cast calls `to_i`, `to_f`, `to_d`, or `to_s` on a value it does not know, and keeps the answer. So the types that call one go where a text of the app gives an object that conversion, unless every end of its def shows that it gives the class of Ruby's own. An end shows it as a literal of the class, `nil`, `super`, a `raise`, `Integer(...)` and the like, or a call of the same conversion on another object, as `def to_s = value.to_s` does. Any other end takes the types away: a method, a constant, a variable, a product. So does the name of a conversion wherever a text hands it on: a member of a `Struct`, a key of an `OpenStruct`, `attr_reader`, `define_method`, an alias. A `method_missing` with an end that is not `super` takes the types that call `to_i`, `to_f`, or `to_d`. `map(&:to_i)` and `send(:to_i)` only call one, and a `delegate` is as good as the conversion it reaches, which is read where it is written.
 
 What C5 and C6 leave is a premise with a name: whatever reaches `new`, `assign_attributes`, `attributes=`, or a writer converts as Ruby's own classes do. Its `to_i` gives an `Integer`, its `to_f` a `Float`, its `to_d` a `BigDecimal`, and its `to_s` a `String`. The keys of `new` and `assign_attributes` are untyped, so a value whose type the checker does know passes there too. `sigfactory assumed` prints the sentence for each attribute that has a type. A model's columns stand on the same one today without saying so, and that is one question for both.
 

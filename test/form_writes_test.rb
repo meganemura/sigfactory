@@ -66,6 +66,21 @@ class FormWritesTest < Minitest::Test
     ].each { |code| assert_equal({ nil => "app/models/changer.rb:3" }, in_method(code), code) }
   end
 
+  # A text that is run and not shown may change any attribute of the class
+  # it runs on, and of every form where it runs in a frame.
+  def test_code_that_the_text_does_not_show
+    [
+      "OrderForm.class_eval(File.read(value))", "value.instance_eval(File.read(value))", "OrderForm.send(:class_eval, value)", "eval(value)", "value.eval(value)",
+      "OrderForm.class_eval(\"attr_reader :\#{value}\")", "OrderForm.method(:class_eval).call(value)"
+    ].each { |code| assert_equal({ nil => "app/models/changer.rb:3" }, in_method(code), code) }
+    ["Order.class_eval(value)", "OrderForm.class_eval { value }", "OrderForm.class_eval(\"def other = 1\")", "instance_eval(value)"].each { |code| assert_empty in_method(code), code }
+    evaluated = "  class_eval <<~TEXT\n    def \#{NAME} = 1\n  TEXT\n"
+    assert_empty found({ FORM => "class OrderForm\n#{evaluated}end\n" }), "the boot ran it"
+    concern = "module Paged\n  extend ActiveSupport::Concern\n  included do\n#{evaluated}  end\nend\n"
+    assert_empty of(concern)
+    assert_equal({ nil => "app/models/changer.rb:4" }, of(concern, mixed: Set["Paged"]))
+  end
+
   def test_the_set_written_in_a_form_or_in_a_module_of_one
     write = "  def raw!(value) = @attributes.write_cast_value(\"quantity\", value)\n"
     assert_equal({ nil => "app/models/changer.rb:2" }, of("class OrderForm\n#{write}end\n"))

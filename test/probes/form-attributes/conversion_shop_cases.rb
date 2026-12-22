@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# A form class in an app whose own code plainly makes an object that
+# A form class in an app whose own code makes an object that
 # converts as Ruby's own classes do not. The cast of an attribute keeps
 # what such a conversion gives, so an integer attribute reads as a String.
 SHOP = {
@@ -25,7 +25,8 @@ SHOP = {
     RUBY
     "app/models/box_code.rb" => <<~RUBY
       class BoxCode
-        def to_s = :box
+        def to_s = kind
+        def kind = :box
       end
     RUBY
   }

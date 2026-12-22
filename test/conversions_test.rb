@@ -6,20 +6,44 @@ require "sigfactory/conversions"
 class ConversionsTest < Minitest::Test
   def strange(text) = Sigfactory::Conversions.strange("app/models/box.rb" => text).keys
 
-  def test_a_conversion_that_plainly_gives_another_class
+  def test_a_conversion_that_a_text_gives_by_name
     {
       "Struct.new(:to_i)" => %w[to_i], "Data.define(:amount, :to_s)" => %w[to_s], "OpenStruct.new(to_i: \"raw\")" => %w[to_i],
       "attr_reader :to_f" => %w[to_f], "define_method(\"to_d\") { 1 }" => %w[to_d], "alias to_i label" => %w[to_i], "alias_method :to_s, :code" => %w[to_s],
-      "def to_i = \"many\"" => %w[to_i], "def to_s\n  return :none if empty?\n  name\nend" => %w[to_s], "def to_s = open? ? :open : name" => %w[to_s],
-      "def to_f = 1" => %w[to_f], "def method_missing(*) = self" => %w[to_i to_f to_d]
+      "send(:define_method, :to_i) { 1 }" => %w[to_i], "send(:attr_accessor, :to_i)" => %w[to_i], "def_delegator :@code, :upcase, :to_i" => %w[to_i],
+      "def_delegator :@code, :to_s, :to_i" => %w[to_i], "define_method(:method_missing) { |*| 1 }" => %w[to_i to_f to_d]
     }.each { |text, names| assert_equal names, strange(text), text }
   end
 
-  def test_what_shows_no_other_class
+  def test_a_body_with_an_end_that_does_not_show_the_class
+    {
+      "def to_i = \"many\"" => %w[to_i], "def to_s\n  return :none if empty?\n  super\nend" => %w[to_s], "def to_s = open? ? :open : super" => %w[to_s],
+      "def to_f = 1" => %w[to_f], "def to_i = code" => %w[to_i], "def to_i = CODE" => %w[to_i], "def to_i = @code" => %w[to_i], "def to_i\n  code = 1\n  code\nend" => %w[to_i],
+      "def to_i = 3 * 1.5" => %w[to_i], "def to_i = \"raw\".freeze" => %w[to_i], "def to_i = Integer(\"x\") rescue \"none\"" => %w[to_i], "def to_i = code.to_s" => %w[to_i],
+      "def to_i\n  return 1, 2\nend" => %w[to_i], "def to_i = to_i" => %w[to_i], "def to_s = flag && \"a\"" => %w[to_s],
+      "def to_i = Integer(code)\ndef Integer(value) = value" => %w[to_i]
+    }.each { |text, names| assert_equal names, strange(text), text }
+  end
+
+  def test_a_body_whose_every_end_shows_the_class
     [
-      "def to_s = name", "def to_s\n  parts = [first, last]\n  parts.join(\" \")\nend", "def to_i = cents / 100", "def to_i = 3", "def to_s = nil", "def to_s = \"\#{a} b\"",
-      "list.map(&:to_i)", "list.map(:to_i)", "value.send(:to_i)", "value.respond_to?(:to_d)", "delegate :to_s, :to_i, to: :name", "alias to_s inspect",
-      "def label = :none", "def method_missing(name, *) = super", "value.to_i", "\"to_i of it\""
+      "def to_s = value.to_s", "def to_s = nil", "def to_s = \"\#{a} b\"", "def to_s\n  return if empty?\n  \"a\"\nend", "def to_s = super", "def to_s = String(name)", "def to_s\nend",
+      "def to_i = 3", "def to_i = (cents / 100).to_i", "def to_i = Integer(code) rescue 0", "def to_i = raise(NotImplementedError)", "def to_d = BigDecimal(\"3\")", "def to_f = open? ? 1.5 : value&.to_f"
     ].each { |text| assert_empty strange(text), text }
+  end
+
+  def test_a_name_that_gives_no_object_a_conversion
+    [
+      "list.map(&:to_i)", "list.map(:to_i)", "value.send(:to_i)", "value.respond_to?(:to_d)", "delegate :to_s, :to_i, to: :name", "def_delegator :@name, :to_s",
+      "def_delegator :@name, :to_s, :to_s", "def_delegator :@name, :to_s, :label", "def_delegators :@name, :to_s, :to_i", "alias inspect to_s", "alias_method :label, :to_s", "undef to_s",
+      "def label = :none", "value.to_i", "\"to_i of it\""
+    ].each { |text| assert_empty strange(text), text }
+  end
+
+  def test_a_method_missing_answers_what_its_object_has_no_method_for
+    assert_equal %w[to_i to_f to_d], strange("def method_missing(name, *) = @all[name]")
+    assert_equal %w[to_i to_f to_d], strange("def method_missing(name, *)\n  return 1 if name == :one\n  super\nend")
+    assert_equal %w[to_i to_f to_d to_s], strange("class Box < BasicObject\n  def method_missing(name, *) = @all[name]\nend")
+    assert_empty strange("def method_missing(name, *)\n  log(name)\n  super\nend")
   end
 end

@@ -118,8 +118,12 @@ module Sigfactory
       return [nil, "#{kind} is a type sigfactory does not know"] unless READS.key?(kind)
       return [nil, "the type object has methods of its own"] unless type.singleton_methods.empty?
 
-      # BigDecimal#round gives an Integer for a scale of 0 or below.
-      whole = kind == "ActiveModel::Type::Decimal" && type.scale && type.scale <= 0
+      # BigDecimal#round gives an Integer for a scale of 0 or below, and it
+      # rounds by what a scale that is no Integer converts to.
+      scale = kind == "ActiveModel::Type::Decimal" && type.scale
+      return [nil, "the scale of the attribute is no whole number"] unless !scale || scale.instance_of?(Integer)
+
+      whole = scale && scale <= 0
       [whole ? "::Integer" : READS.fetch(kind), nil]
     end
 
