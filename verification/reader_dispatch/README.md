@@ -193,3 +193,14 @@ one predicted ID for the independent integer and must fall one short.
 This is a differential test under the ledger dependency semantics.
 Neither number is a count of typed calls or a guarantee about all
 applications.
+
+## The object yielded by respond_to
+
+Run `SIGFACTORY_CHECKER=scarp bundle exec ruby -Itest /path/to/collector.rb`
+on a candidate with the collector contract. Each case boots a separate
+Shop copy and observes the yielded object before Rails negotiates the
+response. The probe compares that observation with the block parameter
+parsed from generated RBS. It expects the standard type on the control
+and withdrawal for direct replacement, inline prepend and reloading an
+initializer that returned early. It makes no claim about the response
+body or the type of the action result.
