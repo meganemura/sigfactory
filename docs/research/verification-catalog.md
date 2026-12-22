@@ -6026,3 +6026,18 @@ This tests sensitivity of the current analysis. It does not establish
 runtime reachability, completeness of callback or alias analysis, or
 absence of post-routing cache changes. Main-router counts exclude mounted
 engines. No production coverage credit.
+
+#### Callback default evaluation precedes the body
+
+Run `ruby verification/metrics/callback_read.rb` in a standalone process.
+The probe compares RouteReach.held under synthetic single-route facts
+with real Action Pack 8.1.4.1 controller dispatch. With the analyzer at
+042ead99, direct and aliased writes in a callback body prevented acceptance.
+An unrelated write preserved String. Positional and keyword defaults
+writing the same key both yielded Array while the analyzer accepted the
+read. The probe intentionally exits nonzero on such a mismatch.
+
+GuardedRoute.clean cannot be inferred from this body scan alone. Include
+default expressions and their transitive calls in effect and reachability
+analysis. Omitted arguments evaluate defaults before entering the body.
+Supplying an argument may skip that effect. No claim about any application.
