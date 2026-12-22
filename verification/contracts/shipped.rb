@@ -87,7 +87,7 @@ module Contracts
                     else
                       member(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache)
                     end
-          typed = typed.with(calls: row.fetch(:calls, []), closed: row.fetch(:closed, false))
+          typed = typed.with(calls: row.fetch(:calls, []), closed: row.fetch(:closed, false), makes: row.fetch(:makes, []))
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{label}", premises:, typed: [typed], guards: [], assumed: assumed(folder) + row.fetch(:assumes, []))
         end
       end
@@ -233,11 +233,12 @@ module Contracts
 
     # The contracts, each that rests on a value a library holds with the
     # premise such types share. One rests on it where it reads the variable,
+    # where a class that a library's constant holds makes its value (makes),
     # where its guard keeps the value in one, and where its type or its guard
     # reads through a method that does, however far.
     def self.resting(contracts)
       members = contracts.flat_map(&:typed)
-      held = members.select { _1.reads || _1.reaches }.to_set(&:method_name)
+      held = members.select { _1.reads || _1.reaches || _1.makes.any? }.to_set(&:method_name)
       nil while members.any? { |member| member.by.any? { held.include?(_1) } && held.add?(member.method_name) }
       contracts.map do |contract|
         rests = contract.typed.any? { held.include?(_1.method_name) } || contract.guards.any? { _1.kept || held.include?("#{_1.owner}##{_1.reader}") }
