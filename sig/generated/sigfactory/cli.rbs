@@ -8,6 +8,8 @@ module Sigfactory
 
     @unanswered: Hash[String, String]
 
+    @declared: Declarations?
+
     @merged: (^() -> Facts)?
 
     @decisions: Results::Decisions?

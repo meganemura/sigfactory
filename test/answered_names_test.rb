@@ -8,7 +8,7 @@ class AnsweredNamesTest < Minitest::Test
   # Each call of app/models/proxied.rb, with whether it stays refused.
   CALLS = {
     "Row.new(order).total" => false,
-    "Copy.new(order).label" => false,
+    "Copy.new(order).total" => false,
     "Forward.new.total" => false,
     "Miss.new.total" => false,
     "Hidden.new.total" => false,
@@ -25,6 +25,15 @@ class AnsweredNamesTest < Minitest::Test
     "Plain.new.total" => true,
     "Row.nwe(order)" => true,
     "(order.total ? Miss.new : Plain.new).total" => true,
+    "Order.first&.extra" => true,
+    "Customer.first&.extra" => true,
+    "Row.new(order).totl" => true,
+    "Forward.new.totl" => true,
+    "plain = Order.where(id: 1).first!; plain.extra" => true,
+    "Order.order(:id).each { |one| one.extra }" => true,
+    "rich = Order.select(\"orders.*, 3 AS extra\").first!; rich.extra" => false,
+    "Order.where(id: 1).select(\"orders.*, 3 AS extra\").each { |one| one.extra }" => false,
+    "found.extra" => false,
     "Order.first&.extraa" => true,
     "Order.first&.totl" => true,
     "Order.new.extra" => true,
@@ -63,6 +72,7 @@ class AnsweredNamesTest < Minitest::Test
       class Current < ActiveSupport::CurrentAttributes
         attribute :total
       end
+      def found = Order.find(1)
       def run(order)
     #{CALLS.keys.map { "    #{_1}\n" }.join}  end
     end
@@ -84,7 +94,7 @@ class AnsweredNamesTest < Minitest::Test
   def answered?(message, texts = {}, facts = Shop.facts, id: "Ruby::NoMethod", at: [1, 0])
     diagnostic = Sigfactory::Diagnostic.new(path: "app/models/order.rb", line: at[0], column: at[1], severity: "error", id: id, message: message,
                                             model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil)
-    Sigfactory::AnsweredNames.new(-> { facts }, -> { texts }).answered?(diagnostic)
+    Sigfactory::AnsweredNames.new(-> { facts }, -> { texts }) { |name| name == "upcase" }.answered?(diagnostic)
   end
 
   # Whether a record is refused a name that the text may give it.
@@ -108,19 +118,43 @@ class AnsweredNamesTest < Minitest::Test
     ["singleton(::Order)", "::Order::ActiveRecord_Relation", "(::Order & ::Order::_Unsaved)", "::Integer", "(::Order | nil)"].each do |type|
       refute answered?("Type `#{type}` does not have method `extra`", texts), type
     end
-    assert answered?("Type `(::Order | ::Customer)` does not have method `extra`", texts)
+    refute answered?("Type `(::Order | ::Customer)` does not have method `extra`", texts)
+    texts = { "app/models/report.rb" => "Coupon.select(\"1 AS extra\")" }
+    assert answered?("Type `(::Coupon | ::GiftCoupon)` does not have method `extra`", texts)
   end
 
-  # The names that Rails and RSpec answer in a method_missing are known.
-  def test_a_library_s_method_missing_counts_where_its_names_are_not_known
+  # A library's method_missing answers a few names and refuses the rest; the
+  # app's own, also one that it gives a library's class, counts.
+  def test_only_a_method_missing_of_the_app_counts
     missing = Sigfactory::Facts::Method.new(name: "method_missing", singleton: false, visibility: "public", parameters: [])
-    base = Shop.facts.namespaces.find { _1.name == "PriceCalculator" } || Shop.facts.namespaces.find { _1.kind == "class" }
-    rows = { "hashie" => "Hashie::Mash", "rspec-expectations" => "RSpec::Matchers", "activesupport" => "ActiveSupport::Duration" }
-    outside = rows.map { |library, name| Sigfactory::Facts::Outside.new(library: library, namespace: base.with(name: name, superclass: nil, includes: [], defined_methods: [missing])) }
-    facts = Shop.facts.with(outside: outside)
-    assert answered?("Type `::Hashie::Mash[::String]` does not have method `total`", {}, facts)
-    refute answered?("Type `::RSpec::Matchers` does not have method `total`", {}, facts)
-    refute answered?("Type `::ActiveSupport::Duration` does not have method `total`", {}, facts)
+    base = Shop.facts.namespaces.find { _1.kind == "class" }.with(name: "Papers::Sheet", superclass: nil, includes: [], defined_methods: [missing])
+    sheet = Sigfactory::Facts::Outside.new(library: "papers", namespace: base)
+    text = "Type `::Papers::Sheet[::String]` does not have method `total`"
+    refute answered?(text, {}, Shop.facts.with(outside: [sheet]))
+    assert answered?(text, {}, Shop.facts.with(outside: [sheet.with(app_methods: [missing])]))
+  end
+
+  # An object that holds another answers what some class has.
+  def test_a_holder_answers_a_name_that_something_has
+    row = Shop.facts.namespaces.find { _1.kind == "class" }.with(name: "Row", superclass: "SimpleDelegator", includes: [], defined_methods: [])
+    facts = Shop.facts.with(namespaces: [*Shop.facts.namespaces, row])
+    %w[total total= customer upcase].each { assert answered?("Type `::Row` does not have method `#{_1}`", {}, facts), _1 }
+    refute answered?("Type `::Row` does not have method `totl`", {}, facts)
+    refute answered?("Type `singleton(::Row)` does not have method `total`", {}, facts)
+    assert answered?("Type `::Row` does not have method `extra`", { "app/models/report.rb" => "Order.select(\"1 AS extra\")" }, facts)
+  end
+
+  # A query of one model gives nothing to the records of another, and a
+  # query whose model the text does not show may be of any.
+  def test_a_query_gives_the_records_of_its_own_model
+    all = %w[Order Customer Coupon GiftCoupon]
+    type = ->(name) { "Type `::#{name}` does not have method `extra`" }
+    { "Order.where(id: 1).select(\"1 AS extra\")" => %w[Order], "class Order\n  scope :rich, -> { where(id: 1).select(\"1 AS extra\") }\nend" => %w[Order],
+      "class Customer\n  def rich = orders.select(\"1 AS extra\")\nend" => all, "rows.select(\"1 AS extra\")" => all,
+      "Coupon.select(\"1 AS extra\")" => %w[Coupon GiftCoupon], "GiftCoupon.select(\"1 AS extra\")" => %w[Coupon GiftCoupon] }.each do |text, models|
+      found = all.select { answered?(type.(_1), { "app/models/report.rb" => text }) }
+      assert_equal models, found, text
+    end
   end
 
   def test_the_parts_of_a_type
