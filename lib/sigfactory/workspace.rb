@@ -790,6 +790,10 @@ module Sigfactory
         answered_ahead(texts, names, aside(facts, texts, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
       hierarchy = receivers(texts.values, facts) unless readers.empty?
+      parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
+      # Two classes whose superclasses are all known share no object when
+      # neither inherits from the other, a library's class like the app's.
+      apart = ->(reader, writer) { parents.key?(reader) && parents.key?(writer) && !Receivers.related?(parents, reader, writer) }
       # A writer that only objects answer is not the method a call on a
       # class runs: `Current.request = request` writes no controller.
       on_objects = typed.reject { _1.owner.include?(Signatures::SINGLETON) }.flat_map(&:writers) -
@@ -799,7 +803,7 @@ module Sigfactory
         Outline.writes_on(text, readers.keys).each do |name, owner|
           next if found.key?(name)
 
-          lands = owner.nil? || hierarchy.nil? || readers.fetch(name).any? { Receivers.shared?(hierarchy, _1, owner) }
+          lands = owner.nil? || hierarchy.nil? || readers.fetch(name).any? { !apart.(_1, owner) && Receivers.shared?(hierarchy, _1, owner) }
           found[name] = path if lands
         end
         # Research (SIGFACTORY_TEST_SELF=1), on the condition TEST_SELF: in a
@@ -810,6 +814,21 @@ module Sigfactory
         Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:).each { found[_1] ||= path }
       end
       found
+    end
+
+    # The superclasses of the errors Ruby itself defines that a library's
+    # errors inherit from. A superclass never changes.
+    RUBY_ERRORS = { "StandardError" => "Exception", "Exception" => nil }.freeze #: Hash[String, String?]
+
+    # The superclass of each library class the facts describe, nil where it
+    # is Object. Kept out of `receivers`, whose classes also carry their
+    # mixins and say whether they are closed, which the app cannot say of a
+    # library's class.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, String?]
+    def library_parents(facts)
+      classes = facts.outside.to_a.map(&:namespace).reject { _1.kind == "module" }
+      RUBY_ERRORS.merge(classes.to_h { [_1.name, %w[Object BasicObject].include?(_1.superclass) ? nil : _1.superclass] })
     end
 
     # The last names of the constants that hold a class or a module of the
