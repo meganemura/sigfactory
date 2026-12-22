@@ -879,6 +879,7 @@ def self.spec_constants = @spec_constants
       "factory_called_back_traited" => %w[model names strategy],
       "migration_statements" => %w[statement],
       "migration_tables" => %w[definition table],
+      "forwarded_time_methods" => %w[statement],
       "route_parameters" => %w[controller names parameters],
       "plain_renders" => [], #: Array[String]
       "controller_renders" => %w[controller partials templates],
@@ -1010,6 +1011,18 @@ def self.spec_constants = @spec_constants
       # connection makes (Migrations).
       "migration_statements" => -> { Migrations.statements },
       "migration_tables" => -> { Migrations.tables },
+      # A TimeWithZone sends each name that it has no public method of to
+      # the Time of its zone's clock, in method_missing. So it answers
+      # every public method of Time, with those that Active Support,
+      # another gem, or the app adds to it.
+      "forwarded_time_methods" => lambda do
+        next [] unless Object.const_defined?(:ActiveSupport)
+
+        zoned = Object.const_get("ActiveSupport::TimeWithZone") #: untyped
+        Time.public_instance_methods.reject { zoned.public_method_defined?(_1) }.map { { "statement" => _1.to_s } }
+      rescue NameError
+        [] #: Array[Hash[String, String]]
+      end,
       # A controller's render hands its options to the renderer of each
       # key it holds that ActionController.add_renderer added
       # (Renderers#_render_to_body_with_renderer). The controller renders
