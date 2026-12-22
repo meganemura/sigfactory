@@ -725,7 +725,8 @@ end
 
   # A call of a method is a call by its name on any receiver, a write of
   # an attribute, or send, public_send, __send__, or method with the name
-  # as a literal. A def of the name, a symbol, and a computed name are no call.
+  # as a literal, and the name of a writer as a symbol, which any code may
+  # send. A def of the name and a computed name are no call.
   def test_calls_are_the_named_methods_the_text_calls
     text = <<~RUBY
       class Hand
@@ -742,7 +743,7 @@ end
       end
     RUBY
     names = %w[set_seal! seal= ink! count! dab! press! wipe! gone!]
-    assert_equal %w[set_seal! seal= ink! count! dab!], Sigfactory::Outline.calls(text, names)
+    assert_equal %w[set_seal! seal= ink! count! dab! wipe!], Sigfactory::Outline.calls(text, names)
     assert_empty Sigfactory::Outline.calls("stamp.set_seal!(", %w[set_seal!])
   end
 
@@ -835,5 +836,22 @@ end
   def test_a_class_notes_the_literal_statements_it_runs_and_the_requires_of_its_file
     text = "require \"rails/test_help\"\n\nclass Stamp\n  fixtures :all\n  fixtures name\n  helper(:a, \"b\", 1) { nil }\n  self.fixture_paths = [\"x\"]\n  setup :prepare\nend\n"
     assert_equal ["fixtures :all", "require \"rails/test_help\"", "setup :prepare"], outline(text).fetch("Stamp").ran.sort
+  end
+
+  # A writer is reached without a call of its name too: by an assignment
+  # in another form, by an alias, and by a method of the name that hands
+  # super another value.
+  def test_calls_names_each_way_to_reach_a_writer
+    names = ["request=", "set_request!", "dispatch"]
+    ["def a(pair) = (self.request, @rest = pair)", "def a = self.request ||= 7", "alias_method :swap, :request=",
+     "alias swap request=", "define_method(:swap, instance_method(:request=))", "delegate :request=, to: :other",
+     "def request=(value)\n  super(7)\nend", "def request=(value)\n  value = 7\n  super\nend"].each do |body|
+      assert_equal ["request="], Sigfactory::Outline.calls("class Depot\n#{body}\nend", names), body
+    end
+    assert_equal ["dispatch"], Sigfactory::Outline.calls("class Depot\nalias_method :run, :dispatch\nend", names)
+    assert_equal ["set_request!"], Sigfactory::Outline.calls("class Depot\ndef set_request!(value) = super(7)\nend", names)
+    ["def request=(value)\n  log\n  super\nend", "EVENTS = [:dispatch]", "def a = request", "def dispatch = nil"].each do |body|
+      assert_empty Sigfactory::Outline.calls("class Depot\n#{body}\nend", names), body
+    end
   end
 end

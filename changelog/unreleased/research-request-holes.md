@@ -1,0 +1,2 @@
+- `params[:id]` no longer reads as `::String` where the default value of a filter's parameter writes the key, or reads it on a route without it, or where the code gives `params`, `params=`, or `request=` another name.
+- The types of a controller's `request`, `response`, `session`, and `flash`, and of the other library readers with a public writer, are left out where the code reaches the writer without a call of its name: by an alias, a method object, a symbol, an assignment such as `self.request, rest = pair`, or a method of the name that gives `super` another value.

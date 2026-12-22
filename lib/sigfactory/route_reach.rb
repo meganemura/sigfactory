@@ -122,10 +122,15 @@ module Sigfactory
           name = statement.name.to_s
           calls = [] #: Array[String]
           method = entry["methods"][name] ||= { "calls" => calls, "line" => statement.location.start_line, "private" => private } #: Hash[String, untyped]
-          method["calls"] |= names_in(statement.body)
-          entry["writes"] |= writes_in(statement.body)
-          entry["dynamic"] ||= dynamic?(statement.body)
-          reads(statement.body).each { entry["reads"] << { "method" => name, "key" => _1, "line" => _2 } }
+          # A default value runs when the call leaves its argument out, as
+          # a filter's call always does, so the parameters are read with
+          # the body.
+          [statement.parameters, statement.body].each do |part|
+            method["calls"] |= names_in(part)
+            entry["writes"] |= writes_in(part)
+            entry["dynamic"] ||= dynamic?(part)
+          end
+          reads(statement).each { entry["reads"] << { "method" => name, "key" => _1, "line" => _2 } }
         when Prism::CallNode
           if %i[private protected].include?(statement.name) && !statement.receiver && !statement.arguments
             private = true
@@ -171,7 +176,7 @@ module Sigfactory
       only = nil if by_key.key?("only") && only.nil?
       except = Array.new(0, "") if by_key.key?("except") && except.nil?
       run = arguments.reject { _1.is_a?(Prism::KeywordHashNode) }.flat_map { names_in(_1) }
-      run |= names_in(call.block&.body) if call.block.is_a?(Prism::BlockNode)
+      run |= names_in(call.block) if call.block.is_a?(Prism::BlockNode)
       run.each { entry["filters"] << [_1, only, except] }
       by_key.except("only", "except").each_value { entry["names"] |= names_in(_1) }
     end
@@ -278,6 +283,7 @@ module Sigfactory
         current, parent = pair
         next unless current
 
+        written << "*" if rebinds?(current)
         if current.is_a?(Prism::CallNode)
           if current.name == :[]= && params_call?(current.receiver)
             key = literal(current.arguments&.arguments&.first)
@@ -316,6 +322,34 @@ module Sigfactory
     ENV_HANDLES = %i[env headers].freeze #: Array[Symbol]
     HEADER_CALLS = %i[get_header fetch_header has_header? key? set_header add_header delete_header].freeze #: Array[Symbol]
     ENV_CALLS = %i[[] []= fetch key? has_key? include?].freeze #: Array[Symbol]
+
+    # The writers that give a controller other params: its own, its
+    # request's, and the one that gives it another request.
+    REBINDERS = %w[params= request= set_request! path_parameters=].freeze #: Array[String]
+    # The readers that hand out the params a write can then change.
+    HANDLES = %w[params request parameters path_parameters].freeze #: Array[String]
+    # The calls that reach a method by the name they are given.
+    NAMERS = %i[alias_method instance_method public_instance_method method public_method send public_send __send__
+                delegate].freeze #: Array[Symbol]
+
+    # Whether the node gives the controller other params, or gives one of
+    # these methods another name, which the reads here would not know: an
+    # assignment through self in any form, a writer's name as a symbol or a
+    # string, or a reader's name where a call or an alias takes it.
+    #: (Prism::Node) -> bool
+    def self.rebinds?(node)
+      case node
+      when Prism::SymbolNode, Prism::StringNode then REBINDERS.include?(node.unescaped)
+      when Prism::AliasMethodNode then HANDLES.include?(literal(node.old_name))
+      when Prism::CallTargetNode then REBINDERS.include?(node.name.to_s)
+      when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then REBINDERS.include?(node.write_name.to_s)
+      when Prism::CallNode
+        return true if REBINDERS.include?(node.name.to_s) && (node.name != :params= || node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+
+        NAMERS.include?(node.name) && (node.arguments&.arguments || []).any? { HANDLES.include?(literal(_1)) }
+      else false
+      end
+    end
 
     # Whether a call that leads to the parameters is used only on the list
     # of `writes_in`: params or the request's parameters as the receiver of
