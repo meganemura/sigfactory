@@ -149,7 +149,7 @@ class InterfacesShopTest < Minitest::Test
       with_interfaces do
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
-        assert_match(/^gave \d+ parameters? an interface of what the body needs, 4 the class that a library takes; \d+ more take any value$/, out)
+        assert_match(/^gave \d+ parameters? an interface of what the body needs, 1 one of what the object needs, 4 the class that a library takes; \d+ more take any value$/, out)
         # The writer takes nil and false too, and a value that answers the
         # methods on every way is neither. A polymorphic writer takes any
         # record, a query takes keys and lists, and what tried takes comes
@@ -246,7 +246,7 @@ class InterfacesShopTest < Minitest::Test
         ENV["SIGFACTORY_HANDED_ON"] = "1"
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
-        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 the class that a library takes, 14 the type of the place it is handed on to; \d+ more take any value$/, out)
+        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 one of what the object needs, 1 the class that a library takes, 14 the type of the place it is handed on to; \d+ more take any value$/, out)
         # A code has a type of the app's own, so its place says nothing. One
         # caller may pass nil, which the text may rule out, and one is
         # rescued: the type goes, and they get no line. blank! hands its
@@ -425,7 +425,7 @@ class InterfacesShopTest < Minitest::Test
       with_interfaces do
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
-        assert_match(/^gave \d+ parameters an interface of what the body needs; \d+ more take any value$/, out)
+        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 one of what the object needs; \d+ more take any value$/, out)
         # A value that has no name surely ends heading and closing, nil goes
         # through opening, and guess takes nil since a caller may pass it, though
         # its body does not. Nothing is said of some, which asks only on one way,
