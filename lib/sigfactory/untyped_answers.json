@@ -1,0 +1,2125 @@
+{
+  "native": {
+    "!": {
+      "BasicObject": "type",
+      "Ractor::MovedObject": "type"
+    },
+    "!=": {
+      "BasicObject": "type",
+      "Ractor::MovedObject": "type"
+    },
+    "<": {
+      "BigDecimal": "type",
+      "Comparable": "type",
+      "Float": "type",
+      "Hash": "type",
+      "Integer": "type",
+      "Module": "nil",
+      "Set": "type proper_subset?"
+    },
+    "<=": {
+      "BigDecimal": "type",
+      "Comparable": "type",
+      "Float": "type",
+      "Hash": "type",
+      "Integer": "type",
+      "Module": "nil",
+      "Set": "type subset?"
+    },
+    "==": {
+      "Array": "type",
+      "BasicObject": "type",
+      "BigDecimal": "type",
+      "Comparable": "type",
+      "Complex": "type",
+      "Data": "type",
+      "Digest::Instance": "type",
+      "Encoding::Converter": "nil",
+      "Enumerator::ArithmeticSequence": "type",
+      "Exception": "type",
+      "Fiddle::Pointer": "type",
+      "Float": "type",
+      "Hash": "type",
+      "Integer": "type",
+      "MatchData": "type",
+      "Method": "type",
+      "Module": "type",
+      "NameError::message": "type",
+      "OpenSSL::ASN1::ObjectId": "type",
+      "OpenSSL::BN": "type",
+      "OpenSSL::PKey::EC::Group": "type eql?",
+      "OpenSSL::PKey::EC::Point": "type eql?",
+      "OpenSSL::SSL::Session": "type",
+      "OpenSSL::X509::Certificate": "type",
+      "Pathname": "type",
+      "Proc": "type",
+      "Process::Status": "type",
+      "Ractor::MovedObject": "type",
+      "Random": "type",
+      "Range": "type",
+      "Rational": "type",
+      "Regexp": "type",
+      "String": "type",
+      "Struct": "type",
+      "Symbol": "type",
+      "UnboundMethod": "type",
+      "Set": "type"
+    },
+    ">": {
+      "BigDecimal": "type",
+      "Comparable": "type",
+      "Float": "type",
+      "Hash": "type",
+      "Integer": "type",
+      "Module": "nil",
+      "Set": "type proper_superset?"
+    },
+    ">=": {
+      "BigDecimal": "type",
+      "Comparable": "type",
+      "Float": "type",
+      "Hash": "type",
+      "Integer": "type",
+      "Module": "nil",
+      "Set": "type superset?"
+    },
+    "all?": {
+      "Array": "type",
+      "Enumerable": "type"
+    },
+    "any?": {
+      "Array": "type",
+      "Enumerable": "type",
+      "Hash": "type"
+    },
+    "blank?": {
+      "Nokogiri::XML::Node": "type"
+    },
+    "empty?": {
+      "Array": "type",
+      "Dir.": "type",
+      "ENV.": "type",
+      "FileTest": "type",
+      "FileTest.": "type",
+      "Hash": "type",
+      "IO::Buffer": "type",
+      "Pathname": "type",
+      "String": "type",
+      "StringScanner": "type",
+      "Symbol": "type",
+      "Thread::Queue": "type",
+      "Thread::SizedQueue": "type",
+      "Set": "type",
+      "Nokogiri::HTML4::ElementDescription": "type"
+    },
+    "end_with?": {
+      "String": "type",
+      "Symbol": "type"
+    },
+    "eql?": {
+      "Array": "type",
+      "BigDecimal": "type",
+      "Complex": "type",
+      "Data": "type",
+      "Date": "type",
+      "Enumerator::ArithmeticSequence": "type",
+      "Fiddle::Pointer": "type",
+      "Float": "type",
+      "Hash": "type",
+      "Kernel": "type",
+      "MatchData": "type",
+      "Method": "type",
+      "Numeric": "type",
+      "OpenSSL::BN": "type",
+      "OpenSSL::PKey::EC::Group": "type",
+      "OpenSSL::PKey::EC::Point": "type",
+      "OpenSSL::X509::Name": "type",
+      "Pathname": "type ==",
+      "Proc": "type",
+      "Range": "type",
+      "Regexp": "type",
+      "String": "type",
+      "Struct": "type",
+      "Time": "type",
+      "UnboundMethod": "type",
+      "Set": "type =="
+    },
+    "equal?": {
+      "BasicObject": "type",
+      "Ractor::MovedObject": "type"
+    },
+    "frozen?": {
+      "Kernel": "type"
+    },
+    "include?": {
+      "Array": "type",
+      "ENV.": "type",
+      "Enumerable": "type",
+      "Hash": "type",
+      "Module": "type",
+      "ObjectSpace::WeakMap": "type",
+      "Range": "type",
+      "String": "type",
+      "Set": "type",
+      "Nokogiri::XML::NodeSet": "type"
+    },
+    "instance_of?": {
+      "Kernel": "type"
+    },
+    "is_a?": {
+      "Kernel": "type",
+      "ActiveRecord::Promise": "type"
+    },
+    "key?": {
+      "ENV.": "type",
+      "Hash": "type",
+      "ObjectSpace::WeakKeyMap": "type",
+      "ObjectSpace::WeakMap": "type",
+      "Thread": "type",
+      "Nokogiri::XML::Node": "type"
+    },
+    "kind_of?": {
+      "Kernel": "type"
+    },
+    "match?": {
+      "Regexp": "type",
+      "String": "type",
+      "StringScanner": "apart",
+      "Symbol": "type"
+    },
+    "negative?": {
+      "Float": "type",
+      "Numeric": "type",
+      "OpenSSL::BN": "type",
+      "Rational": "type"
+    },
+    "nil?": {
+      "Kernel": "type",
+      "NilClass": "type"
+    },
+    "none?": {
+      "Array": "type",
+      "Enumerable": "type"
+    },
+    "one?": {
+      "Array": "type",
+      "Enumerable": "type",
+      "OpenSSL::BN": "type"
+    },
+    "positive?": {
+      "Float": "type",
+      "Numeric": "type",
+      "Rational": "type"
+    },
+    "respond_to?": {
+      "Exception": "type",
+      "Kernel": "type",
+      "ActiveRecord::Promise": "type"
+    },
+    "start_with?": {
+      "String": "type",
+      "Symbol": "type"
+    },
+    "to_i": {
+      "BigDecimal": "type",
+      "Complex": "type",
+      "Fiddle::Closure": "type",
+      "Fiddle::Handle": "type",
+      "Fiddle::Pointer": "type",
+      "Float": "type",
+      "IO": "type fileno",
+      "Integer": "type",
+      "NilClass": "type",
+      "OpenSSL::BN": "type",
+      "Process::Status": "type",
+      "Rational": "type",
+      "String": "type",
+      "Time": "type",
+      "Time::tm": "type",
+      "ARGF.class": "type fileno"
+    },
+    "to_s": {
+      "ARGF.class": "type",
+      "Addrinfo": "type",
+      "Array": "type inspect",
+      "BigDecimal": "type",
+      "Complex": "type",
+      "Data": "type inspect",
+      "Date": "type",
+      "DateTime": "type",
+      "Digest::Instance": "type",
+      "ENV.": "type",
+      "Encoding": "type name",
+      "Exception": "type",
+      "FalseClass": "type",
+      "Fiber": "type",
+      "Fiddle::Pointer": "type",
+      "Float": "type",
+      "Hash": "type inspect",
+      "IO::Buffer": "type",
+      "Integer": "type",
+      "Kernel": "type",
+      "MatchData": "type",
+      "Method": "type",
+      "Module": "type",
+      "NilClass": "type",
+      "OpenSSL::BN": "type",
+      "OpenSSL::Config": "type",
+      "OpenSSL::HMAC": "type hexdigest",
+      "OpenSSL::Netscape::SPKI": "type to_pem",
+      "OpenSSL::PKCS7": "type to_pem",
+      "OpenSSL::PKey::DH": "type export",
+      "OpenSSL::PKey::DSA": "type export",
+      "OpenSSL::PKey::RSA": "type export",
+      "OpenSSL::X509::CRL": "type to_pem",
+      "OpenSSL::X509::Certificate": "type to_pem",
+      "OpenSSL::X509::Name": "type",
+      "OpenSSL::X509::Request": "type to_pem",
+      "Pathname": "type",
+      "Proc": "type",
+      "Process::Status": "type",
+      "Range": "type",
+      "Rational": "type",
+      "Regexp": "type",
+      "Socket::Option": "type",
+      "String": "type",
+      "Struct": "type inspect",
+      "Symbol": "type name",
+      "Thread": "type",
+      "Thread::Backtrace::Location": "type",
+      "Time": "type",
+      "Time::tm": "type",
+      "TrueClass": "type",
+      "UnboundMethod": "type",
+      "UncaughtThrowError": "type",
+      "main.": "type",
+      "Set": "type inspect",
+      "Ractor": "type inspect",
+      "Nokogiri::XML::Attr": "type content"
+    },
+    "zero?": {
+      "BigDecimal": "type",
+      "File::Stat": "type",
+      "FileTest": "type",
+      "FileTest.": "type",
+      "Float": "type",
+      "Integer": "type",
+      "Numeric": "type",
+      "OpenSSL::BN": "type",
+      "Pathname": "type"
+    }
+  },
+  "bodies": {
+    "! ActiveRecord::Promise": {
+      "gives": "type",
+      "claim": "The class takes ! away and makes class, respond_to?, and is_a? alone.",
+      "digests": [
+        "47717a6a919bd38702f5be4fcf9cd142da4a509b1014a40b75371985f5e077fb"
+      ]
+    },
+    "!= ActiveRecord::Promise": {
+      "gives": "type",
+      "claim": "The class takes != away and makes class, respond_to?, and is_a? alone.",
+      "digests": [
+        "47717a6a919bd38702f5be4fcf9cd142da4a509b1014a40b75371985f5e077fb"
+      ]
+    },
+    "< Set": {
+      "gives": "type",
+      "claim": "Hash's or Integer's comparison, or all?.",
+      "digests": [
+        "4e623a05fb5b0846e3051df4fa359d30bb5f69b666de771df37e0812b592e89d"
+      ]
+    },
+    "<= Set": {
+      "gives": "type",
+      "claim": "Hash's or Integer's comparison, or all?.",
+      "digests": [
+        "0b3cd88fe9d5821b6e280fef9ccb63c5c3bdd44f30f0a1cf4c494e0d1df28896"
+      ]
+    },
+    "== ActionDispatch::MiddlewareStack::Middleware": {
+      "gives": "nil",
+      "claim": "nil beside a value that is neither a middleware nor a module.",
+      "digests": [
+        "72e480014b4f2aa76e2a0b2d66893dfa03ddd591915f69513935f2f6f27a0c5f"
+      ]
+    },
+    "== ActionText::Content": {
+      "gives": "nil",
+      "claim": "nil beside a value of another class.",
+      "digests": [
+        "6a173bfde08910e594743fd94806702bc27386aca6856c633b4135ef7084d05b"
+      ]
+    },
+    "== ActionView::Template::SimpleType": {
+      "gives": "nil",
+      "claim": "nil beside a blank value.",
+      "digests": [
+        "8c77a6bb1a90c517047f96a08f5a048be5725fd1bec9bfec27e4c48c6dd98039"
+      ]
+    },
+    "== ActiveRecord::Core": {
+      "gives": "type",
+      "claim": "true, or a chain of instance_of?, !!id, and == of the two ids, each true or false.",
+      "digests": [
+        "b4242f7aee59f6c940f722855159799fa693b54768d0f183473623bc213e593a"
+      ]
+    },
+    "== ActiveRecord::Encryption::Properties": {
+      "gives": "type",
+      "claim": "The names made here are those of the default properties.",
+      "digests": [
+        "02015ea643918c872582a6dcf793c77eba7e182db9d927493fdf3a588075762b",
+        "9b56dadf5de67ef9d145d28fddcf64da63b492e3f05fa723459402fd3ec58f54"
+      ]
+    },
+    "== ActiveRecord::Promise": {
+      "gives": "type",
+      "claim": "The class takes == away and makes class, respond_to?, and is_a? alone.",
+      "digests": [
+        "47717a6a919bd38702f5be4fcf9cd142da4a509b1014a40b75371985f5e077fb"
+      ]
+    },
+    "== ActiveRecord::Relation": {
+      "gives": "nil",
+      "claim": "nil beside a value that is neither a relation nor an Array.",
+      "digests": [
+        "7f3e79aba7efff03dbd3c791344346e735727d820f84974da868cdb7673845fb"
+      ]
+    },
+    "== Concurrent::ImmutableStruct": {
+      "gives": "type",
+      "claim": "Two comparisons with &&, both by names of the list.",
+      "digests": [
+        "aa1a6e35fe2ee42c37c18f628a8c1e31c89aa3b34b55f81c684a9d6f7c4fdf9f"
+      ]
+    },
+    "== Concurrent::MutableStruct": {
+      "gives": "type",
+      "claim": "Two comparisons with &&, both by names of the list.",
+      "digests": [
+        "84201d18b5fb51684471d6aed75785184dabba8ed7cec3ad63d0f605ec5ea10b"
+      ]
+    },
+    "== Concurrent::SettableStruct": {
+      "gives": "type",
+      "claim": "Two comparisons with &&, both by names of the list.",
+      "digests": [
+        "84201d18b5fb51684471d6aed75785184dabba8ed7cec3ad63d0f605ec5ea10b"
+      ]
+    },
+    "== Jbuilder::Blank": {
+      "gives": "type",
+      "claim": "Class#=== of a class that writes none.",
+      "digests": [
+        "258b559b39c28b494f141c511a9ae3ff4db7cd8a666d4b75772cea94881c57da"
+      ]
+    },
+    "== Mail::Field": {
+      "gives": "type",
+      "claim": "Two texts compared: casecmp(...) == 0.",
+      "digests": [
+        "5e0f215dba540275a07adcaaa36afa0e57fa41804c3e577b8f5e2862aa36173f"
+      ]
+    },
+    "== OpenSSL::HMAC": {
+      "gives": "type",
+      "claim": "OpenSSL's comparison gives true or false.",
+      "digests": [
+        "5390da2cbdf548dd4b49909f3917272401ecff8842ad05582a811d528296f9cf"
+      ]
+    },
+    "== Regexp::Expression::Shared": {
+      "gives": "apart",
+      "claim": "A node of regexp_parser's tree. The name at the top is Ruby's.",
+      "digests": [
+        "e79176b0713dc4c85acc1b7606ec426c480a69cc0423f6a14610ceb7ed37f414",
+        "eaccfcea31b750e3a1ef58b6efd69c47e71bbafbaa4d0acba8d93735cdcdc974"
+      ]
+    },
+    "> OpenStruct": {
+      "gives": "type",
+      "claim": "Each name made here ends with !.",
+      "digests": [
+        "c00e5cce5fb845e02523fc41be935485c66b2cd4d5dc2f75676a85f8a6d7805d"
+      ]
+    },
+    "> Set": {
+      "gives": "type",
+      "claim": "Hash's or Integer's comparison, or all?.",
+      "digests": [
+        "cee4bb6832253601761b14a0f953e7f1883392a0cf01a87e6ed112dbb4b4ee52"
+      ]
+    },
+    ">= Set": {
+      "gives": "type",
+      "claim": "Hash's or Integer's comparison, or all?.",
+      "digests": [
+        "366929d69130cad9df95328578e2ab1a14e64bd573152b47851983b13b560f25"
+      ]
+    },
+    "all? Concurrent::Promise": {
+      "gives": "apart",
+      "claim": "A method of the class itself, so a call that reaches it names the constant.",
+      "digests": [
+        "b2878945e865f00b47ff613df75bad7a1ec6e0d6b20e9d50842b6d2c97f637ae"
+      ]
+    },
+    "any? ActionView::LookupContext": {
+      "gives": "type",
+      "claim": "The names made here are those of the registered details: locale, formats, variants, handlers.",
+      "digests": [
+        "db7d3a376216915f2e2fd156213b712f65a293f239fa462e36f4f310631391e2"
+      ]
+    },
+    "any? ActionView::LookupContext::ViewPaths": {
+      "gives": "type",
+      "claim": "PathSet#exists?, which is find_all(...).any?.",
+      "digests": [
+        "3ba11e12e07fc5183c52807375819a2077d3aee95744da24c08c6792dc41744a",
+        "57fd29bb9ed9c840192d5891381855011483137b7b7f5d5804b93110050a290f"
+      ]
+    },
+    "any? Concurrent::Promise": {
+      "gives": "apart",
+      "claim": "A method of the class itself, so a call that reaches it names the constant.",
+      "digests": [
+        "449b690ba7147d7b5fbf5446c1d0a007c70a6fbbdf1f6205bbe9ca2459b508ea"
+      ]
+    },
+    "blank? ActiveRecord::Transaction": {
+      "gives": "type",
+      "claim": "nil? or closed?, which Active Record's transactions give as true or false.",
+      "digests": [
+        "cdd30e41045b4b7e2157ef020b6e1a36784186fde2d5f44b73f805de39916744"
+      ]
+    },
+    "blank? Mail::Utilities": {
+      "gives": "type",
+      "claim": "A String's !~ gives true or false.",
+      "digests": [
+        "5a1905fa8566642ebef91248f5c5af928cb5e3cc9f5369ef1baac1110fae5af9"
+      ]
+    },
+    "blank? SitemapGenerator::Utilities": {
+      "gives": "apart",
+      "claim": "It takes the object it asks about, so a call without one raises.",
+      "digests": [
+        "f0e129c62551793d15130dae442509b549d21e257d4b224b0c6f7f856dc51a15"
+      ]
+    },
+    "empty? Concurrent::MVar": {
+      "gives": "type",
+      "claim": "The == of one object with itself or not.",
+      "digests": [
+        "b5de92fb6fa3c44d119edcfc397c6e26962f532e195de431bcaa8c2cf9fbf691"
+      ]
+    },
+    "eql? ActionView::LookupContext": {
+      "gives": "type",
+      "claim": "The names made here are those of the registered details.",
+      "digests": [
+        "db7d3a376216915f2e2fd156213b712f65a293f239fa462e36f4f310631391e2"
+      ]
+    },
+    "eql? ActiveSupport::Duration": {
+      "gives": "type",
+      "claim": "Duration === other gives true or false, and so does eql?.",
+      "digests": [
+        "70d76faa154f0a3bc62382ab3ec969b9991742ee77639efded4b00487038109b"
+      ]
+    },
+    "eql? Time": {
+      "gives": "type",
+      "claim": "Ruby's own eql? of a Time, after a conversion of the argument.",
+      "digests": [
+        "5514ea1d0bc5f6516d0f1a3ca6c26af7735bb10d43406cbdaea325551fedd2db"
+      ]
+    },
+    "equal? ActionView::LookupContext": {
+      "gives": "type",
+      "claim": "The names made here are those of the registered details.",
+      "digests": [
+        "db7d3a376216915f2e2fd156213b712f65a293f239fa462e36f4f310631391e2"
+      ]
+    },
+    "in? Object": {
+      "gives": "type",
+      "claim": "Range#cover? or an include?, both of the list or Ruby's own.",
+      "digests": [
+        "ee23756298a789906431981f08bb3298eb20886487520c7c710a95bf9920619c"
+      ]
+    },
+    "include? ActionDispatch::Http::Session": {
+      "gives": "type",
+      "claim": "Hash#key? of the loaded session.",
+      "digests": [
+        "dc3447290ac753b77369983ca62eeec701800a7ef60de09ee626fa1cdd4e6c83"
+      ]
+    },
+    "include? ActionDispatch::Request::Session": {
+      "gives": "type",
+      "claim": "Hash#key? of the loaded session.",
+      "digests": [
+        "dc3447290ac753b77369983ca62eeec701800a7ef60de09ee626fa1cdd4e6c83"
+      ]
+    },
+    "include? ActiveModel::Validations::Clusivity": {
+      "gives": "type",
+      "claim": "cover? or include? of the list the validation names.",
+      "digests": [
+        "ae047b524315f2b85ae41ef255c9d36473032fe663ed340d238037d96d75428f"
+      ]
+    },
+    "include? ActiveRecord::Associations::CollectionAssociation": {
+      "gives": "type",
+      "claim": "include?, any?, or exists?.",
+      "digests": [
+        "29a3fe0dbe6ebd27415f9036ec13997b05d491969b04205286b333db6e908a2d",
+        "e1cfbdae1accf88652b598d6b8185ab0ccabb8fe241cc140a229c7bd14bb6028"
+      ]
+    },
+    "include? ActiveRecord::FinderMethods": {
+      "gives": "type",
+      "claim": "exists?, whose last line compares a count with one.",
+      "digests": [
+        "875dd7245ebcaabcd9a4604e3750bbd42c37b46f886d05567a0607d2be092975",
+        "b2b3db834a9226c5fed249ce2004baf9de3419ddfd1b6f8cdc5e2599190938db"
+      ]
+    },
+    "include? ActiveSupport::CompareWithRange": {
+      "gives": "type",
+      "claim": "Range#cover? gives true or false.",
+      "digests": [
+        "ff07162f821d5f2cfd388229b965e71c149379218ec2f2ca0d536cc422b1e4a4"
+      ]
+    },
+    "include? ActiveSupport::DescendantsTracker::WeakSet": {
+      "gives": "type",
+      "claim": "WeakMap#key?, true or false.",
+      "digests": [
+        "82efb22bca8bd98e0291d89ba014e38ef74f0e76a44afa9380cb7934aaef9350"
+      ]
+    },
+    "include? ActiveSupport::WeakSet": {
+      "gives": "type",
+      "claim": "WeakMap#key?, true or false.",
+      "digests": [
+        "82efb22bca8bd98e0291d89ba014e38ef74f0e76a44afa9380cb7934aaef9350"
+      ]
+    },
+    "include? CGI::QueryExtension": {
+      "gives": "type",
+      "claim": "Hash#has_key?.",
+      "digests": [
+        "1c177bd2ae031df6a54f34f7e762143d2943f52b7eef1aac029382d68d84e706",
+        "dc3447290ac753b77369983ca62eeec701800a7ef60de09ee626fa1cdd4e6c83",
+        "f71deef4ff443ac3256338a7efbea8dc38fb80880768499f69514134a1adf203"
+      ]
+    },
+    "include? Concurrent::Collection::JavaNonConcurrentPriorityQueue": {
+      "gives": "apart",
+      "claim": "For JRuby alone.",
+      "digests": [
+        "4525f07f9fe0575f2f890b9fa746833b2834789d9b74e757bd09a89dd242a3f3"
+      ]
+    },
+    "include? PDF::Reader::ObjectHash": {
+      "gives": "type",
+      "claim": "Each end is true or false.",
+      "digests": [
+        "dc3447290ac753b77369983ca62eeec701800a7ef60de09ee626fa1cdd4e6c83"
+      ]
+    },
+    "include? Rack::Headers": {
+      "gives": "type",
+      "claim": "Hash#has_key?.",
+      "digests": [
+        "dc3447290ac753b77369983ca62eeec701800a7ef60de09ee626fa1cdd4e6c83"
+      ]
+    },
+    "include? Rack::Response::Helpers": {
+      "gives": "type",
+      "claim": "Hash#key? of the headers.",
+      "digests": [
+        "b01e83280fb163520a5aa6346038189896e5e2f1303d342af08a88c460729853"
+      ]
+    },
+    "include? Rack::Session::Abstract::SessionHash": {
+      "gives": "type",
+      "claim": "Hash#has_key?.",
+      "digests": [
+        "dc3447290ac753b77369983ca62eeec701800a7ef60de09ee626fa1cdd4e6c83"
+      ]
+    },
+    "include? Set": {
+      "gives": "type",
+      "claim": "The value of the set's own Hash, which holds true and gives false for another key.",
+      "digests": [
+        "f7b9377ce8815debfa348546f894acec2d214dc1d1ff663ecd6ca0671fd83407"
+      ]
+    },
+    "include? Sidekiq::Middleware::Chain": {
+      "gives": "type",
+      "claim": "Enumerable#any?.",
+      "digests": [
+        "3f18163ec05a6b8a1faa04bd67abcd7a8d05b5fcc9ef06ede657fabf57ec0793"
+      ]
+    },
+    "is_a? ActiveRecord::Promise": {
+      "gives": "type",
+      "claim": "Object's own is_a?, copied.",
+      "digests": [
+        "e3873335057adcc4486f4c1008286ddd70e12985adc74af66206d0e69c0df425"
+      ]
+    },
+    "key? ActionDispatch::Http::Headers": {
+      "gives": "type",
+      "claim": "Rack's has_header?, which is Hash#key?.",
+      "digests": [
+        "71297c74837f42238cb5f4ad61bc4e071e9450315c2ba378000f946ab8a8d357"
+      ]
+    },
+    "key? ActionDispatch::Http::Session": {
+      "gives": "type",
+      "claim": "Hash#key? of the loaded session.",
+      "digests": [
+        "0845c04f637c7340e777402844e686da25736dc804e89fb2f11f18b09de8e74b"
+      ]
+    },
+    "key? ActionDispatch::Request": {
+      "gives": "type",
+      "claim": "Rack's has_header?, which is Hash#key?.",
+      "digests": [
+        "aa09001cb52be7bb536decda5778b044ecd7b03f10aec87f8c8fe6f52796a0f8"
+      ]
+    },
+    "key? ActionDispatch::Request::Session": {
+      "gives": "type",
+      "claim": "Hash#key? of the loaded session.",
+      "digests": [
+        "0845c04f637c7340e777402844e686da25736dc804e89fb2f11f18b09de8e74b"
+      ]
+    },
+    "key? ActionDispatch::Routing::RouteSet::NamedRouteCollection": {
+      "gives": "apart",
+      "claim": "nil for a name that is nil. The route set holds the collection.",
+      "digests": [
+        "97ae1a0f79c43e7dd06076e64cbf2813c8e650812eacc4c1ec6e6475dbe821de"
+      ]
+    },
+    "key? ActiveModel::AttributeSet": {
+      "gives": "type",
+      "claim": "initialized? of an attribute, which is written true or false.",
+      "digests": [
+        "0a459b68001b8d03a7e6db43efd3324431d47fdf0e6ac8b8c3348b8b2c1a7097"
+      ]
+    },
+    "key? ActiveModel::LazyAttributeSet": {
+      "gives": "type",
+      "claim": "initialized? of an attribute, which is written true or false.",
+      "digests": [
+        "bfc09227bf3b7ab2dc22a2444c1c6e2f2bc71c748cba1f4110958be184b995d7"
+      ]
+    },
+    "key? ActiveModel::LazyIndexedAttributeSet": {
+      "gives": "type",
+      "claim": "The row's key_at? or initialized?, both true or false.",
+      "digests": [
+        "091ee50a928756e4b497af66a74c2ff52801f1231011004e8b57ea349f77d877"
+      ]
+    },
+    "key? ActiveRecord::Encryption::Properties": {
+      "gives": "type",
+      "claim": "The names made here are those of the default properties.",
+      "digests": [
+        "02015ea643918c872582a6dcf793c77eba7e182db9d927493fdf3a588075762b",
+        "9b56dadf5de67ef9d145d28fddcf64da63b492e3f05fa723459402fd3ec58f54"
+      ]
+    },
+    "key? ActiveSupport::EncryptedFile": {
+      "gives": "apart",
+      "claim": "key? here takes no argument, and a call with one raises.",
+      "digests": [
+        "8c54e1a300f3f7f86160bf3fb71ee42b482ccdb7e1b1ffd811079105893db085"
+      ]
+    },
+    "key? ActiveSupport::IsolatedExecutionState": {
+      "gives": "apart",
+      "claim": "nil where the thread has no state. A method of the module itself, so a call that reaches it names the constant.",
+      "digests": [
+        "e9ded5c3eb293b3b2850c97078011f720728a76523066bbaf242ee74f75b24b6"
+      ]
+    },
+    "key? CGI::QueryExtension": {
+      "gives": "type",
+      "claim": "Hash#has_key?.",
+      "digests": [
+        "0845c04f637c7340e777402844e686da25736dc804e89fb2f11f18b09de8e74b",
+        "1c177bd2ae031df6a54f34f7e762143d2943f52b7eef1aac029382d68d84e706",
+        "f71deef4ff443ac3256338a7efbea8dc38fb80880768499f69514134a1adf203"
+      ]
+    },
+    "key? Concurrent::Collection::SynchronizedMapBackend": {
+      "gives": "type",
+      "claim": "super, which is Hash#key?.",
+      "digests": [
+        "5bdcb5ccecc553053ce5a33905599962f1a77b645bb5294857dca8280d39f72d"
+      ]
+    },
+    "key? PDF::Reader::ObjectHash": {
+      "gives": "type",
+      "claim": "Each end is true or false.",
+      "digests": [
+        "0845c04f637c7340e777402844e686da25736dc804e89fb2f11f18b09de8e74b"
+      ]
+    },
+    "key? Rack::Headers": {
+      "gives": "type",
+      "claim": "Hash#has_key?.",
+      "digests": [
+        "0845c04f637c7340e777402844e686da25736dc804e89fb2f11f18b09de8e74b"
+      ]
+    },
+    "key? Rack::Session::Abstract::SessionHash": {
+      "gives": "type",
+      "claim": "Hash#has_key?.",
+      "digests": [
+        "0845c04f637c7340e777402844e686da25736dc804e89fb2f11f18b09de8e74b"
+      ]
+    },
+    "match? AbstractController::Callbacks::ClassMethods": {
+      "gives": "type",
+      "claim": "The names made here end with _action.",
+      "digests": [
+        "12bd0862c21f83196755ef2240b75bae68a1ebcd9db6245feeb03acd9a377170",
+        "931450c3cd5c358194a8b174cfb183a191004d957ffa6177fda1566ef4cf9b70",
+        "ca4dfc645bd8a82b28eb97b5a6d7f13e5077850a0468a056ed91c52c815df94f",
+        "eb9c52cfb56990f785b7438e5dd3dfabeff9e7a16f69e242e0ba5712f23aca66"
+      ]
+    },
+    "match? ActionMailbox::Router::Route": {
+      "gives": "apart",
+      "claim": "A route is held in the router of the mailbox alone.",
+      "digests": [
+        "8c132edd7d29881065efc19a5b3b25466233e59ae0939442c5d44118ddd7cc66"
+      ]
+    },
+    "match? ActiveRecord::DynamicMatchers::FindBy": {
+      "gives": "apart",
+      "claim": "Made for one lookup of a missing method and handed to nobody.",
+      "digests": [
+        "926878b658db46d7fd2040a9ac1112d2a260785ca0aa0033b9641fdfaf7a6c19"
+      ]
+    },
+    "match? ActiveRecord::DynamicMatchers::FindByBang": {
+      "gives": "apart",
+      "claim": "Made for one lookup of a missing method and handed to nobody.",
+      "digests": [
+        "926878b658db46d7fd2040a9ac1112d2a260785ca0aa0033b9641fdfaf7a6c19"
+      ]
+    },
+    "match? ActiveSupport::Multibyte::Chars": {
+      "gives": "type",
+      "claim": "Only the names of a list of changing methods end with !, and match? is not made here.",
+      "digests": [
+        "952c8f985747aeb14f773fac71277f82990e08853a14894fd32a3d0a1a980fd5"
+      ]
+    },
+    "match? ActiveSupport::TimeZone": {
+      "gives": "type",
+      "claim": "==, Regexp === re, and match?, which takes nil too.",
+      "digests": [
+        "993161c46e5c644f9e27d5d674241ff447d06c42593acdf5e3d175d824dcf7e6"
+      ]
+    },
+    "match? StringScanner": {
+      "gives": "apart",
+      "claim": "For TruffleRuby alone. Ruby's own is written in C.",
+      "digests": [
+        "0530c40f199781a0998f50961d773509ca627e7b09ec09bfa6e0953abfe8aee1"
+      ]
+    },
+    "match? Temple::Mixins::GrammarDSL::Rule": {
+      "gives": "apart",
+      "claim": "A rule of a grammar, private to Temple.",
+      "digests": [
+        "375dd747677cc345364cc55ffe1861e24c619f55f56aaa31b3396a0e593ce595"
+      ]
+    },
+    "method_missing ActionController::MimeResponds::Collector::VariantCollector": {
+      "gives": "apart",
+      "claim": "The object answers every name it is sent, and an app asks it for the names it is there for.",
+      "digests": [
+        "2817f1415d869933fcc2042b70eb3cb196772a4540fad956d719fea854398ffd"
+      ]
+    },
+    "method_missing ActionDispatch::Integration::Runner": {
+      "gives": "type",
+      "claim": "The answer of the session of the test, handed on by tap.",
+      "digests": [
+        "1c5a091734a07292726cae6f3885fdbbc6c766cf1c84b45c25f5e8a2943c75ba"
+      ]
+    },
+    "method_missing ActionMailer::Base": {
+      "gives": "type",
+      "claim": "A delivery for the name of an action, else super. No action has one of the listed names.",
+      "digests": [
+        "81d5c590d3bbfffec83d16ae600c5d7413791a0d7ee291c654b2431e41954d0d"
+      ]
+    },
+    "method_missing ActionMailer::Base::NullMail": {
+      "gives": "apart",
+      "claim": "The object answers every name it is sent, and an app asks it for the names it is there for.",
+      "digests": [
+        "6b285823ba0baa1338fbe0aaf75f988980488296f1eff07c0a31ae082c8dd9a6"
+      ]
+    },
+    "method_missing ActionMailer::Parameterized::Mailer": {
+      "gives": "type",
+      "claim": "A delivery for the name of an action, else super.",
+      "digests": [
+        "e256b6fc37ac86696843c04a0f7a535b4829308e35e898aad05c5a9f53121359"
+      ]
+    },
+    "method_missing ActionView::Helpers::TagHelper::TagBuilder": {
+      "gives": "apart",
+      "claim": "The object answers every name it is sent, and an app asks it for the names it is there for.",
+      "digests": [
+        "3a7d52666daffaf728b59e05a70b7f0a5ef69678a87086b7a38eb9d6a17348dd",
+        "e2371a1798b5b438a94c4f2ac78db8ffab9913f651d61db6626af7a8ae16aa28"
+      ]
+    },
+    "method_missing ActiveModel::AttributeMethods": {
+      "gives": "type",
+      "claim": "An attribute's own method: a name with a question mark is the query of the attribute of the name before it, which gives true or false, and no column may be named as a method of the record.",
+      "digests": [
+        "6a5b75d67d790fd54ab8e50e523cac0d39f057850ee6add2075051d0da90a259"
+      ]
+    },
+    "method_missing ActiveModel::SchematizedJson::DataAccessor": {
+      "gives": "type",
+      "claim": "present? for a name with a question mark.",
+      "digests": [
+        "a1af507e9ac57b6ccf5bb002bb468b2f1a5f2711c7e99c720cca0b8de274edf5"
+      ]
+    },
+    "method_missing ActiveRecord::AttributeMethods": {
+      "gives": "type",
+      "claim": "The method that Active Record had not made yet, under the same name.",
+      "digests": [
+        "af6e55cac79364c453998e1898cd307d48d3138356ff5c9382a0a300cf1be124"
+      ]
+    },
+    "method_missing ActiveRecord::ConnectionAdapters::NullPool::NullConfig": {
+      "gives": "apart",
+      "claim": "The object answers every name it is sent, and an app asks it for the names it is there for.",
+      "digests": [
+        "6b285823ba0baa1338fbe0aaf75f988980488296f1eff07c0a31ae082c8dd9a6"
+      ]
+    },
+    "method_missing ActiveRecord::ConnectionAdapters::RactorConnectionHandler::AbstractProxyAdapter": {
+      "gives": "apart",
+      "claim": "Active Record's own stand-in for an adapter, which only code in a Ractor holds.",
+      "digests": [
+        "a3337bacc75bfad08816fd738a422224871ab5da28338965eb7fa71a9fb2c2d1"
+      ]
+    },
+    "method_missing ActiveRecord::Delegation::ClassSpecificRelation": {
+      "gives": "type",
+      "claim": "The model's class method of the same name.",
+      "digests": [
+        "a850a33653f8616f1f197e91d4475cfb44e09edba7e417b38d74f1714d387901"
+      ]
+    },
+    "method_missing ActiveRecord::Migration": {
+      "gives": "type",
+      "claim": "A migration runs its calls on itself, where the receiver has a type, and is handed to no code of the app.",
+      "digests": [
+        "04b494baaf54f40e629959234102f0be989fc2f9179b305bf4a779a67d3187f9"
+      ]
+    },
+    "method_missing ActiveRecord::Migration::CompatibilityBehavior": {
+      "gives": "type",
+      "claim": "A part of a migration, as the row above it.",
+      "digests": [
+        "b127e7ef52681a9ebc47d7f20a64030fff04bad39508caeec970e0a05e8b607b"
+      ]
+    },
+    "method_missing ActiveRecord::TestFixtures": {
+      "gives": "type",
+      "claim": "The records of a fixture set, by its table's name, else super.",
+      "digests": [
+        "11207ebeab6fa85d68a4f86e2aef056c3adcf78ef2e286db95834a5a608a262b"
+      ]
+    },
+    "method_missing ActiveSupport::ArrayInquirer": {
+      "gives": "type",
+      "claim": "any? of a list.",
+      "digests": [
+        "bc3f677ce6c0ea33ff872ebf9d5d4cb125d3f49d7f1c014bcc210d45ab82a3d1"
+      ]
+    },
+    "method_missing ActiveSupport::BroadcastLogger": {
+      "gives": "type",
+      "claim": "It answers what one of its loggers answers, and a logger has none of the names of the list beside those of every object.",
+      "digests": [
+        "0dcd4dbb78963fce594dfada9ffad554dfee433a3ea1117a3b0d72f7716b8cd9"
+      ]
+    },
+    "method_missing ActiveSupport::LogSubscriber::TestHelper::MockLogger": {
+      "gives": "apart",
+      "claim": "The object answers every name it is sent, and an app asks it for the names it is there for.",
+      "digests": [
+        "b9dd763896e12fdf830ae4c612d1387c4c544fe0e443c8a802e0ddf5d3fb8295"
+      ]
+    },
+    "method_missing ActiveSupport::Multibyte::Chars": {
+      "gives": "type",
+      "claim": "The answer of the String, wrapped only where it is a String.",
+      "digests": [
+        "460f5c4275a01451814920aa823299b43804b268f84ca8db6fdba6fd2f2aedf5"
+      ]
+    },
+    "method_missing ActiveSupport::OrderedOptions": {
+      "gives": "apart",
+      "claim": "The object answers every name it is sent, and an app asks it for the names it is there for.",
+      "digests": [
+        "4bc9179920813748dd87d03add7bb83a91f0944261fef6918a9f3062f469bfe3",
+        "5cb22594b34f79e9693722c94f35ee5650a1c845e3d5235479d82c3a60f549f5"
+      ]
+    },
+    "method_missing ActiveSupport::StringInquirer": {
+      "gives": "type",
+      "claim": "A String's ==.",
+      "digests": [
+        "d8d4e44d41eec74ad32a434f5df9c6ae8bf3997618cd7bf43ef64b4f3006d266"
+      ]
+    },
+    "method_missing ActiveSupport::TimeWithZone": {
+      "gives": "type",
+      "claim": "The answer of the Time, wrapped only where it acts like a time.",
+      "digests": [
+        "9aa5c2427d6cbc73000af9f2156a31a7886ffd79a8d2578e2554713b7cc82cc9"
+      ]
+    },
+    "method_missing Builder::XmlBase": {
+      "gives": "apart",
+      "claim": "The object answers every name it is sent, and an app asks it for the names it is there for.",
+      "digests": [
+        "cbfd19e078a014e189766aabeee1561b947257399af79f315efd8bcbc6cec9e9"
+      ]
+    },
+    "method_missing Concurrent::Async::AsyncDelegator": {
+      "gives": "apart",
+      "claim": "What `async` gives, asked for the methods of its object. Only a class that includes Concurrent::Async has it.",
+      "digests": [
+        "c6e5356dc7540b2cd0242649783bb8cde6ec6b8a1701de8dacf893ec6bc563fc"
+      ]
+    },
+    "method_missing Concurrent::Async::AwaitDelegator": {
+      "gives": "apart",
+      "claim": "What `await` gives, asked for the methods of its object. Only a class that includes Concurrent::Async has it.",
+      "digests": [
+        "a5ef160dfc40129f63993adeea2d67ad0506e18dfcebba8570e1740fc779aa65"
+      ]
+    },
+    "method_missing Delegator": {
+      "gives": "type",
+      "claim": "The answer of the object it holds, or Kernel's own method of the name.",
+      "digests": [
+        "c8704bde0f0254c85ecaa03b753bd9bfeac3357aaae814740a5f3a3627b6bdd5"
+      ]
+    },
+    "method_missing DummyConfig": {
+      "gives": "apart",
+      "claim": "The object answers every name it is sent, and an app asks it for the names it is there for.",
+      "digests": [
+        "2be0d4f43fd0acaf312d09ef1c3d8844b1369450e328f0553a7a53b04319b82b"
+      ]
+    },
+    "method_missing Faker::Base": {
+      "gives": "type",
+      "claim": "A key of its locale files, where none has a name of the list, or it raises.",
+      "digests": [
+        "a042ab99e3872bd44f0ba6487b9d752c6419fdb0e532330fe38134d81ba5f943"
+      ]
+    },
+    "method_missing Faker::UniqueGenerator": {
+      "gives": "type",
+      "claim": "What a class of Faker gives by the name, as the row above it.",
+      "digests": [
+        "ab546d886e1fb2c70fc7a407c62c0c6725bc17e451c6b5faa1eeb2c34463eedd"
+      ]
+    },
+    "method_missing JSON::Ext::Generator::State": {
+      "gives": "type",
+      "claim": "A key of the state, none of which is a name of the list, or what its Hash answers.",
+      "digests": [
+        "586e1d3f74e1bd19fd7bd871db9a498450eec7def3a7d501dca9b017c97186d4"
+      ]
+    },
+    "method_missing Jbuilder": {
+      "gives": "apart",
+      "claim": "The object answers every name it is sent, and an app asks it for the names it is there for.",
+      "digests": [
+        "e641adf8d731151cd9415ff750b04d42b4c3851f2626c782aa2ae26ceb81bed5"
+      ]
+    },
+    "method_missing Kramdown::Document": {
+      "gives": "type",
+      "claim": "A converter for a name that begins with to_, and it has none for `i`. It raises for any other.",
+      "digests": [
+        "267ed973d1b7f4a57fa5e990fc37f1c78891313f14d3ddda366ea9d188822987"
+      ]
+    },
+    "method_missing Mail::ContentTypeField": {
+      "gives": "type",
+      "claim": "It answers a name that holds a word and =, and no listed name does.",
+      "digests": [
+        "774f8cd27a6a1a4fb6eee4a86af8881e32273c2fdb3973b0e00d975d8a49355a"
+      ]
+    },
+    "method_missing Mail::Message": {
+      "gives": "type",
+      "claim": "It answers the names of header fields alone, and no listed name is one.",
+      "digests": [
+        "547e1ce71b1feea5707624ff5ab3d3f254806836ec49ac816478ba36650cb7f4"
+      ]
+    },
+    "method_missing Mail::Multibyte::Chars": {
+      "gives": "type",
+      "claim": "The answer of the String, wrapped only where it is a String.",
+      "digests": [
+        "7cde716a24fa2d4f0f17ec29c7fc41445735bf9ad352ef78f2b539a43a24f103"
+      ]
+    },
+    "method_missing Mime::NullType": {
+      "gives": "apart",
+      "claim": "false for a name with a question mark, and nil for another: Rails gives it for a format that no type has.",
+      "digests": [
+        "b63ef41068607765e3b8b95611966d0928b98e2c7e53e49803eddfe3ab953e6e"
+      ]
+    },
+    "method_missing Mime::Type": {
+      "gives": "type",
+      "claim": "A Symbol's ==, for a name with a question mark, else super.",
+      "digests": [
+        "d7279d51b1e80524f8738f6e6a5c14ce055a62a2965b01c85c6e4e9fdc1cc662"
+      ]
+    },
+    "method_missing Nokogiri::Decorators::Slop": {
+      "gives": "apart",
+      "claim": "Only a document that the app asks Nokogiri.Slop or slop! for has it.",
+      "digests": [
+        "2248a6cbcfe2369f114217ae6cce7899ad639e859fde900d59efc48a033a7edd"
+      ]
+    },
+    "method_missing Nokogiri::XML::Builder": {
+      "gives": "apart",
+      "claim": "The object answers every name it is sent, and an app asks it for the names it is there for.",
+      "digests": [
+        "2ee1952f64fed89b3b253ff00777b9f8a2d00f274a7edea5187d8b1eb11a938d"
+      ]
+    },
+    "method_missing Nokogiri::XML::Builder::NodeBuilder": {
+      "gives": "apart",
+      "claim": "The object answers every name it is sent, and an app asks it for the names it is there for.",
+      "digests": [
+        "c6927fcb58db8d0b5874e36f94f84dac0d264b5ff9665d3a4f59f95add181840"
+      ]
+    },
+    "method_missing PDF::Reader::PrintReceiver": {
+      "gives": "apart",
+      "claim": "What a page walks over to print it. The program that asks for one names it.",
+      "digests": [
+        "bb14ac7da640bdf9d84fea3509686bf512be8b1ad8121cfce1ab7e9885c71a9c"
+      ]
+    },
+    "method_missing PDF::Reader::RegisterReceiver": {
+      "gives": "apart",
+      "claim": "What a page walks over to keep it. The program that asks for one names it.",
+      "digests": [
+        "295df68ae0b13ee8c2752a8fb3a7886ddb1a7353e2dbd7d6ece72e0b1c25798c"
+      ]
+    },
+    "method_missing Rails::Application::Configuration::Custom": {
+      "gives": "apart",
+      "claim": "The object answers every name it is sent, and an app asks it for the names it is there for.",
+      "digests": [
+        "7929cc25eb6ea667715092497c1d551a8e688c4118d705d3bf664183082b0020"
+      ]
+    },
+    "method_missing Rails::Configuration::Generators": {
+      "gives": "apart",
+      "claim": "The object answers every name it is sent, and an app asks it for the names it is there for.",
+      "digests": [
+        "f209c61b1bdf19268b3b805d66f63beb3642c9a808a90d8d475ac3db9f17e118"
+      ]
+    },
+    "method_missing Rails::Railtie::Configuration": {
+      "gives": "type",
+      "claim": "What an initializer stored under the name, else super.",
+      "digests": [
+        "65ee01069935fea30689c2f5cbecdd2b02b43040c6ddafc00f2b3938c1451b86"
+      ]
+    },
+    "method_missing Sidekiq::RedisClientAdapter::CompatMethods": {
+      "gives": "type",
+      "claim": "A command of Redis, which has none under a name of the list, so it raises.",
+      "digests": [
+        "8f28dd40171acba333b1a8fd4da1b2c50b8044a3965834274e58ca751ed451b8"
+      ]
+    },
+    "method_missing Temple::Templates": {
+      "gives": "apart",
+      "claim": "A module, which is asked by its name.",
+      "digests": [
+        "b9059cfc6db4c7eaa3bc546a94f44aae9e2c8c8daec4bf7801c187a2e192415b"
+      ]
+    },
+    "method_missing UserAgent::Browsers::Base": {
+      "gives": "apart",
+      "claim": "It answers the name of a product that the text of the user agent holds, and raises for any other.",
+      "digests": [
+        "b2b850d93307b2a2fc3ff6d93000cfa90a8881a8150197761bfcbe08f11f04ba"
+      ]
+    },
+    "method_missing Vips::Image": {
+      "gives": "type",
+      "claim": "An operation of libvips, which has none under a name of the list, so it raises.",
+      "digests": [
+        "12e3ef128827dadd750398038c15b6ec372e8163a41de375a4c7e24f3fbd1356",
+        "4eadd655ce9f35026e9677faeabed42f199b9a95943d74475b2c6e99ad4bdb6e"
+      ]
+    },
+    "method_missing Vips::MutableImage": {
+      "gives": "type",
+      "claim": "An operation of libvips, which has none under a name of the list, so it raises.",
+      "digests": [
+        "4eadd655ce9f35026e9677faeabed42f199b9a95943d74475b2c6e99ad4bdb6e"
+      ]
+    },
+    "method_missing YARD::CodeObjects::Base": {
+      "gives": "type",
+      "claim": "No instance variable can have a name with a mark at its end, and no code sets @to_i, so it raises.",
+      "digests": [
+        "6c628a4a7e6004d0538191eb5eae3af74d31dbee03356296f6e1ac5ba33f54ee"
+      ]
+    },
+    "method_missing YARD::Options": {
+      "gives": "apart",
+      "claim": "The options of a command of YARD. It gives nil for a to_i that nobody set.",
+      "digests": [
+        "ab28f524ace1e2167a15c8651f49ebe89ff5cacdece32befa8462e0d25c38c79"
+      ]
+    },
+    "method_missing YARD::StubProxy": {
+      "gives": "apart",
+      "claim": "What a file of YARD's own holds in the place of an object until it is read whole.",
+      "digests": [
+        "f656d1e175ad565046e0908282d34f62378c805e92adf3a05b2cb132c91204b8"
+      ]
+    },
+    "method_missing YARD::Tags::OverloadTag": {
+      "gives": "type",
+      "claim": "What its code object answers, which is an object of YARD.",
+      "digests": [
+        "d84a62c54f6f8b71ed654b55b5f2d21e031b2d817879356a77d9ebf3d832427b"
+      ]
+    },
+    "nil? ActiveRecord::Relation::QueryAttribute": {
+      "gives": "apart",
+      "claim": "Active Record's own bind value, which it hands to its adapters alone.",
+      "digests": [
+        "254f9d692ee229253b410ededc2042405e89511ed69282c03376d0d6e994d640"
+      ]
+    },
+    "nil? UserAgent::Version": {
+      "gives": "type",
+      "claim": "@nil, which initialize sets to true or to false.",
+      "digests": [
+        "996bc6c2d7ac0b3ccd0d523c3ae5b5b32557390935d27d406aeab154c0af5a35"
+      ]
+    },
+    "present? Parslet::Accelerator::Expression": {
+      "gives": "apart",
+      "claim": "A pattern that the accelerator of Parslet matches a grammar with. Only code that writes such patterns makes one.",
+      "digests": [
+        "b2d040d462f6d302c448a9defa0485521ce79fa34babe9728c826679d3659fdc"
+      ]
+    },
+    "respond_to? ": {
+      "gives": "type",
+      "claim": "DelegateClass: the answer of the object it holds, by the same name.",
+      "digests": [
+        "6543aad21c275572cc11457d8c3212aca628c5221185d9836f6842cd40805822"
+      ]
+    },
+    "respond_to? ActiveRecord::AttributeMethods": {
+      "gives": "type",
+      "claim": "key? of the record's attributes.",
+      "digests": [
+        "2934b72551c758d7f6272c56237af0ec7683c760275210b6e715c29e1bd2e3aa",
+        "b2aa422ea3b9849028d406cc17b8def50a488c0d3a15bb2647176a07097be897"
+      ]
+    },
+    "respond_to? ActiveRecord::Promise": {
+      "gives": "type",
+      "claim": "Object's own respond_to?, copied.",
+      "digests": [
+        "e3873335057adcc4486f4c1008286ddd70e12985adc74af66206d0e69c0df425"
+      ]
+    },
+    "respond_to? JSON::Ext::Generator::State": {
+      "gives": "type",
+      "claim": "true, or Hash#has_key?.",
+      "digests": [
+        "f084ced8aef06aae035b99c4be7b2cf39fa49db5c30ffc757f8b9d157ce3fab1"
+      ]
+    },
+    "to_i IPAddr": {
+      "gives": "type",
+      "claim": "The address, an Integer.",
+      "digests": [
+        "712c67e3f37ba4f4f9bbc1204bdb80e1ac2d2001b0821c69cf755a7124e39760"
+      ]
+    },
+    "to_i Nokogiri::XML::Node::SaveOptions": {
+      "gives": "apart",
+      "claim": "Handed to the block of a parse or a write alone, and an Integer there.",
+      "digests": [
+        "14efd6ae6cb99eb2b3533c50fad9e5db0e7a29d96ed0c6fc96ee4197d31c5445"
+      ]
+    },
+    "to_i Nokogiri::XML::ParseOptions": {
+      "gives": "apart",
+      "claim": "Handed to the block of a parse alone, and an Integer there.",
+      "digests": [
+        "14efd6ae6cb99eb2b3533c50fad9e5db0e7a29d96ed0c6fc96ee4197d31c5445"
+      ]
+    },
+    "to_i PDF::Reader::Reference": {
+      "gives": "type",
+      "claim": "The number that the parser read.",
+      "digests": [
+        "2a769457cd1f6daebd9efc61a9c26482f6d0242796249141fa64c54af2134c2d"
+      ]
+    },
+    "to_i RubyVM::RJIT::CPointer::Immediate": {
+      "gives": "apart",
+      "claim": "A part of a compiler of Ruby's own, which hands it to no one.",
+      "digests": [
+        "66e45cf262e6c00fd1801bcedc47bd7df1524ff9f22ccd9266b5d565ffafc4c0"
+      ]
+    },
+    "to_i RubyVM::RJIT::CPointer::Pointer": {
+      "gives": "apart",
+      "claim": "A part of a compiler of Ruby's own, which hands it to no one.",
+      "digests": [
+        "66e45cf262e6c00fd1801bcedc47bd7df1524ff9f22ccd9266b5d565ffafc4c0"
+      ]
+    },
+    "to_i RubyVM::RJIT::CPointer::Struct": {
+      "gives": "apart",
+      "claim": "A part of a compiler of Ruby's own, which hands it to no one.",
+      "digests": [
+        "66e45cf262e6c00fd1801bcedc47bd7df1524ff9f22ccd9266b5d565ffafc4c0"
+      ]
+    },
+    "to_i RubyVM::RJIT::CPointer::Union": {
+      "gives": "apart",
+      "claim": "A part of a compiler of Ruby's own, which hands it to no one.",
+      "digests": [
+        "66e45cf262e6c00fd1801bcedc47bd7df1524ff9f22ccd9266b5d565ffafc4c0"
+      ]
+    },
+    "to_i SQLite3::Value": {
+      "gives": "apart",
+      "claim": "What SQLite hands to a function of the app as it runs one, with the Integer of the C API.",
+      "digests": [
+        "e6ec0a8f7a8845efb34a7addb00a06672023e9937f8bccdc002fd80444b16de5"
+      ]
+    },
+    "to_i TZInfo::Timestamp": {
+      "gives": "type",
+      "claim": "The value, which its class refuses unless it is an Integer.",
+      "digests": [
+        "3bbbfd649a2f7ca48d13ac5a0d97829582fb5ed4b69e6eb2e6d98df4b1587cb7"
+      ]
+    },
+    "to_s ": {
+      "gives": "type",
+      "claim": "DelegateClass: the answer of the object it holds, by the same name.",
+      "digests": [
+        "107da8b31e9f92fe6c1254699914d9f50a03748c53ce8138307a18053b7180c8"
+      ]
+    },
+    "to_s ActionDispatch::Journey::Nodes::Node": {
+      "gives": "apart",
+      "claim": "A node of the router's own tree.",
+      "digests": [
+        "db10998269f5d3e29df78f00a3668812b47830f7550764c86ed47b7b85212e8f"
+      ]
+    },
+    "to_s ActionDispatch::RemoteIp::GetIp": {
+      "gives": "apart",
+      "claim": "Held in the env of the request, and Rails hands on what its to_s gives.",
+      "digests": [
+        "f510331014314f5443c440467b2cf1e408d96467149e8b27348255ce80181b10"
+      ]
+    },
+    "to_s ActionDispatch::Routing::RouteSet::NamedRouteCollection": {
+      "gives": "type",
+      "claim": "The names made here end with _path and _url.",
+      "digests": [
+        "0c5b6a8eb3678b5b3579073fe013ccd1472789928d5eb05304d4c967e8102d2a",
+        "7b4cab9ab83a8df5a946735a6aa816d533ffacbdfec39ef742f67d95a40445c9",
+        "d3bfb33fd88f699275bc05c300e9c8526cd8c42f5abb1ca704677dc6f1a9857a",
+        "d9d9955292b9a978bcaef6eaec53e3194525b355c7b99a3e02a4e001d9b9f746"
+      ]
+    },
+    "to_s ActionText::Attachables::ContentAttachment": {
+      "gives": "type",
+      "claim": "What render gives.",
+      "digests": [
+        "64a71fa8c5564edbc8bd8341fbe2ab00a49349d6e2fc682a1a1d8e4901765634"
+      ]
+    },
+    "to_s ActionText::Attachment": {
+      "gives": "type",
+      "claim": "Nokogiri's to_html.",
+      "digests": [
+        "64a71fa8c5564edbc8bd8341fbe2ab00a49349d6e2fc682a1a1d8e4901765634"
+      ]
+    },
+    "to_s ActionText::Content": {
+      "gives": "type",
+      "claim": "What render gives.",
+      "digests": [
+        "183ae61a453959bf1e8c8f9f12e3c4f32b8e3cd813062d82ddfe3b6e29c6c488"
+      ]
+    },
+    "to_s ActionText::Fragment": {
+      "gives": "type",
+      "claim": "Nokogiri's to_html.",
+      "digests": [
+        "64a71fa8c5564edbc8bd8341fbe2ab00a49349d6e2fc682a1a1d8e4901765634"
+      ]
+    },
+    "to_s ActionText::TrixAttachment": {
+      "gives": "type",
+      "claim": "Nokogiri's to_html.",
+      "digests": [
+        "64a71fa8c5564edbc8bd8341fbe2ab00a49349d6e2fc682a1a1d8e4901765634"
+      ]
+    },
+    "to_s ActionView::FixtureResolver": {
+      "gives": "type",
+      "claim": "Array#join.",
+      "digests": [
+        "e5d9bbc8de012f57982af46b826ddb20ff40529a4f61b7a0baeadf20decb75b6"
+      ]
+    },
+    "to_s ActionView::Helpers::Tags::Label::LabelBuilder": {
+      "gives": "type",
+      "claim": "The translation or the humanized name of the method.",
+      "digests": [
+        "e37fdbe8804a3b4f11bffe75e934edd882c008e86ce188b5c1169d668aaf6f73"
+      ]
+    },
+    "to_s ActionView::Helpers::TextHelper::Cycle": {
+      "gives": "type",
+      "claim": "A value's own to_s.",
+      "digests": [
+        "938da34b5cd7a84150be7f25aa0e720d94abb693964d95b99ac9b266b1d0022d"
+      ]
+    },
+    "to_s ActionView::OutputBuffer": {
+      "gives": "type",
+      "claim": "A SafeBuffer.",
+      "digests": [
+        "a06a1c67163f260dac38c76b7e50810e2bbd086548146bf90673cf84abc39af5"
+      ]
+    },
+    "to_s ActionView::Template::Sources::File": {
+      "gives": "type",
+      "claim": "File.binread.",
+      "digests": [
+        "237f5478b0a7aca6689558a208c615897efb6f44897ea7e8cd1059ae3ab798b8"
+      ]
+    },
+    "to_s ActionView::TemplatePath": {
+      "gives": "type",
+      "claim": "The virtual path, a String.",
+      "digests": [
+        "1da727bcd054c169bdda5c54aae3ceadc341d9e87ac62968f9e7ef8abbe04321"
+      ]
+    },
+    "to_s ActiveJob::JobsRelation": {
+      "gives": "type",
+      "claim": "The names it computes are those of STATUSES, a list of six words.",
+      "digests": [
+        "48d1c13f02fbe0ea43a52991014958f8c3923c70780720119828e0304b5d2191",
+        "87b21f3dda6aa7f82942360bc7f44bfcebb1bff5bd64beabe6beaeeb54f0258d"
+      ]
+    },
+    "to_s ActiveModel::Type::Binary::Data": {
+      "gives": "type",
+      "claim": "The value's to_s, taken when it was made.",
+      "digests": [
+        "54300530e9871aec8bbe7f3445baef63952e76982430f303e4308316fad0bee1"
+      ]
+    },
+    "to_s ActiveRecord::ConnectionAdapters::AbstractAdapter::Version": {
+      "gives": "type",
+      "claim": "Array#join.",
+      "digests": [
+        "956f98e4e5df908989abf812dfc5f22491bc27f83f483938e26d656804034b5b"
+      ]
+    },
+    "to_s ActiveRecord::ConnectionAdapters::PostgreSQL::Name": {
+      "gives": "type",
+      "claim": "Array#join.",
+      "digests": [
+        "008ce3702f4a32db5cf168d16ad68d60f773fc2ba33acc708ac949647d128656",
+        "44de561d7da6cdcfda13fee7dda02f11c116eea6b5a3bb187c4d4f3f25d553fe"
+      ]
+    },
+    "to_s ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Bit::Data": {
+      "gives": "type",
+      "claim": "The String the type was cast from.",
+      "digests": [
+        "c2eac4f78e5e8e110fa2ac0d9b37e71549a27597eb676259807d1a12ce32664f"
+      ]
+    },
+    "to_s ActiveRecord::ConnectionAdapters::PostgreSQL::OID::Xml::Data": {
+      "gives": "type",
+      "claim": "The value's String.",
+      "digests": [
+        "54300530e9871aec8bbe7f3445baef63952e76982430f303e4308316fad0bee1"
+      ]
+    },
+    "to_s ActiveSupport::Multibyte::Chars": {
+      "gives": "type",
+      "claim": "The wrapped String, or a method that chars defines for a String's method of another name.",
+      "digests": [
+        "952c8f985747aeb14f773fac71277f82990e08853a14894fd32a3d0a1a980fd5",
+        "e5663403d525becff422cd640521e479abe9c384954ce4ca1139d384864a52a8"
+      ]
+    },
+    "to_s ActiveSupport::SafeBuffer": {
+      "gives": "type",
+      "claim": "self, which is a String.",
+      "digests": [
+        "339c74c1975018129100ecd51b1b3ee24bec935a2034db17d5a2027887af6678"
+      ]
+    },
+    "to_s CGI::Cookie": {
+      "gives": "type",
+      "claim": "The String it puts together.",
+      "digests": [
+        "f574edf6d331bba62c46dff28d21d5e3bbf3f6fa2b89e378f38440c736dde041"
+      ]
+    },
+    "to_s Concurrent::ImmutableStruct": {
+      "gives": "type",
+      "claim": "A String with the values in it.",
+      "digests": [
+        "cf1addd8e7d68c80dc9d2926528f81f5ba9d01c5af6b879eaa4c0d00e25fafa6"
+      ]
+    },
+    "to_s Concurrent::MutableStruct": {
+      "gives": "type",
+      "claim": "A String with the values in it.",
+      "digests": [
+        "cf1addd8e7d68c80dc9d2926528f81f5ba9d01c5af6b879eaa4c0d00e25fafa6"
+      ]
+    },
+    "to_s Concurrent::SettableStruct": {
+      "gives": "type",
+      "claim": "A String with the values in it.",
+      "digests": [
+        "cf1addd8e7d68c80dc9d2926528f81f5ba9d01c5af6b879eaa4c0d00e25fafa6"
+      ]
+    },
+    "to_s DidYouMean::Correctable": {
+      "gives": "type",
+      "claim": "The message of the error, a String.",
+      "digests": [
+        "2b373c5ad4c833b18d9abf1c8d8182c872da47141f2aa8991e7f88a71b18bb58"
+      ]
+    },
+    "to_s ERB::Compiler::PercentLine": {
+      "gives": "apart",
+      "claim": "A part of the compiler of ERB, which gives it to no one.",
+      "digests": [
+        "1a17cb74c0ace1b973ed9b9be25a1b72ccc4661bda2fb49934807f72de1d6cee"
+      ]
+    },
+    "to_s ErrorHighlight::CoreExt": {
+      "gives": "type",
+      "claim": "The message of the error, a String.",
+      "digests": [
+        "0d29360ad0296590c7ba3bb3fe0e679ad5a4f40a5e4ed588756959af5abc2998"
+      ]
+    },
+    "to_s Gem::Version": {
+      "gives": "type",
+      "claim": "@version, a String that initialize makes.",
+      "digests": [
+        "c5ec69b09ed49e36dc096db069dd1f3327ea6fde628f9cad96b3d8ce456662a2"
+      ]
+    },
+    "to_s I18n::Locale::Tag::Rfc4646": {
+      "gives": "type",
+      "claim": "Array#join.",
+      "digests": [
+        "a9a50ba9dca5720cba55dff96a27962b3adc85a883490fb1deac476b672872ba"
+      ]
+    },
+    "to_s I18n::MissingTranslation::Base": {
+      "gives": "type",
+      "claim": "The message, a String.",
+      "digests": [
+        "161f7a565a5e7277f1f75e7432c622f15e825392aadf0bcf0c36c025434aecc8"
+      ]
+    },
+    "to_s IPAddr": {
+      "gives": "type",
+      "claim": "The String it puts together.",
+      "digests": [
+        "61a3efc75c95fc5f3c471d61dbee1f7380ca7f672b25890882943a1d5dce0dd7"
+      ]
+    },
+    "to_s Mail::Address": {
+      "gives": "type",
+      "claim": "The parts joined, or the text it was made from.",
+      "digests": [
+        "9172371c8e43fe52e45020205c7ed25a574a8ba6d77efd5fecadc3bd64249231"
+      ]
+    },
+    "to_s Mail::Body": {
+      "gives": "type",
+      "claim": "The decoded text: each encoding's decode gives a String.",
+      "digests": [
+        "0acf94e00c166560b32b4e3c2b0233769ae4e304027e7916e90bf5c1a4672199"
+      ]
+    },
+    "to_s Mail::Encodings::TransferEncoding": {
+      "gives": "type",
+      "claim": "NAME, a String in each encoding.",
+      "digests": [
+        "17b103d6180cf044c12818aabbfe7fe0046b32a07864c54478d4e7a11a39d847"
+      ]
+    },
+    "to_s Mail::EnvelopeFromElement": {
+      "gives": "type",
+      "claim": "A String with the values in it, or the address, which the parser gives as a String.",
+      "digests": [
+        "eb6c6f84c99199d8deda19cd0832ab477197bee302c6314647d2eb4dacef1199"
+      ]
+    },
+    "to_s Mail::Header": {
+      "gives": "type",
+      "claim": "The String it puts together.",
+      "digests": [
+        "506120ba3e9d498478fce5ad6c4bf5b797a9350688c709f09395fa2c4814cde2"
+      ]
+    },
+    "to_s Mail::Message": {
+      "gives": "type",
+      "claim": "The String it puts together.",
+      "digests": [
+        "506120ba3e9d498478fce5ad6c4bf5b797a9350688c709f09395fa2c4814cde2"
+      ]
+    },
+    "to_s Mail::Multibyte::Chars": {
+      "gives": "type",
+      "claim": "The wrapped String.",
+      "digests": [
+        "3831bee2c06ce17adc9c7775d587c042f615ae61055113532133132f5c290ba0",
+        "e5663403d525becff422cd640521e479abe9c384954ce4ca1139d384864a52a8"
+      ]
+    },
+    "to_s Mime::Type": {
+      "gives": "type",
+      "claim": "The string the type was made from: new and lookup take a String.",
+      "digests": [
+        "2a3f3900294442e61270c9d54659caaf566a50f4c6d37df2edefaec4fbc02226"
+      ]
+    },
+    "to_s Mime::Type::AcceptItem": {
+      "gives": "type",
+      "claim": "The name, a piece of the Accept header.",
+      "digests": [
+        "fd4e8eb2e22b27adf8b90cefe9eb279585166abd6dc406517be785af3f83d61c"
+      ]
+    },
+    "to_s MissionControl::Jobs::IdentifiedByName": {
+      "gives": "type",
+      "claim": "@name, which initialize makes with to_s.",
+      "digests": [
+        "fd4e8eb2e22b27adf8b90cefe9eb279585166abd6dc406517be785af3f83d61c"
+      ]
+    },
+    "to_s MountedHelpers": {
+      "gives": "type",
+      "claim": "The names made here are those the routes mount an engine as.",
+      "digests": [
+        "50a3e80a93d26d6fe6e4a2f4fe77bce205936c8e48ba2c1ec97605f2a865e964"
+      ]
+    },
+    "to_s Net::IMAP::Config": {
+      "gives": "type",
+      "claim": "A String with the values in it.",
+      "digests": [
+        "96f63ac32a0c75eba8fd1f071f60819596ebf0af92b77aab0819ff01809dc608"
+      ]
+    },
+    "to_s Net::IMAP::SearchResult": {
+      "gives": "type",
+      "claim": "A String with the values in it, frozen by -.",
+      "digests": [
+        "730a80d7023c9da9f24b5e680273b1e93414f08769b01b9b2f983e4eff7610f3"
+      ]
+    },
+    "to_s Net::IMAP::SequenceSet": {
+      "gives": "type",
+      "claim": "The String of the set or an empty one.",
+      "digests": [
+        "4a86f8f8d6f2f6d09b9c6373d73231860fbe09235e6b9c352b4ada10743d2912"
+      ]
+    },
+    "to_s Net::SMTP::Address": {
+      "gives": "apart",
+      "claim": "Only Net::SMTP.Address makes one, and it gives the text that it was handed.",
+      "digests": [
+        "8358d2f1d71ecab6b04b2bc802f9df7b0caec7dadff62e965e139e5a0ae90d00"
+      ]
+    },
+    "to_s Nokogiri::XML::Attr": {
+      "gives": "type",
+      "claim": "The text of the attribute, empty where it has none.",
+      "digests": [
+        "cc06095e7bc2b450eccafe071abffea08e092584acd16e3884e175272c704bb0"
+      ]
+    },
+    "to_s Nokogiri::XML::Node": {
+      "gives": "type",
+      "claim": "to_xml or to_html, a String.",
+      "digests": [
+        "90bb9779e729b37fcb57d03a0bdf5eef1ebe92861ddd8ce67f17af0dfb688089"
+      ]
+    },
+    "to_s Nokogiri::XML::NodeSet": {
+      "gives": "type",
+      "claim": "Array#join.",
+      "digests": [
+        "562139f2c5efa940b74f07291bf7d38d7eb6bf56a1f839802cf89dd2a6e8422a"
+      ]
+    },
+    "to_s Nokogiri::XML::SyntaxError": {
+      "gives": "type",
+      "claim": "Array#join.",
+      "digests": [
+        "fa1edfedd8a3a39c7695da4f19b838e3bbd23817d0d044b2ea23dceafc10f831"
+      ]
+    },
+    "to_s Nokogiri::XML::XPath::SyntaxError": {
+      "gives": "type",
+      "claim": "Array#join.",
+      "digests": [
+        "e2a0171fbe0ad5d069b68b2cd09d9b77bf4b58bb7667d2d195f0b1b0c485bb43"
+      ]
+    },
+    "to_s OpenSSL::X509::Extension": {
+      "gives": "type",
+      "claim": "A String it appends to.",
+      "digests": [
+        "65b34fbabc4602a9129019ed84e6f00e02d7d942e5c2e86dc7d679f6956671a4"
+      ]
+    },
+    "to_s OpenStruct": {
+      "gives": "type",
+      "claim": "inspect, a String.",
+      "digests": [
+        "51eb375c34870f7077394670499c316c430f49edd97090019d6f47efa216b02c",
+        "96f63ac32a0c75eba8fd1f071f60819596ebf0af92b77aab0819ff01809dc608"
+      ]
+    },
+    "to_s OptionParser": {
+      "gives": "type",
+      "claim": "help, a String.",
+      "digests": [
+        "bbb6c77b0e01f87656a49e05d4a9fdb065c71f8b3a0766370916ceadd56a0305"
+      ]
+    },
+    "to_s OptionParser::ParseError": {
+      "gives": "type",
+      "claim": "The message, a String.",
+      "digests": [
+        "161f7a565a5e7277f1f75e7432c622f15e825392aadf0bcf0c36c025434aecc8"
+      ]
+    },
+    "to_s PDF::Reader::Page": {
+      "gives": "type",
+      "claim": "The to_s of a page layout.",
+      "digests": [
+        "fe027d44783123db7827fc883777a4073853962a0b86cbfca8462c83f220b2b8"
+      ]
+    },
+    "to_s PDF::Reader::PageLayout": {
+      "gives": "type",
+      "claim": "An empty String, or Array#join.",
+      "digests": [
+        "de6eca2a9785864aabbf3ca1429d861cdd8db1c65662e74dd5fa650c1c86369a"
+      ]
+    },
+    "to_s PDF::Reader::TextRun": {
+      "gives": "type",
+      "claim": "The text that the reader read.",
+      "digests": [
+        "fe027d44783123db7827fc883777a4073853962a0b86cbfca8462c83f220b2b8"
+      ]
+    },
+    "to_s Parslet::Atoms::Base": {
+      "gives": "apart",
+      "claim": "The label that a rule has, or a String. Only a label that is no String gives another value.",
+      "digests": [
+        "1b58fc546dc894c770545680e68610661e4f80264cebedf303a3c17a63cf0ea0"
+      ]
+    },
+    "to_s Parslet::Cause": {
+      "gives": "type",
+      "claim": "Array#join and a String after it.",
+      "digests": [
+        "a767b1ff507f48411afe5ee22f2848fbc46d3da6a63f9538e8e4c119f8d87fc9"
+      ]
+    },
+    "to_s Parslet::Slice": {
+      "gives": "type",
+      "claim": "A part of the String that it parses.",
+      "digests": [
+        "fb7f360c6a331b59208085af0cc284266a72a91f19ae6d14fd9a1ff706408b01"
+      ]
+    },
+    "to_s Premailer::Adapter::Nokogiri": {
+      "gives": "type",
+      "claim": "to_html or to_xhtml of a document of Nokogiri.",
+      "digests": [
+        "61693589270f1002602b7447cc00e1623d69707713cf93908b27bb5c8eea0981"
+      ]
+    },
+    "to_s Premailer::Adapter::NokogiriFast": {
+      "gives": "type",
+      "claim": "to_html or to_xhtml of a document of Nokogiri.",
+      "digests": [
+        "61693589270f1002602b7447cc00e1623d69707713cf93908b27bb5c8eea0981"
+      ]
+    },
+    "to_s Premailer::Adapter::Nokogumbo": {
+      "gives": "type",
+      "claim": "to_html or to_xhtml of a document of Nokogiri.",
+      "digests": [
+        "61693589270f1002602b7447cc00e1623d69707713cf93908b27bb5c8eea0981"
+      ]
+    },
+    "to_s ROTP::Arguments": {
+      "gives": "type",
+      "claim": "The help of OptionParser and a String after it.",
+      "digests": [
+        "4ddb186daa30abbbd4ca92395a79d2fa59af10af0127ea69a6b38722cb2c1f95"
+      ]
+    },
+    "to_s Rack::Session::SessionId": {
+      "gives": "type",
+      "claim": "The public id, a String.",
+      "digests": [
+        "bc379bb7f056f35af0e59d567800e699ae10ef3ff9060196ddf4de0523b48a6c"
+      ]
+    },
+    "to_s Rails::CodeStatistics": {
+      "gives": "apart",
+      "claim": "Made by a Rake task of Rails, which prints it.",
+      "digests": [
+        "b0b98a190c93a3108726f8ac8cc2919d8b323bf4bb2e38d66d97a6ff332d94f1"
+      ]
+    },
+    "to_s Rails::Generators::AppBase::GemfileEntry": {
+      "gives": "apart",
+      "claim": "A line of the Gemfile that `rails new` writes.",
+      "digests": [
+        "35390a62db3e43aa1d0666583486171fb18dbca35a94e3138598ea8b00a0918c"
+      ]
+    },
+    "to_s Rails::Info": {
+      "gives": "type",
+      "claim": "Array#* with a String.",
+      "digests": [
+        "1baceb712169dbb5f8377069e7dbc547793c4b3d4a83dd2f6da2eade179283d2"
+      ]
+    },
+    "to_s Rails::SourceAnnotationExtractor::Annotation": {
+      "gives": "apart",
+      "claim": "Made by a command of Rails, which prints it.",
+      "digests": [
+        "7be6b60819cc049e5253b0111169c3eb87985b1e665c499881f89c949bde7249"
+      ]
+    },
+    "to_s Regexp::Expression::Shared": {
+      "gives": "type",
+      "claim": "A copy of an empty String that it adds to.",
+      "digests": [
+        "540adda65d3f759e67a9bb269721b084d3ff0b861fa045343a80397722b1b1a9"
+      ]
+    },
+    "to_s Resque::Worker": {
+      "gives": "type",
+      "claim": "A String with the values in it, kept.",
+      "digests": [
+        "4abf599bbb6f76be64fe46d3c273e893f48be0f4e165e33068cd3ab39e8b3765"
+      ]
+    },
+    "to_s Rouge::RegexLexer::ClosedState": {
+      "gives": "type",
+      "claim": "A String with the values in it.",
+      "digests": [
+        "136f6401f0939125f991a8029240c4e09ad6c8ac56329f944182404c5896a7b0"
+      ]
+    },
+    "to_s SQLite3::Value": {
+      "gives": "apart",
+      "claim": "What SQLite hands to a function of the app as it runs one, with the text of the C API or nil.",
+      "digests": [
+        "82556435aff2cc8140dc611eb2a1dec8c45f04ccbe053f50aa07a5d5de5dd2ce"
+      ]
+    },
+    "to_s Sentry::Backtrace": {
+      "gives": "type",
+      "claim": "Array#join.",
+      "digests": [
+        "92056e6048ce566928173901b83fb917f62f3a961f4d93fa102cac280ea473f0"
+      ]
+    },
+    "to_s Sentry::DSN": {
+      "gives": "apart",
+      "claim": "The text that the settings gave it.",
+      "digests": [
+        "1ad5163ac8e1390bf06550baba202fad5108005bf43515cd4610c4e7a0d424f9"
+      ]
+    },
+    "to_s Set": {
+      "gives": "type",
+      "claim": "inspect, a String it puts together.",
+      "digests": [
+        "96f63ac32a0c75eba8fd1f071f60819596ebf0af92b77aab0819ff01809dc608"
+      ]
+    },
+    "to_s SignedGlobalID": {
+      "gives": "type",
+      "claim": "What the verifier's generate gives, a String.",
+      "digests": [
+        "2d261a653034066fdfd4dd0b2d5aba64681b02ff2d3cd6445a2699e591b9f478"
+      ]
+    },
+    "to_s Sinatra::Delegator": {
+      "gives": "apart",
+      "claim": "Private methods of a script, by the names of the DSL of Sinatra, which has none of the list.",
+      "digests": [
+        "e335de14ab1eda0c0a9cc0f6faa7aac58c53838ab596846dc3aa6d9306d388cd"
+      ]
+    },
+    "to_s Symbol": {
+      "gives": "type",
+      "claim": "Symbol#name, a String.",
+      "digests": [
+        "381a3f4510f53aa15307873a8518f8f405639879c27a6542c82961d94dea3dc3",
+        "c86c81478121085a84cadc9173d8eb7bc11d4ea4011864e4c940fefa6e2bd74b"
+      ]
+    },
+    "to_s TZInfo::Country": {
+      "gives": "type",
+      "claim": "The name in the data of the zones.",
+      "digests": [
+        "2660015d0f8224f9288363c11fd96345de690a3e027758375a9980a890a33574"
+      ]
+    },
+    "to_s TZInfo::Timestamp": {
+      "gives": "type",
+      "claim": "A String with the seconds in it.",
+      "digests": [
+        "8b26c27aee1c9713a23cfea71ff12fc944d75339f6b36a1cda1bb82ba6b72a23"
+      ]
+    },
+    "to_s TZInfo::Timezone": {
+      "gives": "type",
+      "claim": "The identifier, or its parts as text.",
+      "digests": [
+        "7f7000440f71e3b9d072a7b0f33bf3a5419fe1cf4d68f3d2120d9837e51a09c5"
+      ]
+    },
+    "to_s Tempfile": {
+      "gives": "type",
+      "claim": "inspect, a String.",
+      "digests": [
+        "96f63ac32a0c75eba8fd1f071f60819596ebf0af92b77aab0819ff01809dc608"
+      ]
+    },
+    "to_s Temple::HTML::SafeString": {
+      "gives": "type",
+      "claim": "The String itself.",
+      "digests": [
+        "339c74c1975018129100ecd51b1b3ee24bec935a2034db17d5a2027887af6678"
+      ]
+    },
+    "to_s Thor": {
+      "gives": "type",
+      "claim": "Exception#to_s and a String after it.",
+      "digests": [
+        "0ede9d0b057a261833b0453e2cbfd372a4f7a891c80eb8956bc746b61be66636"
+      ]
+    },
+    "to_s URI::FTP": {
+      "gives": "type",
+      "claim": "The String it puts together.",
+      "digests": [
+        "304b6f378ad9ade5cd9d6cdb76d6f465eda62432df6ad199eedceb246a144b0b"
+      ]
+    },
+    "to_s URI::Generic": {
+      "gives": "type",
+      "claim": "The String it puts together.",
+      "digests": [
+        "cb2fadc305f5d2ac8513b494e3719480f5d922c40cab5e8228b8c3af06f40f3f"
+      ]
+    },
+    "to_s URI::MailTo": {
+      "gives": "type",
+      "claim": "The String it puts together.",
+      "digests": [
+        "63edffd3c3ddc554b43b75c74201808edf356b4d706e20b77f7ddc5c7a61fa4b"
+      ]
+    },
+    "to_s UserAgent": {
+      "gives": "type",
+      "claim": "A String with the values in it, or the product, a part of the text that it parses.",
+      "digests": [
+        "f4a9aefb83b803b49bc87131dadd23693099bd4c4b7c2ad76666023d040754b5"
+      ]
+    },
+    "to_s UserAgent::Browsers::Base": {
+      "gives": "type",
+      "claim": "Array#join.",
+      "digests": [
+        "f4a9aefb83b803b49bc87131dadd23693099bd4c4b7c2ad76666023d040754b5"
+      ]
+    },
+    "to_s UserAgent::Version": {
+      "gives": "type",
+      "claim": "A copy of the String that `new` asks for.",
+      "digests": [
+        "f4a9aefb83b803b49bc87131dadd23693099bd4c4b7c2ad76666023d040754b5"
+      ]
+    },
+    "to_s Vips::Error": {
+      "gives": "type",
+      "claim": "The message, a String at each raise, or Exception#to_s.",
+      "digests": [
+        "3f645caddb75fdb737c5d40867af7530ba461da93fc420a64165857371e65690"
+      ]
+    },
+    "to_s YARD::CodeObjects::Base": {
+      "gives": "type",
+      "claim": "Array#join, or a name with to_s.",
+      "digests": [
+        "a229144005ea8180a66cda76df05ea262ec6f3a9eaaaab0a9816ad1432f8e7e8"
+      ]
+    },
+    "to_s YARD::CodeObjects::ExtraFileObject": {
+      "gives": "type",
+      "claim": "A String with the values in it.",
+      "digests": [
+        "96f63ac32a0c75eba8fd1f071f60819596ebf0af92b77aab0819ff01809dc608"
+      ]
+    },
+    "to_s YARD::CodeObjects::Proxy": {
+      "gives": "type",
+      "claim": "The path of an object, or one that it puts together.",
+      "digests": [
+        "a229144005ea8180a66cda76df05ea262ec6f3a9eaaaab0a9816ad1432f8e7e8"
+      ]
+    },
+    "to_s YARD::Parser::Ruby::AstNode": {
+      "gives": "type",
+      "claim": "A part of the text that it parses.",
+      "digests": [
+        "9a42345269d8cd87eea9c4214fe90a7c01db1312aa830cc00e1e02a5e4a742a5"
+      ]
+    },
+    "to_s YARD::Parser::Ruby::Legacy::Statement": {
+      "gives": "type",
+      "claim": "Array#join.",
+      "digests": [
+        "53a8ca3238a529bc3e9d8b99c9c097bb87cffe70b623015deb8ff296d6ce0788"
+      ]
+    },
+    "to_s YARD::Parser::Ruby::Legacy::TokenList": {
+      "gives": "type",
+      "claim": "Array#join.",
+      "digests": [
+        "e917cf787b14d6d98d4d79803a5907bab4958dc5737b681faabf980fef03d472"
+      ]
+    },
+    "to_s YARD::Server::HTTPUtils::FormData": {
+      "gives": "type",
+      "claim": "String.new.",
+      "digests": [
+        "c6a37a774e28a650e7a7ccc2ecacef31ccdc79bbe1bbc55571ba8887b66a2817"
+      ]
+    },
+    "to_s YARD::Tags::TypesExplainer::DuckType": {
+      "gives": "type",
+      "claim": "A String and another after it.",
+      "digests": [
+        "60230d6d9792ced7d8d4d0c61e8f9ef3eb8a4c8b21d7f121ffcf04df616db802"
+      ]
+    },
+    "to_s YARD::Tags::TypesExplainer::HashCollectionType": {
+      "gives": "type",
+      "claim": "A String with the values in it, or one and another after it.",
+      "digests": [
+        "1c1ad648fd3d38fbaa24ab3c7bc97b1d634ca654ee573b16ebe2561a9b248257"
+      ]
+    },
+    "to_s YARD::Tags::TypesExplainer::Type": {
+      "gives": "type",
+      "claim": "A String with the name in it, or the name, a part of the text that it parses.",
+      "digests": [
+        "d83513961b00d9008441087ae45a8912052da91ddb349cff41b6d305f401de24"
+      ]
+    },
+    "to_s Zip::Entry": {
+      "gives": "type",
+      "claim": "@name, which check_name asks for the methods of a String.",
+      "digests": [
+        "a5036a6303ee7dd93428154c76bffdc780ca2b4378b17e675d7b888632bab81a"
+      ]
+    },
+    "to_s Zip::ExtraField": {
+      "gives": "type",
+      "claim": "Array#join.",
+      "digests": [
+        "d9db7ef5a41fb71ae67907fceadddc891e0ec8bbee0cb8856e17eefe294f449e"
+      ]
+    },
+    "zero? Zip::FileSystem::File::Stat": {
+      "gives": "type",
+      "claim": "Zip::FileSystem::File#zero?, whose ends are true, false, and a comparison with 0.",
+      "digests": [
+        "92e532c3fd43fd3a190a00453b0e617c5cc688ee0e50de8a2f29ac04c28e3cb1"
+      ]
+    }
+  }
+}

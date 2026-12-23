@@ -579,7 +579,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 100,
+        sigfactory: 103,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -662,6 +662,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # It loads every class of Rails, which no other fact may see.
       facts[:stand_ins] = stand_ins
       facts[:core_places] = asked["core_places"] && { asked: asked["core_places"].fetch("asked"), replaced: replaced_core(asked["core_places"].fetch("methods")) }
+      facts[:untyped_answers] = asked["untyped_answers"] ? untyped_answers((found = bundled(root)).select { |_, runs| runs }.keys | outside(root, asked["outside"] || [], found), root) : nil
       File.write(path, JSON.generate(facts))
     end
 
@@ -3228,6 +3229,86 @@ def self.graphql_type_arguments = @graphql_type_arguments
         LibraryCalls.in(text, names, selves, sends, values, about).each { |name, passed| found.fetch(name).merge(passed) }
       end
       asked.to_h { |method| [method, found.fetch(method.split(".", 2).last.to_s).sort_by(&:to_json)] }
+    end
+
+    # The folders of a gem, or of one of several in a repository, that hold
+    # programs of their own and nothing that an app loads.
+    BESIDE = %r{\A(?:(?!lib/|app/)[^/]+/)?(?:examples?|samples?|benchmarks?|tests?|spec|docs?)/} #: Regexp
+
+    # Each body of the libraries and of Ruby that may give a call by a common
+    # name, such as `present?`, another value than its type
+    # (UntypedAnswers::Row). It reads the files, loaded or not, and asks the
+    # booted app for the methods that no Ruby text holds and for the classes
+    # whose objects run a module's body.
+    # @rbs files: Array[String]
+    # @rbs root: String
+    #: (Array[String], String) -> Array[Hash[Symbol, untyped]]
+    def self.untyped_answers(files, root)
+      files = files.reject { _1.sub(%r{\A.*/gems/[^/]+/}, "").match?(BESIDE) }
+      require_relative "untyped_answers"
+      found = [] #: Array[[String, String, String, String, bool]]
+      files.each do |file|
+        text = File.read(file, encoding: "UTF-8")
+        text = text.scrub unless text.valid_encoding?
+        next unless UntypedAnswers.opens?(text)
+
+        UntypedAnswers.open(text).each do |definition|
+          gives = UntypedAnswers.verdict(definition, text)
+          place = file.sub(%r{\A.*/(?:gems|ruby/\d+\.\d+\.\d+)/}, "").delete_prefix("#{root}/")
+          found << [definition.name, definition.owner, gives, "#{place}:#{definition.line}", text.match?(UntypedAnswers::BARE)] if gives
+        end
+      end
+      modules = ObjectSpace.each_object(Module).to_a
+      names = {}.compare_by_identity #: Hash[Module, String?]
+      modules.each { names[_1] = Namespaces::MODULE_NAME.bind_call(_1) }
+      # The modules whose own method of a name gives its type.
+      known = UntypedAnswers.read.fetch("native").to_h { |name, owners| [name, names.filter_map { |mod, own| mod if owners[own].to_s.start_with?("type") }] } #: Hash[String, Array[Module]]
+      modules.each do |mod|
+        next unless (owner = names[mod])
+
+        UntypedAnswers::GIVES.each_key do |name|
+          method = Module.instance_method(:instance_method).bind_call(mod, name) if Module.instance_method(:method_defined?).bind_call(mod, name, false)
+          next if method.nil? || (method.source_location && !method.source_location.first.start_with?("<internal:"))
+
+          # `blank?` of an Array is Ruby's own `empty?` by another name.
+          said = method.original_name.to_s
+          copied = known.fetch(said, []).any? { |own| Module.instance_method(:method_defined?).bind_call(own, said) && method == Module.instance_method(:instance_method).bind_call(own, said) } unless said == name
+          gives = copied ? nil : UntypedAnswers.native(name, owner, said)
+          found << [name, owner, gives, "not written in Ruby", false] if gives
+        end
+      end
+      wanted = found.to_set { _1[1] }
+      below = Hash.new { |all, name| all[name] = [] } #: Hash[String, Array[Module]]
+      modules.each do |mod|
+        Module.instance_method(:ancestors).bind_call(mod).each { |ancestor| (name = names[ancestor]) && wanted.include?(name) && below[name] << mod }
+      end
+      held = below.to_h { |owner, mods| [owner, mods.filter_map { UntypedAnswers.top(names[object_class(_1)] || "") }.uniq.sort] }
+      found.uniq { |name, owner, gives, _, spelled| [name, owner, gives, spelled] }.map do |name, owner, gives, place, spelled|
+        bare = [] #: Array[String]
+        if name == UntypedAnswers::MISSING
+          classes = below.fetch(owner, []).grep(Class)
+          every = [*UntypedAnswers::OBJECT, "to_s"]
+          bare = classes.empty? ? (spelled ? every : []) : every.reject { |asked| classes.all? { |held_by| Module.instance_method(:method_defined?).bind_call(held_by, asked) } }
+        end
+        { name:, owner:, gives:, place:, tops: UntypedAnswers.always?(owner) ? [UntypedAnswers.top(owner)] : [UntypedAnswers.top(owner)] | held.fetch(owner, []), bare: }
+      end.sort_by { _1.values_at(:name, :owner, :place).join("    # The Ruby files that are neither the app's nor of the bundle: each that
+") }
+    end
+
+    # The class or module that a program names for the objects of a class: of
+    # a singleton class the object where it is a module, else its class, and
+    # of a class with no name the one above it that has one.
+    # @rbs mod: Module
+    #: (Module) -> Module
+    def self.object_class(mod)
+      if mod.is_a?(Class) && mod.singleton_class?
+        object = mod.attached_object
+        return object if Module === object
+
+        mod = mod.superclass || Object
+      end
+      mod = mod.superclass || Object while mod.is_a?(Class) && (mod.singleton_class? || Namespaces::MODULE_NAME.bind_call(mod).nil?)
+      mod
     end
 
     # The Ruby files that are neither the app's nor of the bundle: each that

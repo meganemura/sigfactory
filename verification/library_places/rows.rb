@@ -49,6 +49,16 @@ def name_for(values, type)
   end
 end
 
+# Whether a class holds every value of the other part, which may be one
+# value: `0` among Integers. A type starts with the name of a class or an
+# interface, by which its readers know it from the name of a method.
+def within?(part, other)
+  return false unless other["class"]
+  return Object.const_get(other["class"]) === Integer(part["literal"], exception: false) if part["literal"]
+
+  part["class"] && part["class"] != other["class"] && Object.const_get(part["class"]) < Object.const_get(other["class"])
+end
+
 def row_for(method, place, parts, back, all)
   return { method:, place:, asks: [], passes: [], any: true } if ANY.include?([method, place]) && all
   return if back.empty?
@@ -73,7 +83,7 @@ def row_for(method, place, parts, back, all)
   return { method:, place:, asks: [name], passes:, any: false } if name
 
   # A class that another part holds says nothing beside it.
-  kept = whole.reject { |part| (whole - [part]).any? { |other| part["class"] && other["class"] && part["class"] != other["class"] && Object.const_get(part["class"]) < Object.const_get(other["class"]) } }
+  kept = whole.reject { |part| (whole - [part]).any? { |other| within?(part, other) } }
   { method:, place:, asks: [kept.map { _1["type"] }.uniq.sort.join(" | ")], passes:, any: false }
 end
 

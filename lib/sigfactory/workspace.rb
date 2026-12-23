@@ -40,6 +40,7 @@ require_relative "closed_world"
 require_relative "redefined"
 require_relative "renamed"
 require_relative "literal_constants"
+require_relative "answer_types"
 require_relative "library_calls"
 require_relative "library_files"
 require_relative "library_places"
@@ -312,10 +313,10 @@ module Sigfactory
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ patches: patches, requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
                                                                matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules + lets).map(&:to_h) } if declared),
-                                            requires: requires, library_calls: sent, outside: sent.empty? ? sent : outside_requires,
+                                            requires: requires, library_calls: sent, outside: outside_requires,
                                             rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake),
                                             library_files: (LibraryFiles.among(checked) if declared),
-                                            core_places: { asked: LibraryPlaces::ASKED, methods: LibraryPlaces::METHODS } }),
+                                            core_places: { asked: LibraryPlaces::ASKED, methods: LibraryPlaces::METHODS }, untyped_answers: true }),
                    encoding: "UTF-8")
         output, status = unbundled { Open3.capture2e(RbConfig.ruby, rails, "runner", RUNNER, scratch, request, chdir: @root) }
         unless status.success? && File.file?(scratch)
@@ -580,7 +581,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, association_targets: {}, stand_ins: empty, core_places: nil, answers: empty,
+        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, association_targets: {}, stand_ins: empty, core_places: nil, untyped_answers: nil, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
         untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}
       )
@@ -644,7 +645,7 @@ module Sigfactory
       unbrought = libraries && current && !(requires - current.required_constants.keys).empty?
       # And of the calls of the libraries that may reach a method of theirs.
       sent = libraries && current ? sent_by_parameter(checked) : [] #: Array[String]
-      uncalled = current && (!(sent - current.library_calls.keys).empty? || (!sent.empty? && !(outside_requires - current.inputs.files.keys).empty?))
+      uncalled = current && (!(sent - current.library_calls.keys).empty? || !(outside_requires - current.inputs.files.keys).empty?)
       # And of each file a library runs, which object it runs on.
       unrun = libraries && LibraryFiles.among(checked) != (current&.library_files&.files || []).map(&:path)
       return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires) if current.nil? || unbrought || uncalled || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || current.core_places&.asked != LibraryPlaces::ASKED || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
@@ -2861,6 +2862,26 @@ module Sigfactory
       project.reads_templates? ? others : others.merge(ruby)
     end
 
+    # The types of calls on a receiver with no type, by name (AnswerTypes).
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs rows: Array[UntypedAnswers::Row]
+    #: (Project, Facts, Array[UntypedAnswers::Row]) -> [Hash[String, String], Hash[String, String]]
+    def untyped_answers(project, facts, rows)
+      texts = app_texts(project, facts)
+      AnswerTypes.of(rows, texts, texts.keys.grep(%r{\A(?:test|spec)/}) - project.checked_files)
+    end
+
+    # Every Ruby text of the app by its path, with each template as its Ruby.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Project, Facts) -> Hash[String, String]
+    def app_texts(project, facts)
+      ruby = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
+      checked = project.checked_files.select { _1.end_with?(".rb") }
+      left_out(checked + ruby.keys).merge(ruby, checked.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
+    end
+
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
     # check does not read), with the first path that holds it.
@@ -2908,6 +2929,9 @@ module Sigfactory
       # (Asserted), so a body gives only the type its code gives.
       project.plain_inference(true) if plain?
       project.exact_joins(true)
+      answers, unanswered = facts.untyped_answers ? untyped_answers(project, facts, facts.untyped_answers) : [{}, {}] #: [Hash[String, String], Hash[String, String]]
+      File.write(ENV["ANSWERS"], JSON.pretty_generate([answers, unanswered])) if ENV["ANSWERS"]
+      project.untyped_answers(answers)
       project.generic_tails(true) if ENV["SIGFACTORY_GENERIC_TAIL"] == "1"
       checked = project.checked_files.select { _1.end_with?(".rb") }
       key = decisions_key(project, facts)
@@ -3390,6 +3414,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         # The interfaces are held to what a check says, and a check joins
         # types as the checker does.
         project.exact_joins(false)
+        project.untyped_answers({})
         decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, apart, seen[1], doubted, moved, open) do |tried|
           project.returning_nil(false)
           write_wanted(writer.files_for(tried, hypotheses: @hypotheses))
@@ -3409,6 +3434,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       project.plain_inference(false) if plain?
       project.generic_tails(false)
       project.exact_joins(false)
+      project.untyped_answers({})
     end
 
     # What Results says of a result that every hold on its method let
