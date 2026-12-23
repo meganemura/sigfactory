@@ -259,10 +259,6 @@ module Sigfactory
     # : (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call], Regexp, ^(String) -> bool, ^(String) -> bool) -> { flat: Set[Array[untyped]], full: Set[Array[untyped]] }
     def self.flat: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call], Regexp, ^(String) -> bool, ^(String) -> bool) -> { flat: Set[Array[untyped]], full: Set[Array[untyped]] }
 
-    attr_reader defs: Set[[ String, Integer ]]
-
-    attr_reader lines: Set[[ String, Integer ]]
-
     # The defs that Assigned::Code does not list, by the class or module their
     # text stands in and whether they are methods of its own object: a def with
     # a receiver or in `class << self`, one in a block or under a condition, one
@@ -271,6 +267,10 @@ module Sigfactory
     # @rbs listed: Array[Assigned::Def]
     # : (Hash[String, String], Array[Assigned::Def]) -> Hash[[String, bool], Array[Assigned::Def]]
     def self.unlisted: (Hash[String, String], Array[Assigned::Def]) -> Hash[[ String, bool ], Array[Assigned::Def]]
+
+    attr_reader defs: Set[[ String, Integer ]]
+
+    attr_reader lines: Set[[ String, Integer ]]
 
     # Each def that reads a changed collection, by its first line, which a
     # note of its collections' types may let go (Widened).

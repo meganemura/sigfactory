@@ -359,8 +359,6 @@ module Sigfactory
       { flat: flat.keys.to_set, full: found.select { |_, all| all.include?(false) }.keys.to_set }
     end
 
-    attr_reader :defs #: Set[[String, Integer]]
-    attr_reader :lines #: Set[[String, Integer]]
     # The defs that Assigned::Code does not list, by the class or module their
     # text stands in and whether they are methods of its own object: a def with
     # a receiver or in `class << self`, one in a block or under a condition, one
@@ -388,6 +386,8 @@ module Sigfactory
       found
     end
 
+    attr_reader :defs #: Set[[String, Integer]]
+    attr_reader :lines #: Set[[String, Integer]]
     # Each def that reads a changed collection, by its first line, which a
     # note of its collections' types may let go (Widened).
     attr_reader :doubtful #: Hash[[String, Integer], Widened::Held]
