@@ -2,6 +2,9 @@
 
 require "test_helper"
 require "sigfactory/block_types"
+require "json"
+require "tmpdir"
+require "fileutils"
 
 # What a method hands its block, and which defs show all of it.
 class BlockTypesTest < Minitest::Test
@@ -10,14 +13,14 @@ class BlockTypesTest < Minitest::Test
   def found(body, parameters = "") = B.read("class Cart\n  def each#{parameters}\n#{body}\n  end\nend\n").first
 
   def test_a_def_that_only_yields_plain_values
-    { "yield 1" => [1], "yield self, 1" => [2], "yield 1\nyield 2" => [1, 1], "list.map { yield _1 }" => [1], "return enum_for(:each) unless block_given?\nyield 1" => [1], "-> { yield 1 }.call" => [1] }
+    { "yield" => [0], "yield 1" => [1], "yield self, 1" => [2], "yield 1\nyield 2" => [1, 1], "list.map { yield _1 }" => [1], "return enum_for(:each) unless block_given?\nyield 1" => [1], "-> { yield 1 }.call" => [1] }
       .each { |body, sizes| assert_equal [sizes], found(body).map { |each| each.yields.map(&:size) }, body }
     assert_equal 1, found("yield 1", "(&block)").size, "a block with a name that nothing reads"
   end
 
   def test_a_block_that_other_code_may_get
     [
-      "yield", "yield(*list)", "yield 1, 2\nyield 1", "yield(a: 1)", "yield 1, **row", "yield 1\nsuper", "yield 1\nsuper()", "yield 1\nbinding", "yield 1\nProc.new", "yield 1\nproc", "yield 1\nsend(:each)",
+      "yield\nyield 1", "yield(*list)", "yield 1, 2\nyield 1", "yield(a: 1)", "yield 1, **row", "yield 1\nsuper", "yield 1\nsuper()", "yield 1\nbinding", "yield 1\nProc.new", "yield 1\nproc", "yield 1\nsend(:each)",
       "yield 1\ninstance_eval(text)", "yield <<~A\n  a\nA", "1"
     ].each { assert_empty found(_1), _1 }
     assert_empty found("yield 1\nkeep(&block)", "(&block)")
@@ -58,6 +61,7 @@ class BlockTypesTest < Minitest::Test
     assert_equal %w[untyped ::Integer], types([["^(::Integer) -> ::String", "::Integer"]])
     assert_equal %w[untyped ::Integer], types([["top", "::Integer"]])
     assert_nil types([["untyped"]])
+    assert_empty types([[], []])
   end
 
   # The block may put anything into a list it is handed.
@@ -71,5 +75,80 @@ class BlockTypesTest < Minitest::Test
     assert_equal ["::Pair", "::Integer"], types([["::Pair", "::Integer"]], whole: false)
     %w[nil bool ::String ::Hash[::Symbol,\ ::Integer]].each { assert B.whole?(_1), _1 }
     %w[self ::Array[::Integer] ::Order singleton(::Order)].each { refute B.whole?(_1), _1 }
+  end
+
+  # The blocks sigfactory writes for a project with this text, by method.
+  def blocks_of(text, on: true)
+    Dir.mktmpdir do |root|
+      File.write(File.join(root, "desk.gemspec"), "Gem::Specification.new { |s| s.name = \"desk\"; s.version = \"1\" }\n")
+      FileUtils.mkdir_p([File.join(root, "lib"), File.join(root, "config")])
+      File.write(File.join(root, "lib/desk.rb"), text)
+      Shop.sigfactory(root, "init")
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      blocks = lambda do
+        status, out, err = Shop.sigfactory(root, "rbs")
+        assert_equal 0, status, out + err
+        Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.flat_map { File.read(_1).scan(/def (\w+[?!]?): .*?\?\{ \((.*?)\) -> untyped \}/) }.reject { _2 == "?" }.to_h
+      end
+      assert_empty blocks.call, "off by default"
+      ENV["SIGFACTORY_BLOCK_TYPES"] = "1"
+      found = blocks.call
+      assert_equal found, blocks.call, "from the decisions on disk"
+      found
+    end
+  ensure
+    ENV.delete("SIGFACTORY_BLOCK_TYPES")
+  end
+
+  # What stays `(?)` has the reason in its comment.
+  def test_a_project_with_the_switch_on
+    found = { "bare" => "", "own" => "::Desk", "each" => "self, ::Integer", "two" => "::String | ::Symbol, ::Array[untyped]" }
+    assert_equal found, blocks_of(<<~APP)
+      class Desk
+        def initialize = @n = 1
+        def own = yield(Desk.new)
+        def bare = yield
+        def each
+          return enum_for(:each) unless block_given?
+          yield self, 1
+        end
+        def two
+          yield "a", [1]
+          yield :b, [2]
+        end
+
+        # Ruby takes it apart for `|a, b|`.
+        def list = yield([1, 2])
+
+        # Another block may run with other values.
+        def handed(&block)
+          [1].each(&block)
+          yield 1
+        end
+
+        # The checker keeps the local at its first type.
+        def written_again
+          x = 1
+          2.times { yield x; x = "a" }
+        end
+
+        # A caller with a parameter of its own that has a default.
+        def with_default = yield(@n)
+        def calls = with_default { |n, m = 3| n + m }
+      end
+    APP
+  end
+
+  # An object that may answer `to_ary` is taken apart as a list is.
+  def test_an_object_that_may_be_a_list
+    [
+      "class Pair\n  def to_ary = [\"a\", :b]\nend\n",
+      "class Pair\n  def method_missing(name, *) = name == :to_ary ? [1, 2] : super\n  def respond_to_missing?(*) = true\nend\n",
+      "class Pair\n  define_method(:to_ary) { [1, 2] }\nend\n",
+      "class Pair < Array\nend\n"
+    ].each do |pair|
+      found = blocks_of("#{pair}class Desk\n  def one = yield(Pair.new)\n  def two = yield(Pair.new, 1)\nend\n")
+      assert_equal({ "two" => "::Pair, ::Integer" }, found, pair)
+    end
   end
 end

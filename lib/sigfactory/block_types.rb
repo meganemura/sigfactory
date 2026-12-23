@@ -91,7 +91,7 @@ module Sigfactory
         queue.concat(each.compact_child_nodes) unless each.is_a?(Prism::DefNode)
       end
       sizes = yields.map { |each| (each.arguments&.arguments || []).size }.uniq
-      return nil unless sizes.size == 1 && sizes.first.to_i.positive? && yields.all? { |each| each.arguments&.arguments.to_a.all? { plain?(_1) } }
+      return nil unless sizes.one? && yields.all? { |each| each.arguments&.arguments.to_a.all? { plain?(_1) } }
 
       yields
     end
@@ -137,7 +137,8 @@ module Sigfactory
       bytes.force_encoding(text.encoding)
     end
 
-    # What the block takes, by place, nil where no place has a type. types
+    # What the block takes, by place, nil where no place has a type. A def that
+    # yields nothing takes a block of no parameters. types
     # gives the types the checker gave each local, and lone says whether a
     # class is known to be handed over whole.
     # @rbs found: Found
@@ -145,6 +146,8 @@ module Sigfactory
     # @rbs &lone: (String) -> bool
     #: (Found, Hash[String, Array[String]]) { (String) -> bool } -> Array[String]?
     def self.types(found, types, &lone)
+      return [] if found.yields.all?(&:empty?)
+
       places = found.yields.transpose.map do |names|
         # A local the checker never reached says nothing.
         given = names.map { |name| types.fetch(name, []) }

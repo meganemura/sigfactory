@@ -77,7 +77,8 @@ module Sigfactory
     # : (String, Array[[Integer, String]]) -> String
     def self.written: (String, Array[[ Integer, String ]]) -> String
 
-    # What the block takes, by place, nil where no place has a type. types
+    # What the block takes, by place, nil where no place has a type. A def that
+    # yields nothing takes a block of no parameters. types
     # gives the types the checker gave each local, and lone says whether a
     # class is known to be handed over whole.
     # @rbs found: Found
