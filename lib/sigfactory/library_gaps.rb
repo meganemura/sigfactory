@@ -33,12 +33,21 @@ module Sigfactory
   # string or a list is there, an empty one at the least. One from any other
   # place is nil where the value is shorter.
   #
+  # `Hash.new { |names, id| names[id] = id.to_s }`: the signature gives the
+  # block's key the interface of what a hash asks of a key, `hash` and `eql?`,
+  # and says nothing of its class.
+  #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
   class LibraryGaps
     OPEN3 = /\ACannot find compatible overloading of method `(?:capture2e?|capture3|popen2e?|popen3)` of type `singleton\(::Open3\)`/ #: Regexp
     PART = /\AType `\((?:::String \| nil|nil \| ::String)\)` does not have method/ #: Regexp
     MAYBE = /\AType `(?=[^`]*(?:\| nil\b|\(nil \|))\([^`]*\)` does not have method/ #: Regexp
+
+    # The same slice, handed to a method that takes a string.
+    HANDED = /\ACannot pass a value of type `\((?:::String \| nil|nil \| ::String)\)` as an argument of type `::(?:String|string|path)`/ #: Regexp
+
+    KEY = /\A(?:Type `::Hash::_Key` does not have method|Cannot pass a value of type `::Hash::_Key` as an argument)/ #: Regexp
 
     SLICE = /\AType `\((?:(?:::String|::Array\[[^`]*\]) \| nil|nil \| (?:::String|::Array\[[^`]*\]))\)` does not have method/ #: Regexp
 
@@ -83,12 +92,16 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def known?(diagnostic)
-      return false unless [OPEN3, MAYBE, NUMBER].any? { _1.match?(diagnostic.message) }
+      return true if KEY.match?(diagnostic.message)
+      return false unless [OPEN3, MAYBE, NUMBER, HANDED].any? { _1.match?(diagnostic.message) }
 
       program = @trees[diagnostic.path] ||= Prism.parse(@text.call(diagnostic.path) || "").value
       if OPEN3.match?(diagnostic.message)
         way = down(program) { |node| node.is_a?(Prism::CallNode) && node.receiver&.slice&.delete_prefix("::") == "Open3" && at?(node.location, diagnostic) }
         !way.nil? && environment?(way)
+      elsif HANDED.match?(diagnostic.message)
+        way = down(program) { |node| node.is_a?(Prism::ArgumentsNode) && node.arguments.any? { slice?(_1) && at?(_1.location, diagnostic) } }
+        !way.nil?
       elsif NUMBER.match?(diagnostic.message)
         way = down(program) { |node| node.is_a?(Prism::CallNode) && NEAR.include?(node.name) && at?((node.arguments&.arguments || [])[2]&.location, diagnostic) }
         call = way&.last
@@ -202,7 +215,12 @@ module Sigfactory
     #: (Array[Prism::Node]) -> bool
     def sliced?(way)
       call = way.last
-      slice = call.receiver if call.is_a?(Prism::CallNode)
+      call.is_a?(Prism::CallNode) && slice?(call.receiver)
+    end
+
+    # @rbs slice: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def slice?(slice)
       return false unless slice.is_a?(Prism::CallNode) && %i[[] slice].include?(slice.name) && !slice.safe_navigation?
 
       from, size, *more = slice.arguments&.arguments || [] #: Array[Prism::Node]

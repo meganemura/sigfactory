@@ -20,10 +20,12 @@ module Sigfactory
   # missing. And a range that goes on by a whole number gives what its
   # signature's Numeric hides, the class it starts with. `CSV.parse` gives
   # what `CSV.read` and `CSV.foreach` do, whose signatures know the headers.
+  # And `unpack1("H*")` gives a string, an empty one at the least.
   #
   # The tests of a block that picks elements say more too (FilteredLists),
   # and so does what it asked of their readers (FilteredReaders). A call that
-  # saves a record says that its columns are filled (SavedRecords).
+  # saves a record says that its columns are filled (SavedRecords), and the
+  # first lines of a body what a `rescue` finds (RescuedLocals).
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
@@ -51,6 +53,9 @@ module Sigfactory
     PAIRS: String
 
     SLICES: String
+
+    # What `unpack1` reads a string by, however short the bytes are.
+    TEXTS: Regexp
 
     # What the checker says of the value of a def as a whole. With a block,
     # `each_cons` gives the list back, and the pairs in its place are another

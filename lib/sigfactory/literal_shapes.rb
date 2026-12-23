@@ -7,6 +7,7 @@ require_relative "filtered_lists"
 require_relative "filtered_readers"
 require_relative "match_values"
 require_relative "parameters"
+require_relative "rescued_locals"
 require_relative "saved_records"
 
 module Sigfactory
@@ -29,10 +30,12 @@ module Sigfactory
   # missing. And a range that goes on by a whole number gives what its
   # signature's Numeric hides, the class it starts with. `CSV.parse` gives
   # what `CSV.read` and `CSV.foreach` do, whose signatures know the headers.
+  # And `unpack1("H*")` gives a string, an empty one at the least.
   #
   # The tests of a block that picks elements say more too (FilteredLists),
   # and so does what it asked of their readers (FilteredReaders). A call that
-  # saves a record says that its columns are filled (SavedRecords).
+  # saves a record says that its columns are filled (SavedRecords), and the
+  # first lines of a body what a `rescue` finds (RescuedLocals).
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
@@ -45,13 +48,13 @@ module Sigfactory
     # What the checker says of a value whose class is another one.
     REFUSALS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::BlockTypeMismatch Ruby::UnresolvedOverloading].freeze #: Array[String]
 
-    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|not|#{FilteredLists::NAMES.join("|")})\b/ #: Regexp
+    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|not|unpack1|rescue|ensure|#{FilteredLists::NAMES.join("|")})\b/ #: Regexp
 
     # Ruby's own methods, as the checker names them.
     OWN = {
       scan: ["::String#scan"], each_cons: ["::Enumerable#each_cons"], each_slice: ["::Enumerable#each_slice"],
       combination: ["::Array#combination"], permutation: ["::Array#permutation"], step: ["::Range#step", "::Numeric#step"],
-      parse: ["::CSV.parse"]
+      parse: ["::CSV.parse"], unpack1: ["::String#unpack1"]
     }.freeze #: Hash[Symbol, Array[String]]
 
     # The methods whose owner a text here is written by.
@@ -62,6 +65,9 @@ module Sigfactory
     LISTS = ["lines", "lines.map{|_s|[_s]}", "then{{\"\"=>\"\"}}.to_a", "lines.map{|_s|_s.partition(\"\")}"].freeze #: Array[String]
     PAIRS = "to_h{|_s|[_s,_s]}.to_a.each" #: String
     SLICES = "to_h{|_s|[_s,[_s].find{true}]}.to_a.each" #: String
+
+    # What `unpack1` reads a string by, however short the bytes are.
+    TEXTS = /\A[aAZbBhHmMu](?:\d+|\*)?\z/ #: Regexp
 
     # What the checker says of the value of a def as a whole. With a block,
     # `each_cons` gives the list back, and the pairs in its place are another
@@ -173,6 +179,7 @@ module Sigfactory
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)
         SavedRecords.edits(node, @saved) { reached_by(_1, reached) }.each { found << placed(_1) } unless @saved.empty?
+        RescuedLocals.edits(node, scope_of(@program, node.location.start_line)).each { found << placed(_1) } if node.is_a?(Prism::BeginNode)
         next unless node.is_a?(Prism::CallNode) && node.receiver && (selector = node.message_loc)
 
         names = reached_by(node, reached)
@@ -218,6 +225,7 @@ module Sigfactory
 
       only = given.first
       return unless given.one?
+      return ("to_s" if only.is_a?(Prism::StringNode) && TEXTS.match?(only.unescaped)) if call.name == :unpack1
       return (call.name == :each_slice ? SLICES : PAIRS if only.is_a?(Prism::IntegerNode) && only.value == 2) unless call.name == :scan
 
       text = case only

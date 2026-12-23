@@ -29,6 +29,10 @@ module Sigfactory
   # string or a list is there, an empty one at the least. One from any other
   # place is nil where the value is shorter.
   #
+  # `Hash.new { |names, id| names[id] = id.to_s }`: the signature gives the
+  # block's key the interface of what a hash asks of a key, `hash` and `eql?`,
+  # and says nothing of its class.
+  #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
   class LibraryGaps
@@ -37,6 +41,11 @@ module Sigfactory
     PART: Regexp
 
     MAYBE: Regexp
+
+    # The same slice, handed to a method that takes a string.
+    HANDED: Regexp
+
+    KEY: Regexp
 
     SLICE: Regexp
 
@@ -133,6 +142,10 @@ module Sigfactory
     # @rbs way: Array[Prism::Node]
     # : (Array[Prism::Node]) -> bool
     def sliced?: (Array[Prism::Node]) -> bool
+
+    # @rbs slice: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def slice?: (Prism::Node?) -> bool
 
     # Whether the call is on a number that an endless range hands a block.
     # @rbs way: Array[Prism::Node]
