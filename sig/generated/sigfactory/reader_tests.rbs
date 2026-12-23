@@ -4,11 +4,14 @@ module Sigfactory
   # Finds the tests that speak of a reader without naming it alone: `hat&.worn`
   # holds only where `hat` is not nil, and so does `rotated?` where its body
   # is `rotated_at.present?`. The checkers follow neither to a later read of
-  # the reader, and refuse `hat.name` there.
+  # the reader, and refuse `hat.name` there. The same goes for a local, and
+  # for a test that asks more of what `&.` gave, as `hat&.name.present?` or
+  # `hat&.kind == "top"` (SafeNavigation).
   #
   # It decides nothing about the flow. For such a test C it gives an
   # expression R, `hat` or the body of `rotated?`, that is true wherever C
-  # is, so `R && C` says what C says. The caller has the checker read the
+  # is, so `R && C` says what C says. Where C is true on a nil, as
+  # `hat&.name.blank?` is, `hat.nil? || C` does. The caller has the checker read the
   # file with R written in front of C, and a refusal of a nil that is gone
   # there was wrong (`gone`). Every way around the test, an ensure, a loop,
   # another branch, is then the checker's to follow, as for `hat && ...`
@@ -24,7 +27,7 @@ module Sigfactory
   # Steep or files.
   module ReaderTests
     # An expression to write in front of a test: the line, the column in
-    # characters, the text with its `&&`, the byte offset of the test, the
+    # characters, the text with its `&&` or `||`, the byte offset of the test, the
     # first one of the code that runs after it, which a modifier writes ahead
     # of the test, the def it is in, and the innermost block around it, each
     # by byte offsets.
@@ -131,6 +134,8 @@ module Sigfactory
 
     # One file's tests.
     class Code
+      @safe: SafeNavigation
+
       @body: ^(String) -> Prism::DefNode?
 
       @changes_nothing: ^(Array[String]) -> bool
@@ -152,8 +157,9 @@ module Sigfactory
       # @rbs lines: Array[Integer]
       # @rbs changes_nothing: ^(Array[String]) -> bool
       # @rbs body: ^(String) -> Prism::DefNode?
-      # : (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?) -> void
-      def initialize: (String, String, Hash[[ String, Integer, String ], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?) -> void
+      # @rbs safe: SafeNavigation
+      # : (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, SafeNavigation) -> void
+      def initialize: (String, String, Hash[[ String, Integer, String ], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, SafeNavigation) -> void
 
       # : () -> Array[Place]
       def places: () -> Array[Place]
@@ -167,23 +173,56 @@ module Sigfactory
       def each_def: (Prism::Node) { (Prism::DefNode) -> void } -> void
 
       # The calls that are the condition of an if, unless, while, or until,
-      # or a side of `&&` in one or on its own, each with the innermost
-      # block around it, and where the test is a modifier's, the location of
-      # the code it guards. There `R && C` can stand for C with no
-      # parentheses, and nothing asks which false value C gave.
+      # or a side of `&&` or `||` in one or on its own, each with the innermost
+      # block around it, where the test is a modifier's, the location of
+      # the code it guards, and what it is a side of. There `R && C` can stand
+      # for C with no parentheses, but for `||` in a side of `&&`, and nothing
+      # asks which false value C gave.
       # @rbs node: Prism::Node?
       # @rbs block: Range[Integer]?
       # @rbs from: Prism::Location?
-      # @rbs &found: (Prism::CallNode, Range[Integer]?, Prism::Location?) -> void
-      # : (Prism::Node?, Range[Integer]?, Prism::Location?) { (Prism::CallNode, Range[Integer]?, Prism::Location?) -> void } -> void
-      def tests_in: (Prism::Node?, Range[Integer]?, Prism::Location?) { (Prism::CallNode, Range[Integer]?, Prism::Location?) -> void } -> void
+      # @rbs &found: (Prism::CallNode, Range[Integer]?, Prism::Location?, Symbol?) -> void
+      # : (Prism::Node?, Range[Integer]?, Prism::Location?) { (Prism::CallNode, Range[Integer]?, Prism::Location?, Symbol?) -> void } -> void
+      def tests_in: (Prism::Node?, Range[Integer]?, Prism::Location?) { (Prism::CallNode, Range[Integer]?, Prism::Location?, Symbol?) -> void } -> void
 
-      # The reader R of a test `R&.n`, where n changes nothing. A nil R
-      # makes the whole test nil.
+      # Each branch of a `case` that does something, with the value of the
+      # case, the place of what it does, and the innermost block around it.
+      # @rbs node: Prism::Node?
+      # @rbs block: Range[Integer]?
+      # @rbs &found: (Prism::Node, Prism::WhenNode, Prism::Location, Range[Integer]?) -> void
+      # : (Prism::Node?, Range[Integer]?) { (Prism::Node, Prism::WhenNode, Prism::Location, Range[Integer]?) -> void } -> void
+      def branches_in: (Prism::Node?, Range[Integer]?) { (Prism::Node, Prism::WhenNode, Prism::Location, Range[Integer]?) -> void } -> void
+
+      # What to write in front of a test that a nil under a `&.` in it
+      # settles: the readers R that are not nil where the test is true, or
+      # `R.nil?` for each where it is true on a nil. Nothing the test calls
+      # may change what a reader gives; a local is what it was.
       # @rbs test: Prism::CallNode
       # @rbs locals: Set[Symbol]
-      # : (Prism::CallNode, Set[Symbol]) -> String?
-      def reader_of: (Prism::CallNode, Set[Symbol]) -> String?
+      # @rbs joined: Symbol?
+      # : (Prism::CallNode, Set[Symbol], Symbol?) -> String?
+      def readers_of: (Prism::CallNode, Set[Symbol], Symbol?) -> String?
+
+      # The receivers as readers that say the same after the test.
+      # @rbs test: Prism::Node
+      # @rbs receivers: Array[Prism::Node]
+      # @rbs locals: Set[Symbol]
+      # : (Prism::Node, Array[Prism::Node], Set[Symbol]) -> Array[String]
+      def not_nil: (Prism::Node, Array[Prism::Node], Set[Symbol]) -> Array[String]
+
+      # A local, a reader of self, or a chain of readers on one of them, with
+      # `.` for each `&.`, since a reader before it in the text rules its nil
+      # out.
+      # @rbs node: Prism::Node?
+      # @rbs locals: Set[Symbol]
+      # : (Prism::Node?, Set[Symbol]) -> String?
+      def reader_in: (Prism::Node?, Set[Symbol]) -> String?
+
+      # Whether no call of the test changes what a reader gives. What nil and
+      # plain values answer, as `present?`, changes nothing.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def quiet?: (Prism::Node) -> bool
 
       # The body of a test that calls a method of self with no argument,
       # where that body is one expression on one line that means the same

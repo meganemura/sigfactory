@@ -104,16 +104,143 @@ class ReaderTestsShopTest < Minitest::Test
   end
   RUBY
 
+  # Each reads a local after a test of what `&.` gave from it.
+  LOCALS = <<~'RUBY'
+  def compared
+    order = Order.find_by(note: "x")
+    return unless order&.status == "paid"
+    order.id
+  end
+
+  def present
+    order = Order.find_by(note: "x")
+    order.id if order&.note.present?
+  end
+
+  def blank
+    order = Order.find_by(note: "x")
+    return if note.nil? || order&.note.blank?
+    order.id
+  end
+
+  def chained
+    order = Order.find_by(note: "x")
+    order.coupon.code if order&.coupon&.code == "x"
+  end
+
+  def listed
+    order = Order.find_by(note: "x")
+    order.id if %w[open paid].include?(order&.status)
+  end
+
+  def tried
+    order = Order.find_by(note: "x")
+    order.id if order.try(:coupon)
+  end
+
+  def chosen
+    order = Order.find_by(note: "x")
+    case order&.status
+    when "open", "paid" then order.id
+    end
+  end
+
+  def chosen_and_tested
+    order = Order.find_by(note: "x")
+    other = Order.find_by(note: "y")
+    case order&.status
+    when "open" then other&.note.present? && order.id && other.id
+    end
+  end
+
+  def misspelled
+    order = Order.find_by(note: "x")
+    order.nmae if order&.note.present?
+  end
+
+  def unlike
+    order = Order.find_by(note: "x")
+    return unless order&.status != "paid"
+    order.id
+  end
+
+  def without
+    order = Order.find_by(note: "x")
+    order.id if order&.note.blank?
+  end
+
+  def either
+    order = Order.find_by(note: "x")
+    order.id if order&.note.present? || note
+  end
+
+  def otherwise
+    order = Order.find_by(note: "x")
+    case order&.status
+    when "open" then 1
+    else order.id
+    end
+  end
+
+  def chosen_nil
+    order = Order.find_by(note: "x")
+    case order&.status
+    when "open", nil then order.id
+    end
+  end
+
+  def anew
+    order = Order.find_by(note: "x")
+    return unless order&.note.present?
+    order = Order.find_by(note: "y")
+    order.id
+  end
+
+  def negated_word
+    order = Order.find_by(note: "x")
+    return if not order&.note.present?
+    order.id
+  end
+
+  def no_parentheses
+    order = Order.find_by(note: "x")
+    order.id if %w[open paid].include? order&.status
+  end
+
+  def untold
+    order = Order.find_by(note: "x")
+    order.id if order&.note == note
+  end
+  RUBY
+
+  def test_which_tests_of_a_local_keep_a_read
+    assert_equal %w[misspelled unlike without either otherwise chosen_nil anew negated_word no_parentheses untold], refused(LOCALS)
+  end
+
+  # The app's own `present?` for every object may answer on a nil.
+  def test_a_replaced_answer_keeps_the_refusal
+    assert_equal %w[present], refused(LOCALS[/  def present.*?^  end\n/m] || LOCALS[/^def present\n.*?^end\n/m], "module Loud\n  def present? = true\nend\n")
+  end
   def test_which_tests_keep_a_read
+    assert_equal %w[modified_too_late kept_with_another_test named_by_an_enum changed written_by_the_test ensured branched later denied answered_by_nil a_local], refused(ORDER)
+  end
+
+  private
+
+  # The names of the defs of the text, added to Order, in which the command
+  # refuses a nil or a misspelled name.
+  def refused(defs, beside = nil)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       path = File.join(dir, "app/models/order.rb")
       text = File.read(path)
-      File.write(path, text.sub(/^end\n\z/) { "\n#{ORDER.gsub(/^(?=.)/, "  ")}end\n" })
+      File.write(path, text.sub(/^end\n\z/) { "\n#{defs.gsub(/^(?=.)/, "  ")}end\n" })
+      File.write(File.join(dir, "app/models/loud.rb"), beside) if beside
       _, out, err = Shop.sigfactory(dir, "check", "app/models/order.rb")
       lines = File.read(path).lines
-      refused = out.lines.grep(/nil/).map { |line| lines[0, line[/:(\d+):/, 1].to_i].reverse.find { _1.start_with?("  def ") }[/def ([a-z_?]+)/, 1] }
-      assert_equal %w[modified_too_late kept_with_another_test named_by_an_enum changed written_by_the_test ensured branched later denied answered_by_nil a_local], refused, out + err
+      found = out.lines.grep(/nil|nmae/).filter_map { |line| lines[0, line[/:(\d+):/, 1].to_i].reverse.find { _1.start_with?("  def ") }&.[](/def ([a-z_?]+)/, 1) }
+      assert_includes out + err, "order.rb"
+      found.uniq
     end
   end
 end
