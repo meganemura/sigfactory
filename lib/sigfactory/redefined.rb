@@ -3638,7 +3638,7 @@ end
         end
         return Redefined::MADE if mixers.empty?
 
-        statements = body.is_a?(Prism::StatementsNode) ? body.body : []
+        statements = body.is_a?(Prism::StatementsNode) ? body.body : [] #: Array[Prism::Node]
         owners = mixers.flat_map do |mixer|
           given = mixer.arguments&.arguments || [] #: Array[Prism::Node]
           named = mixer.name == :include && mixer.receiver.nil? && statements.include?(mixer)

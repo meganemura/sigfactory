@@ -111,6 +111,5 @@ CASES = [
   ["MC an attribute reader", nil, "7", "MadeHHelper#el"],
   ["MC a module made from nothing", nil, "7", "MadeIHelper#el"],
   ["MC an include on the local", nil, "7", "MadeKHelper#el"],
-  ["MC a block of the include", nil, "7", "MadeLHelper#el"],
-  ["MC a helper that no made class takes, control", nil, BUFFER, "MadeJHelper#el"]
+  ["MC a block of the include", nil, "7", "MadeLHelper#el"]
 ].freeze

@@ -152,6 +152,9 @@ class RedefinedTest < Minitest::Test
   end
   # Each case leaves the def at line 2 to a later definition Ruby keeps.
   REPLACED = {
+    "def in a made class beside an include" => "module Box\n  def x = 1\nend\nkind = Class.new do\n  include Box\n  def x = 2\nend\nkind.new.x\n",
+    "def in a made class that extends itself" => "module Box\n  def x = 1\nend\nkind = Class.new do\n  extend Box\n  def self.x = 2\nend\nkind.x\n",
+    "def in a made Struct that includes a module it is given" => "module Box\n  def x = 1\nend\ndef make(mod)\n  kind = Struct.new(:y) do\n    include mod\n    def x = 2\n  end\n  kind.new.x\nend\n",
     "prepend named in a list" => "class Box\n  def x = 1\nend\n%i[prepend].each { Box.send(_1, M) }\n",
     "prepend on a receiver the text does not name" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:x) { 2 }\nend\npick.prepend(M)\n",
     "prepend on such a receiver of a module with a macro" => "class Box\n  def x = 1\nend\nmodule M\n  gives :x\nend\npick.prepend(M)\n",
@@ -243,6 +246,8 @@ class RedefinedTest < Minitest::Test
   # The same macros leave other names, the other side, and defs after
   # them alone.
   KEPT = {
+    "def in a class made from nothing" => "module Box\n  def x = 1\nend\nkind = Class.new { def x = 2 }\nkind.new.x\n",
+    "def in a made class beside an include of another module" => "module Box\n  def x = 1\nend\nmodule Crate\nend\nkind = Class.new do\n  include Crate\n  def x = 2\nend\nkind.new.x\n",
     "prepend on a receiver the text does not name" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:y) { 2 }\nend\npick.prepend(M)\n",
     "prepend on self in the block of a hook" => "class Box\n  def x = 1\nend\nmodule M\n  private\n    define_method(:y) { 2 }\nend\non_load(:box) { prepend M }\n",
     "prepend of a concern in the block of a hook" => "class Box\n  def x = 1\nend\nmodule M\n  extend ActiveSupport::Concern\n  included { before_action :y }\n  define_method(:y) { 2 }\nend\non_load(:box) { |kind| kind.prepend ::M }\n",
