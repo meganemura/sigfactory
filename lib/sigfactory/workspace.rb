@@ -3351,6 +3351,23 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # through and only its body leaves untyped.
     ENDS_UNTYPED = /\A(?:its body never returns a value|the value its body ends with\b)/ #: Regexp
 
+    # Whether raise and fail are Ruby's own on every object, as far as the
+    # checked files and the booted app say. A def of the app's own that a
+    # module, a prepend, or a computed name puts ahead of Kernel's, or a
+    # method a file outside Ruby defines on Kernel or Object, may answer
+    # there. A method written `bot` says so of every call of it, so this
+    # asks more than raise_ends, which reads one exit at a time.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    #: (Array[String], Facts) -> bool
+    def kernels_raise?(checked, facts)
+      names = %w[raise fail]
+      texts = by_own_names(checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] })
+      return false if names.any? { ClosedWorld.may_answer_ahead?(texts, _1) }
+
+      facts.patches.none? { |patch| %w[Kernel Object BasicObject].include?(patch.name) && patch.defined_methods.any? { names.include?(_1.name) } }
+    end
+
     # The decisions with `bot` for each method that always raises
     # (BotResults): the smallest set in which each way through a body ends
     # in Kernel's raise or in a call on self that only methods of the set
@@ -3363,7 +3380,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # @rbs facts: Facts
     #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) -> Results::Decisions
     def with_bot(decisions, methods, results, texts, writer, facts)
-      return decisions unless raise_ends?(texts.keys, facts)
+      return decisions unless kernels_raise?(texts.keys, facts)
 
       ends = texts.transform_values { BotResults.of(_1) }.reject { |_, found| found.empty? } #: Hash[String, Hash[Integer, Array[Array[String]]]]
       places = results.group_by { [_1.owner.to_s, _1.name, _1.singleton] }

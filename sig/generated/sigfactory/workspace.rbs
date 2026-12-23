@@ -1288,6 +1288,17 @@ module Sigfactory
     # through and only its body leaves untyped.
     ENDS_UNTYPED: Regexp
 
+    # Whether raise and fail are Ruby's own on every object, as far as the
+    # checked files and the booted app say. A def of the app's own that a
+    # module, a prepend, or a computed name puts ahead of Kernel's, or a
+    # method a file outside Ruby defines on Kernel or Object, may answer
+    # there. A method written `bot` says so of every call of it, so this
+    # asks more than raise_ends, which reads one exit at a time.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # : (Array[String], Facts) -> bool
+    def kernels_raise?: (Array[String], Facts) -> bool
+
     # The decisions with `bot` for each method that always raises
     # (BotResults): the smallest set in which each way through a body ends
     # in Kernel's raise or in a call on self that only methods of the set
