@@ -70,7 +70,7 @@ module Sigfactory
       result = Prism.parse(text)
       raise Unreadable, "config/sigfactory.rb does not parse: #{result.errors.first&.message}" unless result.success?
 
-      result.value.statements.body.flat_map do |node|
+      result.value.statements.body.flat_map do |node| #$ [Integer, String]
         next [] unless node.is_a?(Prism::CallNode) && node.name == :does_not_hold && Outline.written(node.receiver) == "Sigfactory"
 
         given = node.arguments&.arguments || []

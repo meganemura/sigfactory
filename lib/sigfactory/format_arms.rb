@@ -10,7 +10,7 @@ module Sigfactory
   # The caller asks only where the app holds that body (Contracts.unkept).
   # It knows the parser's nodes and nothing of the checker or of files.
   # It reads only the plain form: every statement of the block that names
-  # the format variable is `format.<name>` with no block or with a block
+  # the format variable is `format.<name>`, a name of FORMATS, with no block or with a block
   # that takes no argument, and each arm ends with a call whose result the
   # checker typed, an assignment or an if of such values, a string, nil,
   # raise, or return. Anything else (a variant block, a condition around
@@ -19,6 +19,13 @@ module Sigfactory
   module FormatArms
     # The call that the respond_to block hands its arms to.
     MIME_RESPONDS = "::ActionController::MimeResponds#respond_to"
+    # The names that register an arm: any, all, and the types Action Pack
+    # and turbo-rails register. The collector answers other names too, and
+    # one of them may run its block at once and on itself
+    # (`format.instance_eval { html { 5 }; "t" }`), so what such a block
+    # gives is no value of an arm.
+    FORMATS = %i[any all html text js css ics csv vcf vtt md png jpeg gif bmp tiff svg webp mpeg mp3 ogg m4a webm mp4 otf ttf woff woff2
+                 xml rss atom yaml multipart_form url_encoded_form json pdf zip gzip turbo_stream].freeze #: Array[Symbol]
 
     # An arm that ends with raise or fail adds no type only where the app
     # defines no method of the name (replaced), since a def of its own may
@@ -130,7 +137,7 @@ module Sigfactory
     # @rbs format: Symbol
     #: (untyped, Symbol) -> bool
     def self.format_call?(node, format)
-      node.type == :send && node.children[0]&.type == :lvar && node.children[0].children[0] == format
+      node.type == :send && node.children[0]&.type == :lvar && node.children[0].children[0] == format && FORMATS.include?(node.children[1])
     end
 
     # @rbs node: untyped

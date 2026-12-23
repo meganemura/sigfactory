@@ -289,7 +289,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
   RBS シグネチャのオーバーロードに `untyped` 以外の戻り値型が 1 つ以上あるメソッドを型ありとして数えます。
   `untyped` のスケルトンや戻り値型が `untyped` のままの部分シグネチャは分母に含まれ、型なしとして扱われます。
 - **呼び出しカバレッジ（Call coverage）**
-  検査対象ファイル全体の `typed`、`untyped`、`error` 呼び出しを合算し、`typed / all` を算出します（Steep 2.1 の `steep stats --format=csv` と一致します）。
+  検査対象ファイル全体の `typed`、`untyped`、`error` 呼び出しを合算し、`typed / all` を算出します（Steep 2.2 の `steep stats --format=csv` と一致します）。
   ファイルごとの割合を平均することはありません。
   型検査できなかったファイルがある場合は、不完全な実行として表示します。
 - **検証カバレッジ（Verified coverage）**

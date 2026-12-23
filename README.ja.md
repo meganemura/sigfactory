@@ -38,7 +38,7 @@ sigfactory は、起動した Rails アプリからモデルを読み取り、�
 
 ## 動作環境
 
-Ruby 3.4 以上と Steep 2.1 が必要です。
+Ruby 3.4 以上と Steep 2.2 が必要です。
 Rails 8.1.4.1 と SQLite で動作を確認しています。
 
 sigfactory はモデルを読むために `bin/rails runner` でアプリを起動します（`init`、`facts`、`rbs` と、facts がないか古いときの `check`）。
@@ -273,7 +273,7 @@ sigfactory 独自の型はまだ付きません。
 
 ## scarp による型検査
 
-[scarp](https://rubygems.org/gems/scarp) は Rust で書かれた型検査器で、Steep 2.1 と同じ診断を出力します。
+[scarp](https://rubygems.org/gems/scarp) は Rust で書かれた型検査器で、Steep 2.2 と同じ診断を出力します。
 `scarp` gem が bundle に含まれ、対応プラットフォーム（Apple Silicon の macOS または glibc の Linux）のバイナリがある場合、`sigfactory check`、`baseline`、`unchecked`、`init` は自動的に scarp を使います。
 サンプルアプリの検査時間は、Steep で 8.3 秒、scarp で 1.2 秒でした。
 
@@ -288,7 +288,7 @@ end
 `SIGFACTORY_CHECKER=steep` で Steep を強制でき、`SIGFACTORY_CHECKER=scarp` を指定すると scarp が使えない場合にエラーで停止します。
 両者の結果が異なる場合は Steep が正となります。
 
-`scarp` gem は特定の `rbs` バージョン（現在は 4.2.0）に固定されているため、Gemfile に追加すると `Gemfile.lock` の `rbs` バージョンが変わることがあります。
+`scarp` gem は特定の `rbs` バージョン（現在は 4.3.0）に固定されているため、Gemfile に追加すると `Gemfile.lock` の `rbs` バージョンが変わることがあります。
 `rbs` が変わると、次のコマンド実行時に `.sigfactory/facts.json` が自動で更新されます（手動で更新する場合は `sigfactory facts` を実行してください）。
 固定先の `rbs` に型定義が含まれない標準ライブラリが `Steepfile` に書かれている場合、sigfactory はその名前を読み飛ばし、その旨を表示します。
 Steep を直接実行するとそこで止まるため、直接使う場合は `library` 行からその名前だけを外し、ほかの名前は残してください。

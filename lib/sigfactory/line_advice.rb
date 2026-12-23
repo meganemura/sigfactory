@@ -68,7 +68,7 @@ module Sigfactory
       end
 
       #: () -> Hash[Symbol, untyped]
-      def to_h = super.merge(advice: advice, passed: passed.transform_values { |shapes| shapes.map(&:to_h) })
+      def to_h = super().merge(advice: advice, passed: passed.transform_values { |shapes| shapes.map(&:to_h) })
 
       #: () -> String
       def to_s

@@ -2852,14 +2852,38 @@ module Sigfactory
         holders.fetch([owner, kind], Set.new).intersect?(holders.fetch([other, kind], Set.new))
       end
 
-      # Whether a class or module above the owner answers the method, the
-      # app's own aside: then a library may call it on the owner's objects.
+      # Whether a class or module outside the app's code answers the method
+      # on an object that runs the owner's: then a library may call it there.
+      # A module has none above it, so each class that holds it is asked, the
+      # library's own that mix it in and the views' of a helper among them,
+      # and one that no class is known to hold may stand below any.
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs method: String
       #: (String, bool, String) -> bool
       def library_above?(owner, singleton, method)
-        ancestors_of(owner, singleton).any? { |name, kind| outside?(name) && answers?(name, kind, method) }
+        side = singleton ? :singleton : :instance #: Symbol
+        held = holders.fetch([owner, side], Set.new).to_a
+        outer = singleton ? [] : mixed_outside(owner) #: Array[[String, Symbol]]
+        return true if !singleton && namespace_named(owner)&.kind == "module" && outer.empty? && held.none? { |name, kind| kind == :singleton || namespace_named(name)&.kind != "module" }
+
+        above = [[owner, side], *held].uniq.flat_map { |name, kind| ancestors_of(name, kind == :singleton) } + outer.flat_map { |name, kind| [[name, kind], *ancestors_of(name, kind == :singleton)] } #: Array[[String, Symbol]]
+        above.uniq.any? { |name, kind| outside?(name) && answers?(name, kind, method) }
+      end
+
+      # The classes and modules outside the app's code that mix the module
+      # in, each with the side it answers on, and the class of the views
+      # where it is a helper.
+      # @rbs owner: String
+      #: (String) -> Array[[String, Symbol]]
+      def mixed_outside(owner)
+        found = [] #: Array[[String, Symbol]]
+        @facts.patches.each do |patch|
+          found << [patch.name, :instance] if (patch.includes + patch.prepends).include?(owner)
+          found << [patch.name, :singleton] if patch.extends.include?(owner)
+        end
+        found << ["ActionView::Base", :instance] if @facts.views.any? { _1.helpers.include?(owner) }
+        found
       end
 
       # Whether no class or module under Kernel answers the names on an object
@@ -6625,7 +6649,6 @@ module Sigfactory
         kept, members, record, copies = parts
         interface = Signatures.record_interface(@model.name)
         unsaved = @unsaved.map { |name, reads| Signatures.pure("def #{Signatures.method_name(name)}: () -> #{reads}") }
-        unsaved.concat(unsaved_to_param)
         unsaved.concat(unsaved_results(record + members))
         unsaved.concat(supered_unsaved(unsaved))
         # A model declares its record methods on itself, where a call reaches
@@ -6756,21 +6779,6 @@ module Sigfactory
         reader = line.match(/\A(def [^:]+: \(\) -> )(.+)\z/m)
         @supered_unsaved << name if reader && !name.end_with?("?") && reader[2] != Signatures.optional(reader[2].to_s)
         (@supered[kind] ||= []) << line
-      end
-
-      # Research (SIGFACTORY_UNSAVED_TO_PARAM=1): the model's own to_param
-      # on a record that may not be saved, as the record interface reads a
-      # column that is NOT NULL only once the row is written. A body that
-      # returns such a column gives nil on a record from `new`, and Rails
-      # calls to_param on any record. The saved record keeps the type the
-      # rounds decided.
-      # It is not marked pure: the body may compute more than a column.
-      #: () -> Array[String]
-      def unsaved_to_param
-        return [] unless ENV["SIGFACTORY_UNSAVED_TO_PARAM"] == "1" && !@unsaved.key?("to_param")
-
-        type = @skeleton.own_result_type("to_param") or return []
-        ["def to_param: () -> #{Signatures.optional(type)}"]
       end
 
       # The methods whose result can be the record itself, again on the

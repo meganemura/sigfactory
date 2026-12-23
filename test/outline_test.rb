@@ -371,8 +371,9 @@ class OutlineTest < Minitest::Test
 
   def test_an_alias_copies_the_method_with_its_visibility
     assert_equal [
-      "public cost [[\"req\", \"parcel\"]]", "private fee [[\"req\", \"parcel\"]]", "private price [[\"req\", \"parcel\"]]",
-      "private rate [[\"req\", \"parcel\"]]", "public total [[\"req\", \"parcel\"]]"
+      "public cost [[\"req\", \"parcel\"]]", "private fee [[\"req\", \"parcel\"]]", "public name [[\"rest\", \"*\"], [\"keyrest\", \"**\"], [\"block\", \"&\"]]",
+      "private price [[\"req\", \"parcel\"]]",
+      "private rate [[\"req\", \"parcel\"]]", "public to_s [[\"rest\", \"*\"], [\"keyrest\", \"**\"], [\"block\", \"&\"]]", "public total [[\"req\", \"parcel\"]]"
     ], methods_of(<<~RUBY, "Quote")
       class Quote
         def rate(parcel); end
@@ -385,6 +386,62 @@ class OutlineTest < Minitest::Test
         alias_method :name, some_name
       end
     RUBY
+  end
+
+  # The names are the ones Active Support 8.1 defines for the same class.
+  def test_the_attributes_active_support_defines_on_a_class_and_its_instances
+    text = <<~RUBY
+      class Shop
+        private
+        class_attribute :a
+        class_attribute :b, instance_accessor: false
+        class_attribute :c, instance_accessor: false, instance_reader: true
+        class_attribute :d, instance_predicate: false, instance_writer: false
+        class_attribute :e, instance_reader: false
+        class_attribute :f, instance_accessor: nil
+        mattr_accessor :m, default: 1
+        mattr_accessor :n, instance_accessor: false, instance_reader: true
+        cattr_accessor :o, instance_reader: false
+        cattr_reader :q
+        thread_mattr_accessor :t
+        attr_internal :i
+        singleton_class.attr_accessor :s
+      end
+    RUBY
+    defined = Sigfactory::Outline.of(text).fetch(0).defined_methods
+    assert_equal ["public"], defined.map(&:visibility).uniq
+    assert_equal %w[a a= a? c c? d e= i i= m m= o= q t t=], defined.reject(&:singleton).map(&:name)
+    assert_equal %w[a a= a? b b= b? c c= c? d d= e e= e? f f= f? m m= n n= o o= q s s= t t=], defined.select(&:singleton).map(&:name)
+  end
+
+  def test_an_attribute_whose_options_the_text_does_not_settle_is_the_classs_alone
+    text = <<~RUBY
+      class Shop
+        class_attribute :a, instance_writer: writable?
+        cattr_accessor :b, **options
+        class_attribute name_of_it
+        class_attribute :late if late?
+      end
+      module Rates
+        class_attribute :c
+        mattr_reader :d
+      end
+    RUBY
+    names = Sigfactory::Outline.of(text).to_h { |space| [space.name, space.defined_methods.map { "#{"self." if _1.singleton}#{_1.name}" }] }
+    assert_equal({ "Shop" => %w[self.a self.a= self.b self.b=], "Rates" => %w[d self.d] }, names)
+  end
+
+  def test_the_macros_of_active_support_are_the_ones_redefined_reads
+    redefined = Sigfactory::Redefined
+    reader = Sigfactory::Outline::Reader
+    assert_equal redefined::MACROS.slice(*redefined::BOTH_SIDES).except(:config_accessor), reader::SHARED_ATTRIBUTES
+    assert_equal redefined::MACROS.select { |name, _| name.start_with?("attr_internal") }, reader::INTERNAL_ATTRIBUTES
+  end
+
+  # Another definer of the name in the text takes the reader's place.
+  def test_an_attribute_that_a_class_attribute_replaces_is_no_reader_of_a_variable
+    text = "class Shop\n  attr_accessor :a, :b\n  class_attribute :a\n  alias b inspect\nend\n"
+    assert_equal [], Sigfactory::Outline.attribute_readers(text)
   end
 
   def test_undef_and_remove_method_take_a_method_away
