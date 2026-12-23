@@ -3,7 +3,7 @@
 require "test_helper"
 require "tmpdir"
 
-# With SIGFACTORY_CLOSED_WORLD=1, a parameter of a public method takes the
+# A parameter of a public method of an app takes the
 # union of what every call passes, where no text of a library or of Ruby may
 # run the method with an argument. The classes here are invented; the shop
 # boots with them. Each method's name says why its parameter has a type, or has none.
@@ -132,9 +132,6 @@ class PublicCallersTest < Minitest::Test
         "test/crate_tasks.rb" => "task :weigh_crates\n", "config/initializers/crate_alarm.rb" => "module CrateAlarm\n  def self.ring(size) = size\nend\n",
         "app/models/crate_bell.rb" => "class CrateBell\n  def self.ring = CrateAlarm.ring(1)\nend\n", "app/views/crates/_packed.html.erb" => VIEW }.each { |path, text| Probe.write(dir, path, text) }
       File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
-      assert_equal ["untyped"], given(dir).values.uniq, "off without the switch"
-
-      ENV["SIGFACTORY_CLOSED_WORLD"] = "1"
       assert_equal({ "packed_by_one_caller" => "::Integer",
                      "packed_by_two_callers" => "::Integer | ::String",
                      "packed_by_a_task" => "::Integer | ::String",
@@ -146,13 +143,13 @@ class PublicCallersTest < Minitest::Test
                      "packed_in_an_action" => "::Integer",
                      "packed_with_a_label" => "::String",
                      "self.packed_on_the_class" => "::Integer" },
-                   given(dir).reject { |_, type| type == "untyped" })
+                   given(dir).reject { |_, type| %w[untyped Value].include?(type) })
+      _status, out, = Shop.sigfactory(dir, "assumed")
+      assert_match(/^\d+ parameters of public methods: #{Regexp.escape(Sigfactory::Parameters::CLOSED_WORLD)}$/, out)
       # A check reads the tasks in a `.rb` file as Rake does, so what Rake gives them stays.
       assert_path_exists File.join(dir, "sig/sigfactory/_rake.rbs")
       # The checked code names a class that only an initializer defines.
       assert_path_exists File.join(dir, "sig/sigfactory/crate_alarm.rbs")
-    ensure
-      ENV.delete("SIGFACTORY_CLOSED_WORLD")
     end
   end
 
@@ -217,16 +214,13 @@ class PublicCallersTest < Minitest::Test
       { "app/helpers/crates_helper.rb" => HELPER, "app/controllers/crates_controller.rb" => CONTROLLER, "app/views/crates/index.html.erb" => PAGE,
         "app/views/crates/_size.html.erb" => PARTIAL, "app/views/crates/_unread.html.haml" => UNREAD }.each { |path, text| Probe.write(dir, path, text) }
       File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
-      ENV["SIGFACTORY_CLOSED_WORLD"] = "1"
       types = given(dir, %w[crates_helper])
       assert_equal({ "crate_from_a_page" => "::String",
                      "crate_from_two_pages" => "::Integer | ::String",
                      "crate_from_code_and_a_page" => "::String",
                      "crate_from_a_helper" => "::String" },
-                   types.reject { |_, type| type == "untyped" })
+                   types.reject { |_, type| %w[untyped Value].include?(type) }, "[Value] (Value) -> Value says that a method gives back what it takes")
       assert_equal 10, types.size
-    ensure
-      ENV.delete("SIGFACTORY_CLOSED_WORLD")
     end
   end
 
@@ -235,7 +229,7 @@ class PublicCallersTest < Minitest::Test
     status, _out, err = Shop.sigfactory(dir, "rbs")
     assert_equal 0, status, err
     names.flat_map do |name|
-      File.read(File.join(dir, "sig/sigfactory/#{name}.rbs")).scan(/def ((?:self\.)?[\w\[\]?]+): \(\??(.*?) size[,)]/)
+      File.read(File.join(dir, "sig/sigfactory/#{name}.rbs")).scan(/def ((?:self\.)?[\w\[\]?]+): (?:\[Value\] )?\(\??(.*?) size[,)]/)
     end.to_h
   end
 end

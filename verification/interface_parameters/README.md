@@ -163,7 +163,7 @@ With the class that a `belongs_to` takes, 11 parameters have a class: 6 on Write
 | CodeTriage | 181 | 0 | 47 | 18 | 116 |
 | all | 866 | 11 | 284 | 103 | 468 |
 
-With `SIGFACTORY_HANDED_ON=1` too, 51 more have the type of the place that they are handed on to, as `Oauth::AccessToken.generate!(scope:)` has the `::String` of `create!(scope:)`. None of them had anything before, and one of them, in a method that takes a block, is not counted with the typed ones. The check prints the same lines with the switches on and off in each.
+Of those with none of these, 51 more have the type of the place that they are handed on to, as `Oauth::AccessToken.generate!(scope:)` has the `::String` of `create!(scope:)`. None of them had anything before, and one of them, in a method that takes a block, is not counted with the typed ones. The check prints the same lines with the switches on and off in each.
 
 | application | parameters | with a class | of the place | with an interface | takes any value | the rest |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -174,7 +174,7 @@ With `SIGFACTORY_HANDED_ON=1` too, 51 more have the type of the place that they 
 
 A caller that passes a value of which no part is of that type is refused, as it is where it writes the value at the place, and the type stays. No caller of the three applications does. Any other caller whose value the checker refuses takes the type away, which it did for 4 parameters: `GithubFetcher::CommitSha#initialize` of CodeTriage (2), `Leaf::Searchable#unique_matching_terms` of Writebook, and `InboxMailbox#forcibly_convert_to_utf8` of Lobsters.
 
-With `SIGFACTORY_CLOSED_WORLD=1` too, the parameters of public methods are counted, and the tests, scripts, and settings are read for their calls. These are the four applications, none of them altered:
+The parameters of public methods get the types of their callers too, and the tests, scripts, and settings are read for their calls. These are the four applications, none of them altered:
 
 | application | parameters | with a class | with an interface | takes any value | the rest |
 | --- | ---: | ---: | ---: | ---: | ---: |

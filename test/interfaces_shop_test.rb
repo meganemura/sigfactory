@@ -239,11 +239,6 @@ class InterfacesShopTest < Minitest::Test
       Probe.write(dir, "app/models/signup.rb", SIGNUP)
       Probe.write(dir, "app/models/signup_start.rb", SIGNUP_START)
       with_interfaces do
-        status, _out, err = Shop.sigfactory(dir, "rbs")
-        assert_equal 0, status, err
-        # The switch is its own.
-        assert_includes File.read(File.join(dir, "sig/sigfactory/signup.rbs")), "def generate!: (name: untyped, ?email: untyped)"
-        ENV["SIGFACTORY_HANDED_ON"] = "1"
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
         assert_match(/^gave \d+ parameters an interface of what the body needs, 1 one of what the object needs, 1 the class that a library takes, 14 the type of the place it is handed on to; \d+ more take any value$/, out)
@@ -273,8 +268,6 @@ class InterfacesShopTest < Minitest::Test
         TEXT
       end
     end
-  ensure
-    ENV.delete("SIGFACTORY_HANDED_ON")
   end
 
   # The classes of the parameters that an instance variable keeps.
