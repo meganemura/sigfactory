@@ -40,8 +40,9 @@ module Sigfactory
     # of there, or the one the checker gave the receiver, NONE for a value
     # that is no object of the app's, UNKNOWN for one the checker gave no type, and ANY where nothing shows it. counts
     # is how many positional arguments the call may pass, nil where that is
-    # not shown, keys says that it writes a keyword, and open that it
-    # reaches no private method.
+    # not shown, keys says that it writes a keyword, open that it
+    # reaches no private method, and apart that the receiver's text names no
+    # controller (ControllerReach).
     class Place < Data
       attr_reader name(): String
 
@@ -59,12 +60,14 @@ module Sigfactory
 
       attr_reader open(): bool
 
-      def self.new: (String name, String how, String path, Integer? line, String? owner, Array[Integer]? counts, bool keys, bool open) -> instance
-                  | (name: String, how: String, path: String, line: Integer?, owner: String?, counts: Array[Integer]?, keys: bool, open: bool) -> instance
+      attr_reader apart(): bool
 
-      def self.members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open ]
+      def self.new: (String name, String how, String path, Integer? line, String? owner, Array[Integer]? counts, bool keys, bool open, bool apart) -> instance
+                  | (name: String, how: String, path: String, line: Integer?, owner: String?, counts: Array[Integer]?, keys: bool, open: bool, apart: bool) -> instance
 
-      def members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open ]
+      def self.members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open, :apart ]
+
+      def members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open, :apart ]
     end
 
     # A method the caller asks about: where its defs open, whether it may be
@@ -229,6 +232,8 @@ module Sigfactory
 
     @above: Hash[String, String?]
 
+    @reach: ControllerReach
+
     # texts are the app's Ruby, checked or not; pages the Ruby that its
     # templates compile to; words the texts that are not read as code; holds says whether a class of the app
     # holds a module of Rails.
@@ -358,8 +363,9 @@ module Sigfactory
     # @rbs counts: Array[Integer]?
     # @rbs keys: bool
     # @rbs open: bool
-    # : (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool) -> void
-    def note: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool) -> void
+    # @rbs apart: bool
+    # : (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool) -> void
+    def note: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool) -> void
 
     # Reads a node whose value has the fate that how says.
     # @rbs node: Prism::Node?

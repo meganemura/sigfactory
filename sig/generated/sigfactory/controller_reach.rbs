@@ -1,0 +1,117 @@
+# Generated from lib/sigfactory/controller_reach.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the app's texts in; whether what a call stands on may be a
+  # controller or a mailer, out. VoidResults asks it of a call whose receiver
+  # the checker gave no answer for, as in a template or a test that it does
+  # not read: `@stories.index(story)` says nothing of the action `index`.
+  #
+  # A controller is made by Rails, one a request, and code reaches it as self
+  # or by its name (`controller`, `@controller`, `StoriesController.new`). So
+  # a receiver is none where its text names none and no code of the app hands
+  # one on. Both are allowlists: a file that spells the word at all, a value
+  # that a gem hands a block, and a class that is computed may each be one,
+  # and self or a name of one that stands where a value is taken counts as
+  # handed on (leaks). It does not follow a gem that keeps the controller and
+  # gives it back under another name.
+  #
+  # It knows Prism and nothing of the checker or files.
+  class ControllerReach
+    ANY: String
+
+    # A file that spells the word, but for the name of the class as text.
+    WORD: Regexp
+
+    # What a test calls the object it is about.
+    TESTED: Regexp
+
+    TESTS: Regexp
+
+    NAMED: Regexp
+
+    # In a text that is not read as code, the name where a value is taken.
+    PASSED: Regexp
+
+    # The calls on self that give self back or hand it to their block.
+    HANDS: Array[String]
+
+    # The macros that hand the controller to a callback that takes a parameter.
+    CALLBACKS: Regexp
+
+    # The calls whose block runs on another self.
+    MOVES: Array[String]
+
+    # Ruby's own calls that hand their block what the receiver holds.
+    ITERATORS: Array[String]
+
+    @path: String
+
+    @foreign: Hash[String, Set[Symbol]]
+
+    @leaks: Set[String]
+
+    @texts: Hash[String, String]
+
+    # texts are read as Ruby, the templates' among them; words are not.
+    # @rbs texts: Hash[String, String]
+    # @rbs words: Array[String]
+    # : (Hash[String, String], Array[String]) -> void
+    def initialize: (Hash[String, String], Array[String]) -> void
+
+    # The classes and modules whose code hands self on, ANY where the text
+    # does not say whose object it is.
+    attr_reader leaks: Set[String]
+
+    # Whether the text shows that the receiver is no controller, as long as
+    # none is handed on.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # : (String, Prism::Node) -> bool
+    def apart?: (String, Prism::Node) -> bool
+
+    private
+
+    # @rbs path: String
+    # @rbs node: Prism::Node?
+    # : (String, Prism::Node?) -> bool
+    def other?: (String, Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def constant?: (Prism::Node) -> bool
+
+    # Finds where self, or a name of a controller, stands where a value is
+    # taken. value says that it does at this node.
+    # @rbs node: Prism::Node?
+    # @rbs owner: String? -- the class or module written around the node
+    # @rbs object: bool -- whether self is an object of it there
+    # @rbs value: bool
+    # : (Prism::Node?, String?, bool, bool) -> void
+    def read: (Prism::Node?, String?, bool, bool) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs owner: String?
+    # @rbs object: bool
+    # @rbs value: bool
+    # : (Prism::CallNode, String?, bool, bool) -> void
+    def call: (Prism::CallNode, String?, bool, bool) -> void
+
+    # A callback that takes a parameter, or an object that Rails calls with
+    # the controller, has it under another name.
+    # @rbs node: Prism::CallNode
+    # @rbs owner: String
+    # : (Prism::CallNode, String) -> void
+    def callback: (Prism::CallNode, String) -> void
+
+    # The names of a block's parameters, nil for one without a plain name.
+    # @rbs block: Prism::BlockNode | Prism::LambdaNode
+    # : (Prism::BlockNode | Prism::LambdaNode) -> Array[Symbol?]
+    def names: (Prism::BlockNode | Prism::LambdaNode) -> Array[Symbol?]
+
+    # The names under which a call that is none of Ruby's own iterators hands
+    # its block a value.
+    # @rbs block: Prism::BlockNode
+    # : (Prism::BlockNode) -> void
+    def foreign: (Prism::BlockNode) -> void
+  end
+end

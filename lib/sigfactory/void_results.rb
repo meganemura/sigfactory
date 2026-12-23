@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "controller_reach"
 
 module Sigfactory
   # Pure: the app's Ruby texts in, the methods whose value no call by name
@@ -44,8 +45,9 @@ module Sigfactory
     # of there, or the one the checker gave the receiver, NONE for a value
     # that is no object of the app's, UNKNOWN for one the checker gave no type, and ANY where nothing shows it. counts
     # is how many positional arguments the call may pass, nil where that is
-    # not shown, keys says that it writes a keyword, and open that it
-    # reaches no private method.
+    # not shown, keys says that it writes a keyword, open that it
+    # reaches no private method, and apart that the receiver's text names no
+    # controller (ControllerReach).
     Place = Data.define(
       :name, #: String
       :how, #: String
@@ -54,7 +56,8 @@ module Sigfactory
       :owner, #: String?
       :counts, #: Array[Integer]?
       :keys, #: bool
-      :open #: bool
+      :open, #: bool
+      :apart #: bool
     )
 
     # A method the caller asks about: where its defs open, whether it may be
@@ -158,6 +161,7 @@ module Sigfactory
     # @rbs @named: Hash[String, Array[Place]]
     # @rbs @yields: Hash[String, Array[String]]
     # @rbs @above: Hash[String, String?]
+    # @rbs @reach: ControllerReach
 
     # texts are the app's Ruby, checked or not; pages the Ruby that its
     # templates compile to; words the texts that are not read as code; holds says whether a class of the app
@@ -187,6 +191,7 @@ module Sigfactory
       @found = []
       @yields = {}
       @above = {}
+      @reach = ControllerReach.new(texts.merge(pages), words)
       trees = texts.transform_values { Prism.parse(_1).value }
       @defined = Set.new
       @definitions = definitions.reject { _1.def || _1.label.start_with?("prepend") }
@@ -299,7 +304,10 @@ module Sigfactory
       found = @named.fetch(method.name, []).select { takes?(method, _1) }
       return found unless method.action
 
-      found.select { |place| place.owner != UNKNOWN && at_home?(place) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
+      # A receiver that names no controller is none, where no code hands
+      # one on. That says nothing of a migration.
+      apart = !@forwards && method.through == RUNS_ACTION && @reach.leaks.none? { reaches?(_1, method.owner, related) }
+      found.select { |place| place.owner != UNKNOWN && !(apart && place.apart) && at_home?(place) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
     end
 
     # Whether self may be a controller at the place: outside every class and
@@ -430,11 +438,12 @@ module Sigfactory
     # @rbs counts: Array[Integer]?
     # @rbs keys: bool
     # @rbs open: bool
-    #: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool) -> void
-    def note(name, how, line, frame, counts: nil, keys: false, open: false)
+    # @rbs apart: bool
+    #: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool, ?apart: bool) -> void
+    def note(name, how, line, frame, counts: nil, keys: false, open: false, apart: false)
       # Two defs on a line cannot be told apart.
       how = "read" if how == "given" && line && @opened[[@path, line]] > 1
-      @found << Place.new(name: name, how: how, path: @path, line: line, owner: frame.owner, counts: counts, keys: keys, open: open)
+      @found << Place.new(name: name, how: how, path: @path, line: line, owner: frame.owner, counts: counts, keys: keys, open: open, apart: apart)
     end
 
     # Reads a node whose value has the fate that how says.
@@ -589,8 +598,10 @@ module Sigfactory
       counts = counted(given)
       last = given.last
       keys = last.is_a?(Prism::KeywordHashNode) && last.elements.any? { _1.is_a?(Prism::AssocNode) }
+      receiver = node.receiver
+      apart = !receiver.nil? && !@types.key?([@path, node.location.start_line, name]) && @reach.apart?(@path, receiver)
       on.each do |place|
-        note(name, how, frame.line, place, counts: counts, keys: keys, open: !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode))
+        note(name, how, frame.line, place, counts: counts, keys: keys, open: !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode), apart: apart)
         # perform_now gives what perform gives.
         note("perform", how, frame.line, place) if name == "perform_now"
       end

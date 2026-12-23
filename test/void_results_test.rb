@@ -221,6 +221,34 @@ class VoidResultsTest < Minitest::Test
     assert controller("", texts: { "b.rb" => "class Other\n  def go\n    a = show\n  end\nend\n" })
   end
 
+  # `@stories.show(story)` in a file that the checker does not read.
+  def test_a_receiver_that_names_no_controller_reads_no_action
+    ["a = @shops.show", "a = shops(:one).show", "shops.each { |shop| a = shop.show }", "a = Shop.first.show", "a = Shop.new.show", "a = [1].show", "shop = Shop.first\na = shop.show"].each do |text|
+      assert controller("", texts: { "test/b.rb" => text }), text
+      assert controller("", pages: { "b.erb" => text }), text
+    end
+    ["a = @controller.show", "a = subject.show", "a = described_class.new.show", "a = kind.new.show", "open { |c| a = c.show }", "open { a = _1.show }", "open { a = it.show }", "ShopsController\na = @shops.show"].each do |text|
+      refute controller("", texts: { "test/b.rb" => text }), text
+    end
+  end
+
+  def test_a_controller_that_code_hands_on_may_stand_under_any_name
+    use = { "b.rake" => "a = @shops.show\n" }
+    ["def go = Shop.new(self)", "def go\n @a = self\n 1\nend", "def go = self", "def go\n tap { |c| Shop.keep(c) }\n 1\nend", "def go = Shop.new(binding)", "before_action { |c| Shop.keep(c) }", "before_action { Shop.keep(_1) }",
+     "before_action Shop.new", "before_action :go, if: ->(c) { Shop.keep(c) }", "layout proc { |c| Shop.keep(c) }", "before_action { Shop.keep(self) }", "def go\n yield self\n 1\nend"].each do |body|
+      refute controller(body, texts: use), body
+    end
+    ["def go\n self.class.name\n 1\nend", "def self.go = Shop.new(self)", "before_action { |controller| controller.go }\n def go = tick", "before_action { Shop.keep(params) }", "def go\n [1].each { |c| Shop.keep(c) }\n 1\nend"].each do |body|
+      assert controller(body, texts: use), body
+    end
+    ["Shop.new(ShopsController.new)", "Shop.new(controller)", "keep = controller", "ShopsController.class_eval { def go = Shop.new(self) }", "a.binding.receiver", "a.instance_variable_get(:@_controller)", "ObjectSpace.each_object { Shop.keep(_1) }",
+     "class Other\n def go = Shop.new(self)\nend"].each do |text|
+      assert_equal text.start_with?("class Other"), controller("", texts: use.merge("c.rb" => text)), text
+    end
+    refute controller("", texts: use, words: ["= render Shop.new(controller)"])
+    assert controller("", texts: use, words: ["= controller.name"])
+  end
+
   def test_a_symbol_of_an_action_reads_it_only_where_a_call_takes_it_for_a_method
     ["def go = log(kind: :show)", "KINDS = %i[show edit].freeze", "def go = kind == :show", "def go = \"show\"", "def go\n case kind when :show then 1 end\nend", "def go = visit([:show, 1])", "caches_page :show", "def self.caches_page(*) = super\n caches_page :show", "skip_before_action :go, only: :show", "private :show"]
       .each { assert controller(_1), _1 }
