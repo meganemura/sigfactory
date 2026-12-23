@@ -154,7 +154,7 @@ module Sigfactory
 
     # A send of a name that a call on a constant, a global, or a class
     # variable gives.
-    ANSWERED = /\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS).map(&:to_s)).source})[ (]+(?:(?:(?:::)?[A-Z][\w:]*|(?:\$|@@)\w+)[ \n]*(?:&?\.|\[)|[^\n]*\b(?:#{Regexp.union(GETS.map(&:to_s)).source})\b)|\b[A-Z][\w:]*&?\.\w+[?!]?\.to_proc\b/n #: Regexp
+    ANSWERED = /\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS).map(&:to_s)).source})[ (]+(?:(?:(?:::)?[A-Z][\w:]*|(?:\$|@@)\w+)[ \n]*(?:&?\.|\[)|[^\n]*\b(?:#{Regexp.union(GETS.map(&:to_s)).source})\b)|\b(?:#{Regexp.union(Folds::NAMES.map(&:to_s)).source})[ (]+(?:[^\n]*,[ \n]*)?(?:(?:::)?[A-Z][\w:]*|(?:\$|@@)\w+)[ \n]*(?:&?\.|\[)|\b[A-Z][\w:]*&?\.\w+[?!]?\.to_proc\b/n #: Regexp
 
     # A second name for a method: an alias, or a method made of the first.
     RENAMES = /\balias(?:_method)?[ (]+:?["']?(\w+[?!]?)["']?,?\s+:?["']?(\w+[?!]?)|\bdefine_method[ (]+:?["']?(\w+[?!]?)["']?\s*,([^\n]*)/n #: Regexp
@@ -505,6 +505,7 @@ module Sigfactory
       block = node.block
       call, arguments = sent(node, sends)
       given = if sends.include?(call) || ClosedWorld::METHOD_OBJECTS.include?(call) then [arguments.first]
+              elsif Folds::NAMES.include?(call) then Folds.names(arguments, block)
               elsif PASSING.include?(call) then block ? [] : arguments
               else [(node.receiver if call == :to_proc && node.receiver && !callable?(node.receiver, place))]
               end #: Array[Prism::Node?]

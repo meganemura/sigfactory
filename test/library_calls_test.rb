@@ -57,6 +57,13 @@ class LibraryCallsTest < Minitest::Test
     ["op = :public_send\nx.send(op, name, rows)", "op = :method\ngo(op, :load)", "op = :eval\ngo(op, :load)", "go(\"_\#{x}\", :load)", "go(\"\#{x}\", :load)", "send(:public_send, :size)\ngo(:load)"].each { assert_empty passed(_1), _1 }
   end
 
+  # A fold with a first value and a name takes the last one as the name.
+  def test_the_first_value_of_a_fold_is_no_name
+    assert_empty passed("NAMES = %i[load]\nrows.reduce(Kit.pick, :|)")
+    assert_equal [[], [nil]], passed("rows.reduce(rows, Kit.pick)")
+    assert_equal [[], [nil]], passed("rows.reduce(Kit.pick)")
+  end
+
   # The name of the method may be a value for a while too: each name that
   # the text writes counts as the one, with what the send passes.
   def test_a_name_that_the_text_holds_as_a_value

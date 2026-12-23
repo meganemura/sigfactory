@@ -119,6 +119,7 @@ class PublicCallersTest < Minitest::Test
       ENV["SIGFACTORY_CLOSED_WORLD"] = "1"
       assert_equal({ "packed_by_one_caller" => "::Integer",
                      "packed_by_two_callers" => "::Integer | ::String",
+                     "packed_by_a_task" => "::Integer | ::String",
                      "packed_with_a_default" => "::Integer | ::String",
                      "packed_through_an_unknown_value" => "::Symbol",
                      "packed_as_an_unknown_value_is" => "::Integer",
