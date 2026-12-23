@@ -2673,16 +2673,17 @@ module Sigfactory
       lands = {} #: Hash[[String, String], bool]
       variables.map do |variable|
         family = [variable.owner, *related.fetch(variable.owner, [])]
-        place = all || names[variable.name] || family.filter_map { own[[_1, variable.name]] || (own[[_1, nil]] unless hierarchy) }.first
+        place = all || names[variable.name] || family.filter_map { own[[_1, variable.name]] || (own[[_1, nil]] unless hierarchy) }.first #: String?
         any = false
         if place.nil? && hierarchy && variable.type
-          (_, name), place = own.find do |(owner, name), _|
+          found = own.find do |(owner, name), _|
             next false unless name.nil? || (name == variable.name && !unread.include?([owner, name]))
 
             pair = [variable.owner, owner] #: [String, String]
             lands.fetch(pair) { lands[pair] = Workspace.lands?(hierarchy, variable.owner.delete_prefix("::"), owner.delete_prefix("::")) }
           end
-          any = !place.nil? && name.nil?
+          place = found&.last
+          any = !found.nil? && found.first.last.nil?
         end
         next variable unless place && variable.type
 
