@@ -721,19 +721,26 @@ module Sigfactory
     # never whole, or an assignment to the constant. A `def` of a method's
     # name is Redefined's to read, and a name that a text computes is outside
     # what a library's type stands on (Contracts::LIBRARY_VALUES).
+    # held names the classes that the booted app holds, where a
+    # `delegate` is Active Support's in every text: a name that such a line
+    # in their body gives is a method the boot made (delegated), so it is no
+    # place here.
     # @rbs texts: Hash[String, String]
     # @rbs name: String
-    #: (Hash[String, String], String) -> String?
-    def self.spelled(texts, name)
+    # @rbs held: Set[String]
+    #: (Hash[String, String], String, ?held: Set[String]) -> String?
+    def self.spelled(texts, name, held: Set.new)
       inside, last = ["", *name.split("::")].last(2)
       texts.sort.each do |path, text|
         next unless last && text.include?(last)
 
-        nodes = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+        root = Prism.parse(text).value
+        given = delegated(root.statements, held)
+        nodes = [[root, nil]] #: Array[[Prism::Node, String?]]
         nodes.each do |node, around|
           case node
           when Prism::SymbolNode, Prism::StringNode
-            return "#{path}:#{node.location.start_line}" if node.unescaped.scrub.split("::").last == last
+            return "#{path}:#{node.location.start_line}" if node.unescaped.scrub.split("::").last == last && !given.key?(node)
           when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
             return "#{path}:#{node.location.start_line}" if node.name.to_s == last && around == inside
           when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathAndWriteNode
@@ -748,6 +755,64 @@ module Sigfactory
       end
       nil
     end
+
+    # Whether a text may give classes a `delegate` of the app's own: it
+    # defines one, or it spells the name where a call may write it. The name
+    # of Ruby's library, which `require` or a Steepfile's `library` takes,
+    # is no such place.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (Hash[String, String], Array[Redefined::Definition]) -> bool
+    def self.own_delegate?(texts, definitions)
+      return true if definitions.any? { _1.names&.include?("delegate") }
+
+      texts.any? do |path, text|
+        next false unless text.include?("delegate")
+
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.any? do |node|
+          next true if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped.scrub == "delegate"
+
+          if node.is_a?(Prism::CallNode) && node.receiver.nil? && (node.name == :require || (node.name == :library && path == "Steepfile"))
+            nodes.concat((node.arguments&.arguments || []).reject { _1.is_a?(Prism::StringNode) })
+          else
+            nodes.concat(node.compact_child_nodes)
+          end
+          false
+        end
+      end
+    end
+
+    # The symbols that a `delegate` line gives as the names of the methods
+    # it makes, where it is a statement of the body of a class or module
+    # that the booted app holds, written at the top of a text or in the body
+    # of another such one. The boot ran that line, and the method it made is
+    # in what the app answers of the name and in Redefined's definitions.
+    # @rbs body: Prism::Node?
+    # @rbs held: Set[String]
+    # @rbs nesting: Array[String]
+    #: (Prism::Node?, Set[String], ?Array[String]) -> Hash[Prism::Node, true]
+    def self.delegated(body, held, nesting = [])
+      found = {} #: Hash[Prism::Node, true]
+      found.compare_by_identity
+      return found if held.empty? || !body.is_a?(Prism::StatementsNode)
+
+      body.body.each do |node|
+        case node
+        when Prism::ClassNode, Prism::ModuleNode
+          path = node.constant_path
+          found.merge!(delegated(node.body, held, [*nesting, path.slice])) if path.is_a?(Prism::ConstantReadNode) || (path.is_a?(Prism::ConstantPathNode) && path.slice.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/))
+        when Prism::CallNode
+          next unless node.name == :delegate && node.receiver.nil? && node.block.nil? && held.include?(nesting.join("::"))
+
+          given = node.arguments&.arguments || [] #: Array[Prism::Node]
+          names = given.grep(Prism::SymbolNode)
+          names.each { found[_1] = true } if given.last.is_a?(Prism::KeywordHashNode) && names.size == given.size - 1
+        end
+      end
+      found
+    end
+    private_class_method :delegated
 
     # Whether a path may be the constant's: one that ends in its name, after
     # its module or after what is no constant.

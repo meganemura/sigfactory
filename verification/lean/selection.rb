@@ -177,7 +177,7 @@ module VerifiedGeneration
       fields = [member.method_name.to_json, member.type.to_json, "[#{premises.join(",")}]",
                 member.gem.to_json, member.path.to_json, option(member.reads), option(member.reaches),
                 member.writers.to_json, option(member.generator), option(member.defined_by),
-                member.shape.to_json, option(shape), C.names([member]).to_json, answer, member.partial.to_json]
+                member.compiled.any?.to_json, member.shape.to_json, option(shape), C.names([member]).to_json, answer, member.partial.to_json]
       "⟨#{fields.join(", ")}⟩"
     end
 

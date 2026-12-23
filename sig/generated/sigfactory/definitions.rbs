@@ -116,6 +116,27 @@ module Sigfactory
     # : (UnboundMethod) -> String?
     def self.reads: (UnboundMethod) -> String?
 
+    # The instructions of a method that only passes what it was given on
+    # and returns what the call gives, or chooses between two such calls.
+    # Any other instruction may put another value in place of the call's.
+    PASSING: Array[Symbol]
+
+    SENDING: Array[Symbol]
+
+    # The bit of a call's flags that says the call is on self.
+    ON_SELF: Integer
+
+    # Whether the method, on every way out, returns what a call of one of
+    # the names on self gives, and calls nothing else. Ruby's own compiled
+    # code of the method is read, since a method made from text in a batch
+    # has no line of a file that shows its body. An instruction that is
+    # not on the list, as a later Ruby may write for the same text, says
+    # no.
+    # @rbs method: UnboundMethod
+    # @rbs names: Array[String]
+    # : (UnboundMethod, Array[String]) -> bool
+    def self.compiled?: (UnboundMethod, Array[String]) -> bool
+
     # What stands on the line Ruby names as a method's source location:
     # a def of the name; a line inside the body of another def, which
     # defined the method when it ran, as `class_eval` with `__FILE__` and

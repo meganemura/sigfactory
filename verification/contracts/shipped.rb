@@ -84,6 +84,8 @@ module Contracts
           end&.with(type: row.fetch(:type), by: row.fetch(:by))
           typed ||= if row[:generator]
                       generated(folder, row, reviewed, cache)
+                    elsif row.fetch(:compiled, []).any?
+                      compiled(folder, row, reviewed)
                     else
                       member(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache)
                     end
@@ -322,6 +324,21 @@ module Contracts
       Sigfactory::Contracts::Member.new(owner:, name:, gem: premise.gem, path: premise.path, shape: row.fetch(:shape), type: row.fetch(:type),
                                         defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: [], generator: premise.key, expands:, by: row.fetch(:by),
                                         partial: row.fetch(:partial, false))
+    end
+
+    # The member of the methods that a library makes from text in a batch.
+    # The booted app reads the compiled code of each, so the text that
+    # makes them is no premise; what the code calls is, and the method is
+    # made in that file.
+    def self.compiled(folder, row, reviewed)
+      owner, name = row.fetch(:method).split("#", 2)
+      calls = row.fetch(:compiled)
+      places = calls.map { premise(folder, "#{owner}##{_1}", reviewed) }.map { [_1.gem, _1.path] }.uniq
+      raise Refused, "#{folder.name} gives #{row.fetch(:method)}, whose code calls #{calls.join(" and ")} of more than one file" unless places.one?
+
+      gem, path = places.first
+      Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: row.fetch(:shape), type: row.fetch(:type), defined_by: nil, statement: nil, reads: nil, reaches: nil,
+                                        writers: [], generator: nil, expands: row.fetch(:expands), by: row.fetch(:by), compiled: calls)
     end
 
     # The premise of the generator and, from each archive in the cache at

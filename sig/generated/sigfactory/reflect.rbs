@@ -1032,6 +1032,20 @@ module Sigfactory
       def self.names?: (Prism::Node, Array[String]) -> bool
     end
 
+    # The methods of Action View's tag builder that take what an element
+    # takes. Which of them return an element is for the contract to say, by
+    # the compiled code of each (Definitions.compiled?): these are names.
+    module TagElements
+      BUILDER: String
+
+      # The public methods the builder itself has whose parameters are of
+      # the kinds given, each under the key a template names it by.
+      # @rbs key: String
+      # @rbs kinds: Array[Symbol]
+      # : (String, Array[Symbol]) -> Array[Hash[String, String]]
+      def self.read: (String, Array[Symbol]) -> Array[Hash[String, String]]
+    end
+
     # Whether the count of rows that update_all and delete_all give is
     # SQLite3's adapter's own. A model may run on any database
     # configuration of any environment (connected_to), and on the one its
@@ -1804,6 +1818,9 @@ module Sigfactory
     # Library classes with a method_missing whose calls a signature can
     # name all the same. A collector of formats has a method for each
     # registered format, and its method_missing raises for any other name.
+    # The tag builder has a method for each HTML element, and any other name
+    # the app calls on `tag` is declared from its text (Outline.tags); a
+    # refusal of one more is left out (AnsweringClasses).
     NAMED_CALLS: Array[String]
 
     # Whether the class or module of the name answers a call it does not

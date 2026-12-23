@@ -1,0 +1,3 @@
+- `tag` with no argument gives Action View's tag builder, and each HTML element of it, as in `tag.div("Paid")`, gives an `ActiveSupport::SafeBuffer`, where the booted app shows that the element's compiled code returns what the builder's own methods give. A custom element (`tag.order_card`) stays untyped.
+- A type of a library's method goes away where code of the app gives a method that it calls on itself another body after the app booted, as `content_tag` does with the tag builder's `content_tag_string`.
+- `delegate :tag, to: :helpers` in a class of the app no longer takes the type of `tag` away from the app's helpers.

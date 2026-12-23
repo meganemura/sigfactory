@@ -124,10 +124,1310 @@
   },
   {
    "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "a",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "abbr",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "address",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "animate",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "animate_motion",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "animate_transform",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "area",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "article",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "aside",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "audio",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "b",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "base",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "bdi",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "bdo",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "blockquote",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "body",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "br",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "button",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "canvas",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "caption",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "circle",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "cite",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "code",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "col",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "colgroup",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
    "name": "content_tag_string",
    "state": "defined",
    "path": "lib/action_view/helpers/tag_helper.rb",
    "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "data",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "datalist",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "dd",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "del",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "details",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "dfn",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "dialog",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "div",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "dl",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "dt",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "ellipse",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "em",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "embed",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "fieldset",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "figcaption",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "figure",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "footer",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "form",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "h1",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "h2",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "h3",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "h4",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "h5",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "h6",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "head",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "header",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "hgroup",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "hr",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "html",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "i",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "iframe",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "img",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "input",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "ins",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "kbd",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "keygen",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "label",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "legend",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "li",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "line",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "link",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "main",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "map",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "mark",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "menu",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "meta",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "meter",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "nav",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "noscript",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "object",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "ol",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "optgroup",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "option",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "output",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "p",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "path",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "picture",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "polygon",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "polyline",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "portal",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "pre",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "progress",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "q",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "rect",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "rp",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "rt",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "ruby",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "s",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "samp",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "script",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "search",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "section",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "select",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "self_closing_tag_string",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "set",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "slot",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "small",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "source",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "span",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "stop",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "strong",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "style",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "sub",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "summary",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "sup",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "table",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "tag_string",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "tbody",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "td",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "template",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "textarea",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "tfoot",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "th",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "thead",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "time",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "title",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "tr",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "track",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "u",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "ul",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "use",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "var",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "video",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "view",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "wbr",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "compiled",
    "defined_by": null,
    "reads": null,
    "ahead": []
@@ -256,6 +1556,20 @@
    "path": "lib/action_view/helpers/tag_helper.rb",
    "key": "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string@0",
    "digest": "84a5d1e32cefe530cd6f1b3b1e300cd878615021b907250f70bb1fa9cfda6a2d",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "key": "ActionView::Helpers::TagHelper::TagBuilder#self_closing_tag_string@0",
+   "digest": "1f5102bca1a20fb288c3446c806debe2ac1759f1301dc8bb98778c9d27c7468b",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_string@0",
+   "digest": "241c4e347a07d385f4ab2a7e1c445e246811e9e41b94aff622fa276a7ebedbc1",
    "state": "active",
    "detail": null
   },
