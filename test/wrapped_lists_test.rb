@@ -103,7 +103,7 @@ class WrappedListsTest < Minitest::Test
     code = "Array(x).compact.each { |one| one.to_s }"
     ["class Array\n  def compact = [1]\nend", "module Enumerable\n  def each = 1\nend", "Array.define_method(:each) { 1 }", "Array.prepend(Module.new { def compact = [1] })", "def ones(list) = list.define_singleton_method(:each) { 1 }",
      "module Kernel\n  def Array(value) = [1]\nend", "refine(Array) do\n  def compact = [1]\nend", "module Ones\n  def each = 1\nend",
-     "def Ones.change(code) = class_eval(code)", "def Ones.change = define_method(\"ea\" + \"ch\") { 1 }", "#{MACRO}Array.extend(Marks)\nArray.marks(:each)"].each { |text| refute element?(code, texts: { "a.rb" => text }), text }
-    ["class Basket\n  def total = 1\nend", "class Array\n  def second = self[1]\nend", "#{MACRO}class Page\n  extend Marks\n  marks :body\nend"].each { |text| assert element?(code, texts: { "a.rb" => text }), text }
+     "def Ones.change(name = :each) = define_method(name) { 1 }", "#{MACRO}Array.extend(Marks)\nArray.marks(:each)"].each { |text| refute element?(code, texts: { "a.rb" => text }), text }
+    ["def Ones.change(code) = class_eval(code)", "def Ones.change = define_method(\"to\" + \"tal\") { 1 }", "class Basket\n  def total = 1\nend", "class Array\n  def second = self[1]\nend", "#{MACRO}class Page\n  extend Marks\n  marks :body\nend"].each { |text| assert element?(code, texts: { "a.rb" => text }), text }
   end
 end

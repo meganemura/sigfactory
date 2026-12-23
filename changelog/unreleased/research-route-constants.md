@@ -5,3 +5,4 @@
 - `sigfactory check` no longer refuses a call for what a `*list` or `**hash` of unknown size may hold, or for the `(...)` of a method that has no signature, `%w[red blue].sample.upcase` for a nil that such a list never gives, or `rand(1..6).succ` where the app has a parameter named `rand`.
 - A refused `create!(name:, owner: self)` no longer names `self` as the wrong value.
 - `sigfactory check` reads the lambda of `layout` and the one that `rescue_from` takes as `with:` on the controller.
+- `sigfactory check` leaves out what the checker says of the elements of `Array(params[:ids])` in an app that also runs `class_eval` on a string or a `public_send` of a computed name, where that file spells no name of the list's methods.

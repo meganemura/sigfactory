@@ -4,7 +4,9 @@
 require "prism"
 require_relative "closed_world"
 require_relative "diagnosis"
+require_relative "outline"
 require_relative "parameters"
+require_relative "redefined"
 
 module Sigfactory
   # Finds the refusals that speak of the elements of `Array(value)` where
@@ -61,6 +63,7 @@ module Sigfactory
     # @rbs @untyped: Hash[String, bool]
     # @rbs @code: Hash[String, String]
     # @rbs @replaced: Hash[Symbol, bool]
+    # @rbs @definitions: Array[Redefined::Definition]?
     # @rbs @text: ^(String) -> String?
     # @rbs @programs: Hash[String, Prism::Node]
 
@@ -190,11 +193,27 @@ module Sigfactory
       node.name == WRAPS.to_sym && @untyped.fetch("#{path}:#{node.location.start_line}", false)
     end
 
-    # Whether the app may give the method another body while it runs, on any
-    # class: a module with the name may be mixed into a list.
+    # Whether the app gives the method another body in sight, on any class: a
+    # module with the name may be mixed into a list. A name that the text
+    # computes, as `class_eval` of a string does, counts where the same text
+    # spells the method's name: the checker refuses a right call on `bot` and
+    # a wrong one alike, so a place that only might define the name is no
+    # reason to print either.
     # @rbs name: Symbol
     #: (Symbol) -> bool
-    def replaced?(name) = @replaced.fetch(name) { @replaced[name] = ClosedWorld.may_replace?(@code, name.to_s) }
+    def replaced?(name)
+      @replaced.fetch(name) do
+        @replaced[name] = definitions.any? { |definition| ClosedWorld.gives_in_sight?(definition, name.to_s) { Outline.spelled_names(Prism.parse(@code.fetch(definition.path)).value, [name.to_s]).to_set } }
+      end
+    end
+
+    # The definitions of the texts that may give a name, without the ones
+    # whose module holds only names that another text defines
+    # (ClosedWorld.may_replace?).
+    #: () -> Array[Redefined::Definition]
+    def definitions
+      @definitions ||= Redefined.definitions(@code).reject { _1.names.nil? && _1.label.start_with?("prepend", "load of a computed path") }
+    end
 
     # Whether the code does nothing but call the locals named and what their
     # calls give, with literals. It writes no local, leaves no block early,
