@@ -478,6 +478,27 @@ module Sigfactory
     # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> Array[Definition]
     def self.unnamed_procs: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?) -> Array[Definition]
 
+    # Whether a load with the arguments gives the defs at the top of the file
+    # to Object or to a module that nothing else holds. `load path, Late`
+    # gives them to Late, and so may a value the text does not show: no text
+    # then says what Late defines, whichever file the path names.
+    # @rbs arguments: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.into_main?: (Array[Prism::Node]) -> bool
+
+    # Whether one of the trees defines a name (AppPaths.defined), read when
+    # the first is asked for.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> ^(String) -> bool
+    def self.defined_names: (Array[Prism::Node]) -> ^(String) -> bool
+
+    # The files among the texts that a load in one of them runs, by a path
+    # that the text settles (AppPaths). A load of any other path is a
+    # definition of its own (COMPUTED_LOAD).
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def self.loaded: (Hash[String, String]) -> Set[String]
+
     # The name a node makes a proc of: a block argument of a literal
     # symbol, or to_proc called on one.
     # @rbs node: Prism::Node

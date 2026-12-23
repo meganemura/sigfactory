@@ -1410,9 +1410,12 @@ module Sigfactory
       # A name that a text computes and does not spell counts for each type
       # but the ones that rest on the premise of a library's values.
       resting = resting_members(expanded)
-      late = [true, false].to_h { |in_sight| [in_sight, closed.empty? ? nil : ClosedWorld.late_mixins(texts, in_sight:).first] } #: Hash[bool, String?]
-      inventory = [] #: Array[Redefined::Definition]
-      inventory = Redefined.definitions(texts) unless closed.empty? || late.values.all?
+      # A file that a load runs is code of the checked files too. All of it
+      # runs after the boot, so a mixin anywhere in it is a late one.
+      loaded = closed.empty? ? Set.new : Redefined.loaded(whole) - texts.keys #: Set[String]
+      mixing = loaded.sort.find { whole.fetch(_1).match?(ClosedWorld::MIXING) }
+      late = [true, false].to_h { |in_sight| [in_sight, closed.empty? ? nil : ClosedWorld.late_mixins(texts, in_sight:).first || mixing] } #: Hash[bool, String?]
+      inventory = closed.empty? || late.values.all? ? [] : definitions.select { texts.key?(_1.path) || loaded.include?(_1.path) } #: Array[Redefined::Definition]
       lines = closed.empty? ? {} : ancestries(facts, texts) #: Hash[String, Set[String]]
       plain = facts.namespaces.select { _1.kind == "class" }.map(&:name).reject { MAKERS.include?(_1) }.to_set #: Set[String]
       closed.each do |member|
@@ -3886,14 +3889,16 @@ module Sigfactory
       blocks = BlockSelves.new(texts, apart, ->(method) { (with_types ||= typed_blocks(writer, declared)).include?(method) }, changers)
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
-                                    booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_h { [_1.name, _1.base] } } unless plain?))
+                                    booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_h { [_1.name, _1.base] } } unless plain?),
+                                    stops: Declarations.stopping(declaring), readers: declared.pure | RepeatedReads::KNOWN)
       shared = SharedCollections.new(texts, apart)
       choices = ElementChoices.new(texts, ->(call, block) { project.choice_by_elements?(call, block) })
       # A class below may override a library's method that the checker reads
       # from the type above it (OverriddenCalls).
       every_text = apart.merge(texts)
       at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, facts.load_hooks.to_h { [_1.name, _1.base] }, Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
-      overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot, given: elsewhere.given))
+      overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot, given: elsewhere.given),
+                                       groups: facts.namespaces.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set)
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition. A
       # file that the check leaves out may define it again after the boot.

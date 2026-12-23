@@ -1765,12 +1765,21 @@ module Sigfactory
       # of `map(&:to_s)`, and then looks for the first method itself. given
       # holds the last names of the modules that code gives to objects of
       # classes that no fact names, or nil for any (ReplacedCalls#given): the
-      # class of such an object may answer any name first.
+      # class of such an object may answer any name first. The last argument of
+      # the answer says that the object may be of any class.
       # @rbs overrides: Overrides
       # @rbs ran: ^(Redefined::Definition) -> bool
       # @rbs given: Set[String]?
-      # : (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[String, bool]]?) -> String?
-      def answering_first: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[ String, bool ]]?) -> String?
+      # : (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
+      def answering_first: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[ String, bool ]]?, ?bool) -> String?
+
+      # The classes that an object of a struct is of.
+      OF_STRUCTS: Array[String]
+
+      # Whether the name is one of a class that no struct made in place is of.
+      # @rbs name: String
+      # : (String) -> bool
+      def other_class?: (String) -> bool
 
       # The classes and modules where Ruby looks for a method from a class or
       # module, itself first, and those where it looks as well on the objects of

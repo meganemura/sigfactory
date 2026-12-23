@@ -3,6 +3,7 @@
 
 require_relative "literal"
 require "prism"
+require_relative "app_paths"
 require_relative "block_symbols"
 require_relative "closed_world"
 require_relative "folds"
@@ -786,6 +787,7 @@ module Sigfactory
       found = [] #: Array[Definition]
       paths = trees.map { |path, _| File.expand_path(path, "/") }
       code = RUNNERS + CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
+      own = defined_names(trees.map(&:last))
       trees.each do |path, tree|
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
@@ -813,8 +815,10 @@ module Sigfactory
                   when :eval then "eval of an instruction sequence" if arguments.empty? && node.receiver
                   when :result, :run, :result_with_hash, :def_method, :def_class, :def_module then "#{name} of a template" if template?(node.receiver, templates, path)
                   when :load
-                    if kernel?(node.receiver) && computed?(arguments.first) && !(gem_bin && gem_bin?(arguments.first)) &&
-                       !(aliases && !procs && script_load?(arguments.first, tree, path, paths, aliases))
+                    if kernel?(node.receiver) && !into_main?(arguments) then "load into a module"
+                    elsif kernel?(node.receiver) && computed?(arguments.first) && !(gem_bin && gem_bin?(arguments.first)) &&
+                       !(aliases && !procs && script_load?(arguments.first, tree, path, paths, aliases)) &&
+                       !(arguments.first.is_a?(Prism::CallNode) && (file = AppPaths.new(path, tree, linked: true, own:).placed(arguments.first)) && paths.include?("/#{file}"))
                       COMPUTED_LOAD
                     end
                   end
@@ -841,6 +845,53 @@ module Sigfactory
       end
     end
     private_class_method :unnamed_procs
+
+    # Whether a load with the arguments gives the defs at the top of the file
+    # to Object or to a module that nothing else holds. `load path, Late`
+    # gives them to Late, and so may a value the text does not show: no text
+    # then says what Late defines, whichever file the path names.
+    # @rbs arguments: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def self.into_main?(arguments)
+      arguments.drop(1).all? { _1.is_a?(Prism::TrueNode) || _1.is_a?(Prism::FalseNode) || _1.is_a?(Prism::NilNode) }
+    end
+    private_class_method :into_main?
+
+    # Whether one of the trees defines a name (AppPaths.defined), read when
+    # the first is asked for.
+    # @rbs trees: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> ^(String) -> bool
+    def self.defined_names(trees)
+      own = nil #: Set[String]?
+      ->(name) { (own ||= AppPaths.defined(trees)).include?(name) }
+    end
+
+    # The files among the texts that a load in one of them runs, by a path
+    # that the text settles (AppPaths). A load of any other path is a
+    # definition of its own (COMPUTED_LOAD).
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]
+    def self.loaded(texts)
+      found = Set.new #: Set[String]
+      calls = texts.filter_map { |path, text| [path, Prism.parse(text).value] if text.match?(/\bload\b/) } #: Array[[String, Prism::Node]]
+      own = defined_names([]) #: ^(String) -> bool
+      calls.each do |path, tree|
+        nodes = [tree] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::CallNode)
+
+          given = node.arguments&.arguments || []
+          given = given.drop(1) if %i[send __send__ public_send].include?(node.name) && literal_name(given.first) == :load
+          next unless given.size < (node.arguments&.arguments || []).size || node.name == :load
+
+          argument = given.first
+          named = argument.is_a?(Prism::StringNode) ? argument.unescaped.delete_prefix("./") : argument && AppPaths.new(path, tree, linked: true, own:).placed(argument)
+          found << named if named && texts.key?(named)
+        end
+      end
+      found
+    end
 
     # The name a node makes a proc of: a block argument of a literal
     # symbol, or to_proc called on one.
@@ -3304,19 +3355,22 @@ end
         # class or module body as the text loads, and one on a constant.
         # Any other may reach any class, and its module any name.
         on_self = (receiver.nil? || receiver.is_a?(Prism::SelfNode)) && (scope.settled || @body)
-        on_constant = receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+        constant = ->(each) { each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode) } #: ^(Prism::Node?) -> bool
+        on_constant = constant.(receiver)
+        # `Box.singleton_class.prepend(M)` names both, as `class << Box` does.
+        on_singleton = singleton_class && (of.nil? || of.is_a?(Prism::SelfNode) ? scope.settled || @body : constant.(of))
         # A constant some text assigns may hold another class or module, a
         # path through Object names the constant under another name, and a
         # header written as a path hides the lexical scopes.
         hidden = ->(each) { each.match?(/\A(::)?Object::/) || @hierarchy.assigned?(each.split("::").last.to_s) || @hierarchy.held.held?(each) }
-        named = [receiver && Outline.written(receiver), *given.map { Outline.written(_1) }, *nesting].compact
+        named = [receiver && Outline.written(receiver), of && Outline.written(of), *given.map { Outline.written(_1) }, *nesting].compact
         if scope.held || named.any?(&hidden)
-          on_self = on_constant = false
+          on_self = on_constant = on_singleton = false
         end
         # Under a header written as a path, self is still the class the
         # header opens, as for its defs, but a constant is not looked up
         # through the scopes the path names.
-        on_constant = false if @pathed.positive?
+        on_constant = on_singleton = false if @pathed.positive?
         owners = nil unless on_self || on_constant || singleton_class
         # A receiver the text does not settle may be a singleton class, so
         # the prepend may reach either side.
@@ -3340,8 +3394,8 @@ end
           end
           written = Outline.written(argument)
           open = false
-          modules = if written.nil? || singleton_class then nil
-                    elsif on_self || on_constant
+          modules = if written.nil? || (singleton_class && !on_singleton) then nil
+                    elsif on_self || on_constant || on_singleton
                       written.start_with?("::") ? [written.delete_prefix("::")] : ([""] + nesting.reject { Redefined::MARKS.include?(_1) || _1.include?("|") }).map { _1.empty? ? written : "#{_1}::#{written}" }
                     elsif GivenNames.whole? && !hidden.(written) && ((@scopes.zero? && @at.nil?) || written.start_with?("::"))
                       # Outside every class and module, a constant is
