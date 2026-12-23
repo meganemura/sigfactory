@@ -45,6 +45,16 @@ module Sigfactory
     # the elements make.
     STORES: Array[Symbol]
 
+    # The mutators that store what their block gives. The checker lets an
+    # untyped value into the element type, and says nothing of the block.
+    MAKES: Array[Symbol]
+
+    # The calls whose result the checker types as the receiver, though it
+    # holds what the call is given too.
+    TAKES: Array[Symbol]
+
+    TAKERS: Regexp
+
     # What the checker says of the collections the texts make with a call:
     # locals has the place of each write of a local whose value it typed as
     # one, and variables that of each such write of an instance variable.

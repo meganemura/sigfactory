@@ -49,6 +49,15 @@ module Sigfactory
     # the elements make.
     STORES = %i[<< push append prepend unshift insert concat replace []= store merge! update fill add add?].freeze #: Array[Symbol]
 
+    # The mutators that store what their block gives. The checker lets an
+    # untyped value into the element type, and says nothing of the block.
+    MAKES = %i[fill map! collect! transform_values! transform_keys! merge! update].freeze #: Array[Symbol]
+
+    # The calls whose result the checker types as the receiver, though it
+    # holds what the call is given too.
+    TAKES = %i[| + ^ union merge replace transform_keys! tally].freeze #: Array[Symbol]
+    TAKERS = /\A::Set\[/ #: Regexp
+
     # What the checker says of the collections the texts make with a call:
     # locals has the place of each write of a local whose value it typed as
     # one, and variables that of each such write of an instance variable.
@@ -176,10 +185,14 @@ module Sigfactory
         asks = !STORES.include?(row.name.to_sym) && asks?(row.name.to_sym, row.receiver_type.to_s, given)
         read = PLACE_READS.include?(row.name.to_sym) && !asks
         places << [row.path, row.line, row.name] if row.receiver_type.to_s.match?(PLACES)
-        refused << [row.path, row.line, row.name] if asks || (row.receiver_type.to_s.match?(PLACES) && (!read || given.include?("untyped")))
+        takes = TAKES.include?(row.name.to_sym) && (row.receiver_type.to_s.match?(TAKERS) || %w[transform_keys! tally].include?(row.name)) && given.any? { _1.include?("untyped") }
+        refused << [row.path, row.line, row.name] if asks || takes || (row.receiver_type.to_s.match?(PLACES) && (!read || given.include?("untyped")))
         loose << [row.path, row.line, row.name] if (row.kind != "typed" || row.receiver_type.to_s.include?("untyped")) && (!PLACE_READS.include?(row.name.to_sym) || given.any? { !_1.match?(HARMLESS) })
         handed << [row.path, row.line, row.name] if !read && given.any? { _1.match?(PLACES) }
       end
+      # No call says what `set |= given` is given, so each such write counts,
+      # under its operator.
+      [*writes, *assignments].each { |row| TAKES.first(3).each { |name| refused << [row.path, row.line, "#{name}="] } if row.type.to_s.match?(TAKERS) }
       drops = Set.new #: Set[[String, Integer, String]]
       other = Set.new #: Set[[String, Integer, String]]
       calls.each do |row|
@@ -651,6 +664,11 @@ module Sigfactory
             literal << to if container?(node.value)
             arrays << to if made || container?(node.value)
             references(fn.name, node.value).each { edges << [to, _1] }
+          when Prism::LocalVariableOperatorWriteNode, Prism::InstanceVariableOperatorWriteNode
+            if @typed.refused.include?([entry.path, node.location.start_line, "#{node.binary_operator}="])
+              to = node.is_a?(Prism::LocalVariableOperatorWriteNode) ? "#{fn.name}:#{node.name}" : node.name.to_s
+              [arrays, changed, reads].each { _1 << to }
+            end
           when Prism::MatchRequiredNode, Prism::MatchPredicateNode, Prism::CaseMatchNode
             # A name in a pattern is another name of the value, or of a part.
             value = node.is_a?(Prism::CaseMatchNode) ? node.predicate : node.value
@@ -732,8 +750,9 @@ module Sigfactory
             # block or an element of another, is changed under each name that
             # the store reaches it by.
             at = [entry.path, node.location.start_line, node.name.to_s] #: [String, Integer, String]
-            named = [(node.receiver if @typed.refused.include?(at)), (node.arguments if @typed.handed.include?(at))].compact #: Array[Prism::Node]
-            if @typed.refused.include?(at) || named.any?
+            stores = @typed.refused.include?(at) || (!node.block.nil? && MAKES.include?(node.name))
+            named = [(node.receiver if stores), (node.arguments if @typed.handed.include?(at))].compact #: Array[Prism::Node]
+            if stores || named.any?
               named.each { |part| named.concat(part.compact_child_nodes) }
               held = named.filter_map { |part| reference(fn.name, part) }
               held = [fn.name.to_s] if held.empty?

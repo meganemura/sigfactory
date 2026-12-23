@@ -34,3 +34,4 @@
 - With types from bodies on, `Shop.dup.new` and `clone.new` no longer count as a `Shop`: a copy of a class is another class.
 - With types from bodies on, a method that holds a block with one parameter on an enumerator of two values, such as `words.each_with_index.map { |word| word }`, no longer gets a type that says `word` is `[String, Integer]`: Ruby hands the block the word alone.
 - With types from bodies on, a method no longer gets a wrong type from `pairs.map { |key, value = 2| value }`, from a block with one parameter beside keywords, from `pairs.map(&->(pair) { pair })`, or from `Hash[pairs]`: both checkers read these in another way than Ruby.
+- With types from bodies on, a list, a hash, or a set no longer keeps the types of its elements where it takes in a value of no known type by `map!`, `fill`, `transform_values!`, or a set's `|`, `+`, `^`, `union`, or `merge`.

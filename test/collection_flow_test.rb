@@ -20,6 +20,20 @@ class CollectionFlowTest < Minitest::Test
     left.each { |name, receiver, given| refute Sigfactory::CollectionFlow.asks?(name, receiver, [given]), [name, receiver, given].inspect }
   end
 
+  # The checker keeps the element type of a Set that takes an untyped value
+  # in, and says nothing of what `set |= given` is given.
+  def test_what_a_set_takes_in_unseen
+    call = lambda do |name, receiver, given|
+      Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: name, kind: "typed", receiver: "set", receiver_type: receiver, reached: ["::Set##{name}"], arguments: [[nil, given]], keywords: {}, spread: nil)
+    end
+    refused = ->(*rows) { Sigfactory::CollectionFlow.typed([], [], rows).refused.map(&:last) }
+    %w[| + ^ union merge replace].each { assert_equal [_1], refused.(call.(_1, "::Set[::Integer]", "::Array[untyped]")), _1 }
+    assert_empty refused.(call.("|", "::Set[::Integer]", "::Array[::Integer]"), call.("-", "::Set[::Integer]", "untyped"), call.("+", "::Integer", "untyped"), call.("+", "::Array[::Integer]", "::Array[untyped]"))
+    write = ->(type) { Sigfactory::Reassigned::LocalWrite.new(**Sigfactory::Reassigned::LocalWrite.members.to_h { [_1, nil] }, path: "a.rb", line: 1, column: 0, type: type) }
+    assert_equal %w[|= += ^=], Sigfactory::CollectionFlow.typed([write.("::Set[::Integer]")], [], []).refused.map(&:last)
+    assert_empty Sigfactory::CollectionFlow.typed([write.("::Array[::Integer]"), write.("::Integer")], [], []).refused
+  end
+
   def test_elements_and_data
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))
