@@ -21,3 +21,29 @@ cd <a booted copy of test/fixture/shop>
 SEED=1 COUNT=150000 RAILS_ENV=test bin/rails runner <checkout>/verification/html_results/helpers.rb
 RAILS_ENV=test bin/rails runner <checkout>/verification/html_results/buffer_methods.rb
 ```
+
+## The built contract at f26d8c4ce
+
+`typical_code.rb` holds 100 ordinary helper bodies around these calls and 8 with a misspelled method, each run through a view of the shop, on Rails 8.1.4.1 with inference on.
+
+| | main 89a7d7637 | with the contract |
+| --- | --- | --- |
+| bodies that run and are refused | 2 | 4 |
+| misspelled methods that are reported | 0 | 8 |
+
+The two new refusals are one form: a list or a Hash whose literal starts with a helper's result, and that takes a plain String later.
+
+```ruby
+parts = [content_tag(:p, text)]
+parts << "or"       # Cannot pass a value of type `String` as an argument of type `SafeBuffer`
+safe_join(parts)
+```
+
+The checker fixes the element type at the literal, as it does for `[1] << "a"` on main.
+A SafeBuffer makes it more likely here, since a String beside it is what a helper joins.
+The first two refusals of main (`[].map { ... }.reduce(:+) || ""`, `kept = []`) stand without the contract.
+
+```bash
+BUNDLE_GEMFILE=<checkout>/Gemfile SIGFACTORY=<checkout> SHOP=<booted shop> \
+  bundle exec ruby typical_code.rb <new folder>
+```
