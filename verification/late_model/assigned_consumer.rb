@@ -35,6 +35,16 @@ class AssignedConsumer < Minitest::Test
         end
         if %w[external mirror normal].include?(form)
           file = File.join(lib,"dispatcher.rb")
+          if %w[0 1].include?(ENV["SPLIT"]) && ENV["SPELL"] == "single" && ENV["UNIQUE"] == "1" && ENV["NESTED"] == "1"
+            body, write = source.split("; module LiveDispatcher; ",2)
+            sibling = File.join(lib,"selector.rb")
+            if ENV["SPLIT"] == "0"
+              body = source
+              write = "end"
+            end
+            File.write(sibling, "module LiveDispatcher; #{write}")
+            source = "require_relative \"selector\"; #{body}"
+          end
           File.write(file,source)
           Probe.write(root,"config/initializers/dispatcher.rb","require #{file.inspect}")
         elsif form == "visible"
