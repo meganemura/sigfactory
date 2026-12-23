@@ -130,10 +130,11 @@ module Contracts
       "ActiveRecord::Result.empty", "ActiveRecord::Result#initialize",
       "ActiveRecord::ConnectionAdapters::DatabaseStatements#execute_intent", "ActiveRecord::ConnectionAdapters::DatabaseStatements#perform_sync_attempt",
       *%w[execute! run_query! write_query? deliver_result ensure_result affected_rows].map { "ActiveRecord::ConnectionAdapters::QueryIntent##{_1}" }].freeze
-    UPDATE_BY = ["ActiveRecord::Relation#update_all", "ActiveRecord::ConnectionAdapters::DatabaseStatements#update",
-      "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_update", *ADAPTER].freeze
-    DELETE_BY = ["ActiveRecord::Relation#delete_all", "ActiveRecord::ConnectionAdapters::DatabaseStatements#delete",
-      "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_delete", *ADAPTER].freeze
+    # exec_update and exec_delete are not among them: Rails 8.2 keeps both,
+    # deprecated and reached by neither, so Reflect holds their text where
+    # the app's update and delete call them (Reflect::Counted).
+    UPDATE_BY = ["ActiveRecord::Relation#update_all", "ActiveRecord::ConnectionAdapters::DatabaseStatements#update", *ADAPTER].freeze
+    DELETE_BY = ["ActiveRecord::Relation#delete_all", "ActiveRecord::ConnectionAdapters::DatabaseStatements#delete", *ADAPTER].freeze
 
     gives "%{model}::ActiveRecord_Relation#update_all", UPDATE, by: UPDATE_BY, expands: "sqlite_models", answered_by: "ActiveRecord::Relation"
     gives "%{model}::ActiveRecord_Associations_CollectionProxy#update_all", UPDATE, by: UPDATE_BY, expands: "sqlite_models",

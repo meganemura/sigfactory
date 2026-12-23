@@ -2483,6 +2483,11 @@ def self.graphql_type_arguments = @graphql_type_arguments
         internal_execute: "ActiveRecord::ConnectionAdapters::DatabaseStatements", raw_execute: "ActiveRecord::ConnectionAdapters::DatabaseStatements",
         log: "ActiveRecord::ConnectionAdapters::AbstractAdapter", with_raw_connection: "ActiveRecord::ConnectionAdapters::AbstractAdapter"
       }.freeze #: Hash[Symbol, String]
+      # The body of exec_update and of exec_delete. A premise on them would
+      # refuse Rails 8.2, which keeps both, deprecated and called by no
+      # update or delete, so their text is held here, where the path the
+      # app has is known.
+      COUNTING = "affected_rows(internal_execute(sql, name, binds))" #: String
       INTENDED = {
         execute_intent: "ActiveRecord::ConnectionAdapters::DatabaseStatements", perform_sync_attempt: "ActiveRecord::ConnectionAdapters::DatabaseStatements"
       }.freeze #: Hash[Symbol, String]
@@ -2502,9 +2507,21 @@ def self.graphql_type_arguments = @graphql_type_arguments
         intent = Object.const_get("ActiveRecord::ConnectionAdapters").const_defined?(:QueryIntent) ? Object.const_get(INTENT) : nil #: untyped
         return false if intent && INTENT_METHODS.any? { answerer(intent, _1) != INTENT }
 
+        return false unless intent || %i[exec_update exec_delete].all? { counting?(adapter.instance_method(_1)) }
+
         OWNERS.merge(intent ? INTENDED : EXECUTED).all? { |name, owner| answerer(adapter, name) == owner }
       rescue StandardError, ScriptError
         false
+      end
+
+      # Whether a def of the running app is the one line COUNTING.
+      # @rbs method: UnboundMethod
+      #: (UnboundMethod) -> bool
+      def self.counting?(method)
+        file, line = method.source_location
+        return false unless file && line
+
+        File.readlines(file)[line, 2].to_a.map(&:strip) == [COUNTING, "end"]
       end
 
       # The name of the module whose def answers a method on the objects of

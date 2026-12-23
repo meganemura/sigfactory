@@ -60,16 +60,6 @@
         },
         {
           "gem": "activerecord",
-          "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
-          "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_delete@0",
-          "bodies": [
-            "79f30fb7d77d62a8f8dc1915b4839e6b522a8995ef39baa33da623f15403ba6a"
-          ],
-          "where_loaded": false,
-          "where_written": true
-        },
-        {
-          "gem": "activerecord",
           "path": "lib/active_record/connection_handling.rb",
           "key": "ActiveRecord::ConnectionHandling#with_connection@0",
           "bodies": [
@@ -298,7 +288,6 @@
             "ActiveRecord::Scoping::Named::ClassMethods#all",
             "ActiveRecord::Relation#delete_all",
             "ActiveRecord::ConnectionAdapters::DatabaseStatements#delete",
-            "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_delete",
             "ActiveRecord::ConnectionHandling#with_connection",
             "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection",
             "ActiveRecord::ConnectionAdapters::QueryCache::<<self#dirties_query_cache",
@@ -397,16 +386,6 @@
           ],
           "where_loaded": false,
           "where_written": false
-        },
-        {
-          "gem": "activerecord",
-          "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
-          "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_update@0",
-          "bodies": [
-            "1052fb924b99f6877df2de7316724a16ffe2a2de31c10ab8d65f98511c19f51a"
-          ],
-          "where_loaded": false,
-          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -638,7 +617,6 @@
             "ActiveRecord::Scoping::Named::ClassMethods#all",
             "ActiveRecord::Relation#update_all",
             "ActiveRecord::ConnectionAdapters::DatabaseStatements#update",
-            "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_update",
             "ActiveRecord::ConnectionHandling#with_connection",
             "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection",
             "ActiveRecord::ConnectionAdapters::QueryCache::<<self#dirties_query_cache",
@@ -706,16 +684,6 @@
           ],
           "where_loaded": false,
           "where_written": false
-        },
-        {
-          "gem": "activerecord",
-          "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
-          "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_delete@0",
-          "bodies": [
-            "79f30fb7d77d62a8f8dc1915b4839e6b522a8995ef39baa33da623f15403ba6a"
-          ],
-          "where_loaded": false,
-          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -944,7 +912,6 @@
           "by": [
             "ActiveRecord::Relation#delete_all",
             "ActiveRecord::ConnectionAdapters::DatabaseStatements#delete",
-            "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_delete",
             "ActiveRecord::ConnectionHandling#with_connection",
             "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection",
             "ActiveRecord::ConnectionAdapters::QueryCache::<<self#dirties_query_cache",
@@ -1012,16 +979,6 @@
           ],
           "where_loaded": false,
           "where_written": false
-        },
-        {
-          "gem": "activerecord",
-          "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
-          "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_update@0",
-          "bodies": [
-            "1052fb924b99f6877df2de7316724a16ffe2a2de31c10ab8d65f98511c19f51a"
-          ],
-          "where_loaded": false,
-          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -1250,7 +1207,6 @@
           "by": [
             "ActiveRecord::Relation#update_all",
             "ActiveRecord::ConnectionAdapters::DatabaseStatements#update",
-            "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_update",
             "ActiveRecord::ConnectionHandling#with_connection",
             "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection",
             "ActiveRecord::ConnectionAdapters::QueryCache::<<self#dirties_query_cache",
@@ -1318,16 +1274,6 @@
           ],
           "where_loaded": false,
           "where_written": false
-        },
-        {
-          "gem": "activerecord",
-          "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
-          "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_update@0",
-          "bodies": [
-            "1052fb924b99f6877df2de7316724a16ffe2a2de31c10ab8d65f98511c19f51a"
-          ],
-          "where_loaded": false,
-          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -1556,7 +1502,6 @@
           "by": [
             "ActiveRecord::Relation#update_all",
             "ActiveRecord::ConnectionAdapters::DatabaseStatements#update",
-            "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_update",
             "ActiveRecord::ConnectionHandling#with_connection",
             "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection",
             "ActiveRecord::ConnectionAdapters::QueryCache::<<self#dirties_query_cache",
@@ -1624,16 +1569,6 @@
           ],
           "where_loaded": false,
           "where_written": false
-        },
-        {
-          "gem": "activerecord",
-          "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
-          "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_delete@0",
-          "bodies": [
-            "79f30fb7d77d62a8f8dc1915b4839e6b522a8995ef39baa33da623f15403ba6a"
-          ],
-          "where_loaded": false,
-          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -1862,7 +1797,6 @@
           "by": [
             "ActiveRecord::Relation#delete_all",
             "ActiveRecord::ConnectionAdapters::DatabaseStatements#delete",
-            "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_delete",
             "ActiveRecord::ConnectionHandling#with_connection",
             "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection",
             "ActiveRecord::ConnectionAdapters::QueryCache::<<self#dirties_query_cache",
@@ -1930,16 +1864,6 @@
           ],
           "where_loaded": false,
           "where_written": false
-        },
-        {
-          "gem": "activerecord",
-          "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
-          "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_update@0",
-          "bodies": [
-            "1052fb924b99f6877df2de7316724a16ffe2a2de31c10ab8d65f98511c19f51a"
-          ],
-          "where_loaded": false,
-          "where_written": true
         },
         {
           "gem": "activerecord",
@@ -2168,7 +2092,6 @@
           "by": [
             "ActiveRecord::Relation#update_all",
             "ActiveRecord::ConnectionAdapters::DatabaseStatements#update",
-            "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_update",
             "ActiveRecord::ConnectionHandling#with_connection",
             "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection",
             "ActiveRecord::ConnectionAdapters::QueryCache::<<self#dirties_query_cache",
