@@ -378,6 +378,12 @@ module Sigfactory
     # : (Array[String]) -> Array[String]
     def sent_by_parameter: (Array[String]) -> Array[String]
 
+    # The files outside the app that one of its files requires by a path it
+    # writes, as seen from the root. The calls in them are a library's, which
+    # Reflect reads, and it makes each an input.
+    # : () -> Array[String]
+    def outside_requires: () -> Array[String]
+
     # The test helpers that load the libraries of the tests, from the root.
     TEST_HELPERS: Array[String]
 

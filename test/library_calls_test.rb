@@ -3,6 +3,7 @@
 require_relative "test_helper"
 require "sigfactory/library_calls"
 require "sigfactory/reflect"
+require "sigfactory/workspace"
 
 # What the calls of a library's text pass to a class method of the app.
 class LibraryCallsTest < Minitest::Test
@@ -49,7 +50,7 @@ class LibraryCallsTest < Minitest::Test
   def test_a_name_that_the_text_holds_as_a_value
     { "name = :load\nx.class.public_send(name, rows, :last)" => [[nil, "last"]], "NAMES = %w[load]\nNAMES.each { |name| x.send(name) }" => [[]], "def go(x, name: :load) = x.send(name, *all)" => [nil],
       "@name = \"load\".to_sym\nx.send(\"\#{@name}\", rows)" => [[nil]], "m = x.method(name)\ngo(:load)" => [nil], "name = :load\nrows.map(&name)" => [nil], "name = :load\nname.to_proc.call(x)" => [nil], ":load.to_proc.call(x)" => [nil],
-      "name = :load\n[x, rows].inject(name)" => [nil], "NAME = :load\nrows.each(&NAME)" => [nil], "def_delegators :@page, *NAMES\nNAMES = [:load]" => [nil], "name = :load\non { send(name, rows) }" => [[nil]] }.each { |text, found| assert_equal found, passed(text), text }
+      "name = :load\n[x, rows].inject(name)" => [nil], "NAME = :load\nrows.each(&NAME)" => [nil], "def_delegators :@page, *NAMES\nNAMES = [:load]" => [nil], "name = :load\non { send(name, rows) }" => [[nil]], "name = \"lo\#{y}\"\nx.send(name, rows)" => [[nil]], "name = :\"\#{y}ad\"\nx.send(name, rows)" => [[nil]] }.each { |text, found| assert_equal found, passed(text), text }
     ["x.respond_to?(:load)\nx.send(name, *all)", "module Store; alias read load; end\nx.send(name, *all)", "def go(&block) = rows.each(&block)\ngo(:load)", "rows.each(&NAME)\ngo(:load)", "def go = to_enum(__method__)\ngo(:load)", "send(name, *all)\ngo(:load)".then { "module Store; def on = (#{_1.sub("\n", "; ")}); end" },
      "x.send(\"\#{y}=\", rows)\ngo(:load)", "send type: 1\ngo(:load)", "rows.each(&->(row) { row })\ngo(:load)"].each { assert_empty passed(_1), _1 }
   end
@@ -61,7 +62,7 @@ class LibraryCallsTest < Minitest::Test
     assert_empty passed("go(:load)\nx.send(NAME, rows, :last)")
     ["def go(&block)\n  block = :load\n  rows.each(&block)\nend", "def go(&block)\n  block ||= :load\n  rows.each(&block)\nend", "def go(&block)\n  block, x = :load, 1\n  rows.each(&block)\nend", "def go(&block) = binding.local_variable_set(:block, :load).then { rows.each(&block) }",
      "proc = :load\nrows.each(&proc)", "def proc = :load\nrows.each(&proc())", "def load(row) = x.public_send(__method__, row)"].each { assert_equal [nil], passed(_1), _1 }
-    ["def go(&block) = rows.each(&block)\ngo(:load)", "def load(row) = go(row)\ndef size = x.public_send(name)"].each { assert_empty passed(_1), _1 }
+    ["def go(&block) = rows.each(&block)\ngo(:load)", "def go(name) = define_method(name) { |*all, &block| x.each(*all, &block) }\ngo(:load)", "def go(&block)\n  frame.binding\n  rows.each(&block)\nend\ngo(:load)", "def load(row) = go(row)\ndef size = x.public_send(__method__)"].each { assert_empty passed(_1), _1 }
   end
 
   # An escape in a literal gives a character of the name.
@@ -93,21 +94,78 @@ class LibraryCallsTest < Minitest::Test
     assert_empty Sigfactory::LibraryCalls.requires("x = 1")
   end
 
+  # A constant, a global, or a class variable may take the name in one file
+  # and give it to a send in another.
+  def test_a_name_that_another_file_holds
+    ["NAME = :load", "module Owner; NAME = %w[size load].freeze; end", "Owner::NAME = { a: [:load] }", "NAME, OTHER = :load, 1", "OTHER, (*NAME) = 1, [:load]", "NAME = []\nNAME << :load", "name = :load\nNAME = name", "%w[load].each { |name| NAME = name }", "%w[load].each { NAME = _1 }", "%w[load].each { NAME = it }",
+     "for name in [:load] do NAME = name end", "const_set(:NAME, :load)", "x.send(:const_set, \"NAME\", :load)", "alias put const_set\nput(:NAME, :load)", "alias_method :put, :const_set\nput(:NAME, :load)", "op = :const_set\nx.send(op, :NAME, :load)", "const_set(\"N\#{x}\", :load)", "NAME ||= x || :load", "NAME = \"lo\#{x}\"", "NAME = pick(:load)", "FIRST = :load\nNAME = [FIRST]"].each do |text|
+      assert_equal [[nil, "last"]], between(text, "x.send(Owner::NAME, rows, :last)"), text
+    end
+    assert_equal [[nil, "last"]], between("NAMES = [:load]", "NAME = Owner::NAMES.first", "x.send(NAME, rows, :last)")
+    { "$name = :load" => "x.send($name, rows)", "@@name = :load" => "x.send(@@name, rows)", "class_variable_set(:@@name, :load)" => "x.send(@@name, rows)" }.each { |text, call| assert_equal [[nil]], between(text, call), text }
+    ["name = Owner::NAME\nx.send(name, rows)", "Owner::NAME.each { |name, y| x.send(name, rows) }", "@name = NAME.to_sym\nx.send(@name, rows)", "def go(name = NAME) = x.send(name, rows)", "x.send(*NAME, rows)", "x.send(y ? NAME : :size, rows)"].each { assert_equal [[nil]], between("NAME = :load", _1).then { |all| all.map { |one| one && [nil] }.uniq }, _1 }
+    ["rows.each(&NAME)", "x.method(NAME)", "NAME.to_proc.call(x)", "def_delegators :@page, *NAME"].each { assert_equal [nil], between("NAME = :load", _1), _1 }
+  end
+
+  def test_a_name_that_no_other_file_holds
+    ["NAME = :size", "NAME = ->(row) { row.send(:load) }", "OTHER = :load", "x.send(op, :NAME, :load)", "go(:NAME, :load)", "const_set(:OTHER, :load)", "def go = :load\nNAME = go"].each { assert_empty between(_1, "x.send(NAME, rows, :last)"), _1 }
+    assert_empty between("NAME = :load", "x.send(name, rows)\ngo(NAME)")
+  end
+
+  # What a method of a module answers is read nowhere, so it may be any name.
+  def test_a_name_that_a_module_answers
+    assert_equal [[nil, "last"]], passed("x.send(Owner.pick, rows, :last)")
+    assert_equal [nil], passed("Owner::Names.pick.to_proc.call(x)")
+    ["Store.send(Owner.pick, rows)", "rows.each(&Owner.pick)", "Shellwords.method(:split).to_proc"].each { assert_empty passed(_1), _1 }
+  end
+
+  # @rbs *texts: String
+  def between(*texts)
+    names = { "load" => ["Page"] }
+    Sigfactory::LibraryCalls.in(texts.last, names, Set["Object"], Sigfactory::LibraryCalls::SENDS, Sigfactory::LibraryValues.of(texts, names.keys)).fetch("load", [])
+  end
+
+  def test_the_files_a_text_runs_from_its_own_folder
+    ["require File.expand_path(\"../b\", __dir__)", "load File.join(__dir__, \"..\", \"b\")", "require \"\#{__dir__}/../b\"", "require_relative \"../b\""].each { assert_equal [[:require_relative, "../b"]], Sigfactory::LibraryCalls.requires(_1), _1 }
+    ["require File.join(root, \"b\")", "require File.expand_path(name, __dir__)", "require \"\#{root}/b\""].each { assert_empty Sigfactory::LibraryCalls.requires(_1), _1 }
+  end
+
   # A file outside the bundle counts where the app requires it, and where
   # such a file requires the next, loaded or not. The app's own calls are
-  # GivenNames' to read.
-  def test_the_files_of_a_booted_app
+  # GivenNames' to read. No lock pins such a file, so it is an input.
+  def test_the_files_outside_the_bundle
     Dir.mktmpdir do |outside|
       Dir.mktmpdir do |root|
-        root = File.realpath(root)
-        Probe.write(outside, "entry.rb", "def go\n  require_relative \"late\"\n  require_relative \"nested\"\nend\n")
+        outside, root = [outside, root].map { File.realpath(_1) }
+        Probe.write(outside, "entry.rb", "def go\n  require_relative \"late\"\n  require_relative \"nested[1]\"\nend\n")
         Probe.write(outside, "late.rb", "def went(box) = box.class.pick_a_side(box, :left)\n")
-        Probe.write(outside, "nested.rb", "def goes(box) = box.class.send(:public_send, :pick_a_side, box, :nested)\n")
+        Probe.write(outside, "nested[1].rb", "def goes(box) = box.class.send(:public_send, :pick_a_side, box, :nested)\n")
         Probe.write(outside, "other.rb", "def gone(box) = box.class.pick_a_side(box, :right)\n")
-        Probe.write(root, "app/box.rb", "require #{File.join(outside, "entry").inspect}\nBox.pick_a_side(1, :own)\n")
-        assert_equal({ "Box.pick_a_side" => [[nil, "left"], [nil, "nested"]] }, Sigfactory::Reflect.library_calls(["Box.pick_a_side"], root))
+        Probe.write(root, "tools/box.rb", "require #{File.join(outside, "entry").inspect}\nrequire \"json\"\nBox.pick_a_side(1, :own)\n")
+        required = Sigfactory::Workspace.new(root).outside_requires
+        entry = "../#{File.basename(outside)}/entry.rb"
+        assert_equal [entry], required
+
+        files = Sigfactory::Reflect.outside(root, required, Sigfactory::Reflect.bundled(root))
+        assert_equal %w[entry.rb late.rb nested[1].rb].map { File.join(outside, _1) }, files.select { _1.start_with?(outside) }.sort
+        assert_equal({ "Box.pick_a_side" => [[nil, "left"], [nil, "nested"]] }, Sigfactory::Reflect.library_calls(["Box.pick_a_side"], files))
+
+        read = Sigfactory::Inputs.read(root, ["tools/*.rb"]).and(root, Sigfactory::Reflect.unpinned(root, required, files))
+        assert_equal %w[entry.rb late.rb nested[1].rb], read.files.keys.grep(/#{File.basename(outside)}/).map { File.basename(_1) }.sort
+        assert read.autoloaded?("tools/box.rb")
+        Probe.write(outside, "nested[1].rb", "")
+        assert_equal [entry.sub("entry", "nested[1]")], read.reread(root).changes_since(read)
       end
     end
-    assert_empty Sigfactory::Reflect.library_calls([], Dir.pwd)
+  end
+
+  # A gem of a path in the app's own folder is a library's, not the app's.
+  def test_a_file_of_a_library_is_not_autoloaded
+    Dir.mktmpdir do |root|
+      Probe.write(root, "engines/box/lib/box.rb", "")
+      read = Sigfactory::Inputs.read(root, ["./engines/box/**/*.rb"])
+      assert_equal ["./engines/box/lib/box.rb"], read.files.keys
+      refute read.autoloaded?("./engines/box/lib/box.rb")
+    end
   end
 end

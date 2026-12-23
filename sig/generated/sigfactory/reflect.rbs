@@ -1302,15 +1302,39 @@ module Sigfactory
     # : (String) -> String?
     def self.binding_writer: (String) -> String?
 
-    # What the calls in the app's libraries pass that may reach each asked
-    # class method, given as `Box.load` (LibraryCalls). Every Ruby file of
-    # the bundle and of Ruby counts, loaded or not. So does one from outside
-    # them that the boot loaded, and each that such a file, or the app,
-    # requires by a path it writes.
+    # What the calls in the files of the libraries pass that may reach each
+    # asked class method, given as `Box.load` (LibraryCalls).
     # @rbs asked: Array[String]
+    # @rbs files: Array[String]
+    # : (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
+    def self.library_calls: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
+
+    # The Ruby files that are neither the app's nor of the bundle: each that
+    # the boot loaded or that the app requires, given as required, and each
+    # that such a file requires by a path it writes, loaded or not.
     # @rbs root: String
-    # : (Array[String], String) -> Hash[String, Array[Array[String?]?]]
-    def self.library_calls: (Array[String], String) -> Hash[String, Array[Array[String?]?]]
+    # @rbs required: Array[String]
+    # @rbs bundled: Hash[String, bool]
+    # : (String, Array[String], Hash[String, bool]) -> Array[String]
+    def self.outside: (String, Array[String], Hash[String, bool]) -> Array[String]
+
+    # The patterns of the files of the libraries that no lock pins: an
+    # edit changes one with no version changed.
+    # @rbs root: String
+    # @rbs required: Array[String]
+    # @rbs outside: Array[String]
+    # : (String, Array[String], Array[String]) -> Array[String]
+    def self.unpinned: (String, Array[String], Array[String]) -> Array[String]
+
+    # The folders of sigfactory itself, which runs beside the app.
+    # : () -> Array[String]
+    def self.own_folders: () -> Array[String]
+
+    # The folders of the bundle's gems and of Ruby, the inner ones first. A
+    # checkout of several gems is a gem's folder too.
+    # @rbs root: String
+    # : (String) -> Array[String]
+    def self.library_folders: (String) -> Array[String]
 
     # Each Ruby file of the bundle and of Ruby, with whether a process that
     # runs the app may load it: a gem's own tests run in none. sigfactory

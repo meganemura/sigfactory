@@ -36,6 +36,7 @@ require_relative "closed_world"
 require_relative "redefined"
 require_relative "renamed"
 require_relative "literal_constants"
+require_relative "library_calls"
 require_relative "library_files"
 require_relative "rake_files"
 require_relative "endpoint_params"
@@ -290,13 +291,14 @@ module Sigfactory
           { owner: member.owner, name: member.name, bodies: Contracts.asked([contract]).map(&:to_h) }
         end
         expanded = Contracts.expanded(@contracts)
+        sent = sent_by_parameter(checked)
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             named_classes: Contracts.named_classes(@contracts),
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ patches: patches, requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
                                                                matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules + lets).map(&:to_h) } if declared),
-                                            requires: requires, library_calls: sent_by_parameter(checked),
+                                            requires: requires, library_calls: sent, outside: sent.empty? ? sent : outside_requires,
                                             rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake),
                                             library_files: (LibraryFiles.among(checked) if declared) }),
                    encoding: "UTF-8")
@@ -602,7 +604,8 @@ module Sigfactory
       requires = own_requires(checked)
       unbrought = libraries && current && !(requires - current.required_constants.keys).empty?
       # And of the calls of the libraries that may reach a method of theirs.
-      uncalled = libraries && current && !(sent_by_parameter(checked) - current.library_calls.keys).empty?
+      sent = libraries && current ? sent_by_parameter(checked) : [] #: Array[String]
+      uncalled = current && (!(sent - current.library_calls.keys).empty? || (!sent.empty? && !(outside_requires - current.inputs.files.keys).empty?))
       # And of each file a library runs, which object it runs on.
       unrun = libraries && LibraryFiles.among(checked) != (current&.library_files&.files || []).map(&:path)
       return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires) if current.nil? || unbrought || uncalled || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
@@ -751,6 +754,23 @@ module Sigfactory
     #: (Array[String]) -> Array[String]
     def sent_by_parameter(checked)
       GivenNames.asked(checked.select { _1.end_with?(".rb") && File.file?(File.join(@root, _1)) }.map { File.read(File.join(@root, _1), encoding: "UTF-8") })
+    end
+
+    # The files outside the app that one of its files requires by a path it
+    # writes, as seen from the root. The calls in them are a library's, which
+    # Reflect reads, and it makes each an input.
+    #: () -> Array[String]
+    def outside_requires
+      root = File.realpath(@root)
+      found = other_texts([]).flat_map do |path, text|
+        LibraryCalls.requires(text).flat_map do |kind, written|
+          next [] unless kind == :require_relative || written.match?(%r{\A(?:~?/|\.\.?/)})
+
+          from = kind == :require_relative ? File.dirname(File.realpath(File.join(@root, path))) : root
+          [written, "#{written}.rb"].map { File.expand_path(_1, from) }
+        end
+      end
+      found.uniq.select { File.file?(_1) && !_1.end_with?(".so") }.map { Pathname(File.realpath(_1)).relative_path_from(Pathname(root)).to_s }.select { _1.start_with?("../") }.uniq.sort
     end
 
     # The test helpers that load the libraries of the tests, from the root.
@@ -1404,7 +1424,7 @@ module Sigfactory
     # @rbs facts: Facts
     #: (Facts) -> Set[String]
     def ran(facts)
-      facts.inputs.files.keys.select { |path| path.end_with?(".rb") && !path.start_with?("config/environments/", "test/", "spec/") }.to_set - facts.unloaded
+      facts.inputs.files.keys.select { |path| path.end_with?(".rb") && !path.start_with?(Inputs::LIBRARY, "config/environments/", "test/", "spec/") }.to_set - facts.unloaded
     end
 
     # The last names of the classes and modules the booted app holds.
