@@ -238,6 +238,22 @@ class ParametersTest < Minitest::Test
     end
   end
 
+  # Ruby runs a def in front of `new` before initialize, and names the def
+  # of a class method without its self. So does a public method's.
+  def test_a_super_in_front_of_new_a_class_method_or_a_public_method_opens_it
+    front = ->(name) { P.names_in(PATH, "Crate.singleton_class.prepend(Module.new { def #{name}(x) = super(x.to_s) })") }
+    why = "the super at app/models/crate.rb:1 may hand it other values, so sigfactory leaves its parameters untyped"
+    built = [call("new", [["int", "::Integer"]], reached: ["::Crate.new"], receiver: "const")]
+    assert_equal({ "item" => why }, decide(method("initialize"), built, front.("new")))
+    assert_equal({ "item" => "::Integer" }, decide(method("initialize"), built, front.("build")))
+    ["self.pack", "pack"].each do |name|
+      target = name == "pack" ? "::Crate#pack" : "::Crate.pack"
+      opened = ->(names) { P.public_opening(method(name), { "pack" => [call("pack", reached: [target])] }, [], P::Names.new(names)) }
+      assert_equal why, opened.(front.("pack")), name
+      assert_nil opened.(front.("stow")), name
+    end
+  end
+
   # A computed send runs on the object of the code around it: any object in
   # a method of Object or in a block, an instance in what it inherits.
   def test_a_computed_send_in_code_an_instance_runs_opens_it

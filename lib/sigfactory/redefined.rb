@@ -384,8 +384,10 @@ module Sigfactory
     # How many places a reason names.
     SHOWN = 3 #: Integer
 
-    # How many sets of texts keep what was read of them.
-    KEPT = 4 #: Integer
+    # How many sets of texts keep what was read of them. Each round of the
+    # inference asks about the same ones, more of them than one round of a
+    # small app shows, and what is kept of one is small beside its trees.
+    KEPT = 32 #: Integer
 
     # The definitions, the runners' aliases, and the places that make an
     # alias of any name, of the last sets of texts read (KEPT), kept since
