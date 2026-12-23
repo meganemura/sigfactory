@@ -2281,20 +2281,32 @@ module Sigfactory
       end
       return calls if choices.empty? && nodes.none? { %i[while until while_post until_post for break].include?(_1.type) }
 
-      held = Set.new #: Set[[Integer, String, Integer]]
+      held = Set.new #: Set[[Integer, String, Integer | String]]
       nodes.each do |node|
         next unless %i[send csend].include?(node.type)
         node.children.drop(2).each_with_index do |arg, index|
-          next unless arg && loop_source?(arg, parents, choices)
+          next unless arg
 
-          held << [node.location.line, node.children[1].to_s, arg.type == :kwargs ? -1 : index]
+          line = node.location.line
+          name = node.children[1].to_s
+          if arg.type == :kwargs
+            # A key takes its own value alone. What a hash splat holds may
+            # stand under any key.
+            arg.children.each do |pair|
+              own = pair.type == :pair && %i[sym str].include?(pair.children.first.type) ? pair.children.first.children.first.to_s : -1 #: Integer | String
+              held << [line, name, own] if loop_source?(own == -1 ? pair : pair.children.last, parents, choices)
+            end
+          elsif loop_source?(arg, parents, choices)
+            held << [line, name, index]
+          end
         end
       end
       calls.map do |call|
         args = call.arguments.each_with_index.map do |pair, index|
           held.include?([call.line, call.name, index]) ? [pair.first, "untyped"] : pair
         end #: Array[[String, String]]
-        keys = held.include?([call.line, call.name, -1]) ? call.keywords.transform_values { "untyped" } : call.keywords
+        whole = held.include?([call.line, call.name, -1])
+        keys = call.keywords.to_h { |key, type| [key, whole || held.include?([call.line, call.name, key]) ? "untyped" : type] }
         call.with(arguments: args, keywords: keys)
       end
     end

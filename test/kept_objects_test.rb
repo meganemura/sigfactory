@@ -74,6 +74,9 @@ class KeptObjectsTest < Minitest::Test
   def test_a_class_that_a_text_looks_up_is_followed
     assert_includes held("name.constantize.pick(1)"), [1, "pick"]
     assert handed?("name.constantize.new.put(1)")
+    # What another class calls on itself is no call on Cart.
+    shelf = "class Shelf\n  def self.fill(id) = new(**id) && self.pick(id)\nend\n"
+    assert_equal [[1, "fill"]], held("name.constantize.fill(1)", shelf)
   end
 
   def test_the_elements_of_a_list_are_followed

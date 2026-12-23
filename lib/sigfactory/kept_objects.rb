@@ -812,7 +812,9 @@ module Sigfactory
       return listed(source, call, kind) if LISTS.value?(kind)
 
       implicit = call.receiver.nil?
-      @found.calls << [source.path, call.location.start_line, name.to_s]
+      # Of a class found by a name, a call on self is one that the family of
+      # the body counts by itself, and no call on any other class.
+      @found.calls << [source.path, call.location.start_line, name.to_s] unless @any && (implicit || call.receiver.is_a?(Prism::SelfNode))
       if own?(kind, name.to_s) && !NOT_OWN.include?(name) && !(@any && carries?(name))
         ran(source, call, kind, name)
         return
