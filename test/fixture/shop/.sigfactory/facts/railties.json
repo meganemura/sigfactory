@@ -610,7 +610,37 @@
  "typed_methods": [
   {"owner":"Rails::<<self","name":"application","state":"defined","path":"lib/rails.rb","defined_as":"def","defined_by":null,"reads":null,"ahead":[]},
   {"owner":"Rails::<<self","name":"configuration","state":"defined","path":"lib/rails.rb","defined_as":"def","defined_by":null,"reads":null,"ahead":[]},
-  {"owner":"Rails::Application","name":"config","state":"defined","path":"lib/rails/application.rb","defined_as":"def","defined_by":null,"reads":null,"ahead":[]}
+  {"owner":"Rails::Application","name":"config","state":"defined","path":"lib/rails/application.rb","defined_as":"def","defined_by":null,"reads":null,"ahead":[]},
+  {
+   "owner": "Rails::Application",
+   "name": "key_generator",
+   "state": "defined",
+   "path": "lib/rails/application.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Rails::Application",
+   "name": "message_verifier",
+   "state": "defined",
+   "path": "lib/rails/application.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Rails::Application",
+   "name": "message_verifiers",
+   "state": "defined",
+   "path": "lib/rails/application.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  }
  ],
  "bodies": [
   {
@@ -631,6 +661,27 @@
    "path": "lib/rails/application.rb",
    "key": "Rails::Application#config@0",
    "digest": "3a0f571c6b5874b01b1381cc6e0876c5d8f8aa334e2c1d7bb60221cdbe22b3a6",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/rails/application.rb",
+   "key": "Rails::Application#key_generator@0",
+   "digest": "1336be2fdca753e61e444039c4fec0f1954ba591e51819cd8767f316b365e188",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/rails/application.rb",
+   "key": "Rails::Application#message_verifier@0",
+   "digest": "21b2f910741844dab121bf781c61af9b67105b4b91215e1346bb1b96ce160ec6",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/rails/application.rb",
+   "key": "Rails::Application#message_verifiers@0",
+   "digest": "5eb4b2119783058019357a1734cfbac22ac93b0c03de267d5319ee99959e2017",
    "state": "active",
    "detail": null
   },

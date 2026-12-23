@@ -2542,6 +2542,7 @@
   }
  ],
  "referenced": [
+  {"path":"::ActionController::Base::HelperMethods","nesting":[]},
   {"path":"::ActiveRecord::TypedStore::DSL","nesting":[]},
   {"path":"::ActiveRecord::TypedStore::Extension","nesting":[]},
   {"path":"::ActiveRecord::TypedStore::Field","nesting":[]},
@@ -2782,6 +2783,54 @@
    "ahead": [],
    "parameters": [["rest"]]
   },
+  {
+   "owner": "ActionDispatch::Cookies::EncryptedKeyRotatingCookieJar::<<self",
+   "name": "new",
+   "state": "defined",
+   "gem": null,
+   "path": null,
+   "defined_as": "unread",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest"]]
+  },
+  {
+   "owner": "ActionDispatch::Cookies::PermanentCookieJar::<<self",
+   "name": "new",
+   "state": "defined",
+   "gem": null,
+   "path": null,
+   "defined_as": "unread",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest"]]
+  },
+  {
+   "owner": "ActionDispatch::Cookies::SignedKeyRotatingCookieJar::<<self",
+   "name": "new",
+   "state": "defined",
+   "gem": null,
+   "path": null,
+   "defined_as": "unread",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest"]]
+  },
+  {
+   "owner": "ActionDispatch::Response::FileBody::<<self",
+   "name": "new",
+   "state": "defined",
+   "gem": null,
+   "path": null,
+   "defined_as": "unread",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest"]]
+  },
   {"owner":"ActionMailbox::Base","name":"inbound_email","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]},
   {"owner":"ActionMailbox::Base","name":"mail","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]},
   {
@@ -2839,6 +2888,30 @@
    "defined_by": null,
    "reads": null,
    "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::CachingKeyGenerator::<<self",
+   "name": "new",
+   "state": "defined",
+   "gem": null,
+   "path": null,
+   "defined_as": "unread",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest"]]
+  },
+  {
+   "owner": "ActiveSupport::MessageVerifier::<<self",
+   "name": "new",
+   "state": "defined",
+   "gem": null,
+   "path": null,
+   "defined_as": "unread",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest"]]
   },
   {
    "owner": "ActiveSupport::SafeBuffer::<<self",

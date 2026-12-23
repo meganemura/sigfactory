@@ -1296,6 +1296,12 @@ module Sigfactory
           found[key] ||= place if place
         end
       end
+      sources = every.merge(uncompiled).sort
+      typed.each do |member|
+        words = SPELLED[member.method_name] || next
+        place = sources.find { |_, text| text.match?(words) }&.first
+        found[member.method_name] ||= place if place
+      end
       hierarchy = receivers(every.values, facts) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
@@ -1306,6 +1312,7 @@ module Sigfactory
       on_objects = typed.reject { _1.owner.include?(Signatures::SINGLETON) }.flat_map(&:writers) -
         typed.select { _1.owner.include?(Signatures::SINGLETON) }.flat_map(&:writers) - expanded.flat_map(&:answered).flat_map(&:overridden_by)
       classes = on_objects.empty? ? {} : own_writers(on_objects.uniq, every.values, facts) #: Hash[String, Set[String]]
+      needing = needing_writers(on_objects.uniq, typed, [*every.values, *uncompiled.values], facts)
       found.merge!(written_by_templates(compiled, readers.keys, expanded, facts)) { |_, place, _| place } unless readers.empty?
       every.each do |path, text|
         written = compiled.key?(path) ? [] : Outline.writes_on(text, readers.keys, possible: true) #: Array[[String, String?]]
@@ -1323,7 +1330,7 @@ module Sigfactory
         test_self = ENV["SIGFACTORY_TEST_SELF"] == "1" || others.key?(path)
         bare = !(test_self && %w[spec test].include?(path.split("/").first))
         Outline.calls(text, writers - on_objects, bare_outside: bare).each { found[_1] ||= path }
-        Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:).each { found[_1] ||= path }
+        Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:, needing:).each { found[_1] ||= path }
       end
       uncompiled.each { |path, text| Outline.template_calls(text, writers + readers.keys).each { found[_1] ||= path } }
       found
@@ -1866,6 +1873,49 @@ module Sigfactory
       spaces = facts.namespaces.to_h { [_1.name, _1] }
       groups = facts.namespaces.group_by { last.(_1.name) }.except(*written, *facts.constants.map { last.(_1.to_s) })
       writers.to_h { |writer| [writer, groups.select { |_, group| group.all? { answers_itself?(_1, writer, spaces) } }.keys.to_set] }
+    end
+
+    # The words that take a type away wherever a text of the app spells
+    # them. `CachingKeyGenerator.new(own).generate_key(salt)` gives what
+    # `own` gives, so that type holds only for the generators that the
+    # library makes, and a text that names the class may make one. Both
+    # its keys and the application's generators lie in a table that a
+    # variable holds, so a text that names the variable may fill it.
+    #
+    # A controller's cookies are the jar that the request's header holds,
+    # which its cookie_jar reads. A text that spells the header, calls the
+    # request's writer of it, defines a cookie_jar, or hands that name on
+    # may put any object there. Neither is a variable or a method that the
+    # type's own def reads by a name, so the words say it.
+    JAR_WRITES = /action_dispatch\.cookies\b|\bcookie_jar\s*=(?![=~])|["':]cookie_jar\b|\bdef\s+(?:\w+\.)?cookie_jar\b/ #: Regexp
+    SPELLED = {
+      "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
+      "Rails::Application#key_generator" => /@key_generators\b/,
+      "ActionController::Cookies#cookies" => JAR_WRITES,
+      "ActionView::Helpers::ControllerHelper#cookies" => JAR_WRITES,
+      "ActionController::Base::HelperMethods#cookies" => JAR_WRITES
+    }.freeze #: Hash[String, Regexp]
+
+    # The writers that Ruby cannot run without an argument, as a mailer's
+    # `process(method_name, *args)`: the def of each type's owner, as the
+    # booted app reports it, asks for one. So `parser.process` writes no
+    # mailer, whatever parser holds. A text that defines the name again and
+    # calls super may give the argument itself, and takes the name out.
+    # @rbs writers: Array[String]
+    # @rbs typed: Array[Contracts::Member]
+    # @rbs texts: Array[String]
+    # @rbs facts: Facts
+    #: (Array[String], Array[Contracts::Member], Array[String], Facts) -> Set[String]
+    def needing_writers(writers, typed, texts, facts)
+      outside = facts.outside.to_a.to_h { [_1.namespace.name, _1.namespace] }
+      writers.select do |writer|
+        owners = typed.select { _1.writers.include?(writer) }.map(&:owner).uniq
+        asked = owners.all? do |owner|
+          method = outside[owner]&.defined_methods&.find { !_1.singleton && _1.name == writer }
+          method&.parameters&.any? { _1.kind == "req" }
+        end
+        asked && texts.none? { Outline.super_from?(_1, writer) }
+      end.to_set
     end
 
     # Whether the class, or a superclass of it the facts hold, has a method

@@ -24,6 +24,16 @@
   },
   {
    "owner": "ActionView::Helpers::ControllerHelper",
+   "name": "cookies",
+   "state": "defined",
+   "path": "lib/action_view/helpers/controller_helper.rb",
+   "defined_as": "statement",
+   "defined_by": "193c168fc0d5abff52f498a59dc4c69e631c531b584a4f275118e5ccc1235817",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::ControllerHelper",
    "name": "flash",
    "state": "defined",
    "path": "lib/action_view/helpers/controller_helper.rb",

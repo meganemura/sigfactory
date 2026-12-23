@@ -33,6 +33,16 @@
    "ahead": []
   },
   {
+   "owner": "ActiveSupport::CachingKeyGenerator",
+   "name": "generate_key",
+   "state": "defined",
+   "path": "lib/active_support/key_generator.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
    "owner": "ActiveSupport::Callbacks",
    "name": "run_callbacks",
    "state": "defined",
@@ -613,6 +623,55 @@
    "path": "lib/active_support/delegation.rb",
    "key": "ActiveSupport::Delegation::<<self#generate@0",
    "digest": "dd6b26c4bfb37217c95e29600b91d009625bf6cceb46faf4a37dd9d4515ffb31",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/key_generator.rb",
+   "key": "ActiveSupport::CachingKeyGenerator#generate_key@0",
+   "digest": "9e28f26de2196112fb4dcd037acd52f516e41df1b51dabc87d5029e2a06c09ab",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/key_generator.rb",
+   "key": "ActiveSupport::CachingKeyGenerator#initialize@0",
+   "digest": "1bf7649923fca74ca23da16d9ad12406f4e03e3a6d455eeae00ffffb4cff75ef",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/key_generator.rb",
+   "key": "ActiveSupport::KeyGenerator#generate_key@0",
+   "digest": "8490f5fb90bee182555ede1ca5c1ad641bbf830106e7b1701aad8f921489b177",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/message_verifiers.rb",
+   "key": "ActiveSupport::MessageVerifiers#build@0",
+   "digest": "4481ea174c8436ea4893952e633a1d718ab8489fab099eb7b566e895c6090538",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/messages/rotation_coordinator.rb",
+   "key": "ActiveSupport::Messages::RotationCoordinator#[]@0",
+   "digest": "d78e5c6fbc45b635103481738c768f6df0790a681bcec8cb21da4d478ce5f75f",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/messages/rotation_coordinator.rb",
+   "key": "ActiveSupport::Messages::RotationCoordinator#build_with_rotations@0",
+   "digest": "8ef1b335688cad82551ac3cb37b775bea1b0c9c1733c59047ecc35896ed01e92",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/messages/rotator.rb",
+   "key": "ActiveSupport::Messages::Rotator#fall_back_to@0",
+   "digest": "7e301733f5fccccffba820128f6cef2dfab9da5bc9fea1f1b31bbb4c26a80f8a",
    "state": "active",
    "detail": null
   },

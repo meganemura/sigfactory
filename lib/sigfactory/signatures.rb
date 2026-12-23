@@ -3705,12 +3705,14 @@ module Sigfactory
         index[[owner, name]]
       end
 
-      # The public method of the name that a contract can type: one the
+      # The method of the name that a contract can type: one the
       # skeleton of a class or module outside the app's code writes, of
       # its instances or of its own object (`Owner::<<self`), one a
       # library made on a model of the app, or one a library defines on a
       # class of Ruby's own or of another library, as Active Support
-      # defines present? on NilClass.
+      # defines present? on NilClass. A private def counts where the
+      # contract names it, as a controller's cookies: a class of the app that
+      # answers the name, private or public, is ahead of it in the facts.
       # @rbs owner: String
       # @rbs name: String
       #: (String, String) -> Facts::Method?
@@ -3723,7 +3725,7 @@ module Sigfactory
                   end
         return unless methods
 
-        methods.find { _1.singleton == singleton && _1.name == name && _1.visibility == "public" }
+        methods.find { _1.singleton == singleton && _1.name == name && _1.visibility != "protected" }
       end
 
       # Why a def whose type names a class the booted app decides stays

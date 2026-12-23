@@ -799,6 +799,34 @@ module Sigfactory
     # : (Array[String], Array[String], Facts) -> Hash[String, Set[String]]
     def own_writers: (Array[String], Array[String], Facts) -> Hash[String, Set[String]]
 
+    # The words that take a type away wherever a text of the app spells
+    # them. `CachingKeyGenerator.new(own).generate_key(salt)` gives what
+    # `own` gives, so that type holds only for the generators that the
+    # library makes, and a text that names the class may make one. Both
+    # its keys and the application's generators lie in a table that a
+    # variable holds, so a text that names the variable may fill it.
+    #
+    # A controller's cookies are the jar that the request's header holds,
+    # which its cookie_jar reads. A text that spells the header, calls the
+    # request's writer of it, defines a cookie_jar, or hands that name on
+    # may put any object there. Neither is a variable or a method that the
+    # type's own def reads by a name, so the words say it.
+    JAR_WRITES: Regexp
+
+    SPELLED: Hash[String, Regexp]
+
+    # The writers that Ruby cannot run without an argument, as a mailer's
+    # `process(method_name, *args)`: the def of each type's owner, as the
+    # booted app reports it, asks for one. So `parser.process` writes no
+    # mailer, whatever parser holds. A text that defines the name again and
+    # calls super may give the argument itself, and takes the name out.
+    # @rbs writers: Array[String]
+    # @rbs typed: Array[Contracts::Member]
+    # @rbs texts: Array[String]
+    # @rbs facts: Facts
+    # : (Array[String], Array[Contracts::Member], Array[String], Facts) -> Set[String]
+    def needing_writers: (Array[String], Array[Contracts::Member], Array[String], Facts) -> Set[String]
+
     # Whether the class, or a superclass of it the facts hold, has a method
     # of the name on itself.
     # @rbs space: Facts::Namespace
