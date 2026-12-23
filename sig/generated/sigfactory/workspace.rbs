@@ -1338,11 +1338,15 @@ module Sigfactory
     IN_EVERY_OBJECT: Array[String]
 
     # The classes and modules whose methods run on an object of any class:
-    # those three, and what the texts or the boot mix into one.
+    # those three, and what the texts or the boot mix into one. library says
+    # of a name whether the signatures of a library declare it: no text shows
+    # where a library mixes in a module of its own, as Ruby's pp gives
+    # PP::ObjectMixin to Object, so one that the texts open counts too.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs facts: Facts
-    # : (Receivers::Hierarchy, Facts) -> Set[String]
-    def self.on_every_object: (Receivers::Hierarchy, Facts) -> Set[String]
+    # @rbs library: ^(String) -> bool
+    # : (Receivers::Hierarchy, Facts, ^(String) -> bool) -> Set[String]
+    def self.on_every_object: (Receivers::Hierarchy, Facts, ^(String) -> bool) -> Set[String]
 
     # The writes by a name of set_writes, with those on self that a method of
     # every object makes counted on every class.
