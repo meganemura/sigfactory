@@ -1163,8 +1163,9 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs apart: Hash[String, String]
     # @rbs mixed: Set[String]?
-    # : (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?) -> NilCalls?
-    def nil_calls: (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?) -> NilCalls?
+    # @rbs project: Project | ScarpProject
+    # : (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?, Project | ScarpProject) -> NilCalls?
+    def nil_calls: (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?, Project | ScarpProject) -> NilCalls?
 
     # The library method that writes the defs of a delegate line.
     DELEGATE: String
@@ -1765,6 +1766,16 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     # : (Project | ScarpProject, Signatures::Writer) -> Set[Symbol]
     def self_changers: (Project | ScarpProject, Signatures::Writer) -> Set[Symbol]
+
+    # The texts of the app's own signature files.
+    # : () -> Array[String]
+    def own_signatures: () -> Array[String]
+
+    # Each file of the library signatures that sigfactory's own are read with,
+    # with its text.
+    # @rbs project: Project | ScarpProject
+    # : (Project | ScarpProject) -> Array[[Pathname, String]]
+    def library_signatures: (Project | ScarpProject) -> Array[[ Pathname, String ]]
 
     # Whether every exit of the def at place leaves unread each local this
     # cause would otherwise refuse the def for.
