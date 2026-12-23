@@ -2012,33 +2012,34 @@ module Sigfactory
       # whose result can be the record itself, each with :returns_self where
       # it is always the receiver and :mentions_self where it may be. A
       # signature says so with `self`, as Kernel's tap and Active Record's
-      # reload do; a body the checker typed says so by naming the class it
-      # is written in, or one of its ancestors, as `self` in a def gives.
-      # The checker reads such a result on the model's class, so a call on
-      # a record whose row may not be written yet would give a saved one.
+      # reload do. The checker reads such a result on the model's class, so
+      # a call on a record whose row may not be written yet would give a
+      # saved one. The app's own defs that a body typed are here too, those
+      # of the model first, each with its shape and an untyped result: the
+      # checker read the body as the code of a saved record, so a def that
+      # gives the id is typed Integer, and gives nil before the row is
+      # written. The read may lie any number of calls away, so the only
+      # typed defs left out are the ones whose result nothing reads.
       # The first ancestor that answers a name is the one Ruby reaches, and
       # a library's def with no signature is untyped already. A def that is
       # not public is left out: an interface has no private member, so it
       # would say that any code may call it. One of the model itself hides
       # the public method of an ancestor.
       # @rbs model: String
-      #: (String) -> Hash[String, Symbol]
+      #: (String) -> Hash[String, Symbol | String]
       def self_results(model)
         ancestors = ancestors_of(model, false).map(&:first)
-        named = Regexp.union([model, *ancestors].map { "::#{_1}" })
-        receiver = /(?<![\w:"?])(?:self|instance)(?![\w:"])|(?<!singleton\()#{named}(?![\w:])|::_Record\b|::\w+::_Record\b/
-        found = {} #: Hash[String, Symbol]
-        hidden = (namespace_named(model)&.defined_methods || []).reject { _1.singleton || _1.visibility == "public" }
-        decided = hidden.to_set(&:name) #: Set[String]
-        ancestors.each do |name|
+        found = {} #: Hash[String, Symbol | String]
+        decided = Set.new #: Set[String]
+        [model, *ancestors].uniq.each do |name|
           @declared.instance_results(name).each do |method, kind|
-            found[method] = kind if decided.add?(method) && kind != :other
+            found[method] = kind if name != model && decided.add?(method) && kind != :other
           end
           (namespace_named(name)&.defined_methods || []).each do |method|
             next if method.singleton || !decided.add?(method.name) || method.visibility != "public"
 
             type = result_type(name, method) or next
-            found[method.name] = :mentions_self if type.match?(receiver)
+            found[method.name] = "#{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped" unless type == "void"
           end
         end
         found
@@ -5261,7 +5262,7 @@ module Sigfactory
       # The methods of an ancestor whose result can be the receiver
       # (Writer#self_results).
       # @rbs model: String
-      #: (String) -> Hash[String, Symbol]
+      #: (String) -> Hash[String, Symbol | String]
       def self_results(model) = @writer.self_results(model)
 
       # (Writer#self_overloads)
@@ -6881,8 +6882,13 @@ module Sigfactory
         # signature writes in one piece keeps its overloads, with the
         # receiver read as the record. Any other takes anything.
         overloads = @skeleton.self_overloads(@model.name)
+        given = lines.filter_map { _1[DECLARED, 1] }.to_set
         @skeleton.self_results(@model.name).each do |raw, kind|
           name = Signatures.method_name(raw)
+          if kind.is_a?(String)
+            lines << "def #{name}: #{kind}" if !@unsaved.key?(raw) && given.add?(name)
+            next written << name
+          end
           next if Declarations::PRIVATE_BY_NAME.include?(raw) || (overloads.key?(raw) && overloads[raw].nil?)
           next unless written.add?(name)
 

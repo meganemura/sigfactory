@@ -442,6 +442,27 @@ class SignaturesTest < Minitest::Test
     refute_match(/^  def (torn|tap):/, unsaved)
   end
 
+  # The checker reads a def's body as the code of a saved record, so its
+  # type holds for one. A record from `new` answers the same def with
+  # whatever a nil id gives, any number of calls away. The writer of a def
+  # that gives nothing to read has nothing to leave out.
+  def test_the_unsaved_interface_has_the_typed_defs_of_the_app_untyped
+    defs = ->(rows) { rows.map { |name, parameters| Sigfactory::Facts::Method.new(name:, singleton: false, visibility: "public", parameters:, attribute_writer: false) } }
+    optional = [Sigfactory::Facts::Parameter.new(kind: "opt", name: "more")]
+    owned = { "Order" => defs.({ "own_plain" => optional, "stored" => [] }), "ApplicationRecord" => defs.({ "reprinted" => [], "own_plain" => [] }) }
+    facts = Shop.facts.with(namespaces: Shop.facts.namespaces.map { owned.key?(_1.name) ? _1.with(defined_methods: _1.defined_methods + owned.fetch(_1.name)) : _1 })
+    typed = [%w[Order own_plain ::Integer], %w[Order stored void], %w[ApplicationRecord reprinted ::Integer], %w[ApplicationRecord own_plain ::String]].map do |owner, name, type|
+      Sigfactory::Results::Decision.new(owner: "::#{owner}", name:, singleton: false, type:, reason: nil, pure: false)
+    end
+    decisions = Sigfactory::Results::Decisions.new(methods: typed, variables: [], parameters: [])
+    text = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, [], decisions).fetch("order.rbs")
+    unsaved = text[/^interface ::Order::_Unsaved\n.*?^end\n/m]
+
+    assert_includes text, "  def own_plain: (?untyped more) ?{ (?) -> untyped } -> ::Integer\n"
+    assert_equal ["  def own_plain: (?untyped more) ?{ (?) -> untyped } -> untyped", "  def reprinted: () ?{ (?) -> untyped } -> untyped"],
+      unsaved.lines(chomp: true).grep(/def (own_plain|stored|reprinted):/)
+  end
+
   # The database refuses a line item whose order_id is NULL or names no
   # order, so a saved line item reads an order, and the record that may
   # not be saved reads one or nil. Assigning still takes nil. The orders

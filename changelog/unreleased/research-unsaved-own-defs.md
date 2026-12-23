@@ -1,0 +1,1 @@
+- With types from bodies on, a method of the app that reads the id of its record no longer gives a type without nil on a record from `new`: `Gift.new.label_number` is untyped there, and keeps its type on a saved record.
