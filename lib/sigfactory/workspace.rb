@@ -3076,6 +3076,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]?
       # The lines whose types the last round did not take from the checker.
       doubted = Set.new #: Set[[String, Integer]]
+      # Those of them where the call itself is in doubt, and not only what
+      # the values of its def hold.
+      moved = Set.new #: Set[[String, Integer]]
       before = written_signatures.to_h { [_1, held_text(_1)] } #: Hash[String, String?]
       rounds = 0
       core_hypotheses = {} #: Hash[String, Array[String]]
@@ -3217,6 +3220,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         called = reached
         seen = [results, reached, assignments]
         doubted = unfollowed_lines
+        moved = repeat_lines | on_lines
+        moved.merge(affected) if affected
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
         rounds += 1
         written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]
@@ -3338,7 +3343,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         # The interfaces are held to what a check says, and a check joins
         # types as the checker does.
         project.exact_joins(false)
-        decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, apart, seen[1], doubted, open) do |tried|
+        decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, apart, seen[1], doubted, moved, open) do |tried|
           project.returning_nil(false)
           write_wanted(writer.files_for(tried, hypotheses: @hypotheses))
           [check.call(tried, false), check.call(tried, true)]
@@ -3666,10 +3671,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # @rbs apart: Hash[String, String] -- the app's other code
     # @rbs calls: Array[Parameters::Call]
     # @rbs doubted: Set[[String, Integer]]
+    # @rbs moved: Set[[String, Integer]] -- see Interfaces.targets
     # @rbs replaceable: Hash[[String, Integer], String]
     # @rbs &check: (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]]
-    #: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
-    def interfaces(decisions, writer, facts, methods, texts, apart, calls, doubted, replaceable, &check)
+    #: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
+    def interfaces(decisions, writer, facts, methods, texts, apart, calls, doubted, moved, replaceable, &check)
       known = writer.asked(methods, decisions)
       methods_of = Needs.new(texts, ->(_, _) { [] }).methods
       methods_of.each do |key, found|
@@ -3680,7 +3686,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       definitions = Redefined.definitions(whole)
       known.makes.merge(writer.makers(definitions))
       held = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
-      targets = Interfaces.targets(calls, doubted, known)
+      targets = Interfaces.targets(calls, doubted, moved, known)
       replaced = Interfaces.replaced(definitions, whole, held)
       once = Interfaces.once(calls, whole)
       takes = association_writes(facts, writer, definitions, replaced, whole)

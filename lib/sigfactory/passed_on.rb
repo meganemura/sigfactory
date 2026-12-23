@@ -39,8 +39,10 @@ module Sigfactory
 
     # The parts of a type that says which values it takes: names, `nil` and
     # `bool`, literals, and what holds them together. A type with another
-    # part, as `untyped`, a type variable, `self`, or a proc, gives none.
-    PART = /::[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*|\b(?:nil|bool|true|false)\b|"(?:[^"\\]|\\.)*"|:[A-Za-z_]\w*[?!=]?|-?\b\d+\b|[\[\](),|&]|\s+/ #: Regexp
+    # part, as a type variable, `self`, or a proc, gives none. `untyped`
+    # says nothing by itself, and leaves open only what a list or a hash
+    # holds.
+    PART = /::[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*|\b(?:nil|bool|true|false|untyped)\b|"(?:[^"\\]|\\.)*"|:[A-Za-z_]\w*[?!=]?|-?\b\d+\b|[\[\](),|&]|\s+/ #: Regexp
 
     # @rbs @methods: Hash[String, Array[Needs::Method]]
     # @rbs @targets: ^(String, Prism::CallNode) -> Array[String]
@@ -125,7 +127,7 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> [String, bool]?
     def self.type(text)
-      return nil unless text.gsub(PART, "").empty?
+      return nil unless text.gsub(PART, "").empty? && !text.gsub(Results::HELD, "").include?("untyped")
 
       arms = Results.arms(text)
       left = arms - ["nil"]

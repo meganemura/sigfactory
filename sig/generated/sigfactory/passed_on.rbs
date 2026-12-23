@@ -32,7 +32,9 @@ module Sigfactory
 
     # The parts of a type that says which values it takes: names, `nil` and
     # `bool`, literals, and what holds them together. A type with another
-    # part, as `untyped`, a type variable, `self`, or a proc, gives none.
+    # part, as a type variable, `self`, or a proc, gives none. `untyped`
+    # says nothing by itself, and leaves open only what a list or a hash
+    # holds.
     PART: Regexp
 
     @reads: Hash[[ String, Integer, Symbol ], Array[[ Prism::CallNode, Needs::place ]]?]

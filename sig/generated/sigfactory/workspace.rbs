@@ -1421,10 +1421,11 @@ module Sigfactory
     # @rbs apart: Hash[String, String] -- the app's other code
     # @rbs calls: Array[Parameters::Call]
     # @rbs doubted: Set[[String, Integer]]
+    # @rbs moved: Set[[String, Integer]] -- see Interfaces.targets
     # @rbs replaceable: Hash[[String, Integer], String]
     # @rbs &check: (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]]
-    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
-    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Hash[[ String, Integer ], String]) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
+    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
+    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Set[[ String, Integer ]], Hash[[ String, Integer ], String]) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
 
     # The overloads of each method in signatures, by its name as the checker
     # spells it.

@@ -173,7 +173,34 @@ module Sigfactory
     # to (PassedOn). `==` and its like are names of methods.
     # @rbs ask: String
     #: (String) -> bool
-    def self.wanted?(ask) = ask.start_with?(Needs::WANTED) && !%w[== === =~].include?(ask)
+    def self.wanted?(ask) = Needs.wanted?(ask)
+
+    # What the bodies ask, as a signature may say it to the callers: a list,
+    # a hash, or a string of a caller's may be filled or changed before the
+    # value reaches the place, and it stays what it is. So the type of a
+    # place says what such a value holds only where nothing runs ahead of
+    # the place.
+    # @rbs value: Hash[String, bool]
+    #: (Hash[String, bool]) -> Hash[String, bool]
+    def self.standing(value)
+      value.to_h { |name, first| wanted?(name) ? [first ? name : "#{Needs::WANTED}#{opened(name.delete_prefix(Needs::WANTED))}", false] : [name, first] }
+    end
+
+    # A type with nothing said of what a value of it holds. A range never
+    # changes.
+    # @rbs type: String
+    #: (String) -> String
+    def self.opened(type)
+      arms = Results.arms(type).map do |arm|
+        case arm
+        when /\A"/ then "::String"
+        when /\A\[/ then "::Array[untyped]"
+        when /\A::Range\[/ then arm
+        else arm.gsub(Results::HELD) { |held| "[#{Results.arms_of_arguments(held).map { "untyped" }.join(", ")}]" }
+        end
+      end
+      arms.uniq.join(" | ")
+    end
 
     # Such an ask as RBS writes it.
     # @rbs ask: String
@@ -348,23 +375,41 @@ module Sigfactory
     # checker names for a call of the name on the line, and those that may
     # answer in its place. Nothing where a call of the line is not resolved,
     # where the checker does not follow the values on it (doubted), or where
-    # the text does not settle what one of the methods runs.
+    # the text does not settle what one of the methods runs. A call that no
+    # value of the def decides (apart?) is as sure on a doubted line as on
+    # any other, unless the doubt is about the call itself (moved).
     # @rbs calls: Array[Parameters::Call]
     # @rbs doubted: Set[[String, Integer]]
+    # @rbs moved: Set[[String, Integer]] -- those of doubted where a call may reach another method, or its receiver be nil
     # @rbs known: Known
-    #: (Array[Parameters::Call], Set[[String, Integer]], Known) -> (^(String, Prism::CallNode) -> Array[String])
-    def self.targets(calls, doubted, known)
+    #: (Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Known) -> (^(String, Prism::CallNode) -> Array[String])
+    def self.targets(calls, doubted, moved, known)
       placed = calls.group_by { [_1.path, _1.line, _1.name] }
       none = [] #: Array[String]
       lambda do |path, call|
         line = call.location.start_line
         name = call.name.to_s
         rows = placed.fetch([path, line, name], nil) || (name == "new" ? placed[[path, line, "initialize"]] : nil)
-        next none if rows.nil? || rows.any? { _1.kind != "typed" || _1.reached.empty? } || doubted.include?([path, line])
+        next none if rows.nil? || rows.any? { _1.kind != "typed" || _1.reached.empty? }
+        next none if doubted.include?([path, line]) && (moved.include?([path, line]) || !apart?(call.receiver))
 
         reached = rows.flat_map(&:reached).uniq.map { built(_1, known.makes) }
         reached |= reached.flat_map { known.families.fetch(_1, none) }
         reached.any? { known.open.key?(_1) } ? none : reached
+      end
+    end
+
+    # Whether no value that a def holds decides what a call on the receiver
+    # reaches: it is self, a constant, or what a call on such a one gives
+    # with no argument and no block, which has the type the signatures say.
+    # @rbs receiver: Prism::node?
+    #: (Prism::node?) -> bool
+    def self.apart?(receiver)
+      case receiver
+      when nil, Prism::SelfNode, Prism::ConstantReadNode then true
+      when Prism::ConstantPathNode then apart?(receiver.parent)
+      when Prism::CallNode then receiver.arguments.nil? && receiver.block.nil? && apart?(receiver.receiver)
+      else false
       end
     end
 
@@ -563,7 +608,7 @@ module Sigfactory
         read = lambda do |asked, place|
           value, passes = asks(agreed(asked) { [key, *family].all? { only.call(_1, place) } }, known)
           wanted = value.keys.find { wanted?(_1) }
-          next [value, passes] if wanted.nil? || [key, *family].all? { |each| needs.methods.fetch(each, []).all? { fits?(Needs.default(_1.node, place), wanted, passes) } }
+          next [standing(value), passes] if wanted.nil? || [key, *family].all? { |each| needs.methods.fetch(each, []).all? { fits?(Needs.default(_1.node, place), wanted, passes) } }
 
           asks(agreed(asked) { false }, known)
         end #: ^(Array[Hash[Symbol, Hash[String, bool]]?], Needs::place) -> [Hash[String, bool], Array[String]]

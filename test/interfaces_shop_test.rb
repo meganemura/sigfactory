@@ -199,6 +199,21 @@ class InterfacesShopTest < Minitest::Test
       def blank!(name = nil) = Customer.create!(name: name)
 
       def again!(name) = generate!(name: name)
+
+      def listed(names) = Customer.where(name: names)
+
+      def tidied(names)
+        tidy!(names)
+        Customer.where(name: names)
+      end
+
+      def tidy!(names) = names.is_a?(Array) && names.map!(&:to_s)
+
+      def counted!(name)
+        seen = [1]
+        seen << 2
+        Customer.create!(name: name)
+      end
     end
   RUBY
   SIGNUP_START = <<~RUBY
@@ -215,6 +230,10 @@ class InterfacesShopTest < Minitest::Test
     end
   RUBY
 
+  # What a query takes for a name of a customer.
+  LISTED = "(::String | ::Array[(::String | nil | ::Range[(::String | nil)])] | ::Set[(::String | nil | ::Range[(::String | nil)])] | " \
+           "::Range[(::String | nil)] | ::ActiveRecord::Relation)?"
+
   def test_a_parameter_that_is_only_handed_on_takes_what_the_place_takes
     shop do |dir|
       Probe.write(dir, "app/models/signup.rb", SIGNUP)
@@ -227,7 +246,7 @@ class InterfacesShopTest < Minitest::Test
         ENV["SIGFACTORY_HANDED_ON"] = "1"
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
-        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 the class that Active Record takes, 11 the type of the place it is handed on to; \d+ more take any value$/, out)
+        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 the class that Active Record takes, 14 the type of the place it is handed on to; \d+ more take any value$/, out)
         # A code has a type of the app's own, so its place says nothing. One
         # caller may pass nil, which the text may rule out, and one is
         # rescued: the type goes, and they get no line. blank! hands its
@@ -235,7 +254,12 @@ class InterfacesShopTest < Minitest::Test
         assert_equal({ "generate!" => "name: ::String, ?email: ::String?", "again!" => "::String name", "twice" => "::String name", "spare!" => "?::String name",
                        "whose" => "::Customer? customer", "loud" => "::Sigfactory::_Needs_upcase name", "found" => "untyped code", "maybe" => "untyped name",
                        "logged" => "untyped name", "blank!" => "?untyped name", "symbol!" => "::String name", "nothing!" => "untyped name",
-                       "number!" => "::String name", "rescued!" => "untyped name" },
+                       "number!" => "::String name", "rescued!" => "untyped name",
+                       # A list may be changed ahead of the query, and then only
+                       # its class is sure. What seen holds is not known, and
+                       # create! is called on none of it.
+                       "listed" => "#{LISTED} names",
+                       "tidied" => "(::String | ::Array[untyped] | ::Set[untyped] | ::Range[(::String | nil)] | ::ActiveRecord::Relation)? names", "tidy!" => "untyped names", "counted!" => "::String name" },
                      File.read(File.join(dir, "sig/sigfactory/signup.rbs")).scan(/def ([\w!]+): \((.*?)\) \?\{/).to_h)
         # No part of a Symbol or a number is a String, and create! refuses
         # them there too.

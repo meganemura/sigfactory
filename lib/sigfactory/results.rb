@@ -1175,6 +1175,9 @@ module Sigfactory
     # The class of a literal type, by its text.
     LITERAL_CLASSES = [[/\A-?\d+\z/, "::Integer"], [/\A"(?:[^"\\]|\\.)*"\z/, "::String"], [/\A:\w+[?!=]?\z/, "::Symbol"]].freeze #: Array[[Regexp, String]]
 
+    # What a generic class or a tuple holds, in a type's text.
+    HELD = /\[(?:[^\[\]]|\g<0>)*\]/ #: Regexp
+
     # The type arguments of a generic class's text, split where a comma
     # stands outside brackets.
     # @rbs text: String

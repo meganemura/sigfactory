@@ -129,7 +129,7 @@ module Sigfactory
       when RBS::Types::Union then type.types.flat_map { arms(_1) }
       when RBS::Types::Literal, RBS::Types::Bases::Nil, RBS::Types::Bases::Bool then [type.to_s]
       when RBS::Types::ClassInstance, RBS::Types::Interface, RBS::Types::Alias
-        args = type.args.map { union([_1]) }
+        args = type.args.map { |held| held.is_a?(RBS::Types::Bases::Any) ? "untyped" : union([held]) }
         return [nil] if args.any?(&:nil?)
 
         [args.empty? ? type.name.to_s : "#{type.name}[#{args.join(", ")}]"]

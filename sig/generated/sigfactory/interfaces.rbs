@@ -213,6 +213,21 @@ module Sigfactory
     # : (String) -> bool
     def self.wanted?: (String) -> bool
 
+    # What the bodies ask, as a signature may say it to the callers: a list,
+    # a hash, or a string of a caller's may be filled or changed before the
+    # value reaches the place, and it stays what it is. So the type of a
+    # place says what such a value holds only where nothing runs ahead of
+    # the place.
+    # @rbs value: Hash[String, bool]
+    # : (Hash[String, bool]) -> Hash[String, bool]
+    def self.standing: (Hash[String, bool]) -> Hash[String, bool]
+
+    # A type with nothing said of what a value of it holds. A range never
+    # changes.
+    # @rbs type: String
+    # : (String) -> String
+    def self.opened: (String) -> String
+
     # Such an ask as RBS writes it.
     # @rbs ask: String
     # : (String) -> String
@@ -333,12 +348,22 @@ module Sigfactory
     # checker names for a call of the name on the line, and those that may
     # answer in its place. Nothing where a call of the line is not resolved,
     # where the checker does not follow the values on it (doubted), or where
-    # the text does not settle what one of the methods runs.
+    # the text does not settle what one of the methods runs. A call that no
+    # value of the def decides (apart?) is as sure on a doubted line as on
+    # any other, unless the doubt is about the call itself (moved).
     # @rbs calls: Array[Parameters::Call]
     # @rbs doubted: Set[[String, Integer]]
+    # @rbs moved: Set[[String, Integer]] -- those of doubted where a call may reach another method, or its receiver be nil
     # @rbs known: Known
-    # : (Array[Parameters::Call], Set[[String, Integer]], Known) -> (^(String, Prism::CallNode) -> Array[String])
-    def self.targets: (Array[Parameters::Call], Set[[ String, Integer ]], Known) -> ^(String, Prism::CallNode) -> Array[String]
+    # : (Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Known) -> (^(String, Prism::CallNode) -> Array[String])
+    def self.targets: (Array[Parameters::Call], Set[[ String, Integer ]], Set[[ String, Integer ]], Known) -> ^(String, Prism::CallNode) -> Array[String]
+
+    # Whether no value that a def holds decides what a call on the receiver
+    # reaches: it is self, a constant, or what a call on such a one gives
+    # with no argument and no block, which has the type the signatures say.
+    # @rbs receiver: Prism::node?
+    # : (Prism::node?) -> bool
+    def self.apart?: (Prism::node?) -> bool
 
     # The methods of Ruby and Rails that run their block once, before they
     # return, each with the owners the checker may name for it. A

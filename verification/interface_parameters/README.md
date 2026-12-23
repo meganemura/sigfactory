@@ -17,7 +17,7 @@ Let `x` be a required, optional, or keyword parameter of a method that the appli
 
 1. **Sure calls.** S holds the methods that all the ways out of the body have called on `x`: the normal end, each `return`, and each `throw`. A way that ends with `raise` asks for nothing. What a `raise`, a `throw`, a `nil?`, a `!` and the like do is taken from Ruby only where no text of the app, checked or not, gives the name a method in any class, by a `def`, an `alias`, or another way; a definition whose name the text does not say counts for each of them. A macro of any library may make a method of a name it is given, as `config_accessor :raise` does, so a text that spells one of these names as a symbol or a string counts too, but for `&:name`, a send, a setting (`config.on_error = :raise`), and an option that is true or false (`raise: false`). For a name that no text spells, the methods that the booted app holds on its own classes are asked. What stays taken for granted: no macro of a library, in a file that the boot does not load, makes a method of such a name from a value that no text spells. The body is read once for a value, once for nil, and once for false.
 2. **The value that was passed.** A write that may put another value in the name ends the reading. Other uses of `x`, such as storing it, take nothing from S. A block that runs one time before its call returns (`tap`, `then`, `synchronize`, `transaction`) is read as the statements around it, and a `Rollback` raised in a transaction leaves its block and not the method.
-3. **Handed on.** Where `x` is an argument of a call that surely reaches methods of the application, what they all need is needed too. `Klass.new(x)` reaches `initialize` only where the class has Ruby's own `new`.
+3. **Handed on.** Where `x` is an argument of a call that surely reaches methods of the application, what they all need is needed too. `Klass.new(x)` reaches `initialize` only where the class has Ruby's own `new`. Where a def holds a value that the checker does not follow, as a list that code fills, only a call that no such value decides is read: on self, on a constant, or on what a call on one of those gives with no argument and no block. Where the doubt is about the call itself, or about a nil that a second read may give, none is read.
 4. **S says something.** Methods that every object answers are left out, and with none left there is no interface. Where the body calls them beside S, the type is the interface and `Object`.
 5. **All bodies that may answer.** A method above or below counts with its own needs, and a method that something may define again gets none.
 6. **A class wins,** and the interfaces are written after the last round of body inference.
@@ -47,6 +47,12 @@ Five things have to hold beside it:
 5. nil and false are let through, since the writer takes both.
 
 A `belongs_to` of one class is the only such place so far.
+
+## The type of the place
+
+A parameter that every run only hands on takes the type of the place it goes to (`lib/sigfactory/passed_on.rb`). `HandedOn.lean` has the theorem for a value that stays as it is.
+A value may also hold others. `def m(names)` may hand `names` to a method that runs `names.map!(&:to_s)`, and then to `where(name: names)`, which takes `::Array[::String]`: a caller that passes `[1]` runs well, so `names: ::Array[::String]` would refuse a call that is right. A frozen string aside, a string may change in the same way.
+No code gives an object another class, so the class is sure in every body. What a list, a hash, or a string holds is as the caller gave it only where nothing runs ahead of the place, in this body and in each one on the way there. Then the type of the place is written whole, and else with its parts open: `::Array[untyped]`, `::String` for `"paid"`. A range never changes.
 
 ## The overload for the body
 

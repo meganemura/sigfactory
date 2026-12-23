@@ -67,10 +67,12 @@ class PassedOnTest < Minitest::Test
     assert_equal [[["::String", false]], true], taken(source, said: [[2, 18, "::String"]])
     assert_equal [[["::Integer | ::String", true]], true], taken(source, said: [[2, 18, "(::Integer | nil | ::String)"]])
     assert_equal [[["\"a\" | :b", false]], true], taken(source, said: [[2, 18, "(\"a\" | :b)"]])
+    # What a list or a hash holds may stay open.
+    assert_equal [[["::Array[untyped] | ::Hash[(::String | ::Symbol), untyped]", true]], true], taken(source, said: [[2, 18, "(::Array[untyped] | ::Hash[(::String | ::Symbol), untyped] | nil)"]])
     # It says another thing in another reading of the line, or no type.
     assert_equal [[], false], taken(source, said: [[2, 18, "::String"], [2, 18, "::Integer"]])
     assert_equal [[], false], taken(source, said: [[2, 1, "::String"]])
-    ["untyped", "::Array[untyped]", "T(1)", "self", "^(::String) -> void", "{ name: ::String }", "nil"].each { |type| assert_equal [[], false], taken(source, said: [[2, 18, type]]), type }
+    ["untyped", "(::Array[untyped] | untyped)", "T(1)", "self", "^(::String) -> void", "{ name: ::String }", "nil"].each { |type| assert_equal [[], false], taken(source, said: [[2, 18, type]]), type }
     # A refusal of another value says nothing of this one.
     found, methods = passed_on(source)
     found.hear([refusal(2, 18, "::String", passed: "::Integer")])

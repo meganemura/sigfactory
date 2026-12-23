@@ -59,6 +59,11 @@ module Sigfactory
     # a place takes which the value is handed on to.
     WANTED: String
 
+    # Whether an ask is such a type. `==` and its like are names of methods.
+    # @rbs ask: String
+    # : (String) -> bool
+    def self.wanted?: (String) -> bool
+
     # The exception that a transaction takes without a word.
     ROLLBACK: String
 

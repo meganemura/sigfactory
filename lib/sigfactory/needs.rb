@@ -52,6 +52,11 @@ module Sigfactory
     # a place takes which the value is handed on to.
     WANTED = "=" #: String
 
+    # Whether an ask is such a type. `==` and its like are names of methods.
+    # @rbs ask: String
+    #: (String) -> bool
+    def self.wanted?(ask) = ask.start_with?(WANTED) && !%w[== === =~].include?(ask)
+
     # The exception that a transaction takes without a word.
     ROLLBACK = "Rollback" #: String
 
@@ -842,10 +847,10 @@ module Sigfactory
       end)
       # Nil and false are taken beside the class.
       asked = asked.merge(@takes.call(call, reached).slice(*places).values.to_h) { |_, a, b| a || b } if reading == :value
-      # No type of a place says that another value raises there, so none
-      # comes first.
-      @wants.call(definition.path, call, places).each { |type, null| asked = { "#{WANTED}#{type}" => false, **asked } unless null && reading == :null }
-      call.block ? asked.select { |_, first| first } : asked
+      # No type of a place says that another value raises there. That one
+      # comes first says that the value is as the caller gave it.
+      @wants.call(definition.path, call, places).each { |type, null| asked = { "#{WANTED}#{type}" => true, **asked } unless null && reading == :null }
+      call.block ? asked.select { |name, first| first && !Needs.wanted?(name) } : asked
     end
 
     # The places of the arguments that hand the parameter on, up to a splat.

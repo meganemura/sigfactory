@@ -362,9 +362,37 @@ class InterfacesTest < Minitest::Test
   def test_a_new_that_the_class_writes_itself_makes_no_object
     calls = [call(2).with(name: "new", reached: ["::A.new"]), call(4).with(name: "new", reached: ["::B.new"])]
     known = Interfaces::Known.new(open: {}, families: {}, typed: Set.new, everyone: nil, null: nil, falsy: nil, later: Set.new, makes: Set["::A"])
-    found = Interfaces.targets(calls, Set.new, known)
+    found = Interfaces.targets(calls, Set.new, Set.new, known)
     reached = Prism.parse("\nA.new(x)\n\nB.new(x)\n").value.statements.body.map { found.call("c.rb", _1) }
     assert_equal [["::A#initialize"], ["::B.new"]], reached
+  end
+
+  # A list, a hash, or a string may be changed on its way to the place, and
+  # stays a list, a hash, or a string.
+  def test_a_type_that_says_nothing_of_what_a_value_holds
+    { "::String | nil" => "::String | nil", "::Array[(::String | nil)] | ::Set[::String]" => "::Array[untyped] | ::Set[untyped]",
+      "::Hash[(::Symbol | ::String), ::Array[::Integer]]" => "::Hash[untyped, untyped]", "::Range[::Integer] | ::Integer" => "::Range[::Integer] | ::Integer",
+      "\"a\" | \"b\" | :b" => "::String | :b", "[::Integer, ::String] | ::Array[::String]" => "::Array[untyped]" }.each do |type, open|
+      assert_equal open, Interfaces.opened(type)
+      assert_equal({ "=#{type}" => false, "each" => true }, Interfaces.standing({ "=#{type}" => true, "each" => true }))
+      assert_equal({ "=#{open}" => false, "==" => false }, Interfaces.standing({ "=#{type}" => false, "==" => false }))
+    end
+  end
+
+  # Where a def holds a value that the checker does not follow, only a call
+  # on what no such value decides is read, and none where the call itself is
+  # in doubt.
+  def test_a_call_on_a_line_with_a_value_in_doubt
+    known = Interfaces::Known.new(open: {}, families: {}, typed: Set.new, everyone: nil, null: nil, falsy: nil, later: Set.new, makes: Set.new)
+    read = lambda do |text, moved: Set.new|
+      node = Prism.parse("def m(list)\n  #{text}\nend\n").value.statements.body.first.body.body.first
+      Interfaces.targets([call(2).with(name: "keep", reached: ["::A#keep"])], Set[["c.rb", 2]], moved, known).call("c.rb", node)
+    end
+    ["keep(x)", "self.keep(x)", "rows.keep(x)", "rows.recent&.keep(x)", "A.keep(x)", "A::B.keep(x)", "::A.all.keep(x)"].each do |text|
+      assert_equal ["::A#keep"], read.call(text), text
+      assert_empty read.call(text, moved: Set[["c.rb", 2]]), text
+    end
+    ["list.keep(x)", "@list.keep(x)", "list.first.keep(x)", "rows(list).keep(x)", "rows.map { _1 }.keep(x)", "[1].keep(x)", "(rows).keep(x)", "list::B.keep(x)"].each { |text| assert_empty read.call(text), text }
   end
 
   def test_a_call_on_an_interface_reaches_nothing_the_app_defines
