@@ -12,7 +12,7 @@ class FormAttributesTest < Minitest::Test
   include Contracts::ContractCase
 
   BEFORE = "class ::ParcelForm\nend\n"
-  SOURCES = Contracts::FormAttributes::LINES.keys.to_h { [_1, { gem: "activemodel-0.0.0", sha256: "f" * 64 }] }.freeze
+  SOURCES = Contracts::FormAttributes.premises.keys.to_h { [_1, { gem: "activemodel-0.0.0", sha256: "f" * 64 }] }.freeze
   SEEN = Contracts::FormAttributes::SEEN.transform_keys(&:to_sym)
 
   def test_it_forwards_the_reader_and_writes_no_signature

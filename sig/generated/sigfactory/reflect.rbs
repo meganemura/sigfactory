@@ -207,6 +207,21 @@ module Sigfactory
   # : () -> bool
   def self.active_model_type_attributes: () -> bool
 
+  self.@graphql_type_arguments: bool
+
+  # Whether a keyword of a GraphQL mutation's or resolver's `resolve`, and a
+  # reader of an input object, has the type that graphql-ruby hands it for
+  # the argument the app declares. config/sigfactory.rb turns it on:
+  #
+  #   Sigfactory.graphql_type_arguments = true
+  #
+  # @rbs on: bool
+  # : (bool) -> void
+  def self.graphql_type_arguments=: (bool) -> void
+
+  # : () -> bool
+  def self.graphql_type_arguments: () -> bool
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
@@ -332,6 +347,22 @@ module Sigfactory
     # @rbs root: String
     # : (String) -> Array[Hash[Symbol, untyped]]?
     def self.forms: (String) -> Array[Hash[Symbol, untyped]]?
+
+    # What the app's GraphQL schemas hand to each resolver and input object
+    # (GraphqlArguments), nil where the app does not ask for their types or
+    # has no schema.
+    # : () -> Hash[Symbol, untyped]?
+    def self.graphql: () -> Hash[Symbol, untyped]?
+
+    # The classes that the arguments' types name.
+    # @rbs graphql: Hash[Symbol, untyped]?
+    # : (Hash[Symbol, untyped]?) -> Array[String]
+    def self.graphql_values: (Hash[Symbol, untyped]?) -> Array[String]
+
+    # What graphql-ruby runs the block of `field`, `argument`, and an enum's
+    # `value` on, whether the app asks for the types of the arguments or not.
+    # : () -> Array[String]
+    def self.graphql_definitions: () -> Array[String]
 
     # The endpoints of the Grape APIs the app holds (Endpoints), nil where
     # it has none.
