@@ -7,7 +7,7 @@ What a scrubber of an application gets from `super` when its class is below `Rai
 
 ## Why it is right
 
-`ScrubResults.lean` models the body of `scrub` for every answer that a subclass may give to `skip_node?`, `keep_node?`, and `scrub_node`: every way out names one of the two marks. `scrub_attribute?` ends in `!`, which gives true or false for what the `include?` of any list gives.
+`ScrubResults.lean` models the body of `scrub` for every answer that a subclass may give to `skip_node?`, `keep_node?`, and `scrub_node`: every way out names one of the two marks. `scrub_attribute?` ends in `!`, and Ruby's own `!` gives true or false for what the `include?` of any list gives. A file of the application that defines another `!` takes the type away, since the list may give an object that has it.
 
 ## What stays untyped
 

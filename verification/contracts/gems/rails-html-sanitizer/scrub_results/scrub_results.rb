@@ -24,13 +24,13 @@ module Contracts
       "Rails::HTML::PermitScrubber#scrub_attribute?: !@attributes.include?(name)"
     ]
     at_run_time "Loofah::Scrubber::CONTINUE and STOP", assumed: "no code replaces the two marks that Loofah compares a result with"
-    at_run_time "@attributes", free: "`!` gives true or false for what any include? gives"
+    at_run_time "@attributes", free: "Ruby's own `!` gives true or false for what any include? gives, and the gem takes the type away where a file of the app defines another"
     observed_by "scrub_results_conformance"
 
     SCRUB = "(untyped node) -> ::Object"
     ASKS = "(untyped name) -> bool"
     gives "Rails::HTML::PermitScrubber#scrub", SCRUB, by: ["Rails::HTML::PermitScrubber#scrub"]
-    gives "Rails::HTML::PermitScrubber#scrub_attribute?", ASKS, by: ["Rails::HTML::PermitScrubber#scrub_attribute?"]
+    gives "Rails::HTML::PermitScrubber#scrub_attribute?", ASKS, by: ["Rails::HTML::PermitScrubber#scrub_attribute?"], core: ["BasicObject#!"]
 
     # What scrub gave for a text, a kept element, a dropped one, and a
     # dropped one whose scrub_node says go on; and scrub_attribute? for a

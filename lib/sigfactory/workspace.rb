@@ -1422,7 +1422,10 @@ module Sigfactory
         found[member.method_name] ||= place if place
       end
       typed.select { _1.type.include?("-> #{Templates::VIEWS}::") }.each do |member|
-        place = ViewWrites.place(sources)
+        # A text that runs a load hook may hand its blocks another class.
+        hooks = facts.load_hooks.group_by(&:name).transform_values { |hooked| hooked.map(&:base) }
+        hooks.clear if boot.own.include?("on_load") || sources.each_value.any? { _1.include?("run_load_hooks") }
+        place = ViewWrites.place(sources, ran: ran(facts), hosted: hosted_at_boot(whole, facts, definitions, mixed), hooks:)
         found[member.method_name] ||= place if place
       end
       # The module that the application's url_helpers gives has no name, so
@@ -1631,6 +1634,22 @@ module Sigfactory
     #: (Facts) -> Set[String]
     def ran(facts)
       facts.inputs.files.keys.select { |path| path.end_with?(".rb") && !path.start_with?(Inputs::LIBRARY, "config/environments/", "test/", "spec/") }.to_set - facts.unloaded
+    end
+
+    # The statements of the `included` blocks that ran on the classes of the
+    # booted app and run on none later: those of each concern that a class or
+    # module there holds and that no code mixes in after the boot (mixed, nil
+    # where that may be any module), by the path and the offset.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs mixed: Set[String]?
+    #: (Hash[String, String], Facts, Array[Redefined::Definition], Set[String]?) -> Set[[String, Integer]]
+    def hosted_at_boot(texts, facts, definitions, mixed)
+      return Set.new unless mixed
+
+      held = facts.namespaces.flat_map(&:includes).to_set { _1.split("::").last.to_s } - mixed
+      ClosedWorld.hosted(texts, definitions).select { |_, host| host && held.include?(host.first.split("::").last.to_s) }.keys.to_set
     end
 
     # The last names of the classes and modules the booted app holds.

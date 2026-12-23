@@ -92,7 +92,10 @@
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": false
+          "closed": false,
+          "core": [
+            "BasicObject#!"
+          ]
         }
       ],
       "guards": [],
