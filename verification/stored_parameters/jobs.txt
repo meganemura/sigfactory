@@ -26,3 +26,20 @@ forms.rb	r-lambdain	^A (control|.*(lambda in))
 forms.rb	r-methodmissing	^A (control|.*(method_missing))
 forms.rb	r-stringsmethod	^A (control|.*(string.s method))
 forms.rb	r-ononeobject	^A (control|.*(on one object))
+forms_library.rb	n0	^(D\ control|D\ class\ method_missing)$
+forms_library.rb	n1	^(D\ control|D\ current\ attributes)$
+forms_library.rb	n2	^(D\ control|D\ to_s,\ name\ from\ a\ caller)$
+forms_library.rb	n3	^(D\ control|D\ to_s,\ name\ from\ a\ hash\ key)$
+forms_library.rb	n4	^(D\ control|D\ key\ into\ a\ DSL)$
+forms_library.rb	n5	^(D\ control|D\ key\ names\ the\ method)$
+forms_library.rb	n6	^(D\ control|D\ key\ names,\ in\ a\ def)$
+forms_library.rb	n7	^(D\ control|D\ dry\ super)$
+forms_library.rb	n8	^(D\ control|D\ job\ perform_now|D\ job\ perform_later\ inline|D\ mailer|D\ other\ new|D\ a\ constant\ of\ an\ app\ class's\ name|D\ assign_attributes\ key)$
+forms_library.rb	n9	^(D\ control|D\ assign_attributes\ string\ key|D\ attributes=\ key|D\ model\ update\ key|D\ model\ save\ callback|D\ validates\ reader|D\ validate_each)$
+forms_library.rb	n10	^(D\ control|D\ validates_with|D\ to_param\ by\ a\ library|D\ as_json\ by\ a\ library|D\ attributes\ by\ a\ library|D\ persisted\?\ by\ a\ library|D\ blank\?\ empty\?)$
+forms_library.rb	n11	^(D\ control|D\ each,\ by\ Enumerable|D\ index\ or\-write|D\ index\ target|D\ subscriber|D\ model\ create\ runs\ setter|D\ rescue_from)$
+forms_library.rb	n12	^(D\ control|E\ template\ of\ a\ mailer|E\ render\ inline)$
+forms_library.rb	m0	^(D control|D mailer|D a constant of.*)$
+forms_library.rb	m1	^(D control|D current attributes)$
+forms_library.rb	m2	^(D control|E .*)$
+forms_library.rb	m3	^(D control|D to_param.*|D persisted.*)$

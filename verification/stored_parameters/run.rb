@@ -24,7 +24,7 @@ OWN = lambda do |source, at|
         .gsub(/(?<=[^:]:|self\.|all\.|o\.|def |\)\.|made\.itself\.|@kept\.)x\b(?!:)/) { "x#{at}" }
 end
 forms = FORMS.select { |name, _| name.match?(only) }
-FileUtils.rm_rf(app) if app.start_with?("/tmp/sf/")
+FileUtils.rm_rf(app) if app.start_with?("/tmp/v2/")
 FileUtils.mkdir_p(File.dirname(app))
 system("cp", "-a", ENV.fetch("SHOP"), app) or raise
 under = ->(name) { name.gsub(/(?<=[a-z0-9])(?=[A-Z])/, "_").downcase }

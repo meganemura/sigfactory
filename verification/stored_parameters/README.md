@@ -15,3 +15,11 @@ At commit 7acf0a8b40929847c49646f4328d2da46e470661, with scarp and Ruby 3.4.10, 
 - A class below makes the only method that asks private.
 
 `B the reader outside` prints `WRONG` too. The rule says that what a caller does with the value of a public reader is the caller's, so it is not counted.
+
+At commit 2d6fb75745c8211b9cac2e0adaa6b29cac87a6c9 all of these are right. `forms_library.rb` then has 16 wrong forms of one cause: the method runs again inside itself through a def that a library or Ruby calls, and the def that starts it is spelled in another form than its name.
+
+- a setter behind a key: `assign_attributes(done: true)`, `self.attributes = {...}`, `Row.new(note: 1)` run `done=` and `note=`
+- a def that a class method of a library runs on an instance: `Job.perform_now`, `Mail.done`, `CurrentAttributes`, and the `initialize` behind `new`
+- a def with a name that Active Model or Active Support calls: `validate_each`, `validate`, `attributes`, `as_json`, a subscriber's def
+- `send(@how)` in `to_s`, where a caller elsewhere gives the name
+- a constant that holds an object and has the last name of a class
