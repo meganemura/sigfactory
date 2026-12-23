@@ -82,7 +82,7 @@ class LibraryFilesTest < Minitest::Test
       changed = text.sub(/^module /) { "#{activate.join}#{required}module " }
       refute_equal text, changed
       File.write(path, changed)
-      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.check_config = true\n", mode: "a")
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.check_scripts = true\n", mode: "a")
       files.each { |name, source| Probe.write(dir, name, source) }
       yield dir
     end
