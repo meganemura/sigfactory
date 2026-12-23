@@ -961,8 +961,7 @@ module Sigfactory
     def printed_exits(places)
       found = {} #: Hash[[String, Integer, String], Array[String]]
       checked_sources(places.map(&:first).uniq).each do |path|
-        file = service.source_files.fetch(path)
-        typing = file.typing or next
+        typing = checked_file(path).typing or next
         typing.source_index.method_index.each do |method_name, entry|
           entry.definitions.each do |node|
             place = [path.to_s, node.location.line, method_name.method_name.to_s] #: [String, Integer, String]
