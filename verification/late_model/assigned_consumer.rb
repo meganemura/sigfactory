@@ -11,6 +11,9 @@ class AssignedConsumer < Minitest::Test
         FileUtils.rm_f(File.join(root, Sigfactory::Workspace::FACTS))
         File.open(File.join(root,"config/sigfactory.rb"),"a") { _1.puts "\nSigfactory.infer_types = #{ENV.fetch("INFER", "1") == "1"}" }
         source = "module LiveDispatcher; def self.run(obj, host) = obj.class.pick(host, :allocate); end"
+        selector = ENV["UNIQUE"] == "1" ? "dispatch_parcel_for" : "pick"
+        source = source.sub("pick", selector)
+        source = source.sub("obj.class.#{selector}(host,", "obj.class.send(:public_send, :#{selector}, host,") if ENV["NESTED"] == "1"
         # Mirror only the text for the scanner. Runtime continues to require the external file.
         if %w[mirror normal].include?(form)
           source = source.sub(":allocate", ":new") if form == "normal"
@@ -37,8 +40,8 @@ class AssignedConsumer < Minitest::Test
         call = %w[external visible mirror normal].include?(form) ? "LiveDispatcher.run(FactoryProbe.new, ParcelBox)" : "first"
         Probe.write(root,"app/models/factory_probe.rb", <<~SRC)
           class FactoryProbe
-            def self.pick(host, side#{default}) = host.public_send(side)
-            def first = FactoryProbe.pick(ParcelBox, :new)
+            def self.#{selector}(host, side#{default}) = host.public_send(side)
+            def first = FactoryProbe.#{selector}(ParcelBox, :new)
             def read = #{call}
           end
         SRC
