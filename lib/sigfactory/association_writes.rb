@@ -48,7 +48,7 @@ module Sigfactory
     # @rbs @related: ^(String) -> Array[String]
     # @rbs @definitions: Array[Redefined::Definition]
     # @rbs @modules: Set[String]
-    # @rbs @given: Hash[[String, String, bool], bool]
+    # @rbs @given: Hash[[String, String, bool], Integer]
 
     # Whether the app's code may make an object that passes for one of
     # another class: a text writes such a class, or names one that the
@@ -63,6 +63,31 @@ module Sigfactory
 
       named = texts.each_value.with_object(Set.new) { |text, found| found.merge(text.scan(CONSTANT)) } #: Set[untyped]
       stand_ins.any? { |name| name.split("::").values_at(0, -1).all? { named.include?(_1) } }
+    end
+
+    # The names that a text gives a method on one object: a `def self.tag` or a
+    # `class << self` in a block or in another def, where self is the object
+    # that the code runs on, and a `def order.tag` anywhere.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.on_objects(text)
+      found = [] #: Array[String]
+      queue = [[Prism.parse(text).value, false, false]] #: Array[[Prism::node, bool, bool]]
+      while (entry = queue.pop)
+        node, inside, opened = entry
+        one = ->(object) { object.is_a?(Prism::SelfNode) ? inside : !object.is_a?(Prism::ConstantReadNode) && !object.is_a?(Prism::ConstantPathNode) } #: ^(Prism::node) -> bool
+        case node
+        when Prism::DefNode
+          receiver = node.receiver
+          found << node.name.to_s if receiver.nil? ? opened : one.(receiver)
+          inside = true
+        when Prism::SingletonClassNode then opened = one.(node.expression)
+        when Prism::ClassNode, Prism::ModuleNode then opened = false
+        when Prism::BlockNode, Prism::LambdaNode then inside = true
+        end
+        node.compact_child_nodes.each { queue << [_1, inside, opened] }
+      end
+      found
     end
 
     # models gives each model's belongs_to associations with the class each
@@ -96,6 +121,25 @@ module Sigfactory
       common = found.first or return {}
 
       common.select { |place, taken| found.all? { _1[place] == taken } }
+    end
+
+    # How many places of the app's texts may give the model a method of the
+    # name in place of Active Record's: on the model, on a class or a module
+    # above or below it, on a module that code may mix into it later, or on
+    # an owner that the text does not show.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    #: (String, String, bool) -> Integer
+    def givers(owner, name, singleton)
+      key = [owner, name, singleton] #: [String, String, bool]
+      @given.fetch(key) do
+        related = @related.call(owner).to_set { last(_1) } << last(owner)
+        @given[key] = @definitions.count do |each|
+          gives = each.names.nil? ? !each.label.start_with?("prepend", "load of a computed path") : ClosedWorld.gives?(each, name)
+          gives && reaches?(each, related, singleton)
+        end
+      end
     end
 
     private
@@ -146,24 +190,11 @@ module Sigfactory
       found
     end
 
-    # Whether a text of the app may give the model a method of the name in
-    # place of Active Record's: on the model, on a class or a module above
-    # or below it, on a module that code may mix into it later, or on an
-    # owner that the text does not show.
     # @rbs owner: String
     # @rbs name: String
     # @rbs singleton: bool
     #: (String, String, bool) -> bool
-    def given?(owner, name, singleton)
-      key = [owner, name, singleton] #: [String, String, bool]
-      @given.fetch(key) do
-        related = @related.call(owner).to_set { last(_1) } << last(owner)
-        @given[key] = @definitions.any? do |each|
-          gives = each.names.nil? ? !each.label.start_with?("prepend", "load of a computed path") : ClosedWorld.gives?(each, name)
-          gives && reaches?(each, related, singleton)
-        end
-      end
-    end
+    def given?(owner, name, singleton) = givers(owner, name, singleton).positive?
 
     # @rbs definition: Redefined::Definition
     # @rbs related: Set[String]

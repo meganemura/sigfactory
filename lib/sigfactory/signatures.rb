@@ -1186,15 +1186,15 @@ module Sigfactory
         case parameter.kind
         when "req" then stage.zero? ? positional << "#{type}#{name}" : spellable = false
         when "opt" then stage <= 1 ? positional << "?#{type}#{name}" : spellable = false
-        when "rest" then stage <= 1 ? positional << "*#{rest}#{name}" : spellable = false
+        when "rest" then stage <= 1 ? positional << "*#{type == "untyped" ? rest : type}#{name}" : spellable = false
         when "keyreq", "key"
           keyword = raw.to_s
           if keyword.match?(KEYWORD) && !keywords.key?(keyword)
             keywords[keyword] = "#{"?" if parameter.kind == "key"}#{keyword}: #{options.fetch(keyword) { Signatures.argument(types.fetch(keyword, "untyped")) }}"
           else
-            others ||= ""
+            others ||= "untyped"
           end
-        when "keyrest" then others = name
+        when "keyrest" then others = "#{type}#{name}"
         end
         stage = [stage, { "opt" => 1, "rest" => 2 }.fetch(parameter.kind, 0)].max
       end
@@ -1202,11 +1202,11 @@ module Sigfactory
       options.each do |keyword, type|
         next if keywords.key?(keyword)
 
-        others ||= ""
+        others ||= "untyped"
         keywords[keyword] = "?#{keyword}: #{type}"
       end
       list = positional + keywords.values
-      list << "**untyped#{others}" if others
+      list << "**#{others}" if others
       "(#{list.join(", ")})"
     end
 
@@ -2306,6 +2306,74 @@ module Sigfactory
         Results.arms(type).size > 1 || type.start_with?("^") || type.include?("&") ? "(#{type})" : type
       end
 
+      # The method whose parameters one of the app's has, with its owner:
+      # its own, or those of the method it hands every argument to.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> [String, Facts::Method]
+      def taken(owner, method)
+        takes = @results[["::#{owner}", method.singleton, method.name]]&.takes or return [owner, method]
+        from, side, name = takes.delete_prefix("::").rpartition(/[.#]/)
+        found = namespace_of(from).defined_methods.find { _1.singleton == (side == ".") && _1.name == name }
+        # What no file of the app defines is a reader of Active Record's.
+        [from, found || method.with(parameters: [])]
+      end
+
+      # The names of the rests of a method of the app's own.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> Array[String]
+      def rests(owner, name)
+        method = namespace_of(owner.delete_prefix("::")).defined_methods.find { !_1.singleton && _1.name == name } or return []
+        method.parameters.select { Parameters::RESTS.include?(_1.kind) }.filter_map(&:name)
+      end
+
+      # The method that a delegate of a model's calls with the arguments as
+      # they came, where the facts settle it. On a singular association it
+      # is a reader of the target's, which takes none, or a method that the
+      # target's class defines; on a collection, the class method that
+      # Active Record makes the relation answer with. A call with other
+      # arguments than that one takes raises. nil where the target may be of
+      # a class that answers with another method, or where a nil target
+      # gives nil whatever the arguments are.
+      # @rbs delegation: Results::Delegation
+      #: (Results::Delegation) -> String?
+      def delegate_takes(delegation)
+        owner = delegation.owner.delete_prefix("::")
+        name, to = delegation.method, delegation.to
+        associations = @facts.model(owner)&.associations&.select { _1.name == to } || [] #: Array[Facts::Association]
+        reader = associations.first or return nil
+        target = reader.model or return nil
+        record = @facts.model(target) or return nil
+        return nil if associations.size > 1 || delegation.allow_nil != false || @declared.answers?(owner, :instance, to) || late(owner, false, to)
+        return nil if [owner, *below(owner)].any? { defines?(_1, false, to) }
+        # A class below may declare the association again, of another class.
+        return nil if below(owner).any? { |each| (@facts.model(each)&.associations || []).any? { _1.name == to && [_1.model, _1.collection] != [target, reader.collection] } }
+
+        if reader.collection
+          made = record.class_method_owners[name]
+          return nil if made.nil? || !made.singleton || !reader.extensions.empty? || record.proxy_methods.none? { _1.name == name }
+          return nil if below(target).any? { defines?(_1, true, name) } || late(made.owner, true, name) || !defines?(made.owner, true, name)
+          return nil if @declared.answers?("#{target}::ActiveRecord_Associations_CollectionProxy", :instance, name) || @declared.answers?(target, :singleton, name)
+
+          return "::#{made.owner}.#{name}"
+        end
+        return nil if below(target).any? { defines?(_1, false, name) } || late(target, false, name) || @declared.answers?(target, :instance, name)
+        return "::#{target}##{name}" if defines?(target, false, name)
+        # A module of the app's may answer ahead of the reader or behind it.
+        return nil if ancestors_of(target, false).any? { |above, _| namespace_named(above) && defines?(above, false, name) }
+
+        "::#{target}##{name}" if [*record.attributes, *record.associations].any? { _1.name == name }
+      end
+
+      # Whether a file of the app defines the method on the class or module
+      # itself.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      #: (String, bool, String) -> bool
+      def defines?(owner, singleton, name) = namespace_of(owner).defined_methods.any? { _1.singleton == singleton && _1.name == name }
+
       # The hypotheses a method's result type stands on, as an annotation:
       # every type of a run that took one stands on it, since a body's
       # type reads what the methods it calls return.
@@ -2654,7 +2722,7 @@ module Sigfactory
           end
           Parameters::Method.new(owner: "::#{owner}", name: name, parameters: found.fetch(key).parameters,
                                  callers: callers.sort.map { "::#{_1}" }, open: reason && "#{reason}, so sigfactory leaves its parameters untyped",
-                                 forwarders: [], above: (callers.flat_map { reach.fetch(_1) }.uniq - callers).sort.map { "::#{_1}" })
+                                 forwarders: [], above: (callers.flat_map { reach.fetch(_1) }.uniq - callers).sort.map { "::#{_1}" }, unfollowed: {})
         end
       end
 
@@ -2689,7 +2757,7 @@ module Sigfactory
                      else overridden(owner, name, callers)
                      end
             Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
-                                   callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [])
+                                   callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [], unfollowed: {})
           end
         end + (every ? own_class_publics(own) : [])
       end
@@ -2783,7 +2851,7 @@ module Sigfactory
             callers = [owner, *heirs].flat_map { ["::#{_1}", "singleton(::#{_1})"] } +
                       forwarders.map { _1.split("#").fetch(0) } + %w[::Class ::Module]
             Parameters::Method.new(owner: "::#{owner}", name: "self.#{name}", parameters: method.parameters,
-                                   callers: callers.sort, open: reason, forwarders: forwarders.sort, above: [])
+                                   callers: callers.sort, open: reason, forwarders: forwarders.sort, above: [], unfollowed: {})
           end
         end
       end
@@ -5901,8 +5969,9 @@ module Sigfactory
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own
           result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
-          shapes = @writer.overloads(@name, method, block)
-          shapes = ["#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block}"] if shapes.empty?
+          from, taking = @writer.taken(@name, method)
+          shapes = @writer.overloads(from, taking, block)
+          shapes = ["#{Signatures.parameters(taking.parameters, types: @writer.parameter_types(from, taking))} #{block}"] if shapes.empty?
           written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"
           written = Signatures.pure(written) if visibility.empty? && @writer.pure_result?(@name, method)
           own ? "#{@writer.hypotheses_of(@name, method)}#{written}" : written

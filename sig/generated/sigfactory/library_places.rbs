@@ -19,7 +19,15 @@ module Sigfactory
     # without. passes says which of nil and false it takes beside those.
     # any says that no way through the method asks the value for a method
     # that some object lacks, keeps it, gives it back, or hands it to code
-    # that may do one of these.
+    # that may do one of these. asks then holds methods that every object
+    # answers and that some way calls on it, as to_s. calls names the methods
+    # that the way runs on an object of the app's own, such as a view: the
+    # row says nothing where the app may answer one of them.
+    #
+    # A method that ends in #* is every method of the class that no row names
+    # and that the caller found the class to answer (Interfaces.elements), and
+    # the place ** is each value of its keyword rest, one at a key with no row
+    # of its own among them.
     class Place < Data
       attr_reader method(): String
 
@@ -31,12 +39,14 @@ module Sigfactory
 
       attr_reader any(): bool
 
-      def self.new: (String method, Integer | String place, Array[String] asks, Array[String] passes, bool any) -> instance
-                  | (method: String, place: Integer | String, asks: Array[String], passes: Array[String], any: bool) -> instance
+      attr_reader calls(): Array[String]
 
-      def self.members: () -> [ :method, :place, :asks, :passes, :any ]
+      def self.new: (String method, Integer | String place, Array[String] asks, Array[String] passes, bool any, Array[String] calls) -> instance
+                  | (method: String, place: Integer | String, asks: Array[String], passes: Array[String], any: bool, calls: Array[String]) -> instance
 
-      def members: () -> [ :method, :place, :asks, :passes, :any ]
+      def self.members: () -> [ :method, :place, :asks, :passes, :any, :calls ]
+
+      def members: () -> [ :method, :place, :asks, :passes, :any, :calls ]
     end
 
     # A key is only hashed and compared with `eql?`, which every object
@@ -53,5 +63,7 @@ module Sigfactory
     # @rbs place: Integer | String
     # : (String, Integer | String) -> Place?
     def at: (String, Integer | String) -> Place?
+
+    KEYS: String
   end
 end

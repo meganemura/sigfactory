@@ -1432,6 +1432,39 @@ module Sigfactory
       # : (String, Facts::Method) -> String?
       def result_type: (String, Facts::Method) -> String?
 
+      # The method whose parameters one of the app's has, with its owner:
+      # its own, or those of the method it hands every argument to.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> [String, Facts::Method]
+      def taken: (String, Facts::Method) -> [ String, Facts::Method ]
+
+      # The names of the rests of a method of the app's own.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> Array[String]
+      def rests: (String, String) -> Array[String]
+
+      # The method that a delegate of a model's calls with the arguments as
+      # they came, where the facts settle it. On a singular association it
+      # is a reader of the target's, which takes none, or a method that the
+      # target's class defines; on a collection, the class method that
+      # Active Record makes the relation answer with. A call with other
+      # arguments than that one takes raises. nil where the target may be of
+      # a class that answers with another method, or where a nil target
+      # gives nil whatever the arguments are.
+      # @rbs delegation: Results::Delegation
+      # : (Results::Delegation) -> String?
+      def delegate_takes: (Results::Delegation) -> String?
+
+      # Whether a file of the app defines the method on the class or module
+      # itself.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # : (String, bool, String) -> bool
+      def defines?: (String, bool, String) -> bool
+
       # The hypotheses a method's result type stands on, as an annotation:
       # every type of a run that took one stands on it, since a body's
       # type reads what the methods it calls return.

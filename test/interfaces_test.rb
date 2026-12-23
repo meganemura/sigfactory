@@ -192,12 +192,26 @@ class InterfacesTest < Minitest::Test
      "store_accessor :settings, *names", "setting \"ra\" \"ise\"", "setting \"\\x72aise\"", "enum :status, raise: 0", "setting :a, raise: { default: 1 }"].each do |line|
       assert_equal line != "store_accessor :settings, *names", of.(line).call(:raise), line
     end
-    ["skip_before_action :a, raise: false", "config.on_error = :raise", "all.each(&:raise)", "send(:raise)", "puts \"\#{title} raise\"", "puts \"\#{title}raise\"", "translate \"a\", raise: true"].each do |line|
+    ["skip_before_action :a, raise: false", "config.on_error = :raise", "all.each(&:raise)", "send(:raise)", "puts \"\#{title} raise\"", "puts \"\#{title}raise\"", "translate \"a\", raise: true", "before(:raise) { sign_in }"].each do |line|
       refute of.(line).call(:raise), line
     end
     # The booted app holds what a name that no text spells gave.
     assert replaced.("class Q\n  store_accessor :settings, *names\nend", ["raise"]).call(:raise)
     refute replaced.("class Q\n  store_accessor :settings, *names\nend", ["title"]).call(:raise)
+  end
+
+  # A rest is an Array, which no class of the app's own stands in front of.
+  def test_a_name_that_the_app_gives_a_list
+    space = ->(name, kind) { Sigfactory::Facts::Namespace.new(name:, kind:, superclass: nil, includes: [], extends: [], self_type: nil, constants: [], defined_methods: [], generated_methods: [], record: nil, url_helpers: nil, mailer_actions: [], mailer_prefixes: [], prepends: [], gem_methods: []) }
+    listed = lambda do |text|
+      Interfaces.replaced_on_lists(Sigfactory::Redefined.definitions({ "q.rb" => text }), { "q.rb" => text }, [space.("Lines", "class"), space.("Loud", "module"), space.("Array", "class")]).call(:each)
+    end
+    refute listed.("class Lines\n  def each = yield(1)\nend")
+    refute listed.("class Lines\n  def self.each = yield(1)\nend")
+    assert listed.("module Loud\n  def each = yield(1)\nend")
+    assert listed.("class Array\n  def each = yield(1)\nend")
+    assert listed.("class Lines\n  Array.define_method(:each) { 1 }\nend")
+    assert listed.("def Array(list) = list.define_singleton_method(:each) { 1 }")
   end
 
   def test_a_def_that_takes_a_block

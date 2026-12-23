@@ -150,6 +150,10 @@ module Sigfactory
     # passes a call of the model class method name to that method, so a
     # call that reaches one of them reaches the method too. above holds the
     # superclasses and modules the callers' instances also run code of.
+    # unfollowed gives, by the kind of a rest (`rest`, `keyrest`), why the
+    # body may change the list of values or hand it on whole (Rests), nil
+    # where it does neither: a type of each value then says nothing of what
+    # the body reads.
     class Method < Data
       attr_reader owner(): String
 
@@ -165,12 +169,14 @@ module Sigfactory
 
       attr_reader above(): Array[String]
 
-      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders, Array[String] above) -> instance
-                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String], above: Array[String]) -> instance
+      attr_reader unfollowed(): Hash[String, String]
 
-      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above ]
+      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders, Array[String] above, Hash[String, String] unfollowed) -> instance
+                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String], above: Array[String], unfollowed: Hash[String, String]) -> instance
 
-      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above ]
+      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed ]
+
+      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed ]
     end
 
     class Method
@@ -181,8 +187,9 @@ module Sigfactory
       # @rbs open: String?
       # @rbs forwarders: Array[String]
       # @rbs above: Array[String]
-      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String]) -> void
-      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String]) -> void
+      # @rbs unfollowed: Hash[String, String]
+      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String]) -> void
+      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String]) -> void
     end
 
     # Where a node is written: the kind of the body around it, and the def
@@ -261,9 +268,17 @@ module Sigfactory
     # The types of a receiver that may be an instance of any class.
     ANY: Array[String]
 
-    # The kinds of parameters a type is written for. A rest, a keyword
-    # rest, and a block stay untyped.
+    # The kinds of parameters a type is written for: a block stays untyped.
+    # The type of a rest is the type of each value in it.
     TYPED_KINDS: Array[String]
+
+    # The kinds that hold any number of values.
+    RESTS: Array[String]
+
+    # A type with a list or a hash in it. The body reads each value of a rest
+    # under the name that a block gives it, and a change of the value by that
+    # name is not followed back to the call.
+    CHANGEABLE: Regexp
 
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
@@ -590,6 +605,13 @@ module Sigfactory
     # @rbs call: Call
     # : (Array[Facts::Parameter], Call) -> Hash[String, String?]?
     def self.match: (Array[Facts::Parameter], Call) -> Hash[String, String?]?
+
+    # The types of the values that a call which fits the parameters passes
+    # beyond the ones with a name, by the kind of the rest that takes them.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    # : (Array[Facts::Parameter], Call) -> Hash[String, Array[String]]
+    def self.beyond: (Array[Facts::Parameter], Call) -> Hash[String, Array[String]]
 
     # The names with the ones that the texts settle in their place: what each
     # caller writes for a send, and what the code of a string calls once the

@@ -66,10 +66,46 @@ class ParametersTest < Minitest::Test
     assert_equal "::Float", decide(found, calls).fetch("d")
   end
 
-  def test_a_rest_takes_what_is_left_and_stays_untyped_itself
+  def test_a_rest_takes_what_is_left
     found = method("stow", [parameter("req", "a"), parameter("rest", "more"), parameter("req", "z")])
     calls = [call("stow", [["int", "::Integer"], ["str", "::String"], ["str", "::String"], ["sym", "::Symbol"]])]
-    assert_equal({ "a" => "::Integer", "z" => "::Symbol" }, decide(found, calls))
+    assert_equal({ "a" => "::Integer", "more" => "::String", "z" => "::Symbol" }, decide(found, calls))
+    calls << call("stow", [["int", "::Integer"], ["sym", "::Symbol"]], line: 5)
+    assert_equal "::String", decide(found, calls).fetch("more")
+    calls << call("stow", [["int", "::Integer"], ["int", "::Integer"], ["sym", "::Symbol"]], line: 6)
+    # A body may read each by its place, so no type of them together is given.
+    assert_equal "its calls pass values of several classes (::Integer | ::String), and each may have its own place, so sigfactory leaves it untyped", decide(found, calls).fetch("more")
+    calls << call("stow", [["int", "::Integer"], ["int", "::Integer"], ["lvar", "untyped"], ["sym", "::Symbol"]], line: 7)
+    assert_equal "the value passed at app/models/crate.rb:7 is untyped, so sigfactory leaves it untyped", decide(found, calls).fetch("more")
+  end
+
+  def test_a_keyword_rest_takes_the_keywords_with_no_name
+    found = method("stow", [parameter("key", "size"), parameter("keyrest", "**")])
+    calls = [call("stow", [], keywords: { "size" => "::Integer", "tag" => "::String", "note" => "nil" })]
+    assert_equal({ "size" => "::Integer", "**" => "its calls pass values of several classes (::String | nil), and each may have its own place, so sigfactory leaves it untyped" }, decide(found, calls))
+    alike = [call("stow", [], keywords: { "size" => "::Integer", "tag" => "::String", "note" => "::String" })]
+    assert_equal "::String", decide(found, alike).fetch("**")
+    spread = [*calls, call("stow", [], keywords: { "tag" => "::String" }, spread: "a keyword splat", line: 9)]
+    assert_match(/the call at app\/models\/crate.rb:9 passes a keyword splat/, decide(found, spread).fetch("**"))
+  end
+
+  def test_a_rest_of_lists_has_no_type
+    found = method("stow", [parameter("rest", "more")])
+    ["::Array[::String]", "[::Integer]", "::String | [::Integer]", "{ a: ::Integer }", "::Hash[::Symbol, ::String] | nil"].each do |type|
+      assert_match(/a list or a hash/, decide(found, [call("stow", [["send", type]])]).fetch("more"), type)
+    end
+  end
+
+  def test_a_rest_that_no_call_fills_has_no_type
+    found = method("stow", [parameter("req", "a"), parameter("rest", "more")])
+    assert_equal({ "a" => "::Integer", "more" => "no call that sigfactory reads passes a value to it, so sigfactory leaves it untyped" }, decide(found, [call]))
+  end
+
+  # The type speaks of what the calls pass, which a body that changes the
+  # list no longer reads.
+  def test_a_rest_that_the_body_may_change_has_no_type
+    found = method("stow", [parameter("req", "a"), parameter("rest", "more")]).with(unfollowed: { "rest" => "the body changes it" })
+    assert_equal({ "a" => "::Integer", "more" => "the body changes it, so sigfactory leaves it untyped" }, decide(found, [call("stow", [["int", "::Integer"], ["str", "::String"]])]))
   end
 
   def test_each_parameter_is_decided_alone
@@ -96,8 +132,8 @@ class ParametersTest < Minitest::Test
     assert_equal({ "size" => reason }, decide(found, [call("stow", [], keywords: { "size" => "::Integer", "other" => "::Integer" })]))
   end
 
-  def test_rests_and_blocks_get_no_decision
-    found = method("stow", [parameter("rest", "items"), parameter("keyrest", "options"), parameter("block", "blk")])
+  def test_a_block_gets_no_decision
+    found = method("stow", [parameter("block", "blk")])
     assert_empty P.decide([found], [call], [])
   end
 
@@ -365,7 +401,7 @@ end
     refute_includes(shaped.(keyed, [named, loose.with(arguments: [], keywords: { "step" => "untyped" })]).values, opened, "a required keyword left out")
     refute_includes(shaped.(keyed, [named, loose]).values, opened, "a positional value to keywords alone")
     rest = method("initialize", [parameter("keyreq", "base"), parameter("keyrest", "rest")])
-    assert_equal({ "base" => opened }, shaped.(rest, [named, loose.with(arguments: [], keywords: { "base" => "untyped", "other" => "untyped" })]))
+    assert_equal({ "base" => opened, "rest" => opened }, shaped.(rest, [named, loose.with(arguments: [], keywords: { "base" => "untyped", "other" => "untyped" })]))
   end
 
   def test_an_unresolved_new_on_a_constant_of_another_class_leaves_initialize_closed

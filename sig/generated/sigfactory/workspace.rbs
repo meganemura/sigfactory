@@ -1756,6 +1756,33 @@ module Sigfactory
     # : (Facts, Signatures::Writer, Array[Redefined::Definition], ^(Symbol) -> bool, Hash[String, String]) -> (^(Prism::CallNode, Array[String]) -> Hash[Needs::place, [String, bool]])
     def association_writes: (Facts, Signatures::Writer, Array[Redefined::Definition], ^(Symbol) -> bool, Hash[String, String]) -> ^(Prism::CallNode, Array[String]) -> Hash[Needs::place, [ String, bool ]]
 
+    # The method whose parameters each delegate has (Writer#delegate_takes),
+    # where no text of the app may give the delegate, what it calls first, or
+    # the method another body than the one the facts show.
+    # @rbs delegations: Array[Results::Delegation]
+    # @rbs methods: Array[Results::Method]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs whole: Hash[String, String] -- every text of the app
+    # : (Array[Results::Delegation], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[String, String], String]
+    def delegate_takes: (Array[Results::Delegation], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[ String, String ], String]
+
+    # Why the rests of each delegate that takes no other method's
+    # parameters stay untyped, one row for each.
+    # @rbs delegations: Array[Results::Delegation]
+    # @rbs handing: Hash[[String, String], String]
+    # @rbs undelegated: String?
+    # @rbs writer: Signatures::Writer
+    # : (Array[Results::Delegation], Hash[[String, String], String], String?, Signatures::Writer) -> Array[Parameters::Decision]
+    def delegate_rests: (Array[Results::Delegation], Hash[[ String, String ], String], String?, Signatures::Writer) -> Array[Parameters::Decision]
+
+    # The methods with why the body of each may change the list of values
+    # that a rest of it holds, or hand it on whole.
+    # @rbs needs: Needs
+    # @rbs methods: Array[Parameters::Method]
+    # : (Needs, Array[Parameters::Method]) -> Array[Parameters::Method]
+    def self.following: (Needs, Array[Parameters::Method]) -> Array[Parameters::Method]
+
     # What the signatures that sigfactory wrote declare, in the files that
     # may give a method a block it cannot do without.
     # : () -> Declarations

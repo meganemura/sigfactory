@@ -139,6 +139,10 @@ module Sigfactory
     # passes a call of the model class method name to that method, so a
     # call that reaches one of them reaches the method too. above holds the
     # superclasses and modules the callers' instances also run code of.
+    # unfollowed gives, by the kind of a rest (`rest`, `keyrest`), why the
+    # body may change the list of values or hand it on whole (Rests), nil
+    # where it does neither: a type of each value then says nothing of what
+    # the body reads.
     Method = Data.define(
       :owner, #: String
       :name, #: String
@@ -146,7 +150,8 @@ module Sigfactory
       :callers, #: Array[String]
       :open, #: String?
       :forwarders, #: Array[String]
-      :above #: Array[String]
+      :above, #: Array[String]
+      :unfollowed #: Hash[String, String]
     )
 
     class Method
@@ -157,8 +162,9 @@ module Sigfactory
       # @rbs open: String?
       # @rbs forwarders: Array[String]
       # @rbs above: Array[String]
-      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String]) -> void
-      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: [], above: []) = super
+      # @rbs unfollowed: Hash[String, String]
+      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String]) -> void
+      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: [], above: [], unfollowed: {}) = super
     end
 
     # Where a node is written: the kind of the body around it, and the def
@@ -223,9 +229,17 @@ module Sigfactory
     # The types of a receiver that may be an instance of any class.
     ANY = %w[untyped top ::Object ::BasicObject ::Kernel].freeze #: Array[String]
 
-    # The kinds of parameters a type is written for. A rest, a keyword
-    # rest, and a block stay untyped.
-    TYPED_KINDS = %w[req opt keyreq key].freeze #: Array[String]
+    # The kinds of parameters a type is written for: a block stays untyped.
+    # The type of a rest is the type of each value in it.
+    TYPED_KINDS = %w[req opt keyreq key rest keyrest].freeze #: Array[String]
+
+    # The kinds that hold any number of values.
+    RESTS = %w[rest keyrest].freeze #: Array[String]
+
+    # A type with a list or a hash in it. The body reads each value of a rest
+    # under the name that a block gives it, and a change of the value by that
+    # name is not followed back to the call.
+    CHANGEABLE = /::(?:Array|Hash|Set)\b|\A[\[{]|\| [\[{]/ #: Regexp
 
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
@@ -860,7 +874,9 @@ module Sigfactory
       # The checker holds a default to the type, whether a call leaves the
       # parameter out or not.
       passed = typed.to_h { [_1.name.to_s, [defaults.fetch([method.owner, method.name, _1.name.to_s], nil)].compact] } #: Hash[String, Array[String]]
-      refused = {} #: Hash[String, String]
+      refused = typed.filter_map do |parameter|
+        why = method.unfollowed[parameter.kind] and [parameter.name.to_s, "#{why}, #{left}"]
+      end.to_h #: Hash[String, String]
       sure = calls.to_set(&:object_id)
       known = {} #: Hash[String, Array[String]]
       (calls.sort_by { [_1.path, _1.line] } + loose.sort_by { [_1.path, _1.line] }).each do |call|
@@ -879,13 +895,22 @@ module Sigfactory
         # stays untyped rather than take a nil it may never get. A type is
         # matched to the argument by its text, which can only refuse more.
         held = call.arguments.filter_map { _2 if public && _1 == "ivar" && Results.arms(_2).include?("nil") }
+        more = beyond(method.parameters, call)
+        given = [] #: Array[[String, String?]]
         typed.each do |parameter|
           name = parameter.name.to_s
-          next unless matched.key?(name)
-
-          type = matched[name] || defaults.fetch([method.owner, method.name, name], nil)
+          if RESTS.include?(parameter.kind)
+            more.fetch(parameter.kind).each { given << [name, _1] }
+          elsif matched.key?(name)
+            given << [name, matched[name] || defaults.fetch([method.owner, method.name, name], nil)]
+          end
+        end
+        lists = typed.select { RESTS.include?(_1.kind) }.map { _1.name.to_s }
+        given.each do |name, type|
           if type.nil?
             refused[name] ||= "the call at #{place} leaves it to its default, #{left}"
+          elsif lists.include?(name) && type.match?(CHANGEABLE)
+            refused[name] ||= "the value passed at #{place} is a list or a hash, which the body may change, #{left}"
           elsif held.include?(type)
             refused[name] ||= "the value passed at #{place} is an instance variable that may be nil there, and a guard may hold it, which sigfactory notes only after the rounds, #{left}"
           elsif (refusal = Results.unwritten(type))
@@ -912,8 +937,14 @@ module Sigfactory
       typed.map do |parameter|
         name = parameter.name.to_s
         next [name, [nil, refused[name]]] if refused.key?(name)
+        next [name, [nil, "no call that sigfactory reads passes a value to it, #{left}"]] if RESTS.include?(parameter.kind) && passed.fetch(name).empty?
 
-        [name, Results.typed(Results.union(passed.fetch(name)), "its type", ", #{left}")]
+        type = Results.union(passed.fetch(name))
+        # Each value has its own place in the list, and the body may read each
+        # by its place. A type of all of them together would refuse that body.
+        next [name, [nil, "its calls pass values of several classes (#{type}), and each may have its own place, #{left}"]] if RESTS.include?(parameter.kind) && Results.arms(type.to_s).size > 1
+
+        [name, Results.typed(type, "its type", ", #{left}")]
       end
     end
 
@@ -966,6 +997,19 @@ module Sigfactory
 
       keywords.each { found[_1.name.to_s] = call.keywords[_1.name.to_s] }
       found
+    end
+
+    # The types of the values that a call which fits the parameters passes
+    # beyond the ones with a name, by the kind of the rest that takes them.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    #: (Array[Facts::Parameter], Call) -> Hash[String, Array[String]]
+    def self.beyond(parameters, call)
+      ahead = parameters.take_while { _1.kind != "rest" }.count { %w[req opt].include?(_1.kind) }
+      behind = parameters.drop_while { _1.kind != "rest" }.count { _1.kind == "req" }
+      named = parameters.select { %w[keyreq key].include?(_1.kind) }.map { _1.name.to_s }
+      given = call.arguments.map(&:last)
+      { "rest" => given[ahead...(given.size - behind)] || [], "keyrest" => call.keywords.except(*named).values.compact }
     end
 
     # The names with the ones that the texts settle in their place: what each

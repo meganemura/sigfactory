@@ -28,6 +28,7 @@ require_relative "reassigned"
 require_relative "frame_writes"
 require_relative "next_values"
 require_relative "rest_keys"
+require_relative "rests"
 require_relative "repeated_reads"
 require_relative "overrides"
 require_relative "nil_calls"
@@ -3605,6 +3606,10 @@ module Sigfactory
       end
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts, facts.templates, library: outside, replaced: replaced_halts(texts, facts))
+      handing = undelegated ? {} : delegate_takes(delegations, methods, writer, facts, apart.merge(texts)) #: Hash[[String, String], String]
+      bodies = Needs.new(texts, ->(_, _) { [] }, others: apart.values)
+      takers = Workspace.following(bodies, takers)
+      publics = Workspace.following(bodies, publics)
       # A variable an attribute reader hands out, or one the texts read by
       # reflection, may hold a collection that code outside changes.
       exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
@@ -3881,6 +3886,8 @@ module Sigfactory
                       (@closed_world ? Parameters.decide_public(publics, reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals) : []),
           interfaces: []
         )
+        found = found.with(methods: found.methods.map { |row| (takes = row.singleton ? nil : handing[[row.owner, row.name]]) ? row.with(takes:) : row },
+                           parameters: found.parameters + delegate_rests(delegations, handing, undelegated, writer))
         found = found.with(methods: with_supers(found.methods, results, supers, facts)) unless supers.empty?
         unless reasons.empty?
           withheld = {} #: Hash[[String, String, bool], String]
@@ -4467,16 +4474,19 @@ module Sigfactory
       hand = ENV["SIGFACTORY_HANDED_ON"] == "1" && !plain?
       marked = hand ? handed.marked(known) : [] #: Array[Interfaces::Decision]
       handed.hear(check.call(decisions.with(interfaces: marked)).fetch(1)) unless marked.empty?
-      listed = LibraryPlaces.new(LibraryPlaces::RUBY + Contracts.places(@contracts, facts.bodies))
+      listed = LibraryPlaces.new(LibraryPlaces::RUBY + Contracts.places(@contracts, facts.bodies).reject { |row| row.calls.any? { replaced.call(_1.to_sym) } })
+      targets = Interfaces.elements(targets, whole, known.everyone)
       library = ->(key, place) { listed.at(key, place) } #: ^(String, Needs::place) -> LibraryPlaces::Place?
       stored = stored(keeping, methods_of, targets, writer, whole)
       told = Interfaces.narrowed(calls, doubted)
-      needs = Needs.new(texts, targets, once:, replaced:, takes:, library:, told:, stored:, wants: ->(path, call, spots) { hand ? handed.types(path, call, spots) : [] })
+      on_lists = Interfaces.replaced_on_lists(definitions, whole, facts.namespaces)
+      needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, wants: ->(path, call, spots) { hand ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
-                                                 narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), library:, stored:)
+                                                 narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), library:,
+                                                 landed: ->(key, call, place) { needs.landed(key, call, place) }, listed: on_lists, uses: ->(definition, place) { needs.uses(definition, place) }, stored:)
       only = lambda do |key, place|
         found = methods_of.fetch(key, [])
-        !found.empty? && found.all? { |each| (name = Needs.places(each.node)[place]) && handed.only?(each, name) }
+        !found.empty? && found.all? { |each| (name = Needs.all_places(each.node)[place]) && handed.only?(each, name) }
       end #: ^(String, Needs::place) -> bool
       rows, refused = Interfaces.candidates(needs, known, any, answers: ->(type, name) { writer.shows?(type, name) }, only:)
       return refused if rows.empty?
@@ -4559,6 +4569,77 @@ module Sigfactory
       modules = facts.namespaces.select { _1.kind == "module" }.to_set(&:name)
       writes = AssociationWrites.new(models, columns, ->(name) { writer.related(name) }, definitions, modules)
       ->(call, reached) { writes.of(call, reached) }
+    end
+
+    # The method whose parameters each delegate has (Writer#delegate_takes),
+    # where no text of the app may give the delegate, what it calls first, or
+    # the method another body than the one the facts show.
+    # @rbs delegations: Array[Results::Delegation]
+    # @rbs methods: Array[Results::Method]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs whole: Hash[String, String] -- every text of the app
+    #: (Array[Results::Delegation], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[String, String], String]
+    def delegate_takes(delegations, methods, writer, facts, whole)
+      plain = methods.reject { _1.singleton || _1.declared || _1.overloaded || _1.replaced }.to_set { [_1.owner, _1.name] }
+      found = {} #: Hash[Results::Delegation, String]
+      delegations.each do |each|
+        takes = plain.include?([each.owner, each.name]) ? writer.delegate_takes(each) : nil
+        found[each] = takes if takes
+      end
+      return {} if found.empty?
+
+      # A delegate line in the included block of a concern names no owner, and
+      # the booted app says which classes ran it.
+      placed = whole.values.flat_map { Outline.included_delegations(_1) }.map { _1.fetch(1) }.tally
+      loose = ->(each) { each.label == "delegate" && each.owners.nil? && each.names&.all?(String) } #: ^(Redefined::Definition) -> bool
+      definitions = Redefined.definitions(whole)
+      lines = definitions.select(&loose).flat_map { _1.names.to_a }.tally
+      settled = definitions.reject { |each| loose.call(each) && each.names.to_a.all? { lines[_1] == placed[_1.to_s] } }
+      writes = AssociationWrites.new({}, {}, ->(name) { writer.related(name) }, settled, facts.namespaces.select { _1.kind == "module" }.to_set(&:name))
+      # A method that code gives one object answers ahead of the class's own.
+      objects = whole.values.flat_map { AssociationWrites.on_objects(_1) }.to_set
+      found.select do |each, takes|
+        owner, side, name = takes.rpartition(/[.#]/)
+        next false if objects.intersect?(Set[each.to, each.name, name.to_s])
+
+        own = writer.defines?(owner.delete_prefix("::"), side == ".", name) ? 1 : 0
+        writes.givers(each.owner, each.to, false).zero? && writes.givers(each.owner, each.name, false) <= 1 && writes.givers(owner, name, side == ".") <= own
+      end.transform_keys { |each| [each.owner, each.name] }
+    end
+
+    # Why the rests of each delegate that takes no other method's
+    # parameters stay untyped, one row for each.
+    # @rbs delegations: Array[Results::Delegation]
+    # @rbs handing: Hash[[String, String], String]
+    # @rbs undelegated: String?
+    # @rbs writer: Signatures::Writer
+    #: (Array[Results::Delegation], Hash[[String, String], String], String?, Signatures::Writer) -> Array[Parameters::Decision]
+    def delegate_rests(delegations, handing, undelegated, writer)
+      delegations.uniq { [_1.owner, _1.name] }.reject { handing.key?([_1.owner, _1.name]) }.flat_map do |each|
+        unsure = each.allow_nil == false ? "the text does not settle which method that is" : "a nil #{each.to} may give nil whatever they are"
+        why = undelegated || "it hands its arguments to #{each.method} on #{each.to}, and #{unsure}"
+        writer.rests(each.owner, each.name).map do |parameter|
+          Parameters::Decision.new(owner: each.owner, method: each.name, parameter:, type: nil, reason: "#{why}, so sigfactory leaves it untyped")
+        end
+      end
+    end
+
+    # The methods with why the body of each may change the list of values
+    # that a rest of it holds, or hand it on whole.
+    # @rbs needs: Needs
+    # @rbs methods: Array[Parameters::Method]
+    #: (Needs, Array[Parameters::Method]) -> Array[Parameters::Method]
+    def self.following(needs, methods)
+      methods.map do |method|
+        kinds = method.parameters.map(&:kind) & Parameters::RESTS
+        next method if kinds.empty?
+
+        key = method.name.start_with?("self.") ? "#{method.owner}.#{method.name.delete_prefix("self.")}" : "#{method.owner}##{method.name}"
+        method.with(unfollowed: kinds.filter_map do |kind|
+          why = needs.unfollowed(key, kind == "rest" ? Rests::LIST : Rests::KEYS) || ("no text shows its def, which may change it" unless needs.methods.key?(key)) and [kind, why]
+        end.to_h)
+      end
     end
 
     # What the signatures that sigfactory wrote declare, in the files that
@@ -4805,7 +4886,7 @@ module Sigfactory
       @hypotheses = found.fetch("hypotheses", []).map(&:to_s)
       Results::Decisions.new(
         methods: found.fetch("methods").map do
-          Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true)
+          Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true, takes: _1["takes"])
         end,
         variables: found.fetch("variables").map { Results::Variable.new(owner: _1.fetch("owner"), name: _1.fetch("name"), type: _1["type"], reason: _1["reason"]) },
         parameters: found.fetch("parameters").map do
@@ -5096,7 +5177,7 @@ module Sigfactory
         else each.to_h
         end
       end
-      written = { key: key, methods: decisions.methods.map { |decision| decision.pure ? decision.to_h : decision.to_h.except(:pure) }, variables: decisions.variables.map(&:to_h),
+      written = { key: key, methods: decisions.methods.map { |decision| decision.to_h.reject { |field, value| (field == :pure && !value) || (field == :takes && value.nil?) } }, variables: decisions.variables.map(&:to_h),
                   parameters: parameters, hypotheses: @hypotheses } #: Hash[Symbol, untyped]
       written[:interfaces] = decisions.interfaces.map { |each| (each.kept ? each.to_h : each.to_h.except(:kept)).merge(given: each.given.map(&:to_h), **(Interfaces.any?(each) ? { any: true } : {}), **takes.call(each)) } unless decisions.interfaces.empty?
       text = JSON.pretty_generate(written)
