@@ -166,6 +166,14 @@ module Sigfactory
     # : (Prism::DefNode, String) -> Array[Integer]?
     def self.rooms: (Prism::DefNode, String) -> Array[Integer]?
 
+    # The calls as they are with no interface: one on a value known only by
+    # what is asked of it names no method of the app, and a value of such a
+    # type is untyped to whoever takes it. A body with no room to read its
+    # parameter as untyped holds such calls.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.unsettled: (Array[Parameters::Call]) -> Array[Parameters::Call]
+
     # What a call surely reaches, as Needs asks it: every method that the
     # checker names for a call of the name on the line, and those that may
     # answer in its place. Nothing where a call of the line is not resolved,

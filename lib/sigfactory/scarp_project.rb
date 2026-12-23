@@ -689,7 +689,7 @@ module Sigfactory
     #: (?Array[String]) -> Array[Parameters::Call]
     def calls(paths = [])
       files = @files || check
-      files.keys.sort.flat_map do |path|
+      found = files.keys.sort.flat_map do |path|
         file = files.fetch(path)
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
         next [] if @templates.key?(path)
@@ -711,7 +711,8 @@ module Sigfactory
           choices << [entry.dig("start", "line"), entry.fetch("method_name")]
         end
         hold_loop_arguments(calls, root, parents, choices)
-      end
+      end #: Array[Parameters::Call]
+      Interfaces.unsettled(found)
     end
 
     # The files of scarp's document, which is the calls JSON a rename tool

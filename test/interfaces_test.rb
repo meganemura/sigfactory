@@ -109,6 +109,14 @@ class InterfacesTest < Minitest::Test
     assert_equal "the checker reads q.rb:1 in another way with it", refuted(path: "q.rb", line: 1, message: other)
   end
 
+  def test_a_call_on_an_interface_reaches_nothing_the_app_defines
+    asked = call(2).with(receiver: "lvar", receiver_type: "::Sigfactory::_Needs_name", reached: ["::Sigfactory::_Needs_name#name"])
+    handed = call(4).with(arguments: [["lvar", "(::Sigfactory::_Needs_name | nil)"], ["int", "::Integer"]], keywords: { "to" => "::Sigfactory::_Needs_name", "of" => "::String" })
+    found = Interfaces.unsettled([asked, handed, call(8)])
+    assert_equal [asked.with(kind: "untyped", receiver_type: "untyped", reached: []),
+                  handed.with(arguments: [%w[lvar untyped], ["int", "::Integer"]], keywords: { "to" => "untyped", "of" => "::String" }), call(8)], found
+  end
+
   def test_a_name_that_an_object_may_answer_on_its_own_is_loose
     text = "class A\n  def plain = 1\n  def self.on_class = 1\n  class << self\n    def opened = 1\n  end\nend\nmodule M\n  def mixed = 1\nend\nx = A.new\ndef x.single = 1\nrefine(A) { def refined = 1 }\nA.define_method(:given) { 1 }\n"
     assert_equal %w[given mixed opened refined single], Interfaces.loose({ "a.rb" => text }).to_a.sort

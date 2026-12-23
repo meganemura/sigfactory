@@ -197,6 +197,23 @@ module Sigfactory
       places if places.all? { bytes.match?(/\G[ \t]*(?:#[^\n]*)?\r?(?:\n|\z)/n, _1) }
     end
 
+    # The calls as they are with no interface: one on a value known only by
+    # what is asked of it names no method of the app, and a value of such a
+    # type is untyped to whoever takes it. A body with no room to read its
+    # parameter as untyped holds such calls.
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.unsettled(calls)
+      mark = "::#{NAMESPACE}::#{PREFIX}"
+      plain = ->(type) { type.include?(mark) ? "untyped" : type } #: ^(String) -> String
+      calls.map do |call|
+        next call unless [call.receiver_type, *call.reached, *call.arguments.map(&:last), *call.keywords.values].any? { _1.to_s.include?(mark) }
+
+        call = call.with(kind: "untyped", receiver_type: "untyped", reached: []) if call.reached.any? { _1.start_with?(mark) }
+        call.with(receiver_type: call.receiver_type&.then(&plain), arguments: call.arguments.map { |node, type| [node, plain.call(type)] }, keywords: call.keywords.transform_values(&plain))
+      end
+    end
+
     # What a call surely reaches, as Needs asks it: every method that the
     # checker names for a call of the name on the line, and those that may
     # answer in its place. Nothing where a call of the line is not resolved,

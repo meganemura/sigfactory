@@ -892,7 +892,7 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (?Array[String]) -> Array[Parameters::Call]
     def calls(paths = [])
-      checked_sources(paths).flat_map { source_calls(_1) }
+      Interfaces.unsettled(checked_sources(paths).flat_map { source_calls(_1) })
     end
 
     # The calls with no receiver whose value the checker typed as one that a
