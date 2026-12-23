@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require_relative "captured_self"
+require_relative "controller_tests"
 require_relative "contracts"
 require_relative "declarations"
 require_relative "extended_relations"
@@ -232,6 +233,9 @@ module Sigfactory
                                 "(its database configurations name several, its migration strategy is not Active Record's own, or its adapter picks a compatibility behavior of its own), so sigfactory declares none of them",
       "default_time_zone" => "sigfactory types it by the default zone the app boots with, and here Time.zone_default holds no time zone, " \
                              "or a class inherits from Time or a text writes the zone past Time.zone=, so it stays untyped",
+      "current_time" => "sigfactory types it by the default zone the app boots with, and here Time.zone_default holds no time zone, " \
+                        "or a class below Time answers current itself or a text writes the zone past Time.zone=, so it stays untyped",
+      "zoned_times" => "sigfactory types it where the library alone makes a zoned time, and here a class may inherit from ActiveSupport::TimeWithZone, so it stays untyped",
       "whole_responses" => "sigfactory types it where the library alone makes a response, and here a class of the app or its tests may inherit from ActionDispatch::Response, " \
                            "or a text hands that class on, so it stays untyped",
       "plain_renders" => "sigfactory types a render that passes only template options and Strings, and here a renderer was added under one of those keys " \
@@ -337,6 +341,16 @@ module Sigfactory
         model = model.with(untyped: [*model.untyped, LATE_SCOPE]) if names.include?(LateChanges::DEFAULT_SCOPE)
         model.with(attributes: model.attributes.map(&open), virtual_attributes: model.virtual_attributes.map(&open), associations:)
       end)
+    end
+
+    # The names of the instance methods of a model that are not the ones Rails
+    # makes for its columns, associations, and enums: the defs of the model
+    # itself, and what the booted class answers with instead.
+    # @rbs facts: Facts
+    # @rbs model: Facts::Model
+    #: (Facts, Facts::Model) -> Set[String]
+    def self.own_names(facts, model)
+      (facts.namespace(model.name)&.defined_methods || []).reject(&:singleton).to_set(&:name).merge(model.replaced.keys)
     end
 
     CHANGES = "code that runs after the boot may give it another type" #: String
@@ -480,6 +494,8 @@ module Sigfactory
     # Every route helper untyped, for a test where the app's own
     # method_missing may answer a name ahead of Rails' (Writer#ahead_of_routes).
     ROUTE_UNTYPED = "Sigfactory::RouteUntypedHelpers" #: String
+    # The route helpers a test of a controller answers (ControllerTests).
+    ROUTE_TESTED = "Sigfactory::RouteTestedHelpers" #: String
     UNTYPED_ROUTE = "(*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped" #: String
     MISSING = "method_missing" #: String
 
@@ -751,6 +767,16 @@ module Sigfactory
       # concern's included block, the one model or library class that takes
       # the concern, or else its self type joined with the concern.
       instance_of = lambda do |name|
+        # The class a def is written in, one with type parameters aside: what
+        # they stand for in the def has no name in a note.
+        if (own = name[/\A<self:(.+)>\z/, 1])
+          next known.call(own) && declared.type_params(own).empty? ? "::#{own}" : nil
+        end
+        if (signed = name.match(/\A<signed:(.+)([#.])([^#.]+)>\z/))
+          next signed[1] if declared.member?(signed[1].to_s, signed[2] == "#" ? :instance : :singleton, signed[3].to_s)
+
+          next
+        end
         if (key = name[/\A<installed:(.+)>\z/, 1])
           owner = facts.installations[key]
           next owner && known.call(owner) ? writer.instance(owner) : nil
@@ -1210,6 +1236,10 @@ module Sigfactory
       # @rbs @written: Hash[String, String]
       # @rbs @ahead: Hash[String, Array[[Regexp, String]]]
       # @rbs @routed: Set[String]
+      # @rbs @controller_tests: Set[String]
+      # @rbs @tested_routes: Array[String]?
+      # @rbs @booted: Set[String]
+      # @rbs @test_lines: Raises::Lines?
       # @rbs @ahead_answers: Hash[[Array[String], String], String?]
       # @rbs @late: Hash[String, Array[[Regexp, String]]]
       # @rbs @module_calls: Hash[String, Array[String]?]?
@@ -1387,8 +1417,18 @@ module Sigfactory
         end
         # The classes that hand a name on to Rails' route helpers: the ones
         # whose source said so, not those the booted app showed the mixin of.
-        shown = facts.namespaces.to_set(&:name)
+        @booted = shown = facts.namespaces.to_set(&:name) #: Set[String]
         @routed = merged.namespaces.select { _1.url_helpers && !shown.include?(_1.name) }.to_set(&:name) #: Set[String]
+        unanswered = Contracts.unrouted(contracts, facts.bodies, ControllerTests::TEST_CASE)
+        known = ->(name) { !namespace_named(name).nil? } #: ^(String) -> bool
+        by_name = outlines.group_by(&:name)
+        @controller_tests = Set.new #: Set[String]
+        merged.namespaces.each do |namespace|
+          next unless namespace.superclass == ControllerTests::TEST_CASE && (written_in = by_name[namespace.name])
+
+          why = unanswered || untested_routes(namespace, written_in, known)
+          why ? leave(namespace.name, "route helpers", why) : @controller_tests << namespace.name
+        end
         @assumed = []
         @resting = []
         # A template is filled with the values the booted app gave, so a
@@ -1607,6 +1647,70 @@ module Sigfactory
           answers?(each, :instance, "method_missing") || added?(each, "method_missing")
         end
       end
+
+      # Whether a value of the type may be an object of the class. Ruby's
+      # own literals are of one class, and an object of a class of the app
+      # is of no class that is neither above nor below it.
+      # @rbs type: String -- one arm of a union, as the checker prints it
+      # @rbs name: String -- a model of the app
+      #: (String, String) -> bool
+      def may_be?(type, name)
+        return false if [*Interfaces::VALUES, *Interfaces::COMPARED].include?(type) || Results::LITERAL_CLASSES.any? { |form, _| type.match?(form) }
+
+        owner = (type[/\A(::[\w:]+) & \1::_Unsaved\z/, 1] || type).delete_prefix("::")
+        !closed?(owner) || lineage_of(name).include?(owner) || lineage_of("::#{owner}").include?(name.delete_prefix("::"))
+      end
+
+      # Classes of which none is above another, so no object is of two of
+      # them.
+      APART = %w[::String ::Symbol ::Integer ::Float ::BigDecimal ::Rational ::Complex ::Array ::Hash ::Set ::Range ::Time ::Date ::ActiveRecord::Relation].freeze #: Array[String]
+
+      # Whether a value of the type, which the checker refuses at a place,
+      # may be of the type that the place takes. Only a class of the app or
+      # one that is known to share no object with the others says no: an
+      # alias, an interface, and a class of a library may take the value.
+      # @rbs type: String -- one arm of a union, as the checker prints it
+      # @rbs wanted: String -- what the place takes, as Needs marks it
+      #: (String, String) -> bool
+      def may_fit?(type, wanted)
+        named = ->(text) { Results::LITERAL_CLASSES.find { |form, _| text.match?(form) }&.last || text[/\A(::[\w:]+)(?:\[.*\])?\z/, 1] } #: ^(String) -> String?
+        value = named.call(type)
+        Results.arms(wanted.delete_prefix(Needs::WANTED)).any? do |arm|
+          next Interfaces::VALUES.include?(type) if Interfaces::VALUES.include?(arm)
+
+          taken = named.call(arm)
+          next true unless taken && (APART.include?(taken) || closed?(taken.delete_prefix("::")))
+          # Two literals of one class are two values.
+          next type == arm if [type, arm].all? { |text| Results::LITERAL_CLASSES.any? { |form, _| text.match?(form) } }
+
+          APART.include?(value) && APART.include?(taken) ? value == taken : may_be?(type, taken)
+        end
+      end
+
+      # Whether the signature of a model shows a method.
+      # @rbs name: String
+      # @rbs method: String
+      #: (String, String) -> bool
+      def shows?(name, method)
+        return true if lineage_of(name).any? { answers?(_1, :instance, method) }
+
+        model = @facts.models.find { "::#{_1.name}" == name }
+        !model.nil? && [*model.attributes, *model.associations].any? { |each| [each.name, "#{each.name}="].include?(method) }
+      end
+
+      # The classes and modules above a class or below it, on either side.
+      # @rbs name: String
+      #: (String) -> Array[String]
+      def related(name)
+        owner = name.delete_prefix("::")
+        [false, true].flat_map { |singleton| ancestors_of(owner, singleton).map(&:first) } | %i[instance singleton].flat_map { |side| holders.fetch([owner, side], Set.new).map(&:first) }
+      end
+
+      # The classes below a class, those of the texts that nothing loads
+      # among them.
+      # @rbs name: String
+      #: (String) -> Array[String]
+      def below(name) = holders.fetch([name, :instance], Set.new).map(&:first) - [name]
 
       # The class that an arm of a union names, with everything above it: the
       # places where a definition gives a value of the type a method.
@@ -2662,7 +2766,7 @@ module Sigfactory
         add_holders(overrides.unread) if overrides
         # What stands in one ancestry with a loose class is loose too.
         given = overrides&.loose || Set.new #: Set[String]
-        shared = given.flat_map { |each| %i[instance singleton].flat_map { |side| holders.fetch([each, side], Set.new).to_a } }.to_set
+        shared = held_by(given)
         modules = @facts.namespaces.select { _1.kind == "module" }.to_set(&:name)
         loose = found.keys.map(&:first).uniq.select { |each| given.include?(each) || %i[instance singleton].any? { |side| holders.fetch([each, side], Set.new).intersect?(shared) } }.to_set | given
         found.keys.sort_by { [_1[0], _1[1] ? 1 : 0, _1[2]] }.map do |key|
@@ -2676,6 +2780,9 @@ module Sigfactory
           # A module that a class extends answers for a class method.
           extended = named.fetch([false, name], []).find { |other, _, _| (loose.include?(other) || holders.fetch([owner, :singleton], Set.new).intersect?(holders.fetch([other, :instance], Set.new))) } if singleton
           replaced ||= "#{extended.first}##{name}" if extended
+          # A class that extends the module may answer with a class method.
+          extender = named.fetch([true, name], []).find { |other, _, _| holders.fetch([owner, :instance], Set.new).intersect?(holders.fetch([other, :singleton], Set.new)) } if !singleton && modules.include?(owner)
+          replaced ||= "#{extender.first}.#{name}" if extender
           library, how = above.find { |ancestor, how| !found.key?([ancestor, how == :singleton, name]) && answers?(ancestor, how, name) }
           # Where no signature declares the method this one overrides and no
           # contract types it, only the untyped skeleton sigfactory writes
@@ -2688,6 +2795,67 @@ module Sigfactory
                               family: family.sort.map { "::#{_1}" }, library: library, bounds: nil, replaced: replaced,
                               taken: (overrides&.taken(name) if !singleton && modules.include?(owner)))
         end
+      end
+
+      # The classes and modules, each with its side, whose ancestry holds one of
+      # the names.
+      # @rbs names: Set[String]
+      #: (Set[String]) -> Set[[String, Symbol]]
+      def held_by(names) = names.flat_map { |each| %i[instance singleton].flat_map { |side| holders.fetch([each, side], Set.new).to_a } }.to_set
+
+      # Where another body may answer a method on an object that runs the methods
+      # of a class or module, ahead of the method that the checker finds from
+      # there: a method of a class or module of the app's own that stands below it
+      # or beside it on some object, or a body that no namespace lists. The
+      # checker looks the method up from the type alone, and Ruby from the object.
+      # ran says of a definition whether the boot ran it. The answer takes the
+      # owners of the methods that the checker found, each with whether it is
+      # a class method: a definition there is the one that the checker read. It
+      # takes nil where no one says what the checker found, as for the `:to_s`
+      # of `map(&:to_s)`, and then looks for the first method itself.
+      # @rbs overrides: Overrides
+      # @rbs ran: ^(Redefined::Definition) -> bool
+      #: (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, bool, String, Set[[String, bool]]?) -> String?
+      def answering_first(overrides, ran)
+        loose = held_by(overrides.loose) #: Set[[String, Symbol]]
+        %i[instance singleton].each { |side| overrides.loose.each { loose << [_1, side] } }
+        listed = ->(owner, singleton, name) { (namespace_named(owner)&.defined_methods || []).any? { _1.name == name && _1.singleton == singleton } } #: ^(String, bool, String) -> bool
+        around = {} #: Hash[[String, bool], [Set[[String, bool]], Set[[String, bool]]]]
+        answers = {} #: Hash[[String, bool, String, Set[[String, bool]]?], String?]
+        lambda do |owner, singleton, name, seen|
+          asked = [owner, singleton, name, seen] #: [String, bool, String, Set[[String, bool]]?]
+          answers.fetch(asked) do
+            own = [owner, singleton ? :singleton : :instance] #: [String, Symbol]
+            above, beside = around[[owner, singleton]] ||= surroundings(own)
+            nearest = above.find { |one, side| listed.(one, side, name) } if seen.nil?
+            first = beside.find { |one, side| !outside?(one) && listed.(one, side, name) }
+            answers[asked] =
+              if nearest && !outside?(nearest[0])
+                # The family of a method of the app's own decides its type.
+                nil
+              elsif first
+                "#{first[0]}#{first[1] ? "." : "#"}#{name}"
+              else
+                found = seen || Set.new #: Set[[String, bool]]
+                open = loose.include?(own) || holders.fetch(own, Set.new).intersect?(loose)
+                overrides.unlisted(name, above | beside, ->(one, side) { listed.(one, side, name) || found.include?([one, side]) }, ran) || (overrides.anywhere(name) if open)
+              end
+          end
+        end
+      end
+
+      # The classes and modules where Ruby looks for a method from a class or
+      # module, itself first, and those where it looks as well on the objects of
+      # what stands below that, each with whether it looks for a class method.
+      # @rbs own: [String, Symbol]
+      #: ([String, Symbol]) -> [Set[[String, bool]], Set[[String, bool]]]
+      def surroundings(own)
+        above, whole = [[own], holders.fetch(own, Set.new).to_a].map do |each|
+          places = each.flat_map { |name, side| [[name, side], *ancestors_of(name, side == :singleton)] } #: Array[[String, Symbol]]
+          places.to_set { |name, side| [name, side == :singleton] } #: Set[[String, bool]]
+        end
+        none = Set.new #: Set[[String, bool]]
+        [above || none, (whole || none) - (above || none)]
       end
 
       # The classes and modules, each with its side, whose ancestry holds
@@ -3087,21 +3255,6 @@ module Sigfactory
         end
       end
 
-      # A writer's answer describes the body Ruby installed, never another
-      # implementation that a call on the same nominal type can reach.
-      # @rbs owner: String
-      # @rbs name: String
-      #: (String, String) -> bool
-      def sole_writer?(owner, name)
-        chains = @writer_chains ||= @facts.namespaces.map do |space|
-          [lineage([space.name]), lineage(space.extends)] #: [Array[String], Array[String]]
-        end
-        chains.none? do |chain, extended|
-          (chain.include?(owner) && (chain - [owner]).any? { instance_method?(_1, name) }) ||
-            extended.include?(owner)
-        end
-      end
-
       # Whether the class or module itself gives its instances the method:
       # the booted app reports it there, or a signature declares it.
       # @rbs owner: String
@@ -3282,6 +3435,10 @@ module Sigfactory
       #: (String?) -> String?
       def url_helpers_of(name) = name && namespace_named(name)&.url_helpers
 
+      # @rbs name: String
+      #: (String) -> bool
+      def controller_test?(name) = @controller_tests.include?(name)
+
       # Whether the signature of the class or module includes the route
       # interfaces. A class whose superclass is the app's and includes the
       # same helpers inherits them.
@@ -3305,21 +3462,94 @@ module Sigfactory
       def ahead_of_routes(name)
         return {} if [name, *superclasses(name)].none? { @routed.include?(_1) }
 
+        answered_ahead(name, [*@facts.route_helpers, *POLYMORPHIC_ROUTES, "main_app"])
+      end
+
+      # @rbs name: String
+      # @rbs routes: Array[String]
+      #: (String, Array[String]) -> Hash[String, String]
+      def answered_ahead(name, routes)
         # Rails' own test classes inherit from this one, which a signature
         # may declare, so that no fact holds the line between them.
-        # The module of the polymorphic routes gives what the helpers say.
-        owners = (lineage([name, TEST_CASE]) | OBJECT_ANCESTORS) - ROUTED_TESTS - [POLYMORPHIC]
+        # The module of the polymorphic routes gives what the helpers say,
+        # and so does what the signatures declare on Rails' test classes; a
+        # def that the app writes on one of those answers first.
+        owners = (lineage([name, TEST_CASE]) | OBJECT_ANCESTORS) - [POLYMORPHIC]
         written = [*owners, "*"].flat_map { @ahead.fetch(_1, []) }
         any = written.find { |pattern, _| pattern.match?(MISSING) }&.last
-        routes = [*@facts.route_helpers, *POLYMORPHIC_ROUTES, "main_app"]
         return routes.to_h { [_1, any] } if any
 
-        above = owners - [name]
+        above = owners - ROUTED_TESTS - [name]
         routes.filter_map do |route|
           first = written.find { |pattern, _| pattern.match?(route) }&.last ||
             @ahead_answers.fetch([above, route]) { @ahead_answers[[above, route]] = above.find { |owner| answers?(owner, :instance, route) } }
           [route, first] if first
         end.to_h
+      end
+
+      # The route helpers that a test of a controller answers, those whose
+      # name no other method has that a test or a controller may answer
+      # with. Whatever controller the test holds, such a name gives what the
+      # routes give.
+      #: () -> Array[String]
+      def tested_routes
+        @tested_routes ||= begin
+          written = @ahead.flat_map { |owner, found| never_tested?(owner) ? [] : found.map(&:first) }.reject { _1.match?(MISSING) }
+          @facts.route_helpers.reject do |route|
+            @facts.route_overrides.fetch(route, []).include?("") || @written.key?("#{ControllerTests::SPELLED}#{route}") || written.any? { _1.match?(route) }
+          end
+        end
+      end
+
+      # Whether the owner of a def is a class of the app whose methods no
+      # test and no controller has: its superclasses are the app's own too,
+      # up to Object or Active Record's base class, and no text gives the name
+      # of one of them to another class.
+      # @rbs owner: String
+      #: (String) -> bool
+      def never_tested?(owner)
+        above = superclasses(owner)
+        above.pop if above.last == "ActiveRecord::Base"
+        lines = @test_lines ||= ControllerTests.lines(@written)
+        return false unless [owner, *above].all? { |name| own_class?(name) && name.split("::").none? { lines.loose.include?(_1) } } && settled_line?(owner, @booted | (@facts.outside || []).map { _1.namespace.name }, lines)
+
+        (above.last || owner).then { |top| [nil, "ActiveRecord::Base"].include?(namespace_named(top)&.superclass) }
+      end
+
+      # Whether the name is a class that the app defines and no library: the
+      # booted app showed it, or a checked text defines it and neither a
+      # signature nor the booted app has one of the name.
+      # @rbs name: String
+      #: (String) -> bool
+      def own_class?(name)
+        return false unless namespace_named(name)&.kind == "class"
+
+        @booted.include?(name) || !(@declared.declared?(name) || outside?(name) || ControllerTests::ABOVE.include?(name))
+      end
+
+      # Why the test below ActionController::TestCase gets no route helper,
+      # nil where it gets the ones of tested_routes.
+      # @rbs namespace: Facts::Namespace
+      # @rbs outlines: Array[Outline::Namespace]
+      # @rbs known: ^(String) -> bool
+      #: (Facts::Namespace, Array[Outline::Namespace], ^(String) -> bool) -> String?
+      def untested_routes(namespace, outlines, known)
+        name = namespace.name
+        moved = @written[ControllerTests::MOVED]
+        return "#{moved} may change the controller or the routes of a test before the test calls a route helper" if moved
+
+        controller = ControllerTests.controller(name, outlines.map(&:tests).compact, ->(tests) { Signatures.resolve(tests, known) })
+        found = controller ? namespace_named(controller) : nil
+        return "sigfactory does not see which controller it tests" unless controller && found && found.kind == "class" && found.url_helpers == "paths"
+        return "a class inherits from it, and may test another controller" if @facts.namespaces.any? { _1.superclass == name }
+
+        made = (lineage([controller]) + [name]).find { |owner| !outside?(owner) && namespace_named(owner)&.defined_methods&.any? { _1.name == "initialize" && !_1.singleton } }
+        return "#{made} has an initialize of its own, so a test may have no controller" if made
+
+        answering = lineage(@facts.namespaces.select { _1.url_helpers == "paths" }.map(&:name)).uniq
+        any = answering.flat_map { @ahead.fetch(_1, []) }.find { |pattern, _| pattern.match?(MISSING) }&.last
+        any ||= answered_ahead(name, tested_routes).values.first
+        "#{any} may answer a name ahead of the route helper" if any
       end
 
       # Whether the answer of ahead_of_routes holds every helper.
@@ -3716,10 +3946,11 @@ module Sigfactory
       def answer_to(answers, owner, name)
         return nil unless answers
 
+        # The rows that say who answers a method (who_runs) are apart.
         index = @answer_index
         # A writer reads one list, so one index is kept.
         unless index && @indexed_answers.equal?(answers)
-          index = @answer_index = answers.reverse.to_h { [[_1.owner, _1.name], _1] }
+          index = @answer_index = answers.reverse.reject { Facts::RUNS.include?(_1.defined_as) }.to_h { [[_1.owner, _1.name], _1] }
           @indexed_answers = answers
         end
         index[[owner, name]]
@@ -3839,7 +4070,7 @@ module Sigfactory
               answer = answer_to(answers, guard.owner, name)
               member = Contracts::Member.new(owner: guard.owner, name:, gem: guard.gem, path: guard.path, shape:, type: "() -> untyped", defined_by: nil,
                                              statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, answered_by: nil, by: [], registry: nil,
-                                             partial: false, calls: [], closed: false, makes: [])
+                                             partial: false, calls: [], closed: false, makes: [], core: [], core_as: {}, variables: [], alias_of: nil)
               reason = method ? withheld(stood, member, method, answer)&.first : "#{guard.owner} does not define #{name} in the app"
               [name, [reason, answer]]
             end
@@ -4317,7 +4548,8 @@ module Sigfactory
 
         # A method that reads the variable through the reader, as a
         # delegate to it does, stands on the same writers.
-        variable = member.reads || member.reaches
+        variables = [member.reads || member.reaches, *member.variables].compact
+        variable = variables.find { @written.key?(_1) } || variables.first
         as = member.reads ? "as a reader of #{variable}" : "as a method that reads #{variable}"
         if variable && (path = @written[variable])
           return ["sigfactory has a type for it #{as}, and a file of the app writes #{variable} (#{path}), so it stays untyped",
@@ -4331,7 +4563,7 @@ module Sigfactory
         end
 
         if member.closed
-          ahead = [member.name, *member.calls.map { _1.split("#", 2).last }].find { @written.key?("##{_1}") }
+          ahead = [member.name, *(member.calls + member.core).map { _1.split("#", 2).last }].find { @written.key?("##{_1}") }
           if ahead
             return ["#{member.gem}'s #{member.name} has a type only where nothing answers #{ahead} ahead of the method it read after the app booted, " \
                     "and #{@written.fetch("##{ahead}")} may (a module mixed in where the boot does not run it, or a definition of #{ahead}), so it stays untyped",
@@ -4345,7 +4577,7 @@ module Sigfactory
           return ["#{member.gem}'s #{member.name} has a type only where Ruby's own new makes #{made}, and #{maker}, so it stays untyped",
                   "leave the new of #{made} to Ruby, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
-        here = held(member, method, answer) || displaced_call(member, answers, stood.contract.premises)
+        here = held(member, method, answer, answers) || displaced_call(member, answers, stood.contract.premises) || replaced_core(member, answers, stood.contract.premises)
         return refusal(member.name, here) if here
 
         # What the booted app says comes first, since it is exact. A key with
@@ -4421,6 +4653,42 @@ module Sigfactory
         nil
       end
 
+      # Where a method of one of Ruby's own classes that the member's bodies
+      # call is answered by neither Ruby nor a def that the contract read for
+      # it: one of the name, or the one that core_as names. Another def of by:
+      # under that name, as a gem's `Time.alias_method :hour, :to_fs` puts
+      # there, gives another type.
+      # @rbs member: Contracts::Member
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # @rbs premises: Array[Contracts::Premise]
+      #: (Contracts::Member, Array[Facts::TypedMethod]?, Array[Contracts::Premise]) -> String?
+      def replaced_core(member, answers, premises)
+        member.core.each do |call|
+          who = who_runs(answers, call)
+          return "the app has not answered for #{call}, which it calls" unless who
+          return "#{call}, which it calls, is not there" unless who.state == "defined"
+          next if who.defined_as == "ruby"
+
+          named = member.core_as.fetch(call) { "##{call.split("#", 2).last}" }
+          body = premises.find { _1.key == "#{who.defined_by}@0" }
+          next if body && who.defined_by.to_s.end_with?(named) && body.gem == who.gem && body.path == who.path
+
+          place = [who.gem, who.path].compact.join("/")
+          return "#{call}, which it calls, is answered by #{who.defined_by}#{" in #{place}" unless place.empty?}"
+        end
+        nil
+      end
+
+      # Who the booted app says runs when the method is called, asked where
+      # a contract names it (Contracts.core).
+      # @rbs answers: Array[Facts::TypedMethod]?
+      # @rbs method: String
+      #: (Array[Facts::TypedMethod]?, String) -> Facts::TypedMethod?
+      def who_runs(answers, method)
+        owner, name = method.split("#", 2)
+        answers&.find { _1.owner == owner && _1.name == name && Facts::RUNS.include?(_1.defined_as) }
+      end
+
       # Why a contract's read of a relation stays untyped where a scope of
       # its model may group or select, with what the person can do: a
       # finder or a list may load records with some of their columns only,
@@ -4483,8 +4751,9 @@ module Sigfactory
       # @rbs member: Contracts::Member
       # @rbs method: Facts::Method
       # @rbs answer: Facts::TypedMethod?
-      #: (Contracts::Member, Facts::Method, Facts::TypedMethod?) -> String?
-      def held(member, method, answer)
+      # @rbs answers: Array[Facts::TypedMethod]?
+      #: (Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> String?
+      def held(member, method, answer, answers = nil)
         return "the app has not answered for it" unless answer
         return "#{member.owner} does not define it itself" unless answer.state == "defined"
 
@@ -4496,9 +4765,13 @@ module Sigfactory
           return "#{ahead.name || "a class with no name"} answers the name ahead of #{ancestor}"
         end
 
+        aliased = member.alias_of
+        why = misnamed(member, answers)
+        return why if why
+
         # Ruby's own reader is made by a line it shares with every other,
         # as attr_internal's is: what it reads is the answer, not where.
-        unless member.reads || (answer.gem == member.gem && answer.path == member.path)
+        unless member.reads || aliased || (answer.gem == member.gem && answer.path == member.path)
           place = [answer.gem, answer.path].compact.join("/")
           return "it is defined #{place.empty? ? "where Ruby names no file" : "in #{place}"}, not in #{member.gem}/#{member.path}"
         end
@@ -4513,10 +4786,13 @@ module Sigfactory
           return "it is an attribute reader of #{answer.reads}, not the method sigfactory checked"
         elsif (generator = member.generator)
           return "it is not made by #{generator.sub(/@\d+\z/, "")} of #{member.gem}/#{member.path}, which the type was checked for" unless answer.defined_as == "generated" && answer.defined_by == generator
-        elsif member.defined_by
-          return "it is defined by another line of #{member.gem}/#{member.path} than the one sigfactory checked" unless answer.defined_as == "statement" && answer.defined_by == member.defined_by
+        elsif aliased.nil? && member.defined_by
+          # A version of the gem may write the def out where another makes
+          # it in a loop: by: then names that def, and its body is held.
+          written = answer.defined_as == "def" && member.by.include?(member.method_name)
+          return "it is defined by another line of #{member.gem}/#{member.path} than the one sigfactory checked" unless written || (answer.defined_as == "statement" && answer.defined_by == member.defined_by)
         else
-          return "it is defined by a line of #{member.gem}/#{member.path} that is no def of it" unless answer.defined_as == "def"
+          return "it is defined by a line of #{member.gem}/#{member.path} that is no def of it" unless aliased || answer.defined_as == "def"
         end
 
         shape = Signatures.parameters(method.parameters)
@@ -4526,6 +4802,21 @@ module Sigfactory
         # model's signature writes, as a batch of in_batches names.
         unknown = Contracts.names([member]).find { !known?(_1) && !model_made?(_1, false) }
         "its type names #{unknown}, which no signature the app reads declares" if unknown
+      end
+
+      # Why a member that is an alias is not another name of the method its
+      # type is for: a def that by: names, or a method of Ruby's own, for
+      # which Ruby names no file.
+      # @rbs member: Contracts::Member
+      # @rbs answers: Array[Facts::TypedMethod]?
+      #: (Contracts::Member, Array[Facts::TypedMethod]?) -> String?
+      def misnamed(member, answers)
+        aliased = member.alias_of or return
+        who = who_runs(answers, member.method_name)
+        return "the app has not answered for what it is an alias of" unless who
+        return "it is no alias of #{aliased}, which the type is for" unless who.defined_by.to_s.end_with?("##{aliased}")
+
+        "it is an alias of a method that Ruby does not define" unless %w[ruby compiled].include?(who.defined_as) || (who.gem == member.gem && who.path == member.path)
       end
 
       # A model's name may have no namespace fact when it is defined outside
@@ -4736,6 +5027,11 @@ module Sigfactory
         # The skeleton of one that sigfactory writes has all of it.
         return nil if !@declared.declared?(patch.name) || outside?(patch.name)
 
+        name = @declared.real_name(patch.name)
+        if @declared.alias?(name)
+          return leave(patch.name, "what libraries and the app add", "a signature declares it as an alias of a class or module that no signature declares, so sigfactory writes nothing for it")
+        end
+
         # A declared module is written only where the signatures leave the
         # mixin out, and only without a self type, which the library class
         # may not meet.
@@ -4762,7 +5058,7 @@ module Sigfactory
                 patch.prepends.select(&mixable.(:prepend)).map { "prepend ::#{_1}" } + patched_methods(patch) + library_methods(patch)
         # Every declaration of a class gives the same type parameters.
         params = @declared.type_params(patch.name)
-        lines.empty? ? nil : "#{patch.kind} ::#{patch.name}#{"[#{params.join(", ")}]" unless params.empty?}\n#{Signatures.indent(lines)}\nend\n"
+        lines.empty? ? nil : "#{patch.kind} ::#{name}#{"[#{params.join(", ")}]" unless params.empty?}\n#{Signatures.indent(lines)}\nend\n"
       end
 
       # The methods the app's own files define on a library class, untyped,
@@ -4864,7 +5160,7 @@ module Sigfactory
           end
           "module ::#{name}\n#{methods.map { "  #{_1}\n" }.join}end\n"
         end
-        ["module ::Sigfactory\nend\n", *modules, polymorphic_routes, mounted_helpers, *untyped_routes].join("\n")
+        ["module ::Sigfactory\nend\n", *modules, polymorphic_routes, mounted_helpers, *untyped_routes, *controller_test_routes].join("\n")
       end
 
       # The module of the named routes includes Rails' polymorphic routes,
@@ -4885,6 +5181,15 @@ module Sigfactory
 
         methods = [*@facts.route_helpers, *POLYMORPHIC_ROUTES, "main_app"].uniq.sort.map { "  def #{Signatures.method_name(_1)}: #{UNTYPED_ROUTE}\n" }
         ["module ::#{ROUTE_UNTYPED}\n#{methods.join}end\n"]
+      end
+
+      # The route helpers of a test of a controller. It answers neither the
+      # polymorphic routes nor main_app, which are no named route.
+      #: () -> Array[String]
+      def controller_test_routes
+        return [] if @controller_tests.empty?
+
+        ["module ::#{ROUTE_TESTED}\n#{tested_routes.map { "  def #{Signatures.method_name(_1)}: (*untyped, **untyped) -> ::String\n" }.join}end\n"]
       end
 
       # Rails defines main_app on every app's routes. It answers the app's
@@ -5098,6 +5403,7 @@ module Sigfactory
           lines.concat(ROUTE_HELPERS.fetch(@namespace.url_helpers).map { "include ::#{_1}" })
         end
         lines.concat(routes_answered_first)
+        lines << "include ::#{ROUTE_TESTED}" if @writer.controller_test?(@name)
         # The named routes do not include mounted engines such as main_app.
         [ROUTE_PATHS, ROUTE_URLS].each do |name|
           lines << "include ::#{name}" if @namespace.includes.include?(Outline::ROUTES)
@@ -5246,11 +5552,12 @@ module Sigfactory
 
       # The declaration line with nothing after the name. Every declaration
       # of a class must give the same type parameters, so it copies the
-      # other signatures'.
+      # other signatures'. A name that a signature declares as an alias takes
+      # no declaration, so what the alias stands for is written.
       #: () -> String
       def head
         params = @writer.declared.type_params(@name)
-        "#{@namespace.kind} ::#{@name}#{"[#{params.join(", ")}]" unless params.empty?}"
+        "#{@namespace.kind} ::#{@writer.declared.real_name(@name)}#{"[#{params.join(", ")}]" unless params.empty?}"
       end
 
       # @rbs name: String
@@ -5454,23 +5761,11 @@ module Sigfactory
           # The gem's own methods of a module the app opens are no app's
           # methods to decide, though the skeleton declares them.
           own = !@writer.outside?(@name) && !@namespace.gem_method?(method)
-          # Ruby's own writer returns the very argument, including nil.
-          # This says nothing about a subsequent read or other writers.
-          if own && method.attribute_writer && ENV["SIGFACTORY_ATTRIBUTE_WRITER"] == "1" &&
-             !method.singleton && method.name.match?(/\A[a-z_]\w*=\z/) &&
-             method.parameters.one? && method.parameters.first.kind == "req" && !method.parameters.first.name &&
-             block == BLOCK && @writer.sole_writer?(@name, method.name) &&
-             !@writer.result_type(@name, method) && @writer.parameter_types(@name, method).empty?
-            next "#{head}[Value] (Value) #{block} -> Value"
-          end
-          # The class-attribute writer returns the argument it stores. The
-          # rounds still decide the method, so the slot count holds it.
-          if own && ENV["SIGFACTORY_MATTR_WRITER"] == "1" &&
-             method.name.end_with?("=") &&
-             method.parameters.one? && method.parameters.first.kind == "req" &&
-             block == BLOCK && @writer.result_type(@name, method) == "Value"
+          # The rounds decide such a writer like any method, and only its
+          # shape says what "the argument" is.
+          if own && @writer.result_type(@name, method) == KeptArguments::TYPE && method.parameters.one? && method.parameters.first&.kind == "req"
             @writer.from_body(@name, method)
-            next "#{head}[Value] (Value) #{block} -> Value"
+            next "#{head}[#{KeptArguments::TYPE}] (#{KeptArguments::TYPE}) #{block} -> #{KeptArguments::TYPE}"
           end
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own
@@ -6049,7 +6344,7 @@ module Sigfactory
       pure = Set.new #: Set[String]
       read_only = Set.new #: Set[String]
       facts.models.each do |model|
-        own = (facts.namespace(model.name)&.defined_methods || []).reject(&:singleton).to_set(&:name)
+        own = own_names(facts, model)
         holders = ["::#{model.name}", record_interface(model.name)]
         typed = model.attributes.select { reads_nil?(_1) && (_1.reads || "untyped") != "untyped" }.map(&:name) +
                 model.associations.select { !_1.collection && !_1.held && _1.model }.map(&:name)
@@ -6104,7 +6399,7 @@ module Sigfactory
     def self.column_writes(facts)
       writes = {} #: Hash[String, Set[String]]
       facts.models.each do |model|
-        own = (facts.namespace(model.name)&.defined_methods || []).reject(&:singleton).to_set(&:name)
+        own = own_names(facts, model)
         next if own.include?("_write_attribute")
 
         holders = ["::#{model.name}", record_interface(model.name)]
@@ -6740,7 +7035,8 @@ module Sigfactory
         # parameters of its own, so a call that Rails's method refuses may be
         # right.
         late = @skeleton.late(owner == @grouped ? @relation : owner, singleton, name)
-        overloads = [LATE_CALL] if late
+        by = @model.replaced[name] if owner == @model.name && !singleton
+        overloads = [LATE_CALL] if late || by
         head = "def #{"self." if singleton}#{Signatures.method_name(name)}:"
         pad = " " * (head.size - 1)
         line = "#{head} #{overloads.first}#{overloads.drop(1).map { "\n#{pad}| #{_1}" }.join}"
@@ -6752,9 +7048,16 @@ module Sigfactory
         if late
           @skeleton.leave_on(owner, "method #{"self." if singleton}#{name}", "#{late} may give it another body after the boot, so its arguments and result stay untyped")
         end
+        @skeleton.leave_on(owner, "method #{name}", "#{by} defines it, so the type Rails gives it does not hold") if by && !late
         @written << [owner, singleton, name]
         line
       end
+
+      # Whether another method than Rails' own answers the name on a record,
+      # or may after the boot.
+      # @rbs name: String
+      #: (String) -> bool
+      def answered_otherwise?(name) = @model.replaced.key?(name) || !@skeleton.late(@model.name, false, name).nil?
 
       # @rbs owner: String
       # @rbs kind: Symbol
@@ -6795,7 +7098,7 @@ module Sigfactory
             written = define(format(pattern, attribute.name), [format(type, **types)])
             next written unless written && pattern == READER
 
-            next written if @skeleton.late(@model.name, false, attribute.name)
+            next written if answered_otherwise?(attribute.name)
 
             @unsaved[attribute.name] = Signatures.optional(reads) if held
             Signatures.reads_nil?(attribute) && reads != "untyped" ? Signatures.pure(written) : written
@@ -6814,7 +7117,7 @@ module Sigfactory
           ["", "=", "?"].filter_map do |suffix|
             next if @written.include?([@model.name, false, "#{name}#{suffix}"]) || taken?(@model.name, :instance, "#{name}#{suffix}")
 
-            next define("#{name}#{suffix}", [LATE_CALL]) if @skeleton.late(@model.name, false, "#{name}#{suffix}")
+            next define("#{name}#{suffix}", [LATE_CALL]) if answered_otherwise?("#{name}#{suffix}")
 
             @written << [@model.name, false, "#{name}#{suffix}"]
             reads = @unsaved[target]
@@ -6838,6 +7141,40 @@ module Sigfactory
           line = define(method.name, [type], singleton: method.singleton)
           line && method.visibility == "private" ? "private #{line}" : line
         end
+      end
+
+      # The columns and associations that a method of the app or of a library
+      # writes, which may take another value than the column's type.
+      #: () -> Array[String]
+      def written_otherwise
+        @model.replaced.keys.filter_map { _1.delete_suffix("=") if _1.end_with?("=") } +
+          @skeleton.namespace.defined_methods.filter_map { _1.name.delete_suffix("=") if !_1.singleton && _1.name.match?(/\A\w+=\z/) }
+      end
+
+      # The type of a call that takes attributes where a method on the way to
+      # their writers is not Rails' and may turn them into others, nil where
+      # none is: it takes what that method takes. What a class method of the
+      # app gives back is its own to say.
+      # @rbs entry: Registry::Entry
+      # @rbs returns: String
+      #: (Registry::Entry, String) -> String?
+      def taken_otherwise(entry, returns)
+        names = %w[assign_attributes _assign_attributes _assign_attribute]
+        names += %w[initialize self.new] unless entry.receivers == %i[record]
+        names << "self.create#{"!" if entry.name.end_with?("!")}" if entry.name.include?("create")
+        by = names & @model.takers.keys
+        return if by.empty?
+
+        "(*untyped) ?{ (*untyped) [self: untyped] -> untyped } -> #{by.any? { _1.start_with?("self.") } ? "untyped" : returns}"
+      end
+
+      # The types of the keywords, with untyped for each that the model writes
+      # with a method of another's than Rails.
+      # @rbs keywords: Hash[String, String]
+      #: (Hash[String, String]) -> Hash[String, String]
+      def open_keywords(keywords)
+        written_otherwise.each { keywords[_1] = "untyped" if keywords.key?(_1) }
+        keywords
       end
 
       # Every public writer of the model that is not a column's, an
@@ -6888,7 +7225,7 @@ module Sigfactory
           written = define(format(pattern, association.name), [format(type, reads: reads, target: target, unsaved: unsaved)])
           next written unless written && pattern == SINGULAR_METHODS.first.first
 
-          next written if @skeleton.late(@model.name, false, association.name)
+          next written if answered_otherwise?(association.name)
 
           @unsaved[association.name] = "#{target}?" if association.held
           association.held ? written : Signatures.pure(written)
@@ -7337,9 +7674,13 @@ module Sigfactory
           if string_id && %w[where find_by find_by!].include?(entry.name)
             conditions["id"] = "#{conditions.fetch("id")} | ::String"
           end
-          named(conditions, "conditions", entry, returns)
+          creates = entry.name.match?(/create|initialize/)
+          open = taken_otherwise(entry, returns) if creates
+          conditions = open_keywords(conditions) if creates
+          open ? [open] : named(conditions, "conditions", entry, returns)
         when :attributes
-          [*named(Signatures.assignments(@model, writers), "attributes", entry, returns), "(::Hash[::String, untyped] attributes)#{block(entry)} -> #{returns}",
+          open = taken_otherwise(entry, returns)
+          open ? [open] : [*named(open_keywords(Signatures.assignments(@model, writers)), "attributes", entry, returns), "(::Hash[::String, untyped] attributes)#{block(entry)} -> #{returns}",
            *permitted_parameters(entry, returns)]
         when :columns then column_overloads(entry, returns)
         when :calculation then ["(::Symbol | ::String operation, #{columns} | #{expression} | nil column) -> #{returns}"]

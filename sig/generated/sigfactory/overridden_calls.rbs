@@ -1,0 +1,88 @@
+# Generated from lib/sigfactory/overridden_calls.rb with RBS::Inline
+
+module Sigfactory
+  # The calls whose object may answer with another body than the method that
+  # the checker names, though the receiver's type is right: a class below the
+  # type overrides a library's method (`def label = to_s` in a class, and
+  # `def to_s = nil` in one that inherits it), or a definition that no
+  # signature shows gives the name (`attr_reader(*FIELDS)`). The checker reads
+  # the library's signature there, which says nothing of the project's body.
+  # A method the project defines itself has a family instead, whose bodies
+  # agree on one type (Results.decide). Pure: texts, the checker's calls, and
+  # the caller's answer about a class in, the calls with the place of the
+  # other body out. It knows Prism and nothing of Steep, Rails, or files.
+  class OverriddenCalls
+    # A class or module as the checkers print one, with its own object's mark.
+    NAMED: Regexp
+
+    # An interface that sigfactory writes of a class's own methods, as
+    # `::Order::_Record#note`: what it names is the class's.
+    INTERFACE: Regexp
+
+    # An interface of what the view of a helper answers, as
+    # `::RoomsHelper::_View#drop_actions`. sigfactory writes each of its
+    # methods with an untyped result, so no type stands on such a call.
+    VIEW: Regexp
+
+    # The object whose code makes the call, as a checker prints its type.
+    SELF: Regexp
+
+    @first: ^(String, bool, String, Set[[ String, bool ]]?) -> String?
+
+    @decided: Set[String]
+
+    @bodies: Hash[String, Array[[ Integer, Integer, String?, Integer? ]]]
+
+    @passed: Hash[[ String, Integer, String ], Array[String]]
+
+    # first gives the place of a body that may answer a method first on an
+    # object of a class or module, of its instances or of itself
+    # (Signatures::Writer#answering_first), told the owners of the methods that
+    # the checker found, or nil where it names none. decided holds the methods
+    # that a family decides, as the checkers name what a call reached.
+    # @rbs texts: Hash[String, String]
+    # @rbs decided: Set[String]
+    # @rbs first: ^(String, bool, String, Set[[String, bool]]?) -> String?
+    # : (Hash[String, String], Set[String], ^(String, bool, String, Set[[String, bool]]?) -> String?) -> void
+    def initialize: (Hash[String, String], Set[String], ^(String, bool, String, Set[[ String, bool ]]?) -> String?) -> void
+
+    # The calls that another body may answer, each with the place of it. rows
+    # say whose method each def is.
+    # @rbs rows: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Results::Result], Array[Parameters::Call]) -> Array[[String, Integer, String, String]]
+    def found: (Array[Results::Result], Array[Parameters::Call]) -> Array[[ String, Integer, String, String ]]
+
+    private
+
+    # The classes and modules that the type of a call's receiver names, or
+    # those whose code makes a call on self.
+    # @rbs call: Parameters::Call
+    # @rbs owners: Hash[[String, Integer], [String, bool]]
+    # : (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool]]
+    def receivers: (Parameters::Call, Hash[[ String, Integer ], [ String, bool ]]) -> Array[[ String, bool ]]
+
+    # Self in a def is an object of the def's owner. In the body of a class
+    # the text does not say whether a block runs on the class or an object.
+    # @rbs call: Parameters::Call
+    # @rbs owners: Hash[[String, Integer], [String, bool]]
+    # : (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool]]
+    def own: (Parameters::Call, Hash[[ String, Integer ], [ String, bool ]]) -> Array[[ String, bool ]]
+
+    # What a list may hold: the classes that its type names anywhere, and
+    # those a name of the type stands in, as Customer in
+    # `::Customer::ActiveRecord_Relation`. A list on self holds anything.
+    # @rbs call: Parameters::Call
+    # @rbs owners: Hash[[String, Integer], [String, bool]]
+    # : (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool]]
+    def held: (Parameters::Call, Hash[[ String, Integer ], [ String, bool ]]) -> Array[[ String, bool ]]
+
+    # The lines of each class body and each def, and the names that a call
+    # passes as its block.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs owner: String?
+    # : (String, Prism::Node, String?) -> void
+    def walk: (String, Prism::Node, String?) -> void
+  end
+end

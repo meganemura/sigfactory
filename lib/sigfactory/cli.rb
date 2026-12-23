@@ -187,7 +187,9 @@ module Sigfactory
       # needs no Steepfile. With one and its collection, the libraries it
       # names say which classes and modules outside the app's code have no
       # signature, and the facts describe those.
-      project, declared = library_declarations
+      # The facts on disk name the libraries the app could call before, so
+      # the app is read once unless that changed, as in declared_facts.
+      project, declared = library_declarations(@workspace.facts)
       facts = if project && declared
                 read = @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
                                            checked: project.checked_files)
@@ -264,7 +266,13 @@ module Sigfactory
         said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies, " \
                 "and #{count(parameters, "parameter")} from their calls, in #{count(done.rounds, "round")}"
         asked = done.decisions.interfaces
-        said << "gave #{count(asked.count { Interfaces.at_every_call?(_1) }, "parameter")} an interface of what the body needs; #{asked.count { Interfaces.any?(_1) }} more take any value" unless asked.empty?
+        unless asked.empty?
+          classes, needs = asked.select { Interfaces.at_every_call?(_1) }.partition { Interfaces.taken?(_1) }
+          handed, needs = needs.partition { Interfaces.handed_on?(_1) }
+          said << "gave #{count(needs.size, "parameter")} an interface of what the body needs" \
+                  "#{", #{classes.size} the class that Active Record takes" unless classes.empty?}#{", #{handed.size} the type of the place it is handed on to" unless handed.empty?}; " \
+                  "#{asked.count { Interfaces.any?(_1) }} more take any value"
+        end
         said << "wrote void for #{count(unread, "method")} whose value no call by name reads" unless unread.zero?
         said << "wrote bot for #{count(stops, "method")} that always #{stops == 1 ? "raises" : "raise"}" unless stops.zero?
         said << "the types still changed after #{Workspace::ROUNDS} rounds; the ones that changed in the last round stay untyped" if done.bounded
@@ -275,14 +283,16 @@ module Sigfactory
 
     # The project and the declarations with the libraries the Steepfile
     # names, nil when there is no Steepfile or its collection is not
-    # installed.
-    #: () -> [Project, Declarations]?
-    def library_declarations
+    # installed. The project is read as the facts say.
+    # @rbs facts: Facts?
+    #: (Facts?) -> [Project, Declarations]?
+    def library_declarations(facts)
       return nil unless File.file?(File.join(@workspace.root, Init::STEEPFILE))
 
       project = open_project
       return nil if project.missing_collection
 
+      read_as(project, facts)
       [project, declarations(project)]
     end
 

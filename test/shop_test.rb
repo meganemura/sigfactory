@@ -53,7 +53,27 @@ class ShopTest < Minitest::Test
       status, out, err = Shop.sigfactory(dir, "facts", "--json")
       assert_equal [0, ""], [status, err]
       assert_equal Shop.facts.to_json, out
-      assert_equal Shop.facts_files(File.join(Shop::DIR, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
+      assert_equal Shop.facts_files(File.join(Shop.dir, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
+    end
+  end
+
+  # The facts on disk name the standard libraries the app can call, so
+  # another read of the same app boots it once. With no facts, the first
+  # boot says which they are, and the second reads with them.
+  def test_facts_boots_the_app_once_where_its_libraries_did_not_change
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      boots = File.join(dir, "tmp-boots")
+      File.write(File.join(dir, "config/initializers/boots.rb"), "File.write(#{boots.inspect}, \"boot\n\", mode: \"a\")\n")
+      written = [2, 1].map do |expected|
+        FileUtils.rm_f(boots)
+        FileUtils.rm(File.join(dir, ".sigfactory/facts.json")) if expected == 2
+        status, _, err = Shop.sigfactory(dir, "facts")
+        assert_equal 0, status, err
+        assert_equal expected, File.readlines(boots).size
+        Shop.facts_files(File.join(dir, ".sigfactory"))
+      end
+      assert_equal written.first, written.last
     end
   end
 
@@ -80,7 +100,7 @@ class ShopTest < Minitest::Test
       Shop.copy(dir, database: true)
       FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
       assert_equal [1, STEEP, "4 diagnostics\n"], Shop.sigfactory(dir, "check")
-      assert_equal Shop.facts_files(File.join(Shop::DIR, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
+      assert_equal Shop.facts_files(File.join(Shop.dir, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
     end
   end
 
@@ -301,7 +321,7 @@ def test_check_counts_the_reads_it_took_as_a_saved_records_and_assumed_lists_the
       status, out, err = Shop.sigfactory(dir, "assumed")
       assert_equal 0, status
       assert_includes out, "ActionController::Metal#session: the controller runs inside a request that dispatch set, so flash and session reach a request; in a class body, in initialize, or on a controller made with new they raise\n"
-      assert_equal "1303 assumptions of the types sigfactory ships\n0 reads taken as reads of a saved record\n", err
+      assert_equal "1341 assumptions of the types sigfactory ships\n0 reads taken as reads of a saved record\n", err
 
       File.write(item, File.read(item).sub("  private\n", <<~RUBY.gsub(/^(?=.)/, "  ") + "\n  private\n"))
         def label
@@ -630,7 +650,7 @@ class CollectedShopTest < Minitest::Test
       # rbs reads the app with the same request, so it writes the same facts.
       FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
       assert_equal [0, ""], Shop.sigfactory(dir, "rbs").values_at(0, 2)
-      assert_equal Shop.facts_files(Shop::Collection::DIR), Shop.facts_files(File.join(dir, ".sigfactory"))
+      assert_equal Shop.facts_files(File.join(Shop::Collection.dir, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
     end
   end
 
@@ -690,7 +710,7 @@ class CollectedShopTest < Minitest::Test
       assert_equal [1, ShopTest::STEEP, "4 diagnostics\n"], Shop.sigfactory(dir, "check")
       signatures = ->(root) { Dir.glob("sig/sigfactory/**/*.rbs", base: root).sort.to_h { [_1, File.read(File.join(root, _1))] } }
       assert_equal signatures.call(Shop::DIR), signatures.call(dir)
-      assert_equal Shop.facts_files(File.join(Shop::DIR, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
+      assert_equal Shop.facts_files(File.join(Shop.dir, ".sigfactory")), Shop.facts_files(File.join(dir, ".sigfactory"))
     end
   end
 

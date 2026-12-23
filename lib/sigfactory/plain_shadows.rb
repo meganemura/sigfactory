@@ -110,7 +110,7 @@ module Sigfactory
             if REFLECTS.include?(called) && ClosedWorld.method_object?(args)
               name = args.first
               literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? Literal.symbol(name.unescaped) : nil
-              if literal.nil? || (DEFINERS + EVALS + SENDS + %i[eval]).include?(literal)
+              if literal.nil? || (DEFINERS + Redefined::NAMED_DEFINERS + EVALS + SENDS + %i[eval]).include?(literal)
                 wildcard = ["*", nil] #: [String, String?]
                 (@names[wildcard] ||= []) << "#{called} at #{path}:#{node.location.start_line}"
               end
@@ -233,7 +233,8 @@ module Sigfactory
       # With no argument but the name and no block, the call passes the
       # method it reaches nothing: every name PlainShadows reads (BARE_INERT)
       # then raises or defines nothing, so the call reaches none of them.
-      return [node.name, args] if first && rest.empty? && node.block.nil?
+      # A splat may hold the arguments as well.
+      return [node.name, args] if first && rest.empty? && node.block.nil? && !first.is_a?(Prism::SplatNode) && !first.is_a?(Prism::ForwardingArgumentsNode)
       # A name built with a literal start or end that no runner has, as
       # `"#{name}="`, reaches a method the texts define or a library's,
       # never one that defines, evaluates, mixes in, or sends on.

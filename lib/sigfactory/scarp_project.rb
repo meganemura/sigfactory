@@ -1216,7 +1216,8 @@ module Sigfactory
     # @rbs file: Hash[String, untyped]
     #: (Hash[String, untyped]) -> Array[[Diagnostic, (Call | Read)?]]
     def signature_diagnostics(file)
-      file.fetch("diagnostics").map { [diagnostic(file, _1, "error"), nil] }
+      rows = file.fetch("diagnostics").reject { Project.written_deprecation?(file.fetch("path"), _1.fetch("code")) } #: Array[Hash[String, untyped]]
+      rows.map { [diagnostic(file, _1, "error"), nil] }
     end
 
     # @rbs file: Hash[String, untyped]
