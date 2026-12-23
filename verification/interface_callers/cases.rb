@@ -1902,3 +1902,4 @@ CASES.merge!({
     def self.go = shown(nil, true)
   R
 })
+load File.join(__dir__, "overloads.rb")

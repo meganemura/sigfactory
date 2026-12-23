@@ -90,6 +90,38 @@ Order.transaction { -> { raise ActiveRecord::Rollback if stop }.call; row.total 
 
 The body never calls `total` where `stop` holds, and `row` still gets an interface with `total`. Condition: a Rollback is in sight only where the nearest block, lambda, or def around it is the block of `transaction` itself. Anything else takes the rule away, as a Rollback in a method does now. No case of the app reports a false finding by it, since a nil at a caller leaves the parameter untyped; a caller outside the app is held to more than the code asks.
 
+## The fourth head: overloads
+
+9cd6cd103 writes an overload for the body alone where a body asks for more on some ways, and one overload for each truth of a flag. `overloads.rb` has the cases, and `cases.rb` loads it. Every right call is made twice, once with a record that has none of the methods and once with nil, since those are the values whose refusal the rule can take for sure.
+
+| family | cases | what they try | false findings |
+| --- | --- | --- | --- |
+| `flag`, `flag_nil` | 96 | a flag left out, false, nil, a variable, an expression, a splat, a keyword splat, a string, 0, in front of the value, behind another optional, handed on, tested by `==`, `nil?`, `blank?`, or `case` | 0 |
+| `flag_sure`, `flag_sure_word`, `flag_sure_nil` | 150 | a flag that is true and a body that asks for nothing all the same: an earlier return, a rescue, an ensure that returns, the flag or the value written again in nine ways, a block's parameter of the flag's name, throw, a loop | 0 |
+| `body` | 22 | a block that the method ignores, `&nil`, `&:to_s`, a proc, `yield`, a method object, an alias, `delegate`, an override that calls super, `<=>` and `+` that Ruby calls | 0 |
+| `overload_wrong` | 10 | a call that surely raises | reported: 7, untyped: 3 |
+
+Steep and scarp agree on `flag`, `body`, and `needs_block`. The 210 cases of the older heads give the same three lines as main (`LazyNeverRun`, `CaughtByCaller`, `FetchDefault`), and `TransactionOfRow`, which is the next point. 17,643 random bodies of `needs_runs` break a claim only by the nested Rollback of the third head, which is still open.
+
+**A method that needs a block** (family `needs_block`; on main too). No method whose signature requires a block in every overload fits `def transaction: (?) -> untyped`, on either checker, and RBS lets `(?)` take no block, so no form of the interface takes both. `may_answer?` says that an Order has no `transaction` that a signature does not show, so the refusal counts as sure:
+
+```ruby
+def self.saved(row) = row.transaction { row.save! }
+saved(Order.first!)   # Cannot pass a value of type `::Order` as an argument of type `_Needs_transaction`
+```
+
+Condition: a refusal is sure for a class only where the class's own definition, with its ancestors, holds none of the methods that the body calls first. Where it holds one, the checker refused its shape and not its absence, and the interface goes.
+
+**Code that only a rename reads.** `sigfactory checked` turns on tests, `db/`, scripts, and Rake files, and the trial reads what the check reads. A right call there with a flag that is no literal is refused, and a refused call has no declaration in the calls document, so its name cannot be renamed:
+
+```ruby
+# lib/tasks/labels.rake
+detail = ENV["DETAIL"] == "1"
+puts Label.shown(customer, detail)   # kind: "error", no method_decls
+```
+
+Condition: the trial reads the files of `steepfile_for_renames`, or a parameter takes no interface where a text outside the check calls a method of the name. The measure is one number an app: the calls of kind `error` in that document, without the interfaces and with them.
+
 ## Run
 
 ```bash
