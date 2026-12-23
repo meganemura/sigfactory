@@ -30,6 +30,14 @@ module Sigfactory
     # A text without one of these words opens no example group.
     GROUPS: Regexp
 
+    # Ruby's methods that give their receiver back, whatever their block
+    # gives, so another body behind `tap(&:save)` changes no type.
+    KEEPING: Array[String]
+
+    # What a list, a hash, or a proc holds has a type too, which another body
+    # that runs on it could change.
+    HOLDING: Regexp
+
     # The object whose code makes the call, as a checker prints its type.
     SELF: Regexp
 
@@ -64,6 +72,12 @@ module Sigfactory
     def found: (Array[Results::Result], Array[Parameters::Call]) -> Array[[ String, Integer, String, String ]]
 
     private
+
+    # Whether nothing reads what a method passed as the block of the call
+    # gives, and the method runs on objects that hold none of another type.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def keeps?: (Parameters::Call) -> bool
 
     # The classes and modules that the type of a call's receiver names, or
     # those whose code makes a call on self. The last of each says whether an

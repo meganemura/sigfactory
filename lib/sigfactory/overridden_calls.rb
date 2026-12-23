@@ -39,6 +39,14 @@ module Sigfactory
     # A text without one of these words opens no example group.
     GROUPS = /\b(?:#{Specs::GROUPS.join("|")})\b/ #: Regexp
 
+    # Ruby's methods that give their receiver back, whatever their block
+    # gives, so another body behind `tap(&:save)` changes no type.
+    KEEPING = %w[::Array#each ::Array#reverse_each ::Enumerable#each_entry ::Hash#each ::Hash#each_key ::Hash#each_value ::Kernel#tap ::Object#tap ::Range#each ::Set#each].freeze #: Array[String]
+
+    # What a list, a hash, or a proc holds has a type too, which another body
+    # that runs on it could change.
+    HOLDING = /[\[{^"]|\buntyped\b/ #: Regexp
+
     # The object whose code makes the call, as a checker prints its type.
     SELF = /\b(?:self|instance|class)\b/ #: Regexp
 
@@ -94,6 +102,8 @@ module Sigfactory
           here << [call.path, call.line, call.name, why] if why
         end
         # `rows.map(&:to_s)` calls the method on what the receiver holds.
+        next here if keeps?(call)
+
         (@passed[[call.path, call.line, call.name]] || []).each do |name|
           why = held(call, owners).filter_map { |one, singleton| @first.(one, singleton, name, nil, true) }.first
           here << [call.path, call.line, name, why] if why
@@ -103,6 +113,16 @@ module Sigfactory
     end
 
     private
+
+    # Whether nothing reads what a method passed as the block of the call
+    # gives, and the method runs on objects that hold none of another type.
+    # @rbs call: Parameters::Call
+    #: (Parameters::Call) -> bool
+    def keeps?(call)
+      type = call.receiver_type or return false
+      type = type[/\A::(?:Array|Set|Range|Hash)\[(.*)\]\z/m, 1] || type unless call.name == "tap"
+      !call.reached.empty? && call.reached.all? { KEEPING.include?(_1) } && !type.match?(HOLDING)
+    end
 
     # The classes and modules that the type of a call's receiver names, or
     # those whose code makes a call on self. The last of each says whether an

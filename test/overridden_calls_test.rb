@@ -86,6 +86,20 @@ class OverriddenCallsTest < Minitest::Test
     assert_equal [["box.rb", 4, "to_s", "Order#to_s below"]], found(records, first: ["Order", false]).first
   end
 
+  # `each` gives the list back, whatever the method behind it gives.
+  def test_a_name_passed_to_a_call_that_gives_its_receiver_back_changes_no_type
+    asks = lambda do |name, reached, type, first|
+      answer = ->(owner, singleton, asked, *) { "#{owner}##{asked} below" if [owner, singleton, asked] == [*first, "save"] }
+      text = "class Box\n  def all(rows) = rows.#{name}(&:save)\nend\n"
+      Sigfactory::OverriddenCalls.new({ "box.rb" => text }, Set.new, answer).found([], [call(name, 2, [reached], receiver: "lvar", type:)]).size
+    end
+    { ["each", "::Array#each", "::Array[::Till]"] => 0, ["tap", "::Kernel#tap", "::Till"] => 0, ["each_value", "::Hash#each_value", "::Hash[::Symbol, ::Till]"] => 0,
+      ["map", "::Array#map", "::Array[::Till]"] => 1, ["each", "::Till#each", "::Till"] => 1, ["tap", "::Kernel#tap", "::Array[::Till]"] => 1,
+      ["each", "::Array#each", "::Array[::Array[::Till]]"] => 1, ["each", "::Array#each", "::Array[(::Till | untyped)]"] => 1 }.each do |(name, reached, type), count|
+      assert_equal count, asks.(name, reached, type, ["Till", false]), "#{type} #{name}"
+    end
+  end
+
   def test_a_call_that_a_family_decides_or_that_claims_nothing_is_left
     title = call("title", 5, ["::Box#title"])
     assert_empty found(title, first: ["Box", false], decided: Set["::Box#title"]).first
