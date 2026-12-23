@@ -113,8 +113,6 @@ class ::Comment < ::ApplicationRecord
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> ::Comment
   def decrement!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Comment
-  def destroy: () -> (::Comment | bool)?
-  def destroy!: () -> (::Comment | true)
   def increment: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> ::Comment
   def increment!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> ::Comment
   def save: (**untyped) ?{ (untyped) -> untyped } -> bool?
@@ -134,6 +132,8 @@ class ::Comment < ::ApplicationRecord
   def update_columns: (?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?touch: untyped) -> bool
                     | ({ ?id: ::Integer, ?commentable_type: ::String, ?commentable_id: ::Integer, ?body: ::String, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?touch: untyped } attributes) -> bool
                     | (::Hash[::String, untyped] attributes) -> bool
+  def destroy: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
+  def destroy!: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def method_missing: (untyped method, *untyped, **untyped) ?{ (?) -> untyped } -> untyped
   def dup: () -> (::Comment & ::Comment::_Unsaved)
 
@@ -293,8 +293,6 @@ interface ::Comment::_Unsaved
   %a{pure} def created_at: () -> ::ActiveSupport::TimeWithZone?
   def decrement: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> (::Comment & ::Comment::_Unsaved)
   def decrement!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Comment & ::Comment::_Unsaved)
-  def destroy: () -> ((::Comment & ::Comment::_Unsaved) | bool)?
-  def destroy!: () -> ((::Comment & ::Comment::_Unsaved) | true)
   def increment: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by) -> (::Comment & ::Comment::_Unsaved)
   def increment!: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute, ?untyped by, ?touch: untyped) -> (::Comment & ::Comment::_Unsaved)
   def toggle: (:id | :commentable_type | :commentable_id | :body | :created_at | ::String attribute) -> (::Comment & ::Comment::_Unsaved)
