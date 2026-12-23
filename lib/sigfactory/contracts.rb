@@ -184,7 +184,6 @@ module Sigfactory
 # one of these calls gives, on every way out, and calls nothing else
 # (Definitions.compiled?). Such a member is a template, made by no
 # generator: expands gives the names.
-#
 # kept_names are the methods whose value the bodies give and that no
 # file of the library shows to be theirs alone, as
 # `_run_destroy_callbacks`, which Active Support makes for each class
@@ -654,7 +653,8 @@ end
     # in the app would boot it again for each.
     # Each with the keys of its values, as Reflect::EXPANSION_FILLS gives
     # them for the values the app fills.
-    CHECKED_EXPANSIONS = { "predicate_matchers" => %w[accessor], "custom_matchers" => %w[accessor], "negated_matchers" => %w[accessor] }.freeze #: Hash[String, Array[String]]
+    CHECKED_EXPANSIONS = { "predicate_matchers" => %w[accessor], "custom_matchers" => %w[accessor], "negated_matchers" => %w[accessor],
+                            "environment_questions" => %w[accessor] }.freeze #: Hash[String, Array[String]]
 
     # The names of the values the booted app fills the contracts'
     # templates with.

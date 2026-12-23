@@ -437,6 +437,35 @@ module Sigfactory
       found.uniq.sort
     end
 
+    # The questions a text asks what `env` gives, as `Rails.env.staging?` or
+    # `env.staging?`: Active Support answers one about an environment of the
+    # app's own in method_missing, so no signature can list them in advance.
+    # One asked under another name is left to AnsweringClasses, since any
+    # value may be there and most of the names would be another class's.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.environment_questions(text)
+      return [] unless text.match?(/\bRails\s*(?:\.|::)\s*env\b/)
+
+      found = [] #: Array[String]
+      queue = [Prism.parse(text).value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        found << node.name.to_s if node.is_a?(Prism::CallNode) && node.name.match?(/\A[a-z_]\w*\?\z/) && environment?(node.receiver)
+        queue.concat(node.compact_child_nodes)
+      end
+      found.uniq.sort
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.environment?(node)
+      case node
+      when Prism::CallNode, Prism::LocalVariableReadNode then node.name == :env
+      else false
+      end
+    end
+    private_class_method :environment?
+
     # Which of the methods named the text calls, on any receiver: by name,
     # or through `send`, `public_send`, `__send__`, or `method` with the
     # name as a literal. A call with a computed name is not seen. An

@@ -902,7 +902,28 @@ module Sigfactory
     # library makes, and a text that names the class may make one. Both
     # its keys and the application's generators lie in a table that a
     # variable holds, so a text that names the variable may fill it.
+    # Rails.env is made with a class that a text which names it may replace,
+    # or give another `new`.
     SPELLED: Hash[String, Regexp]
+
+    # A configuration that code makes by itself holds the root it was given,
+    # or none. A text says the class with its namespace, or by its last name
+    # inside of Rails or of a class below Rails' own. The comments of a new
+    # application's config/application.rb hold that word, so the tree says
+    # whether it is a constant.
+    CONFIGURATION_READERS: Array[String]
+
+    CONFIGURATIONS: Regexp
+
+    IN_RAILS: Regexp
+
+    # @rbs text: String
+    # : (String) -> bool
+    def self.configures?: (String) -> bool
+
+    # The methods whose name is a word of many an option, as `env: "test"`,
+    # so spelling it says nothing. replaced_readers asks who takes the name.
+    COMMON_WORDS: Array[String]
 
     # The readers of a request's cookie jar, which lies in the request and
     # not in a variable that their own defs read (JarWrites).
@@ -936,6 +957,9 @@ module Sigfactory
     # : (Array[Contracts::Contract]) -> Set[String]
     def resting_members: (Array[Contracts::Contract]) -> Set[String]
 
+    # The classes whose instances may be a class.
+    MAKERS: Array[String]
+
     # For each name a closed member stands on (Contracts::Member#closed)
     # that the checked code may answer ahead of the library after the boot
     # (ClosedWorld.may_answer_ahead?), keyed by "#" and the name, so no
@@ -949,17 +973,22 @@ module Sigfactory
     # A definition on the object of named classes or modules, as a def of
     # self or a prepend to a singleton class, answers calls on those objects
     # alone, so it does not count for a member that answers instances.
+    # On the other side a def on the instances of plain classes, as the `new`
+    # action of a controller, answers no call on a class: only an instance of
+    # Class or of what is above it is one. A module's def stays, since code
+    # may extend a class with it.
     # in_sight says that the member rests on the premise of a library's
     # values: a computed name counts then only where its text spells it.
     # @rbs texts: Hash[String, String]
     # @rbs names: Array[String]
     # @rbs aside: Set[String]
     # @rbs instance: bool
+    # @rbs plain: Set[String]
     # @rbs inventory: Array[Redefined::Definition]
     # @rbs late: String?
     # @rbs in_sight: bool
-    # : (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, in_sight: bool, ?instance: bool) -> Hash[String, String]
-    def answered_ahead: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, in_sight: bool, ?instance: bool) -> Hash[String, String]
+    # : (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, in_sight: bool, instance: bool, plain: Set[String]) -> Hash[String, String]
+    def answered_ahead: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, in_sight: bool, instance: bool, plain: Set[String]) -> Hash[String, String]
 
     # Whether every object of a class that holds the owner answers the
     # name with the def at the place, a path and a byte offset: no other
@@ -1183,8 +1212,9 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs apart: Hash[String, String]
     # @rbs mixed: Set[String]?
-    # : (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?) -> NilCalls?
-    def nil_calls: (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?) -> NilCalls?
+    # @rbs project: Project | ScarpProject
+    # : (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?, Project | ScarpProject) -> NilCalls?
+    def nil_calls: (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?, Project | ScarpProject) -> NilCalls?
 
     # The library method that writes the defs of a delegate line.
     DELEGATE: String
@@ -1929,6 +1959,16 @@ module Sigfactory
     # @rbs declared: Declarations
     # : (Signatures::Writer, Declarations) -> Set[String]
     def typed_blocks: (Signatures::Writer, Declarations) -> Set[String]
+
+    # The texts of the app's own signature files.
+    # : () -> Array[String]
+    def own_signatures: () -> Array[String]
+
+    # Each file of the library signatures that sigfactory's own are read with,
+    # with its text.
+    # @rbs project: Project | ScarpProject
+    # : (Project | ScarpProject) -> Array[[Pathname, String]]
+    def library_signatures: (Project | ScarpProject) -> Array[[ Pathname, String ]]
 
     # Whether every exit of the def at place leaves unread each local this
     # cause would otherwise refuse the def for.

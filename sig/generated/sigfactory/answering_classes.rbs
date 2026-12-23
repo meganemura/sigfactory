@@ -33,6 +33,10 @@ module Sigfactory
     # Action View's tag builder makes an element of any name.
     ELEMENTS: String
 
+    # Active Support's texts that answer a question about any other text, as
+    # `Rails.env.staging?`.
+    INQUIRERS: Array[String]
+
     # Rails' configurations keep a value under any name. One that was not
     # written raises when it is read.
     SETTINGS: Array[String]

@@ -1,0 +1,1 @@
+- An operator that compares, counts, adds to a list, or reads an element (`>`, `+`, `<<`, `[]`) on a value that may be nil has the type that the other class gives where nil cannot answer it, as a call by a plain name has. `sigfactory check` still reports the nil.

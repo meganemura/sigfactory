@@ -157,6 +157,12 @@ module ActiveSupport
   class TestCase
   end
 
+  class StringInquirer < String
+  end
+
+  class EnvironmentInquirer < StringInquirer
+  end
+
   class Deprecation
     class DeprecatedConstantProxy < Module
     end

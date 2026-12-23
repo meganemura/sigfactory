@@ -748,6 +748,7 @@ module Sigfactory
         next unless path.end_with?(".rb")
 
         names.concat(Outline.matchers(text))
+        Outline.environment_questions(text).each { (rows["environment_questions"] ||= []) << { "accessor" => _1 } }
         Outline.custom_matchers(text).each do |source, name, line|
           entry = name ? { "accessor" => name } : { "place" => "#{path}:#{line}" }
           (rows[source] ||= []) << entry
@@ -1395,6 +1396,7 @@ module Sigfactory
       inventory = [] #: Array[Redefined::Definition]
       inventory = Redefined.definitions(texts) unless closed.empty? || late.values.all?
       lines = closed.empty? ? {} : ancestries(facts, texts) #: Hash[String, Set[String]]
+      plain = facts.namespaces.select { _1.kind == "class" }.map(&:name).reject { MAKERS.include?(_1) }.to_set #: Set[String]
       closed.each do |member|
         # A made object comes from its class's new, which a text may answer
         # on one class or object after the boot.
@@ -1406,7 +1408,7 @@ module Sigfactory
         # `def self.day` of the app takes no type from the day of a time.
         reached.group_by { !_1.first.to_s.include?(Signatures::SINGLETON) }.each do |instance, pairs|
           names = pairs.map { _1.last.to_s }.uniq
-          answered_ahead(texts, names, apart, inventory, late[in_sight], in_sight:, instance:).each { |name, place| found[name] ||= place }
+          answered_ahead(texts, names, apart, inventory, late[in_sight], in_sight:, instance:, plain:).each { |name, place| found[name] ||= place }
         end
       end
       found.merge!(replaced_readers(typed, resting, whole, facts, definitions, boot, mixed)) unless typed.empty? && facts.forms.nil? && facts.graphql.nil?
@@ -1426,7 +1428,7 @@ module Sigfactory
       makers.each do |member|
         # The name of a closed member is answered_ahead's to read, which
         # knows what each call that spells it does.
-        own = member.closed ? {} : { member.method_name => member.name } #: Hash[String, String]
+        own = member.closed || COMMON_WORDS.include?(member.method_name) ? {} : { member.method_name => member.name } #: Hash[String, String]
         { **own, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
           place = ClosedWorld.spelled(sources, name, held: booted)
           found[key] ||= place if place
@@ -1435,6 +1437,10 @@ module Sigfactory
       typed.each do |member|
         words = SPELLED[member.method_name] || next
         place = sources.sort.find { |_, text| text.match?(words) }&.first
+        found[member.method_name] ||= place if place
+      end
+      typed.select { CONFIGURATION_READERS.include?(_1.method_name) }.each do |member|
+        place = sources.find { |_, text| Workspace.configures?(text) }&.first
         found[member.method_name] ||= place if place
       end
       typed.select { JAR_READERS.include?(_1.method_name) }.each do |member|
@@ -2159,10 +2165,35 @@ module Sigfactory
     # library makes, and a text that names the class may make one. Both
     # its keys and the application's generators lie in a table that a
     # variable holds, so a text that names the variable may fill it.
+    # Rails.env is made with a class that a text which names it may replace,
+    # or give another `new`.
     SPELLED = {
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
-      "Rails::Application#key_generator" => /@key_generators\b/
+      "Rails::Application#key_generator" => /@key_generators\b/,
+      "Rails::<<self#env" => /\bEnvironmentInquirer\b/
     }.freeze #: Hash[String, Regexp]
+
+    # A configuration that code makes by itself holds the root it was given,
+    # or none. A text says the class with its namespace, or by its last name
+    # inside of Rails or of a class below Rails' own. The comments of a new
+    # application's config/application.rb hold that word, so the tree says
+    # whether it is a constant.
+    CONFIGURATION_READERS = ["Rails::Engine::Configuration#root", "Rails::<<self#root"].freeze #: Array[String]
+    CONFIGURATIONS = /\b(?:Engine|Application)::Configuration\b/ #: Regexp
+    IN_RAILS = /\b(?:module|class)\s+(?:::)?Rails\b|\bRails::(?:Application|Engine)\b/ #: Regexp
+
+    # @rbs text: String
+    #: (String) -> bool
+    def self.configures?(text)
+      return true if text.match?(CONFIGURATIONS)
+      return false unless text.include?("Configuration") && text.match?(IN_RAILS)
+
+      text.match?(/\bclass\s+Configuration\b/) || !Prism.parse_success?(text) || Outline.references(text).any? { _1.path == "Configuration" }
+    end
+
+    # The methods whose name is a word of many an option, as `env: "test"`,
+    # so spelling it says nothing. replaced_readers asks who takes the name.
+    COMMON_WORDS = ["Rails::<<self#env"].freeze #: Array[String]
 
     # The readers of a request's cookie jar, which lies in the request and
     # not in a variable that their own defs read (JarWrites).
@@ -2221,6 +2252,9 @@ module Sigfactory
       keys.(on) - keys.(off)
     end
 
+    # The classes whose instances may be a class.
+    MAKERS = %w[Class Module Object BasicObject].freeze #: Array[String]
+
     # For each name a closed member stands on (Contracts::Member#closed)
     # that the checked code may answer ahead of the library after the boot
     # (ClosedWorld.may_answer_ahead?), keyed by "#" and the name, so no
@@ -2234,23 +2268,29 @@ module Sigfactory
     # A definition on the object of named classes or modules, as a def of
     # self or a prepend to a singleton class, answers calls on those objects
     # alone, so it does not count for a member that answers instances.
+    # On the other side a def on the instances of plain classes, as the `new`
+    # action of a controller, answers no call on a class: only an instance of
+    # Class or of what is above it is one. A module's def stays, since code
+    # may extend a class with it.
     # in_sight says that the member rests on the premise of a library's
     # values: a computed name counts then only where its text spells it.
     # @rbs texts: Hash[String, String]
     # @rbs names: Array[String]
     # @rbs aside: Set[String]
     # @rbs instance: bool
+    # @rbs plain: Set[String]
     # @rbs inventory: Array[Redefined::Definition]
     # @rbs late: String?
     # @rbs in_sight: bool
-    #: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, in_sight: bool, ?instance: bool) -> Hash[String, String]
-    def answered_ahead(texts, names, aside, inventory, late, in_sight:, instance: false)
+    #: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, in_sight: bool, instance: bool, plain: Set[String]) -> Hash[String, String]
+    def answered_ahead(texts, names, aside, inventory, late, in_sight:, instance:, plain:)
       return {} if names.empty?
 
       definitions = inventory.reject do |definition|
         owners = definition.owners #: Array[String]?
         next false unless owners && !owners.empty?
         next true if instance && definition.singleton == true && !owners.include?(Redefined::ANY)
+        next true if !instance && definition.singleton == false && owners.all? { plain.include?(_1.delete_prefix("::")) }
 
         owners.all? { aside.include?(_1.delete_prefix("::")) }
       end
@@ -2755,8 +2795,9 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs apart: Hash[String, String]
     # @rbs mixed: Set[String]?
-    #: (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?) -> NilCalls?
-    def nil_calls(facts, declared, texts, apart, mixed)
+    # @rbs project: Project | ScarpProject
+    #: (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?, Project | ScarpProject) -> NilCalls?
+    def nil_calls(facts, declared, texts, apart, mixed, project)
       answers = facts.nil_answers or return
       every = apart.merge(texts)
       spaces = facts.namespaces + (facts.outside || []).map(&:namespace) + every.each_value.flat_map { Outline.of(_1, hooks: HOOKS) }
@@ -2770,8 +2811,9 @@ module Sigfactory
       # code that runs later mixes the module in, as `NilClass.include(Gone)`
       # in a method does.
       later |= Redefined.definitions(every).select { |each| (each.owners || []).any? { |owner| kinds[owner.delete_prefix("::")] == "module" } }
+      operators = NilCalls.unasked(own_signatures + library_signatures(project).filter_map { |path, text| text unless path.to_s.start_with?(RBS::EnvironmentLoader::DEFAULT_CORE_ROOT.to_s) })
       NilCalls.new(answers, above, later, every, mixed, kinds:,
-                   declared: ->(name) { NIL_ANCESTORS.any? { declared.answers?(_1, :instance, name) } || declared.interface_method?(name) }) do |name|
+                   declared: ->(name) { NIL_ANCESTORS.any? { declared.answers?(_1, :instance, name) } || !(declared.interfaces_with(name) - operators).empty? }) do |name|
         (declared.module?(name) ? "module" : "class") if declared.declared?(name) && !declared.alias?(name)
       end
     end
@@ -3949,7 +3991,7 @@ module Sigfactory
       project.locals_at(local_notes.notes)
       # The names that raise on nil (NilCalls), which the rounds alone
       # declare so: the files written at the end hold no such line.
-      nil_calls = nil_calls(facts, declared, texts, apart, elsewhere.mixed)
+      nil_calls = nil_calls(facts, declared, texts, apart, elsewhere.mixed, project)
       raising = Set.new #: Set[String]
       taken = Set.new #: Set[String]
       read = lambda do |found|
@@ -5020,11 +5062,7 @@ module Sigfactory
     # @rbs project: Project | ScarpProject
     # @rbs writer: Signatures::Writer
     #: (Project | ScarpProject, Signatures::Writer) -> Array[String]
-    def signature_texts(project, writer)
-      own = Declarations.app_files(@root).map { code_text(_1) }
-      libraries = Declarations.library_files(project.libraries(File.join(SIGNATURES, "x.rbs"))).map(&:last)
-      [*own, *writer.files.values, *libraries]
-    end
+    def signature_texts(project, writer) = [*own_signatures, *writer.files.values, *library_signatures(project).map(&:last)]
 
     # The methods, as the checkers name them, whose block a signature says
     # something of: one that a person wrote, or one sigfactory writes from a
@@ -5046,6 +5084,16 @@ module Sigfactory
       end
       found
     end
+
+    # The texts of the app's own signature files.
+    #: () -> Array[String]
+    def own_signatures = Declarations.app_files(@root).map { code_text(_1) }
+
+    # Each file of the library signatures that sigfactory's own are read with,
+    # with its text.
+    # @rbs project: Project | ScarpProject
+    #: (Project | ScarpProject) -> Array[[Pathname, String]]
+    def library_signatures(project) = Declarations.library_files(project.libraries(File.join(SIGNATURES, "x.rbs")))
 
     # Whether every exit of the def at place leaves unread each local this
     # cause would otherwise refuse the def for.
