@@ -19,6 +19,7 @@ require_relative "workspace"
 require_relative "presented"
 require_relative "project"
 require_relative "line_advice"
+require_relative "undefined_claims"
 require_relative "open_structs"
 require_relative "past_columns"
 require_relative "needed"
@@ -250,7 +251,9 @@ module Sigfactory
       end
       said = [] #: Array[String]
       unless done.rounds.zero?
-        methods = done.decisions.methods.count(&:type)
+        # `void` names no class, so it is counted apart.
+        unread = done.decisions.methods.count { _1.type == "void" }
+        methods = done.decisions.methods.count(&:type) - unread
         variables = done.decisions.variables.count(&:type)
         parameters = done.decisions.parameters.count(&:type)
         said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies, " \
@@ -261,6 +264,7 @@ module Sigfactory
           said << "gave #{count(needs.size, "parameter")} an interface of what the body needs#{", and #{classes.size} the class that Active Record takes" unless classes.empty?}; " \
                   "#{asked.count { Interfaces.any?(_1) }} more take any value"
         end
+        said << "wrote void for #{count(unread, "method")} whose value no code reads" unless unread.zero?
         said << "the types still changed after #{Workspace::ROUNDS} rounds; the ones that changed in the last round stay untyped" if done.bounded
       end
       answering.failed.sort.each { |path, raised| said << unanswered(path, raised) }
@@ -1149,11 +1153,28 @@ module Sigfactory
     def denied_claims(declared, facts, sources)
       known = Set.new([*facts.namespaces.map(&:name), *facts.models.map(&:name), *sources.map(&:name)])
       claims = declared.claims(->(name) { known.include?(name) })
-      FalseSignatures.of(claims, facts.answers, sources.map(&:name)).map do |finding|
+      found = facts.read_from == "text" ? undefined_claims(declared, claims) : FalseSignatures.of(claims, facts.answers, sources.map(&:name))
+      found.map do |finding|
         at = finding.at
         Diagnostic.new(path: at.path, line: at.line, column: at.column, severity: "error", id: FalseSignatures::ID,
                        message: finding.message, model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil)
       end
+    end
+
+    # The claims of a gem's own signature files that nothing in the gem
+    # defines. A method that only a test or a tool of the repository
+    # defines is none that the gem has, and an extension's methods are in
+    # no Ruby text.
+    # @rbs declared: Declarations
+    # @rbs claims: FalseSignatures::Claims
+    #: (Declarations, FalseSignatures::Claims) -> Array[FalseSignatures::Finding]
+    def undefined_claims(declared, claims)
+      return [] if claims.methods.empty? || @workspace.extension?
+
+      texts = @workspace.other_texts([]).select { |path, _| path.match?(%r{\A(?:lib|app|exe|bin)/}) }
+      UndefinedClaims.new(texts) do |method|
+        %w[Object Kernel BasicObject Module Class].any? { |name| declared.member?(name, :instance, method) }
+      end.of(claims.methods)
     end
 
     # Every diagnostic of the files, each rewritten in the model's words
