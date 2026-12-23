@@ -19,11 +19,20 @@ module Sigfactory
   # behind a test of the host the path is no nil, and behind a test of the
   # class or of the scheme the scheme is none.
   #
+  # `assert_in_delta 60, seconds, 2`: Minitest only compares the delta, so any
+  # number will do, and its signature names Float.
+  #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
   class LibraryGaps
     OPEN3 = /\ACannot find compatible overloading of method `(?:capture2e?|capture3|popen2e?|popen3)` of type `singleton\(::Open3\)`/ #: Regexp
     PART = /\AType `\((?:::String \| nil|nil \| ::String)\)` does not have method/ #: Regexp
+
+    NUMBER = /\ACannot pass a value of type `::(?:Integer|Rational|BigDecimal|ActiveSupport::Duration)` as an argument of type `::Float`/ #: Regexp
+
+    # Minitest's assertions whose third argument is how far apart two numbers
+    # may be, by the name as Rails also gives it.
+    NEAR = %i[assert_in_delta refute_in_delta assert_not_in_delta assert_in_epsilon refute_in_epsilon assert_not_in_epsilon].freeze #: Array[Symbol]
 
     # The options of these methods and of Process.spawn that take no value of
     # a class the text cannot show wrong.
@@ -36,9 +45,14 @@ module Sigfactory
     # @rbs @text: ^(String) -> String?
     # @rbs @trees: Hash[String, Prism::ProgramNode]
 
+    # @rbs @defines: ^(String, String?) -> bool
+
+    # defines says whether some code of the app may define a method of a name.
+    # @rbs defines: ^(String, String?) -> bool
     # @rbs &text: (String) -> String?
-    #: () { (String) -> String? } -> void
-    def initialize(&text)
+    #: (^(String, String?) -> bool) { (String) -> String? } -> void
+    def initialize(defines, &text)
+      @defines = defines
       @text = text
       @trees = {}
     end
@@ -46,12 +60,16 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def known?(diagnostic)
-      return false unless OPEN3.match?(diagnostic.message) || PART.match?(diagnostic.message)
+      return false unless [OPEN3, PART, NUMBER].any? { _1.match?(diagnostic.message) }
 
       program = @trees[diagnostic.path] ||= Prism.parse(@text.call(diagnostic.path) || "").value
       if OPEN3.match?(diagnostic.message)
         way = down(program) { |node| node.is_a?(Prism::CallNode) && node.receiver&.slice&.delete_prefix("::") == "Open3" && at?(node.location, diagnostic) }
         !way.nil? && environment?(way)
+      elsif NUMBER.match?(diagnostic.message)
+        way = down(program) { |node| node.is_a?(Prism::CallNode) && NEAR.include?(node.name) && at?((node.arguments&.arguments || [])[2]&.location, diagnostic) }
+        call = way&.last
+        call.is_a?(Prism::CallNode) && call.receiver.nil? && !@defines.call(call.name.to_s, nil)
       else
         way = down(program) { |node| node.is_a?(Prism::CallNode) && at?(node.message_loc, diagnostic) }
         !way.nil? && part?(way)

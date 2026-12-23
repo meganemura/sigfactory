@@ -5,12 +5,12 @@ require "test_helper"
 # What Ruby's library does and its signatures leave out.
 class LibraryGapsTest < Minitest::Test
   # The place of the diagnostic is written as «name».
-  def known?(text, message = "Type `(::String | nil)` does not have method `size`")
+  def known?(text, message = "Type `(::String | nil)` does not have method `size`", defines: false)
     at = text.index("«")
     plain = text.delete("«»")
     row = Sigfactory::Diagnostic.new(path: "a.rb", line: text[0...at].count("\n") + 1, column: at - (text[0...at].rindex("\n") || -1) - 1, severity: "error", id: "Ruby::NoMethod",
                                      message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
-    Sigfactory::LibraryGaps.new { plain }.known?(row)
+    Sigfactory::LibraryGaps.new(->(_name, _owner) { defines }) { plain }.known?(row)
   end
 
   RUN = "Cannot find compatible overloading of method `capture2e` of type `singleton(::Open3)`"
@@ -21,6 +21,17 @@ class LibraryGapsTest < Minitest::Test
     ["«Open3».capture2e(\"git\", 1)\n", "«Open3».capture2e({ \"A\" => 1 }, \"git\")\n", "«Open3».capture2e({ a: \"1\" }, \"git\")\n", "«Open3».capture2e({ \"A\" => \"1\" })\n",
      "«Open3».capture2e({ \"A\" => \"1\" }, 1)\n", "«Open3».capture2e({ \"A\" => \"1\" }, \"git\", chdri: dir)\n",
      "env = { \"A\" => \"1\" }\nenv = 1\n«Open3».capture2e(env, \"git\")\n", "def a(env) = «Open3».capture2e(env, \"git\")\n"].each { refute known?(_1, RUN), _1 }
+  end
+
+  def test_the_distance_of_two_numbers
+    whole = "Cannot pass a value of type `::Integer` as an argument of type `::Float`"
+    assert known?("assert_in_delta 60, seconds, «2»\n", whole)
+    assert known?("assert_not_in_delta(60, seconds, «2», \"far\")\n", whole)
+    refute known?("assert_in_delta 60, seconds, «\"2\"»\n", "Cannot pass a value of type `::String` as an argument of type `::Float`")
+    refute known?("assert_near 60, seconds, «2»\n", whole)
+    refute known?("other.assert_in_delta 60, seconds, «2»\n", whole)
+    refute known?("assert_in_delta 60, seconds, wait(1, 2, «2»)\n", whole)
+    refute known?("assert_in_delta 60, seconds, «2»\n", whole, defines: true)
   end
 
   def test_the_parts_of_a_uri_with_a_host

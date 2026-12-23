@@ -1528,7 +1528,7 @@ module Sigfactory
     def without_ruled_nils(project, facts, checked)
       rows = checked.map(&:first).group_by(&:path)
       settled = SettledLocals.new(writers(facts)) { text_of(_1) }
-      gaps = LibraryGaps.new { text_of(_1) }
+      gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       defines = writers(facts)
       matched = MatchValues.new(-> { defines.call("=~", nil) }) { text_of(_1) }
       refused = checked.map(&:first).select { TestNils.may?(_1) || (TestNils.nil?(_1) && (settled.settled?(_1) || gaps.known?(_1) || matched.given?(_1))) }.group_by(&:path)
@@ -1716,7 +1716,7 @@ module Sigfactory
       settled = SettledLocals.new(writers(facts)) { text_of(_1) }
       factories = FactoryNames.new { text_of(_1) }
       blocks = TestBlocks.new { text_of(_1) }
-      gaps = LibraryGaps.new { text_of(_1) }
+      gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       wide = WideArguments.new(facts) { text_of(_1) }
       kept = presented(checked, facts)
              .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || (!TestNils.nil?(diagnostic) && (settled.settled?(diagnostic) || gaps.known?(diagnostic))) || own_mixin?(diagnostic, facts) }
