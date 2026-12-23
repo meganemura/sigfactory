@@ -24,3 +24,21 @@ Each name that `CookieJar#each` hands its block is a String, whatever was writte
 5. **`send_file` asks the response.** `self.response = x` with a class of the app's own that has a `send_file` takes the type. Nothing else in the 10 contexts changes it: an earlier `head`, a second file, an X-Sendfile header, a subscriber.
 6. **`message_verifiers[name] = x`** takes `message_verifier`, and so does a def of `message_verifiers` or `key_generator` in the Application class. `generate_key` gives a String for every salt and size.
 7. **`ActionCable.server`** is one object for the process. An `instance_variable_set(:@server, ...)` on the module takes it, and a gem that puts another `server` ahead is seen by the boot.
+
+## The routes of the application and the helpers of a controller
+
+`links.rb` ran in a booted shop on Rails 8.1.4.1, and `link_uses/` through `check` with the types written by hand, on 501d331e1.
+
+`Rails.application.routes.url_helpers` is one module for the life of the process, with paths or without. Each `x_path` and `x_url` gives a String or raises: `direct` with a block that gives a String, a Hash, parameters, an Array, or a model gives a String, and one that gives nil, a number, a URI, or a symbol raises. A text that is marked safe gives a String of a class below String.
+
+1. The module answers `_routes`, `url_options`, and `optimize_routes_generation?` too. Without them right code gets three errors.
+2. The type stands where the booted module answers each name from the route set's own two modules, and no text that runs later defines, prepends, or extends on the module, its singleton class, those two modules, or the route set. A route helper that a helper module of the app overrides is no such place: it is ahead in a view, not here.
+3. A route set class of the app's own (`config.route_set_class`) with a body for `url_helpers` or `generate_url_helpers` takes it away. `Rails::Engine::LazyRouteSet`, which Rails sets in development and test, holds.
+
+`SomeController.helpers` is an `ActionView::Base` with no controller: the route helpers, `params`, `session`, `flash`, `cookies`, and every method that `helper_method` writes raise there. Two do not:
+
+4. `controller` and `request` give nil. They are untyped in a view today. A type for them in a view has to hold nil once the helpers of the class have the view's type.
+5. In a method of a controller, `helpers` gives the view of the class of the object, which may be one below. A helper module that only the class below names may answer a name in place of the one the checker reads. Where the module is the app's, the reader of later answers takes the type away; a module of a library needs the same question, which the facts can answer: the first to answer a name has to be the same in the view of every controller below.
+6. `helpers`, `view_context`, `view_context_class`, and `_helpers` of the app's own take it away, on the class and on the instance.
+
+Right code with 30 uses of the module and 29 of the helpers gets no new error, but for the three of 1.
