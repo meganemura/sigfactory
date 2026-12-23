@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Run with --env SIGFACTORY_SAME_RESULTS=1: a def that gives back its own argument is typed
+# A def that gives back its own argument is typed
 # `[Value] (Value) -> Value`, which holds any value, so what counts is which defs get it: the first cases do,
 # each handed the 1 that bin/probe asks for, and those with a raise of their own, a write, or another def of the name do not. A caller's type is never
 # read from one.

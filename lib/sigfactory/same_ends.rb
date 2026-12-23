@@ -9,7 +9,7 @@ module Sigfactory
   # Pure: a Ruby text in, the defs that give back what they are handed out:
   # each exit is a read of one and the same parameter, or nil, or a raise.
   # The type of such a method is `[Value] (Value) -> Value`, or `-> Value?`,
-  # whatever its callers pass (SIGFACTORY_SAME_RESULTS=1, off by default).
+  # whatever its callers pass.
   #
   # Where the body tests the parameter it takes a `Value?`: the checkers take
   # a type parameter for a value that is never nil, and would call the other

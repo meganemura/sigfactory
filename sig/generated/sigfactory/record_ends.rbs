@@ -9,7 +9,7 @@ module Sigfactory
   # is untyped without this rule. Declared as `{ id: untyped, name: untyped }`,
   # the method has the checker read each value at its key.
   #
-  # The rule is an allowlist (SIGFACTORY_RECORD_RESULTS=1, off by default).
+  # The rule is an allowlist.
   # Every value the def ends with or returns is a hash literal written there,
   # with literal symbol keys and nothing else, the same keys at each exit, or
   # is nil, or the exit raises. Such a hash is a new one at each call, so

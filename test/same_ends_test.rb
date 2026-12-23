@@ -55,9 +55,8 @@ class SameEndsTest < Minitest::Test
     end
   end
 
-  # The switch writes them, and takes back the ones that would refuse a
-  # caller that runs.
-  def test_a_project_with_the_switch_on
+  # They are written, but for the ones that would refuse a caller that runs.
+  def test_a_project_with_the_type_parameter
     Dir.mktmpdir do |root|
       File.write(File.join(root, "desk.gemspec"), "Gem::Specification.new { |s| s.name = \"desk\"; s.version = \"1\" }\n")
       FileUtils.mkdir_p([File.join(root, "lib"), File.join(root, "config")])
@@ -81,14 +80,10 @@ class SameEndsTest < Minitest::Test
       APP
       Shop.sigfactory(root, "init")
       File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
-      types = lambda do
-        status, out, err = Shop.sigfactory(root, "rbs")
-        assert_equal 0, status, err
-        written = out[/^wrote a type.*$/]
-        [written, *Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.flat_map { File.readlines(_1) }.grep(/Value/).map { _1.strip.sub("?{ (?) -> untyped } ", "") }]
-      end
-      assert_equal [nil], types.call
-      ENV["SIGFACTORY_SAME_RESULTS"] = "1"
+      status, out, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      written = out[/^wrote a type.*$/]
+      types = [written, *Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.flat_map { File.readlines(_1) }.grep(/Value/).map { _1.strip.sub("?{ (?) -> untyped } ", "") }]
       # Steep refuses `spread(*[1])` whatever its signature says, so the type
       # brings no new line there. `named` loses it to `map(&method(:named))`.
       assert_equal [
@@ -98,9 +93,7 @@ class SameEndsTest < Minitest::Test
         "def stopped: [Value] (Value? value) -> Value",
         "def value: [Value] (untyped up, value: Value) -> Value?",
         "def self.key: [Value] (untyped at, value: Value?) -> Value?"
-      ], types.call
+      ], types
     end
-  ensure
-    ENV.delete("SIGFACTORY_SAME_RESULTS")
   end
 end
