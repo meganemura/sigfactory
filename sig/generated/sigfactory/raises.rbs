@@ -48,6 +48,15 @@ module Sigfactory
     # : (Hash[String, String]) -> Array[String]
     def self.free: (Hash[String, String]) -> Array[String]
 
+    # The tree of a text, and one for each string in it that may be code,
+    # however deep: `class_eval "config_accessor :raise"` writes a method
+    # from a name that stands in a string alone. What runs a string, or
+    # hands it on, is not asked. Every text is parsed: a search for the
+    # word would miss a name that an escape or an interpolation writes.
+    # @rbs text: String
+    # : (String) -> Array[Prism::ProgramNode]
+    def self.trees: (String) -> Array[Prism::ProgramNode]
+
     # The settings of Rails that take :raise as a word of their own, by the
     # reader of `config` and the writer. Rails compares the value and writes
     # no method from it.
@@ -63,10 +72,12 @@ module Sigfactory
     # : (Prism::ProgramNode, String, Array[[Symbol, Symbol]]) -> bool
     def self.spelled?: (Prism::ProgramNode, String, Array[[ Symbol, Symbol ]]) -> bool
 
-    # Whether a literal gives the name. One that code computes a part of
-    # gives it where what the text says of the rest fits the name. The rest
-    # has to hold a letter, as Conversions asks too: `"#{word}_#{i}"` fits
+    # Whether a literal, texts put together (`"ra" + "ise"`), or a def gives
+    # the name. Where code computes a part of it, what the text says of the
+    # rest has to fit the name and to hold a letter: `"#{word}_#{i}"` fits
     # every name with an underscore, and says as little as a variable does.
+    # Texts put together have to say two letters in a row, as Conversions
+    # asks: `name + "s"` is a plural.
     # @rbs node: Prism::Node
     # @rbs name: String
     # : (Prism::Node, String) -> bool

@@ -49,6 +49,10 @@ module Sigfactory
     # stores has the calls by line whose every store it accepted, and
     # refused the other stores in what it typed as a collection. handed has
     # the calls that are given a tuple or a record, which they may change.
+    # places has where the checker typed a variable as one of those: a write
+    # of a local by its column, one of an instance variable by its name, and
+    # a call by its name, whose receiver is one. nested has the same of a
+    # collection that holds others.
     class Typed < Data
       attr_reader locals(): Set[[ String, Integer, Integer ]]
 
@@ -60,12 +64,16 @@ module Sigfactory
 
       attr_reader handed(): Set[[ String, Integer, String ]]
 
-      def self.new: (Set[[ String, Integer, Integer ]] locals, Set[[ String, Integer, String ]] variables, Set[[ String, Integer, String ]] stores, Set[[ String, Integer, String ]] refused, Set[[ String, Integer, String ]] handed) -> instance
-                  | (locals: Set[[ String, Integer, Integer ]], variables: Set[[ String, Integer, String ]], stores: Set[[ String, Integer, String ]], refused: Set[[ String, Integer, String ]], handed: Set[[ String, Integer, String ]]) -> instance
+      attr_reader places(): Set[[ String, Integer, Integer | String ]]
 
-      def self.members: () -> [ :locals, :variables, :stores, :refused, :handed ]
+      attr_reader nested(): Set[[ String, Integer, Integer | String ]]
 
-      def members: () -> [ :locals, :variables, :stores, :refused, :handed ]
+      def self.new: (Set[[ String, Integer, Integer ]] locals, Set[[ String, Integer, String ]] variables, Set[[ String, Integer, String ]] stores, Set[[ String, Integer, String ]] refused, Set[[ String, Integer, String ]] handed, Set[[ String, Integer, Integer | String ]] places, Set[[ String, Integer, Integer | String ]] nested) -> instance
+                  | (locals: Set[[ String, Integer, Integer ]], variables: Set[[ String, Integer, String ]], stores: Set[[ String, Integer, String ]], refused: Set[[ String, Integer, String ]], handed: Set[[ String, Integer, String ]], places: Set[[ String, Integer, Integer | String ]], nested: Set[[ String, Integer, Integer | String ]]) -> instance
+
+      def self.members: () -> [ :locals, :variables, :stores, :refused, :handed, :places, :nested ]
+
+      def members: () -> [ :locals, :variables, :stores, :refused, :handed, :places, :nested ]
     end
 
     UNTYPED: Typed
@@ -81,11 +89,25 @@ module Sigfactory
     # moves or takes away an element.
     PLACES: Regexp
 
+    # The type of a collection that holds another.
+    NESTED: Regexp
+
     # The calls that leave each element of a tuple or a record in its place.
     # A call with another name counts as a change, and so does one of these
     # with an untyped argument, for which the checker takes the first place.
-    # tap and then are not here, since they hand the value on.
+    # tap and then are not here, since they hand the value on, and reject is
+    # not, since RBS says of it, as of delete_if, that it gives the receiver.
     PLACE_READS: Array[Symbol]
+
+    # The reads that may give back the receiver itself.
+    PLACE_BACK: Array[Symbol]
+
+    # The comparisons that ask the other value, where it answers to_ary or
+    # to_hash, and so hand it the receiver.
+    ASKING: Array[Symbol]
+
+    # The types whose own comparison changes nothing.
+    ASKED: Regexp
 
     # A store of an untyped value may store anything, and one in a union
     # says nothing of the one collection that it reaches.
@@ -219,6 +241,19 @@ module Sigfactory
     # : (Set[String], Array[[String, String]]) -> void
     def grow: (Set[String], Array[[ String, String ]]) -> void
 
+    # The variables that hold a tuple or a record whose value the texts let
+    # go of somewhere, where any code may move its elements, and the ones
+    # that hold another collection whose value ends a block or a case takes.
+    # @rbs methods: Array[Assigned::Def]
+    # : (Array[Assigned::Def]) -> Set[String]
+    def let_go: (Array[Assigned::Def]) -> Set[String]
+
+    # The name a scan gives the variable a node reads or writes.
+    # @rbs entry: Assigned::Def
+    # @rbs node: Prism::LocalVariableReadNode | Prism::LocalVariableWriteNode | Prism::InstanceVariableReadNode | Prism::InstanceVariableWriteNode | Prism::InstanceVariableOrWriteNode
+    # : (Assigned::Def, Prism::LocalVariableReadNode | Prism::LocalVariableWriteNode | Prism::InstanceVariableReadNode | Prism::InstanceVariableWriteNode | Prism::InstanceVariableOrWriteNode) -> String
+    def named_value: (Assigned::Def, Prism::LocalVariableReadNode | Prism::LocalVariableWriteNode | Prism::InstanceVariableReadNode | Prism::InstanceVariableWriteNode | Prism::InstanceVariableOrWriteNode) -> String
+
     # The names whose collection a value may be: the branches of a
     # condition, the sides of an `||`, and the value of a write.
     # @rbs method: Symbol
@@ -227,8 +262,9 @@ module Sigfactory
     def references: (Symbol, Prism::Node?) -> Array[String]
 
     # What a call may give back that a block or a lambda handed to it, or to
-    # a call it is made on, ends with, as `fetch(:key) { list }` does. What a
-    # block ends with of its own parameters is the receiver's already.
+    # a call it is made on, ends with, as `fetch(:key) { list }` does, or
+    # leaves with by a `next`, a `break`, or a lambda's `return`. What a block
+    # ends with of its own parameters is the receiver's already.
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> Array[Prism::Node]
     def yielded_back: (Prism::CallNode) -> Array[Prism::Node]

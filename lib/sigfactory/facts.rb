@@ -63,6 +63,7 @@ module Sigfactory
     :application_object, #: Facts::ApplicationObject?
     :endpoints, #: Facts::Endpoints?
     :forms, #: Array[Facts::Form]?
+    :graphql, #: Facts::Graphql?
     :test_libraries, #: Array[Facts::TestLibrary]?
     :rake_files, #: Facts::RakeFiles?
     :required_constants, #: Hash[String, Array[String]]
@@ -71,7 +72,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 93 #: Integer
+    FORMAT = 94 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -718,6 +719,40 @@ end
       :reason #: String?
     )
 
+    # A keyword of the `resolve` that a class or module of the app defines,
+    # or a reader of an input object: the classes of what graphql-ruby hands
+    # it, whether a nil is among the values, and whether a query may leave
+    # it out; or the reason that is not known. enum says that a value of an
+    # enum is among them, since a schema may gain one. default says that the
+    # def gives the keyword a default, and ahead names the classes and
+    # modules whose own `resolve` answers before this one.
+    GraphqlArgument = Data.define(
+      :owner, #: String
+      :name, #: String
+      :reads, #: Array[String]?
+      :empty, #: bool
+      :absent, #: bool
+      :enum, #: bool
+      :default, #: bool
+      :ahead, #: Array[String]
+      :reason #: String?
+    )
+
+    # What the booted app holds of graphql-ruby (GraphqlArguments), where the
+    # app asks for its types (graphql_type_arguments): why no argument has a
+    # type, why a query may run with no validation, the classes of its
+    # schemas, every class that a declaration sits on, and those of them
+    # whose objects are one.
+    Graphql = Data.define(
+      :broken, #: String?
+      :unchecked, #: String?
+      :schemas, #: Array[String]
+      :family, #: Array[String]
+      :declaring, #: Array[String]
+      :arguments, #: Array[GraphqlArgument]
+      :readers #: Array[GraphqlArgument]
+    )
+
     # A Grape entity, where the app asks to check them (grape_check_entities):
     # the names it surely sends to its object, or why that is not known.
     Entity = Data.define(
@@ -1139,6 +1174,7 @@ end
         application_object: application_object && { superclass: application_object.superclass, methods: application_object.defined_methods.map(&:to_json_value) },
         endpoints: endpoints && { helpers: endpoints.helpers.map { { modules: _1.modules, methods: _1.defined_methods.map(&:to_json_value) } }, places: endpoints.places.map(&:to_h), files: endpoints.files, scopes: endpoints.scopes, inputs: endpoints.inputs.map { |input| input.to_h.merge(params: input.params.map(&:to_h)) }, entities: endpoints.entities.map { |entity| entity.to_h.merge(reads: entity.reads.map(&:to_h)) }, answering: endpoints.answering },
         forms: forms&.map { |form| form.to_h.merge(attributes: form.attributes.map(&:to_h)) },
+        graphql: graphql && { **graphql.to_h, arguments: graphql.arguments.map(&:to_h), readers: graphql.readers.map(&:to_h) },
         test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), patch_bodies: _1.patch_bodies.map(&:to_h), patch_methods: _1.patch_methods.map(&:to_json_value), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) }, patches: _1.patches.map(&:to_json_value), includes: _1.includes.map { |mixin| { type: mixin.type, module: mixin.path } }, changed: _1.changed.map { |found| Facts.outside_value(found) } } },
         required_constants: required_constants,
         rake_files: rake_files && { gem: rake_files.gem, skipped: rake_files.skipped, error: rake_files.error, extends: rake_files.extends, outside: rake_files.outside.map { Facts.outside_value(_1) } },
@@ -1254,6 +1290,7 @@ end
           application_object: self["application_object"].value.nil? ? nil : self["application_object"].then { |found| ApplicationObject.new(superclass: found.fetch("superclass", String), defined_methods: found.each("methods") { _1.defined_method }) },
           endpoints: self["endpoints"].value.nil? ? nil : self["endpoints"].endpoints,
           forms: self["forms"].value.nil? ? nil : each("forms") { _1.form },
+          graphql: self["graphql"].value.nil? ? nil : self["graphql"].graphql,
           test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), group_modules: _1.names("group_modules"), group_bodies: _1.each("group_bodies") { |item| item.body }, patch_bodies: _1.each("patch_bodies") { |item| item.body }, patch_methods: _1.each("patch_methods") { |item| item.typed_method }, group_dependencies: _1.dependencies("group_dependencies"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }, patches: _1.each("patches") { |found| found.patch }, includes: _1.each("includes") { |mixin| Specs::Included.new(path: mixin.fetch("module", String), type: mixin.optional("type", String)) }, changed: _1.each("changed") { |found| found.test_outside }) },
           required_constants: dependencies("required_constants"),
           rake_files: self["rake_files"].value.nil? ? nil : self["rake_files"].then { |found| RakeFiles.new(gem: found.optional("gem", String), skipped: found.optional("skipped", String), error: found.optional("error", String), extends: found.names("extends"), outside: found.each("outside") { _1.test_outside }) },
@@ -1360,6 +1397,19 @@ end
       def form
         attributes = each("attributes") { |one| FormAttribute.new(name: one.fetch("name", String), reads: one.optional("reads", String), cast: one.optional("cast", String), reason: one.optional("reason", String)) }
         Form.new(name: fetch("name", String), ancestors: names("ancestors"), below: names("below"), attributes: attributes)
+      end
+
+      #: () -> Graphql
+      def graphql
+        rows = %w[arguments readers].map do |key|
+          each(key) do |one|
+            GraphqlArgument.new(owner: one.fetch("owner", String), name: one.fetch("name", String), reads: one["reads"].value.nil? ? nil : one.names("reads"),
+                                empty: one.boolean("empty"), absent: one.boolean("absent"), enum: one.boolean("enum"), default: one.boolean("default"),
+                                ahead: one.names("ahead"), reason: one.optional("reason", String))
+          end
+        end
+        Graphql.new(broken: optional("broken", String), unchecked: optional("unchecked", String), schemas: names("schemas"), family: names("family"), declaring: names("declaring"),
+                    arguments: rows.fetch(0), readers: rows.fetch(1))
       end
 
       #: () -> Endpoints

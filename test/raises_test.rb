@@ -71,6 +71,23 @@ class RaisesTest < Minitest::Test
       "puts \"\#{name}\", \"\#{name} raises\"" => %w[raise fail],
       "Rails.application.configure do\n  config.active_support.disallowed_deprecation = :raise\nend\nconfig_accessor Rails.application.config.active_support.public_send(:\"disallowed\\x5fdeprecation\")" => %w[fail],
       "Rails.application.configure do\n  config.active_support.disallowed_deprecation = :raise\nend\nObject.const_set(name, Quiet)" => %w[fail],
+      "config_accessor(\"ra\" + \"ise\")" => %w[fail],
+      "op = +\"ra\"\nop << \"ise\"\nconfig_accessor op" => %w[fail],
+      "op = \"ra\"\nop += \"ise\"\nconfig_accessor op" => %w[fail],
+      "config_accessor %w[ra ise].join" => %w[fail],
+      "puts name + \"s\", name + \"e\", \"l\" + name" => %w[raise fail],
+      "class_eval \"config_accessor :raise\"" => %w[fail],
+      "code = \"config_accessor :raise\"\nclass_eval code" => %w[fail],
+      "class_eval \"def raise = :kept\"" => %w[fail],
+      "code = \"def raise = :kept\"\nrun code" => %w[fail],
+      "class_eval \"class_eval 'config_accessor :raise'\"" => %w[fail],
+      "class_eval 'config_accessor :\"ra\\x69se\"'" => %w[fail],
+      "class_eval \"config_accessor :ra\#{rest}\"" => %w[fail],
+      "class_eval \"def \#{kind}ise = 1\"" => %w[fail],
+      "class_eval \"def \#{kind} = 1; \" + \"alias raise \#{kind}\"" => %w[fail],
+      "class_eval <<~RUBY\n  def \#{kind}\n    raise \"\#{kind} is missing\"\n  end\nRUBY" => %w[raise fail],
+      "puts \"Please raise an issue: \#{url}\", \"it will fail, or raise\", \"caf\\xFF raise\"" => %w[raise fail],
+      "Rails.application.configure do\n  config.active_support.disallowed_deprecation = :raise\nend\neval \"Object.const_set(:Rails, Quiet)\"" => %w[fail],
       "enum :state, { pass: 0, fail: 1 }" => %w[raise],
       "%w[raise other].each { define_method(_1) { 5 } }" => %w[fail],
       "self.kept = :raise" => %w[fail],
@@ -95,6 +112,8 @@ class RaisesTest < Minitest::Test
     ["eval(code)", "Shop.module_eval \"\#{name} = Thread\"", "Shop.send(:module_eval, code)", "Shop.class_eval(*lines)", "%w[a].each(&method(:eval))"].each do |text|
       assert Sigfactory::Raises.lines("a.rb" => text).open, text
     end
+    assert Sigfactory::Raises.lines("a.rb" => "Shop.module_eval \"const_set(:Late, Thread)\"").open
+    assert Sigfactory::Raises.lines("a.rb" => "code = \"eval(rest)\"").open
     ["Shop.module_eval \"Late = Thread\"", "Shop.class_eval { attr_reader :code }", "Shop.class_eval(&block)"].each do |text|
       refute Sigfactory::Raises.lines("a.rb" => text).open, text
     end

@@ -34,6 +34,8 @@ class RaiseEndsTest < Minitest::Test
     assert_equal({ "pass" => nil, "label" => "::String" }, results({ "lib/gate.rb" => GATE, "lib/quiet.rb" => own }))
     spelled = "class Quiet\n  config_accessor :raise, :fail\nend\n"
     assert_equal({ "pass" => nil, "label" => nil }, results({ "lib/gate.rb" => GATE, "lib/quiet.rb" => spelled }))
+    run = "class Quiet\n  class_eval \"config_accessor :raise\"\nend\n"
+    assert_equal({ "pass" => nil, "label" => "::String" }, results({ "lib/gate.rb" => GATE, "lib/quiet.rb" => run }))
   end
 
   # Thread#raise returns, and a Thread may include the module.

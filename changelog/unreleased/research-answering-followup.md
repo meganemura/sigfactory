@@ -1,0 +1,1 @@
+- `sigfactory check` says nothing of `rows.map(&:total)` where the class of `rows` may answer `total` in `method_missing`, of a union whose other class has the method, of `ActiveSupport::OrderedOptions`, and of a module that extends itself with a `method_missing`. It again reports a misspelled name on a class with `ActiveModel::Dirty` and no `attributes`.

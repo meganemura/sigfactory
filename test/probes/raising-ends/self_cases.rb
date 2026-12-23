@@ -54,4 +54,13 @@ CASES = [
   ["RS42 a nested class set by a sent call", "class Worker\nend\nmodule Jobs\n  send(\"const_\" \"set\", :Worker, Thread)\n  class Q < Worker\n    #{RAISING}\n  end\nend\n", "Jobs::Q.new {}.tap(&:join).get", "Jobs::Q#get"],
   ["RS43 a nested class written in a string", "class Worker\nend\nmodule Jobs\n  module_eval \"class Worker < Thread; end\"\n  class Q < Worker\n    #{RAISING}\n  end\nend\n", "Jobs::Q.new {}.tap(&:join).get", "Jobs::Q#get"],
   ["RS44 a nested class written in code no literal gives", "class Worker\nend\nmodule Jobs\n  code = [\"Worker\", \"Thread\"].join(\" = \")\n  module_eval code\n  class Q < Worker\n    #{RAISING}\n  end\nend\n", "Jobs::Q.new {}.tap(&:join).get", "Jobs::Q#get"],
+  ["RS45 a name in code that runs", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  class_eval \"given :raise\"\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS46 a name in code held first", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  code = \"given :raise\"\n  class_eval code\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS47 a name in code in code", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  class_eval \"class_eval 'given :raise'\"\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS48 a name with an escape in code", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  class_eval 'given :\"ra\\x69se\"'\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS49 a name put together", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  given(\"ra\" + \"ise\")\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS50 a name added to", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  name = \"ra\"\n  name += \"ise\"\n  given name\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS51 a def in code held first", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  code = \"def raise(*) = 5\"\n  class_eval code\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS52 a nested class set by a call in code", "class Worker\nend\nmodule Jobs\n  module_eval \"const_set(:Worker, Thread)\"\n  class Q < Worker\n    #{RAISING}\n  end\nend\n", "Jobs::Q.new {}.tap(&:join).get", "Jobs::Q#get"],
+  ["RS53 a message that says raise", "class Q\n  HELP = \"To raise an issue: write to us, or fail\"\n  #{RAISING}\nend\n", "Q.new.get(true)", "Q#get"],
 ].freeze

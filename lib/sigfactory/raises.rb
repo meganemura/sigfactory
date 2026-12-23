@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "closed_world"
+require_relative "conversions"
 require_relative "outline"
 require_relative "redefined"
 
@@ -44,12 +45,30 @@ module Sigfactory
     #: (Hash[String, String]) -> Array[String]
     def self.free(texts)
       definitions = Redefined.definitions(texts)
-      # Every text is parsed: a search for the word would miss a name that
-      # an escape or an interpolation writes.
-      trees = texts.each_value.map { Prism.parse(_1).value } #: Array[Prism::ProgramNode]
+      trees = texts.each_value.flat_map { trees(_1) }
       inert = SETTINGS.select { |reader, writer| inert?(trees, definitions, reader.to_s, writer.to_s) }
       NAMES.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } || trees.any? { spelled?(_1, name, inert) } }
     end
+
+    # The tree of a text, and one for each string in it that may be code,
+    # however deep: `class_eval "config_accessor :raise"` writes a method
+    # from a name that stands in a string alone. What runs a string, or
+    # hands it on, is not asked. Every text is parsed: a search for the
+    # word would miss a name that an escape or an interpolation writes.
+    # @rbs text: String
+    #: (String) -> Array[Prism::ProgramNode]
+    def self.trees(text)
+      found = [Prism.parse(text).value]
+      found.each do |tree|
+        nodes = [tree] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          code = Outline.code(node)
+          found << Prism.parse(code).value if code&.match?(/\W/)
+        end
+      end
+    end
+    private_class_method :trees
 
     # The settings of Rails that take :raise as a word of their own, by the
     # reader of `config` and the writer. Rails compares the value and writes
@@ -78,21 +97,28 @@ module Sigfactory
     end
     private_class_method :spelled?
 
-    # Whether a literal gives the name. One that code computes a part of
-    # gives it where what the text says of the rest fits the name. The rest
-    # has to hold a letter, as Conversions asks too: `"#{word}_#{i}"` fits
+    # Whether a literal, texts put together (`"ra" + "ise"`), or a def gives
+    # the name. Where code computes a part of it, what the text says of the
+    # rest has to fit the name and to hold a letter: `"#{word}_#{i}"` fits
     # every name with an underscore, and says as little as a variable does.
+    # Texts put together have to say two letters in a row, as Conversions
+    # asks: `name + "s"` is a plural.
     # @rbs node: Prism::Node
     # @rbs name: String
     #: (Prism::Node, String) -> bool
     def self.names?(node, name)
+      added = false
       case node
-      when Prism::SymbolNode, Prism::StringNode then node.unescaped.scrub == name
-      when Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode
-        said = node.parts.map { Outline.spelled(_1)&.scrub }
-        said.any? { _1.to_s.match?(/[a-z]/i) } && name.match?(/\A#{said.map { |part| part ? Regexp.escape(part) : ".*" }.join}\z/)
-      else false
+      when Prism::DefNode then said = node.name.to_s.scrub
+      when Prism::LocalVariableOperatorWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::ClassVariableOperatorWriteNode, Prism::GlobalVariableOperatorWriteNode
+        said = ".*#{Conversions.pattern(node.value)}"
+        added = true
+      else said = Conversions.pattern(node)
       end
+      return false if said == ".*"
+
+      like = said.gsub(Conversions::COMPUTED, ".*")
+      like.match?(added || node.is_a?(Prism::CallNode) ? /[a-z]{2}/i : /[a-z]/i) && name.match?(/\A#{like}\z/m)
     end
     private_class_method :names?
 
@@ -213,7 +239,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Lines
     def self.lines(texts)
-      trees = texts.each_value.map { Prism.parse(_1).value } #: Array[Prism::Node]
+      trees = texts.each_value.flat_map { trees(_1) } #: Array[Prism::Node]
       parents = {} #: Hash[String, Set[String]]
       loose = Redefined.assigned_constants(trees).to_set(&:to_s)
       nodes = trees.dup
