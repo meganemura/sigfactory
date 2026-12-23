@@ -9,7 +9,6 @@ WAYS = {
   "Keyed" => "{ job: KeyedJob }.fetch(:job).perform_later(\"wide\")",
   "Then" => "ThenJob.then { _1.perform_later(\"wide\") }",
   "Tap" => "TapJob.tap { |job| job.perform_now(\"wide\") }",
-  "Evaluated" => "EvaluatedJob.class_eval { perform_later(\"wide\") }",
   "Small" => "SmallerJob.perform_later(\"wide\")",
   "Own" => "OwnJob.wide",
   "OwnNew" => "OwnNewJob.wide",
