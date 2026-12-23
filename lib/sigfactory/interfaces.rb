@@ -215,14 +215,20 @@ module Sigfactory
     # Whether a library says the class of the parameter at every call. Such
     # a parameter is counted with a class, one that has the type of the
     # places it is handed on to on its own (handed_on?), and any other one
-    # that has asks with an interface alone.
+    # that has asks with an interface alone. So is one that a library takes
+    # by an interface of its own, as `::String | ::_ToStr` does.
     # @rbs decision: Decision
     #: (Decision) -> bool
-    def self.taken?(decision) = at_every_call?(decision) && ways(decision).all? { |asks| taken(asks).any? { !wanted?(_1) } }
+    def self.taken?(decision) = at_every_call?(decision) && ways(decision).all? { |asks| taken(asks).any? { !wanted?(_1) && classes?(_1) } }
 
     # @rbs decision: Decision
     #: (Decision) -> bool
-    def self.handed_on?(decision) = at_every_call?(decision) && !taken?(decision) && ways(decision).none? { taken(_1).empty? }
+    def self.handed_on?(decision) = at_every_call?(decision) && !taken?(decision) && ways(decision).all? { |asks| taken(asks).any? { wanted?(_1) || classes?(_1) } }
+
+    # Whether a type names classes and no interface.
+    # @rbs type: String
+    #: (String) -> bool
+    def self.classes?(type) = !type.match?(/::_[A-Z]/)
 
     # @rbs decision: Decision
     #: (Decision) -> Array[Array[String]]

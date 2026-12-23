@@ -3716,7 +3716,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # Read only where a caller is refused, since it reads all of the code.
       loose = nil #: [^(String, Array[String]) -> bool, Array[String], Set[String]]?
       may = lambda do |arm, name|
-        next writer.may_fit?(arm, name) if Interfaces.wanted?(name)
+        next writer.may_fit?(arm, name) if Interfaces.wanted?(name) || Results.arms(name).size > 1
         next writer.may_be?(arm, name) if name.start_with?("::")
 
         given, queried, blocks = loose ||= [Interfaces.loose(whole), QueryNames.of(whole.values, facts).to_a, writer.taking_blocks(written_blocks)]
