@@ -12,7 +12,11 @@ class DispatcherEdit < Minitest::Test
         source = "module LiveDispatcher; def self.run(obj, host) = obj.class.pick(host, :allocate); end"
         selector = "dispatch_parcel_for"
         source = source.sub("pick", selector)
-        file = File.join(lib,"dispatcher.rb")
+        # Keep the basename identical across the three placements.
+        location = ENV.fetch("DISPATCH_LOCATION", "external")
+        directory = {"external" => lib, "lib" => File.join(root, "lib"), "tools" => File.join(root, "tools")}.fetch(location)
+        FileUtils.mkdir_p(directory)
+        file = File.join(directory, "live_dispatcher.rb")
         Probe.write(root,"config/initializers/dispatcher.rb","require #{file.inspect}")
         Probe.write(root,"app/models/parcel_box.rb", <<~SRC)
           class ParcelBox
