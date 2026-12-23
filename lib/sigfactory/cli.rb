@@ -1288,7 +1288,9 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
-      splats = OpenSplats.new { text_of(_1) }
+      declared = nil #: Declarations?
+      signed = ->(owner, kind, name) { (declared ||= declarations(project)).member?(owner, kind, name) } #: ^(String, Symbol, String) -> bool
+      splats = OpenSplats.new(signed) { text_of(_1) }
       found = in_other_forms(project, untyped, paths).reject { |diagnostic,| splats.unknown?(diagnostic) }
       found = without_ranged_rand(project, found, paths)
       found = without_unnamed_class(project, found)

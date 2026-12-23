@@ -11,7 +11,7 @@ class OpenSplatsTest < Minitest::Test
     plain = text.delete("«»")
     row = Sigfactory::Diagnostic.new(path: "a.rb", line: text[0...at].count("\n") + 1, column: at - (text[0...at].rindex("\n") || -1) - 1, severity: "error", id:,
                                      message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
-    Sigfactory::OpenSplats.new { plain }.unknown?(row)
+    Sigfactory::OpenSplats.new(->(owner, kind, name) { [owner, kind, name] == ["Signed", :singleton, "call"] }) { plain }.unknown?(row)
   end
 
   def extra?(text) = unknown?(text, "Ruby::UnexpectedPositionalArgument", "Unexpected positional argument")
@@ -29,6 +29,14 @@ class OpenSplatsTest < Minitest::Test
     ["«new»(row)\n", "«new»(name: 1)\n", "«new»(*rows)\n", "«new»(**{ name: 1 })\n", "row = { name: 1 }\n«new»(**row)\n", "«new»(other(**row))\n"].each { refute missing?(_1), _1 }
   end
 
+  def forwarded?(text) = unknown?(text, "Ruby::IncompatibleArgumentForwarding", "Cannot forward arguments to `new`:")
+
+  def test_what_the_callers_give_is_not_known
+    ["class Export\n  def self.call(...) = new(«...»).call\nend\n", "class Signed\n  def call(...)\n    other(«...»)\n  end\nend\n",
+     "module A\n  class Signed\n    class << self\n      def call(...) = new(«...»)\n    end\n  end\nend\n"].each { assert forwarded?(_1), _1 }
+    ["class Signed\n  def self.call(...) = new(«...»).call\nend\n", "class Signed\n  class << self\n    def call(...) = new(«...»)\n  end\nend\n"].each { refute forwarded?(_1), _1 }
+  end
+
   def test_the_check_keeps_what_the_text_shows
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -41,6 +49,8 @@ class OpenSplatsTest < Minitest::Test
           def wrong_list(order) = title(order, *[1])
           def wrong_hash(order) = tag(order, **{ nmae: 1 })
           def wrong_name(order, **more) = tga(order, **more)
+          def self.call(...) = new(...).title(1)
+          def initialize(order) = @order = order
         end
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/label_of.rb")

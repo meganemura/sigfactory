@@ -16,22 +16,33 @@ module Sigfactory
   # if the hash held none. Whether the call raises depends on what they hold,
   # which nothing says here.
   #
+  # `def self.call(...) = new(...)` is one more: it hands on what its callers
+  # give, and where no signature of the app says what that is, the checker sees
+  # any number of arguments and refuses each method that takes a fixed one.
+  #
   # Where the text shows it, the finding stays: a list written out, also in a
   # local with one write, and a hash whose keys leave out a required one. So
   # does each argument in front of the list that the method does not take.
   #
-  # It is pure: a text and a diagnostic in. It knows Prism and nothing of
+  # It is pure: a text, a diagnostic, and whether the app's signatures declare
+  # a method in. It knows Prism and nothing of
   # Steep or files.
   class OpenSplats
     REFUSED = %w[Ruby::UnexpectedPositionalArgument Ruby::InsufficientKeywordArguments].freeze #: Array[String]
+    FORWARDED = "Ruby::IncompatibleArgumentForwarding" #: String
     REQUIRED = /\AMore keyword arguments are required: (.+)\z/ #: Regexp
 
     # @rbs @text: ^(String) -> String?
     # @rbs @trees: Hash[String, Prism::Node]
+    # @rbs @signed: ^(String, Symbol, String) -> bool
 
+    # signed says whether a signature of the app declares the method of a
+    # class, by its kind and name.
+    # @rbs signed: ^(String, Symbol, String) -> bool
     # @rbs &text: (String) -> String?
-    #: () { (String) -> String? } -> void
-    def initialize(&text)
+    #: (^(String, Symbol, String) -> bool) { (String) -> String? } -> void
+    def initialize(signed, &text)
+      @signed = signed
       @text = text
       @trees = {}
     end
@@ -40,9 +51,10 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def unknown?(diagnostic)
-      return false unless REFUSED.include?(diagnostic.id)
+      return false unless REFUSED.include?(diagnostic.id) || diagnostic.id == FORWARDED
 
       program = @trees[diagnostic.path] ||= Prism.parse(@text.call(diagnostic.path) || "").value
+      return forwarded?(program, diagnostic, []) if diagnostic.id == FORWARDED
       return keywords?(program, diagnostic) unless diagnostic.id == "Ruby::UnexpectedPositionalArgument"
 
       list = nil #: Prism::SplatNode?
@@ -52,6 +64,27 @@ module Sigfactory
     end
 
     private
+
+    # Whether the place is in a def that takes `...` and that no signature of
+    # the app declares.
+    # @rbs node: Prism::Node
+    # @rbs diagnostic: Diagnostic
+    # @rbs nesting: Array[String]
+    #: (Prism::Node, Diagnostic, Array[String]) -> bool
+    def forwarded?(node, diagnostic, nesting)
+      return false unless diagnostic.line.between?(node.location.start_line, node.location.end_line)
+
+      case node
+      when Prism::ClassNode, Prism::ModuleNode then nesting = [*nesting, node.constant_path.slice.delete_prefix("::")]
+      when Prism::SingletonClassNode then nesting = [*nesting, "<<"]
+      when Prism::DefNode
+        if node.parameters&.keyword_rest.is_a?(Prism::ForwardingParameterNode)
+          kind = node.receiver || nesting.last == "<<" ? :singleton : :instance
+          return !@signed.call((nesting - ["<<"]).join("::"), kind, node.name.to_s)
+        end
+      end
+      node.compact_child_nodes.any? { forwarded?(_1, diagnostic, nesting) }
+    end
 
     # Whether a hash that the call takes apart may hold each keyword that the
     # call does not spell.
