@@ -3,7 +3,8 @@
 # A class found by a name that a text shows in part, or on which the text
 # calls what no class answers (UnsharedObjects). Each class has a method that
 # a library's code names too, so it has a type only where no library holds an
-# object of the class. NOTE is the class. See shop_cases.rb.
+# object of the class. A lookup that may find any class would open them all,
+# so test/unshared_objects_test.rb has those. NOTE is the class. See shop_cases.rb.
 OWN = "class NOTE\n  def self.one = new.call(1)\n  def call(item) = @kept = item\nend\n"
 INSIDE = "module SpaceNOTE\n  class NOTE\n    def self.one = new.call(1)\n    def call(item) = @kept = item\n  end\nend\n"
 # label => [the file of the class, other files, what the method may get]
@@ -15,10 +16,7 @@ WAYS = {
   "its ending" => [OWN, "class UsesNOTE\n  def go(name) = \"\#{name}NOTE\".constantize.new.call(:odd)\nend\n", ":odd"],
   "a second name with the ending" => [OWN, "class UsesNOTE\n  NOTEController = ::NOTE\n  def go(name) = \"\#{name}Controller\".constantize.new.call(:odd)\nend\n", ":odd"],
   "an object under the ending" => [OWN, "class UsesNOTE\n  NOTEController = ::NOTE.new\n  def go(name) = \"\#{name}Controller\".constantize.call(:odd)\nend\n", ":odd"],
-  "its path" => [INSIDE, "class UsesNOTE\n  def go(name) = \"SpaceNOTE::\#{name}\".constantize.new.call(:odd)\nend\n", ":odd"],
-  "a path through a class below" => [INSIDE.sub("module Space", "class Space"), "class BelowNOTE < SpaceNOTE\n  def go(name) = \"BelowNOTE::\#{name}\".constantize.new.call(:odd)\nend\n", ":odd"],
-  "a path through a module that includes it" => [INSIDE, "module BelowNOTE\n  include SpaceNOTE\n  def self.go(name) = \"BelowNOTE::\#{name}\".constantize.new.call(:odd)\nend\n", ":odd"],
-  "a path through a second name" => [INSIDE, "module BelowNOTE\n  Shelf = SpaceNOTE\n  def self.go(name) = \"BelowNOTE::Shelf::\#{name}\".constantize.new.call(:odd)\nend\n", ":odd"]
+  "its path" => [INSIDE, "class UsesNOTE\n  def go(name) = \"SpaceNOTE::\#{name}\".constantize.new.call(:odd)\nend\n", ":odd"]
 }.freeze
 ROWS = WAYS.each_with_index.map do |(label, texts), at|
   note = "Found#{("a".."z").to_a.fetch(at)}"
