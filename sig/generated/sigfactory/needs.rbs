@@ -70,6 +70,7 @@ module Sigfactory
       # : () -> bool
       def ended?: () -> bool
 
+      # A run may end here, ahead of whatever another way asks later.
       # : () -> void
       def stop: () -> void
 
@@ -83,10 +84,22 @@ module Sigfactory
       # The calls with no receiver that no run ends normally after.
       RAISES: Array[Symbol]
 
+      # The nodes that run no code of anyone's: literals and reads.
+      STILL: Array[singleton(Prism::Node)]
+
+      # Those whose parts all run, once, in order, and that may then call
+      # something the text does not show, such as a conversion.
+      CALLING: Array[singleton(Prism::Node)]
+
+      # Those that take their value only where the variable is empty, or
+      # only where it is not.
+      MAYBE: Array[singleton(Prism::Node)]
+
       # @rbs reading: Symbol -- one of READINGS
       # @rbs passed: ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool]
-      # : (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed) -> void
-      def initialize: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed) -> void
+      # @rbs defined: Set[Symbol] -- the names that the texts give a method of their own
+      # : (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined) -> void
+      def initialize: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined) -> void
 
       # @rbs definition: Prism::DefNode
       # @rbs name: Symbol
@@ -153,7 +166,8 @@ module Sigfactory
       # : (untyped node, Symbol reader, Symbol writer, bool safe, Array[Prism::node] arguments, Way way) -> void
       def read_updated: (untyped node, Symbol reader, Symbol writer, bool safe, Array[Prism::node] arguments, Way way) -> void
 
-      # A part that may run, or run later: only what it writes counts.
+      # A part that may run or not, in an order that is not followed, and
+      # that may call anything: only what it takes away counts.
       # : (Prism::node node, Way way) -> void
       def lose: (Prism::node node, Way way) -> void
 
@@ -177,8 +191,9 @@ module Sigfactory
       # : (Prism::node node) -> Set[Symbol]
       def written: (Prism::node node) -> Set[Symbol]
 
+      # A value that runs no code: a literal, or a read of a variable.
       # : (Prism::node node) -> bool
-      def calls?: (Prism::node node) -> bool
+      def plain?: (Prism::node node) -> bool
 
       # : (Prism::node node) -> bool
       def leaves?: (Prism::node node) -> bool
@@ -187,6 +202,10 @@ module Sigfactory
     # The locals that a part of a body writes, in blocks and patterns too.
     # : (Prism::node node) -> Set[Symbol]
     def self.written: (Prism::node node) -> Set[Symbol]
+
+    # The locals of a def that a block or a lambda in it writes.
+    # : (Prism::DefNode node) -> Set[Symbol]
+    def self.written_in_blocks: (Prism::DefNode node) -> Set[Symbol]
 
     # A method of the app: its def, its file, and its key.
     class Method < Data
@@ -234,7 +253,12 @@ module Sigfactory
     # : (Prism::CallNode call, ^(Prism::node) -> bool holds) -> Array[place]
     def self.handed: (Prism::CallNode call, ^(Prism::node) -> bool holds) -> Array[place]
 
+    # : (Prism::node node) -> void
+    def note_defs: (Prism::node node) -> void
+
     # : (Prism::node node, String path, Array[String] nesting, bool singleton) -> void
     def collect: (Prism::node node, String path, Array[String] nesting, bool singleton) -> void
+
+    MAKERS: Array[[ String, Symbol ]]
   end
 end

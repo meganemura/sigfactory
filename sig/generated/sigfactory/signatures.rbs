@@ -326,6 +326,9 @@ module Sigfactory
     # self through (Guards).
     GUARDS_PATH: String
 
+    # The interfaces of what a body asks of its parameters (Interfaces).
+    NEEDS_PATH: String
+
     # What a test helper's require mixes into a class that was there before
     # it, which holds in the test process only. Only the target that checks
     # the tests reads this folder (Project#with_tests). No class name maps
@@ -654,8 +657,6 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @resting: Array[[ String, Contracts::Contract ]]
-
       @hypotheses: Array[String]
 
       @module_calls: Hash[String, Array[String]?]?
@@ -663,6 +664,8 @@ module Sigfactory
       @late: Hash[String, Array[[ Regexp, String ]]]
 
       @written: Hash[String, String]
+
+      @needs: Hash[Array[String], String]
 
       @guard_types: Hash[String, String]
 
@@ -699,6 +702,8 @@ module Sigfactory
       @endpoint_names: Array[String]?
 
       @relation_names: Array[String]?
+
+      @resting: Array[[ String, Contracts::Contract ]]
 
       @shipped_contract_names: Set[[ String, String ]]?
 
@@ -803,6 +808,56 @@ module Sigfactory
       # @rbs hypotheses: Array[String]
       # : (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
       def files_for: (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
+
+      # Gives each parameter that has an interface the type of it, where no
+      # call gave it one.
+      # @rbs decisions: Array[Interfaces::Decision]
+      # : (Array[Interfaces::Decision]) -> void
+      def needing: (Array[Interfaces::Decision]) -> void
+
+      # What the parameters' interfaces are read from (Interfaces::Known):
+      # the methods the skeletons write from their bodies, and each
+      # initialize, with what may answer in its place and why the text does
+      # not settle that.
+      # @rbs methods: Array[Results::Method]
+      # @rbs decisions: Results::Decisions
+      # : (Array[Results::Method], Results::Decisions) -> Interfaces::Known
+      def asked: (Array[Results::Method], Results::Decisions) -> Interfaces::Known
+
+      # The classes whose methods run at another time than the call that
+      # asks for them.
+      LATER: Array[String]
+
+      # Whether every object, or nil or false as well, answers the name in
+      # public: what a signature declares on it, or what the booted app says
+      # that a library adds. RBS declares Ruby's private methods of Kernel
+      # beside the public ones, so Ruby itself is asked which those are.
+      # @rbs name: String
+      # @rbs on: String? -- "NilClass" or "FalseClass"
+      # : (String, ?on: String?) -> bool
+      def everyone_answers?: (String, ?on: String?) -> bool
+
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> bool
+      def added?: (String, String) -> bool
+
+      # Whether a value of the type may answer the name, as far as the app
+      # and the signatures it reads show. Only nil, true, false, and an
+      # object of a class of the app's own can be shown not to: the classes
+      # below it, what they mix in, and a method_missing among them are
+      # asked too. A model's own method_missing answers only the names that
+      # a query gives a record, which the caller asks for (QueryNames).
+      # @rbs type: String -- one arm of a union, as the checker prints it
+      # @rbs name: String
+      # : (String, String) -> bool
+      def may_answer?: (String, String) -> bool
+
+      # Whether the signature sigfactory writes for the model holds the name.
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> bool
+      def model_answers?: (String, String) -> bool
 
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.

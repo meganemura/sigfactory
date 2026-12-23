@@ -67,18 +67,23 @@ module Sigfactory
       #: () -> bool
       def ended? = @asked.nil?
 
+      # A run may end here, ahead of whatever another way asks later.
       #: () -> void
-      def stop = @asked = nil
+      def stop
+        @asked = nil
+        @quiet = false
+      end
 
       # What two ways that meet both asked.
       #: (Way other) -> Way
       def meet(other)
         names = @names & other.names
         mine, others = @asked, other.asked
-        return Way.new(others&.dup, names, other.quiet) unless mine
-        return Way.new(mine.dup, names, @quiet) unless others
+        quiet = @quiet && other.quiet
+        return Way.new(others&.dup, other.names.dup, quiet) unless mine
+        return Way.new(mine.dup, @names.dup, quiet) unless others
 
-        Way.new(mine.filter_map { |name, first| [name, first && others.fetch(name)] if others.key?(name) }.to_h, names, @quiet && other.quiet)
+        Way.new(mine.filter_map { |name, first| [name, first && others.fetch(name)] if others.key?(name) }.to_h, names, quiet)
       end
     end
 
@@ -87,24 +92,60 @@ module Sigfactory
       # The calls with no receiver that no run ends normally after.
       RAISES = %i[raise fail exit abort exit!].freeze #: Array[Symbol]
 
+      # The nodes that run no code of anyone's: literals and reads.
+      STILL = [
+        Prism::ArgumentsNode, Prism::BackReferenceReadNode, Prism::ClassVariableReadNode, Prism::ConstantReadNode, Prism::FalseNode, Prism::FloatNode,
+        Prism::ForwardingArgumentsNode, Prism::GlobalVariableReadNode, Prism::ImaginaryNode, Prism::InstanceVariableReadNode, Prism::IntegerNode, Prism::ItLocalVariableReadNode,
+        Prism::LocalVariableReadNode, Prism::NilNode, Prism::NumberedReferenceReadNode, Prism::RationalNode, Prism::RegularExpressionNode, Prism::SelfNode,
+        Prism::SourceEncodingNode, Prism::SourceFileNode, Prism::SourceLineNode, Prism::StringNode, Prism::SymbolNode, Prism::TrueNode,
+        # Those whose parts all run, once, in order, and then no code.
+        Prism::ArrayNode, Prism::AssocNode, Prism::HashNode, Prism::ImplicitNode, Prism::InstanceVariableWriteNode, Prism::KeywordHashNode, Prism::ParenthesesNode, Prism::StatementsNode
+      ].freeze #: Array[singleton(Prism::Node)]
+
+      # Those whose parts all run, once, in order, and that may then call
+      # something the text does not show, such as a conversion.
+      CALLING = [
+        Prism::AssocSplatNode, Prism::ClassVariableWriteNode, Prism::ClassVariableOperatorWriteNode, Prism::ConstantPathNode, Prism::EmbeddedStatementsNode, Prism::EmbeddedVariableNode,
+        Prism::ForwardingSuperNode, Prism::GlobalVariableWriteNode, Prism::GlobalVariableOperatorWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InterpolatedStringNode,
+        Prism::InterpolatedSymbolNode, Prism::InterpolatedXStringNode, Prism::MatchWriteNode, Prism::MultiWriteNode, Prism::RangeNode, Prism::SplatNode, Prism::SuperNode,
+        Prism::XStringNode, Prism::YieldNode
+      ].freeze #: Array[singleton(Prism::Node)]
+
+      # Those that take their value only where the variable is empty, or
+      # only where it is not.
+      MAYBE = [
+        Prism::ClassVariableAndWriteNode, Prism::ClassVariableOrWriteNode, Prism::GlobalVariableAndWriteNode, Prism::GlobalVariableOrWriteNode,
+        Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOrWriteNode
+      ].freeze #: Array[singleton(Prism::Node)]
+
       # @rbs reading: Symbol -- one of READINGS
       # @rbs passed: ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool]
-      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed) -> void
-      def initialize(reading, passed)
+      # @rbs defined: Set[Symbol] -- the names that the texts give a method of their own
+      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, Set[Symbol] defined) -> void
+      def initialize(reading, passed, defined)
         @reading = reading
         @passed = passed
+        @defined = defined
         @ends = [] #: Array[Way]
+        @shared = Set.new #: Set[Symbol]
       end
 
       # @rbs definition: Prism::DefNode
       # @rbs name: Symbol
       #: (Prism::DefNode definition, Symbol name) -> Hash[String, bool]
       def of(definition, name)
-        way = Way.new({}, Set[name], true)
+        # A block that writes a local may run at any later call, so such a
+        # name never holds the parameter for sure.
+        @shared = Needs.written_in_blocks(definition)
+        way = Way.new({}, Set[name] - @shared, true)
         # A default runs only where no argument came, so it asks nothing for
         # sure, but it may write the parameter and may end the run.
-        definition.parameters&.optionals&.each { lose(_1.value, way) if _1.is_a?(Prism::OptionalParameterNode) }
-        definition.parameters&.keywords&.each { lose(_1.value, way) if _1.is_a?(Prism::OptionalKeywordParameterNode) }
+        defaults = (definition.parameters&.optionals || []) + (definition.parameters&.keywords || [])
+        defaults.each do |parameter|
+          next unless parameter.is_a?(Prism::OptionalParameterNode) || parameter.is_a?(Prism::OptionalKeywordParameterNode)
+
+          lose(parameter.value, way) unless plain?(parameter.value)
+        end
         read(definition.body, way)
         (@ends + [way]).reduce { |one, other| one.meet(other) }.asked || {}
       end
@@ -116,13 +157,28 @@ module Sigfactory
         return if node.nil? || way.ended?
 
         case node
-        when Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::DefinedNode then nil
-        when Prism::LambdaNode then lose(node, way)
+        when *STILL then read_children(node, way)
+        when *CALLING
+          read_children(node, way)
+          way.names -= written(node)
+          way.quiet = false
+        when *MAYBE
+          other = way.copy
+          read_children(node, other)
+          become(way, way.meet(other))
+          way.quiet = false
+        when Prism::InterpolatedRegularExpressionNode
+          # With /o the parts run once in the life of the process.
+          node.once? ? lose(node, way) : read_children(node, way)
+          way.quiet = false
+        when Prism::LambdaNode then way.names -= written(node)
         when Prism::IfNode then branch(node.predicate, node.statements, node.subsequent, way)
         when Prism::UnlessNode then branch(node.predicate, node.else_clause, node.statements, way)
         when Prism::AndNode then read_either(node, true, way)
         when Prism::OrNode then read_either(node, false, way)
-        when Prism::WhileNode, Prism::UntilNode then read_loop(node, node.predicate, node.statements, way)
+        when Prism::WhileNode, Prism::UntilNode
+          # `begin ... end while x.y` runs the body first, which may leave.
+          node.begin_modifier? ? lose(node, way) : read_loop(node, node.predicate, node.statements, way)
         when Prism::ForNode then read_loop(node, node.collection, node.statements, way)
         when Prism::CaseNode then read_case(node, way)
         when Prism::CaseMatchNode then read_patterns(node, way)
@@ -131,22 +187,22 @@ module Sigfactory
         when Prism::ReturnNode then read_children(node, way); leave(way)
         when Prism::BreakNode, Prism::NextNode, Prism::RedoNode, Prism::RetryNode then read_children(node, way); way.stop
         when Prism::LocalVariableWriteNode then read(node.value, way); give(node.name, holds?(node.value, way), way)
-        when Prism::LocalVariableOperatorWriteNode then ask(node.binary_operator, way) if way.names.include?(node.name); read(node.value, way); give(node.name, false, way)
+        when Prism::LocalVariableOperatorWriteNode
+          held = way.names.include?(node.name)
+          read(node.value, way)
+          held ? ask(node.binary_operator, way) : way.quiet = false
+          give(node.name, false, way)
         when Prism::LocalVariableOrWriteNode then read_kept(node, @reading == :value, way)
         when Prism::LocalVariableAndWriteNode then read_kept(node, @reading != :value, way)
-        when Prism::MultiWriteNode, Prism::MatchRequiredNode, Prism::MatchPredicateNode, Prism::MatchWriteNode
-          read_children(node, way)
-          way.names -= written(node)
-          way.quiet = false
+        when Prism::MatchRequiredNode, Prism::MatchPredicateNode
+          read(node.value, way)
+          lose(node.pattern, way)
         when Prism::CallNode then read_call(node, way)
         when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode
           read_updated(node, node.read_name, node.write_name, node.safe_navigation?, [], way)
         when Prism::IndexOperatorWriteNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode
           read_updated(node, :[], :[]=, false, node.arguments&.arguments || [], way)
-        when Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::EmbeddedStatementsNode
-          read_children(node, way)
-          way.quiet = false
-        else read_children(node, way)
+        else lose(node, way)
         end
       end
 
@@ -305,11 +361,11 @@ module Sigfactory
         end
         return if way.ended?
 
-        if receiver.nil? && RAISES.include?(node.name)
+        if receiver.nil? && RAISES.include?(node.name) && !@defined.include?(node.name)
           way.quiet = false
           return way.stop
         end
-        return leave(way) if receiver.nil? && node.name == :throw
+        return leave(way) if receiver.nil? && node.name == :throw && !@defined.include?(:throw)
 
         if own
           ask(node.name, way)
@@ -360,11 +416,13 @@ module Sigfactory
         way.quiet = false
       end
 
-      # A part that may run, or run later: only what it writes counts.
+      # A part that may run or not, in an order that is not followed, and
+      # that may call anything: only what it takes away counts.
       #: (Prism::node node, Way way) -> void
       def lose(node, way)
         way.names -= written(node)
-        way.quiet = false if calls?(node)
+        way.quiet = false
+        @ends << way.copy if leaves?(node)
       end
 
       #: (Symbol name, Way way, ?first: bool) -> void
@@ -375,7 +433,7 @@ module Sigfactory
 
       #: (Symbol name, bool held, Way way) -> void
       def give(name, held, way)
-        held ? way.names.add(name) : way.names.delete(name)
+        held && !@shared.include?(name) ? way.names.add(name) : way.names.delete(name)
       end
 
       #: (Prism::node node, Way way) -> bool
@@ -415,6 +473,8 @@ module Sigfactory
       #: (Prism::CallNode node, Way way) -> bool?
       def call_truth(node, way)
         receiver = node.receiver or return nil
+        return nil if @defined.include?(node.name)
+
         if node.name == :! && node.arguments.nil?
           inner = truth(receiver, way)
           return inner.nil? ? nil : !inner
@@ -433,12 +493,9 @@ module Sigfactory
       #: (Prism::node node) -> Set[Symbol]
       def written(node) = Needs.written(node)
 
+      # A value that runs no code: a literal, or a read of a variable.
       #: (Prism::node node) -> bool
-      def calls?(node)
-        return true if node.is_a?(Prism::CallNode) || node.is_a?(Prism::YieldNode)
-
-        node.compact_child_nodes.any? { calls?(_1) }
-      end
+      def plain?(node) = STILL.any? { node.is_a?(_1) } && node.compact_child_nodes.all? { plain?(_1) }
 
       #: (Prism::node node) -> bool
       def leaves?(node)
@@ -467,6 +524,21 @@ module Sigfactory
       found
     end
 
+    # The locals of a def that a block or a lambda in it writes.
+    #: (Prism::DefNode node) -> Set[Symbol]
+    def self.written_in_blocks(node)
+      found = Set.new #: Set[Symbol]
+      queue = node.compact_child_nodes #: Array[Prism::node]
+      while (current = queue.pop)
+        case current
+        when Prism::DefNode then next
+        when Prism::BlockNode, Prism::LambdaNode then found.merge(written(current) - current.locals)
+        end
+        queue.concat(current.compact_child_nodes)
+      end
+      found
+    end
+
     # A method of the app: its def, its file, and its key.
     Method = Data.define(
       :key, #: String
@@ -482,9 +554,13 @@ module Sigfactory
     def initialize(texts, targets)
       @targets = targets
       @methods = {}
+      @defined = Set.new #: Set[Symbol]
       texts.each do |path, text|
         result = Prism.parse(text)
-        collect(result.value, path, [], false) if result.success?
+        next unless result.success?
+
+        collect(result.value, path, [], false)
+        note_defs(result.value)
       end
       @asked = {} #: Hash[[String, place, Symbol], Hash[String, bool]]
       settle
@@ -530,7 +606,7 @@ module Sigfactory
             READINGS.each do |reading|
               found = defs.zip(places).map do |definition, held|
                 name = held&.fetch(place) or next NOTHING
-                Reading.new(reading, ->(call, holds) { passed(definition.path, call, holds, reading) }).of(definition.node, name)
+                Reading.new(reading, ->(call, holds) { passed(definition.path, call, holds, reading) }, @defined).of(definition.node, name)
               end
               common = found.reduce { |one, other| one.filter_map { |name, first| [name, first && other.fetch(name)] if other.key?(name) }.to_h }
               next if common == @asked[[key, place, reading]]
@@ -579,6 +655,12 @@ module Sigfactory
       found
     end
 
+    #: (Prism::node node) -> void
+    def note_defs(node)
+      @defined << node.name if node.is_a?(Prism::DefNode)
+      node.compact_child_nodes.each { note_defs(_1) }
+    end
+
     #: (Prism::node node, String path, Array[String] nesting, bool singleton) -> void
     def collect(node, path, nesting, singleton)
       case node
@@ -594,8 +676,25 @@ module Sigfactory
 
         key = "::#{nesting.join("::")}#{own ? "." : "#"}#{node.name}"
         (@methods[key] ||= []) << Method.new(key:, path:, node:)
+      when Prism::ConstantWriteNode
+        # The body of a class that Data.define, Struct.new, or Class.new
+        # makes and a constant names.
+        made = node.value
+        if made.is_a?(Prism::CallNode) && made.block.is_a?(Prism::BlockNode) && MAKERS.include?([made.receiver&.slice&.delete_prefix("::"), made.name])
+          made.block.body&.compact_child_nodes&.each { collect(_1, path, nesting + [node.name.to_s], false) }
+        end
+      when Prism::CallNode
+        node.arguments&.arguments&.each { collect(_1, path, nesting, singleton) }
+        # Active Support puts the block's methods in a module of this name.
+        # Any other block may run with another self.
+        if node.receiver.nil? && node.name == :class_methods && node.block.is_a?(Prism::BlockNode)
+          node.block.body&.compact_child_nodes&.each { collect(_1, path, nesting + ["ClassMethods"], false) }
+        end
+      when Prism::BlockNode, Prism::LambdaNode then nil
       else node.compact_child_nodes.each { collect(_1, path, nesting, singleton) }
       end
     end
+
+    MAKERS = [["Data", :define], ["Struct", :new], ["Class", :new]].freeze #: Array[[String, Symbol]]
   end
 end

@@ -65,6 +65,8 @@ module Sigfactory
 
     @guarded_at: Hash[String, Hash[Integer, String]]
 
+    @opened_at: Hash[String, Hash[Integer, Array[String]]]
+
     @told_at: Hash[String, Array[ReaderTests::Place]]
 
     @in_place: Hash[String, String]
@@ -259,6 +261,13 @@ module Sigfactory
     # @rbs notes: Hash[String, Hash[Integer, String]]
     # : (Hash[String, Hash[Integer, String]]) -> void
     def guarded_at: (Hash[String, Hash[Integer, String]]) -> void
+
+    # Names the parameters that a def's body reads as untyped, by path and
+    # by the line of the def: the ones an interface types for the callers
+    # alone (Interfaces).
+    # @rbs places: Hash[String, Hash[Integer, Array[String]]]
+    # : (Hash[String, Hash[Integer, Array[String]]]) -> void
+    def opened_at: (Hash[String, Hash[Integer, Array[String]]]) -> void
 
     # Yields while the checker reads each named file with an expression in
     # front of each of its places (ReaderTests), or a text in place of its
@@ -598,6 +607,9 @@ module Sigfactory
 
     # : () -> Hash[String, Hash[Integer, String]]
     def guarded_notes: () -> Hash[String, Hash[Integer, String]]
+
+    # : () -> Hash[String, Hash[Integer, Array[String]]]
+    def opened_places: () -> Hash[String, Hash[Integer, Array[String]]]
 
     # : () -> Hash[String, Hash[Integer, String]]
     def mixed_notes: () -> Hash[String, Hash[Integer, String]]

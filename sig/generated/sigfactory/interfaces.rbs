@@ -1,0 +1,258 @@
+# Generated from lib/sigfactory/interfaces.rb with RBS::Inline
+
+module Sigfactory
+  # The parameters whose class nothing settles, each with an interface of
+  # the methods that every run of the body calls on it (Needs). It is pure:
+  # the methods, the needs, and what the checker said of the callers in; the
+  # interfaces, and why a parameter has none, out. It knows Prism and
+  # nothing of the checker, files, or Rails.
+  #
+  # An interface is a claim about the callers alone: a value that has not
+  # these methods makes the method raise. It says nothing about what the
+  # value is, each of its methods returns untyped, and the body reads the
+  # parameter as untyped, as it did before (opened). So no value gains a
+  # type from one, and none is given while the rounds decide types.
+  #
+  # The callers then have the last word. A line that the checker refuses
+  # with the interfaces and not without them stays only where the value
+  # surely has not the methods; any other takes the interface away
+  # (refuted).
+  module Interfaces
+    # The module that holds the interfaces in RBS alone.
+    NAMESPACE: String
+
+    PREFIX: String
+
+    # What was decided for one parameter of a method ("self.x" for a class
+    # method). asks holds the names of the methods it needs, and passes the
+    # values the body takes beside them ("nil", "false"). A parameter with
+    # no interface has an empty asks and the reason. path and line say where
+    # the def is, and opened that the body reads the parameter as untyped.
+    class Decision < Data
+      attr_reader owner(): String
+
+      attr_reader method(): String
+
+      attr_reader parameter(): String
+
+      attr_reader asks(): Array[String]
+
+      attr_reader passes(): Array[String]
+
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader opened(): bool
+
+      attr_reader reason(): String?
+
+      def self.new: (String owner, String method, String parameter, Array[String] asks, Array[String] passes, String path, Integer line, bool opened, String? reason) -> instance
+                  | (owner: String, method: String, parameter: String, asks: Array[String], passes: Array[String], path: String, line: Integer, opened: bool, reason: String?) -> instance
+
+      def self.members: () -> [ :owner, :method, :parameter, :asks, :passes, :path, :line, :opened, :reason ]
+
+      def members: () -> [ :owner, :method, :parameter, :asks, :passes, :path, :line, :opened, :reason ]
+    end
+
+    # A decision with an interface, while the callers are asked. key names
+    # its method as the checker names what a call reaches, and last is the
+    # line its def ends on. first holds the methods of asks that the body
+    # calls before any call on something else, so nothing else ends the run
+    # ahead of them. later says that the body does not run at the call.
+    class Row < Data
+      attr_reader decision(): Decision
+
+      attr_reader key(): String
+
+      attr_reader last(): Integer
+
+      attr_reader first(): Array[String]
+
+      attr_reader later(): bool
+
+      def self.new: (Decision decision, String key, Integer last, Array[String] first, bool later) -> instance
+                  | (decision: Decision, key: String, last: Integer, first: Array[String], later: bool) -> instance
+
+      def self.members: () -> [ :decision, :key, :last, :first, :later ]
+
+      def members: () -> [ :decision, :key, :last, :first, :later ]
+    end
+
+    # What the candidates are read from. open gives, by a method's key, why
+    # its text does not settle what answers it. families gives the other
+    # methods that may answer where the checker names this one. typed holds
+    # the parameters that have a type. everyone, null, and falsy say whether
+    # every object, nil, and false answer a name in public. later names the
+    # methods that run at another time than their call.
+    class Known < Data
+      attr_reader open(): Hash[String, String]
+
+      attr_reader families(): Hash[String, Array[String]]
+
+      attr_reader typed(): Set[[ String, String, String ]]
+
+      attr_reader everyone(): ^(String) -> bool
+
+      attr_reader null(): ^(String) -> bool
+
+      attr_reader falsy(): ^(String) -> bool
+
+      attr_reader later(): Set[String]
+
+      def self.new: (Hash[String, String] open, Hash[String, Array[String]] families, Set[[ String, String, String ]] typed, ^(String) -> bool everyone, ^(String) -> bool null, ^(String) -> bool falsy, Set[String] later) -> instance
+                  | (open: Hash[String, String], families: Hash[String, Array[String]], typed: Set[[ String, String, String ]], everyone: ^(String) -> bool, null: ^(String) -> bool, falsy: ^(String) -> bool, later: Set[String]) -> instance
+
+      def self.members: () -> [ :open, :families, :typed, :everyone, :null, :falsy, :later ]
+
+      def members: () -> [ :open, :families, :typed, :everyone, :null, :falsy, :later ]
+    end
+
+    # The words an operator is spelled with in the name of an interface.
+    WORDS: Hash[String, String]
+
+    # How many methods the name of an interface spells.
+    SPELLED: Integer
+
+    # The checker's words for an argument that a parameter does not take.
+    REFUSED: Regexp
+
+    # The interface that each set of methods gets. Two sets that would be
+    # spelled alike are told apart by a number.
+    # @rbs decisions: Array[Decision]
+    # : (Array[Decision]) -> Hash[Array[String], String]
+    def self.names: (Array[Decision]) -> Hash[Array[String], String]
+
+    # @rbs name: String
+    # : (String) -> String
+    def self.word: (String) -> String
+
+    # The type of the parameter in RBS, nil where it has no interface.
+    # @rbs decision: Decision
+    # @rbs names: Hash[Array[String], String]
+    # : (Decision, Hash[Array[String], String]) -> String?
+    def self.type: (Decision, Hash[Array[String], String]) -> String?
+
+    # The RBS file of the interfaces, nil where there is none. `(?)` takes
+    # any arguments and any block: what the body passes is not claimed.
+    # @rbs names: Hash[Array[String], String]
+    # : (Hash[Array[String], String]) -> String?
+    def self.declarations: (Hash[Array[String], String]) -> String?
+
+    # @rbs name: String
+    # : (String) -> String
+    def self.spell: (String) -> String
+
+    # The parameters to read as untyped, by path and by the line of their
+    # def, as Project#opened_at takes them.
+    # @rbs decisions: Array[Decision]
+    # : (Array[Decision]) -> Hash[String, Hash[Integer, Array[String]]]
+    def self.places: (Array[Decision]) -> Hash[String, Hash[Integer, Array[String]]]
+
+    # The text with each named parameter written over itself, untyped, on the
+    # line where the def's head ends: `_ = x` is untyped for the checker
+    # whatever x is. No line moves, and no column of the code does.
+    # @rbs text: String
+    # @rbs lines: Hash[Integer, Array[String]] -- the parameters by the line of their def
+    # : (String, Hash[Integer, Array[String]]) -> String
+    def self.opened: (String, Hash[Integer, Array[String]]) -> String
+
+    # Where a statement can follow the head of a def, and of each rescue and
+    # ensure of the def itself, and move no code: the end of the head, when
+    # nothing but a comment is left on its line. The checker reads a rescue
+    # with the types from before the body. nil where one has no such room.
+    # @rbs node: Prism::DefNode
+    # @rbs text: String
+    # : (Prism::DefNode, String) -> Array[Integer]?
+    def self.rooms: (Prism::DefNode, String) -> Array[Integer]?
+
+    # What a call surely reaches, as Needs asks it: every method that the
+    # checker names for a call of the name on the line, and those that may
+    # answer in its place. Nothing where a call of the line is not resolved,
+    # where the checker does not follow the values on it (doubted), or where
+    # the text does not settle what one of the methods runs.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs doubted: Set[[String, Integer]]
+    # @rbs known: Known
+    # : (Array[Parameters::Call], Set[[String, Integer]], Known) -> (^(String, Prism::CallNode) -> Array[String])
+    def self.targets: (Array[Parameters::Call], Set[[ String, Integer ]], Known) -> ^(String, Prism::CallNode) -> Array[String]
+
+    # A call of new runs initialize with the same arguments.
+    # @rbs key: String
+    # : (String) -> String
+    def self.built: (String) -> String
+
+    # The parameters that every run of the body asks for something, before
+    # the callers are asked, and each other parameter with its reason.
+    # @rbs needs: Needs
+    # @rbs texts: Hash[String, String]
+    # @rbs known: Known
+    # : (Needs, Hash[String, String], Known) -> [Array[Row], Array[Decision]]
+    def self.candidates: (Needs, Hash[String, String], Known) -> [ Array[Row], Array[Decision] ]
+
+    # What the bodies all ask for in one reading.
+    # @rbs asked: Array[Hash[Symbol, Hash[String, bool]]?]
+    # @rbs reading: Symbol
+    # : (Array[Hash[Symbol, Hash[String, bool]]?], Symbol) -> Hash[String, bool]
+    def self.common: (Array[Hash[Symbol, Hash[String, bool]]?], Symbol) -> Hash[String, bool]
+
+    # The names that some object may answer though its class shows no public
+    # method of the name: a def on an object, in a module, or in a
+    # refinement, and a name given to a definer.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def self.loose: (Hash[String, String]) -> Set[String]
+
+    # A line that the checker gives with the interfaces and not without
+    # them, or the other way round (gone).
+    class Line < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader column(): Integer
+
+      attr_reader message(): String
+
+      attr_reader gone(): bool
+
+      def self.new: (String path, Integer line, Integer column, String message, bool gone) -> instance
+                  | (path: String, line: Integer, column: Integer, message: String, gone: bool) -> instance
+
+      def self.members: () -> [ :path, :line, :column, :message, :gone ]
+
+      def members: () -> [ :path, :line, :column, :message, :gone ]
+    end
+
+    # The rows that the lines take away, each with the reason. A line stays,
+    # and its rows with it, only where it says that a call passes a value
+    # that surely has not a method which the body calls on it first.
+    # @rbs rows: Array[Row]
+    # @rbs lines: Array[Line]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs doubted: Set[[String, Integer]]
+    # @rbs texts: Hash[String, String]
+    # @rbs may: ^(String arm, String name) -> bool -- whether a value of the arm may answer the name
+    # : (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], may: ^(String, String) -> bool) -> Hash[Row, String]
+    def self.refuted: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[ String, Integer ]], texts: Hash[String, String], may: ^(String, String) -> bool) -> Hash[Row, String]
+
+    # Whether no value of the type can have every method that the body calls
+    # on it ahead of anything else, so a run that gets one raises.
+    # @rbs row: Row
+    # @rbs type: String -- as the checker prints it
+    # @rbs may: ^(String arm, String name) -> bool
+    # : (Row, String, ^(String, String) -> bool) -> bool
+    def self.refuses?: (Row, String, ^(String, String) -> bool) -> bool
+
+    # The lines where the calls around a place start, and whether code
+    # around it takes an exception: a call that raises there may be meant.
+    # @rbs text: String?
+    # @rbs line: Integer
+    # @rbs column: Integer
+    # : (String?, Integer, Integer) -> [Array[Integer], bool]
+    def self.around: (String?, Integer, Integer) -> [ Array[Integer], bool ]
+
+    # Calls that take an exception their block raises.
+    TAKES: Array[Symbol]
+  end
+end

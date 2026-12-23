@@ -231,7 +231,9 @@ module Sigfactory
     end
 
     # What Signatures writes from: every decision of a round. parameters
-    # are Parameters' decisions, each for a parameter of a method.
+    # are Parameters' decisions, each for a parameter of a method, and
+    # interfaces those of Interfaces, made after the last round for the
+    # parameters that have none.
     class Decisions < Data
       attr_reader methods(): Array[Decision]
 
@@ -239,12 +241,23 @@ module Sigfactory
 
       attr_reader parameters(): Array[Parameters::Decision]
 
-      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters) -> instance
-                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision]) -> instance
+      attr_reader interfaces(): Array[Interfaces::Decision]
 
-      def self.members: () -> [ :methods, :variables, :parameters ]
+      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters, Array[Interfaces::Decision] interfaces) -> instance
+                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], interfaces: Array[Interfaces::Decision]) -> instance
 
-      def members: () -> [ :methods, :variables, :parameters ]
+      def self.members: () -> [ :methods, :variables, :parameters, :interfaces ]
+
+      def members: () -> [ :methods, :variables, :parameters, :interfaces ]
+    end
+
+    class Decisions
+      # @rbs methods: Array[Decision]
+      # @rbs variables: Array[Variable]
+      # @rbs parameters: Array[Parameters::Decision]
+      # @rbs interfaces: Array[Interfaces::Decision]
+      # : (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision]) -> void
+      def initialize: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision]) -> void
     end
 
     NONE: Decisions
