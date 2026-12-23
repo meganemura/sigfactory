@@ -2882,6 +2882,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       asked = Set.new #: Set[[String, String, bool]]
       last = ROUNDS
       opened = [] #: Array[Results::Result]
+      called = [] #: Array[Parameters::Call]
       project.returning_nil(true)
       # A file whose target the switch did not reach answers nothing, so
       # its methods stay untyped rather than lose a nil.
@@ -2989,6 +2990,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         end
         results = as_tuples(results, tuples, ->(tuple) { TupleEnds.changed?(tuple, observed, assigned, passed) || TupleEnds.renamed?(tuple, observed, project.local_writes(typed), scopes) }) unless tuples.empty?
         opened = results
+        called = reached
         seen = [results, reached, assignments]
         doubted = unfollowed_lines
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
@@ -3099,7 +3101,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           [check.call(tried, false), check.call(tried, true)]
         end)
       end
-      decisions = with_void(decisions, methods, opened, texts, writer, facts, declared) if ENV["SIGFACTORY_VOID_RESULTS"] == "1" && !plain?
+      decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) if ENV["SIGFACTORY_VOID_RESULTS"] == "1" && !plain?
       marked = write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
@@ -3119,12 +3121,13 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # @rbs decisions: Results::Decisions
     # @rbs methods: Array[Results::Method]
     # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
     # @rbs texts: Hash[String, String]
     # @rbs writer: Signatures::Writer
     # @rbs facts: Facts
     # @rbs declared: Declarations
-    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
-    def with_void(decisions, methods, results, texts, writer, facts, declared)
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
+    def with_void(decisions, methods, results, calls, texts, writer, facts, declared)
       untyped = decisions.methods.select { _1.type.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
       places = results.group_by { [_1.owner.to_s, _1.name, _1.singleton] }.transform_values { |rows| rows.map { [_1.path, _1.line] } } #: Hash[[String, String, bool], Array[[String, Integer]]]
       actions = {} #: Hash[[String, Integer], Array[String]]
@@ -3137,6 +3140,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           (actions[[place.path, place.line]] ||= []).concat(controller.arounds.select { _1.runs?(action) }.map { _1.method.to_s })
         end
       end
+      hidden = facts.namespaces.flat_map { |space| space.defined_methods.reject { _1.visibility == "public" }.map { |one| ["::#{space.name.delete_prefix("::")}", one.name, one.singleton] } }.to_set
       asked = methods.filter_map do |method|
         key = [method.owner, method.name, method.singleton] #: [String, String, bool]
         next unless untyped.include?(key) && !method.declared && method.replaced.nil? && method.taken.nil?
@@ -3149,13 +3153,14 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         job = method.name == "perform" && writer.holds?(name, VoidResults::JOB)
         next if !action && !job && (method.library || writer.library_above?(name, method.singleton, method.name))
 
-        VoidResults::Asked.new(owner: method.owner, name: method.name, singleton: method.singleton, places: found, action: action, arounds: found.flat_map { actions.fetch(_1, []) }.uniq)
+        VoidResults::Asked.new(owner: method.owner, name: method.name, singleton: method.singleton, places: found, hidden: hidden.include?(key), action: action, arounds: found.flat_map { actions.fetch(_1, []) }.uniq)
       end
+      types = calls.group_by { [_1.path, _1.line, _1.name] }.transform_values { |rows| rows.map { _1.receiver_type || "untyped" }.uniq } #: Hash[[String, Integer, String], Array[String]]
       others = other_texts(texts.keys + facts.templates.map(&:path))
       ruby, words = others.partition { |path, text| path.end_with?(".rb", ".rake", ".ru") && Prism.parse(text).success? }
       pages, unread = facts.templates.partition { |page| page.code && Prism.parse(page.code.to_s).success? }
       raw = unread.filter_map { |page| (file = File.join(@root, page.path)) && File.file?(file) ? File.read(file, encoding: "UTF-8").scrub : nil }
-      reader = VoidResults.new(texts.merge(ruby.to_h), pages.to_h { [_1.path, _1.code.to_s] }, words.map(&:last) + raw, ->(owner, above) { writer.held_with?(owner.delete_prefix("::"), above) })
+      reader = VoidResults.new(texts.merge(ruby.to_h), pages.to_h { [_1.path, _1.code.to_s] }, words.map(&:last) + raw, ->(owner, above) { writer.held_with?(owner.delete_prefix("::"), above) }, types)
       related = lambda do |one, other|
         next true if one.nil?
 

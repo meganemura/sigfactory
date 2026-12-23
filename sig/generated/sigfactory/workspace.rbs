@@ -1192,12 +1192,13 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # @rbs methods: Array[Results::Method]
     # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
     # @rbs texts: Hash[String, String]
     # @rbs writer: Signatures::Writer
     # @rbs facts: Facts
     # @rbs declared: Declarations
-    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
-    def with_void: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
+    def with_void: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
 
     # The methods typed as an Array whose def gives a new list of one fixed
     # length and that were not asked about before, each with that length
