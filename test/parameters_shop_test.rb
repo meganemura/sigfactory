@@ -117,7 +117,9 @@ RBS
       assert_equal "def initialize: (::Integer base, ?::Integer step) ?{ (?) -> untyped } -> void", line_of(tally, "initialize")
       assert_equal "private def scaled: (::Integer | nil value, ::Integer by) ?{ (?) -> untyped } -> ::Integer", line_of(tally, "scaled")
       assert_equal "private def counted_by: (::Integer count) ?{ (?) -> untyped } -> ::Integer", line_of(tally, "counted_by")
-      %w[padded defaulted unused].each { assert_match(/\(\??untyped \w+\)/, line_of(tally, _1)) }
+      assert_equal "private def padded: [Value] (Value value) ?{ (?) -> untyped } -> Value", line_of(tally, "padded")
+      assert_equal "private def unused: [Value] (Value value) ?{ (?) -> untyped } -> Value", line_of(tally, "unused")
+      assert_match(/\(\?untyped \w+\)/, line_of(tally, "defaulted"))
       assert_includes tally, "  @base: ::Integer\n"
       hopper = File.read(File.join(dir, "sig/sigfactory/hopper.rbs"))
       %w[hop hooked].each { assert_match(/\(untyped value\)/, line_of(hopper, _1)) }

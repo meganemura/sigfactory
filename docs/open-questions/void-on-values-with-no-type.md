@@ -7,7 +7,8 @@ A call such as `leafable&.destroy`, where nothing shows what `leafable` is, coul
 
 ## What the code does now
 
-`VoidResults#places` (`lib/sigfactory/void_results.rb`) leaves such a call out for an action alone.
+`VoidResults#places` (`lib/sigfactory/void_results.rb`) leaves such a call out for an action alone, and only where the checker was asked about the call and gave the receiver no type.
+A call in a file that is not checked, as a Rake task, a test, or a template with their switches off, counts as one that reads the action.
 The value of the call is `untyped` with either type of the action, so no wrong type and no line of the check follows.
 In a run where the receiver has a type, the call is read again, and an action that its value is read of stays `untyped`.
 A call with no receiver, `super`, and a name that a call takes for a method count as before.
@@ -15,7 +16,7 @@ A method that is no action keeps the strict reading: any call of its name counts
 
 ## Size
 
-At 2026-12-23, `void` stands on 17 more methods of Writebook, 25 of Lobsters, and 1 of CodeTriage with the change that brought this reading, most of them actions named `index` or `destroy`. The lines of the check stayed the same on all three.
+At 2026-12-23, one line can cost many actions: `@stories.index { ... }` in a template that is not checked keeps 15 actions named `index` of Lobsters `untyped`, and `books(...).destroy` in a test keeps 5 named `destroy` of Writebook. Both are calls on records. Checking those files gives the receivers a type and frees the actions. The lines of the check are the same with either reading on Writebook, Lobsters, and CodeTriage.
 
 ## What would settle it
 
