@@ -641,7 +641,7 @@ module Sigfactory
       relay = names.find { _1.how == "relay" }
       return "a dispatch at #{relay.path}:#{relay.line} can forward another method name, #{left}" if relay
 
-      if RubyCalls.may_call?(method.name)
+      if RubyCalls.may_run?(method.name, method.parameters.map(&:kind))
         return "Ruby itself may call a method named #{method.name}, private or not, #{left}"
       end
 

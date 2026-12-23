@@ -2635,7 +2635,7 @@ module Sigfactory
         name = method.name
         if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
         elsif !every then ("a signature declares a method #{name}, which a library may call" if @declared.method_named?(name))
-        elsif RubyCalls.may_call?(name) then "Ruby itself may call a method named #{name}"
+        elsif RubyCalls.may_run?(name, method.parameters.map(&:kind)) then "Ruby itself may call a method named #{name}"
         else
           run = (@library_runs ||= (@facts.library_runs || []).group_by(&:name)).fetch(name, []).find { _1.parameters == method.parameters }
           if run.nil? then "the facts do not say whether a library calls #{name}"
