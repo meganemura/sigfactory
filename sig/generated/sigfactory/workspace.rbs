@@ -59,6 +59,8 @@ module Sigfactory
 
     @closed_world: bool
 
+    @library_names: bool
+
     @hypotheses: Array[String]
 
     @closed_world_unread: Hash[String, String]?
@@ -705,6 +707,14 @@ module Sigfactory
     # @rbs [T] (Array[String], Facts, ?Declarations?) { () -> T } -> T
     def knowing: [T] (Array[String], Facts, ?Declarations?) { () -> T } -> T
 
+    # The place of each send that counts for the names of the app's own
+    # callers alone (GivenNames::PREMISE).
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # : (Array[String], Facts, Declarations) -> Array[[String, Integer]]
+    def named_sends: (Array[String], Facts, Declarations) -> Array[[ String, Integer ]]
+
     # A text that does not parse, or a template of which no one reads the
     # Ruby, counts as one that may name any class it spells.
     # @rbs checked: Array[String]
@@ -1091,6 +1101,19 @@ module Sigfactory
     # @rbs namespace: Facts::Namespace
     # : (Facts, Facts::Namespace) -> bool
     def current_attributes?: (Facts, Facts::Namespace) -> bool
+
+    # The file of the rounds alone that declares what raises on nil.
+    NIL_SIGNATURE: String
+
+    # What says which calls raise on nil, nil where nothing does: only the
+    # booted app says every method that nil has.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String]
+    # @rbs mixed: Set[String]?
+    # : (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?) -> NilCalls?
+    def nil_calls: (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?) -> NilCalls?
 
     # The library method that writes the defs of a delegate line.
     DELEGATE: String
@@ -1584,12 +1607,14 @@ module Sigfactory
     def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [ Array[String], Set[[ String, Integer ]], Array[String] ]
 
     # The defs with a local whose type says self, read in a block that runs
-    # on another self (CapturedSelf), each with why, and the lines of the
-    # calls and writes around such a read.
+    # on another self or written in a block, and the defs that copy a class
+    # (CapturedSelf), each with why, and the lines of the calls and writes
+    # in them.
     # @rbs project: Project | ScarpProject
     # @rbs capturing: Hash[String, CapturedSelf::Found]
-    # : (Project | ScarpProject, Hash[String, CapturedSelf::Found]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
-    def captured_selves: (Project | ScarpProject, Hash[String, CapturedSelf::Found]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
+    # @rbs calls: Array[Parameters::Call]
+    # : (Project | ScarpProject, Hash[String, CapturedSelf::Found], Array[Parameters::Call]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def captured_selves: (Project | ScarpProject, Hash[String, CapturedSelf::Found], Array[Parameters::Call]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
 
     # The methods whose signature gives their block another self, as a
     # declaration of the app's, sigfactory's, or a library's says it.
