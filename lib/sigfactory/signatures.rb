@@ -16,7 +16,6 @@ require_relative "interfaces"
 require_relative "late_changes"
 require_relative "outline"
 require_relative "parameters"
-require_relative "current_attributes"
 require_relative "raises"
 require_relative "registry"
 require_relative "results"
@@ -2241,33 +2240,6 @@ module Sigfactory
         return "" if @declared.answers?("#{target}::ActiveRecord_Associations_CollectionProxy", :instance, name)
 
         "%a{delegates_to: ::#{target}::ActiveRecord_Associations_CollectionProxy##{name}} "
-      end
-
-      # The attributes of each subclass of ActiveSupport::CurrentAttributes
-      # of the app's: a reader and a writer that Active Support generates on
-      # the instance and on the class, for CurrentAttributes. A writer the
-      # app defines itself leaves the attribute open: what it hands to
-      # super is its own to say.
-      #: () -> Array[CurrentAttributes::Attribute]
-      def current_attributes
-        @facts.namespaces.reject { outside?(_1.name) || _1.kind != "class" }.flat_map do |space|
-          next [] unless superclasses(space.name).include?(CURRENT_ATTRIBUTES)
-
-          generated = space.generated_methods.reject(&:singleton).map(&:name).to_set
-          generated.select { !_1.end_with?("=") && generated.include?("#{_1}=") }.sort.map do |name|
-            own = space.defined_methods.find { !_1.singleton && [name, "#{name}="].include?(_1.name) }
-            CurrentAttributes::Attribute.new(owner: "::#{space.name}", name:, open: own && "#{space.name} defines #{own.name} itself")
-          end
-        end
-      end
-
-      # Whether the rounds type the reader of an attribute of a subclass
-      # of ActiveSupport::CurrentAttributes (research, CurrentAttributes).
-      # @rbs owner: String
-      # @rbs method: Facts::Method
-      #: (String, Facts::Method) -> bool
-      def current_attribute?(owner, method)
-        ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1" && !method.name.end_with?("=") && superclasses(owner).include?(CURRENT_ATTRIBUTES)
       end
 
       # The type of a reader or a writer that ActiveModel::Attributes made
@@ -5801,16 +5773,13 @@ module Sigfactory
           # decide.
           forwarded = @writer.answered_on_class?(@name, method)
           @writer.from_body(@name, method) if forwarded
-          # An attribute's reader returns what every write stores, or nil,
-          # where a research switch types it (CurrentAttributes).
-          attribute = @writer.current_attribute?(@name, method)
           if (typed = @writer.form_method(@name, method))
             next "#{typed.fetch(:pure) ? "%a{pure} " : ""}def #{name}: #{typed.fetch(:type)}"
           end
           if (typed = @writer.graphql_reader(@name, method))
             next "%a{pure} def #{name}: #{typed}"
           end
-          result = (@writer.result_type(@name, method) if forwarded || attribute) || "untyped"
+          result = (@writer.result_type(@name, method) if forwarded) || "untyped"
           "#{"private " if method.visibility == "private"}def #{"self." if method.singleton}#{name}: #{Signatures.parameters(method.parameters)} #{@writer.endpoint_block(@name, method) || BLOCK} -> #{result}"
         end
       end
