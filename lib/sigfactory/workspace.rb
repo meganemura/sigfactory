@@ -3995,7 +3995,8 @@ module Sigfactory
         found_calls = project.calls(typed)
         keeping = SelfArguments.kept(found_calls, iterators + macros.keys, own_roots)
         observed = found_calls.map do |found|
-          call = SelfArguments.named(found, SelfArguments.type(selves[[found.path, found.line, found.name]], found.path, keeping))
+          of_self = SelfArguments.type(selves[[found.path, found.line, found.name]], found.path, keeping)
+          call = SelfArguments.building(SelfArguments.named(found, of_self), of_self)
           # An if keeps the block one value, as below.
           if call.spread
             call.with(placed: (placed_there[call.path] ||= PlacedArguments.of(texts.fetch(call.path, "")))[[call.line, call.name]])

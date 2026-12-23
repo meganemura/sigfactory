@@ -82,4 +82,13 @@ class SelfArgumentsTest < Minitest::Test
     assert_equal [[["self", "::Order"], ["send", "::Integer"]], { "by" => "::Order | nil", "all" => "::Array[self]" }], [named.arguments, named.keywords]
     assert_equal call, Sigfactory::SelfArguments.named(call, nil)
   end
+
+  def test_a_new_on_self_builds_the_class_of_self
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "new", kind: "error", receiver: nil, receiver_type: nil, reached: [], arguments: [], keywords: {}, spread: "a keyword splat")
+    built = ->(call, type = "singleton(::Order)") { Sigfactory::SelfArguments.building(call, type).receiver_type }
+    assert_equal "singleton(::Order)", built.(call)
+    assert_equal "singleton(::Order)", built.(call.with(receiver: "self"))
+    assert_nil built.(call, nil)
+    [call.with(kind: "typed"), call.with(receiver: "lvar"), call.with(name: "note")].each { assert_nil built.(_1) }
+  end
 end

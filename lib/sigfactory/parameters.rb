@@ -624,7 +624,7 @@ module Sigfactory
       by_name.fetch(called_as(method), []).select do |call|
         next false if call.kind == "typed" || !takes?(method, call)
 
-        method.name == "initialize" ? !builds_another?(call, callers) : call.receiver.nil? || call.receiver == "self"
+        method.name == "initialize" ? !builds_another?(call, callers, method.above) : call.receiver.nil? || call.receiver == "self"
       end
     end
 
@@ -774,7 +774,7 @@ module Sigfactory
         # A private method is reached through self alone; another receiver's
         # call of the name is not this method.
         next unless initialize || any_receiver || on_self
-        next if initialize && builds_another?(call, callers)
+        next if initialize && builds_another?(call, callers, method.above)
         # Research (SIGFACTORY_NEW_SHAPE): a new the checker did not resolve
         # runs an initialize only if its arguments bind to its parameters.
         # Signatures#built has already kept open every initialize that a
@@ -852,14 +852,20 @@ module Sigfactory
     # Whether an unresolved call of new is written on a constant whose type
     # the checker still knows as one class that is none of the callers. Such
     # a call builds that class, so it cannot reach a caller's initialize
-    # even when the checker refused its arguments. A receiver of any other
-    # shape may hold a caller class at run time, and stays open.
+    # even when the checker refused its arguments. A new on self, whose class
+    # the text gives (SelfArguments.building), builds that class or one below
+    # it, so above, the classes and modules over the callers, must not hold it
+    # either. A receiver of any other shape may hold a caller class at run
+    # time, and stays open.
     # @rbs call: Call
     # @rbs callers: Set[String]
-    #: (Call, Set[String]) -> bool
-    def self.builds_another?(call, callers)
+    # @rbs above: Array[String]
+    #: (Call, Set[String], Array[String]) -> bool
+    def self.builds_another?(call, callers, above)
       built = call.receiver_type.to_s[/\Asingleton\((::[A-Z]\w*(?:::[A-Z]\w*)*)\)\z/, 1]
-      call.receiver == "const" && !built.nil? && !callers.include?(built)
+      return false if built.nil? || callers.include?(built)
+
+      call.receiver == "const" || ([nil, "self"].include?(call.receiver) && !above.include?(built))
     end
 
     # Whether the call hands a method name that is no literal to the send

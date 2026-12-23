@@ -92,6 +92,13 @@ module Sigfactory
     # : (Parameters::Call, String?) -> Parameters::Call
     def self.named: (Parameters::Call, String?) -> Parameters::Call
 
+    # The call with the class that a new on self builds, where the checker
+    # settled none: it says nothing of the class for a call it refused.
+    # @rbs call: Parameters::Call
+    # @rbs type: String?
+    # : (Parameters::Call, String?) -> Parameters::Call
+    def self.building: (Parameters::Call, String?) -> Parameters::Call
+
     # @rbs given: String
     # @rbs type: String
     # : (String, String) -> String

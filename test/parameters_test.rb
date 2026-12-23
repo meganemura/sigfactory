@@ -453,6 +453,17 @@ end
     assert_equal({ "item" => opened.sub("(error)", "(untyped)") }, decide(found, calls + [refused.with(kind: "untyped", receiver_type: "untyped")]))
   end
 
+  # A new on self builds the class of self or one below it.
+  def test_an_unresolved_new_on_the_self_of_another_class_leaves_initialize_closed
+    found = method("initialize", callers: ["::Crate"]).with(above: ["::Shelf"])
+    calls = [call("new", reached: ["::Crate.new"], receiver: "const")]
+    built = call("new", [], line: 5, kind: "error", reached: [], receiver_type: "singleton(::Tin)", spread: "a keyword splat")
+    [built, built.with(receiver: "self")].each { assert_equal({ "item" => "::Integer" }, decide(found, [*calls, _1])) }
+    [built.with(receiver_type: nil), built.with(receiver_type: "singleton(::Crate)"), built.with(receiver_type: "singleton(::Shelf)"), built.with(receiver: "lvar", receiver_type: nil)].each do |open|
+      assert_match(/crate.rb:5/, decide(found, [*calls, open]).fetch("item"))
+    end
+  end
+
   def test_a_class_made_from_it_or_an_instance_allocated_opens_its_initialize
     found = method("initialize", callers: ["::Crate", "::Tin"])
     made = call("new", [["const", "singleton(::Tin)"]], line: 6, reached: ["::Class.new"], receiver: "const", receiver_type: "singleton(::Class)")

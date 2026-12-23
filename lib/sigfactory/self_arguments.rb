@@ -182,6 +182,17 @@ module Sigfactory
       call.with(arguments: call.arguments.map { |node, given| [node, in_place(given, type)] }, keywords: call.keywords.transform_values { in_place(_1, type) })
     end
 
+    # The call with the class that a new on self builds, where the checker
+    # settled none: it says nothing of the class for a call it refused.
+    # @rbs call: Parameters::Call
+    # @rbs type: String?
+    #: (Parameters::Call, String?) -> Parameters::Call
+    def self.building(call, type)
+      return call if type.nil? || call.name != "new" || call.kind == "typed" || ![nil, "self"].include?(call.receiver)
+
+      call.with(receiver_type: type)
+    end
+
     # @rbs given: String
     # @rbs type: String
     #: (String, String) -> String
