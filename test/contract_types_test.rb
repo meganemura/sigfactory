@@ -414,6 +414,7 @@ class ContractTypesTest < Minitest::Test
       ::Rails::Application#config
       ::Rails::Application#key_generator
       ::Rails::Application#message_verifier
+      ::Shop::Application#routes
       ::String#html_safe
       ::Time.current
       ::Time.zone

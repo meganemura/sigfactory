@@ -370,6 +370,7 @@ class ContractsTest < Minitest::Test
       railties/application_keys: ActiveSupport::CachingKeyGenerator#generate_key
       railties/application_keys: Rails::Application#key_generator
       railties/application_keys: Rails::Application#message_verifier
+      railties/application_routes: %{application}#routes
       railties/application_surface: Rails::<<self#application
       railties/application_surface: Rails::<<self#configuration
       railties/application_surface: Rails::Application#config

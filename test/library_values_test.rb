@@ -11,8 +11,8 @@ require "sigfactory/workspace"
 # hands Workspace#written_variables small texts and asks whether what the
 # texts do takes the type away.
 class LibraryValuesTest < Minitest::Test
-  SHIPPED = Sigfactory::Contracts.shipped.select { _1.name.start_with?("actionpack/cookies", "actionpack/sent_files", "railties/application_keys", "actionmailer/mailer_mail") }
-  MEMBERS = SHIPPED.flat_map(&:typed)
+  SHIPPED = Sigfactory::Contracts.shipped.select { _1.name.start_with?("actionpack/cookies", "actionpack/sent_files", "railties/application_keys", "railties/application_routes", "actionmailer/mailer_mail") }
+  MEMBERS = Sigfactory::Contracts.expand(SHIPPED, Shop.facts.expansions).flat_map(&:typed)
 
   # The keys under which the check finds a place that takes the member's
   # type away, as Signatures reads them.
@@ -152,5 +152,16 @@ class LibraryValuesTest < Minitest::Test
                     "class Late < ActionMailer::Base\n  alias go process\n  def process(name = :sent) = go(name)\n  def read = process\nend",
                     "class Late < ActionMailer::Base\n  prepend(Module.new { def process(name = :sent) = super })\n  def read = process\nend",
                     "class Late < ActionMailer::Base\n  def process(...) = super(...)\n  def read = process\nend")
+  end
+
+  # The module that url_helpers gives has no name, so a text that does more
+  # than call a helper on it may put another method there.
+  def test_a_text_that_may_change_the_module_of_the_route_helpers
+    routes = "Shop::Application#routes"
+    helpers = "Rails.application.routes.url_helpers"
+    assert_kept(routes, "def path(order) = #{helpers}.order_path(order)", "class Page\n  include #{helpers}\nend")
+    assert_withheld(routes, "def change = #{helpers}.define_singleton_method(:order_path) { 7 }", "def held = #{helpers}",
+                    { "app/models/late.rb" => "1", "config/initializers/routes.rb" => "#{helpers}.extend(Loud)" },
+                    "class Shop::Application\n  def routes = 7\nend", "def swap = Rails.application.define_singleton_method(:routes) { 7 }")
   end
 end

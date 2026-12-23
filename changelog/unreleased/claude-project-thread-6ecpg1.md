@@ -2,3 +2,4 @@
 - `send_file` is typed as the body it leaves on the response, `Rails.application.key_generator` and its `generate_key` as a String, and `Rails.application.message_verifier` as the verifier.
 - `parser.process` with no argument no longer takes the type of a mailer's `mail` away, since a mailer's own `process` asks for an argument.
 - With types from bodies on, a method that ends with `jar[:name] = { value: "x" }` or `form.tags = ["a"]` no longer takes the type of the collection as written: the writer may have filled it.
+- `Rails.application.routes.url_helpers` has a type: each route helper called on it, such as `order_path`, gives a String. A text of the app that may change those helpers takes the type away.

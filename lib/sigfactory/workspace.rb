@@ -69,6 +69,7 @@ require_relative "bot_results"
 require_relative "void_results"
 require_relative "writer_calls"
 require_relative "written_values"
+require_relative "url_helper_uses"
 require_relative "accessor_callers"
 require_relative "kept_arguments"
 require_relative "memo_ends"
@@ -1324,6 +1325,12 @@ module Sigfactory
       typed.each do |member|
         words = SPELLED[member.method_name] || next
         place = sources.find { |_, text| text.match?(words) }&.first
+        found[member.method_name] ||= place if place
+      end
+      # The module that the application's url_helpers gives has no name, so
+      # no contract's own keys find a text that changes it.
+      typed.select { _1.type.include?("::#{Signatures::APPLICATION_ROUTES}") }.each do |member|
+        place = UrlHelperUses.place(every.merge(uncompiled))
         found[member.method_name] ||= place if place
       end
       hierarchy = shown_classes(receivers(every.values, facts), texts, others, facts, declared) unless readers.empty?
