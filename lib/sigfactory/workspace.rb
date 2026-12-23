@@ -36,6 +36,7 @@ require_relative "repeated_reads"
 require_relative "overrides"
 require_relative "every_value"
 require_relative "nil_calls"
+require_relative "current_attributes"
 require_relative "other_bodies"
 require_relative "parameters"
 require_relative "passed_on"
@@ -3079,6 +3080,74 @@ module Sigfactory
     # The file of the rounds alone that declares what raises on nil.
     NIL_SIGNATURE = "_nil.rbs" #: String
 
+    # The file of the rounds alone that declares the mark of the value that
+    # each CurrentAttributes reader gives (current_hidden).
+    CURRENT_SIGNATURE = "_current.rbs" #: String
+
+    # The whole name of a mark begins with this. A type that still names one
+    # after the rounds is written untyped (clear_current).
+    CURRENT_PREFIX = "::Sigfactory::_CurrentHeld_" #: String
+
+    # The arms of a reader's type that are nil, not a value class.
+    CURRENT_NIL = %w[nil NilClass ::NilClass].freeze #: Array[String]
+
+    # An arm that a mark can go with: one plain class.
+    CURRENT_CLASS = /\A::[A-Z]\w*(::[A-Z]\w*)*\z/ #: Regexp
+
+    # The hidden signature for the CurrentAttributes readers, and the
+    # reader rows marked with it, from the reader decisions
+    # (CurrentAttributes.decide). The mark is an interface that asks for
+    # nothing, beside the class of the value, so the rounds resolve a call on
+    # the value (User#books) to a type that holds no mark, while a direct
+    # read of the reader, whose type still names it, is written untyped
+    # (clear_current). It is no class below the value's: the checker takes an
+    # object of one for no Admin, where `Current.user.is_a?(Admin)` asks.
+    # @rbs readers: Array[Results::Decision]
+    #: (Array[Results::Decision]) -> [Array[Results::Decision], String]
+    def self.current_hidden(readers)
+      marks = [] #: Array[String]
+      rows = readers.filter_map do |reader|
+        type = reader.type or next
+
+        nils, values = Results.arms(type).partition { CURRENT_NIL.include?(_1) } #: [Array[String], Array[String]]
+        next unless values.any? && values.all? { _1.match?(CURRENT_CLASS) }
+
+        mark = "#{CURRENT_PREFIX}#{reader.owner.delete_prefix("::").gsub(/[^A-Za-z0-9]/, "_")}_#{reader.name.gsub(/[^A-Za-z0-9]/, "_")}"
+        marks << "  interface #{mark.delete_prefix("::Sigfactory::")}\n  end"
+        reader.with(type: "(#{[*values.map { "(#{_1} & #{mark})" }, *nils.first(1)].join(" | ")})", reason: nil)
+      end
+      [rows, marks.empty? ? "" : "module Sigfactory\n#{marks.uniq.join("\n")}\nend\n"]
+    end
+
+    # A type with no mark of the rounds in it: a value read from one
+    # attribute and written to another is of its class.
+    # @rbs type: String
+    #: (String) -> String
+    def self.current_plain(type)
+      return type unless type.include?(CURRENT_PREFIX)
+
+      type.gsub(/\((::[\w:]+) & #{CURRENT_PREFIX}\w+\)/, '\1').gsub(/\(#{CURRENT_PREFIX}\w+ & (::[\w:]+)\)/, '\1').gsub(/ & #{CURRENT_PREFIX}\w+|#{CURRENT_PREFIX}\w+ & /, "")
+    end
+
+    # The decisions with every method, variable, and parameter whose type
+    # still names a mark of the rounds written untyped: a reader of such
+    # an attribute, and a value read straight from one (`@u = Current.user`).
+    # A type that reached the value class through a call (`Current.user.books`)
+    # holds no mark and stays, which is the whole point of the rule.
+    # @rbs decisions: Results::Decisions
+    #: (Results::Decisions) -> Results::Decisions
+    def self.clear_current(decisions)
+      held = ->(type) { !type.nil? && type.include?(CURRENT_PREFIX) } #: ^(String?) -> bool
+      why = "a value read straight from a CurrentAttributes attribute, typed only in the rounds" #: String
+      decisions.with(
+        methods: decisions.methods.map { held.call(_1.type) ? _1.with(type: nil, reason: why, pure: false) : _1 },
+        variables: decisions.variables.map { held.call(_1.type) ? _1.with(type: nil, reason: why) : _1 },
+        parameters: decisions.parameters.map { held.call(_1.type) ? _1.with(type: nil, reason: why) : _1 },
+        blocks: decisions.blocks.reject { |block| block.types.any? { held.call(_1) } },
+        interfaces: decisions.interfaces.map { |row| row.with(passes: row.passes.map { current_plain(_1) }) }
+      )
+    end
+
     # What says which calls raise on nil, nil where nothing does: only the
     # booted app says every method that nil has.
     # @rbs facts: Facts
@@ -4486,9 +4555,27 @@ module Sigfactory
       project.untyped_answers(every_value(facts, texts, apart, declared))
       raising = Set.new #: Set[String]
       taken = Set.new #: Set[String]
+      # The readers of CurrentAttributes attributes, typed from their
+      # writes in the rounds alone (current_hidden): current_rows are the
+      # marked reader decisions, added to the methods the writer
+      # emits, and current_marks declares the marks, merged
+      # like NIL_SIGNATURE. Both are empty until a round fills them, and in
+      # a plain project they stay so.
+      current = plain? ? [] : writer.current_attributes(CurrentAttributes.stated(every_text.values)) #: Array[CurrentAttributes::Attribute]
+      current_reads = current.empty? ? [] : texts.flat_map { |path, text| CurrentAttributes.read_only_lines(path, text) } #: Array[[String, Integer]]
+      current_rows = [] #: Array[Results::Decision]
+      current_marks = "" #: String
+      # The marks alone, with no other change. The post-loop
+      # passes read the signatures as they always did, so a run with no
+      # typed CurrentAttributes reader is unchanged by this rule; where one
+      # is typed, they only gain the marks its readers name.
+      current_marked = lambda do |files|
+        current_marks.empty? ? files : files.merge(CURRENT_SIGNATURE => Signatures::HEADER + current_marks)
+      end
       read = lambda do |found|
         files = found.transform_values { Signatures.unmarked(_1) }
-        raising.empty? ? files : files.merge(NIL_SIGNATURE => Signatures::HEADER + NilCalls.signature(raising))
+        files = files.merge(NIL_SIGNATURE => Signatures::HEADER + NilCalls.signature(raising)) unless raising.empty?
+        current_marked.call(files)
       end
       loop do
         # A pure reader keeps what a test of it said past a change that the
@@ -4686,6 +4773,9 @@ module Sigfactory
         # what they give stands apart from that.
         held_back = reasons.keys.to_set | changed_defs | unfollowed.map { |place| place.rpartition(":").then { |path, _, line| [path, line.to_i] } } #: Set[[String, Integer]]
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, code_text(_1)] })
+        unless current.empty?
+          current_rows, current_marks = Workspace.current_hidden(CurrentAttributes.decide(current, reached, names, unchecked, read_only: current_reads, plain: ->(type) { Workspace.current_plain(type) }))
+        end
         rounds += 1
         written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]
         concerns.each { |row| written << [row.owner, row.name] }
@@ -4718,7 +4808,7 @@ module Sigfactory
           methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, raising: ending, supers: module_supers, under: under, early: called_early, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
-                                   writers: kept_arguments),
+                                   writers: kept_arguments) + current_rows,
           variables: variables,
           parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
                                                                      fitted: fitted, defaults: (literals if @closed_world), kept: unshared) +
@@ -4819,7 +4909,7 @@ module Sigfactory
         next [] unless check
 
         project.returning_nil(false)
-        write_wanted(writer.files_for(tried, hypotheses: @hypotheses))
+        write_wanted(current_marked.call(writer.files_for(tried, hypotheses: @hypotheses)))
         check.call(tried, false, true) + check.call(tried, true, true)
       end #: ^(Results::Decisions) -> Array[Diagnostic]
       decisions = with_bot(decisions, methods, opened, texts, writer, facts, &hinted) if check && ENV["SIGFACTORY_BOT_RESULTS"] == "1"
@@ -4842,7 +4932,7 @@ module Sigfactory
         project.untyped_answers({})
         decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, apart, seen[1], doubted, moved, open, keeping, project.only_read) do |tried|
           project.returning_nil(false)
-          write_wanted(writer.files_for(tried, hypotheses: @hypotheses))
+          write_wanted(current_marked.call(writer.files_for(tried, hypotheses: @hypotheses)))
           [check.call(tried, false), check.call(tried, true)]
         end)
       end
@@ -4853,6 +4943,7 @@ module Sigfactory
       decisions = with_lost_keys(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LOST_KEYS"] == "1"
       decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, &hinted) if check
       decisions = steadied(decisions, methods, opened, called, texts, readers, declared, facts) if seen
+      decisions = Workspace.clear_current(decisions) unless current.empty?
       marked = write_wanted(needed(writer.files_for(decisions, hypotheses: @hypotheses), facts, declared, outlines, decisions, writes, project))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
