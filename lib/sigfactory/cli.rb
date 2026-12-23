@@ -31,6 +31,7 @@ require_relative "open_structs"
 require_relative "past_columns"
 require_relative "needed"
 require_relative "or_raise"
+require_relative "grown_literals"
 require_relative "ranged_rand"
 require_relative "set_up"
 require_relative "nil_given"
@@ -1290,7 +1291,7 @@ module Sigfactory
       asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
       found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
       found = without_ranged_rand(project, found, paths)
-      found = without_unnamed_class(project, found)
+      found = without_grown_literals(project, without_unnamed_class(project, found))
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
@@ -1442,6 +1443,30 @@ module Sigfactory
         again
       end
       gone = texts.keys.flat_map { |path| drawn.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the refusals that hold a local hash or list to
+    # the values it was first written with (GrownLiterals). The checker reads
+    # the files that may hold one again, with a note on each such local.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_grown_literals(project, checked)
+      refused = checked.map(&:first).select { GrownLiterals.may?(_1) }.group_by(&:path)
+      files = ruby_texts(project).slice(*refused.keys)
+      types = project.local_writes(files.keys).group_by(&:path)
+      read = files.to_h { |path, text| [path, GrownLiterals.new(text, refused.fetch(path), types.fetch(path, []).to_h { [[_1.line, _1.column], _1.type] })] }
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 

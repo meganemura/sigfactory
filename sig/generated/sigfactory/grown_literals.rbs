@@ -1,0 +1,198 @@
+# Generated from lib/sigfactory/grown_literals.rb with RBS::Inline
+
+module Sigfactory
+  # Finds the refusals that hold a local hash or list to the values it was
+  # first written with:
+  #
+  #     options = { limit: nil, title: "Orders" }
+  #     options[:limit] = 3
+  #     options[:limit] + 1
+  #     options[:title].upcase
+  #
+  # The checker gives the hash one type for all its values, `String?`, so it
+  # refuses the 3, the `+`, and the `upcase` for the nil of another key. No
+  # one said that the hash holds nothing else, and Ruby takes each line.
+  #
+  # `written` gives the text with a note that says what the def shows of
+  # each key: the class of a value that is written out where nothing gives
+  # the key another, what the checker said of the hash for a value that is a
+  # call, and untyped for a key that a later line writes. A list that a later
+  # line changes holds untyped elements. The checker then says what is left
+  # of its refusals, so `options[:title].upcsae` and `options.lenght` stay.
+  #
+  # Only a local that no other value is given to, in a def of its own lines,
+  # whose type no person wrote there, is read so. It is pure: a text, the
+  # diagnostics, and what the checker said of each write of a local in. It
+  # knows Prism and nothing of Steep or files.
+  class GrownLiterals
+    REFUSED: Array[String]
+
+    # The calls that change what a list holds, and a hash.
+    GROWS: Hash[Class, Array[Symbol]]
+
+    # What a value is that is written out, but for a list or a hash.
+    PLAIN: Hash[Class, String]
+
+    # The operators that give a number for two numbers of a class, and a
+    # string for two strings.
+    SAME: Hash[String, Array[Symbol]]
+
+    ANYTHING: String
+
+    # A local's def, its name, the line of the note, and the type it gives.
+    class Note < Data
+      attr_reader scope(): Prism::DefNode
+
+      attr_reader name(): Symbol
+
+      attr_reader line(): Integer
+
+      attr_reader type(): String
+
+      def self.new: (Prism::DefNode scope, Symbol name, Integer line, String type) -> instance
+                  | (scope: Prism::DefNode, name: Symbol, line: Integer, type: String) -> instance
+
+      def self.members: () -> [ :scope, :name, :line, :type ]
+
+      def members: () -> [ :scope, :name, :line, :type ]
+    end
+
+    @notes: Array[Note]
+
+    @types: Hash[[ Integer, Integer ], String]
+
+    @lines: Array[String]
+
+    @text: String
+
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def self.may?: (Diagnostic) -> bool
+
+    # types gives the type of each write of a local, by its line and column.
+    # @rbs text: String
+    # @rbs refused: Array[Diagnostic]
+    # @rbs types: Hash[[Integer, Integer], String]
+    # : (String, Array[Diagnostic], Hash[[Integer, Integer], String]) -> void
+    def initialize: (String, Array[Diagnostic], Hash[[ Integer, Integer ], String]) -> void
+
+    # The text with its notes, or nil where there is none to give. No line
+    # and no column moves.
+    # : () -> String?
+    def written: () -> String?
+
+    # The refusals that the checker takes back once it reads the notes:
+    # before holds what it said of the file, and after of the written text. A
+    # def with a refusal that only the written text has keeps all of its own.
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # : (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+    def gone: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+
+    private
+
+    # @rbs lines: Array[Integer]
+    # : (Array[Integer]) -> Array[Note]
+    def notes: (Array[Integer]) -> Array[Note]
+
+    # @rbs scope: Prism::DefNode
+    # @rbs line: Integer
+    # : (Prism::DefNode, Integer) -> bool
+    def within?: (Prism::DefNode, Integer) -> bool
+
+    # @rbs line: Integer
+    # @rbs name: Symbol
+    # : (Integer, Symbol) -> bool
+    def names?: (Integer, Symbol) -> bool
+
+    # The writes of a filled list or hash, each the one place that gives its
+    # local a value, with no type of a person's beside it.
+    # @rbs scope: Prism::DefNode
+    # : (Prism::DefNode) -> Array[Prism::LocalVariableWriteNode]
+    def literals: (Prism::DefNode) -> Array[Prism::LocalVariableWriteNode]
+
+    # Whether the node makes a longer list of the local, as `rows += [1]`.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def added?: (Prism::Node) -> bool
+
+    # What the def shows of the local, or nil where the checker's own type
+    # says as much.
+    # @rbs scope: Prism::DefNode
+    # @rbs write: Prism::LocalVariableWriteNode
+    # : (Prism::DefNode, Prism::LocalVariableWriteNode) -> String?
+    def type_of: (Prism::DefNode, Prism::LocalVariableWriteNode) -> String?
+
+    # The type of a hash with these keys.
+    # @rbs pairs: Hash[String, Prism::Node]
+    # @rbs changes: Array[[String, String]]
+    # @rbs touched: Array[String]
+    # @rbs inside: String?
+    # : (Hash[String, Prism::Node], Array[[String, String]], Array[String], String?) -> String
+    def record: (Hash[String, Prism::Node], Array[[ String, String ]], Array[String], String?) -> String
+
+    # The type of a value: as it is written out, or rest, what the checker
+    # said of the values that are not.
+    # @rbs value: Prism::Node
+    # @rbs changed: bool
+    # @rbs rest: String
+    # : (Prism::Node, bool, String) -> String
+    def shown: (Prism::Node, bool, String) -> String
+
+    # What the checker said of the values without what the ones written out
+    # are. It speaks of all of them at once.
+    # @rbs type: String?
+    # @rbs values: Array[Prism::Node]
+    # : (String?, Array[Prism::Node]) -> String
+    def others: (String?, Array[Prism::Node]) -> String
+
+    # The members of a union, as the checker prints it.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def split: (String) -> Array[String]
+
+    # The values by their keys, as RBS writes a key, or nil where a key is
+    # not written out.
+    # @rbs hash: Prism::HashNode | Prism::KeywordHashNode
+    # : (Prism::HashNode | Prism::KeywordHashNode) -> Hash[String, Prism::Node]?
+    def pairs: (Prism::HashNode | Prism::KeywordHashNode) -> Hash[String, Prism::Node]?
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def key: (Prism::Node?) -> String?
+
+    # What the def writes into the local after its first value: the key, with
+    # the class of the value where it is written out, or nil for a change
+    # that the text does not show.
+    # @rbs scope: Prism::DefNode
+    # @rbs name: Symbol
+    # @rbs kind: Class
+    # : (Prism::DefNode, Symbol, Class) -> Array[[String, String]?]
+    def changes: (Prism::DefNode, Symbol, Class) -> Array[[ String, String ]?]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[[String, String]?]
+    def change: (Prism::Node) -> Array[[ String, String ]?]
+
+    # @rbs arguments: Prism::ArgumentsNode?
+    # @rbs type: String
+    # : (Prism::ArgumentsNode?, String) -> [String, String]?
+    def at: (Prism::ArgumentsNode?, String) -> [ String, String ]?
+
+    # The keys whose own hash or list the def may change.
+    # @rbs scope: Prism::DefNode
+    # @rbs name: Symbol
+    # : (Prism::DefNode, Symbol) -> Array[String]
+    def touched: (Prism::DefNode, Symbol) -> Array[String]
+
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def of?: (Prism::Node?, Symbol) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    # : (Prism::Node) { (Prism::Node) -> void } -> void
+    def each: (Prism::Node) { (Prism::Node) -> void } -> void
+  end
+end
