@@ -281,6 +281,11 @@ module Sigfactory
     def block_taken?(call)
       return false unless call && CALLS.include?(call.type) && call.children[0]
 
+      # The checker takes `Array(value)` for the empty list. What code put
+      # in there since it does not say, and no overload does: WrappedLists
+      # reads that from the text.
+      return false if type_of(call.children[0]).to_s.match?(/\bbot\b|\[\]/)
+
       block = @parents[call]
       holder = block if block && BLOCKS.include?(block.type) && block.children[0].equal?(call)
       others_of_receiver(call).any? { |other| fitting(other, call, holder: holder).any? }
