@@ -1962,7 +1962,8 @@ module Sigfactory
       def library_ahead: (String, bool, String) -> String?
 
       # A method of the name in a module that a text mixes into a value: the
-      # value may be a class below the owner, or an object of it.
+      # value may be a class below the owner, or an object of it. A module that
+      # the owner holds already moves ahead of it only by a prepend.
       # @rbs owner: String
       # @rbs name: String
       # @rbs overrides: Overrides
