@@ -1190,6 +1190,17 @@ module Sigfactory
       # : (String) -> Array[Facts::Method]
       def view_methods: (String) -> Array[Facts::Method]
 
+      # The type a contract gives the method that a library's helper_method
+      # writes into the views, such as `cookies`, which the interface of a
+      # helper module names too: with any arguments, as the def of
+      # helper_method takes them, the interface would ask for more than the
+      # typed method answers, and the checker would refuse every view. nil
+      # where no contract types it, or where a module of the app holds the
+      # name too, since a view may then answer with that one.
+      # @rbs name: String
+      # : (String) -> String?
+      def handed_type: (String) -> String?
+
       # The modules of Action View that ActionView::Base holds and declares
       # itself. A helper module that includes one of them again, as a gem's
       # does, adds nothing to the view: Ruby keeps the place the module has

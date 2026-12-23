@@ -1921,6 +1921,24 @@ module Sigfactory
         [*helpers, *given.select { shared.include?(_1.name) }].select { !_1.singleton && _1.visibility == "public" }.uniq(&:name)
       end
 
+      # The type a contract gives the method that a library's helper_method
+      # writes into the views, such as `cookies`, which the interface of a
+      # helper module names too: with any arguments, as the def of
+      # helper_method takes them, the interface would ask for more than the
+      # typed method answers, and the checker would refuse every view. nil
+      # where no contract types it, or where a module of the app holds the
+      # name too, since a view may then answer with that one.
+      # @rbs name: String
+      #: (String) -> String?
+      def handed_type(name)
+        types = @contracted.select { |(owner, method), _| method == name && owner.end_with?("::HelperMethods") }
+        return nil unless types.values.uniq.size == 1
+
+        given = types.keys.to_set(&:first)
+        own = @facts.namespaces.any? { |space| space.kind == "module" && !given.include?(space.name) && !outside?(space.name) && space.defined_methods.any? { !_1.singleton && _1.name == name } }
+        own ? nil : types.values.first
+      end
+
       # The modules of Action View that ActionView::Base holds and declares
       # itself. A helper module that includes one of them again, as a gem's
       # does, adds nothing to the view: Ruby keeps the place the module has
@@ -5940,7 +5958,8 @@ module Sigfactory
         @view_lines ||= @writer.view_methods(@name).filter_map do |method|
           next if method.name.include?("`") || defines?(false, method.name)
 
-          "def #{Signatures.method_name(method.name)}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
+          type = @writer.handed_type(method.name) || "#{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
+          "def #{Signatures.method_name(method.name)}: #{type}"
         end
       end
 

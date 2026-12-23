@@ -56,6 +56,29 @@ class ContractTypesTest < Minitest::Test
   # What the ledger says each call of a typed method stands on.
   def hypotheses(facts, *contracts) = Sigfactory::Signatures::Writer.new(facts, Shop.declarations, Shop.outlines, contracts).hypotheses
 
+  # A library's helper_method writes a def that takes any arguments, so the
+  # interface of a helper module would ask that of every view, and the
+  # checker would refuse the views that answer with the contract's type. The
+  # interface has that type too, unless a module of the app holds the name.
+  def test_the_interface_of_a_helper_has_the_type_a_contract_gives_a_helper_method
+    owner = "ActionMailer::Base::HelperMethods"
+    rest = [F::Parameter.new(kind: "rest", name: "*"), F::Parameter.new(kind: "keyrest", name: "**")]
+    title = F::Method.new(name: "site_title", singleton: false, visibility: "public", parameters: rest)
+    library = Shop.facts.outside.find { _1.namespace.kind == "module" } || flunk
+    library = library.with(namespace: library.namespace.with(name: owner, defined_methods: [title], includes: [], extends: [], constants: []), app_methods: [])
+    base = Shop.facts.with(views: Shop.facts.views.map { _1.with(helper_methods: _1.helper_methods + [title]) }, outside: Shop.facts.outside + [library])
+    contract = PATHS.with(typed: [MEMBER.with(owner:, name: "site_title", shape: "(*untyped, **untyped)")])
+    line = lambda do |facts, contracts|
+      written(facts, contracts).fetch("receipts_helper.rbs")[/^ *interface ::ReceiptsHelper::_View\n.*?^ *end/m].to_s[/def site_title: .*/]
+    end
+    standing = facts(held: { owner:, name: "site_title" }, base:)
+    assert_equal "def site_title: () -> ::String", line.(standing, [contract])
+    assert_equal "def site_title: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped", line.(standing, [])
+
+    own = standing.with(namespaces: standing.namespaces.map { _1.name == "ReceiptMailer::HelperMethods" ? _1.with(defined_methods: _1.defined_methods + [title]) : _1 })
+    assert_equal "def site_title: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped", line.(own, [contract])
+  end
+
   def test_closed_members_share_a_scan_but_keep_their_own_receiver_side
     instance = MEMBER.with(closed: true)
     singleton = instance.with(owner: "#{OWNER}#{Sigfactory::Signatures::SINGLETON}", name: "lookup")
