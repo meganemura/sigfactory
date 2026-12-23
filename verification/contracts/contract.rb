@@ -245,9 +245,9 @@ module Contracts
 # `core:` names each method of Ruby's own classes that the bodies call, as
 # TimeWithZone#hour calls `Time#hour`: the app must answer each with Ruby's
 # own method or with a def of by: that has the name, and its texts are
-# read as for calls:. `core_as:` names, by such a call, the def of by:
-# that answers it under another name, as `Time#plus_with_duration` does
-# `Time#+`.
+# read for each as closed: reads them for calls:, with closed: or not.
+# `core_as:` names, by such a call, the def of by: that answers it under
+# another name, as `Time#plus_with_duration` does `Time#+`.
 # `variables:` names the instance variables of the object that the bodies
 # read the value from, where no reader or accessor makes them: by: holds
 # each def of the contract's gems that writes one, and a write of the
@@ -328,7 +328,7 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         raise ArgumentError, "gives #{method}: closed: is true or false" unless [true, false].include?(closed)
         raise ArgumentError, "gives #{method}: library_value: goes with closed: true or variables:" unless [true, false].include?(library_value) && (closed || Array(variables).any? || !library_value)
         core = Array(core)
-        raise ArgumentError, "gives #{method}: core: names methods of Ruby's own classes, as Time#hour, and goes with closed: true" unless core.all? { _1.is_a?(String) && _1.match?(GIVEN_METHOD) } && (closed || core.empty?)
+        raise ArgumentError, "gives #{method}: core: names methods of Ruby's own classes, as Time#hour" unless core.all? { _1.is_a?(String) && _1.match?(GIVEN_METHOD) }
         raise ArgumentError, "gives #{method}: core_as: names a def of by: for a method of core:" unless core_as.all? { |call, body| core.include?(call) && by.include?(body) }
         variables = Array(variables)
         raise ArgumentError, "gives #{method}: variables: names instance variables, as \"@time\"" unless variables.all? { _1.is_a?(String) && _1.match?(/\A@[a-z_]\w*\z/) }

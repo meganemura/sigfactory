@@ -4643,9 +4643,10 @@ module Sigfactory
                   "leave #{writer} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
 
-        if member.closed || member.answered_by
+        if member.closed || member.answered_by || member.core.any?
           # A model's own def of the member's name is in its signature already.
-          ahead = [*(member.name if member.closed), *(member.calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)].find { @written.key?("##{_1}") }
+          calls = member.closed || member.answered_by ? member.calls : [] #: Array[String]
+          ahead = [*(member.name if member.closed), *(calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)].find { @written.key?("##{_1}") }
           if ahead
             return ["#{member.gem}'s #{member.name} has a type only where nothing answers #{ahead} ahead of the method it read after the app booted, " \
                     "and #{@written.fetch("##{ahead}")} may (a module mixed in where the boot does not run it, or a definition of #{ahead}), so it stays untyped",

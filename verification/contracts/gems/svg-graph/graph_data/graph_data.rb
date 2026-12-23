@@ -30,8 +30,8 @@ module Contracts
 
     TYPE = "::Array[untyped]?"
     WRITERS = ["SVG::Graph::Graph#initialize", "SVG::Graph::Graph#add_data", "SVG::Graph::Graph#clear_data", "SVG::Graph::Plot#add_data"].freeze
-    gives "SVG::Graph::Plot#add_data", "(untyped conf) -> #{TYPE}", by: WRITERS, keeps: "@data", core: ["Array#<<"], closed: true
-    gives "SVG::Graph::TimeSeries#add_data", "(untyped data) -> #{TYPE}", by: ["SVG::Graph::TimeSeries#add_data", *WRITERS], variables: ["@data"], core: ["Array#<<"], closed: true
+    gives "SVG::Graph::Plot#add_data", "(untyped conf) -> #{TYPE}", by: WRITERS, keeps: "@data", core: ["Array#<<"]
+    gives "SVG::Graph::TimeSeries#add_data", "(untyped data) -> #{TYPE}", by: ["SVG::Graph::TimeSeries#add_data", *WRITERS], variables: ["@data"], core: ["Array#<<"]
 
     # What each graph gave for a set, a second one, an empty one, and one
     # after clear_data: how many sets the Array holds, or nil.

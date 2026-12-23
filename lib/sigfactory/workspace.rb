@@ -1340,7 +1340,10 @@ module Sigfactory
       # read that a group changes.
       counted = typed.any? { _1.answered_by && Signatures::GROUPED_READS.include?(_1.name) }
       writers |= Signatures::GROUPING_CALLS if counted
-      closed = typed.select(&:closed)
+      # A member that calls a method of Ruby's own is asked for that call
+      # alone where it is not closed: a class of the app may have its own def
+      # of the member's name, which the signatures list.
+      closed = typed.select { _1.closed || _1.core.any? }
       return {} if typed.empty? && readers.empty? && writers.empty? && facts.models.empty? && facts.forms.nil? && facts.graphql.nil? && (facts.endpoints&.inputs || []).empty?
 
       others, compiled, uncompiled = other_code(texts.keys, facts)
@@ -1371,7 +1374,8 @@ module Sigfactory
         # A made object comes from its class's new, which a text may answer
         # on one class or object after the boot.
         made = member.makes.map { [Contracts.factory(_1), "new"] }
-        reached = [[member.owner, member.name], *[*member.calls, *member.core].map { _1.split("#", 2) }, *made]
+        reached = member.core.map { _1.split("#", 2) }
+        reached += [[member.owner, member.name], *member.calls.map { _1.split("#", 2) }, *made] if member.closed
         apart = aside(facts, lines, reached.map { _1.first.to_s }.uniq)
         in_sight = resting.include?(member.method_name)
         # A method of a class's own object is asked for apart, so a
