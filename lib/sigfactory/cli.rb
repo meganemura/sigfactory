@@ -29,6 +29,7 @@ require_relative "or_raise"
 require_relative "ranged_rand"
 require_relative "set_up"
 require_relative "nil_given"
+require_relative "loaded_methods"
 require_relative "required_constants"
 require_relative "scarp_project"
 require_relative "stats"
@@ -1602,9 +1603,10 @@ module Sigfactory
       required = RequiredConstants.new(facts, -> { @workspace.other_texts([]) }) { text_of(_1) }
       joined = JoinedTables.new(facts) { text_of(_1) }
       structs = OpenStructs.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
+      loaded = LoadedMethods.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
       wide = WideArguments.new(facts) { text_of(_1) }
       kept = presented(checked, facts)
-             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || answering.answers?(diagnostic) || own_mixin?(diagnostic, facts) }
+             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || own_mixin?(diagnostic, facts) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
              .filter_map { |diagnostic, call| wide.settle(diagnostic, call) }
       needed = Needed.new((@decisions || Results::NONE).interfaces)
