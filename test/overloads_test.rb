@@ -52,6 +52,18 @@ class OverloadsTest < Minitest::Test
     assert O.agree?(hash_only, call(keywords: %w[nope]))
   end
 
+  # An empty `**hash` passes nothing, and one with keys fills a positional
+  # parameter, where a type parameter would carry the checker's type of the
+  # keys on.
+  def test_a_keyword_splat_may_pass_nothing_and_settles_no_type_parameter
+    none = overload("nil")
+    refute O.agree?([none, overload("A", required: 1)], call(keyword_splat: true))
+    assert O.agree?([none, overload("A", required: 1)], call(keywords: %w[id]))
+    refute O.agree?([overload("#{O::GENERIC} 0>", required: 1)], call(keyword_splat: true))
+    assert O.agree?([overload("#{O::GENERIC} 0>", required: 1)], call(1))
+    assert O.agree?([overload("A", required: 1)], call(keyword_splat: true))
+  end
+
   def test_required_keywords_and_blocks_take_part
     assert O.reachable?(overload("A", keywords: %w[id]), call(keywords: %w[id]))
     refute O.reachable?(overload("A", keywords: %w[id]), call(1))

@@ -3142,8 +3142,8 @@ module Sigfactory
         return overload_by_untyped?(node.children[0], typing, block: true, holder: node) || node.children.drop(1).any? { overload_by_untyped?(_1, typing) }
       end
 
-      arguments = node.children.drop(2)
-      if %i[send csend].include?(node.type) && arguments.any? { untyped_argument?(_1, typing) }
+      arguments = node.type == :super ? node.children : node.children.drop(2)
+      if %i[send csend super].include?(node.type) && arguments.any? { untyped_argument?(_1, typing) }
         call = begin
           typing.call_of(node: holder || node)
         rescue StandardError
@@ -3230,7 +3230,7 @@ module Sigfactory
     def overload_values(overloads)
       overloads.each_with_index.map do |method_type, index|
         function = method_type.type
-        returns = generic?(method_type) ? "<generic #{index}>" : expanded_alias(function.return_type).to_s
+        returns = generic?(method_type) ? "#{Overloads::GENERIC} #{index}>" : expanded_alias(function.return_type).to_s
         block = method_type.block && (method_type.block.required ? "required" : "optional")
         if function.is_a?(::RBS::Types::Function)
           Overloads::Overload.new(

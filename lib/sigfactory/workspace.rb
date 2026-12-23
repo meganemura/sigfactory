@@ -25,6 +25,7 @@ require_relative "outline"
 require_relative "reassigned"
 require_relative "frame_writes"
 require_relative "next_values"
+require_relative "rest_keys"
 require_relative "repeated_reads"
 require_relative "overrides"
 require_relative "parameters"
@@ -2835,6 +2836,10 @@ module Sigfactory
         used = MemoEnds.used(text)
         used.defs.each { |line, why| early[[path, line]] ||= why }
         used.lines.each { early_lines << [path, _1] }
+        # So does a def that may give a key of its `**rest` out (RestKeys).
+        keyed = RestKeys.scan(text)
+        keyed.defs.each { |line, why| early[[path, line]] ||= why }
+        keyed.lines.each { early_lines << [path, _1] }
       end
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
