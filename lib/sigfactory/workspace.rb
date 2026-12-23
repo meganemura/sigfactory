@@ -44,6 +44,7 @@ require_relative "shared_collections"
 require_relative "projected_scopes"
 require_relative "replaced_calls"
 require_relative "clear_exits"
+require_relative "class_tests"
 require_relative "closed_world"
 require_relative "controller_tests"
 require_relative "redefined"
@@ -2557,7 +2558,12 @@ module Sigfactory
       # The booted app says what every def that the boot ran gave nil, one of
       # the checked files too.
       none = {} #: Hash[String, String]
-      NilCalls.new(answers, above, later_definitions(none, every, facts), every, mixed, kinds:,
+      later = later_definitions(none, every, facts)
+      # But the app gives no list of a module's defs, which nil answers once
+      # code that runs later mixes the module in, as `NilClass.include(Gone)`
+      # in a method does.
+      later |= Redefined.definitions(every).select { |each| (each.owners || []).any? { |owner| kinds[owner.delete_prefix("::")] == "module" } }
+      NilCalls.new(answers, above, later, every, mixed, kinds:,
                    declared: ->(name) { NIL_ANCESTORS.any? { declared.answers?(_1, :instance, name) } || declared.interface_method?(name) }) do |name|
         (declared.module?(name) ? "module" : "class") if declared.declared?(name) && !declared.alias?(name)
       end
@@ -3364,6 +3370,11 @@ module Sigfactory
       turned = texts.transform_values { CapturedSelf.scan(_1, changers) }
       away = turned.flat_map { |path, found| found.returns.map { "#{path}:#{_1}" } }
       capturing = turned.reject { |_, found| found.captures.empty? && found.copies.empty? }
+      # Tests for a class that an object of another one passes (ClassTests).
+      whole = apart.merge(texts)
+      held_names = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
+      class_tests = ClassTests.new(whole, facts.stand_ins, Interfaces.replaced(Redefined.definitions(whole), whole, held_names))
+      tested = texts.select { |_, text| class_tests.may?(text) }.keys
       # Files that may hold an enumerator of two values (YieldedValues).
       paired = texts.select { |_, text| text.match?(YieldedValues::MAY) }
       with_types = nil #: Set[String]?
@@ -3589,10 +3600,12 @@ module Sigfactory
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
         turned_calls, turned_lines = blocks.affected(observed)
-        observed.group_by(&:path).each do |path, rows|
+        by_file = observed.group_by(&:path)
+        (by_file.keys | tested).each do |path|
+          found_there = by_file.fetch(path) { [] } #: Array[Parameters::Call]
           text = texts[path] or next
-          defs, on = paired.key?(path) ? YieldedValues.new(text, rows).misread : [{}, Set.new]
-          [MisreadForms.hashes(text, rows), SpreadBlocks.scan(text, rows, mixed)].each do |found|
+          defs, on = paired.key?(path) ? YieldedValues.new(text, found_there).misread : [{}, Set.new]
+          [MisreadForms.hashes(text, found_there), SpreadBlocks.scan(text, found_there, mixed), class_tests.scan(text, found_there)].each do |found|
             defs = found.defs.merge(defs)
             on |= found.lines
           end
