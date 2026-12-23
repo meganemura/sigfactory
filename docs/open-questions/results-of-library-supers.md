@@ -13,12 +13,15 @@ An application overrides a method of a library and ends in `super`. Its result i
 
 All four stay `untyped`, with the reason that `super` is untyped. `scrub` and `scrub_attribute?` of the scrubber, `add_data` of `svg-graph`, and `combined_fragment_cache_key` of Action Pack have types.
 
+One of those types is not written where a module of the application answers the name ahead of the library, as a concern with its own `combined_fragment_cache_key` does. The rule that holds a library type back there does not ask whether the signatures already list the method of that module.
+
 ## Size
 
-One result each: Campfire 1, Lobsters 1, Writebook 2. The two of Writebook have another branch that is untyped too, so a type of the library's method alone would not type them.
+One result each: Campfire 1, Lobsters 1, Writebook 2. The concern holds back 1 more in Campfire. The two of Writebook have another branch that is untyped too, so a type of the library's method alone would not type them.
 
 ## What would settle it
 
 - Contracts that hold an application to the bodies of the Ruby it runs on, by the digest of the def, as they hold it to a gem's.
 - A builder that reads one contract's member from the archives of the reviewed versions, whichever gems the test application holds.
 - A reading of every `tags =` of the application's files that shows each value to be an Array or a Set.
+- For the concern, a proof that the checker always finds the method of the module first on a receiver that answers with it, so that the type of the library is read by `super` alone.
