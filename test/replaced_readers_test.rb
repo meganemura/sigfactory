@@ -89,9 +89,12 @@ class ReplacedReadersTest < Minitest::Test
   def test_a_method_missing_answers_what_the_code_makes_private
     {
       "def go = Coupon.class_eval { private :code\n  def method_missing(*) = 7 }" => ["Coupon#code"],
-      "class Coupon\n  def method_missing(*) = 7\nend" => ["Coupon#code"],
-      "def go(coupon)\n  def coupon.method_missing(*) = 7\nend" => ["Coupon#code", "Report::<<self#latest"],
-      "class Late\n  def method_missing(*) = 7\nend" => []
+      "class Coupon\n  undef_method \"code\"\n  def method_missing(*) = 7\nend" => ["Coupon#code"],
+      "class Coupon\n  undef code\n  def method_missing(*) = 7\nend" => ["Coupon#code"],
+      "def go(coupon)\n  coupon.singleton_class.send(:private, :code)\n  def coupon.method_missing(*) = 7\nend" => ["Coupon#code"],
+      "class Coupon\n  def method_missing(*) = 7\nend" => [],
+      "class Coupon\n  def method_missing(*) = find(7, code: 1)\nend" => [],
+      "class Late\n  private :code\n  def method_missing(*) = 7\nend" => []
     }.each { |text, expected| assert_equal expected, found(text).keys.sort, text }
   end
 

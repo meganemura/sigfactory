@@ -1663,13 +1663,18 @@ module Sigfactory
       end
       # A public call of a method that code makes private, or takes away, goes
       # to method_missing, whose body may be the app's: in the class of the
-      # library that has the method, or on one object.
+      # library that has the method, or on one object. A method_missing alone
+      # answers no name that the class has, as one of `delegate_missing_to`
+      # does not, so the name must stand in a text for a call to take.
       missing = definitions.select { _1.names&.include?("method_missing") }
+      answered = {} #: Hash[Contracts::Member, String]
       typed.each do |member|
         base = member.owner.delete_suffix(Signatures::SINGLETON)
         place = missing.find { |each| each.owners.nil? || each.owners&.any? { |owner| owner == Redefined::ANY || owner.delete_prefix("::") == base } }
-        found[member.method_name] ||= "#{place.path}:#{place.line}" if place
+        answered[member] = "#{place.path}:#{place.line}" if place
       end
+      spelled = ClosedWorld.names_spelled(answered.empty? ? {} : texts)
+      answered.each { |member, place| found[member.method_name] ||= place if spelled.include?(member.name) }
       # What Rails gives a model and its relations is replaced the same way.
       # What the boot ran is in the facts, and so is what it ran where it
       # mixed a concern in. No model is the application.
