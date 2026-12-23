@@ -1849,6 +1849,13 @@ module Sigfactory
       # : (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
       def answering_first: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[ String, bool ]]?, ?bool) -> String?
 
+      # Where a method of the app's own stands that an object of a class, or of
+      # one below it, may run under a name, by the class and the name.
+      # @rbs overrides: Overrides
+      # @rbs ran: ^(Redefined::Definition) -> bool
+      # : (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, String) -> String?
+      def written_for: (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, String) -> String?
+
       # Where another body may answer a class method on the class of an object
       # that runs a module's methods: one that a class of the project's own, or
       # a module it extends, has under the name, or one that answers says stands
@@ -1895,6 +1902,12 @@ module Sigfactory
       # @rbs mixins: Array[Overrides::Mixin]
       # : (Array[Overrides::Mixin]) -> Set[[String, String]]
       def add_mixins: (Array[Overrides::Mixin]) -> Set[[ String, String ]]
+
+      # Ruby's module that gives class methods to each class that includes it,
+      # and their names.
+      SINGLETON_MODULE: String
+
+      OF_SINGLETONS: Array[String]
 
       # A module of a library that may answer the method ahead of the owner's on
       # an object of a class that has the owner's: one that a class below mixes

@@ -440,6 +440,18 @@ class RedefinedTest < Minitest::Test
     assert_empty places(unrelated)
   end
 
+  # A method of Object, Kernel, or the top of a file runs on any class and on a
+  # singleton class, where it defines class methods.
+  def test_a_definer_that_every_object_answers_reaches_a_singleton_class
+    box = "class Box\n  def self.x = 1\n  class << self\n    mk :x\n  end\nend\n"
+    ["class Object\n  def mk(name) = define_method(name) { 2 }\nend\n", "module Kernel\n  def mk(name) = attr_accessor(name)\nend\n", "def mk(_name) = define_method(:x) { 2 }\n",
+     "module Notes\n  def mk(name) = define_method(name) { 2 }\nend\nclass Object\n  include Notes\nend\n"].each do |definer|
+      assert_includes places(definer + box).keys, [PATH, definer.lines.size + 2], definer
+    end
+    other = "class Object\n  def mk(name) = name\nend\n"
+    assert_empty places(other + box)
+  end
+
   # A method_missing that passes the missed call on as it came defines
   # what the call names, which counts where the call is written.
   def test_a_missed_call_passed_on_counts_where_it_is_written

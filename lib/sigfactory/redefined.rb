@@ -436,7 +436,7 @@ module Sigfactory
         found = runners(trees, templates, aliases:, procs:) + unnamed
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
         prepends = []
-        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, handed).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object", held: false)) }
+        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, handed).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "module", held: false)) }
         seen = alias_map(pairs, procs, code)
         # A walk that takes every call for a runner reads no alias, so the
         # places come from the walk before it.
@@ -2144,14 +2144,14 @@ end
       # @rbs modules: Array[String]?
       #: (Array[String]?) -> Array[String]?
       def extenders(modules)
-        return nil if @lent || modules.nil?
+        return nil if @lent || modules.nil? || modules.any? { EVERYWHERE.include?(_1) }
 
         reached = modules.dup
         found = [] #: Array[String]
         reached.each do |name|
           found |= @extended[name] || []
           (@mixes[name] || []).each do |includer|
-            return nil if @modules.include?(includer)
+            return nil if modules?([includer])
 
             reached << includer unless reached.include?(includer)
           end
@@ -2302,11 +2302,16 @@ end
         found
       end
 
+      # The classes and modules whose instance methods every module answers,
+      # as a class is an Object too: a macro written there defines on
+      # whatever class or module calls it.
+      EVERYWHERE = Set["Object", "Kernel", "BasicObject"].freeze #: Set[String]
+
       # Whether an instance of one of the owners may be a module.
       # @rbs owners: Array[String]?
       #: (Array[String]?) -> bool
       def modules?(owners)
-        owners.nil? || owners.any? { @modules.include?(_1) }
+        owners.nil? || owners.any? { @modules.include?(_1) || EVERYWHERE.include?(_1) }
       end
 
       private

@@ -857,6 +857,8 @@ module Sigfactory
     ACTION_TAKERS = %w[render test describe context it].freeze #: Array[String]
     COMPARING = %w[== != ===].freeze #: Array[String]
 
+    COMPUTED = ComputedNames.new(Set.new, Set.new) #: ComputedNames
+
     # The calls that make a method of a name they are given out of another.
     GIVERS = %i[alias_method define_method define_singleton_method delegate def_delegator def_delegators def_instance_delegator def_instance_delegators
                 instance_delegate def_single_delegator def_single_delegators single_delegate].freeze #: Array[Symbol]
@@ -920,6 +922,9 @@ module Sigfactory
           note.(node.name.to_s, "taker")
         end
         given_names(node).each { note.(_1, "given") }
+        # The checker reports no call here, so the `new` of an action
+        # (unlike_new) may be the name that this one calls.
+        note.("new", "symbol") if COMPUTED.makes_unnamed?(node)
         # A super in an initialize is no such call: the class above gets
         # its values from it, and `through_super` reads it.
         note.("initialize", "again") if node.name == :initialize

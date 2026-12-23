@@ -1147,6 +1147,11 @@ module Sigfactory
       # : (Array[String]) -> Array[String]
       def descendants: (Array[String]) -> Array[String]
 
+      # The classes and modules whose instance methods every module answers,
+      # as a class is an Object too: a macro written there defines on
+      # whatever class or module calls it.
+      EVERYWHERE: Set[String]
+
       # Whether an instance of one of the owners may be a module.
       # @rbs owners: Array[String]?
       # : (Array[String]?) -> bool
