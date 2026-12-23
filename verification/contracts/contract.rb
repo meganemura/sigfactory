@@ -230,6 +230,8 @@ module Contracts
       # answers the name ahead of that method's owner changes what the
       # body gives, and the signatures, which declare the method on the
 # owner, do not show it, so the gem withholds the type there.
+# With keeps:, it may name a reader of the same owner too, which has no
+# body to review: a copy of the object reads the variable through it.
 # `closed: true` says that the type holds only where nothing may
 # answer the name, or a name of calls:, ahead of the bodies after the
 # app booted, which the booted app cannot show: the gem then asks the
@@ -303,7 +305,7 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         assumes = Array(assumes)
         raise ArgumentError, "gives #{method}: assumes: is a list of sentences" unless assumes.all? { _1.is_a?(String) && !_1.strip.empty? }
         calls = Array(calls)
-        raise ArgumentError, "gives #{method}: calls: names methods of by: that its bodies call on self, as Owner#name" unless calls.all? { by.include?(_1) && _1.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/) }
+        raise ArgumentError, "gives #{method}: calls: names methods of by: that its bodies call on self, as Owner#name, or with keeps: a reader of its owner" unless calls.all? { (by.include?(_1) || (keeps && _1.to_s.start_with?("#{method.split("#").first}#"))) && _1.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/) }
 
         raise ArgumentError, "gives #{method}: closed: is true or false" unless [true, false].include?(closed)
         raise ArgumentError, "gives #{method}: library_value: goes with closed: true or variables:" unless [true, false].include?(library_value) && (closed || Array(variables).any? || !library_value)

@@ -4650,7 +4650,10 @@ module Sigfactory
           return "#{owner} does not define #{name} itself, which it calls on self" unless answer.state == "defined"
 
           read = premises.find { _1.key.start_with?("#{call}@") }
-          unless read && answer.gem == read.gem && answer.path == read.path
+          # Ruby's own reader of the variable the member keeps has no body
+          # to hold, and the app says which variable it reads.
+          reader = read.nil? && !member.reaches.nil? && answer.reads == member.reaches
+          unless reader || read && answer.gem == read.gem && answer.path == read.path
             place = [answer.gem, answer.path].compact.join("/")
             return "#{call}, which it calls on self, is defined #{place.empty? ? "where Ruby names no file" : "in #{place}"}, not where the contract read it"
           end
