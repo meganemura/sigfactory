@@ -221,8 +221,12 @@ class CheckTestsTest < Minitest::Test
                    "record" => nil, "url_helpers" => nil, "generated_methods" => [], "mailer_actions" => [], "mailer_prefixes" => [], "prepends" => [], "gem_methods" => [] }
       patch = { "name" => "Object", "kind" => "class", "library" => nil, "includes" => ["Stubbing"], "extends" => [], "prepends" => [], "methods" => [], "library_methods" => [],
                 "ruby" => true, "ancestors" => %w[Object Kernel BasicObject], "superclasses" => %w[Object BasicObject], "extended" => %w[Kernel] }
+      # A module on Array beside the app's own array.rbs, which holds what a
+      # contract types on a method that Array inherits.
+      listing = stubbing.merge("name" => "Listing", "self_type" => nil)
+      lists = patch.merge("name" => "Array", "includes" => ["Listing"], "ancestors" => %w[Array Enumerable Object Kernel BasicObject], "superclasses" => %w[Array Object BasicObject])
       required = facts["test_libraries"].find { _1["feature"] == "stubbing" }
-      required.merge!("gem" => "stubbing", "skipped" => nil, "named" => [{ "library" => "stubbing", "namespace" => stubbing, "app_methods" => [] }], "patches" => [patch])
+      required.merge!("gem" => "stubbing", "skipped" => nil, "named" => [{ "library" => "stubbing", "namespace" => stubbing, "app_methods" => [] }, { "library" => "stubbing", "namespace" => listing, "app_methods" => [] }], "patches" => [patch, lists])
       File.write(facts_path, JSON.generate(facts))
       # An incomplete namespace would make the next check discard the patch.
       Sigfactory::Facts.load(facts_path)
@@ -231,6 +235,8 @@ class CheckTestsTest < Minitest::Test
       assert_equal ["app/models/stubbed.rb:2:"], out.lines.grep(/stubbed/).map { _1[/\A[^:]+:\d+:/] }, [out, err].join("\n")
       assert_includes out, "does not have method `stubs`"
       assert_equal "class ::Object\n  include ::Stubbing\nend\n", File.read(File.join(dir, "sig/sigfactory/_tests/object.rbs")).lines.drop(1).join
+      assert_equal "class ::Array[unchecked out E]\n  include ::Listing\nend\n", File.read(File.join(dir, "sig/sigfactory/_tests/array.rbs")).lines.drop(1).join
+      assert_includes File.read(File.join(dir, "sig/sigfactory/array.rbs")), "def compact_blank: () -> ::Array[untyped]\n"
       assert_equal original, File.read(File.join(dir, "Steepfile"))
     end
   end

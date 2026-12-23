@@ -305,10 +305,8 @@ module Contracts
       end
 
       # Hash's own compact_blank gives a Hash[K, V] of the receiver's K and V.
-      variables = Sigfactory::Contracts.variables(row.fetch(:type))
-      unknown = variables - VARIABLES.fetch(row.fetch(:method).split("#", 2).first, [])
-      raise Refused, "#{folder.name} gives #{row.fetch(:method)} a type that names #{unknown.join(', ')} not from the root: write ::Name, so the type reads the same wherever it is written" unless unknown.empty?
-
+      # Any other bare name stays a relative class name, for the walk below.
+      variables = Sigfactory::Contracts.variables(row.fetch(:type)) & VARIABLES.fetch(row.fetch(:method).split("#", 2).first, [])
       parsed = RBS::Parser.parse_method_type(format(row.fetch(:type), **STAND_INS), variables: variables.map(&:to_sym))
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type" unless parsed
 
@@ -332,7 +330,7 @@ module Contracts
 
     # A name of each kind for each value an app fills a type with, so that
     # the type parses.
-    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", application: "Application", accessor: "accessor", names: ":name",
+    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", reader: "reader", text: "Text", application: "Application", accessor: "accessor", names: ":name",
                   statement: "statement", definition: "Definition", table: "Table", strategy: "strategy",
                   controller: "Controller", parameters: "Parameters", routes: "Routes", templates: ":name", partials: ":name", traits: "(:name)" }.freeze
 
@@ -363,7 +361,7 @@ module Contracts
         raise Refused, "#{folder.name} gives #{method}, which keeps its value in #{keeps}, and #{generator} in #{id} #{premise.path} writes no such variable" if kept && held.none? { kept.match?(_1) }
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem: premise.gem, path: premise.path, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: [], generator: premise.key, expands:, by: row.fetch(:by),
+                                        defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: row.fetch(:writers), generator: premise.key, expands:, by: row.fetch(:by),
                                         partial: row.fetch(:partial, false))
     end
 
@@ -889,18 +887,23 @@ module Contracts
       end
     end
 
-    # The Ruby files of a gem of the shop's lock that name the variable,
-    # by path.
+    # The Ruby files of a gem that name the variable, by path. A gem that
+    # the shop's lock lacks is read in every version the cache holds: a
+    # version nobody reviewed can only add a writer, and archived_files
+    # refuses a cache that lacks a reviewed one.
     def self.mentioning(lock, cache, name, variable)
-      gem = Inventory.packages(lock, cache).find { _1[:name] == name } or raise Refused, "the shop's lock holds no #{name}"
-      found = {}
-      Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |path, entry|
-        next unless path.end_with?(".rb")
+      gem = Inventory.packages(lock, cache).find { _1[:name] == name }
+      ids = gem ? [gem.fetch(:id)] : Dir.glob("#{name}-[0-9]*.gem", base: cache).map { _1.delete_suffix(".gem") }.sort
+      raise Refused, "neither the shop's lock nor the cache holds #{name}: run `#{ARCHIVES}`" if ids.empty?
 
-        source = entry.read
-        found[path] = source if source.include?(variable)
+      ids.each_with_object({}) do |id, found|
+        Inventory.sources(File.join(cache, "#{id}.gem")) do |path, entry|
+          next unless path.end_with?(".rb")
+
+          source = entry.read
+          found[gem ? path : "#{path} of #{id}"] = source if source.include?(variable)
+        end
       end
-      found
     end
 
     # The lines of the tree that write the variable.

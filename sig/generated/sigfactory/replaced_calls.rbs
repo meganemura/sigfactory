@@ -14,11 +14,15 @@ module Sigfactory
   # a rule that asks for the receiver would have to know every such object.
   class ReplacedCalls
     # The classes whose methods an object of a class made from nothing runs.
+    # A class made so is an object of Class itself, every object holds Kernel,
+    # and a struct Enumerable.
     EVERY_OBJECT: Array[String]
 
     @library: ^(String) -> bool
 
     @later: Set[String]?
+
+    @unseen: Set[String]?
 
     @giving: Array[Redefined::Definition]
 
@@ -41,6 +45,8 @@ module Sigfactory
     @around: Set[String]?
 
     @modules: Hash[String, Array[[ Integer, Integer ]]]
+
+    @hierarchy: Receivers::Hierarchy
 
     @bare: bool
 
@@ -72,7 +78,8 @@ module Sigfactory
     # checker answers. library says of the name of a class or module
     # whether the signatures of a library declare it. booted is what the
     # booted app says, nil for a project that nothing boots: the files it
-    # ran, the last names of its classes, and the load hooks it ran. stops
+    # ran, the last names of its classes, the load hooks it ran, and what
+    # each class and module there mixes in, on itself or not. stops
     # holds the names that some signature says never return, and readers the
     # methods that one says change nothing, as the checkers name them: a call
     # of either tells the checker more than its value.
@@ -80,16 +87,25 @@ module Sigfactory
     # @rbs checked: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs library: ^(String) -> bool
-    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?
+    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }?
     # @rbs stops: Set[Symbol]
     # @rbs readers: Set[String]
-    # : (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?, ?stops: Set[Symbol], ?readers: Set[String]) -> void
-    def initialize: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?, ?stops: Set[Symbol], ?readers: Set[String]) -> void
+    # : (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }?, ?stops: Set[Symbol], ?readers: Set[String]) -> void
+    def initialize: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?], holds: Hash[String, Hash[bool, Array[String]]] }?, ?stops: Set[Symbol], ?readers: Set[String]) -> void
 
     # The last names of the modules that code mixes in while the app runs,
     # nil for any module.
     # : () -> Set[String]?
     def mixed: () -> Set[String]?
+
+    # Whether an object whose class no text shows may hold the module named:
+    # Integer holds Comparable, and any object a module that code gives it
+    # while it runs. What such an object is, its known holders do not say.
+    # library says that a library's signatures declare the module.
+    # @rbs name: String
+    # @rbs library: bool
+    # : (String, bool) -> bool
+    def held_unseen?: (String, bool) -> bool
 
     # Whether a definition of the texts may give an object one of the names.
     # @rbs names: Array[String]
@@ -179,6 +195,28 @@ module Sigfactory
     # @rbs spaces: Set[String]
     # : (Hash[String, String], Set[String]) -> Set[String]
     def on_objects: (Hash[String, String], Set[String]) -> Set[String]
+
+    # Those of the modules that every mixer of the texts hands to a class or
+    # module by its name, or to its singleton class, where the booted app
+    # shows the module on it: `ActiveModel::Errors.singleton_class.prepend(
+    # Blank)` in a file that the boot loaded, whether the facts name the file
+    # or not. A name that two classes end with says neither.
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Set[String]
+    # @rbs holds: Hash[String, Hash[bool, Array[String]]]
+    # : (Hash[String, String], Set[String], Hash[String, Hash[bool, Array[String]]]) -> Set[String]
+    def shown: (Hash[String, String], Set[String], Hash[String, Hash[bool, Array[String]]]) -> Set[String]
+
+    # Whether the class or module that a call mixes a module into holds it.
+    # nesting is that of the body whose statement the call is, or nil in a
+    # def or a block, where self may be any.
+    # @rbs call: Prism::CallNode
+    # @rbs nesting: Array[String]?
+    # @rbs name: String
+    # @rbs holds: Hash[String, Hash[bool, Array[String]]]
+    # @rbs written: Set[String]
+    # : (Prism::CallNode, Array[String]?, String, Hash[String, Hash[bool, Array[String]]], Set[String]) -> bool
+    def shown_on?: (Prism::CallNode, Array[String]?, String, Hash[String, Hash[bool, Array[String]]], Set[String]) -> bool
 
     # The last names of the modules whose methods a text gives to objects that
     # may answer a name with what no def of their class shows: those of a

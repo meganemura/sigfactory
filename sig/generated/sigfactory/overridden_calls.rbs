@@ -39,6 +39,8 @@ module Sigfactory
 
     @decided: Set[String]
 
+    @hosted: ^(String, String, Set[[ String, bool ]]) -> String?
+
     @first: ^(String, bool, String, Set[[ String, bool ]]?, bool) -> String?
 
     # first gives the place of a body that may answer a method first on an
@@ -48,13 +50,16 @@ module Sigfactory
     # be of any class that answers, as one that an interface types. decided
     # holds the methods that a family decides, as the checkers name what a call
     # reached. groups holds the names of the example groups that have a class
-    # (Specs), whose blocks run on it and on its instances.
+    # (Specs), whose blocks run on it and on its instances. hosted gives
+    # the place of a class method that may answer on the class of an object
+    # that runs a module's methods (Signatures::Writer#answering_classes).
     # @rbs texts: Hash[String, String]
     # @rbs groups: Set[String]
     # @rbs decided: Set[String]
     # @rbs first: ^(String, bool, String, Set[[String, bool]]?, bool) -> String?
-    # : (Hash[String, String], Set[String], ^(String, bool, String, Set[[String, bool]]?, bool) -> String?, ?groups: Set[String]) -> void
-    def initialize: (Hash[String, String], Set[String], ^(String, bool, String, Set[[ String, bool ]]?, bool) -> String?, ?groups: Set[String]) -> void
+    # @rbs hosted: ^(String, String, Set[[String, bool]]) -> String?
+    # : (Hash[String, String], Set[String], ^(String, bool, String, Set[[String, bool]]?, bool) -> String?, ?groups: Set[String], ?hosted: ^(String, String, Set[[String, bool]]) -> String?) -> void
+    def initialize: (Hash[String, String], Set[String], ^(String, bool, String, Set[[ String, bool ]]?, bool) -> String?, ?groups: Set[String], ?hosted: ^(String, String, Set[[ String, bool ]]) -> String?) -> void
 
     # The calls that another body may answer, each with the place of it. rows
     # say whose method each def is.
