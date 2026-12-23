@@ -5,11 +5,13 @@ class CastCodeTest < Minitest::Test
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
       form = ENV.fetch("FORM", "escaped")
-      name = {"literal"=>":to_i", "escaped"=>':"to_\x69"', "concat"=>":to_i"}.fetch(form)
+      enabled = ENV.fetch("ATTRIBUTES", "1") == "1"
       decl = case form
-      when "escaped" then "class_eval 'alias_method #{name}, :replacement'"
+      when "escaped" then %q{class_eval 'alias_method :"to_\x69", :replacement'}
       when "literal" then "class_eval 'alias_method :to_i, :replacement'"
-      else 'alias_method "to_" + "i", :replacement'
+      when "concat" then 'alias_method "to_" + "i", :replacement'
+      when "control" then "def to_i = 1"
+      else raise ArgumentError, form
       end
       Probe.write(root, "app/models/cast_source.rb", <<~SRC)
         class CastSource
@@ -26,7 +28,7 @@ class CastCodeTest < Minitest::Test
           end
         end
       SRC
-      File.open(File.join(root, Sigfactory::Init::CONFIG), "a") { _1.puts "\nSigfactory.active_model_type_attributes = true" }
+      File.open(File.join(root, Sigfactory::Init::CONFIG), "a") { _1.puts "\nSigfactory.active_model_type_attributes = true" } if enabled
       script = <<~SRC
         require "./config/environment"
         Rails.application.eager_load!
@@ -40,8 +42,8 @@ class CastCodeTest < Minitest::Test
       assert_equal 0, code, msg + err
       row = File.readlines(File.join(root, "sig/sigfactory/order_form.rbs")).grep(/def quantity:/).fetch(0)
       puts row
-      assert_equal '"wrong"', actual
-      assert_includes row, "-> untyped"
+      assert_equal form == "control" ? "1" : '"wrong"', actual
+      assert_includes row, enabled && form == "control" ? "-> ::Integer?" : "-> untyped"
     end
   end
 end
