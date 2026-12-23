@@ -44,7 +44,7 @@ On 3ae117879 the three causes are gone, in the plain project and in the booted s
 
 de92b0507 writes `top` for a marked parameter. `top` holds every value, so the type cannot be wrong. What can go wrong is at the callers: a body that calls something on the value needs a second overload, `{ (?) -> ::Sigfactory::for_the_body_alone }`, ahead of the one with `top`, and a checker may read a caller's block, splat, or answer in another way with two overloads than with one.
 
-`callers.rb` holds 28 bodies whose parameter takes any value, 25 forms of a call, and three values each: 1,941 calls that Ruby runs, and six kinds of mistakes for each body. It runs `sigfactory check` with the switch off and on.
+`callers.rb` holds 28 bodies whose parameter takes any value, 26 forms of a call, and three values each: 1,941 calls that Ruby runs, and six kinds of mistakes for each body. It runs `sigfactory check` with the switch off and on.
 
 - With scarp and with Steep, in six groups of forms (`FORMS=`): no new line and no line gone. 26 of the 28 bodies have `top` in five of the groups. The two that never have it are defined again below with `super`.
 - With 165 mistakes among the callers: 113 are reported before and after.
