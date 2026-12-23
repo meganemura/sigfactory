@@ -2291,6 +2291,24 @@ def self.check_scripts = @check_scripts
         false
       end
 
+      # Whether a text names Base64 for anything but a call on it or a
+      # constant in it. A write, a symbol, a string, or an argument can put
+      # another object, or other methods, in its place.
+      # @rbs text: String
+      #: (String) -> bool
+      def self.hands_base?(text)
+        return false unless text.b.include?("Base64")
+
+        tokens = Ripper.lex(text).map { |_, kind, written| [kind, written] }
+        tokens.each_with_index.any? do |(kind, written), at|
+          case kind
+          when :on_const then written == "Base64" && ![".", "::", "&."].include?(tokens.dig(at + 1, 1))
+          when :on_tstring_content then written.to_s.match?(/\A(?:::)?(?:Object::)?Base64\z/)
+          else false
+          end
+        end
+      end
+
       # Whether Base64 answers the encoders a verifier calls with the defs
       # of its gem. A def of the app's after the boot is the contract's to
       # ask of the texts (kept_names).
@@ -2302,7 +2320,7 @@ def self.check_scripts = @check_scripts
         %i[strict_encode64 urlsafe_encode64].all? do |name|
           method = asked.bind_call(base, name)
           method.owner == base.singleton_class && method.source_location&.first == file
-        end && Subclasses.unspelled?(/Base64\s*=[^=~]/)
+        end && Subclasses.texts.none? { hands_base?(_1) }
       rescue StandardError
         false
       end

@@ -169,8 +169,11 @@ module Sigfactory
     GRAPHQL_MEMBERS = "GraphQL::Schema" #: String
     GRAPHQL_PATH = "_graphql.rbs" #: String
 
+    # The def a method of a model's class starts its queries from.
+    CLASS_ALL = "ActiveRecord::Scoping::Named::ClassMethods#all" #: String
+
     # Finders that can load a partial record from the current scope.
-    RECORD_FINDERS = %w[find find_by find_by! find_signed first first! last last! take take! sole].freeze #: Array[String]
+    RECORD_FINDERS = %w[find find_by find_by! find_signed find_by_token_for first first! last last! take take! sole].freeze #: Array[String]
 
     # A block select reads the loaded records. A loaded pluck can read
     # their nil ids even when the database column cannot store NULL.
@@ -198,7 +201,11 @@ module Sigfactory
 
     # The registry's methods that a model's class defines itself, where
     # Active Record hands the others on to a relation (Querying).
-    OWN_QUERIES = %w[find_signed new create create!].freeze #: Array[String]
+    OWN_QUERIES = %w[new create create!].freeze #: Array[String]
+
+    # The query that each of these runs on the same receiver, whose answer
+    # it gives.
+    RUN_QUERIES = { "find_signed" => "find_by" }.freeze #: Hash[String, String]
 
     # Research: whether group gives the model's grouped relation.
     #: () -> bool
@@ -4774,9 +4781,12 @@ module Sigfactory
         return nil unless model
 
         # The block of a scope extends the relation that the scope gives,
-        # which has the class of every other one.
-        if made
-          run = [member.name, *member.by.filter_map { _1[/[#.]([^#.@]+)(?:@\d+)?\z/, 1] }]
+        # which has the class of every other one. A method of the class
+        # that starts from all runs on that relation too, while the
+        # relation scopes the class.
+        run = [member.name, *member.by.filter_map { _1[/[#.]([^#.@]+)(?:@\d+)?\z/, 1] }]
+        scoped = made || member.by.any? { _1.start_with?(CLASS_ALL) }
+        if scoped
           scope = @facts.model_line(model.name).flat_map(&:scope_extensions).find { |each| each.defined_methods.any? { run.include?(_1.name) } }
           return "the block of the scope #{scope.scope} of #{model.name} answers a method that #{member.name} runs, in place of the def a contract read" if scope
         end
@@ -4785,9 +4795,9 @@ module Sigfactory
           return "a collection with disable_joins holds #{model.name}, and its relation is not one the type names"
         end
 
-        if made.nil? || made == "Relation"
-          "the default scope or an all of #{model.name} may extend its relation, and the extension may answer #{member.name} in place of the def a contract read" if @extended.scope?(model)
-        elsif @extended.association?(model, [member.name, *@asked[member.owner]])
+        if (made.nil? || made == "Relation") && @extended.scope?(model)
+          "the default scope or an all of #{model.name} may extend its relation, and the extension may answer #{member.name} in place of the def a contract read"
+        elsif made != "Relation" && scoped && @extended.association?(model, made ? run + @asked.fetch(member.owner, []) : run, grouping: !made.nil?)
           "an association that holds #{model.name} extends its relation, and the extension may answer #{member.name} in place of the def a contract read"
         end
       end
@@ -7614,10 +7624,14 @@ module Sigfactory
       # @rbs receiver: Symbol
       #: (String, Symbol) -> bool
       def extension_answers?(name, receiver)
+        run = [name, *RUN_QUERIES[name]]
+        # The block of a scope declares the names it defines on the scope's
+        # own relation, and says nothing of a method that runs one of them.
+        blocked = run.drop(1).any? { |each| @facts.model_line(@model.name).any? { |model| model.scope_extensions.any? { |scope| scope.defined_methods.any? { _1.name == each } } } }
         case receiver
-        when :class then !OWN_QUERIES.include?(name) && (@extended.scope?(@model, grouping: false) || @extended.association?(@model, [name], grouping: false))
-        when :relation then @extended.scope?(@model, grouping: false)
-        when :associated, :proxy then @extended.association?(@model, [name], grouping: false)
+        when :class then !OWN_QUERIES.include?(name) && (blocked || @extended.scope?(@model, grouping: false) || @extended.association?(@model, run, grouping: false))
+        when :relation then blocked || @extended.scope?(@model, grouping: false)
+        when :associated, :proxy then blocked || @extended.association?(@model, run, grouping: false)
         else false
         end
       end

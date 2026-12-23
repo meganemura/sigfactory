@@ -873,6 +873,13 @@ module Sigfactory
       # : () -> bool
       def self.definitions?: () -> bool
 
+      # Whether a text names Base64 for anything but a call on it or a
+      # constant in it. A write, a symbol, a string, or an argument can put
+      # another object, or other methods, in its place.
+      # @rbs text: String
+      # : (String) -> bool
+      def self.hands_base?: (String) -> bool
+
       # Whether Base64 answers the encoders a verifier calls with the defs
       # of its gem. A def of the app's after the boot is the contract's to
       # ask of the texts (kept_names).

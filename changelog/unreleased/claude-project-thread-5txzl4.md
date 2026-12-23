@@ -6,3 +6,4 @@
 - `update_column`, `update_columns`, `increment!`, `decrement!`, and `toggle!` keep their types on Rails 8.2.
 - `save`, `save!`, `destroy`, `destroy!`, and `touch` stay untyped where a model answers a method whose value they give, such as `freeze` or `with_transaction_returning_status`, and so does a read of a relation where the block of a scope answers a method that the read runs. The types were wrong there.
 - `signed_id` and `generate_token_for` give a String, and `find_by_token_for` a record of the model or nil. Where a model may sign with a verifier other than Active Support's own `MessageVerifier`, or the app replaces an encoder of `Base64`, the first two stay untyped, and where it declares tokens of its own kind, all three do.
+- `find_signed`, `find_by_token_for`, and the shipped types of a model class that start from `all` stay untyped where the block of a scope or an association answers the query they run, such as its own `find_by`.
