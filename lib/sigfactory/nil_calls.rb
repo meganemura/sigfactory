@@ -30,8 +30,10 @@ module Sigfactory
     # @rbs @named: Hash[String, Array[Redefined::Definition]]
     # @rbs @open: Array[Redefined::Definition]
     # @rbs @texts: Hash[String, String]
+    # @rbs @kinds: Hash[String, String]
     # @rbs @kind: ^(String) -> String?
     # @rbs @mixed: Set[String]?
+    # @rbs @modules: Set[String]
     # @rbs @written: Set[String]
     # @rbs @found: Hash[String, bool]
 
@@ -81,24 +83,28 @@ module Sigfactory
     # would take nil for an object of that interface, and `String.try_convert`
     # would then never give nil. definitions are the ones of
     # the app's texts that the boot did not run for sure, and texts those
-    # texts. kind says of a name whether the texts or the signatures make it
-    # a "class" or a "module", nil for neither. mixed is the last names of
+    # texts. kinds holds each name that the texts or the booted app make,
+    # as a "class" or a "module", and kind says the same of any other, nil
+    # for a name that nothing makes. mixed is the last names of
     # the modules that code mixes in later, nil for any.
     # @rbs answers: Array[String]
     # @rbs above: Array[String]
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs texts: Hash[String, String]
     # @rbs mixed: Set[String]?
+    # @rbs kinds: Hash[String, String]
     # @rbs declared: ^(String) -> bool
     # @rbs &kind: (String) -> String?
-    #: (Array[String], Array[String], Array[Redefined::Definition], Hash[String, String], Set[String]?, declared: ^(String) -> bool) { (String) -> String? } -> void
-    def initialize(answers, above, definitions, texts, mixed, declared:, &kind)
+    #: (Array[String], Array[String], Array[Redefined::Definition], Hash[String, String], Set[String]?, kinds: Hash[String, String], declared: ^(String) -> bool) { (String) -> String? } -> void
+    def initialize(answers, above, definitions, texts, mixed, kinds:, declared:, &kind)
       @declared = declared
       @answers = answers.to_set
       @above = (ANCESTORS + above).to_set { last(_1) }
       @texts = texts
+      @kinds = kinds
       @kind = kind
       @mixed = mixed
+      @modules = kinds.filter_map { |name, kind_of| last(name) if kind_of == "module" }.to_set
       @written = texts.each_value.flat_map { Outline.constant_writes(_1) }.compact.to_set
       @open, named = definitions.partition { |each| each.names.nil? || (each.names || []).any?(Regexp) }
       @named = {}
@@ -161,14 +167,14 @@ module Sigfactory
     end
 
     # Whether a definition may be one that nil answers. A prepend of a module
-    # that the texts or the signatures make brings no name by itself: the
-    # defs of the module are definitions of their own, and mixed says whether
-    # code hands it to some object.
+    # that one of them makes, found by its last name as mixed gives it, brings
+    # no name by itself: the defs of the module are definitions of their
+    # own, and mixed says whether code hands it to some object.
     # @rbs definition: Redefined::Definition
     #: (Redefined::Definition) -> bool
     def reaches?(definition)
       prepended = definition.label[PREPENDED, 1]
-      return false if prepended && @kind.(prepended.delete_prefix("::"))
+      return false if prepended && @modules.include?(last(prepended))
 
       owners = definition.owners or return true
       owners.empty? || owners.any? { |owner| on_nil?(owner.delete_prefix("::"), definition.singleton) }
@@ -184,7 +190,7 @@ module Sigfactory
       return true if @above.include?(last(owner)) && singleton != true
       return true if @written.include?(last(owner))
 
-      case @kind.(owner)
+      case @kinds.fetch(owner) { @kind.(owner) }
       when "class" then false
       when "module" then singleton != true && ((mixed = @mixed).nil? || mixed.include?(last(owner)))
       else true

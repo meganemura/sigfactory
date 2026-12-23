@@ -40,6 +40,7 @@ class NilCallsTest < Minitest::Test
     "a method of the class NilClass itself" => "class NilClass\n  def self.label = 1\nend\n",
     "a module no code mixes in later" => "module Named\n  def label = 1\nend\n",
     "a prepend of a module" => "module Named\n  def other = 1\nend\nclass Other\n  prepend Named\nend\n",
+    "a prepend to a class of a library" => "module Patches\n  module Quiet\n    def other = 1\n  end\n  Library::Page.prepend(Quiet)\nend\n",
     "a refinement of another class" => "module Calm\n  refine(Item) { def other = 1 }\nend\n"
   }.freeze
 
@@ -107,7 +108,7 @@ class NilCallsTest < Minitest::Test
   def calls(text, answers: [], mixed: Set.new, declared: ->(_) { false })
     texts = { "app/a.rb" => text }
     kinds = Sigfactory::Outline.of(text).to_h { [_1.name, _1.kind] }
-    Sigfactory::NilCalls.new(answers, [], Sigfactory::Redefined.definitions(texts), texts, mixed, declared:) { kinds[_1] }
+    Sigfactory::NilCalls.new(answers, [], Sigfactory::Redefined.definitions(texts), texts, mixed, kinds:, declared:) { nil }
   end
 
   def call(name, type, kind: "no_method", line: 1, reached: [])

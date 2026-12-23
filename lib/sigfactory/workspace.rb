@@ -2377,12 +2377,15 @@ module Sigfactory
     def nil_calls(facts, declared, texts, apart, mixed)
       answers = facts.nil_answers or return
       every = apart.merge(texts)
-      spaces = facts.namespaces + (facts.outside || []).map(&:namespace) + every.each_value.flat_map { Outline.of(_1) }
+      spaces = facts.namespaces + (facts.outside || []).map(&:namespace) + every.each_value.flat_map { Outline.of(_1, hooks: HOOKS) }
       kinds = (spaces + facts.patches).to_h { [_1.name.delete_prefix("::"), _1.kind] }
       above = facts.patches.find { _1.name.delete_prefix("::") == "NilClass" }&.ancestors || []
-      NilCalls.new(answers, above, later_definitions(texts, apart, facts), every, mixed,
+      # The booted app says what every def that the boot ran gave nil, one of
+      # the checked files too.
+      none = {} #: Hash[String, String]
+      NilCalls.new(answers, above, later_definitions(none, every, facts), every, mixed, kinds:,
                    declared: ->(name) { NIL_ANCESTORS.any? { declared.answers?(_1, :instance, name) } || declared.interface_method?(name) }) do |name|
-        kinds.fetch(name) { (declared.module?(name) ? "module" : "class") if declared.declared?(name) && !declared.alias?(name) }
+        (declared.module?(name) ? "module" : "class") if declared.declared?(name) && !declared.alias?(name)
       end
     end
 
