@@ -127,7 +127,9 @@ module Sigfactory
     # : (Prism::node? node) -> bool
     def body?: (Prism::node? node) -> bool
 
-    # Whether the value of a node may be the parameter's.
+    # Whether the value of a node may be the parameter's: that of any part of
+    # it may be, but for a text or a test, which hold nothing of theirs. A
+    # write gives the value it writes, as in `y = @x = x`.
     # : (Prism::node node) -> bool
     def holds?: (Prism::node node) -> bool
 

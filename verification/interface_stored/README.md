@@ -10,6 +10,16 @@ Three rules read on. The first two need no new kind of statement. The third does
 Open parameters that a body stores, or hands to a method that stores it, at de92b0507 with interfaces and the types of places on: CodeTriage 39, Campfire 54, Writebook 6, and Lobsters 13.
 The numbers for each rule below are from a prototype that ran on the arguments of `Workspace#interfaces`, before any caller is asked, so they are ceilings.
 
+Measured on whole apps at 7efbe151, with the switch on and off beside `SIGFACTORY_INTERFACES=1` and `SIGFACTORY_HANDED_ON=1`:
+
+| | A, what the body needs | B, any value | C, what the object needs | Lines of `check`, off and on |
+| --- | ---: | ---: | ---: | ---: |
+| Writebook | 0 | 0 | 0 | 40, 40 |
+| CodeTriage | 7 | 3 | 2 | 73, 73 |
+| Campfire | 2 | 1 | 10 | 131, 131 |
+
+The lines are the same, but for the number that Steep gives a type variable in one warning of Campfire. No parameter lost what it had. On Writebook one `instance_variable_set` with a name that the code computes, in `SetBookLeaf`, may write every variable.
+
 ## What holds for all three: the variable is the parameter
 
 `@x` is read as `x` only where all of these hold.
@@ -81,14 +91,14 @@ end
 So the interface would not say "a value without `[]` never comes back from this call". It would say: **an object made with such a value has a public method that can never end.**
 S is the union, over the public methods of the class, of what every run of each asks of `@x`. A call that a method makes on some ways only is not in it, so an object that is asked for more in one state than in another gets no wrong demand.
 
-This is a weaker sentence than the goals allow today: they speak of every run of the body that has the parameter. An object can be made and never used, and then the value that lacks S is there and the statement "every value there answers S" is false. That is why it is a question of the goals and not of the proof. The goals allow it with these conditions:
+This is a weaker sentence than one about every run of the body that has the parameter. An object can be made and never used, and then the value that lacks S is there and the statement "every value there answers S" is false. That is why the goals name it apart. They allow it with these conditions:
 
 1. It never gives a new line at a caller. A caller that passes a value that may lack a method of S takes the interface away, also where that value surely lacks it.
 2. It is counted in a row of its own.
 3. It holds no type of a place: `File.join(@base, "blob")` says nothing yet, since no rule here shows that the class does nothing else with the value.
 4. Every run of `initialize` that ends keeps the value, and no class below has an `initialize` of its own that the checker may reach in its place. A public method that a class below answers itself asks only for what both ask.
 
-The prototype gives 16 with an interface: 11 on Campfire, 3 on CodeTriage, 2 on Lobsters. The types of places are not counted yet.
+What a class hands the variable on to is [an open question](../../docs/open-questions/stored-value-handed-on.md).
 
 ## Beside this
 

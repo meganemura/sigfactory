@@ -326,6 +326,34 @@ class InterfacesTest < Minitest::Test
     end
   end
 
+  # A parameter that takes any value has `top`. Checkers let nothing be
+  # called on it, and take the first of `top` and `untyped` for the two, so
+  # the overload for such a body stands first.
+  def test_a_parameter_that_takes_any_value
+    top = decision([Interfaces::TOP])
+    assert Interfaces.any?(top)
+    refute Interfaces.at_every_call?(top)
+    names = Interfaces.names([top])
+    assert_empty names
+    assert_equal "top", Interfaces.type(top, names)
+    assert_empty Interfaces.overloads([top], names)
+    assert_equal [[{}, true], [{ "x" => "top" }, false]], Interfaces.overloads([top.with(body: "untyped")], names).map { [_1.types, _1.alone] }
+    assert_includes Interfaces.declarations(names, opened: true), "type for_the_body_alone = bot"
+  end
+
+  # Only a line in the body can come, since every value fits. It opens the
+  # body, and one that stays takes `top` away.
+  def test_a_line_that_speaks_of_top
+    row = row(asks: [Interfaces::TOP], first: [])
+    said = "Type `top` does not have method `to_s`"
+    assert_equal "untyped", refuted(path: "q.rb", line: 22, message: said, row:)
+    opened = row(asks: [Interfaces::TOP], first: [], body: "untyped")
+    assert_equal "the checker reads q.rb:22 in another way with it", refuted(path: "q.rb", line: 22, message: said, row: opened)
+    _rows, taken = Interfaces.settle([opened], { opened => "the checker reads q.rb:22 in another way with it" }, {})
+    assert_equal [[[], Interfaces::ANY]], taken.map { [_1.asks, _1.reason] }
+    refute Interfaces.top?(taken.fetch(0))
+  end
+
   def test_the_rows_to_ask_about_next
     first = row
     assert_equal [[first.with(decision: first.decision.with(body: "object"))], []], Interfaces.settle([first], {}, { first => "object" })

@@ -244,7 +244,8 @@ module Sigfactory
     # Whether a library says the class of the parameter at every call. Such
     # a parameter is counted with a class, one that has the type of the
     # places it is handed on to on its own (handed_on?), and any other one
-    # that has asks with an interface alone.
+    # that has asks with an interface alone. So is one that a library takes
+    # by an interface of its own, as `::String | ::_ToStr` does.
     # @rbs decision: Decision
     # : (Decision) -> bool
     def self.taken?: (Decision) -> bool
@@ -252,6 +253,11 @@ module Sigfactory
     # @rbs decision: Decision
     # : (Decision) -> bool
     def self.handed_on?: (Decision) -> bool
+
+    # Whether a type names classes and no interface.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.classes?: (String) -> bool
 
     # @rbs decision: Decision
     # : (Decision) -> Array[Array[String]]
@@ -603,7 +609,8 @@ module Sigfactory
     # and a value of a class without the methods is refused as before. The
     # body reads such a parameter untyped, since nil has none of them. The
     # type of a place that a value is handed on to does not take nil so: the
-    # callee refuses that nil too.
+    # callee refuses that nil too. An object that keeps its value may be made
+    # with nil and never be asked, so there a caller may also pass nil alone.
     # @rbs row: Row
     # @rbs type: String -- as the checker prints it
     # : (Row, String) -> bool

@@ -270,7 +270,7 @@ module Sigfactory
           kept, needs = needs.partition(&:kept)
           said << "gave #{count(needs.size, "parameter")} an interface of what the body needs" \
                   "#{", #{kept.size} one of what the object needs" unless kept.empty?}" \
-                  "#{", #{classes.size} the class that Active Record takes" unless classes.empty?}#{", #{handed.size} the type of the place it is handed on to" unless handed.empty?}; " \
+                  "#{", #{classes.size} the class that a library takes" unless classes.empty?}#{", #{handed.size} the type of the place it is handed on to" unless handed.empty?}; " \
                   "#{asked.count { Interfaces.any?(_1) }} more take any value"
         end
         said << "wrote void for #{count(unread, "method")} whose value no call by name reads" unless unread.zero?

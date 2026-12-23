@@ -149,7 +149,7 @@ class InterfacesShopTest < Minitest::Test
       with_interfaces do
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
-        assert_match(/^gave \d+ parameters? an interface of what the body needs, 4 the class that Active Record takes; \d+ more take any value$/, out)
+        assert_match(/^gave \d+ parameters? an interface of what the body needs, 4 the class that a library takes; \d+ more take any value$/, out)
         # The writer takes nil and false too, and a value that answers the
         # methods on every way is neither. A polymorphic writer takes any
         # record, a query takes keys and lists, and what tried takes comes
@@ -246,7 +246,7 @@ class InterfacesShopTest < Minitest::Test
         ENV["SIGFACTORY_HANDED_ON"] = "1"
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
-        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 the class that Active Record takes, 14 the type of the place it is handed on to; \d+ more take any value$/, out)
+        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 the class that a library takes, 14 the type of the place it is handed on to; \d+ more take any value$/, out)
         # A code has a type of the app's own, so its place says nothing. One
         # caller may pass nil, which the text may rule out, and one is
         # rescued: the type goes, and they get no line. blank! hands its
@@ -409,7 +409,12 @@ class InterfacesShopTest < Minitest::Test
     ENV["SIGFACTORY_INTERFACES"] = kept
   end
 
-  def greeting(dir) = File.read(File.join(dir, "sig/sigfactory/greeting.rbs")).scan(/def (\w+): \((.*?)\) \?\{/).to_h
+  # What each method takes in its first overload for the callers.
+  def greeting(dir)
+    File.read(File.join(dir, "sig/sigfactory/greeting.rbs")).scan(/def (\w+): (.*(?:\n +\| .*)*)/).to_h do |name, overloads|
+      [name, overloads.split(/\n +\| /).filter_map { _1[/\A\((.*?)\) \?\{/, 1] }.first]
+    end
+  end
 
   def lines(out) = out.lines.grep(/greeting/).map(&:chomp)
 
@@ -434,25 +439,31 @@ class InterfacesShopTest < Minitest::Test
         # takes the exception, and of kept: no signature of an interface takes a
         # transaction, which needs a block, so the checker refuses a call that
         # is right. note hands its value to an initialize, and
-        # card to a new that never runs one. signed asks in a block that runs
+        # card to a new that never runs one, so card takes any value, as plain
+        # does. signed asks in a block that runs
         # once. titled asks for a title on one way, so an overload that no caller
         # fits lets its body.
-        assert_equal({ "card" => "untyped person", "closing" => "::Sigfactory::_Needs_name person", "guess" => "::Sigfactory::_Needs_name? person", "heading" => "::Sigfactory::_Needs_name person", "kept" => "untyped person",
-                       "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "plain" => "untyped person", "saved" => "untyped person", "shown" => "::Sigfactory::_Needs_name person, ?full: (false | nil)", "signed" => "::Sigfactory::_Needs_name person", "some" => "untyped person, true short", "strict" => "untyped person, true short", "titled" => "::Sigfactory::_Needs_name person",
+        assert_equal({ "card" => "top person", "closing" => "::Sigfactory::_Needs_name person", "guess" => "::Sigfactory::_Needs_name? person", "heading" => "::Sigfactory::_Needs_name person", "kept" => "untyped person",
+                       "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "plain" => "top person", "saved" => "untyped person", "shown" => "::Sigfactory::_Needs_name person, ?full: (false | nil)", "signed" => "::Sigfactory::_Needs_name person", "some" => "untyped person, true short", "strict" => "untyped person, true short", "titled" => "::Sigfactory::_Needs_name person",
                        "words" => "::Sigfactory::_Needs_strip_and_upcase text" }, greeting(dir))
         needs = File.read(File.join(dir, "sig/sigfactory/_needs.rbs"))
         assert_includes File.read(File.join(dir, "sig/sigfactory/greeting.rbs")), <<~RBS.gsub(/^/, "  ")
           def titled: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> untyped
                     | (untyped person) { (?) -> ::Sigfactory::for_the_body_alone } -> untyped
         RBS
+        # Any value may go to plain, and its body calls nil? and to_s.
+        assert_includes File.read(File.join(dir, "sig/sigfactory/greeting.rbs")), <<~RBS.gsub(/^/, "  ")
+          def plain: (untyped person) { (?) -> ::Sigfactory::for_the_body_alone } -> ::String
+                   | (top person) ?{ (?) -> untyped } -> ::String
+        RBS
         # What a flag says is an overload of its own.
         assert_includes File.read(File.join(dir, "sig/sigfactory/greeting.rbs")), <<~RBS.gsub(/^/, "  ")
-          def shown: (::Sigfactory::_Needs_name person, ?full: (false | nil)) ?{ (?) -> untyped } -> untyped
-                   | (::Sigfactory::_Needs_name_and_shoe_size person, ?full: untyped) ?{ (?) -> untyped } -> untyped
-                   | (untyped person, ?full: untyped) { (?) -> ::Sigfactory::for_the_body_alone } -> untyped
+          def shown: (untyped person, ?full: top) { (?) -> ::Sigfactory::for_the_body_alone } -> untyped
+                   | (::Sigfactory::_Needs_name person, ?full: (false | nil)) ?{ (?) -> untyped } -> untyped
+                   | (::Sigfactory::_Needs_name_and_shoe_size person, ?full: top) ?{ (?) -> untyped } -> untyped
           def signed: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> untyped
           def some: (untyped person, true short) ?{ (?) -> untyped } -> untyped
-                  | (::Sigfactory::_Needs_name person, untyped short) ?{ (?) -> untyped } -> untyped
+                  | (::Sigfactory::_Needs_name person, top short) ?{ (?) -> untyped } -> untyped
         RBS
         assert_includes needs, "  type for_the_body_alone = bot\n"
         assert_includes needs, "  interface _Needs_strip_and_upcase\n    def strip: (?) -> untyped\n    def upcase: (?) -> untyped\n  end\n"
@@ -478,7 +489,7 @@ class InterfacesShopTest < Minitest::Test
         assert_equal "no method is called on it on every way through the body", rows.fetch("saved").fetch("reason")
         assert_equal %w[interface object untyped], %w[heading opening titled].map { rows.fetch(_1).fetch("body") }
         # Any object goes through plain, so its parameter is no gap.
-        assert_equal [true, Sigfactory::Interfaces::ANY], rows.fetch("plain").values_at("any", "reason")
+        assert_equal [true, true, nil], rows.fetch("plain").values_at("any", "top", "reason")
         refute rows.fetch("saved").key?("any")
       end
 

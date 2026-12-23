@@ -32,7 +32,11 @@ S is empty for two kinds of parameters. For one, some way through the body asks 
 `lib/sigfactory/any_value.rb` tells the second kind apart, so that a reader of the untyped list knows where a type is missing.
 It holds only where every read of the parameter, and of each local that may hold it, is one of these: a test, the value given back, a method that every object answers in public, the right side of a comparison whose left side is a value of Ruby's own or a record (where no text of the app defines a comparison), an array or a hash that goes nowhere else, an argument of a method of the app that takes any value there, and a call on it, or with it as an argument, for which the checker knows a class of it. The parameter is untyped to the checker, so it knows one only below a test such as `is_a?(String)`. `x || other` and `x && other` only test the left side, so such an argument is read as `x` where nothing asks anything of the other side. Every other read settles nothing: storing it, a library's method, a block or a `yield`, `case` with a computed value, a `super` that names no arguments, `binding`, and an `eval`.
 The claim is about the body alone. What the caller does with a value that the method gives back is the caller's.
-No type is written from it. The RBS says `untyped` as before, and the row in `results.json` has `any`.
+The RBS says `top` there, and the rows in `results.json` have `any` and `top`. `top` is no weaker way to say `untyped`: it says that the reads were all followed. It is counted apart, and no parameter gets it because its reads could not be followed.
+A checker lets nothing be called on a `top`, `to_s` and `nil?` included, though every object but a `BasicObject` answers them. So a body that calls such a method gets the overload for the body too, with `untyped` in place of `top`, as an interface's body does. That overload stands first: checkers read the body's parameter as the union of the overloads, and take the first of `untyped` and `top` in it.
+The callers are asked as for an interface. No value is refused at a `top`, so what can come is a line in the body, and a line that stays with the overload takes `top` away. The row then has `any` alone.
+
+`top` says nothing of an object that lacks an object's own methods. A `BasicObject` passed to `greeting` raises, as it does at every `to_s` in Ruby's own signatures, which take `untyped`.
 
 ## The class that a library raises without
 

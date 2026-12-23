@@ -174,10 +174,15 @@ module Sigfactory
     def read_by: (String key) -> Symbol?
 
     # The methods that run on the objects of a store's class. nil where the
-    # variable is read by a name, in a block that runs on another object, or
-    # in a place that is no method.
+    # variable is read by a name, in a block that runs on another object, in a
+    # place that is no method, or through a reader that one of the methods
+    # calls on an object, which may be its own, as in `tap { |o| o.x.title }`.
     # : (Store store) -> Array[Needs::Method]?
     def readers_of: (Store store) -> Array[Needs::Method]?
+
+    # Whether a method calls one of the readers on something else than self.
+    # : (Needs::Method method, Set[Symbol] names) -> bool
+    def read_on_another?: (Needs::Method method, Set[Symbol] names) -> bool
 
     # Whether a text that opens one of the classes spells the name of the
     # variable or of its reader for something else than a key of a hash, as
