@@ -1749,10 +1749,15 @@ module Sigfactory
           path.end_with?(".erb") ? RouteReach.erb_code(text) : text
         end
       end
-      ours, broken = (texts.values + templates).partition { Prism.parse_success?(_1) }
-      others = outside.others.select { |path, text| !path.end_with?(".erb", ".haml", ".slim") && Prism.parse_success?(text) }
+      # A test or a task that the check reads stands apart all the same: what
+      # it spells for its own ends names no method of a class it never mentions.
+      loaded = texts.select { |path, _| path.start_with?("app/", "config/", "lib/") && path.end_with?(".rb") }
+      own = texts.except(*loaded.keys)
+      ours, broken = (loaded.values + templates).partition { Prism.parse_success?(_1) }
+      others = outside.others.merge(own).select { |path, text| !path.end_with?(".erb", ".haml", ".slim") && Prism.parse_success?(text) }
       trees = [ours, others.values].map { |list| list.map { Prism.parse(_1).value } }
-      names = GivenNames.new(trees[0], broken + outside.others.except(*others.keys).values, trees[1], outside.callers)
+      unread = broken + outside.others.merge(own).except(*others.keys).values
+      names = GivenNames.new(trees[0], unread, trees[1], outside.callers)
       # Ruby's own modules are named by the signatures, and by the facts
       # where the boot added to one.
       libraries = library_names(facts) | facts.patches.map(&:name)
@@ -1766,7 +1771,6 @@ module Sigfactory
       # A block's Binding can write the parameter before the send reads it.
       # The first such write goes through a call these names do not cover.
       codes = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
-      unread = broken + outside.others.except(*others.keys).values
       GivenNames.knowing(known) { binding_writer(codes.merge(every), unread, facts) } ? known.with(sent: certain) : known
     end
 

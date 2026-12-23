@@ -55,8 +55,6 @@ module Sigfactory
     # : (Symbol) -> bool
     def self.rubys?: (Symbol) -> bool
 
-    @words: Array[String]?
-
     @defined: Set[String]
 
     @open: Array[Prism::CallNode]
@@ -77,13 +75,19 @@ module Sigfactory
 
     @spelled: Set[String]
 
-    @apart: Array[[ Set[String], Set[String] ]]
+    @block: Symbol?
+
+    @computes: bool
+
+    @apart: Array[[ Set[String], Set[String], bool ]]
 
     @named: Set[String]
 
     @above: Set[String]
 
     @calls: Hash[Symbol, Array[Prism::CallNode]]
+
+    @words: Array[String]?
 
     # The class methods of the texts that call by a name a parameter holds,
     # each as `Box.load`: the ones whose callers in the libraries this class
@@ -240,9 +244,12 @@ module Sigfactory
 
     # Whether a text may name the method for a call by name on its class. In
     # a file apart, only where the file mentions the class, or asks a value
-    # for its class.
+    # for its class. One such file may hand the name to a call of another
+    # that computes the name it calls, so there the other one is asked.
     # : (String, String) -> bool
     def spelled?: (String, String) -> bool
+
+    EVALS: Array[String]
 
     # Whether no text hands the class on: each place that names it calls a
     # method of it, derives from it, or looks a constant up in it, no string
@@ -273,10 +280,21 @@ module Sigfactory
     # : (Prism::Node, Prism::Node?, String?, Symbol) -> void
     def read: (Prism::Node, Prism::Node?, String?, Symbol) -> void
 
+    # The name of the block that a def takes, which holds a callable or nil
+    # as long as the def writes no other value there.
+    # : (Prism::DefNode) -> Symbol?
+    def own_block: (Prism::DefNode) -> Symbol?
+
     # Whether a call may run or show a private method that no text names.
     # `partly` keeps the names that a send computes in part.
     # : (Prism::CallNode) -> bool
     def open?: (Prism::CallNode) -> bool
+
+    # Whether a call runs or shows a method, public or not, by a name that
+    # the text does not write: a send, a method object, a macro or a fold,
+    # and a value made a block.
+    # : (Prism::CallNode) -> bool
+    def computes?: (Prism::CallNode) -> bool
 
     # Keeps the names that a call by a partly computed name, such as
     # `send("#{key}_at", value)`, can have. Assigned lets such a call pass
