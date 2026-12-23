@@ -26,6 +26,7 @@ module Sigfactory
     # @rbs!
     #   self.@available: bool
     #   self.@results_supported: bool
+    #   self.@exact_joins_supported: bool
     #   self.@with_fixes_supported: bool
 
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
@@ -106,10 +107,26 @@ module Sigfactory
     #: () -> bool
     def self.with_fixes_supported?
       return @with_fixes_supported if defined?(@with_fixes_supported)
-      return @with_fixes_supported = false unless executable?
+
+      @with_fixes_supported = flags.include?("--with-fixes")
+    end
+
+    # Whether the installed scarp binary knows `--exact-joins`, which joins
+    # types as SteepJoins does. Body inference asks for it, a check never.
+    #: () -> bool
+    def self.exact_joins_supported?
+      return @exact_joins_supported if defined?(@exact_joins_supported)
+
+      @exact_joins_supported = flags.include?("--exact-joins")
+    end
+
+    # The usage line of the installed scarp binary, which names its flags.
+    #: () -> String
+    def self.flags
+      return "" unless executable?
 
       _, err, = Open3.capture3(Scarp.command_env, Scarp.executable, "check", "--sigfactory-probe")
-      @with_fixes_supported = err.include?("--with-fixes")
+      err
     end
 
     # Whether a local's type holds elements a stored value can widen: a
@@ -750,11 +767,11 @@ module Sigfactory
     end
 
     # This project where scarp prints results with the facts the rounds
-    # read, else a Steep project that reads the files as this one does.
-    # Without the facts a result can be close, and sigfactory writes a type
-    # exact or not at all.
+    # read and joins types as they need (SteepJoins), else a Steep project
+    # that reads the files as this one does. Without either a result can be
+    # close, and sigfactory writes a type exact or not at all.
     #: () -> Project
-    def answering_results = self.class.results_supported? ? self : Project.new(@root).read_as(self)
+    def answering_results = self.class.results_supported? && self.class.exact_joins_supported? ? self : Project.new(@root).read_as(self)
 
     # scarp answers for a file it reads or says it does not read it, so no
     # file is left without an answer as one that Steep raised on is.
@@ -1013,6 +1030,7 @@ module Sigfactory
       args = ["check", "--format=json", "--calls"]
       args << "--results" if results
       args << "--with-fixes" if self.class.with_fixes_supported?
+      args << "--exact-joins" if @exact_joins && self.class.exact_joins_supported?
       document = Tempfile.create(["sigfactory", ".json"]) do |output|
         output.close
         _, err, status = in_checked_root(changed) { |dir| Open3.capture3(Scarp.command_env, Scarp.executable, *args, "--output=#{output.path}", chdir: dir) }
@@ -1037,6 +1055,7 @@ module Sigfactory
     #: () -> [Hash[String, String], String]
     def checked_inputs
       digest = Digest::SHA256.new
+      digest << "exact joins\0" if @exact_joins
       changed = {} #: Hash[String, String]
       Dir.glob(["**/*.rb", *RakeFiles::PATTERNS], base: @root).sort.each do |file|
         next unless @steep.targets.any? { _1.possible_source_file?(Pathname(file)) }

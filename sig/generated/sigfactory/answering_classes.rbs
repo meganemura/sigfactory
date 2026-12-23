@@ -72,7 +72,17 @@ module Sigfactory
       def members: () -> [ :supers, :includes, :extends, :instance, :singleton, :hashed, :methods, :own ]
     end
 
+    @above: Hash[String, Array[String?]]
+
+    @written: Hash[String, Array[Outline::Namespace]]
+
     @read: Hash[String, Side]?
+
+    @inner: Set[String]?
+
+    @names: Set[String]?
+
+    @declared: ^() -> Set[String]
 
     @outlines: ^() -> Array[Outline::Namespace]
 
@@ -82,12 +92,15 @@ module Sigfactory
 
     # outlines gives the classes of the checked files that the facts do not
     # hold. It is asked only for a class that the facts do not know. text
-    # gives the text of a file by its path from the root.
+    # gives the text of a file by its path from the root, and declared the
+    # classes, modules, and constants of libraries that the signatures or the
+    # facts name.
     # @rbs facts: Facts
     # @rbs text: ^(String) -> String?
+    # @rbs declared: ^() -> Set[String]
     # @rbs &outlines: () -> Array[Outline::Namespace]
-    # : (Facts, ^(String) -> String?) { () -> Array[Outline::Namespace] } -> void
-    def initialize: (Facts, ^(String) -> String?) { () -> Array[Outline::Namespace] } -> void
+    # : (Facts, ^(String) -> String?, declared: ^() -> Set[String]) { () -> Array[Outline::Namespace] } -> void
+    def initialize: (Facts, ^(String) -> String?, declared: ^() -> Set[String]) { () -> Array[Outline::Namespace] } -> void
 
     # Whether the diagnostic refuses a name on a value whose class may
     # answer it, whichever class of a union the value has: another class of
@@ -162,12 +175,64 @@ module Sigfactory
     # : () -> Hash[String, Side]
     def read: () -> Hash[String, Side]
 
-    # What each reference means: the nearest class of the name that is
-    # known, through the nesting it is written in, as Ruby looks it up. One
-    # that is known nowhere means none.
-    # @rbs references: Array[Outline::Reference]
-    # @rbs known: Set[String]
-    # : (Array[Outline::Reference], Set[String]) -> Array[String]
-    def meant: (Array[Outline::Reference], Set[String]) -> Array[String]
+    # What the superclass means, written outside the class.
+    # @rbs outline: Outline::Namespace
+    # : (Outline::Namespace) -> String?
+    def above: (Outline::Namespace) -> String?
+
+    # What the mixins mean, written in the class, where a constant of the
+    # class above it or of another mixin goes before one at the top level. A
+    # module that is included first can hold a constant of its own name, which
+    # an extend of that name then means.
+    # @rbs outline: Outline::Namespace
+    # @rbs mixins: Array[Outline::Reference]
+    # : (Outline::Namespace, Array[Outline::Reference]) -> Array[String?]
+    def mixed: (Outline::Namespace, Array[Outline::Reference]) -> Array[String?]
+
+    # The classes and modules above one that the text or the facts hold,
+    # nearest first, nil in the place of one that is not known. A question
+    # that comes back to a class while its own ancestors are being read has
+    # no answer here, which is nil as well.
+    # @rbs name: String
+    # : (String) -> Array[String?]
+    def ancestors: (String) -> Array[String?]
+
+    # @rbs name: String
+    # : (String) -> Array[String?]
+    def written_above: (String) -> Array[String?]
+
+    # What a reference means. Ruby looks for its first name in the nesting it
+    # is written in, then in the ancestors of the innermost class, then at
+    # the top level, and for each further name in what the one before it
+    # means. It takes the first that is there when the line runs, and the
+    # text does not say which were, so a name that two of these places hold
+    # has no answer here, and neither has one that no known place holds.
+    # @rbs reference: Outline::Reference
+    # @rbs ancestors: Array[String?]
+    # : (Outline::Reference, Array[String?]) -> String?
+    def meant: (Outline::Reference, Array[String?]) -> String?
+
+    # The one class or module of the name on the owners ("" is the top
+    # level), nil where there is none or more than one, where the name is a
+    # constant that holds a value, and where an owner that is not known, or a
+    # class of a library above one, may have the name as well.
+    # @rbs owners: Array[String?]
+    # @rbs name: String
+    # : (Array[String?], String) -> String?
+    def only: (Array[String?], String) -> String?
+
+    # The names the signatures and the facts give what is outside the app.
+    # : () -> Set[String]
+    def declared: () -> Set[String]
+
+    # Whether something outside the app holds a class or a module of the
+    # name, which a class of a library may pass on to one below it.
+    # @rbs name: String
+    # : (String) -> bool
+    def inner?: (String) -> bool
+
+    # @rbs name: String
+    # : (String) -> bool
+    def known?: (String) -> bool
   end
 end
