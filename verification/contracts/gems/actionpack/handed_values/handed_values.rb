@@ -80,6 +80,7 @@ module Contracts
         [["ActionView::Helpers::TagHelper::TagBuilder#tag_options: output << tag_option(name, value, escape)",
           "ActionView::Helpers::TagHelper::TagBuilder#tag_option: value = escape ? ERB::Util.unwrapped_html_escape(value) : value.to_s"],
          ["ActionView::Helpers::TagHelper::TagBuilder#tag_options: append_tag_option(output, name, value, escape)",
+          "ActionView::Helpers::TagHelper::TagBuilder#tag_option: append_tag_option(output, key, value, escape)",
           "ActionView::Helpers::TagHelper::TagBuilder#append_tag_option: value = escape ? ERB::Util.unwrapped_html_escape(value) : value.to_s"]]
       ]
     stands_on "rails-html-sanitizer", "lib/rails/html/sanitizer.rb" => [

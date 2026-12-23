@@ -216,6 +216,11 @@ module GlobalID
   end
 end
 
+module ActiveStorage
+  class Blob
+  end
+end
+
 module ActionView
   module Helpers
     module SanitizeHelper

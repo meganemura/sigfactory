@@ -580,7 +580,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       graphql = graphql()
       helpers_of_routes = route_helpers
       facts = {
-        sigfactory: 105,
+        sigfactory: 106,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -3197,9 +3197,14 @@ def self.graphql_type_arguments = @graphql_type_arguments
       end
       if defined?(ActiveRecord::SignedId)
         models = ObjectSpace.each_object(Class).select { Module.instance_method(:<=).bind_call(_1, ActiveRecord::Base) }
+        blobs = ActiveStorage::Blob.singleton_class if defined?(ActiveStorage::Blob)
         ours = own_holders?(models) do |model|
           kept = [model._signed_id_verifier, model.instance_variable_get(:@signed_id_verifier)].compact
-          model.method(:signed_id_verifier).owner.equal?(ActiveRecord::SignedId::ClassMethods) && kept.all? { _1.instance_of?(ActiveSupport::MessageVerifier) }
+          # Active Storage's blobs read a verifier of their own, by a reader
+          # that may run before it is made.
+          reader = model.method(:signed_id_verifier).owner
+          kept << model.signed_id_verifier if blobs&.equal?(reader)
+          (reader.equal?(ActiveRecord::SignedId::ClassMethods) || blobs&.equal?(reader)) && kept.all? { _1.instance_of?(ActiveSupport::MessageVerifier) }
         end
         table = ActiveRecord.message_verifiers if ActiveRecord.respond_to?(:message_verifiers)
         ours &&= table.nil? || table.instance_of?(ActiveSupport::MessageVerifiers)

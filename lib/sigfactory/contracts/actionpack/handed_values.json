@@ -572,10 +572,11 @@
           "path": "lib/action_view/helpers/tag_helper.rb",
           "key": "ActionView::Helpers::TagHelper::TagBuilder#tag_option@0",
           "bodies": [
+            "127a6f6c0263b9a1a94abb7b9d2fc408d318b1876683696e29d853571277b5b8",
             "9dbd5109c85568b59cac57a09bd426712c370c4b03ad30aac374f41f38bad985"
           ],
           "where_loaded": false,
-          "where_written": true
+          "where_written": false
         },
         {
           "gem": "actionview",

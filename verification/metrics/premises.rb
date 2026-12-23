@@ -114,7 +114,8 @@ module Premises
           return
         end
       when Prism::StringNode
-        if node.unescaped.match?(DIGEST) && !seen[node]
+        # A script may write bytes that are no text.
+        if node.unescaped.valid_encoding? && node.unescaped.match?(DIGEST) && !seen[node]
           found << Premise.new(file:, line: node.location.start_line, kind: "digest", key: nil, values: [node.unescaped])
         end
       end
