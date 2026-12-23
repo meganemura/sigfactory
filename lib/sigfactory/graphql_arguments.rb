@@ -131,6 +131,10 @@ module Sigfactory
     # @rbs method: Method | UnboundMethod
     #: (Method | UnboundMethod) -> bool
     def self.library?(method)
+      # Up to 2.6.16 the gem writes `alias :unwrap :itself`, and Ruby's own
+      # `itself` has no file to ask.
+      return true if method.name == :unwrap && method.original_name == :itself && method.source_location.nil? && name(method.owner) == "GraphQL::Schema::Member::BaseDSLMethods"
+
       file = method.source_location&.first
       !file.nil? && file.start_with?("#{Gem.loaded_specs.fetch("graphql").full_gem_path}/")
     end
