@@ -115,8 +115,8 @@ class LibraryCallsTest < Minitest::Test
     end
     assert_equal [[nil, "last"]], between("NAMES = [:load]", "NAME = Owner::NAMES.first", "x.send(NAME, rows, :last)")
     { "$name = :load" => "x.send($name, rows)", "@@name = :load" => "x.send(@@name, rows)", "class_variable_set(:@@name, :load)" => "x.send(@@name, rows)" }.each { |text, call| assert_equal [[nil]], between(text, call), text }
-    ["name = Owner::NAME\nx.send(name, rows)", "Owner::NAME.each { |name, y| x.send(name, rows) }", "@name = NAME.to_sym\nx.send(@name, rows)", "def go(name = NAME) = x.send(name, rows)", "x.send(*NAME, rows)", "x.send(y ? NAME : :size, rows)"].each { assert_equal [[nil]], between("NAME = :load", _1).then { |all| all.map { |one| one && [nil] }.uniq }, _1 }
-    ["rows.each(&NAME)", "x.method(NAME)", "NAME.to_proc.call(x)", "def_delegators :@page, *NAME"].each { assert_equal [nil], between("NAME = :load", _1), _1 }
+    ["name = Owner::NAME\nx.send(name, rows)", "Owner::NAME.each { |name, y| x.send(name, rows) }", "@name = NAME.to_sym\nx.send(@name, rows)", "def go(name = NAME) = x.send(name, rows)", "x.send(y ? NAME : :size, rows)"].each { assert_equal [[nil]], between("NAME = :load", _1).then { |all| all.map { |one| one && [nil] }.uniq }, _1 }
+    ["rows.each(&NAME)", "x.send(*NAME, rows)", "x.method(NAME)", "NAME.to_proc.call(x)", "def_delegators :@page, *NAME"].each { assert_equal [nil], between("NAME = :load", _1), _1 }
   end
 
   # A pattern takes the name out of what holds it, and an alias of a global

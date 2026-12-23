@@ -146,8 +146,8 @@ module Sigfactory
     HELD = "(?:(?:::)?[A-Z][\\w:]*|(?:\\$|@@)\\w+)" #: String
     ANSWERS = "#{HELD}[ \\n]*(?:&?\\.|::(?=[a-z_])|\\[)" #: String
     ANSWERED = Regexp.new(
-      "\\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS + Folds::NAMES).map(&:to_s)).source})(?:[ \\t]+|[ \\t]*\\([ \\t\\n]*)(?:[^\\n,]*[^\\w:.$@,\\n])?" \
-      "(?:#{ANSWERS}|\\b(?:#{Regexp.union(GETS.map(&:to_s)).source})\\b)|&[ \\t(]*#{ANSWERS}|\\b[A-Z][\\w:]*(?:&?\\.\\w+[?!]?)+\\.to_proc\\b", Regexp::NOENCODING
+      "\\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS + Folds::NAMES).map(&:to_s)).source})(?:[ \\t]+|[ \\t]*\\([ \\t\\n]*)" \
+      "(?:(?:[^\\n,]*[^\\w:.$@,\\n])?#{ANSWERS}|[^\\n]*\\b(?:#{Regexp.union(GETS.map(&:to_s)).source})\\b)|&[ \\t(]*#{ANSWERS}|\\b[A-Z][\\w:]*(?:&?\\.\\w+[?!]?)+\\.to_proc\\b", Regexp::NOENCODING
     ) #: Regexp
 
     # A second name for a method: an alias, or a method made of the first.
@@ -505,7 +505,8 @@ module Sigfactory
     #: (Prism::CallNode, Prism::Node, Array[Symbol]) -> Array[passed]
     def self.unwritten(node, by, sends)
       call, arguments = sent(node, sends)
-      return [nil] if by.is_a?(Prism::BlockArgumentNode)
+      # A list may hold more than the name.
+      return [nil] if by.is_a?(Prism::BlockArgumentNode) || by.is_a?(Prism::SplatNode)
       # A fold hands the method one element, or, where the name is a send's,
       # calls by the element with nothing.
       return FOLDED if Folds::NAMES.include?(call)
