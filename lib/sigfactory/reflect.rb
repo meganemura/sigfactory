@@ -449,6 +449,40 @@ def self.graphql_type_arguments = @graphql_type_arguments
     # list of the facts names them, and no signature an app gets does.
     RECORDERS = [EnumRecorder, ScopeRecorder, MissingRecorder].freeze #: Array[Module]
 
+    # Every class and module the process holds, less the ones that stand in
+    # for another (stands_in?).
+    #: () -> Array[untyped]
+    def self.modules = ObjectSpace.each_object(Module).reject { stands_in?(_1) }
+
+    # Whether the value is what Active Support puts in the place of a
+    # constant with a new name: a Module that hands each question, also one
+    # Reflect means for the module itself, to the new one, and warns, or
+    # raises in an app that sets its deprecations to. It is no class or
+    # module of its own, so Reflect reads none of it.
+    # @rbs value: untyped
+    #: (untyped) -> bool
+    def self.stands_in?(value)
+      !defined?(ActiveSupport::Deprecation::DeprecatedConstantProxy).nil? && ActiveSupport::Deprecation::DeprecatedConstantProxy === value
+    end
+
+    # What Ruby itself says of a class or module of the process, whatever
+    # method of the same name it defines: a tree may have
+    # `def self.ancestors(node)`, and settings a `def self.constants(group)`.
+    # @rbs mod: untyped
+    # @rbs question: Symbol
+    # @rbs *given: untyped
+    #: (untyped, Symbol, *untyped) -> untyped
+    def self.ask(mod, question, *given) = (question == :superclass ? Class : Module).instance_method(question).bind_call(mod, *given)
+
+    # @rbs mod: untyped
+    #: (untyped) -> Array[untyped]
+    def self.ancestors_of(mod) = mod.nil? ? [] : ask(mod, :ancestors)
+
+    # Whether the value is a class or a module, by what Ruby says of it.
+    # @rbs value: untyped
+    #: (untyped) -> bool
+    def self.module?(value) = Module === value && !stands_in?(value)
+
     # Reflects the app and writes the facts as JSON to the given path. The
     # request is a JSON file of the names to answer about, which sigfactory
     # reads from the app's own signature files, and of the classes and
@@ -515,7 +549,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       answers = Answers.new(asked.fetch("answers")).read
       referenced = asked["referenced"] #: Array[Hash[String, untyped]]?
       # What the checked code names that the booted app does not answer yet.
-      unresolved = (referenced || []).reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }
+      old_names = (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting"), old: true) }.uniq
+      unresolved = (referenced || []).reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) || reader.resolve(_1.fetch("path"), _1.fetch("nesting"), old: true) }
       patches = declared ? reader.patches(namespaces, declared) : [] #: Array[Hash[Symbol, untyped]]
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       view_classes = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
@@ -530,7 +565,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # skeletons, so RBS can spell the constant's name.
       resolved = declared ? named_in_templates.filter_map { reader.resolve(_1, []) }.uniq : [] #: Array[String]
       answering, typed = resolved.partition { answers_any?(_1) }
-      untyped_constants = answering.reject { declared&.include?(_1) || own.include?(_1) }.sort
+      # So is a name that means another constant until a library drops it.
+      untyped_constants = (answering | old_names).reject { declared&.include?(_1) || own.include?(_1) }.sort
       enclosing = untyped_constants.flat_map { |name| parts = name.split("::"); (1...parts.size).map { parts.take(_1).join("::") } }
       # Devise's mappings and the like are made when the routes load, so the
       # app holds them by now.
@@ -1581,17 +1617,17 @@ def self.graphql_type_arguments = @graphql_type_arguments
         return false unless instance.equal?(base) && singleton.equal?(base.singleton_class)
 
         others = [] #: Array[Module]
-        ObjectSpace.each_object(Module) do |mod|
-          next unless mod.method_defined?(:attachment_reflections) || mod.private_method_defined?(:attachment_reflections)
+        Reflect.modules.each do |mod|
+          next unless %i[method_defined? private_method_defined?].any? { Reflect.ask(mod, _1, :attachment_reflections) }
 
-          owner = mod.instance_method(:attachment_reflections).owner
+          owner = Reflect.ask(mod, :instance_method, :attachment_reflections).owner
           others << owner unless owner.equal?(instance) || owner.equal?(singleton)
         end
         others.uniq!
         return true if others.empty?
         return false if others.any? { _1.is_a?(Class) }
 
-        ObjectSpace.each_object(Module).none? { |mod| others.any? { |other| !mod.equal?(other) && mod.ancestors.any? { _1.equal?(other) } } }
+        Reflect.modules.none? { |mod| others.any? { |other| !other.equal?(mod) && Reflect.ancestors_of(mod).any? { _1.equal?(other) } } }
       end
     end
 
@@ -2347,8 +2383,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       #: (String, String) -> Hash[String, untyped]
       def self.dispatch(name, root)
         klass = Object.const_get(name) #: untyped
-        ancestors = klass.ancestors.select { _1.is_a?(Class) && own?(_1, root) }.map(&:name)
-        modules = klass.ancestors.select { !_1.is_a?(Class) && own?(_1, root) }.map(&:name).sort
+        ancestors = Reflect.ancestors_of(klass).select { _1.is_a?(Class) && own?(_1, root) }.map(&:name)
+        modules = Reflect.ancestors_of(klass).select { !_1.is_a?(Class) && own?(_1, root) }.map(&:name).sort
         options = klass.respond_to?(:_wrapper_options) ? klass._wrapper_options : nil #: untyped
         wrapper = options && options.format.any? ? options.name&.to_s : nil
         { "ancestors" => ancestors, "modules" => modules, "wrapper" => wrapper }
@@ -2362,9 +2398,9 @@ def self.graphql_type_arguments = @graphql_type_arguments
       def self.hooks(names, root)
         names.sort.to_h do |name|
           klass = Object.const_get(name) #: untyped
-          defined = klass.instance_methods(false) + klass.private_instance_methods(false)
-          library = klass.ancestors.drop(1).reject { own?(_1, root) }
-          [name, defined.select { |method| library.any? { _1.method_defined?(method, false) || _1.private_method_defined?(method, false) } }.map(&:to_s).sort]
+          defined = Reflect.ask(klass, :instance_methods, false) + Reflect.ask(klass, :private_instance_methods, false)
+          library = Reflect.ancestors_of(klass).drop(1).reject { own?(_1, root) }
+          [name, defined.select { |method| library.any? { Reflect.ask(_1, :method_defined?, method, false) || Reflect.ask(_1, :private_method_defined?, method, false) } }.map(&:to_s).sort]
         end
       end
 
@@ -2374,7 +2410,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       #: (String, String) -> String?
       def self.parent(name, root)
         klass = Object.const_get(name) #: untyped
-        superclass = klass.superclass
+        superclass = Reflect.ask(klass, :superclass)
         superclass && own?(superclass, root) ? superclass.name : nil
       end
     end
@@ -2743,12 +2779,13 @@ def self.graphql_type_arguments = @graphql_type_arguments
       def self.factory_values(factory, constructor, save, globals)
         factory.compile
         klass = factory.build_class
-        return nil unless klass.is_a?(Class) && defined?(ActiveRecord::Base) && klass < ActiveRecord::Base && Reflect.tabled?(klass)
+        return nil unless klass.is_a?(Class) && defined?(ActiveRecord::Base) && Reflect.ask(klass, :<, ActiveRecord::Base) && Reflect.tabled?(klass)
 
+        subclasses = klass.__send__(:descendants) #: Array[untyped]
         model = Module.instance_method(:name).bind_call(klass) #: String?
         # Active Record's new can give a subclass, whose own new then runs,
         # and calls on to Ruby's.
-        return nil unless model && [klass, *klass.descendants].all? { own_new?(_1) }
+        return nil unless model && [klass, *subclasses].all? { own_new?(_1) }
 
         called = factory.names.map(&:to_s).grep(NAME)
         return nil if called.empty?
@@ -2767,7 +2804,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # @rbs klass: untyped
       #: (untyped) -> bool
       def self.own_new?(klass)
-        found = klass.method(:new)
+        found = Reflect.ask(klass, :method, :new)
         found.owner.equal?(ActiveRecord::Inheritance::ClassMethods) && found.super_method&.owner.equal?(Class)
       end
 
@@ -3179,8 +3216,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # By identity: a module of the app or a gem can define its own hash.
       concerns = {} #: Hash[Module, [String, Integer]]
       concerns.compare_by_identity
-      ObjectSpace.each_object(Module) do |mod|
-        next if Namespaces::MODULE_NAME.bind_call(mod) || !mod.singleton_class.include?(ActiveSupport::Concern)
+      Reflect.modules.each do |mod|
+        next if Namespaces::MODULE_NAME.bind_call(mod) || !Reflect.ask(mod, :singleton_class).include?(ActiveSupport::Concern)
 
         block = mod.instance_variable_get(:@_included_block)
         file, line = block.source_location if block.is_a?(Proc)
@@ -3192,12 +3229,12 @@ def self.graphql_type_arguments = @graphql_type_arguments
       return [] if concerns.empty?
 
       hosts = concerns.keys.to_h { [_1, []] }.compare_by_identity #: Hash[Module, Array[Module]]
-      ObjectSpace.each_object(Module) do |mod|
+      Reflect.modules.each do |mod|
         # Extending a module runs no included block.
-        next if concerns.key?(mod) || mod.singleton_class?
+        next if concerns.key?(mod) || ask(mod, :singleton_class?)
 
-        inherited = (mod.is_a?(Class) && mod.superclass&.ancestors) || [] #: Array[Module]
-        mod.ancestors.each do |concern|
+        inherited = ancestors_of((ask(mod, :superclass) if Class === mod)) #: Array[Module]
+        ancestors_of(mod).each do |concern|
           hosts.fetch(concern) << mod if concerns.key?(concern) && inherited.none? { _1.equal?(concern) }
         end
       end
@@ -3232,7 +3269,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       return {} if names.empty?
 
       found = {} #: Hash[String, Array[Module]]
-      ObjectSpace.each_object(Module) do |mod|
+      Reflect.modules.each do |mod|
         methods = Module.instance_method(:instance_methods).bind_call(mod, false)
         methods.concat(Module.instance_method(:private_instance_methods).bind_call(mod, false))
         methods.each do |name|
@@ -3297,7 +3334,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       return false unless defined?(AbstractController::Base) && klass.is_a?(Class) && klass < AbstractController::Base
       return false if own?(klass, root) || !klass.action_methods.include?(action)
 
-      file, = klass.instance_method(action).source_location
+      file, = Reflect.ask(klass, :instance_method, action).source_location
       !!file && !place([file, 1], root)
     end
 
@@ -3562,8 +3599,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
     # @rbs own: Array[untyped]
     #: (untyped, Array[untyped]) -> String
     def self.superclass_of(klass, own)
-      parent = klass.superclass
-      parent = parent.superclass until parent == ActiveRecord::Base || own.include?(parent)
+      parent = Reflect.ask(klass, :superclass)
+      parent = Reflect.ask(parent, :superclass) until parent == ActiveRecord::Base || own.include?(parent)
       parent.name
     end
 
@@ -3628,11 +3665,11 @@ def self.graphql_type_arguments = @graphql_type_arguments
       kinds = {} #: Hash[untyped, String]
       kinds.compare_by_identity
       { GeneratedAttributeMethods: "attribute", GeneratedAssociationMethods: "association" }.each do |name, kind|
-        kinds[klass.const_get(name, false)] = kind if klass.const_defined?(name, false)
+        kinds[Reflect.ask(klass, :const_get, name, false)] = kind if Reflect.ask(klass, :const_defined?, name, false)
       end
       attribute_names = klass.attribute_names.to_set
-      (klass.public_instance_methods(false) + klass.protected_instance_methods(false)).sort.filter_map do |name|
-        method = klass.instance_method(name)
+      (Reflect.ask(klass, :public_instance_methods, false) + Reflect.ask(klass, :protected_instance_methods, false)).sort.filter_map do |name|
+        method = Reflect.ask(klass, :instance_method, name)
         file, = method.source_location
         next unless method.owner.equal?(klass) && file && File.expand_path(file).start_with?("#{root}/")
 
@@ -3972,7 +4009,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
         prefix = path.start_with?("app/controllers/") ? path.delete_prefix("app/controllers/").delete_suffix("_controller.rb") : nil
         owner = prefix && owners[prefix]
         klass = owner && classes[owner]
-        heir = klass.is_a?(Class) && classes.values.any? { _1.is_a?(Class) && _1 < klass }
+        heir = klass.is_a?(Class) && classes.values.any? { _1.is_a?(Class) && Reflect.ask(_1, :<, klass) }
         writes.each do |variable, value|
           name = string_literal(value) || partial_option(value)
           next left << variable unless name && owner && prefix && klass.is_a?(Class) && !heir
@@ -4248,7 +4285,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       return [] if views.empty?
 
       bare_names(template_tree(code)).uniq.reject do |name|
-        views.all? { _1.method_defined?(name) || _1.private_method_defined?(name) } && !handed.to?(place.name, place.prefix, name)
+        views.all? { Reflect.ask(_1, :method_defined?, name) || Reflect.ask(_1, :private_method_defined?, name) } && !handed.to?(place.name, place.prefix, name)
       end.sort
     end
 
@@ -4266,7 +4303,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
     def self.answers_any?(name)
       mod = Object.const_get(name)
       sides = mod.is_a?(Class) ? [mod, mod.singleton_class] : [mod.singleton_class]
-      sides.any? { _1.instance_method(:method_missing).owner != BasicObject }
+      sides.any? { Reflect.ask(_1, :instance_method, :method_missing).owner != BasicObject }
     rescue StandardError, ScriptError
       true
     end
@@ -4401,7 +4438,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       filter = callback.filter
       location = case filter
                  when Symbol, String
-                   (klass.instance_method(filter).source_location if klass.method_defined?(filter) || klass.private_method_defined?(filter))
+                   (Reflect.ask(klass, :instance_method, filter).source_location if Reflect.ask(klass, :method_defined?, filter) || Reflect.ask(klass, :private_method_defined?, filter))
                  when Proc then filter.source_location
                  end
       !location.nil? && place(location, root).nil?
@@ -4417,7 +4454,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
     def self.copiers(klass)
       %w[dup initialize_dup].filter_map do |name|
         owners = [] #: Array[String]
-        method = klass.instance_method(name)
+        method = Reflect.ask(klass, :instance_method, name)
         while method && owners.size < 64
           owners << method.owner.name.to_s
           method = method.super_method
@@ -4435,9 +4472,9 @@ def self.graphql_type_arguments = @graphql_type_arguments
     # @rbs root: String
     #: (untyped, String) -> Hash[String, Hash[Symbol, untyped]]
     def self.defined(klass, root)
-      names = klass.public_instance_methods + klass.private_instance_methods + klass.protected_instance_methods
+      names = Reflect.ask(klass, :public_instance_methods) + Reflect.ask(klass, :private_instance_methods) + Reflect.ask(klass, :protected_instance_methods)
       names.uniq.sort.filter_map do |name|
-        place = place(klass.instance_method(name).source_location, root)
+        place = place(Reflect.ask(klass, :instance_method, name).source_location, root)
         [name.to_s, place] if place
       end.to_h
     end
@@ -4470,7 +4507,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       klass.singleton_class.public_instance_methods.sort.filter_map do |name|
         next if relation.method_defined?(name)
 
-        method = klass.method(name)
+        method = Reflect.ask(klass, :method, name)
         file = method.source_location&.first
         real = file && real(file)
         next unless real
@@ -4492,8 +4529,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
     #: (untyped, Array[String]) -> Hash[String, Hash[Symbol, untyped]]
     def self.class_method_owners(klass, names)
       names.uniq.sort.filter_map do |name|
-        owner = klass.method(name).owner
-        singleton = owner.singleton_class?
+        owner = Reflect.ask(klass, :method, name).owner
+        singleton = Reflect.ask(owner, :singleton_class?)
         target = singleton ? owner.attached_object : owner
         next unless target.is_a?(Module) && public_constant?(target)
 
@@ -4511,7 +4548,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       return false if name.start_with?("_") || ActiveRecord::Base.respond_to?(name, true)
 
       owner = method.owner
-      owner.singleton_class? && klass.ancestors.any? { _1.singleton_class.equal?(owner) && !_1.equal?(ActiveRecord::Base) }
+      Reflect.ask(owner, :singleton_class?) && Reflect.ancestors_of(klass).any? { _1.singleton_class.equal?(owner) && !_1.equal?(ActiveRecord::Base) }
     end
 
     # Whether the module is a public constant under its own name: one only
@@ -4528,7 +4565,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
 
       *path, last = name.split("::")
       parent = path.empty? ? Object : Object.const_get(path.join("::"))
-      parent.constants(false).include?(last.to_sym) && parent.const_get(last, false).equal?(mod)
+      Reflect.ask(parent, :constants, false).include?(last.to_sym) && Reflect.ask(parent, :const_get, last, false).equal?(mod)
     rescue StandardError, ScriptError
       # A class that failed to load part way, as a gem's can in an
       # environment that lacks its database, loads again when asked for, and
@@ -4568,7 +4605,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
 
       # Active Record defines them on the first use of a record, and such a
       # library adds its own there.
-      klass.define_attribute_methods unless klass.method(:define_attribute_methods).owner.equal?(ActiveRecord::AttributeMethods::ClassMethods)
+      klass.define_attribute_methods unless Reflect.ask(klass, :method, :define_attribute_methods).owner.equal?(ActiveRecord::AttributeMethods::ClassMethods)
       names = klass.attribute_names + klass.attribute_aliases.keys
       klass.attribute_method_patterns.flat_map { |pattern| names.map { pattern.method_name(_1).to_s } }.to_set
     end
@@ -4582,9 +4619,9 @@ def self.graphql_type_arguments = @graphql_type_arguments
     #: (untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
     def self.generated_class_methods(klass, dirs)
       klass.singleton_class.public_instance_methods(false).sort.filter_map do |name|
-        method = klass.method(name)
+        method = Reflect.ask(klass, :method, name)
         # respond_to? on an abstract model loads its schema, which it has none of.
-        next if name.start_with?("_") || klass.superclass.singleton_class.method_defined?(name) || !outside?(method, dirs)
+        next if name.start_with?("_") || Reflect.ask(klass, :superclass).singleton_class.method_defined?(name) || !outside?(method, dirs)
 
         method_fact(name, true, "public", method)
       end
@@ -4601,10 +4638,10 @@ def self.graphql_type_arguments = @graphql_type_arguments
     #: (untyped, Array[String]) { (String, untyped) -> boolish } -> Array[Hash[Symbol, untyped]]
     def self.generated(klass, dirs, &skip)
       %i[public private].flat_map do |visibility|
-        klass.public_send(:"#{visibility}_instance_methods").sort.filter_map do |name|
+        Reflect.ask(klass, :"#{visibility}_instance_methods").sort.filter_map do |name|
           next if name.start_with?("_")
 
-          method = klass.instance_method(name)
+          method = Reflect.ask(klass, :instance_method, name)
           owner = method.owner
           next unless owner.equal?(klass) || !public_constant?(owner)
           next if skip.call(name.to_s, owner) || !outside?(method, dirs)
@@ -4665,7 +4702,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
     def self.scope_reading(klass, name, dirs, texts)
       # Rails defines a scope's method on the class that calls scope, so
       # the method's owner says whose body the model runs.
-      owner = (klass.method(name).owner if klass.respond_to?(name)) #: untyped
+      owner = (Reflect.ask(klass, :method, name).owner if klass.respond_to?(name)) #: untyped
       definer = (owner.attached_object if owner&.singleton_class?) #: untyped
       return ScopeBodies.refused("its method is not one that scope defines on a class, so sigfactory cannot read its body") unless definer.is_a?(Class)
 
@@ -4687,8 +4724,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
     # @rbs name: String
     #: (untyped, String) -> untyped
     def self.model_named(klass, name)
-      found = klass.const_get(name)
-      found.is_a?(Class) && found < ActiveRecord::Base ? found : nil
+      found = Reflect.ask(klass, :const_get, name)
+      found.is_a?(Class) && Reflect.ask(found, :<, ActiveRecord::Base) ? found : nil
     rescue NameError
       nil
     end
@@ -4836,7 +4873,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
     def self.default_scope_reason(klass, root, shown, texts, grouping: false)
       # Active Record calls a default_scope method of the app's own in
       # place of the bodies, the same test it makes.
-      return "it is a method of its own" unless ActiveRecord::Base.is_a?(klass.method(:default_scope).owner)
+      return "it is a method of its own" unless ActiveRecord::Base.is_a?(Reflect.ask(klass, :method, :default_scope).owner)
 
       klass.default_scopes.each do |scope|
         body = scope.scope
@@ -4905,11 +4942,11 @@ def self.graphql_type_arguments = @graphql_type_arguments
     #: (untyped) -> Array[Hash[Symbol, untyped]]
     def self.scope_extensions(klass)
       found = {} #: Hash[String, Module?]
-      klass.ancestors.reverse_each { SCOPE_EXTENSIONS[_1]&.then { |scopes| found.merge!(scopes) } }
+      Reflect.ancestors_of(klass).reverse_each { SCOPE_EXTENSIONS[_1]&.then { |scopes| found.merge!(scopes) } }
       found.sort.filter_map do |scope, extension|
         next unless extension
 
-        methods = extension.public_instance_methods(false).sort.map { method_fact(_1, false, :public, extension.instance_method(_1)) }
+        methods = Reflect.ask(extension, :public_instance_methods, false).sort.map { method_fact(_1, false, :public, Reflect.ask(extension, :instance_method, _1)) }
         { scope: scope, defined_methods: methods }
       end
     end
@@ -4923,7 +4960,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
     # @rbs untyped: Array[Hash[Symbol, untyped]]
     #: (untyped, Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
     def self.missing_delegated(klass, untyped)
-      owner = klass.ancestors.find { MISSING_TARGETS.key?(_1) } or return []
+      owner = Reflect.ancestors_of(klass).find { MISSING_TARGETS.key?(_1) } or return []
       target = MISSING_TARGETS.fetch(owner)
       reflection = klass.reflect_on_association(target.to_sym)
       if reflection.nil? || reflection.polymorphic? || reflection.collection?
@@ -4937,8 +4974,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # Rails defines the attribute methods on first use; both sides need
       # theirs to say which methods reach method_missing.
       [klass, other].each(&:define_attribute_methods)
-      (other.public_instance_methods - klass.public_instance_methods).sort.map do |name|
-        method_fact(name, false, :public, other.instance_method(name))
+      (Reflect.ask(other, :public_instance_methods) - Reflect.ask(klass, :public_instance_methods)).sort.map do |name|
+        method_fact(name, false, :public, Reflect.ask(other, :instance_method, name))
       end
     end
 
@@ -5135,7 +5172,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
     # @rbs klass: untyped
     #: (untyped) -> bool
     def self.default_scoped?(klass)
-      klass.default_scopes.any? || !ActiveRecord::Base.is_a?(klass.method(:default_scope).owner)
+      klass.default_scopes.any? || !ActiveRecord::Base.is_a?(Reflect.ask(klass, :method, :default_scope).owner)
     end
 
     # @rbs klass: untyped
@@ -5250,7 +5287,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
     #: (untyped, Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
     def self.enums(klass, untyped)
       klass.defined_enums.filter_map do |name, mapping|
-        options = klass.ancestors.lazy.filter_map { ENUM_OPTIONS.dig(_1, name) }.first
+        options = Reflect.ancestors_of(klass).lazy.filter_map { ENUM_OPTIONS.dig(_1, name) }.first
         unless options
           untyped << { subject: "enum #{name}", reason: "the model was loaded before sigfactory could read the options of its enum", fix: "do not load models from an initializer" }
           next
@@ -5347,7 +5384,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
           file, = Object.const_source_location(name)
           next unless own_file?(file) || (file && real(file)&.start_with?(config))
 
-          name unless Module === Object.const_get(name)
+          name unless Reflect.module?(Object.const_get(name))
         rescue StandardError, ScriptError
           nil
         end
@@ -5369,7 +5406,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       #: () -> Hash[String, String]
       def held_constants
         none = {} #: Hash[String, String]
-        return none unless LITERAL_METHODS.all? { |owner, names| names.all? { owner.instance_method(_1).source_location.nil? } }
+        return none unless LITERAL_METHODS.all? { |owner, names| names.all? { Reflect.ask(owner, :instance_method, _1).source_location.nil? } }
 
         around = @read.keys.flat_map { |name| parts = name.split("::"); (1..parts.size).map { parts.take(_1).join("::") } }.uniq.filter_map { lookup(_1) }
         ask = Kernel.instance_method(:method)
@@ -5387,7 +5424,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
         kinds = found.values.group_by(&:first).transform_values { |all| all.map(&:last).uniq }
         defined = Module.instance_method(:const_defined?)
         elsewhere = Set.new #: Set[Symbol]
-        ObjectSpace.each_object(Module) do |mod|
+        Reflect.modules.each do |mod|
           kinds.each_key do |name|
             next if elsewhere.include?(name) || !defined.bind_call(mod, name, false)
 
@@ -5414,7 +5451,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       #: (String) -> String?
       def url_helpers_in(name)
         mod = lookup(name) or return
-        @url_helpers.find { |_, helpers| mod.include?(helpers) }&.first
+        @url_helpers.find { |_, helpers| Reflect.ask(mod, :include?, helpers) }&.first
       end
 
       # The classes and modules outside the app's own code that the read
@@ -5461,7 +5498,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
           klass = namespace[:superclass] && lookup(namespace[:superclass])
           while klass.is_a?(Class) && (name = MODULE_NAME.bind_call(klass)) && !klass.equal?(Object) && !klass.equal?(BasicObject)
             bases << name unless own.include?(name)
-            klass = klass.superclass || break
+            klass = Reflect.ask(klass, :superclass) || break
           end
         end
         # A module of the app's own that the app mixes into a library class
@@ -5486,13 +5523,13 @@ def self.graphql_type_arguments = @graphql_type_arguments
       #: (Set[String]) -> Hash[String, Set[String]]
       def mixed(declared)
         found = {} #: Hash[String, Set[String]]
-        ObjectSpace.each_object(Module) do |mod|
-          next if mod.singleton_class?
+        Reflect.modules.each do |mod|
+          next if Reflect.ask(mod, :singleton_class?)
 
           name = MODULE_NAME.bind_call(mod)
           next unless name && declared.include?(name)
 
-          found[name] = Set.new([*mod.ancestors, *mod.singleton_class.ancestors].filter_map { MODULE_NAME.bind_call(_1) })
+          found[name] = Set.new([*Reflect.ancestors_of(mod), *Reflect.ask(mod, :singleton_class).ancestors].filter_map { MODULE_NAME.bind_call(_1) })
         end
         found
       end
@@ -5508,7 +5545,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
         klass = lookup(name)
         return nil unless klass.is_a?(Module) && declared.include?(name)
 
-        parent = klass.is_a?(Class) ? klass.superclass : nil
+        parent = klass.is_a?(Class) ? Reflect.ask(klass, :superclass) : nil #: untyped
         # A module of the class's own library that no signature declares
         # is the library's inside, not a patch: writing it would only add
         # an untyped skeleton under a namespace the signatures may not
@@ -5532,7 +5569,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
         end
         # A class that prepends a module comes after it among its own
         # ancestors.
-        includes = direct(klass.ancestors.drop_while { !_1.equal?(klass) }.drop(1) - (parent&.ancestors || [])).reject(&skip)
+        includes = direct(Reflect.ancestors_of(klass).drop_while { !_1.equal?(klass) }.drop(1) - Reflect.ancestors_of(parent)).reject(&skip)
         # A module prepended to the singleton comes before it.
         # The class above BasicObject's singleton is Class, and a
         # module's is Module: what those mix in is theirs.
@@ -5556,7 +5593,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
           # Where a signature may declare one of those methods: Ruby's
           # ancestors for an instance method; for a class method, the
           # classes above it and the modules it extends.
-          ancestors: names_of(klass.ancestors), superclasses: names_of(klass.is_a?(Class) ? klass.ancestors.grep(Class) : [klass]), extended: names_of(klass.singleton_class.ancestors.grep_v(Class)) }
+          ancestors: names_of(Reflect.ancestors_of(klass)), superclasses: names_of(klass.is_a?(Class) ? Reflect.ancestors_of(klass).grep(Class) : [klass]), extended: names_of(klass.singleton_class.ancestors.grep_v(Class)) }
       end
 
       # The loaded classes and modules of Ruby's own that a signature
@@ -5568,8 +5605,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # @rbs own: Set[String]
       #: (Set[String], Set[String]) -> Array[String]
       def rubys(declared, own)
-        ObjectSpace.each_object(Module).filter_map do |mod|
-          next if mod.singleton_class?
+        Reflect.modules.filter_map do |mod|
+          next if Reflect.ask(mod, :singleton_class?)
 
           name = Namespaces::MODULE_NAME.bind_call(mod)
           name if name && declared.include?(name) && !own.include?(name) && ruby?(name) && Reflect.public_constant?(mod)
@@ -5627,16 +5664,16 @@ def self.graphql_type_arguments = @graphql_type_arguments
       #: (untyped) -> Array[Hash[Symbol, untyped]]
       def app_methods(klass)
         [[klass, false], [klass.singleton_class, true]].flat_map do |owner, singleton|
-          names = owner.public_instance_methods(false) + owner.protected_instance_methods(false) + owner.private_instance_methods(false)
+          names = Reflect.ask(owner, :public_instance_methods, false) + Reflect.ask(owner, :protected_instance_methods, false) + Reflect.ask(owner, :private_instance_methods, false)
           names.sort.filter_map do |name|
-            method = owner.instance_method(name)
+            method = Reflect.ask(owner, :instance_method, name)
             # A prepended module's methods are listed as the class's own.
             next unless method.owner.equal?(owner)
 
             file, = method.source_location
             next unless file && app_file?(file)
 
-            visibility = owner.private_method_defined?(name) ? :private : owner.protected_method_defined?(name) ? :protected : :public
+            visibility = Reflect.ask(owner, :private_method_defined?, name) ? :private : Reflect.ask(owner, :protected_method_defined?, name) ? :protected : :public
             Reflect.method_fact(name, singleton, visibility, method)
           end
         end
@@ -5650,14 +5687,14 @@ def self.graphql_type_arguments = @graphql_type_arguments
       #: (untyped) -> Array[Hash[Symbol, untyped]]
       def library_methods(klass)
         [[klass, false], [klass.singleton_class, true]].flat_map do |owner, singleton|
-          owner.public_instance_methods(false).sort.filter_map do |name|
+          Reflect.ask(owner, :public_instance_methods, false).sort.filter_map do |name|
             # RBS gives new from initialize.
             next if name.start_with?("_") || (singleton && %i[new allocate].include?(name))
 
             # A module prepended to the class can define the method too,
             # as Reflect's own recorder does for delegate_missing_to: the
             # class's own definition is the one below it.
-            method = owner.instance_method(name) #: untyped
+            method = Reflect.ask(owner, :instance_method, name) #: untyped
             method = method.super_method while method && !method.owner.equal?(owner)
             next unless method
 
@@ -5687,12 +5724,12 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # @rbs klass: untyped
       #: (untyped) -> Array[untyped]
       def own_mixins(klass)
-        prepended(klass) + klass.ancestors.drop_while { !_1.equal?(klass) }.drop(1) - (klass.superclass&.ancestors || [])
+        prepended(klass) + Reflect.ancestors_of(klass).drop_while { !_1.equal?(klass) }.drop(1) - Reflect.ancestors_of(Reflect.ask(klass, :superclass))
       end
 
       # @rbs klass: untyped
       #: (untyped) -> Array[untyped]
-      def prepended(klass) = klass.ancestors.take_while { !_1.equal?(klass) }
+      def prepended(klass) = Reflect.ancestors_of(klass).take_while { !_1.equal?(klass) }
 
       # Whether the module named is one the app's own files define, in one
       # of dirs. A module in an autoloaded directory that Reflect does not
@@ -5729,12 +5766,15 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # the class it names gives for that number: the class statement makes
       # the same call when its file loads, and only the booted app knows
       # its answer (Active Record's is a class of Migration::Compatibility).
+      # With old, only a name that Active Support keeps for a constant with
+      # a new one (Reflect.stands_in?), which means no class or module.
       # @rbs path: String
       # @rbs nesting: Array[String]
-      #: (String, Array[String]) -> String?
-      def resolve(path, nesting)
+      # @rbs old: bool
+      #: (String, Array[String], ?old: bool) -> String?
+      def resolve(path, nesting, old: false)
         if (indexed = path.match(/\A(?<path>.+)\[(?<number>[0-9][0-9_]*(?:\.[0-9_]+)?)\]\z/))
-          base = resolve(indexed[:path], nesting) or return nil
+          base = !old && resolve(indexed[:path], nesting) or return nil
           klass = lookup(base)
           number = indexed[:number]
           return nil unless klass.is_a?(Class) && klass.respond_to?(:[])
@@ -5754,18 +5794,19 @@ def self.graphql_type_arguments = @graphql_type_arguments
             # there: Ruby would go on to the next one, and to the top.
             scopes = nesting.filter_map { lookup(_1) }
 
-            around = scopes.find { _1.const_defined?(head, false) }
+            around = scopes.find { Reflect.ask(_1, :const_defined?, head, false) }
             around ? around.const_get(head, false) : (scopes.first || Object).const_get(head)
           end
         holder = nil #: Module?
         rest.each do |segment|
+          next if Reflect.stands_in?(value)
           return nil unless Module === value && value.const_defined?(segment, false)
 
           holder = value
           value = value.const_get(segment, false)
         end
         value = holder unless Module === value
-        Module === value && (name = MODULE_NAME.bind_call(value)) ? name : nil
+        (old ? Reflect.stands_in?(value) : Reflect.module?(value)) && (name = MODULE_NAME.bind_call(value)) ? name : nil
       rescue StandardError, ScriptError
         nil
       end
@@ -5801,7 +5842,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
             name if name && (helpers.include?(name) || (!generated.include?(mod) && gem.(name)))
           end.uniq
           methods = ancestors.select { generated.include?(_1) }.flat_map do |mod|
-            mod.public_instance_methods(false).map { Reflect.method_fact(_1, false, "public", mod.instance_method(_1)) }
+            Reflect.ask(mod, :public_instance_methods, false).map { Reflect.method_fact(_1, false, "public", Reflect.ask(mod, :instance_method, _1)) }
           end
           { owner: "::#{owner}", helpers: names, helper_methods: methods.uniq { _1[:name] }.sort_by { _1[:name] } }
         end.sort_by { _1[:owner] }
@@ -5919,8 +5960,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       #: (untyped) -> bool
       def reopened?(mod)
         [mod, mod.singleton_class].any? do |owner|
-          (owner.instance_methods(false) + owner.private_instance_methods(false)).any? do |name|
-            file, = owner.instance_method(name).source_location
+          (Reflect.ask(owner, :instance_methods, false) + Reflect.ask(owner, :private_instance_methods, false)).any? do |name|
+            file, = Reflect.ask(owner, :instance_method, name).source_location
             file && app_file?(file)
           end
         end
@@ -5944,8 +5985,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # @rbs mod: untyped
       #: (untyped) -> Array[[Symbol, untyped]]
       def loadable(mod)
-        mod.constants(false).sort.filter_map do |name|
-          [name, mod.const_get(name, false)]
+        Reflect.ask(mod, :constants, false).sort.filter_map do |name|
+          [name, Reflect.ask(mod, :const_get, name, false)]
         rescue StandardError, ScriptError
           nil
         end
@@ -5958,7 +5999,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # @rbs value: untyped
       # @rbs path: String
       #: (untyped, String) -> untyped
-      def named(value, path) = Module === value && MODULE_NAME.bind_call(value) == path ? value : nil
+      def named(value, path) = Reflect.module?(value) && MODULE_NAME.bind_call(value) == path ? value : nil
 
       # Whether a file of the app wrote the constant the module holds.
       # @rbs mod: untyped
@@ -6001,10 +6042,10 @@ def self.graphql_type_arguments = @graphql_type_arguments
         # no name RBS can write, so the class stands on the nearest named one
         # and takes the anonymous ones' members as its own.
         chain = [mod] #: Array[untyped]
-        stop = klass ? mod.superclass : nil #: untyped
+        stop = klass ? Reflect.ask(mod, :superclass) : nil #: untyped
         while stop && MODULE_NAME.bind_call(stop).nil?
           chain << stop
-          stop = stop.superclass
+          stop = Reflect.ask(stop, :superclass)
         end
         # A module that Object itself mixes in cannot have Object for its
         # self, which RBS gives a module that names none: the two would be
@@ -6019,14 +6060,14 @@ def self.graphql_type_arguments = @graphql_type_arguments
         # class that includes it has them.
         view = if self_type == VIEW
                  "paths"
-               elsif self_type && (holders = @classes.select { !_1.singleton_class? && _1 < mod }).any?
-                 @url_helpers.find { |_, helpers| holders.all? { _1.include?(helpers) } }&.first
+               elsif self_type && (holders = @classes.select { !Reflect.ask(_1, :singleton_class?) && Reflect.ask(_1, :<, mod) }).any?
+                 @url_helpers.find { |_, helpers| holders.all? { Reflect.ask(_1, :include?, helpers) } }&.first
                end
         {
           name: name,
           kind: klass ? "class" : "module",
           superclass: stop.nil? || stop.equal?(Object) ? nil : MODULE_NAME.bind_call(stop),
-          includes: direct(mod.ancestors.drop_while { !_1.equal?(mod) }.drop(1) - (stop&.ancestors || [])),
+          includes: direct(Reflect.ancestors_of(mod).drop_while { !_1.equal?(mod) }.drop(1) - Reflect.ancestors_of(stop)),
           extends: direct(mod.singleton_class.ancestors - [mod.singleton_class] - (klass ? stop.singleton_class : Module).ancestors),
           self_type: self_type,
           constants: loadable(mod).reject { |constant, value| named(value, "#{name}::#{constant}") }.map { _1.first.to_s },
@@ -6035,7 +6076,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
           defined_methods: defined_methods(chain, anywhere: outside || library_module?(name)),
           gem_methods: outside || !library_module?(name) ? [] : gem_methods(chain),
           record: record(mod),
-          url_helpers: outside ? nil : @url_helpers.find { |_, helpers| mod.include?(helpers) }&.first || view,
+          url_helpers: outside ? nil : @url_helpers.find { |_, helpers| Reflect.ask(mod, :include?, helpers) }&.first || view,
           generated_methods: outside ? [] : generated(mod),
           mailer_actions: outside ? [] : mailer_actions(mod),
           mailer_prefixes: outside ? [] : mailer_prefixes(mod),
@@ -6050,11 +6091,10 @@ def self.graphql_type_arguments = @graphql_type_arguments
       #: (String) -> untyped
       def lookup(name)
         value = Object.const_get(name)
-        # Through Module's own methods, so a constant that stands in for
-        # another, such as a deprecated one, answers for itself and warns
-        # nothing.
-        Module === value && MODULE_NAME.bind_call(value) == name ? value : nil
-      rescue NameError, LoadError
+        Reflect.module?(value) && MODULE_NAME.bind_call(value) == name ? value : nil
+      rescue StandardError, ScriptError
+        # A file that loading the constant runs may raise anything, such as
+        # a deprecation in an app that raises them.
         nil
       end
 
@@ -6071,7 +6111,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
         # Active Support's class_methods sets ClassMethods in its own file,
         # so the methods say where such a module comes from.
         if file&.end_with?("/active_support/concern.rb")
-          file = mod.instance_methods(false).filter_map { mod.instance_method(_1).source_location&.first }.first || file
+          file = Reflect.ask(mod, :instance_methods, false).filter_map { Reflect.ask(mod, :instance_method, _1).source_location&.first }.first || file
         end
         real = file && real(file) or return nil
         gem = gem_of(real)
@@ -6109,7 +6149,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # @rbs mod: untyped
       #: (untyped) -> Array[Hash[Symbol, untyped]]
       def generated(mod)
-        return [] unless mod.is_a?(Class) && !(defined?(ActiveRecord::Base) && mod < ActiveRecord::Base)
+        return [] unless mod.is_a?(Class) && !(defined?(ActiveRecord::Base) && Reflect.ask(mod, :<, ActiveRecord::Base))
 
         instance = Reflect.generated(mod, @dirs) { |_, owner| @url_helpers.values.any? { _1 <= owner } }
         instance + Reflect.generated_class_methods(mod, @dirs) + forwarded(mod) + identifiers(mod)
@@ -6121,12 +6161,12 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # @rbs mod: untyped
       #: (untyped) -> Array[Hash[Symbol, untyped]]
       def identifiers(mod)
-        return [] unless defined?(ActionCable::Channel::Base) && mod < ActionCable::Channel::Base
+        return [] unless defined?(ActionCable::Channel::Base) && Reflect.ask(mod, :<, ActionCable::Channel::Base)
 
         connection = ActionCable.server.config.connection_class&.call
         return [] unless connection.respond_to?(:identifiers)
 
-        connection.identifiers.map(&:to_s).sort.reject { mod.method_defined?(_1) || mod.private_method_defined?(_1) }.map do |name|
+        connection.identifiers.map(&:to_s).sort.reject { Reflect.ask(mod, :method_defined?, _1) || Reflect.ask(mod, :private_method_defined?, _1) }.map do |name|
           parameters = [] #: Array[untyped]
           { name: name, singleton: false, visibility: "public", parameters: parameters }
         end
@@ -6137,12 +6177,12 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # @rbs mod: untyped
       #: (untyped) -> Array[Hash[Symbol, untyped]]
       def forwarded(mod)
-        return [] unless defined?(ActiveSupport::CurrentAttributes) && mod < ActiveSupport::CurrentAttributes
+        return [] unless defined?(ActiveSupport::CurrentAttributes) && Reflect.ask(mod, :<, ActiveSupport::CurrentAttributes)
 
-        (mod.public_instance_methods - ActiveSupport::CurrentAttributes.public_instance_methods).sort.filter_map do |name|
+        (Reflect.ask(mod, :public_instance_methods) - ActiveSupport::CurrentAttributes.public_instance_methods).sort.filter_map do |name|
           next if mod.singleton_class.method_defined?(name)
 
-          Reflect.method_fact(name, true, "public", mod.instance_method(name))
+          Reflect.method_fact(name, true, "public", Reflect.ask(mod, :instance_method, name))
         end
       end
 
@@ -6157,13 +6197,13 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # @rbs mod: untyped
       #: (untyped) -> String?
       def delivered_later(mod)
-        return nil unless defined?(ActionMailer::Base) && mod < ActionMailer::Base
+        return nil unless defined?(ActionMailer::Base) && Reflect.ask(mod, :<, ActionMailer::Base)
         return "Action Mailer's delivery job is not loaded" unless defined?(ActionMailer::MailDeliveryJob)
 
         job = mod.delivery_job #: untyped
         return "its delivery_job is #{Reflect.module_text(job)}" unless job.equal?(ActionMailer::MailDeliveryJob)
 
-        owner = job.instance_method(:perform).owner
+        owner = Reflect.ask(job, :instance_method, :perform).owner
         return "#{Reflect.module_text(owner)} defines the delivery job's perform" unless owner.equal?(ActionMailer::MailDeliveryJob)
         return "Global ID is not loaded" unless defined?(GlobalID::Locator)
 
@@ -6184,8 +6224,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # Only Rails knows the lookup order, including inherited views.
       #: (untyped) -> Array[String]
       def mailer_prefixes(mod)
-        return [] unless defined?(ActionMailer::Base) && mod < ActionMailer::Base
-        return [] unless %i[method_missing respond_to_missing? action_methods].all? { mod.method(_1).owner == ActionMailer::Base.singleton_class }
+        return [] unless defined?(ActionMailer::Base) && Reflect.ask(mod, :<, ActionMailer::Base)
+        return [] unless %i[method_missing respond_to_missing? action_methods].all? { Reflect.ask(mod, :method, _1).owner == ActionMailer::Base.singleton_class }
 
         mod._prefixes
       end
@@ -6196,13 +6236,13 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # @rbs mod: untyped
       #: (untyped) -> Array[Hash[Symbol, untyped]]
       def mailer_actions(mod)
-        return [] unless defined?(ActionMailer::Base) && mod < ActionMailer::Base
+        return [] unless defined?(ActionMailer::Base) && Reflect.ask(mod, :<, ActionMailer::Base)
 
         mod.action_methods.sort.filter_map do |name|
           # A real class method wins before method_missing can run.
           next if mod.singleton_class.method_defined?(name) || mod.singleton_class.private_method_defined?(name)
 
-          Reflect.method_fact(name, true, "public", mod.instance_method(name))
+          Reflect.method_fact(name, true, "public", Reflect.ask(mod, :instance_method, name))
         end
       end
 
@@ -6217,7 +6257,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
         # A module with no name, such as the one a Rails engine's `helpers`
         # gives, cannot be written, so it covers none of what it includes.
         modules = (ancestors - RECORDERS).reject { _1.is_a?(Class) }.select { |mod| Reflect.public_constant?(mod) }
-        modules.reject { |mod| modules.any? { !_1.equal?(mod) && _1.include?(mod) } }.reverse.map { MODULE_NAME.bind_call(_1) }
+        modules.reject { |mod| modules.any? { !_1.equal?(mod) && Reflect.ask(_1, :include?, mod) } }.reverse.map { MODULE_NAME.bind_call(_1) }
       end
 
       # Every class that includes the module descends from this one, and
@@ -6233,7 +6273,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
         # helpers too. It is where they run, so it holds no helper away
         # from the view.
         view = lookup(VIEW)
-        holders = @classes.select { _1 < mod && !(view && _1 < view) }
+        holders = @classes.select { Reflect.ask(_1, :<, mod) && !(view && Reflect.ask(_1, :<, view)) }
         # Rails mixes the app's helpers into every view through a module,
         # never into a class of the app's, so a view is their self.
         return VIEW if holders.empty? && helper?(mod)
@@ -6242,8 +6282,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
         return nil if holders.empty? || holders.any?(&:singleton_class?) || helper?(mod)
 
         common = holders.first
-        common = common.superclass until common.nil? || holders.all? { _1 <= common }
-        common = common.superclass while common && (common.name.nil? || common < mod)
+        common = Reflect.ask(common, :superclass) until common.nil? || holders.all? { Reflect.ask(_1, :<=, common) }
+        common = Reflect.ask(common, :superclass) while common && (common.name.nil? || Reflect.ask(common, :<, mod))
         common.nil? || common.equal?(Object) || common.equal?(BasicObject) ? nil : common.name
       end
 
@@ -6260,7 +6300,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # its respond_to_missing?, which may answer any name with yes, or
       # raise, and the app's code is not asked.
       #: () -> Array[untyped]
-      def helped = @classes.select { !_1.singleton_class? && _1.singleton_class.method_defined?(:_helpers) }
+      def helped = @classes.select { !Reflect.ask(_1, :singleton_class?) && _1.singleton_class.method_defined?(:_helpers) }
 
       # The methods of a gem's module that the app opens which no file of
       # the app defines, as "name" or "self.name": the gem's own, which the
@@ -6285,8 +6325,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
         chain.each do |owner|
           [[owner, false], [owner.singleton_class, true]].each do |holder, singleton|
             VISIBILITIES.each do |visibility|
-              holder.public_send(:"#{visibility}_instance_methods", false).each do |name|
-                method = holder.instance_method(name) #: untyped
+              Reflect.ask(holder, :"#{visibility}_instance_methods", false).each do |name|
+                method = Reflect.ask(holder, :instance_method, name) #: untyped
                 # A module the app prepends can define the method too, and
                 # the question is who wrote the class's own definition,
                 # which is the one below it.
@@ -6325,9 +6365,9 @@ def self.graphql_type_arguments = @graphql_type_arguments
         # The RBS of a Data class's singleton has no members, though Ruby's
         # does.
         record = mod #: untyped
-        if mod < Data
+        if Reflect.ask(mod, :<, Data)
           { kind: "data", fields: record.members.map(&:to_s), keyword_init: nil }
-        elsif mod < Struct
+        elsif Reflect.ask(mod, :<, Struct)
           { kind: "struct", fields: record.members.map(&:to_s), keyword_init: record.keyword_init? }
         end
       end
@@ -6343,7 +6383,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # @rbs @request: Hash[String, Hash[String, untyped]]
       # @rbs @modules: Array[untyped]?
 
-      # What a lookup gives when loading the constant raised.
+      # What a lookup gives when loading the constant raised, or when it is
+      # an old name of another, which answers for none of its own.
       UNLOADABLE = Object.new.freeze #: Object
 
       # The names of the classes and modules a name of the app's is looked
@@ -6376,14 +6417,14 @@ def self.graphql_type_arguments = @graphql_type_arguments
         end
 
         define_attribute_methods(found)
-        below = modules.select { _1 < found }
+        below = modules.select { Reflect.ask(_1, :<, found) }
         {
           name: name,
           kind: found.is_a?(Class) ? "class" : "module",
           superclass: superclass_of(found),
-          ancestors: ancestors && names(found.ancestors),
+          ancestors: ancestors && names(Reflect.ancestors_of(found)),
           singleton_ancestors: ancestors && names(found.singleton_class.ancestors),
-          method_missing: missing?(found.ancestors),
+          method_missing: missing?(Reflect.ancestors_of(found)),
           singleton_method_missing: missing?(found.singleton_class.ancestors),
           descendants: !below.empty?,
           instance_methods: instance.to_h { [_1, reply(found, _1, false, below)] },
@@ -6399,9 +6440,10 @@ def self.graphql_type_arguments = @graphql_type_arguments
       def lookup(name)
         found = Object #: untyped
         name.split("::").each do |segment|
-          return nil unless Module === found && found.const_defined?(segment, false)
+          return nil unless Module === found && Reflect.ask(found, :const_defined?, segment, false)
 
-          found = found.const_get(segment, false)
+          found = Reflect.ask(found, :const_get, segment, false)
+          return UNLOADABLE if Reflect.stands_in?(found)
         end
         Module === found ? found : nil
       rescue StandardError, ScriptError
@@ -6411,7 +6453,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # Every module and class in the process, read once: a method missing
       # on one may be defined below it.
       #: () -> Array[untyped]
-      def modules = @modules ||= ObjectSpace.each_object(Module).to_a
+      def modules = @modules ||= Reflect.modules
 
       # A model defines the methods of its attributes on first use; the
       # answer is about the model as a record of it sees it.
@@ -6441,12 +6483,12 @@ def self.graphql_type_arguments = @graphql_type_arguments
       def superclass_of(mod)
         return nil unless mod.is_a?(Class)
 
-        parent = mod.superclass
+        parent = Reflect.ask(mod, :superclass)
         while parent
           name = name_of(parent)
           return name if name
 
-          parent = parent.superclass || break
+          parent = Reflect.ask(parent, :superclass) || break
         end
         nil
       end
@@ -6458,7 +6500,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       #: (Array[untyped]) -> bool
       def missing?(ancestors)
         ancestors.take_while { !_1.equal?(Object) && !_1.equal?(BasicObject) }.any? do
-          _1.method_defined?(:method_missing, false) || _1.private_method_defined?(:method_missing, false)
+          Reflect.ask(_1, :method_defined?, :method_missing, false) || Reflect.ask(_1, :private_method_defined?, :method_missing, false)
         end
       end
 
@@ -6477,8 +6519,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
           return below?(mod, name, singleton, below) ? "below" : nil
         end
 
-        method = holder.instance_method(name)
-        method = mod.instance_method(:initialize) if singleton && name == "new" && method.owner.equal?(Class)
+        method = Reflect.ask(holder, :instance_method, name)
+        method = Reflect.ask(mod, :instance_method, :initialize) if singleton && name == "new" && method.owner.equal?(Class)
         Reflect.method_fact(name, singleton, visibility, method)
       end
 
@@ -6494,10 +6536,10 @@ def self.graphql_type_arguments = @graphql_type_arguments
         return false if singleton && !mod.is_a?(Class)
 
         below.any? do |lower|
-          next false if singleton && (!lower.is_a?(Class) || lower.singleton_class?)
+          next false if singleton && (!lower.is_a?(Class) || Reflect.ask(lower, :singleton_class?))
 
           holder = singleton ? lower.singleton_class : lower
-          holder.method_defined?(name) || holder.private_method_defined?(name)
+          Reflect.ask(holder, :method_defined?, name) || Reflect.ask(holder, :private_method_defined?, name)
         end
       end
 
@@ -6507,7 +6549,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # @rbs name: String
       #: (untyped, String) -> bool
       def constant?(mod, name)
-        [mod, *mod.ancestors.take_while { !_1.equal?(Object) }].any? { _1.const_defined?(name, false) }
+        [mod, *Reflect.ancestors_of(mod).take_while { !_1.equal?(Object) }].any? { Reflect.ask(_1, :const_defined?, name, false) }
       rescue NameError
         false
       end
@@ -6528,8 +6570,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
     # @rbs enums: Array[Hash[Symbol, untyped]]
     #: (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
     def self.scopes(klass, enums)
-      named = klass.methods.select do |name|
-        method = klass.method(name)
+      named = Reflect.ask(klass, :methods).select do |name|
+        method = Reflect.ask(klass, :method, name)
         file, = method.source_location
         file&.end_with?("active_record/scoping/named.rb") && method.owner.singleton_class?
       end

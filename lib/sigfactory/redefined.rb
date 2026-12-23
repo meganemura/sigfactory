@@ -51,11 +51,11 @@ module Sigfactory
       thread_cattr_accessor: %w[%s %s=], thread_mattr_accessor: %w[%s %s=], thread_cattr_reader: %w[%s], thread_mattr_reader: %w[%s],
       thread_cattr_writer: %w[%s=], thread_mattr_writer: %w[%s=],
       attr_internal: %w[%s %s=], attr_internal_accessor: %w[%s %s=], attr_internal_reader: %w[%s], attr_internal_writer: %w[%s=],
-      attribute: %w[%s %s= %s? %s_before_type_cast %s_was %s_changed?],
+      attribute: %w[%s %s= %s? %s_before_type_cast %s_was %s_changed?], config_accessor: %w[%s %s=],
       delegate_missing_to: %w[method_missing respond_to_missing?]
     }.freeze #: Hash[Symbol, Array[String]]
     # The macros that define on the class and on its instances.
-    BOTH_SIDES = MACROS.keys.grep(/\A(?:class_attribute|(?:thread_)?[cm]attr_)/).freeze #: Array[Symbol]
+    BOTH_SIDES = MACROS.keys.grep(/\A(?:class_attribute|config_accessor|(?:thread_)?[cm]attr_)/).freeze #: Array[Symbol]
     METHOD_OBJECTS = ClosedWorld::METHOD_OBJECTS #: Array[Symbol]
     # Active Support's forms of a definer of Ruby's, each read as that one.
     SAME_AS = {
