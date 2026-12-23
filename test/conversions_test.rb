@@ -96,6 +96,14 @@ class ConversionsTest < Minitest::Test
     end
     assert_empty Sigfactory::Conversions.strange("app/a.rb" => "def to_s = `true`", "lib/b.rb" => "`ls \#{name}`")
     assert_equal %w[to_i], strange("alias raise replacement\ndef to_i = raise")
+    ["alias_method (\"ra\" + \"ise\").to_sym, :label", "class_attribute (\"ra\" + \"ise\").to_sym", "config_accessor %w[ra ise].join", "alias :\"ra\#{part}\" label", "macro_of_a_gem \"ra\" + \"ise\"", "alias_method \"\#{part}e\", :label",
+     "define_method(\"rai\#{part}\") { 1 }", "class_eval \"def ra\#{part}(*) = 1\"", "class_eval \"alias ra\#{part} label\"", "def_delegator :@code, :label, \"ra\" + \"ise\"", "op = \"ALIAS_METHOD\".downcase\nsend(op, \"ra\" + \"ise\", :label)",
+     "class Line < Fiber\nend"].each do |text|
+      assert_equal %w[to_i], Sigfactory::Conversions.strange("app/a.rb" => "def to_i = raise", "lib/b.rb" => text).keys, text
+    end
+    ["value.send(\"ra\" + \"ise\")", "alias_method :label, (\"ra\" + \"ise\").to_sym", "\"\#{count} items\"", "raise \"no \#{name}\"", "class_attribute \"a_\#{name}\"", "raise ArgumentError, \"no \" + name"].each do |text|
+      assert_empty Sigfactory::Conversions.strange("app/a.rb" => "def to_i = raise", "lib/b.rb" => text), text
+    end
     assert_equal %w[to_s], strange("def String(value) = value\ndef to_i = Integer(code)\ndef to_s = String(code)")
     ["Integer(3)", "::Integer", "value.is_a?(Integer)", "alias number Integer", "\"an Integer of it\"", "# alias Integer code", "Kernel.Integer(3)", "alias Float code"].each do |text|
       assert_empty Sigfactory::Conversions.strange("app/a.rb" => "def to_i = Integer(code)", "lib/b.rb" => text), text
