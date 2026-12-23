@@ -681,6 +681,11 @@ module Sigfactory
     # : (Prism::CallNode, Frame) -> Frame
     def self.block_frame: (Prism::CallNode, Frame) -> Frame
 
+    # Whether the module's body extends Active Support's Concern.
+    # @rbs node: Prism::ModuleNode
+    # : (Prism::ModuleNode) -> bool
+    def self.concern?: (Prism::ModuleNode) -> bool
+
     # Whether the node makes a class of Ruby's own Data or Struct. A super
     # in its body or below it goes to that class, never to one of the app's.
     # @rbs node: Prism::Node
