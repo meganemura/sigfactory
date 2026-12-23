@@ -263,8 +263,11 @@ module Sigfactory
     # the last names of the constants whose class answers it with a method
     # of its own: a call on one of those runs that method.
     # @rbs classes: Hash[String, Set[String]]
-    #: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]]) -> Array[String]
-    def self.calls(text, names, bare_outside: true, classes: {})
+    # needing holds the names whose method cannot run without an argument:
+    # Ruby raises on a call written with none, so it runs nothing.
+    # @rbs needing: Set[String]
+    #: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String]) -> Array[String]
+    def self.calls(text, names, bare_outside: true, classes: {}, needing: Set.new)
       # A name can be written with escapes (:"reque\x73t=") or in parts
       # ("req" "uest="), which only the parser reads.
       wanted = text.include?("\\") || text.match?(SPLIT_LITERAL) || text.match?(WITH) || text.match?(CALLED) ? names : names.select { text.include?(_1.delete_suffix("=")) }
@@ -281,7 +284,8 @@ module Sigfactory
           # bare_outside false leaves out a call with no receiver written
           # outside every class and module body, whose self is not an
           # object of a library's class where a test runs it.
-          found << node.name.to_s if (bare_outside || inside || node.receiver) && !on_class?(node.receiver, classes[node.name.to_s])
+          runs = node.arguments || !needing.include?(node.name.to_s)
+          found << node.name.to_s if runs && (bare_outside || inside || node.receiver) && !on_class?(node.receiver, classes[node.name.to_s])
           first = node.arguments&.arguments&.first
           if %i[send public_send __send__ method].include?(node.name) && (name = spelled(first))
             found << name
@@ -301,6 +305,35 @@ module Sigfactory
       end
       wanted & found
     end
+
+    # Whether the text defines a method of the name whose body calls super
+    # in any form. A bare super hands on the parameters, and one of them may
+    # have a default, so a call with no argument may reach the method above
+    # with one. A text that does not parse says nothing, and gives true.
+    # @rbs text: String
+    # @rbs name: String
+    #: (String, String) -> bool
+    def self.super_from?(text, name)
+      return false unless text.include?("super") && (text.include?(name) || hides_name?(text))
+
+      result = Prism.parse(text)
+      return true unless result.success?
+
+      queue = [[result.value, false]] #: Array[[Prism::Node, bool]]
+      while (entry = queue.pop)
+        node, inside = entry
+        return true if inside && (node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode))
+
+        # define_method(:process) { |name = :sent| super(name) } defines one too.
+        named = (node.is_a?(Prism::DefNode) && node.name.to_s == name) ||
+                (node.is_a?(Prism::CallNode) && !node.block.nil? && (node.arguments&.arguments || []).any? { spelled(_1) == name || (NAME_DEFINERS.include?(node.name) && spelled(_1).nil?) })
+        node.compact_child_nodes.each { queue << [_1, inside || named] }
+      end
+      false
+    end
+
+    # The calls that define a method by the name they take.
+    NAME_DEFINERS = %i[define_method define_singleton_method].freeze #: Array[Symbol]
 
     # The writers a node may run without calling one by name.
     #

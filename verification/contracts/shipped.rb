@@ -312,7 +312,7 @@ module Contracts
     # the type parses.
     STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", application: "Application", accessor: "accessor", names: ":name",
                   statement: "statement", definition: "Definition", table: "Table", strategy: "strategy",
-                  controller: "Controller", parameters: "Parameters", templates: ":name", partials: ":name" }.freeze
+                  controller: "Controller", parameters: "Parameters", routes: "Routes", templates: ":name", partials: ":name" }.freeze
 
     # The member of the methods that one def of the library makes for each
     # value the app holds. Its evidence is the generator's reviewed body:

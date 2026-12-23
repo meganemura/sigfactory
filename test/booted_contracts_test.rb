@@ -906,7 +906,7 @@ end
     # A member made for each value of an app is asked about once filled.
     # The shop holds no Devise, no delegated_type, no fixture file, and no
     # factory, so it fills none; its application is the one
-    # Rails.application returns,
+    # Rails.application returns, whose routes give the helpers it draws,
     # and each of its models with a table fills the members Active Record
     # makes for it. Its one database names SQLite, so a migration sends on
     # to that adapter's methods, which do not include the migration's own,
@@ -924,7 +924,8 @@ end
     assert_equal 105, forwarded.size
     assert_empty %w[monday? beginning_of_day all_day next_occurring round] - forwarded
     assert_empty %w[hour zone advance no_such_thing] & forwarded
-    assert_equal({ "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "current_time" => [{}], "default_time_zone" => [{}], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
+    assert_equal({ "application_routes" => [{ "application" => "Shop::Application", "routes" => "ActionDispatch::Routing::RouteSet" }],
+                   "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "current_time" => [{}], "default_time_zone" => [{}], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
                    "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [], "whole_responses" => [{}], "zoned_times" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods"))

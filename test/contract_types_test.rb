@@ -210,7 +210,7 @@ class ContractTypesTest < Minitest::Test
   # the skeleton does not write has nothing to type.
   def test_a_contract_adds_nothing_to_what_the_skeleton_does_not_write
     elsewhere = C::Contract.new(name: "paths", premises: [PREMISE], typed: [MEMBER.with(owner: "AbstractController::Paths"), MEMBER.with(name: "controller_route"),
-                                                                             MEMBER.with(name: "process_action"), MEMBER.with(owner: "Order", name: "total")], guards: [], assumed: [])
+                                                                             MEMBER.with(owner: "Order", name: "total")], guards: [], assumed: [])
     assert_equal written(Shop.facts, []), written(facts, [elsewhere])
     assert_equal Sigfactory::Signatures.untyped(Shop.facts, Shop.declarations, Shop.outlines), Sigfactory::Signatures.untyped(facts, Shop.declarations, Shop.outlines, [elsewhere])
   end
@@ -341,17 +341,25 @@ class ContractTypesTest < Minitest::Test
     resting = hypotheses(Shop.facts, *C.shipped).select { |_, sentences| sentences.include?("assumed:#{C::LIBRARY_VALUES}") }
     assert_equal <<~CALLS, resting.keys.sort.map { "#{_1}\n" }.join
       ::ActionController::Base#flash
+      ::ActionController::Base::HelperMethods#cookies
+      ::ActionController::Cookies#cookies
+      ::ActionController::Instrumentation#send_file
       ::ActionController::Metal#headers
       ::ActionController::Metal#request
       ::ActionController::Metal#response
       ::ActionController::Metal#session
       ::ActionController::MimeResponds#respond_to
+      ::ActionDispatch::Cookies::ChainedCookieJars#encrypted
+      ::ActionDispatch::Cookies::ChainedCookieJars#permanent
+      ::ActionDispatch::Cookies::ChainedCookieJars#signed
       ::ActionDispatch::Response#headers
+      ::ActionDispatch::TestProcess#cookies
       ::ActionMailer::Base#headers
       ::ActionMailer::Base#mail
       ::ActionMailer::Base#message
       ::ActionMailer::MessageDelivery#deliver_now
       ::ActionView::Helpers::AssetTagHelper#image_tag
+      ::ActionView::Helpers::ControllerHelper#cookies
       ::ActionView::Helpers::ControllerHelper#flash
       ::ActionView::Helpers::ControllerHelper#session
       ::ActionView::Helpers::FormHelper#form_with
@@ -362,6 +370,7 @@ class ContractTypesTest < Minitest::Test
       ::ActionView::Helpers::UrlHelper#button_to
       ::ActionView::Helpers::UrlHelper#link_to
       ::ActiveModel::Validations#errors
+      ::ActiveSupport::CachingKeyGenerator#generate_key
       ::ActiveSupport::TimeWithZone#after?
       ::ActiveSupport::TimeWithZone#before?
       ::ActiveSupport::TimeWithZone#between?
@@ -403,6 +412,9 @@ class ContractTypesTest < Minitest::Test
       ::Rails.application
       ::Rails.configuration
       ::Rails::Application#config
+      ::Rails::Application#key_generator
+      ::Rails::Application#message_verifier
+      ::Shop::Application#routes
       ::String#html_safe
       ::Time.current
       ::Time.zone

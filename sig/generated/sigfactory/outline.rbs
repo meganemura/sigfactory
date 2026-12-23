@@ -175,8 +175,23 @@ module Sigfactory
     # the last names of the constants whose class answers it with a method
     # of its own: a call on one of those runs that method.
     # @rbs classes: Hash[String, Set[String]]
-    # : (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]]) -> Array[String]
-    def self.calls: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]]) -> Array[String]
+    # needing holds the names whose method cannot run without an argument:
+    # Ruby raises on a call written with none, so it runs nothing.
+    # @rbs needing: Set[String]
+    # : (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String]) -> Array[String]
+    def self.calls: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String]) -> Array[String]
+
+    # Whether the text defines a method of the name whose body calls super
+    # in any form. A bare super hands on the parameters, and one of them may
+    # have a default, so a call with no argument may reach the method above
+    # with one. A text that does not parse says nothing, and gives true.
+    # @rbs text: String
+    # @rbs name: String
+    # : (String, String) -> bool
+    def self.super_from?: (String, String) -> bool
+
+    # The calls that define a method by the name they take.
+    NAME_DEFINERS: Array[Symbol]
 
     # The writers a node may run without calling one by name.
     #

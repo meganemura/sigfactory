@@ -487,6 +487,11 @@ module Sigfactory
     ROUTE_URLS = "Sigfactory::RouteUrlHelpers" #: String
     ROUTE_POLYMORPHIC = "Sigfactory::RoutePolymorphicHelpers" #: String
     ROUTE_MOUNTED = "Sigfactory::RouteMountedHelpers" #: String
+    # The route set of the application, and the module that its url_helpers
+    # gives, in RBS alone: an engine's routes hold helpers of other names,
+    # and Rails gives the module no name.
+    APPLICATION_ROUTES = "Sigfactory::ApplicationRoutes" #: String
+    APPLICATION_URL_HELPERS = "Sigfactory::ApplicationUrlHelpers" #: String
     ROUTE_HELPERS = { "paths" => [ROUTE_PATHS, ROUTE_URLS, ROUTE_POLYMORPHIC, ROUTE_MOUNTED],
                       "urls" => [ROUTE_URLS, ROUTE_POLYMORPHIC, ROUTE_MOUNTED],
                       "mounted" => [ROUTE_MOUNTED] }.freeze #: Hash[String, Array[String]]
@@ -1744,6 +1749,7 @@ module Sigfactory
       #: (String) -> bool
       def known?(name)
         return application_object? if name == Facts::APPLICATION_OBJECT
+        return application_routes.any? { known?(_1.fetch("routes")) } if name == APPLICATION_ROUTES
         return true if endpoint_names.include?(name) || name.start_with?("Sigfactory::Endpoints::Route")
         # The class a controller's params returns, which route_parameter_classes
         # declares as a subclass of Parameters.
@@ -2140,8 +2146,24 @@ module Sigfactory
       #: (String) -> Array[[String, String]]
       def answered_on(owner)
         names = @answered_names.fetch(owner, [])
-        configured_application?(owner) || route_parameters?(owner) || controller_renders?(owner) ? names + answered(owner) : names
+        expanded_owner?(owner) ? names + answered(owner) : names
       end
+
+      # Whether the class is one that a contract types a method on for the
+      # booted app's value alone, though a library's module or class answers it.
+      # @rbs owner: String
+      #: (String) -> bool
+      def expanded_owner?(owner) = configured_application?(owner) || application_routes?(owner) || route_parameters?(owner) || controller_renders?(owner)
+
+      # Whether the class is the application's, whose routes hold the route
+      # helpers of the facts.
+      # @rbs owner: String
+      #: (String) -> bool
+      def application_routes?(owner) = !namespace_named(owner).nil? && application_routes.any? { _1["application"] == owner }
+
+      # The values of the application routes expansion.
+      #: () -> Array[Hash[String, String]]
+      def application_routes = @facts.expansions&.fetch("application_routes", nil) || []
 
       # Whether the booted app holds keys that the controller's params reads
       # as text (Reflect::RouteSegments), so the route parameters contract
@@ -3843,7 +3865,7 @@ module Sigfactory
             singleton = owner != member.owner
             answer = answer_to(answers, member.owner, member.name)
             if member.answered_by
-              next unless model_made?(owner, singleton) || (!singleton && (configured_application?(owner) || route_parameters?(owner) || controller_renders?(owner)))
+              next unless model_made?(owner, singleton) || (!singleton && expanded_owner?(owner))
 
               # The model's class answers with a def its facts do not list,
               # so the app's answer gives the def's parameters.
@@ -3956,12 +3978,14 @@ module Sigfactory
         index[[owner, name]]
       end
 
-      # The public method of the name that a contract can type: one the
+      # The method of the name that a contract can type: one the
       # skeleton of a class or module outside the app's code writes, of
       # its instances or of its own object (`Owner::<<self`), one a
       # library made on a model of the app, or one a library defines on a
       # class of Ruby's own or of another library, as Active Support
-      # defines present? on NilClass.
+      # defines present? on NilClass. A private def counts where the
+      # contract names it, as a controller's cookies: a class of the app that
+      # answers the name, private or public, is ahead of it in the facts.
       # @rbs owner: String
       # @rbs name: String
       #: (String, String) -> Facts::Method?
@@ -3974,7 +3998,7 @@ module Sigfactory
                   end
         return unless methods
 
-        methods.find { _1.singleton == singleton && _1.name == name && _1.visibility == "public" }
+        methods.find { _1.singleton == singleton && _1.name == name && _1.visibility != "protected" }
       end
 
       # Why a def whose type names a class the booted app decides stays
@@ -4838,6 +4862,9 @@ module Sigfactory
         if helpers_module || @facts.namespaces.any? { _1.url_helpers || _1.includes.include?(Outline::ROUTES) || _1.extends.include?(Outline::ROUTES) }
           texts[ROUTE_HELPERS_PATH] = helpers_module ? [route_helpers, url_helpers_module] : [route_helpers]
         end
+        if (routes = application_routes.find { @contracted.key?([_1.fetch("application"), "routes"]) })
+          (texts[ROUTE_HELPERS_PATH] ||= [route_helpers]) << application_route_set(routes.fetch("routes"))
+        end
         (options = config_options) && (texts[Signatures.path_of(CONFIGURATION)] ||= []) << options
         (views = view_classes) && texts[VIEWS_PATH] = [views]
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
@@ -5144,6 +5171,23 @@ module Sigfactory
       def url_helpers_module
         # The url_helpers module holds the named routes alone, not main_app.
         "module ::#{URL_HELPERS_MODULE}\n#{[ROUTE_PATHS, ROUTE_URLS].map { "  extend ::#{_1}\n" }.join}end\n"
+      end
+
+      # url_helpers(false) gives a module with no _path helper. The module
+      # answers the methods that take a record or options too, each a def
+      # that hands its arguments to a proxy, but not new_polymorphic_path and
+      # its like, so ROUTE_POLYMORPHIC would hide a call that raises.
+      # @rbs set: String
+      #: (String) -> String
+      def application_route_set(set)
+        given = "singleton(::#{APPLICATION_URL_HELPERS})"
+        "class ::#{APPLICATION_ROUTES} < ::#{set}\n  def url_helpers: () -> #{given} | (true) -> #{given} | (untyped) -> untyped\nend\n\n" \
+          "module ::#{APPLICATION_URL_HELPERS}\n#{[ROUTE_PATHS, ROUTE_URLS].map { "  extend ::#{_1}\n" }.join}" \
+          "  def self.polymorphic_url: (untyped record_or_hash_or_array, ?untyped options) -> ::String\n" \
+          "  def self.polymorphic_path: (untyped record_or_hash_or_array, ?untyped options) -> ::String\n" \
+          "  def self.url_for: (untyped options) -> untyped\n  def self.full_url_for: (untyped options) -> untyped\n" \
+          "  def self.route_for: (untyped name, *untyped, **untyped) -> untyped\n  def self.url_options: () -> untyped\n  def self._routes: () -> untyped\n" \
+          "  def self.optimize_routes_generation?: () -> untyped\nend\n"
       end
 
       # Each route helper returns a String. Its arguments fill the route's
