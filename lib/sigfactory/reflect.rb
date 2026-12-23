@@ -6652,7 +6652,7 @@ def self.check_scripts = @check_scripts
         name = method.name.to_s
         while method
           file, line = method.source_location
-          return nil if file.nil? && [Class, Module, Object, Kernel, BasicObject].any? { _1.equal?(method.owner) }
+          return nil if (file.nil? || file.start_with?("<internal:")) && [Class, Module, Object, Kernel, BasicObject].any? { _1.equal?(method.owner) }
           # Abstract Controller gives Ruby's own send a second name.
           return nil if file.nil? && method.original_name == :send && method.owner.equal?(AbstractController::Base)
 
