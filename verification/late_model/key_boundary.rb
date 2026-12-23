@@ -1,8 +1,11 @@
 require "test_helper"
 require "open3"
-require "rbs"
+
+require_relative "key_evidence"
 
 class KeyBoundary < Minitest::Test
+  include KeyEvidence
+
   def test_key_transfer
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
@@ -36,35 +39,21 @@ class KeyBoundary < Minitest::Test
       assert_equal 0, code, msg + err
       sig = File.read(File.join(root, "sig/sigfactory/key_reader.rbs"))
       expected_types = {literal: expected.class, passed: expected.class, control: Symbol, clean: Symbol}
-      report = classify(sig, expected_types)
-      p report
-      assert_empty report.reject { |_, status| [:exact, :untyped].include?(status) }
+      assert_key_evidence(sig, expected_types)
     end
   end
 
-  # This fixture generates one signature per method. A changed shape needs review.
-  def classify(sig, expected_types)
-    declarations = RBS::Parser.parse_signature(sig).last
-    methods = declarations.grep(RBS::AST::Declarations::Class)
-      .select { |decl| decl.name.to_s.delete_prefix("::") == "KeyReader" }
-      .flat_map(&:members).grep(RBS::AST::Members::MethodDefinition)
-      .select { |member| member.kind == :instance }.group_by(&:name)
-    expected_types.to_h do |name, type|
-      entries = methods.fetch(name, [])
-      status = if entries.empty?
-        :missing
-      elsif entries.size != 1 || entries.first.overloads.size != 1
-        :ambiguous
-      else
-        result = entries.first.overloads.first.method_type.type.return_type
-        case result.to_s
-        when "::#{type}" then :exact
-        when "untyped" then :untyped
-        else [:unexpected, result.to_s]
-        end
+  def test_argument_evidence
+    sig = <<~RBS
+      class ::KeyReader
+        private def consume: ((::Symbol | ::String) value) -> untyped
+        def consume_other: (::Symbol value) -> ::Symbol
       end
-      [name, status]
-    end
+    RBS
+    both = [String, Symbol]
+    slots = {[:consume, 0] => both, [:consume, 1] => both, [:consume_other, 0] => both}
+    assert_equal({[:consume, 0] => :exact, [:consume, 1] => :missing,
+                  [:consume_other, 0] => [:unexpected, "::Symbol"]}, classify(sig, slots))
   end
 
   def test_evidence_shape

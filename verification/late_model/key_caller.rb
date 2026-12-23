@@ -1,7 +1,11 @@
 require "test_helper"
 require "open3"
 
+require_relative "key_evidence"
+
 class KeyCaller < Minitest::Test
+  include KeyEvidence
+
   def test_observation
     rows = [false, true].map do |infer|
       Dir.mktmpdir do |root|
@@ -42,7 +46,9 @@ class KeyCaller < Minitest::Test
         puts msg
         sig = File.read(File.join(root, "sig/sigfactory/key_reader.rbs"))
         warned = msg.scan(/key_client\.rb:(\d+):/).flatten.map(&:to_i).uniq.sort
-        p [infer, sig.lines.grep(/def through:/).first, warned]
+        evidence = classify(sig, {through: String, consume: String, [:consume, 0] => String})
+        p [infer, evidence, warned]
+        assert_empty evidence.select { |_, value| [:missing, :ambiguous].include?(value) }
         warned
       end
     end

@@ -1,7 +1,11 @@
 require "test_helper"
 require "open3"
 
+require_relative "key_evidence"
+
 class KeyFlow < Minitest::Test
+  include KeyEvidence
+
   def test_key_transfer
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
@@ -25,8 +29,9 @@ class KeyFlow < Minitest::Test
       assert_equal 0, code, msg + err
       sig = File.read(File.join(root, "sig/sigfactory/key_reader.rbs"))
       puts sig
-      unsafe = sig.lines.grep(/def (?:key|through|consume): .*-> ::Symbol$|def consume: \(::Symbol value\)|def literal: .*-> ::Array\[::Symbol\]$/)
-      assert_empty unsafe, "String key reaches both the return and private argument"
+      both = [String, Symbol]
+      assert_key_evidence(sig, {key: both, through: both, consume: both, [:consume, 0] => both,
+                                literal: "Array[::String]", control: "Array[::Symbol]", known: Symbol, [:known, 0] => Symbol})
     end
   end
 end

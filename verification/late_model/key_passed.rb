@@ -1,7 +1,11 @@
 require "test_helper"
 require "open3"
 
+require_relative "key_evidence"
+
 class KeyEscape < Minitest::Test
+  include KeyEvidence
+
   def test_key_transfer
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
@@ -27,8 +31,7 @@ class KeyEscape < Minitest::Test
       puts msg; assert_equal 0, code, msg + err
       sig = File.read(File.join(root, "sig/sigfactory/key_reader.rbs"))
       puts sig
-      unsafe = sig.lines.grep(/def (?:literal|passed): .*-> ::Symbol$/)
-      assert_empty unsafe, "symbol-only calls can still yield string keys after mutation"
+      assert_key_evidence(sig, {literal: String, passed: String, control: Symbol, clean: Symbol})
     end
   end
 end
