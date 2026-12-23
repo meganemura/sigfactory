@@ -1772,6 +1772,18 @@ module Sigfactory
     #: (Facts) -> Set[String]
     def booted_names(facts) = known_classes(facts).flat_map(&:keys).to_set { _1.split("::").last.to_s }
 
+    # What each class and module of the booted app mixes in, by its name:
+    # under true what it does into its own object.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, Hash[bool, Array[String]]]
+    def booted_mixins(facts)
+      [*known_classes(facts).first.values, *facts.patches].each_with_object({}) do |each, found| #$ Hash[String, Hash[bool, Array[String]]]
+        kept = found[each.name.delete_prefix("::")] ||= { false => [], true => [] }
+        kept.fetch(false).concat(each.includes + each.prepends)
+        kept.fetch(true).concat(each.extends)
+      end
+    end
+
     # The typed methods of a library, as "Owner#name", that a text gives
     # another body where the booted app cannot say so, each with the place:
     # on one object (`def response.headers`, `define_singleton_method`,
@@ -4205,7 +4217,7 @@ module Sigfactory
       blocks = BlockSelves.new(texts, apart, ->(method) { (with_types ||= typed_blocks(writer, declared)).include?(method) }, changers)
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
-                                    booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_h { [_1.name, _1.base] } } unless plain?),
+                                    booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_h { [_1.name, _1.base] }, holds: booted_mixins(facts) } unless plain?),
                                     stops: Declarations.stopping(declaring), readers: declared.pure | RepeatedReads::KNOWN)
       # A type is written for every object that runs a module's method, so
       # where one that no text shows may hold the module, the rounds read it
@@ -4306,7 +4318,7 @@ module Sigfactory
       unless read_there.empty?
         page_texts = read_there.to_h { [_1.checked, _1.text] }
         page_holds = PageHolds.new(page_texts, page_texts.transform_values { FrameWrites.scan(_1, by_name).lines }, pure: declared.pure | RepeatedReads::KNOWN,
-          replaced: ReplacedCalls.new(every_text, page_texts, hierarchy, ->(name) { declared.library?(name) }, booted: { ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_h { [_1.name, _1.base] } }),
+          replaced: ReplacedCalls.new(every_text, page_texts, hierarchy, ->(name) { declared.library?(name) }, booted: { ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_h { [_1.name, _1.base] }, holds: booted_mixins(facts) }),
           overridden: OverriddenCalls.new(page_texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot)))
       end
       code = Assigned::Code.new(texts, facts.templates, library: outside, replaced: replaced_halts(texts, facts), sends: seen_sends.reads)
@@ -4328,7 +4340,7 @@ module Sigfactory
       sent_names = CollectionFlow.named(texts.values) | (directive ? [CollectionFlow::ANY_NAME] : [])
       unheld = CollectionFlow.held_hashes(texts.values).last
       made = CollectionFlow::UNTYPED
-      collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1")
+      collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1")
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
       # A def that reads a changed collection keeps its types where the
       # checker can be told that the elements are in doubt.
@@ -4460,7 +4472,7 @@ module Sigfactory
         grown = made.with_more(now)
         if grown != made
           made = grown
-          collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1", typed: grown)
+          collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1", typed: grown)
           filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
         end
         bases = collections.doubtful.keys.map(&:first).uniq.to_h { [_1, project.noted_text(_1)] } #: Hash[String, String]

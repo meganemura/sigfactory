@@ -199,6 +199,23 @@ class ReplacedCallsTest < Minitest::Test
     refute unseen.(handing, "Run")
   end
 
+  # The booted app shows what a class it names mixes in, also where the facts
+  # do not say that the boot ran the file, as one that code loads by its path.
+  def test_a_module_that_the_booted_app_shows_on_the_class_a_text_names_is_in_sight
+    unseen = lambda do |code, on: { false => %w[Loud], true => %w[Loud] }, more: {}|
+      texts = { "a.rb" => code }
+      booted = { ran: Set.new, held: Set["Errors"], hooks: {}, holds: { "Kit::Errors" => on, "Card" => { false => [], true => [] } }.merge(more) }
+      Sigfactory::ReplacedCalls.new(texts, texts, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud].to_set, mixins: {}), ->(each) { LIBRARY.include?(each) }, booted:).held_unseen?("Loud", false)
+    end
+    on_class = ["Kit::Errors.include Loud", "Kit::Errors.singleton_class.prepend Loud", "Kit::Errors.extend(Loud)", "Errors.include(Loud)", "def go = Kit::Errors.include(Loud)", "class Kit::Errors\n  include Loud\nend"]
+    on_class.each { |code| refute unseen.(code), code }
+    on_class.each { |code| assert unseen.(code, on: { false => [], true => [] }), code }
+    ["Card.include(Loud)", "def go(errors) = errors.extend(Loud)", "Errors = Card.new\nErrors.extend(Loud)", "card.singleton_class.prepend(Loud)", "run { include Loud }", "Kit::Errors.send(:include, Loud)",
+     "Kit::Errors.include(Loud)\nCard.include(Loud)", "Kit::Errors.include(pick)"].each { |code| assert unseen.(code), code }
+    assert unseen.("Kit::Errors.extend(Loud)", on: { false => %w[Loud], true => [] }), "on its objects alone"
+    assert unseen.("Errors.include(Loud)", more: { "Late::Errors" => { false => [], true => [] } }), "either of two classes"
+  end
+
   def test_a_module_that_runs_on_an_object_of_a_made_class_is_given
     given = lambda do |code|
       texts = { "a.rb" => code }
