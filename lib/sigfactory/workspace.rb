@@ -4361,7 +4361,7 @@ module Sigfactory
       decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) unless plain?
       decisions = with_literals(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LITERAL_RESULTS"] == "1"
       decisions = with_same(decisions, methods, opened, texts, writer, facts, &hinted) if check
-      decisions = with_answers(decisions, methods, opened, texts, apart, writer, declaring, &hinted) if check && ENV["SIGFACTORY_ARGUMENT_ANSWERS"] == "1"
+      decisions = with_answers(decisions, methods, opened, called, texts, apart, writer, declaring, &hinted) if check && ENV["SIGFACTORY_ARGUMENT_ANSWERS"] == "1"
       decisions = with_lost_keys(decisions, methods, opened, texts, &hinted) if check
       decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, &hinted) if check
       decisions = steadied(decisions, methods, opened, called, texts, readers, declared, facts) if seen
@@ -4880,13 +4880,14 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # @rbs methods: Array[Results::Method]
     # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
     # @rbs texts: Hash[String, String]
     # @rbs apart: Hash[String, String] -- the app's other code
     # @rbs writer: Signatures::Writer
     # @rbs declaring: Array[String] -- the signatures' texts
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
-    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
-    def with_answers(decisions, methods, results, texts, apart, writer, declaring, &check)
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_answers(decisions, methods, results, calls, texts, apart, writer, declaring, &check)
       found = {} #: Hash[[String, Integer, String], ArgumentAnswers::Found]
       texts.each { |path, text| ArgumentAnswers.scan(text).each { found[[path, _1.line, _1.name]] = _1 } }
       return decisions if found.empty?
@@ -4898,7 +4899,14 @@ module Sigfactory
       settled = decisions.parameters.select(&:type).to_set { [_1.owner, _1.method, _1.parameter] } | decisions.interfaces.to_set { [_1.owner, _1.method, _1.parameter] }
       # A method of the app's that gives back its argument has a type
       # parameter as one of a library's does.
-      unsaid = Declarations.unsaid(declaring).to_set(&:to_s) | decisions.methods.select { Signatures::Writer::GIVEN.include?(_1.type) }.to_set(&:name)
+      unsaid = Declarations.unsaid(declaring)
+      decisions.methods.each { (unsaid[_1.name] ||= Set.new) << _1.owner if Signatures::Writer::GIVEN.include?(_1.type) }
+      above = writer.above("String").map { "::#{_1.delete_prefix("::")}" }
+      text = found.values.any? { |each| each.chain.any? { _1.first == "to_s" } } && Declarations.text?(declaring, :to_s)
+      # The methods that some caller hands a class, or a value of a type that may be one.
+      objects = {} #: Hash[String, bool]
+      plain = ->(type) { Results.arms(type).all? { |arm| %w[untyped nil].include?(arm) || (arm.match?(/\A::[A-Z][\w:]*(?:\[.*\])?\z/) && !%w[::Object ::BasicObject].include?(arm) && objects.fetch(arm) { objects[arm] = (writer.above(arm[/[A-Z][\w:]*/].to_s) & %w[Module Class]).none? }) } } #: ^(String) -> bool
+      classes = calls.reject { |call| call.spread.nil? && [*call.arguments.map(&:last), *call.keywords.values].all?(&plain) }.flat_map(&:reached).to_set
       definitions = Redefined.definitions(texts.merge(apart))
       ahead = found.values.flat_map { |each| each.chain.map { _1.first.to_s } }.uniq.select { |name| definitions.any? { answers_ahead?(_1, name, writer) } }.to_set
       rows = results.uniq { [_1.path, _1.line, _1.owner, _1.name, _1.singleton] }.filter_map do |row|
@@ -4908,8 +4916,8 @@ module Sigfactory
         next if settled.include?([key[0], row.singleton ? "self.#{row.name}" : row.name, each.parameter])
         next if writer.library_above?(key[0].delete_prefix("::"), row.singleton, row.name)
 
-        names = each.chain.map(&:first)
-        next if names.any? { |name| unsaid.include?(name) || ahead.include?(name) }
+        next if each.chain.any? { ahead.include?(_1.first.to_s) }
+        next if ArgumentAnswers.unsaid?(each.chain, unsaid, above, text: text, object: !classes.include?("#{key[0]}#{row.singleton ? "." : "#"}#{row.name}"))
 
         ArgumentAnswers::Row.new(owner: key[0], name: row.name, singleton: row.singleton, parameter: each.parameter, chain: each.chain)
       end

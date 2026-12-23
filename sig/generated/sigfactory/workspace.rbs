@@ -1892,13 +1892,14 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # @rbs methods: Array[Results::Method]
     # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
     # @rbs texts: Hash[String, String]
     # @rbs apart: Hash[String, String] -- the app's other code
     # @rbs writer: Signatures::Writer
     # @rbs declaring: Array[String] -- the signatures' texts
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
-    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
-    def with_answers: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_answers: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
 
     # Whether a definition of the app's may answer a method of the name
     # where the signatures speak of a library's: any but a def on a class of

@@ -1886,6 +1886,11 @@ module Sigfactory
       # : (String, bool, String) -> bool
       def library_above?: (String, bool, String) -> bool
 
+      # The class named with what else its objects answer from.
+      # @rbs name: String
+      # : (String) -> Array[String]
+      def above: (String) -> Array[String]
+
       # Whether a library's signatures give the method to a class or module
       # above the app's, Object among them.
       # @rbs owner: String

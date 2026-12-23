@@ -28,6 +28,20 @@ class ArgumentAnswersTest < Minitest::Test
     ].each { assert_empty found(_1), _1 }
   end
 
+  # A name counts only on the classes that may answer it there.
+  def test_the_names_whose_type_does_not_say_what_they_give
+    signature = "class Module\n  def name: %a{implicitly-returns-nil} () -> String\nend\nclass Encoding\n  def name: () -> String\n  alias to_s name\nend\n" \
+                "class Array[E]\n  def delete: [T] (E) { (E) -> T } -> (E | T)\n  def map: [T] () { (E) -> T } -> Array[T]\n  alias collect map\nend\nclass IO\n  def self.select: [X] (X) -> X\nend\nclass Late < Module\n  alias label name\nend\n"
+    unsaid = Sigfactory::Declarations.unsaid([signature])
+    assert_equal({ "name" => Set["::Module"], "delete" => Set["::Array"], "map" => Set["::Array"], "collect" => Set["::Array"], "select" => Set["singleton(::IO)"], "label" => Set["::Late"] }, unsaid)
+    ask = ->(names, text: true, object: true) { Answers.unsaid?(names.map { [_1] }, unsaid, %w[::String ::Object], text: text, object: object) }
+    [%w[to_s strip delete upcase], %w[strip], %w[select], %w[name]].each { refute ask.(_1), _1 }
+    [%w[delete], %w[strip delete], %w[to_s split delete], %w[size name], %w[size select]].each { assert ask.(_1), _1 }
+    [%w[select], %w[name]].each { assert ask.(_1, object: false), _1 }
+    assert ask.(%w[to_s delete], text: false)
+    [["class A\n  def to_s: () -> String\nend", true], ["class A\n  def to_s: () -> \"a\"\n          | (Integer) -> ::String\nend", true], ["class A\n  def to_s: () -> Symbol\nend", false], ["class A\n  attr_reader to_s: String\nend", false]].each { |text, all| assert_equal all, Sigfactory::Declarations.text?([signature, text], :to_s), text }
+  end
+
   def test_each_method_has_an_interface_of_its_own
     rows = [["::Desk", "a?", false], ["::Desk", "a!", false], ["::Desk", "a?", true], ["::Up::Desk", "+", false]].map { |owner, name, singleton| Answers::Row.new(owner: owner, name: name, singleton: singleton, parameter: "x", chain: [["strip"], ["gsub", "\"a\"", "::Regexp"], %w[each block]]) }
     names = Answers.names(rows)

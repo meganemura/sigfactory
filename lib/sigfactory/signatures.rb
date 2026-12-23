@@ -3311,6 +3311,14 @@ module Sigfactory
         above.uniq.any? { |name, kind| outside?(name) && answers?(name, kind, method) }
       end
 
+      # The class named with what else its objects answer from.
+      # @rbs name: String
+      #: (String) -> Array[String]
+      def above(name)
+        found = [name, *ancestors_of(name, false).map(&:first)]
+        found.flat_map { [_1, *@declared.mixed_into(_1)] }.uniq
+      end
+
       # Whether a library's signatures give the method to a class or module
       # above the app's, Object among them.
       # @rbs owner: String

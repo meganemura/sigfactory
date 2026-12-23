@@ -37,6 +37,10 @@ module Sigfactory
     BLOCKS = %w[select filter reject each].freeze #: Array[String]
     # A call that may run any method, or that gives a class's own parameters.
     LEFT_OUT = %w[new allocate send public_send __send__ method public_method instance_eval instance_exec class_eval class_exec then yield_self tap try try! binding extend with_options].freeze #: Array[String]
+    # The calls that give a String on a String.
+    TEXTS = %w[to_s strip lstrip rstrip chomp chop squeeze delete delete_prefix delete_suffix tr tr_s gsub sub upcase downcase capitalize swapcase reverse].freeze #: Array[String]
+    # What a class or module itself is an object of.
+    CLASSES = %w[::Module ::Class].freeze #: Array[String]
     NAME = %r{\A(?:[a-z_]\w*[?!]?|[-+*/%])\z} #: Regexp
     # A string that RBS writes as Ruby does.
     PLAIN = /\A[ !#-\[\]-~&&[^#]]*\z/ #: Regexp
@@ -158,6 +162,29 @@ module Sigfactory
       when Prism::SymbolNode then node.unescaped.match?(/\A[a-z_]\w*[?!]?\z/) ? ":#{node.unescaped}" : nil
       when Prism::IntegerNode then node.value.to_s
       when Prism::RegularExpressionNode then "::Regexp"
+      end
+    end
+
+    # Whether a call of the chain may reach a method that does not say in its
+    # type what it gives. unsaid holds the classes with such a method, by
+    # name. What stands after `to_s`, where each one gives a String, is
+    # asked of String's own ancestors alone, and the first call of a value
+    # that is no class of no class's own methods.
+    # @rbs chain: Array[Array[String]]
+    # @rbs unsaid: Hash[String, Set[String]]
+    # @rbs above: Array[String] -- String and its ancestors
+    # @rbs text: bool -- whether each `to_s` gives a String
+    # @rbs object: bool -- whether no caller hands the method a class
+    #: (Array[Array[String]], Hash[String, Set[String]], Array[String], text: bool, object: bool) -> bool
+    def self.unsaid?(chain, unsaid, above, text:, object:)
+      string = false
+      chain.each_with_index.any? do |step, at|
+        name = step.first.to_s
+        owners = unsaid.fetch(name, Set.new) #: Set[String]
+        owners = owners & above if string
+        owners = owners.reject { _1.start_with?("singleton(") || CLASSES.include?(_1) } if at.zero? && object
+        string = TEXTS.include?(name) && (string || (name == "to_s" && text))
+        owners.any?
       end
     end
 

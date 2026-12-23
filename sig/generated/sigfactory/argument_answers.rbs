@@ -37,6 +37,12 @@ module Sigfactory
     # A call that may run any method, or that gives a class's own parameters.
     LEFT_OUT: Array[String]
 
+    # The calls that give a String on a String.
+    TEXTS: Array[String]
+
+    # What a class or module itself is an object of.
+    CLASSES: Array[String]
+
     NAME: Regexp
 
     # A string that RBS writes as Ruby does.
@@ -111,6 +117,19 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (Prism::Node) -> String?
     def self.literal: (Prism::Node) -> String?
+
+    # Whether a call of the chain may reach a method that does not say in its
+    # type what it gives. unsaid holds the classes with such a method, by
+    # name. What stands after `to_s`, where each one gives a String, is
+    # asked of String's own ancestors alone, and the first call of a value
+    # that is no class of no class's own methods.
+    # @rbs chain: Array[Array[String]]
+    # @rbs unsaid: Hash[String, Set[String]]
+    # @rbs above: Array[String] -- String and its ancestors
+    # @rbs text: bool -- whether each `to_s` gives a String
+    # @rbs object: bool -- whether no caller hands the method a class
+    # : (Array[Array[String]], Hash[String, Set[String]], Array[String], text: bool, object: bool) -> bool
+    def self.unsaid?: (Array[Array[String]], Hash[String, Set[String]], Array[String], text: bool, object: bool) -> bool
 
     # The names of the interfaces, by the method each is for. Two methods
     # whose names RBS would spell alike are told apart by a number.
