@@ -579,7 +579,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 97,
+        sigfactory: 98,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -649,6 +649,14 @@ def self.graphql_type_arguments = @graphql_type_arguments
       facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:rake_files] = declared && rake_files(asked["rake_files"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:required_constants] = (_ = required_constants(asked["requires"] || [], reader, declared ? missing : []))
+      facts[:library_calls] = {}
+      unless (sent = asked["library_calls"] || []).empty?
+        bundled = bundled(root)
+        required = asked["outside"] || [] #: Array[String]
+        outside = outside(root, required, bundled)
+        facts[:library_calls] = (_ = library_calls(sent, bundled.select { |_, runs| runs }.keys | outside))
+        facts[:inputs] = inputs.and(root, unpinned(root, required, outside)).to_h
+      end
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       File.write(path, JSON.generate(facts))
     end
@@ -3074,6 +3082,106 @@ def self.graphql_type_arguments = @graphql_type_arguments
         return "#{at}:#{line}" if ran || BindingUses.own?(File.read(path, encoding: "UTF-8"), line)
       end
       nil
+    end
+
+    # What the calls in the files of the libraries pass that may reach each
+    # asked class method, given as `Box.load` (LibraryCalls).
+    # @rbs asked: Array[String]
+    # @rbs files: Array[String]
+    #: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
+    def self.library_calls(asked, files)
+      require_relative "library_calls"
+      names = asked.map { _1.split(".", 2) }.group_by(&:last).transform_values { |pairs| pairs.map(&:first) }
+      selves = Class.ancestors.filter_map { Namespaces::MODULE_NAME.bind_call(_1)&.split("::")&.last }.to_set
+      found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
+
+      texts = files.lazy.map { File.read(_1, encoding: "UTF-8") }
+      sends = LibraryCalls::SENDS | LibraryCalls.renames(texts)
+      values = LibraryValues.of(texts, names.keys)
+      about = LibraryCalls.about(values)
+      texts.each do |text|
+        LibraryCalls.in(text, names, selves, sends, values, about).each { |name, passed| found.fetch(name).merge(passed) }
+      end
+      asked.to_h { |method| [method, found.fetch(method.split(".", 2).last.to_s).sort_by(&:to_json)] }
+    end
+
+    # The Ruby files that are neither the app's nor of the bundle: each that
+    # the boot loaded or that the app requires, given as required, and each
+    # that such a file requires by a path it writes, loaded or not.
+    # @rbs root: String
+    # @rbs required: Array[String]
+    # @rbs bundled: Hash[String, bool]
+    #: (String, Array[String], Hash[String, bool]) -> Array[String]
+    def self.outside(root, required, bundled)
+      require_relative "library_calls"
+      queue = [*$LOADED_FEATURES.select { _1.end_with?(".rb") }, *required.map { File.expand_path(_1, root) }].filter_map { real(_1) }
+      own = own_folders
+      read = Set.new #: Set[String]
+      while (file = queue.shift)
+        next if bundled.key?(file) || file.start_with?(*own) || !read.add?(file)
+
+        LibraryCalls.requires(File.read(file, encoding: "UTF-8")).each { |kind, path| queue.concat(required_files(kind, path, file, root)) }
+      end
+      read.reject { _1.start_with?("#{root}/") }
+    end
+
+    # The patterns of the files of the libraries that no lock pins: an
+    # edit changes one with no version changed.
+    # @rbs root: String
+    # @rbs required: Array[String]
+    # @rbs outside: Array[String]
+    #: (String, Array[String], Array[String]) -> Array[String]
+    def self.unpinned(root, required, outside)
+      pinned = [*Gem.path, (Bundler.bundle_path.to_s if defined?(Bundler)), *RbConfig::CONFIG.values_at("rubylibdir", "vendorlibdir", "sitelibdir")].compact.filter_map { real(_1) }
+      within = ->(path, folders) { folders.any? { |folder| "#{path}/".start_with?("#{folder}/") } } #: ^(String, Array[String]) -> bool
+      spelled = ->(path) { path.gsub(/[\[\]{}*?\\]/) { "\\#{_1}" } } #: ^(String) -> String
+      from = Pathname(root)
+      name = ->(path) { spelled.(Pathname(path).relative_path_from(from).to_s.sub(%r{\A(?!\.\./)}, "./")) } #: ^(String) -> String
+      loose = library_folders(root).reject { within.(_1, pinned) || "#{_1}/".start_with?(*own_folders) }
+      required.map(&spelled) | loose.map { "#{name.(_1)}/**/*.rb" } | outside.reject { within.(_1, pinned) }.map(&name)
+    end
+
+    # The folders of sigfactory itself, which runs beside the app.
+    #: () -> Array[String]
+    def self.own_folders = [File.realpath("../..", __dir__ || "."), real(Gem.loaded_specs["sigfactory"]&.full_gem_path.to_s)].compact.map { "#{_1}/" }
+
+    # The folders of the bundle's gems and of Ruby, the inner ones first. A
+    # checkout of several gems is a gem's folder too.
+    # @rbs root: String
+    #: (String) -> Array[String]
+    def self.library_folders(root)
+      gems = Gem.loaded_specs.values.reject { _1.name == "sigfactory" }.filter_map { real(_1.full_gem_path) } - [root]
+      paths = [*RbConfig::CONFIG.values_at("rubylibdir", "vendorlibdir", "sitelibdir").compact, *$LOAD_PATH.map(&:to_s)].filter_map { real(_1) }
+      (gems | paths.reject { |path| "#{path}/".start_with?("#{root}/") || path == "/" }).sort_by { -_1.size }
+    end
+
+    # Each Ruby file of the bundle and of Ruby, with whether a process that
+    # runs the app may load it: a gem's own tests run in none. sigfactory
+    # runs beside the app, whichever copy of it the bundle holds.
+    # @rbs root: String
+    #: (String) -> Hash[String, bool]
+    def self.bundled(root)
+      # The inner folder says what a file is.
+      own = own_folders
+      found = {} #: Hash[String, bool]
+      library_folders(root).each do |dir|
+        Dir.glob("**/*.rb", base: dir) do |path|
+          found["#{dir}/#{path}"] = !path.match?(%r{\A(?:test|spec|features)/}) unless found.key?("#{dir}/#{path}")
+        end
+      end
+      found.reject { |file, _| file.start_with?(*own) }
+    end
+
+    # The files that a require of a written path may run, among the ones
+    # that are there.
+    # @rbs kind: Symbol
+    # @rbs path: String
+    # @rbs file: String
+    # @rbs root: String
+    #: (Symbol, String, String, String) -> Array[String]
+    def self.required_files(kind, path, file, root)
+      from = kind == :require_relative ? [File.dirname(file)] : [root, *$LOAD_PATH.map(&:to_s)]
+      from.flat_map { |dir| [path, "#{path}.rb"].map { File.expand_path(_1, dir) } }.uniq.select { File.file?(_1) && !_1.end_with?(".so") }.filter_map { real(_1) }
     end
 
     # Each method that a Proc, or an object of a class below it, answers and
