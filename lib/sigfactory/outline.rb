@@ -1083,12 +1083,12 @@ module Sigfactory
     #: (Prism::Node) -> Array[[String, String, Integer, Integer]]
     def self.own_variable_sets_in(tree)
       statements = tree.is_a?(Prism::ProgramNode) ? tree.statements.body : [] #: Array[Prism::Node]
-      statements.flat_map do |node|
+      statements.flat_map do |node| #$ [String, String, Integer, Integer]
         path = node.is_a?(Prism::ClassNode) ? node.constant_path : nil
         body = node.is_a?(Prism::ClassNode) ? node.body : nil
         next [] unless path.is_a?(Prism::ConstantReadNode) && body
 
-        body.compact_child_nodes.flat_map do |child|
+        body.compact_child_nodes.flat_map do |child| #$ [String, String, Integer, Integer]
           next [] unless child.is_a?(Prism::DefNode) && child.receiver.nil?
 
           own_calls(child).map { |call, variable| ["::#{path.name}", variable, call.location.start_line, call.location.start_offset] }
@@ -1627,7 +1627,7 @@ module Sigfactory
       result = Prism.parse(text)
       return [] unless result.success?
 
-      result.value.statements.body.flat_map do |node|
+      result.value.statements.body.flat_map do |node| #$ [String, String, Reference]
         next [] unless node.is_a?(Prism::CallNode) && (target = node.receiver && written(node.receiver))
 
         how, arguments = if %i[include extend].include?(node.name)
