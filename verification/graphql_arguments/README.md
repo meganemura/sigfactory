@@ -44,6 +44,14 @@ Two enum values of different classes write `def mixed: () -> ::String | ::Symbol
 - **An enum is written as the class of its values** (8 lines): `where(status: status)`, `order(by => :desc)`, `pluck(by)`. Written as its values, `"paid" | "pending" | "shipped"`, it is as exact, and in a patched copy, with `ID` untyped too, the diagnostics of the app went from 36 to 20.
 - **The model's own overloads** (6 lines): a `String` for an enum column, and a `Time` beside a `TimeWithZone`. Both are refused with no GraphQL in the app (`verification/query_arguments/hashes.rb`).
 
+### After the fix
+
+On b04146c6a the seven causes, the parentheses, and the two makers of false findings are closed. Where a flag or a def's default lets another value in, the rule widens the type and keeps it, so `built_ways.rb` asks only that every value is in the type. 17 newer apps ask what runs beside `visible?`: an enum value's `authorized?` that raises, a handler that raises the error of another one, an input object with a `prepare`, one whose only argument is hidden, `GraphQL::Schema::Visibility`, and five more ways to call `resolve` with nothing. 13 hold.
+
+The other four are one cause: **a `visible?` that a text gives after the boot**, by `define_singleton_method` on an argument or on the schema, by `class_eval` of the argument class, or by a `prepend` in a method. The booted app showed none, so a required argument that is then hidden brings nil. A `visible?` that a text defines and the boot did not run should count as one that every declaration has.
+
+`typical_code.rb` prints 9 lines more and not 24: two true ones, six of the model's own overloads, and `Order.order(by || :id)`, where the checker makes `:id` a `::Symbol`. That one goes with the same change as the others of its kind: a refusal of a query should stand only where no value of the type fits.
+
 ```bash
 GEM_PATH=<folder>:$(ruby -e 'puts Gem.default_dir') ruby verification/graphql_arguments/built_ways.rb <checkout> [PART OF A NAME...]
 SIGFACTORY=<checkout> SHOP=<booted shop with graphql> ruby verification/graphql_arguments/typical_code.rb <new folder>
