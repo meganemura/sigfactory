@@ -8,6 +8,18 @@ class CollectionFlowTest < Minitest::Test
     ["::Integer", "[]", "::Array[untyped]", "::Hash[untyped, untyped]", "::Order::Relation[::Order]", "singleton(::Box)", "::Range[::Integer]"].each { refute_match Sigfactory::CollectionFlow::COLLECTION, _1 }
   end
 
+  # An object of the app gets each element in its own `==`, and the list
+  # itself where the list is what is compared.
+  def test_a_call_that_hands_an_element_to_what_it_is_given
+    pairs = "::Array[[::Integer, ::Float]]"
+    asked = [[:include?, pairs, "::Cut"], [:|, pairs, "(::Array[T(9)] | ::_ToAry[T(9)])"], [:any?, pairs, "untyped"], [:==, "::Array[::String]", "::Array[::Cut]"], [:key?, "::Hash[[::Integer, ::Float], ::String]", "::Cut"],
+             [:value?, "::Hash[::Symbol, ::Array[::String]]", "::Cut"], [:include?, pairs, "::Date::Error"]]
+    asked.each { |name, receiver, given| assert Sigfactory::CollectionFlow.asks?(name, receiver, [given]), [name, receiver, given].inspect }
+    left = [[:include?, pairs, "[::Integer, ::Float]"], [:first, pairs, "::int"], [:include?, "::Array[::String]", "::Cut"], [:[], "::Hash[::Cut, [::Integer, ::Float]]", "::Cut"], [:join, "::Array[::Array[::String]]", "::string"],
+            [:==, "::Array[::String]", "({ a: ::Integer, b?: :c } | \"::Cut\" | nil)"], [:==, "::String", "::Cut"]]
+    left.each { |name, receiver, given| refute Sigfactory::CollectionFlow.asks?(name, receiver, [given]), [name, receiver, given].inspect }
+  end
+
   def test_elements_and_data
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))

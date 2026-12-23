@@ -11,6 +11,7 @@ module Sigfactory
   # A container type at construction is not evidence for its contents
   # after mutation. Keep aliases of local and memoized literals together.
   class CollectionFlow
+    # @rbs @code: Assigned::Code
     # @rbs @literal: Set[Prism::Node]
     # @rbs @keys: Set[[String, Integer, String, String]]
     # @rbs @hashes: Set[[String, Integer, String, Integer]]
@@ -57,7 +58,10 @@ module Sigfactory
     # places has where the checker typed a variable as one of those: a write
     # of a local by its column, one of an instance variable by its name, and
     # a call by its name, whose receiver is one. nested has the same of a
-    # collection that holds others.
+    # collection that holds others, or that may. loose has the calls that may
+    # change a receiver whose type the checker does not know: such a one may
+    # be a collection that another of them holds. drops has the calls of an
+    # iterator of Ruby's own, which hands on nothing its block ends with.
     Typed = Data.define(
       :locals, #: Set[[String, Integer, Integer]]
       :variables, #: Set[[String, Integer, String]]
@@ -65,9 +69,11 @@ module Sigfactory
       :refused, #: Set[[String, Integer, String]]
       :handed, #: Set[[String, Integer, String]]
       :places, #: Set[[String, Integer, Integer | String]]
-      :nested #: Set[[String, Integer, Integer | String]]
+      :nested, #: Set[[String, Integer, Integer | String]]
+      :loose, #: Set[[String, Integer, String]]
+      :drops #: Set[[String, Integer, String]]
     )
-    UNTYPED = Typed.new(locals: Set.new, variables: Set.new, stores: Set.new, refused: Set.new, handed: Set.new, places: Set.new, nested: Set.new) #: Typed
+    UNTYPED = Typed.new(locals: Set.new, variables: Set.new, stores: Set.new, refused: Set.new, handed: Set.new, places: Set.new, nested: Set.new, loose: Set.new, drops: Set.new) #: Typed
 
     # The type of a value whose parts the checker knows: a class with type
     # arguments, a tuple, as `Array(1)` and `divmod` give, or a record. The
@@ -99,12 +105,49 @@ module Sigfactory
     # The reads that may give back the receiver itself.
     PLACE_BACK = (PLACE_READS & SELF_RETURNING | %i[presence]).freeze #: Array[Symbol]
 
+    # Every call that may give back the receiver itself, the ones that change
+    # it among them, but `tap` and its like, whose block is a change already.
+    GIVES_BACK = (SELF_RETURNING | %i[presence clear sort! sort_by! shuffle! reverse! rotate! map! collect! select! filter! reject! uniq! compact! flatten!
+                                      merge! transform_values! transform_keys! delete_if keep_if add add?]).freeze #: Array[Symbol]
+
+    # The iterators of Ruby's own classes that take no notice of what their
+    # block ends with, and the types whose they are. An Enumerator's is not
+    # here: `xs.map.each { … }` hands the value on to `map`.
+    DROPS = %i[each each_with_index each_with_object each_pair each_key each_value each_entry each_slice each_cons each_index reverse_each cycle
+               each_char each_byte each_line times upto downto step].freeze #: Array[Symbol]
+    DROPPERS = /\A(?:\[(?!\])|::(?:Array|Hash|Set|Range)\[|::(?:Integer|String)\z)/ #: Regexp
+
     # The comparisons that ask the other value, where it answers to_ary or
     # to_hash, and so hand it the receiver.
-    ASKING = %i[== != ===].freeze #: Array[Symbol]
+    ASKING = %i[== != === eql? <=>].freeze #: Array[Symbol]
 
-    # The types whose own comparison changes nothing.
-    ASKED = /\A(?:[\[{"\d-]|:(?!:)|(?:nil|true|false|bool)\b)|\A::(?:Array|Hash|String|Symbol|Integer|Float|Range|NilClass)\b(?!::)/ #: Regexp
+    # The reads of a hash that ask a value only about the keys.
+    KEYED = %i[[] dig fetch key? has_key? include? member? values_at slice except].freeze #: Array[Symbol]
+
+    # A hash none of whose keys is a collection.
+    FLAT_KEYS = /\A::Hash\[(?:(?:::[A-Z]\w*)+|[^,:\[{(]+),/ #: Regexp
+
+    # A type of which every class it names is one of Ruby's own whose
+    # comparison changes nothing: any other may be handed what it is compared
+    # with. A literal has the type the method asks for (`::int`, `_Key`).
+    HARMLESS = /\A(?:[\s\[\]{}()|&?,]|=>|"(?:[^"\\]|\\.)*"|-?\d+|:(?!:)(?:"(?:[^"\\]|\\.)*"|\w+[?!]?)|\w+[?!]?:(?!:)|(?:nil|true|false|bool)\b|
+                ::(?:Array|Hash|Set|String|Symbol|Integer|Float|Rational|Complex|Range|Regexp|NilClass|TrueClass|FalseClass|Date|Time|DateTime)\b(?!::)|
+                ::(?:int|real|string|interned|boolish|boolean|range|_ToInt|_ToStr|Hash::_Key)\b(?!::))*\z/x #: Regexp
+
+    # Whether a call that leaves its receiver as it is may hand it, or a
+    # collection it holds, to one of the values it is given: `==` hands the
+    # receiver to an object that answers to_ary, and `include?`, `any?`, `|`,
+    # and more hand each element to the value's own `==`, `===`, or `eql?`.
+    # @rbs name: Symbol
+    # @rbs receiver: String
+    # @rbs given: Array[String]
+    #: (Symbol, String, Array[String]) -> bool
+    def self.asks?(name, receiver, given)
+      return false unless receiver.match?(COLLECTION) && (ASKING.include?(name) || receiver.match?(NESTED))
+      return false if given.all? { _1.match?(HARMLESS) }
+
+      !(KEYED.include?(name) && receiver.match?(FLAT_KEYS))
+    end
 
     # A store of an untyped value may store anything, and one in a union
     # says nothing of the one collection that it reaches.
@@ -127,20 +170,33 @@ module Sigfactory
       end
       handed = Set.new #: Set[[String, Integer, String]]
       places = Set.new #: Set[[String, Integer, Integer | String]]
+      loose = Set.new #: Set[[String, Integer, String]]
       calls.each do |row|
         given = [*row.arguments.map(&:last), *row.keywords.values]
-        read = PLACE_READS.include?(row.name.to_sym) && !(ASKING.include?(row.name.to_sym) && given.any? { !_1.match?(ASKED) })
+        asks = !STORES.include?(row.name.to_sym) && asks?(row.name.to_sym, row.receiver_type.to_s, given)
+        read = PLACE_READS.include?(row.name.to_sym) && !asks
         places << [row.path, row.line, row.name] if row.receiver_type.to_s.match?(PLACES)
-        refused << [row.path, row.line, row.name] if row.receiver_type.to_s.match?(PLACES) && (!read || given.include?("untyped"))
+        refused << [row.path, row.line, row.name] if asks || (row.receiver_type.to_s.match?(PLACES) && (!read || given.include?("untyped")))
+        loose << [row.path, row.line, row.name] if (row.kind != "typed" || row.receiver_type.to_s.include?("untyped")) && (!PLACE_READS.include?(row.name.to_sym) || given.any? { !_1.match?(HARMLESS) })
         handed << [row.path, row.line, row.name] if !read && given.any? { _1.match?(PLACES) }
+      end
+      drops = Set.new #: Set[[String, Integer, String]]
+      other = Set.new #: Set[[String, Integer, String]]
+      calls.each do |row|
+        next unless DROPS.include?(row.name.to_sym)
+
+        (row.kind == "typed" && row.receiver_type.to_s.match?(DROPPERS) ? drops : other) << [row.path, row.line, row.name]
       end
       writes.each { places << [_1.path, _1.line, _1.column] if _1.type.match?(PLACES) }
       assignments.each { places << [_1.path, _1.line, _1.name] if _1.type.to_s.match?(PLACES) }
       nested = Set.new #: Set[[String, Integer, Integer | String]]
       writes.each { nested << [_1.path, _1.line, _1.column] if _1.type.match?(NESTED) }
       assignments.each { nested << [_1.path, _1.line, _1.name] if _1.type.to_s.match?(NESTED) }
+      # What the checker says of a tuple in a chain it refuses may be the type
+      # of an element of it.
+      calls.each { nested << [_1.path, _1.line, _1.name] if _1.receiver_type.to_s.match?(NESTED) || (_1.kind != "typed" && _1.receiver_type.to_s.match?(PLACES)) }
       Typed.new(locals: writes.select { _1.type.match?(COLLECTION) }.to_set { [_1.path, _1.line, _1.column] },
-                variables: assignments.select { _1.type.to_s.match?(COLLECTION) }.to_set { [_1.path, _1.line, _1.name] }, stores: accepted, refused:, handed:, places:, nested:)
+                variables: assignments.select { _1.type.to_s.match?(COLLECTION) }.to_set { [_1.path, _1.line, _1.name] }, stores: accepted, refused:, handed:, places:, nested:, loose:, drops: drops - other)
     end
 
     attr_reader :defs #: Set[[String, Integer]]
@@ -532,6 +588,7 @@ module Sigfactory
     # @rbs typed: Typed
     #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool, ?typed: Typed) -> void
     def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, result_flow: false, typed: UNTYPED)
+      @code = code
       @typed = typed
       @named = named
       @result_flow = result_flow
@@ -569,8 +626,9 @@ module Sigfactory
       params = methods.to_h { [_1.node.name, _1.node.parameters] }
       exposing = Set.new #: Set[String]
       flat = flat_literals(methods)
-      gone = let_go(methods)
+      gone, holding = let_go(methods)
       [arrays, changed].each { _1.merge(gone) }
+      loose = [] #: Array[[Assigned::Def, String]]
       methods.each do |entry|
         fn = entry.node
         nodes = [fn] #: Array[Prism::Node]
@@ -631,8 +689,7 @@ module Sigfactory
             if formals && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
               bindings(node, formals).each do |target, actual|
                 bound << actual
-                source = reference(fn.name, actual)
-                edges << [source, target] if source
+                references(fn.name, actual).each { edges << [_1, target] }
                 if container?(actual)
                   arrays << target
                   reads << target
@@ -646,8 +703,7 @@ module Sigfactory
                    part.is_a?(Prism::SplatNode) || part.is_a?(Prism::AssocSplatNode)
                   escaped.concat(part.compact_child_nodes)
                 elsif !bound.include?(part)
-                  ref = reference(fn.name, part)
-                  changed << ref if ref
+                  changed.merge(references(fn.name, part))
                 end
               end
             end
@@ -665,6 +721,13 @@ module Sigfactory
                 changed << receiver
               end
             end
+            # A block given by name is handed each element: a method's own
+            # name says what it does, and any other object may do anything.
+            if @typed.nested.include?([entry.path, node.location.start_line, node.name.to_s]) && node.block.is_a?(Prism::BlockArgumentNode)
+              name = CollectionFlow.literal_name(node.block.expression)
+              passed = PLACE_READS.include?(name) ? [] : references(fn.name, node.receiver) #: Array[String]
+              [arrays, changed, reads].each { _1.merge(passed) }
+            end
             # A list that no write names, such as the one `tap` hands to its
             # block or an element of another, is changed under each name that
             # the store reaches it by.
@@ -675,6 +738,16 @@ module Sigfactory
               held = named.filter_map { |part| reference(fn.name, part) }
               held = [fn.name.to_s] if held.empty?
               [arrays, changed, reads].each { _1.merge(held) }
+            end
+            if @typed.loose.include?(at)
+              parts = [node.receiver, node.arguments].compact #: Array[Prism::Node]
+              parts.each { |part| parts.concat(part.compact_child_nodes) }
+              parts.each { |part| (ref = reference(fn.name, part)) && loose << [entry, ref] }
+            end
+            # `(xs << x).push(y)` and `(a || b).push(y)` store in what the
+            # parentheses give.
+            if receiver.nil? && (MUTATORS.include?(node.name) || STORES.include?(node.name) || REFLECTS.include?(node.name) || mutating_send?(node))
+              changed.merge(references(fn.name, node.receiver))
             end
             next unless receiver
 
@@ -712,6 +785,14 @@ module Sigfactory
           result = reference(fn.name, last)
           edges << [fn.name.to_s, result] if result
         end
+      end
+      # A value of no known type that a collection of others leads to may
+      # be one of those.
+      grow(holding, edges)
+      loose.each do |entry, ref|
+        next unless holding.include?(ref)
+
+        [arrays, changed, uses.fetch(entry)].each { _1 << ref }
       end
       # The checker takes a literal's type from its elements alone, so no
       # store in one is accepted.
@@ -773,9 +854,10 @@ module Sigfactory
 
     # The variables that hold a tuple or a record whose value the texts let
     # go of somewhere, where any code may move its elements, and the ones
-    # that hold another collection whose value ends a block or a case takes.
+    # that hold another collection whose value ends a block or a case takes;
+    # and every variable that holds a tuple or another collection.
     # @rbs methods: Array[Assigned::Def]
-    #: (Array[Assigned::Def]) -> Set[String]
+    #: (Array[Assigned::Def]) -> [Set[String], Set[String]]
     def let_go(methods)
       gone = Set.new #: Set[String]
       held = Set.new #: Set[String]
@@ -823,11 +905,19 @@ module Sigfactory
       found.each do |entry, name, node|
         next if gone.include?(name) || !(held.include?(name) || other.include?(name))
 
-        flow = (flows[entry] ||= Places.new(entry.node, PLACE_READS, PLACE_BACK))
+        flow = (flows[entry] ||= Places.new(entry.node, PLACE_READS, PLACE_BACK, GIVES_BACK, ->(call) { drops?(entry, call) }))
         gone << name if (held.include?(name) && !flow.kept?(node)) || flow.leaves?(node, nested.include?(name))
       end
-      gone
+      [gone, held | nested]
     end
+
+    # Whether a call is an iterator of Ruby's own that takes no notice of what
+    # its block ends with. A def of the name in the texts may be one of a
+    # subclass, or take the place of Ruby's.
+    # @rbs entry: Assigned::Def
+    # @rbs call: Prism::CallNode
+    #: (Assigned::Def, Prism::CallNode) -> bool
+    def drops?(entry, call) = @typed.drops.include?([entry.path, call.location.start_line, call.name.to_s]) && !@code.defines?(call.name)
 
     # The name a scan gives the variable a node reads or writes.
     # @rbs entry: Assigned::Def
