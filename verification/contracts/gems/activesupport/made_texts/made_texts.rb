@@ -65,6 +65,7 @@ module Contracts
     # The classes below Hash with a reject of their own, and the verifier
     # with an encode of its own. An app holds the ones its gems bring.
     stands_on "activesupport", { "lib/active_support/hash_with_indifferent_access.rb" => ["ActiveSupport::HashWithIndifferentAccess#reject: dup.tap { |hash| hash.reject!(*args, &block) }"] }
+    stands_on "activesupport", { "lib/active_support/ordered_hash.rb" => ["ActiveSupport::OrderedHash#reject: dup.tap { |hash| hash.reject!(*args, &block) }"] }, where_loaded: true
     stands_on "rack", { "lib/rack/headers.rb" => ["Rack::Headers#reject: hash = dup"] }, where_loaded: true
     stands_on "hashie", { "lib/hashie/mash.rb" => [["Hashie::Mash#reject: self.class.new(super)", "Hashie::Mash#reject: self.class.new(super(&blk))"]] }, part: :hashie, loaded: false, where_loaded: true
     stands_on "sinatra", { "lib/sinatra/indifferent_hash.rb" => ["Sinatra::IndifferentHash#reject: dup.tap { |hash| hash.reject!(*args, &block) }"] }, part: :sinatra, loaded: false, where_loaded: true
@@ -118,7 +119,7 @@ module Contracts
     # The elements are untyped, and not what the list held: a nil among them
     # is what people call it to take out, and RBS has no way to say that it is
     # gone, so a checker would refuse the right code after it.
-    gives "Hash#compact_blank", "() -> ::Hash[K, untyped]", by: ["Hash#compact_blank", "ActiveSupport::HashWithIndifferentAccess#reject", "Rack::Headers#reject", "Hashie::Mash#reject", "Sinatra::IndifferentHash#reject"], core: "Hash#reject", closed: true, library_value: true, expands: "plain_lists"
+    gives "Hash#compact_blank", "() -> ::Hash[K, untyped]", by: ["Hash#compact_blank", "ActiveSupport::HashWithIndifferentAccess#reject", "ActiveSupport::OrderedHash#reject", "Rack::Headers#reject", "Hashie::Mash#reject", "Sinatra::IndifferentHash#reject"], core: "Hash#reject", closed: true, library_value: true, expands: "plain_lists"
     # The def is Enumerable's, which gives a lazy list
     # for a lazy one, so the type is written on Array alone.
     gives "Array#compact_blank", "() -> ::Array[untyped]", by: "Enumerable#compact_blank", answered_by: "Enumerable", core: "Array#reject", closed: true, library_value: true, expands: "plain_lists"

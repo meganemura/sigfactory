@@ -2461,7 +2461,7 @@ def self.check_scripts = @check_scripts
 
       # The classes of the libraries with a reject of their own that gives a
       # hash of the class. The contract stands on the body of each.
-      REJECTING = %w[ActiveSupport::HashWithIndifferentAccess Rack::Headers Hashie::Mash Sinatra::IndifferentHash].freeze #: Array[String]
+      REJECTING = %w[ActiveSupport::HashWithIndifferentAccess ActiveSupport::OrderedHash Rack::Headers Hashie::Mash Sinatra::IndifferentHash].freeze #: Array[String]
 
       # Whether reject gives a list on each list and a hash on each hash: it
       # is Ruby's own, or that of a class of REJECTING. A class that answers
