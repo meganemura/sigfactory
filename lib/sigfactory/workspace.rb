@@ -3059,6 +3059,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       end
       if check && seen && ENV["SIGFACTORY_INTERFACES"] == "1"
         open = redefined.merge(named)
+        # The interfaces are held to what a check says, and a check joins
+        # types as the checker does.
+        project.exact_joins(false)
         decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, apart, seen[1], doubted, open) do |tried|
           project.returning_nil(false)
           write_wanted(writer.files_for(tried, hypotheses: @hypotheses))
