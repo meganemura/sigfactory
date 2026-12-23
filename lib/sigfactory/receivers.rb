@@ -27,6 +27,8 @@ module Sigfactory
     # out from mixins. views: the view classes Rails makes at run time for
     # the controllers and mailers, one each, as subclasses of
     # ActionView::Base with no name, which no class can inherit from.
+    # lineages: the superclasses of a class that is unknown here, where the
+    # booted app says them all.
     Hierarchy = Data.define(
       :parents, #: Hash[String, String?]
       :modules, #: Set[String]
@@ -34,7 +36,8 @@ module Sigfactory
       :closed, #: Set[String]
       :open, #: Set[String]
       :hosts, #: Hash[String, Array[String]]
-      :views #: Set[String]
+      :views, #: Set[String]
+      :lineages #: Hash[String, Array[String]]
     )
 
     # The class Rails makes each view class a subclass of.
@@ -46,11 +49,12 @@ module Sigfactory
     # @rbs closed: Set[String]
     # @rbs open: Set[String]
     # @rbs views: Set[String]
-    #: (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], ?closed: Set[String], ?open: Set[String], ?views: Set[String]) -> Hierarchy
-    def self.hierarchy(parents:, modules:, mixins:, closed: Set.new, open: Set.new, views: Set.new)
+    # @rbs lineages: Hash[String, Array[String]]
+    #: (parents: Hash[String, String?], modules: Set[String], mixins: Hash[String, Array[String]], ?closed: Set[String], ?open: Set[String], ?views: Set[String], ?lineages: Hash[String, Array[String]]) -> Hierarchy
+    def self.hierarchy(parents:, modules:, mixins:, closed: Set.new, open: Set.new, views: Set.new, lineages: {})
       hosts = {} #: Hash[String, Array[String]]
       mixins.each { |host, names| names.each { (hosts[_1] ||= []) << host } }
-      Hierarchy.new(parents:, modules:, mixins:, closed:, open:, hosts:, views:)
+      Hierarchy.new(parents:, modules:, mixins:, closed:, open:, hosts:, views:, lineages:)
     end
 
     # The known classes below one class.
@@ -112,12 +116,13 @@ module Sigfactory
       unless parents.key?(writer)
         return true unless hierarchy.modules.include?(writer) && !hierarchy.open.include?(writer)
 
-        hosts = hierarchy.hosts.fetch(writer, [])
+        # A module that extends itself runs its methods on itself, too.
+        hosts = hierarchy.hosts.fetch(writer, []) - [writer]
         return true if hosts.empty? || !seen.add?(writer)
 
         return hosts.any? { shared?(hierarchy, reader, _1, seen.dup) }
       end
-      return related?(parents, reader, writer) if parents.key?(reader)
+      return related?(hierarchy, reader, writer) if parents.key?(reader)
 
       return true unless hierarchy.closed.include?(writer)
 
@@ -127,14 +132,26 @@ module Sigfactory
 
     # Whether one class inherits from the other, or a link between them is
     # unknown.
-    # @rbs parents: Hash[String, String?]
+    # @rbs hierarchy: Hierarchy
     # @rbs reader: String
     # @rbs writer: String
-    #: (Hash[String, String?], String, String) -> bool
-    def self.related?(parents, reader, writer)
-      down, rooted_down = ancestry(parents, reader)
-      up, rooted_up = ancestry(parents, writer)
+    #: (Hierarchy, String, String) -> bool
+    def self.related?(hierarchy, reader, writer)
+      down, rooted_down = lineage(hierarchy, reader)
+      up, rooted_up = lineage(hierarchy, writer)
       down.include?(writer) || up.include?(reader) || !rooted_down || !rooted_up
+    end
+
+    # The ancestry of a class with the superclasses the booted app gives of
+    # the first class that is unknown here. Its modules stay unknown, so a
+    # question about a module goes by `ancestry` alone.
+    # @rbs hierarchy: Hierarchy
+    # @rbs klass: String
+    #: (Hierarchy, String) -> [Array[String], bool]
+    def self.lineage(hierarchy, klass)
+      names, rooted = ancestry(hierarchy.parents, klass)
+      above = rooted ? nil : hierarchy.lineages[names.last.to_s]
+      above && !hierarchy.parents.key?(names.last.to_s) ? [names + above, true] : [names, rooted]
     end
 
     # Whether a class's whole ancestry is known and holds neither the

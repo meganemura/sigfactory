@@ -463,8 +463,14 @@ module Sigfactory
     # told to build a class of another name builds none of the app's.
     # @rbs formats: Set[String]
     # @rbs owned: Set[String?]
-    # : (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?]) -> Array[[String?, Integer]]
-    def self.variable_sets: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?]) -> Array[[ String?, Integer ]]
+    # kept holds where the blocks start that the caller found to run with
+    # self as it is (BlockSelf). With reach, a class or module statement in a
+    # block has its own self, and a call on self by a computed name, or in a
+    # module's def, is left to own_variable_sets.
+    # @rbs kept: Set[Integer]
+    # @rbs reach: bool
+    # : (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?], ?kept: Set[Integer], ?reach: bool) -> Array[[String?, Integer]]
+    def self.variable_sets: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?], ?kept: Set[Integer], ?reach: bool) -> Array[[ String?, Integer ]]
 
     # The iterators that the class of a literal defines itself and that
     # call their block with `yield`, so it runs with the caller's self.
@@ -528,15 +534,29 @@ module Sigfactory
     # so it reaches the class's family alone; a block may run with another
     # self, and a module's def with any class's.
     # @rbs text: String
-    # : (String) -> Array[[String, String, Integer, Integer]]
-    def self.own_variable_sets: (String) -> Array[[ String, String, Integer, Integer ]]
+    #
+    # With reach, also a call whose name the text does not give (nil), and
+    # one in a module's def, which writes on an object of what mixes the
+    # module in.
+    # @rbs reach: bool
+    # : (String, ?reach: bool) -> Array[[String, String?, Integer, Integer, String]]
+    def self.own_variable_sets: (String, ?reach: bool) -> Array[[ String, String?, Integer, Integer, String ]]
 
     # Only a class statement at the top of the text with a plain name is
     # sure to name the class it opens: a name in a module, or a path, may
     # resolve elsewhere. The caller drops a class a constant write names.
+    # With reach, a plain name in a class or module statement that is itself
+    # sure is sure too: such a statement opens the constant of the one around
+    # it, and never one from further out.
     # @rbs tree: Prism::Node
-    # : (Prism::Node) -> Array[[String, String, Integer, Integer]]
-    def self.own_variable_sets_in: (Prism::Node) -> Array[[ String, String, Integer, Integer ]]
+    # @rbs reach: bool
+    # : (Prism::Node, ?reach: bool) -> Array[[String, String?, Integer, Integer, String]]
+    def self.own_variable_sets_in: (Prism::Node, ?reach: bool) -> Array[[ String, String?, Integer, Integer, String ]]
+
+    # @rbs tree: Prism::Node
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Array[String]) -> Array[[String, String?, Integer, Integer, String]]
+    def self.own_sets_below: (Prism::Node, Array[String]) -> Array[[ String, String?, Integer, Integer, String ]]
 
     # The methods whose new name may write a constant the text does not
     # name, or run code that may.
@@ -565,8 +585,9 @@ module Sigfactory
     def self.ivar_targets: (Prism::Node) -> Array[Prism::InstanceVariableTargetNode]
 
     # @rbs definition: Prism::DefNode
-    # : (Prism::DefNode) -> Array[[Prism::Node, String]]
-    def self.own_calls: (Prism::DefNode) -> Array[[ Prism::Node, String ]]
+    # @rbs computed: bool
+    # : (Prism::DefNode, ?computed: bool) -> Array[[Prism::Node, String?]]
+    def self.own_calls: (Prism::DefNode, ?computed: bool) -> Array[[ Prism::Node, String? ]]
 
     # own holds the offsets of the calls own_variable_sets gives, which
     # reach one family and are left to it.
@@ -575,13 +596,20 @@ module Sigfactory
     # @rbs iterators: Array[String]
     # @rbs responded: Set[Prism::Node]
     # @rbs owned: Set[String?]
-    # : (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?]) -> Array[[String?, Integer]]
-    def self.variable_sets_in: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?]) -> Array[[ String?, Integer ]]
+    # @rbs kept: Set[Integer]
+    # @rbs reach: bool
+    # : (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?], ?kept: Set[Integer], ?reach: bool) -> Array[[String?, Integer]]
+    def self.variable_sets_in: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?], ?kept: Set[Integer], ?reach: bool) -> Array[[ String?, Integer ]]
 
-    # Each instance variable a tree writes, with its line.
+    # Each instance variable a tree writes, with its line. Without bodies,
+    # the class and module statements in it are left out: each opens a self
+    # of its own, whatever runs the block around it, and the checker reads
+    # its writes on that class. An attribute writer made there still counts,
+    # since `attribute_writers` reads no class statement in a block.
     # @rbs tree: Prism::Node
-    # : (Prism::Node) -> Array[[String?, Integer]]
-    def self.ivar_writes: (Prism::Node) -> Array[[ String?, Integer ]]
+    # @rbs bodies: bool
+    # : (Prism::Node, ?bodies: bool) -> Array[[String?, Integer]]
+    def self.ivar_writes: (Prism::Node, ?bodies: bool) -> Array[[ String?, Integer ]]
 
     ATTRIBUTE_WRITERS: Array[Symbol]
 
@@ -598,6 +626,9 @@ module Sigfactory
 
     HOOKED: Array[Symbol]
 
+    # Every name that a send may take to put a module's methods on an object.
+    MIXING: Array[Symbol]
+
     # The modules whose methods may run on an object of a class no static
     # mixin names, each as written, or nil when the text does not give the
     # module, with its line: an include, extend, or prepend on another
@@ -605,14 +636,28 @@ module Sigfactory
     # (a statement of a class or module body is the static one Outline
     # reads), and a method taken out of a module (instance_method, then
     # bind, bind_call, or define_method with it; unbind of any method).
+    # known holds the offsets of the mixers the caller has from the booted
+    # app (boot_mixers), which are left out.
     # @rbs text: String
-    # : (String) -> Array[[String?, Integer]]
-    def self.dynamic_mixins: (String) -> Array[[ String?, Integer ]]
+    # @rbs known: Set[Integer]
+    # : (String, ?known: Set[Integer]) -> Array[[String?, Integer]]
+    def self.dynamic_mixins: (String, ?known: Set[Integer]) -> Array[[ String?, Integer ]]
+
+    # The offsets of the calls of include, extend, and prepend whose hosts
+    # the booted app can say once it ran them: one with no receiver, or on a
+    # constant that `held` says names a class or a module, by its last name.
+    # Left out is one that mixes in on an object, or in a class that a block
+    # makes, which may have no name.
+    # @rbs text: String
+    # @rbs held: Set[String]
+    # : (String, Set[String]) -> Set[Integer]
+    def self.boot_mixers: (String, Set[String]) -> Set[Integer]
 
     # @rbs tree: Prism::Node
     # @rbs nested: bool
-    # : (Prism::Node, bool) -> Array[[String?, Integer]]
-    def self.dynamic_mixins_in: (Prism::Node, bool) -> Array[[ String?, Integer ]]
+    # @rbs known: Set[Integer]
+    # : (Prism::Node, bool, ?Set[Integer]) -> Array[[String?, Integer]]
+    def self.dynamic_mixins_in: (Prism::Node, bool, ?Set[Integer]) -> Array[[ String?, Integer ]]
 
     # The lines where the text writes an instance variable with a value
     # that reads the same variable, such as `@rows = @rows.where(...)` or

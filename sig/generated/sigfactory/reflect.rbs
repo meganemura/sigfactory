@@ -1283,6 +1283,15 @@ module Sigfactory
     # : (Namespaces, Array[Hash[String, untyped]]) -> Hash[String, String]
     def self.indexed: (Namespaces, Array[Hash[String, untyped]]) -> Hash[String, String]
 
+    # The superclasses, nearest first, of each library class that a class
+    # of the app inherits from, so a reader of two families of the app's
+    # classes knows that no class of the app stands above that class. A
+    # superclass never changes, so what the boot shows holds on. A class
+    # with no name is left out: no text names it.
+    # @rbs namespaces: Array[Hash[Symbol, untyped]]
+    # : (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
+    def self.lineages: (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
+
     # The name Signatures gives the singleton class of Rails.application
     # where the object answers methods of its own (Facts::APPLICATION_OBJECT).
     APPLICATION_OBJECT: String
