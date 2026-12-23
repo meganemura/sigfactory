@@ -111,6 +111,9 @@ module Sigfactory
     # give the string. A "partly" name
     # is one of which the text gives the start and the end, with a null
     # character where the rest stands. An "affix" is a word of Elsewhere::AFFIXES.
+    # A "builds" name is the string "new" where the call may run it as a
+    # method: the word is a value of many a hash and comparison, so no other
+    # string of it counts.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -197,6 +200,10 @@ module Sigfactory
     # its receiver.
     # The sends and method objects are ClosedWorld's, which every rule reads.
     BY_NAME = [*ClosedWorld::SENDS, *ClosedWorld::METHOD_OBJECTS, :define_method, :alias_method, :try, :try!].map(&:to_s).uniq.freeze #: Array[String]
+
+    # The calls that may run a method that a string among their arguments
+    # names: these, the folds, and any call with no receiver.
+    HANDS_ON = [*BY_NAME, "inject", "reduce"].freeze #: Array[String]
 
     # A Method object can receive its arguments later. Only immediate
     # dispatch consumes one selector and forwards the remaining arguments.
@@ -739,9 +746,10 @@ module Sigfactory
       end
 
       callers = method.callers.to_set
-      named = names.find { %w[symbol string].include?(_1.how) && _1.name == method.name }
+      # `Order.send(:new, 1)` runs initialize as `Order.new(1)` does.
+      named = names.find { %w[symbol string].include?(_1.how) && _1.name == method.name || method.name == "initialize" && _1.name == "new" && %w[symbol builds].include?(_1.how) }
       if named
-        spelled = named.how == "symbol" ? ":#{method.name}" : "\"#{method.name}\""
+        spelled = named.how == "symbol" ? ":#{named.name}" : "\"#{named.name}\""
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
       end
 
@@ -1281,6 +1289,7 @@ module Sigfactory
         note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil, around: []) }
         found << in_blocks(path, node.location.start_line, owner, node.name.to_s, blocked) if blocked && own
         publishes(node).each { note.(_1, "published") }
+        note.("new", "builds") if (node.receiver.nil? || HANDS_ON.include?(node.name.to_s)) && node.arguments&.arguments&.any? { _1.is_a?(Prism::StringNode) && _1.unescaped == "new" && !frame.data.key?(_1) }
         run_words(node).each { note.(_1, "run") }
         page_words(node).each { note.(_1, "run") }
         rails_words(node).each { note.(_1, "made") }

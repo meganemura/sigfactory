@@ -181,6 +181,22 @@ class ParametersTest < Minitest::Test
                  decide(method, [call], [string]))
   end
 
+  # `new` runs initialize, so its name opens that too. The string is the value
+  # of many a hash and comparison, so it counts only where a call may run it.
+  def test_the_name_of_new_opens_initialize
+    built = method("initialize")
+    calls = [call("new", reached: ["::Crate.new"], receiver: "const", receiver_type: "singleton(::Crate)")]
+    names = ->(line) { P.names_in(PATH, line, data: true) }
+    assert_equal({ "item" => "::Integer" }, decide(built, calls))
+    ['Crate.send(:new, "x")', 'Crate.send("new", "x")', "Crate.method(:new)", "kinds.map(&:new)", '["x"].inject(Crate, "new")', 'delegate "new", to: Crate'].each do |line|
+      assert_match(/\A(?::new|"new") at .* names it/, decide(built, calls, names.(line)).fetch("item"), line)
+    end
+    ['user.state == "new"', 'create(state: "new")', "render :new", "before_action :load, only: :new", 'test "new" do; end', "trait(:new) { state { 1 } }", 'user.authenticate("new")'].each do |line|
+      assert_equal({ "item" => "::Integer" }, decide(built, calls, Sigfactory::DataNames.settled(names.(line), [])), line)
+    end
+    assert_equal({ "item" => "::Integer" }, decide(method, [call], names.("Crate.send(:new)")))
+  end
+
   def test_a_send_by_a_name_that_is_no_literal_opens_the_private_methods_of_its_class_and_no_other
     dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: nil, around: [])
     assert_equal({ "item" => "a call at app/models/crate.rb:8 names the method it calls at run time, so sigfactory leaves its parameters untyped" },

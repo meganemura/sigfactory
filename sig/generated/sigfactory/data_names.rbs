@@ -27,7 +27,8 @@ module Sigfactory
 
     # The calls with no receiver, each with the places of its arguments that
     # are data. A test's text names the test, or is compared. `Minitest` makes
-    # `test_payload` of `test "payload"`, which is another name.
+    # `test_payload` of `test "payload"`, which is another name. factory_bot
+    # keeps the name of a `trait` and compares it.
     OWN: Hash[Symbol, Array[Integer]]
 
     # The calls that keep the text of a group or an example of RSpec.

@@ -17,3 +17,4 @@
 - With `SIGFACTORY_CLOSED_WORLD=1`, a call that leaves a parameter to a default that is no literal, as `def rows(user: Current.user)`, passes the type of that expression, where the checker settles it in a method of the same class. A list, a hash, and `self` stay untyped there.
 - With `Sigfactory.infer_types = true`, a call that passes keywords to a method that names none, as `label("large", size: 1)` for `def label(name, options = {})`, types the other parameters. All of them stayed untyped before.
 - With `Sigfactory.infer_types = true`, a `new(**attributes)` that a class method calls on its own class holds back the types of that class alone. Before, it held back the `initialize` of every class that could take the arguments.
+- With `Sigfactory.infer_types = true`, `Order.send(:new, 1)`, `Order.method(:new)`, `&:new`, and a fold by `:new` count as calls of `initialize`, so its parameters get no type that such a call may not hold.

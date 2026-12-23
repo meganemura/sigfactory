@@ -108,6 +108,9 @@ module Sigfactory
     # give the string. A "partly" name
     # is one of which the text gives the start and the end, with a null
     # character where the rest stands. An "affix" is a word of Elsewhere::AFFIXES.
+    # A "builds" name is the string "new" where the call may run it as a
+    # method: the word is a value of many a hash and comparison, so no other
+    # string of it counts.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -241,6 +244,10 @@ module Sigfactory
     # its receiver.
     # The sends and method objects are ClosedWorld's, which every rule reads.
     BY_NAME: Array[String]
+
+    # The calls that may run a method that a string among their arguments
+    # names: these, the folds, and any call with no receiver.
+    HANDS_ON: Array[String]
 
     # A Method object can receive its arguments later. Only immediate
     # dispatch consumes one selector and forwards the remaining arguments.
