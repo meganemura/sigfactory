@@ -96,6 +96,17 @@ module Sigfactory
 
     private
 
+    # The methods that a method of Ruby's own calls for the values it gives:
+    # every one of Enumerable goes through `each`, and so do those of a Set.
+    # @rbs name: String
+    # @rbs reached: Array[String]
+    # : (String, Array[String]) -> Array[String]
+    def asked: (String, Array[String]) -> Array[String]
+
+    # Those that take a list, or an object that says it is one, and those that
+    # add with the `+` of the elements.
+    ASKED: Hash[String, Array[String]]
+
     # @rbs name: String
     # : (String) -> String
     def last: (String) -> String

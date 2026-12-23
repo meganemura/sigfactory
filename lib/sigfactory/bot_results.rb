@@ -48,15 +48,47 @@ module Sigfactory
       end
       defs.group_by { _1.location.start_line }.filter_map do |line, found|
         method = found.first
-        next if method.nil? || found.size > 1 || held?(method)
+        next if method.nil? || found.size > 1 || held?(method) || abstract?(method)
 
         lists = ends(method.body).map { _1.uniq.sort }.uniq
         [line, lists] unless lists.empty?
       end.to_h
     end
 
-    # Whether the def holds a form that may give its caller a value, or
-    # raises to say that a class below answers.
+    # The first and the last line of each def whose every way through the
+    # body ends in a raise of its own, one that raises to say that a class
+    # below answers included.
+    # @rbs text: String
+    #: (String) -> Array[[Integer, Integer]]
+    def self.raising(text)
+      return [] unless RAISES.any? { text.include?(_1) }
+
+      found = [] #: Array[[Integer, Integer]]
+      queue = [Prism.parse(text).value] #: Array[Prism::Node]
+      while (node = queue.shift)
+        queue.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::DefNode) && !held?(node) && ends(node.body).include?([])
+
+        found << [node.location.start_line, node.location.end_line]
+      end
+      found
+    end
+
+    # Whether the def raises to say that a class below answers.
+    # @rbs method: Prism::DefNode
+    #: (Prism::DefNode) -> bool
+    def self.abstract?(method)
+      queue = method.compact_child_nodes
+      while (node = queue.shift)
+        return true if (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && node.name == :NotImplementedError
+
+        queue.concat(node.compact_child_nodes)
+      end
+      false
+    end
+    private_class_method :abstract?
+
+    # Whether the def holds a form that may give its caller a value.
     # @rbs method: Prism::DefNode
     #: (Prism::DefNode) -> bool
     def self.held?(method)
@@ -64,7 +96,6 @@ module Sigfactory
       while (node = queue.shift)
         return true if STOPS.any? { |stop| node.is_a?(stop) }
         return true if node.is_a?(Prism::CallNode) && (JUMPS.include?(node.name.to_s) || (node.name == :new && node.receiver&.slice.to_s.delete_prefix("::") == "Proc"))
-        return true if (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && node.name == :NotImplementedError
 
         queue.concat(node.compact_child_nodes)
       end

@@ -197,7 +197,7 @@ end
     assert_match(/registry: names the registry entry that builds the arguments for a class made for each model, so it goes with answered_by:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "(?) -> bool", by: ["ParcelPost::Stamp#code"], registry: "update") }.message)
     assert_match(/assumes: is a list of sentences/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["ParcelPost::Stamp#code"], assumes: [""]) }.message)
     contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code")
-    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil, registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil }], contract.gives
+    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil, registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil, compiled: [] }], contract.gives
     # A method of Ruby's own that the body calls, and another name of one.
     contract.gives("ParcelPost::Stamp#sent?", "() -> bool", by: ["ParcelPost::Stamp#code"], core: ["Time#<"], alias_of: "code", closed: true, library_value: true)
     assert_equal [["Time#<"], "code", true], contract.gives.last.values_at(:core, :alias_of, :library_value)
@@ -228,7 +228,7 @@ end
     # holds %{...}, with expands: and no generator.
     contract.gives("ParcelPost::<<self#stamp", "() -> ::%{application}", by: "ParcelPost::<<self#stamp", keeps: "@stamp", writers: ["stamp="], expands: "rails_application")
     assert_equal({ method: "ParcelPost::<<self#stamp", type: "() -> ::%{application}", by: ["ParcelPost::<<self#stamp"], defined_by: nil, shape: nil, reads: nil, writers: ["stamp="],
-                   through: nil, keeps: "@stamp", generator: nil, expands: "rails_application", answered_by: nil, registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil }, contract.gives.last)
+                   through: nil, keeps: "@stamp", generator: nil, expands: "rails_application", answered_by: nil, registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil, compiled: [] }, contract.gives.last)
     assert_match(/the type holds %\{...\} only with expands:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::%{application}", by: "ParcelPost::<<self#stamp") }.message)
     assert_match(/not "ink="/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::String", by: "ParcelPost::<<self#stamp", keeps: "@stamp", writers: ["ink="]) }.message)
     assert_match(/or a method of the object as Owner::<<self#name/, assert_raises(ArgumentError) { contract.gives("ParcelPost.stamp", "() -> ::String", by: "ParcelPost::<<self#stamp") }.message)

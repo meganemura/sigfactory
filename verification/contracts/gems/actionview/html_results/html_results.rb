@@ -8,8 +8,9 @@
 # the list on self, or with a buffer that something was added to, and
 # gives nothing else: no branch gives nil. So a call that returns gives an
 # ActiveSupport::SafeBuffer. tag with no name gives the builder of
-# elements, and tag with a value that may be nil may give either, so both
-# reach an overload that gives untyped, as raw and safe_join do for a value
+# elements, whose method for each element gives a buffer too; tag with a
+# value that may be nil may give either, so it
+# reaches an overload that gives untyped, as raw and safe_join do for a value
 # whose to_s, flatten, or join the app may define. README.md beside this
 # file says what it stands on.
 #
@@ -41,7 +42,9 @@ module Contracts
         "ActionView::Helpers::TagHelper#content_tag: tag_builder.content_tag_string(name, capture(&block), options, escape)",
         "ActionView::Helpers::TagHelper#content_tag: tag_builder.content_tag_string(name, content_or_options_with_block, options, escape)",
         "ActionView::Helpers::TagHelper#tag_builder: @tag_builder ||= TagBuilder.new(self)",
-        'ActionView::Helpers::TagHelper::TagBuilder#content_tag_string: "<#{name}#{tag_options}>#{PRE_CONTENT_STRINGS[name]}#{content}</#{name}>".html_safe'
+        'ActionView::Helpers::TagHelper::TagBuilder#content_tag_string: "<#{name}#{tag_options}>#{PRE_CONTENT_STRINGS[name]}#{content}</#{name}>".html_safe',
+        "ActionView::Helpers::TagHelper::TagBuilder#tag_string: content_tag_string(name, content, options, escape)",
+        'ActionView::Helpers::TagHelper::TagBuilder#self_closing_tag_string: "<#{name}#{tag_options(options, escape)}#{tag_suffix}".html_safe'
       ],
       "lib/action_view/helpers/url_helper.rb" => [
         'ActionView::Helpers::UrlHelper#link_to: content_tag("a", name || url, html_options, &block)',
@@ -80,8 +83,10 @@ module Contracts
     SAFE = "String#html_safe"
     PLUS = ["ActiveSupport::SafeBuffer#+", "ActiveSupport::SafeBuffer#concat"].freeze
     CONTENT = ["#{TAG}#content_tag", "#{TAG}#tag_builder", "#{BUILDER}#content_tag_string", SAFE].freeze
+    ELEMENTS = ["#{BUILDER}#tag_string", "#{BUILDER}#self_closing_tag_string", "#{BUILDER}#content_tag_string"].freeze
     PREVENTED = ["#{HELPERS}::ContentExfiltrationPreventionHelper#prevent_content_exfiltration", *PLUS].freeze
     MADE = ["ActiveSupport::SafeBuffer"].freeze
+    MADE_OF = [*MADE, BUILDER].freeze
     BLOCK = "?{ (untyped) -> untyped }"
     # What a String's own to_s, flatten, and join settle: a value of a class
     # that the app may give a to_s of its own reaches the second overload.
@@ -94,7 +99,13 @@ module Contracts
       "ActiveSupport::SafeBuffer#safe_concat" => "(untyped value) -> #{BUFFER}",
       "ActiveSupport::SafeBuffer#html_safe?" => "() -> bool",
       "ActiveSupport::SafeBuffer#to_s" => "() -> #{BUFFER}",
-      "#{TAG}#tag" => "(::String | ::Symbol name, ?untyped options, ?untyped open, ?untyped escape) -> #{BUFFER} | (?untyped name, ?untyped options, ?untyped open, ?untyped escape) -> untyped",
+      "#{TAG}#tag" => "() -> ::#{BUILDER} | (::String | ::Symbol name, ?untyped options, ?untyped open, ?untyped escape) -> #{BUFFER} | (?untyped name, ?untyped options, ?untyped open, ?untyped escape) -> untyped",
+      # The elements of the builder: one that takes content, and one for
+      # an element that holds none, such as br. Ruby takes a key that is no
+      # Symbol, a splat, and forwarded arguments too, which the checker
+      # refuses for named parameters.
+      "#{BUILDER}#%{element}" => "(*untyped, **untyped) #{BLOCK} -> #{BUFFER} | (*untyped) #{BLOCK} -> #{BUFFER}",
+      "#{BUILDER}#%{void}" => "(*untyped, **untyped) #{BLOCK} -> #{BUFFER} | (*untyped) #{BLOCK} -> #{BUFFER}",
       "#{TAG}#content_tag" => "(untyped name, ?untyped content_or_options_with_block, ?untyped options, ?untyped escape) #{BLOCK} -> #{BUFFER}",
       "#{HELPERS}::UrlHelper#link_to" => "(?untyped name, ?untyped options, ?untyped html_options) #{BLOCK} -> #{BUFFER}",
       "#{HELPERS}::UrlHelper#button_to" => "(?untyped name, ?untyped options, ?untyped html_options) #{BLOCK} -> #{BUFFER}",
@@ -110,7 +121,14 @@ module Contracts
       method = "ActiveSupport::SafeBuffer##{name}"
       gives method, TYPES.fetch(method), by: [method]
     end
-    gives "#{TAG}#tag", TYPES.fetch("#{TAG}#tag"), by: ["#{TAG}#tag", SAFE], makes: MADE
+    gives "#{TAG}#tag", TYPES.fetch("#{TAG}#tag"), by: ["#{TAG}#tag", "#{TAG}#tag_builder", SAFE], keeps: "@tag_builder", makes: [*MADE, BUILDER], calls: ["#{TAG}#tag_builder"]
+    # The builder has a method for each element, which it makes from text.
+    # Each returns what tag_string or self_closing_tag_string gives, as the
+    # booted app reads from its compiled code.
+    { "element" => ["tag_elements", "(?untyped content, ?escape: untyped, **untyped options)"], "void" => ["void_tag_elements", "(?escape: untyped, **untyped options)"] }.each do |key, (names, shape)|
+      gives "#{BUILDER}#%{#{key}}", TYPES.fetch("#{BUILDER}#%{#{key}}"), by: [*ELEMENTS, SAFE], expands: names, compiled: %w[tag_string self_closing_tag_string],
+        shape:, calls: ELEMENTS
+    end
     gives "#{TAG}#content_tag", TYPES.fetch("#{TAG}#content_tag"), by: CONTENT, keeps: "@tag_builder", makes: [*MADE, BUILDER],
       calls: ["#{TAG}#tag_builder", "#{BUILDER}#content_tag_string"]
     gives "#{HELPERS}::UrlHelper#link_to", TYPES.fetch("#{HELPERS}::UrlHelper#link_to"), by: ["#{HELPERS}::UrlHelper#link_to", *CONTENT]
@@ -131,7 +149,7 @@ module Contracts
     # String, a call of another method of the list whose value it gives, a
     # value that something is added to, or one of two of these.
     ENDS = {
-      "html_safe" => "safe", "tag" => "safe", "content_tag" => "safe", "raw" => "safe", "safe_join" => "safe",
+      "html_safe" => "safe", "tag" => "safe", "content_tag" => "safe", "tag_string" => %w[call content_tag], "self_closing_tag_string" => "safe", "raw" => "safe", "safe_join" => "safe",
       "link_to" => %w[call content_tag], "image_tag" => %w[call tag],
       # prevent_content_exfiltration gives its argument, or a buffer of
       # its own with the argument added.
@@ -143,7 +161,7 @@ module Contracts
 
     # What the conformance must see: the class of what each call gave.
     SEEN = {
-      "html_safe" => %w[buffer], "plus" => %w[buffer buffer buffer], "tag" => %w[buffer buffer builder], "content_tag" => %w[buffer buffer],
+      "html_safe" => %w[buffer], "plus" => %w[buffer buffer buffer], "tag" => %w[buffer buffer builder], "elements" => %w[buffer buffer buffer buffer], "content_tag" => %w[buffer buffer],
       "raw" => %w[buffer buffer buffer buffer], "safe_join" => %w[buffer buffer], "link_to" => %w[buffer buffer], "image_tag" => %w[buffer],
       "button_to" => %w[buffer buffer buffer], "form_with" => %w[buffer buffer buffer]
     }.freeze
@@ -178,10 +196,10 @@ module Contracts
       modules = TYPES.group_by { |method, _| method.split("#").first }.reject { |owner, _| owner == "String" }
       rbs = +"class ActiveSupport::SafeBuffer < ::String\nend\nclass String\n  def html_safe: () -> #{BUFFER}\nend\nmodule ActionView\nend\nmodule ActionView::Helpers\nend\n"
       modules.each do |owner, rows|
-        kind = owner == "ActiveSupport::SafeBuffer" ? "class ::#{owner}" : "module ::#{owner}"
-        rbs << "#{kind}\n#{rows.map { |method, type| "  def #{method.split("#").last}: #{type}\n" }.join}end\n"
+        kind = MADE_OF.include?(owner) ? "class ::#{owner}" : "module ::#{owner}"
+        rbs << "#{kind}\n#{rows.map { |method, type| "  def #{format(method.split("#").last, element: "div", void: "br")}: #{type}\n" }.join}end\n"
       end
-      rbs << "class Page\n#{modules.keys.grep(/\AActionView/).map { "  include ::#{_1}\n" }.join}end\n"
+      rbs << "class Page\n#{(modules.keys.grep(/\AActionView/) - MADE_OF).map { "  include ::#{_1}\n" }.join}end\n"
       rbs = "module ActiveSupport\nend\n#{rbs}" unless rbs.include?("module ActiveSupport\n")
       probe.with(ruby: "", rbs:)
       probe.accepts "page.link_to(\"Order\", \"/orders/1\")", page: "::Page", as: BUFFER
@@ -190,7 +208,10 @@ module Contracts
       probe.refuses "page.link_to(\"Order\", \"/orders/1\").htm_safe", page: "::Page", because: "Ruby::NoMethod"
       probe.refuses "page.tag(\"br\").htm_safe", page: "::Page", because: "Ruby::NoMethod"
       probe.refuses "page.safe_join([]).htm_safe", page: "::Page", because: "Ruby::NoMethod"
-      probe.accepts "page.tag", page: "::Page", as: "untyped"
+      probe.accepts "page.tag", page: "::Page", as: "::#{BUILDER}"
+      probe.accepts "page.tag.div(\"Paid\", class: \"note\")", page: "::Page", as: BUFFER
+      probe.accepts "page.tag.br", page: "::Page", as: BUFFER
+      probe.refuses "page.tag.div(\"Paid\").htm_safe", page: "::Page", because: "Ruby::NoMethod"
       probe.accepts "page.tag(name)", page: "::Page", name: "::String?", as: "untyped"
       probe.accepts "page.raw(page)", page: "::Page", as: "untyped"
     end

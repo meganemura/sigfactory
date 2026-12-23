@@ -128,6 +128,8 @@ module Sigfactory
     # looked up through its parent: an app's subclass can cast to anything.
     BUILT_IN: Hash[String, [ String, String ]]
 
+    DECIMAL: String
+
     # A time zone aware attribute wraps the database type and reads in the
     # app's zone. Only these wrapped types are known to read as a time: an
     # adapter's own date type can read as something else, such as infinity.
@@ -956,6 +958,20 @@ module Sigfactory
       def self.names?: (Prism::Node, Array[String]) -> bool
     end
 
+    # The methods of Action View's tag builder that take what an element
+    # takes. Which of them return an element is for the contract to say, by
+    # the compiled code of each (Definitions.compiled?): these are names.
+    module TagElements
+      BUILDER: String
+
+      # The public methods the builder itself has whose parameters are of
+      # the kinds given, each under the key a template names it by.
+      # @rbs key: String
+      # @rbs kinds: Array[Symbol]
+      # : (String, Array[Symbol]) -> Array[Hash[String, String]]
+      def self.read: (String, Array[Symbol]) -> Array[Hash[String, String]]
+    end
+
     # Whether the count of rows that update_all and delete_all give is
     # SQLite3's adapter's own. A model may run on any database
     # configuration of any environment (connected_to), and on the one its
@@ -1256,6 +1272,21 @@ module Sigfactory
     # in C, where nothing tells it from Ruby's.
     # : () -> Array[String]
     def self.nil_answers: () -> Array[String]
+
+    # Which classes of the app give their objects another raise or fail than
+    # Kernel's, as `Shop::Job#raise`, and which classes and modules answer
+    # another one themselves, as `Shop::Job.raise`. Each is written with
+    # `raise` for both names. A member of a Struct whose names a call
+    # computes, or a method that is undefined, shows in no text.
+    # @rbs namespaces: Array[Hash[Symbol, untyped]]
+    # : (Array[Hash[Symbol, untyped]]) -> Array[String]
+    def self.other_raises: (Array[Hash[Symbol, untyped]]) -> Array[String]
+
+    # Whether the class gives its objects Kernel's method of the name.
+    # @rbs on: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> bool
+    def self.kernels?: (untyped, Symbol) -> bool
 
     # The belongs_to associations of each model whose writer is Active
     # Record's own on the model and on every model below it, each with the
@@ -1816,6 +1847,9 @@ module Sigfactory
     # Library classes with a method_missing whose calls a signature can
     # name all the same. A collector of formats has a method for each
     # registered format, and its method_missing raises for any other name.
+    # The tag builder has a method for each HTML element, and any other name
+    # the app calls on `tag` is declared from its text (Outline.tags); a
+    # refusal of one more is left out (AnsweringClasses).
     NAMED_CALLS: Array[String]
 
     # Whether the class or module of the name answers a call it does not
@@ -2182,8 +2216,22 @@ module Sigfactory
     # @rbs column: untyped
     # @rbs keys: Array[String]
     # @rbs untyped: Array[Hash[Symbol, untyped]]
-    # : (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
-    def self.attribute: (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+    # @rbs made: Hash[String, Integer]
+    # : (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]], Hash[String, Integer]) -> Hash[Symbol, untyped]
+    def self.attribute: (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]], Hash[String, Integer]) -> Hash[Symbol, untyped]
+
+    # Why the methods Rails makes for an attribute give something else than
+    # its value in the attribute's type, nil when they give that. Rails makes
+    # each from a pattern and a name, and another pair may give the same
+    # method: an alias of another attribute with this name, or `total_was` of
+    # the attribute total beside a column total_was, where the order of the
+    # two decides. Each reader calls _read_attribute on self, which the
+    # model, a model below it, or a module of theirs may answer.
+    # @rbs klass: untyped
+    # @rbs name: String
+    # @rbs made: Hash[String, Integer]
+    # : (untyped, String, Hash[String, Integer]) -> String?
+    def self.displaced_reader: (untyped, String, Hash[String, Integer]) -> String?
 
     # @rbs type: untyped
     # : (untyped) -> untyped

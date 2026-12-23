@@ -22,6 +22,8 @@ module Sigfactory
 
     @literal: Set[Prism::Node]
 
+    @code: Assigned::Code
+
     MUTATORS: Array[Symbol]
 
     # The calls that hand out the receiver's methods or the receiver as
@@ -45,6 +47,16 @@ module Sigfactory
     # the elements make.
     STORES: Array[Symbol]
 
+    # The mutators that store what their block gives. The checker lets an
+    # untyped value into the element type, and says nothing of the block.
+    MAKES: Array[Symbol]
+
+    # The calls whose result the checker types as the receiver, though it
+    # holds what the call is given too, also where it refuses that.
+    TAKES: Array[Symbol]
+
+    TAKERS: Regexp
+
     # What the checker says of the collections the texts make with a call:
     # locals has the place of each write of a local whose value it typed as
     # one, and variables that of each such write of an instance variable.
@@ -54,7 +66,10 @@ module Sigfactory
     # places has where the checker typed a variable as one of those: a write
     # of a local by its column, one of an instance variable by its name, and
     # a call by its name, whose receiver is one. nested has the same of a
-    # collection that holds others.
+    # collection that holds others, or that may. loose has the calls that may
+    # change a receiver whose type the checker does not know: such a one may
+    # be a collection that another of them holds. drops has the calls of an
+    # iterator of Ruby's own, which hands on nothing its block ends with.
     class Typed < Data
       attr_reader locals(): Set[[ String, Integer, Integer ]]
 
@@ -70,12 +85,16 @@ module Sigfactory
 
       attr_reader nested(): Set[[ String, Integer, Integer | String ]]
 
-      def self.new: (Set[[ String, Integer, Integer ]] locals, Set[[ String, Integer, String ]] variables, Set[[ String, Integer, String ]] stores, Set[[ String, Integer, String ]] refused, Set[[ String, Integer, String ]] handed, Set[[ String, Integer, Integer | String ]] places, Set[[ String, Integer, Integer | String ]] nested) -> instance
-                  | (locals: Set[[ String, Integer, Integer ]], variables: Set[[ String, Integer, String ]], stores: Set[[ String, Integer, String ]], refused: Set[[ String, Integer, String ]], handed: Set[[ String, Integer, String ]], places: Set[[ String, Integer, Integer | String ]], nested: Set[[ String, Integer, Integer | String ]]) -> instance
+      attr_reader loose(): Set[[ String, Integer, String ]]
 
-      def self.members: () -> [ :locals, :variables, :stores, :refused, :handed, :places, :nested ]
+      attr_reader drops(): Set[[ String, Integer, String ]]
 
-      def members: () -> [ :locals, :variables, :stores, :refused, :handed, :places, :nested ]
+      def self.new: (Set[[ String, Integer, Integer ]] locals, Set[[ String, Integer, String ]] variables, Set[[ String, Integer, String ]] stores, Set[[ String, Integer, String ]] refused, Set[[ String, Integer, String ]] handed, Set[[ String, Integer, Integer | String ]] places, Set[[ String, Integer, Integer | String ]] nested, Set[[ String, Integer, String ]] loose, Set[[ String, Integer, String ]] drops) -> instance
+                  | (locals: Set[[ String, Integer, Integer ]], variables: Set[[ String, Integer, String ]], stores: Set[[ String, Integer, String ]], refused: Set[[ String, Integer, String ]], handed: Set[[ String, Integer, String ]], places: Set[[ String, Integer, Integer | String ]], nested: Set[[ String, Integer, Integer | String ]], loose: Set[[ String, Integer, String ]], drops: Set[[ String, Integer, String ]]) -> instance
+
+      def self.members: () -> [ :locals, :variables, :stores, :refused, :handed, :places, :nested, :loose, :drops ]
+
+      def members: () -> [ :locals, :variables, :stores, :refused, :handed, :places, :nested, :loose, :drops ]
     end
 
     class Typed
@@ -118,12 +137,41 @@ module Sigfactory
     # The reads that may give back the receiver itself.
     PLACE_BACK: Array[Symbol]
 
+    # Every call that may give back the receiver itself, the ones that change
+    # it among them, but `tap` and its like, whose block is a change already.
+    GIVES_BACK: Array[Symbol]
+
+    # The iterators of Ruby's own classes that take no notice of what their
+    # block ends with, and the types whose they are. An Enumerator's is not
+    # here: `xs.map.each { … }` hands the value on to `map`.
+    DROPS: Array[Symbol]
+
+    DROPPERS: Regexp
+
     # The comparisons that ask the other value, where it answers to_ary or
     # to_hash, and so hand it the receiver.
     ASKING: Array[Symbol]
 
-    # The types whose own comparison changes nothing.
-    ASKED: Regexp
+    # The reads of a hash that ask a value only about the keys.
+    KEYED: Array[Symbol]
+
+    # A hash none of whose keys is a collection.
+    FLAT_KEYS: Regexp
+
+    # A type of which every class it names is one of Ruby's own whose
+    # comparison changes nothing: any other may be handed what it is compared
+    # with. A literal has the type the method asks for (`::int`, `_Key`).
+    HARMLESS: Regexp
+
+    # Whether a call that leaves its receiver as it is may hand it, or a
+    # collection it holds, to one of the values it is given: `==` hands the
+    # receiver to an object that answers to_ary, and `include?`, `any?`, `|`,
+    # and more hand each element to the value's own `==`, `===`, or `eql?`.
+    # @rbs name: Symbol
+    # @rbs receiver: String
+    # @rbs given: Array[String]
+    # : (Symbol, String, Array[String]) -> bool
+    def self.asks?: (Symbol, String, Array[String]) -> bool
 
     # COLLECTION, with the classes that a call on one shows to be below an
     # Array, a Hash, or a Set: `class Ids < ::Array[::Integer]` in a signature
@@ -286,10 +334,19 @@ module Sigfactory
 
     # The variables that hold a tuple or a record whose value the texts let
     # go of somewhere, where any code may move its elements, and the ones
-    # that hold another collection whose value ends a block or a case takes.
+    # that hold another collection whose value ends a block or a case takes;
+    # and every variable that holds a tuple or another collection.
     # @rbs methods: Array[Assigned::Def]
-    # : (Array[Assigned::Def]) -> Set[String]
-    def let_go: (Array[Assigned::Def]) -> Set[String]
+    # : (Array[Assigned::Def]) -> [Set[String], Set[String]]
+    def let_go: (Array[Assigned::Def]) -> [ Set[String], Set[String] ]
+
+    # Whether a call is an iterator of Ruby's own that takes no notice of what
+    # its block ends with. A def of the name in the texts may be one of a
+    # subclass, or take the place of Ruby's.
+    # @rbs entry: Assigned::Def
+    # @rbs call: Prism::CallNode
+    # : (Assigned::Def, Prism::CallNode) -> bool
+    def drops?: (Assigned::Def, Prism::CallNode) -> bool
 
     # The name a scan gives the variable a node reads or writes.
     # @rbs entry: Assigned::Def

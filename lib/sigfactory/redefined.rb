@@ -3,6 +3,7 @@
 
 require_relative "literal"
 require "prism"
+require_relative "block_symbols"
 require_relative "closed_world"
 require_relative "folds"
 require_relative "held_constants"
@@ -19,7 +20,7 @@ module Sigfactory
   # reads only what the texts write; it knows no load order, so another
   # file's definition always counts.
   module Redefined
-    # @rbs self.@read: [[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]?
+    # @rbs self.@read: Hash[[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]?
 
     # Calls that define the names their arguments give.
     DEFINERS = %i[define_method attr_reader attr_writer attr_accessor attr alias_method remove_method undef_method].freeze #: Array[Symbol]
@@ -460,19 +461,22 @@ module Sigfactory
     # How many places a reason names.
     SHOWN = 3 #: Integer
 
+    # How many sets of texts keep what was read of them.
+    KEPT = 4 #: Integer
+
     # The definitions, the runners' aliases, and the places that make an
-    # alias of any name, of the last texts read, kept since Redefined and
-    # PlainShadows read the same texts in one run.
+    # alias of any name, of the last sets of texts read (KEPT), kept since
+    # each rule asks the same few sets in turn: the checked files, those
+    # with the rest of the app's code, those with its templates.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.read(texts)
       key = [[texts, GivenNames.known, GivenNames.whole?].hash, ENV["SIGFACTORY_STRING_MACROS"], ENV["SIGFACTORY_INTERPOLATED_EVAL"]] #: [Integer, String?, String?]
-      cached = @read
-      unless cached && cached.first == key
-        cached = [key, analyze(texts)] #: [[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]
-        @read = cached
-      end
-      found, aliases, places = cached.last
+      kept = @read ||= {} #: Hash[[Integer, String?, String?], [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]]
+      read = kept.delete(key) || analyze(texts)
+      kept.shift while kept.size >= KEPT
+      kept[key] = read
+      found, aliases, places = read
       [found.dup, aliases.dup, places]
     end
 
@@ -508,6 +512,7 @@ module Sigfactory
       # a walk finds no new one.
       aliases = {} #: Hash[Symbol | Regexp, Symbol]
       procs = runner_objects?(trees.map(&:last))
+      unnamed = unnamed_procs(trees, templates)
       found = [] #: Array[Definition]
       hierarchy = Hierarchy.new(trees.map(&:last), handed)
       prepends = [] #: Array[[Definition, Array[String]?]]
@@ -516,7 +521,7 @@ module Sigfactory
       walks = 0
       loop do
         walks += 1
-        found = runners(trees, templates, aliases:, procs:)
+        found = runners(trees, templates, aliases:, procs:) + unnamed
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
         prepends = []
         trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, interpolated, handed).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object", held: false)) }
@@ -821,6 +826,21 @@ module Sigfactory
       end
       found
     end
+
+    # The places that make a proc of a value whose name the texts do not
+    # show (BlockSymbols), each a definition of any name on any owner, since
+    # the name may be one of the runners.
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs templates: Hash[String, Array[Symbol]]?
+    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> Array[Definition]
+    def self.unnamed_procs(trees, templates)
+      code = CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
+      BlockSymbols.new(trees) { |name| runs?(name) || code.include?(Literal.symbol(name)) }.places.map do |path, node|
+        Definition.new(path:, offset: node.location.start_offset, line: node.location.start_line, owners: nil, singleton: nil,
+                       names: nil, label: "a proc of a name the text does not give", settled: false, def: false)
+      end
+    end
+    private_class_method :unnamed_procs
 
     # The name a node makes a proc of: a block argument of a literal
     # symbol, or to_proc called on one.
@@ -2634,6 +2654,7 @@ end
       # @rbs @guards: Hash[Symbol, Guard]
       # @rbs @module_function: bool
       # @rbs @aliases: Hash[Symbol | Regexp, Symbol]
+      # @rbs @looked_up: Hash[Symbol, [Symbol?, bool]]
       # @rbs @pairs: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
       # @rbs @call: Prism::CallNode?
       # @rbs @prepends: Array[[Definition, Array[String]?]]
@@ -2685,6 +2706,9 @@ end
         @body = false
         @keys = Set.new
         @aliases = aliases
+        # What the aliases say of each name the file calls: a name with
+        # none is matched against every pattern among them.
+        @looked_up = {}
         @pairs = pairs
         @path = path
         @tables = tables
@@ -2984,7 +3008,7 @@ end
 
         # A call of an alias of a runner runs that runner; one of an alias
         # the texts do not settle may run any of them.
-        original = Redefined.lookup(@aliases, name)
+        original, aliased = @looked_up[name] ||= [Redefined.lookup(@aliases, name), Redefined.aliased?(@aliases, name)]
         if original
           # An alias of a method-object maker is read as the maker, which
           # hands out a callable of Module's that may be bound to any module.
@@ -2992,7 +3016,7 @@ end
             # An alias of an eval runs a string, which may reopen any class.
             # An alias of one that runs a file or a template may define on any owner.
             owners = (original == Redefined::WILD || Redefined::EVALS.include?(original)) && Redefined.code?(arguments) || @code.include?(original) ? nil : (on_self ? Redefined.here(scope.nesting) : owners_of(receiver, scope))
-            add(node, scope, owners, nil, nil, Redefined.aliased?(@aliases, name) ? "#{name}, an alias of a definer" : Redefined::ANY_CALL)
+            add(node, scope, owners, nil, nil, aliased ? "#{name}, an alias of a definer" : Redefined::ANY_CALL)
             return
           end
           name = Redefined::SAME_AS.fetch(original, original)
