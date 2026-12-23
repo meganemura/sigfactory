@@ -53,11 +53,17 @@ class DispatcherEdit < Minitest::Test
           code,msg,err=Shop.sigfactory(root,"rbs")
           assert_equal 0,code,msg+err
           sig=File.readlines(File.join(root,"sig/sigfactory/parcel_box.rbs")).find { |line| line.include?("def grams:") }
-          calls=JSON.parse(File.read(File.join(root,Sigfactory::Workspace::FACTS))).fetch("library_calls").fetch("FactoryProbe.#{selector}")
+          calls=JSON.parse(File.read(File.join(root,Sigfactory::Workspace::FACTS))).fetch("library_calls", {}).fetch("FactoryProbe.#{selector}", nil)
           p [phase,out.lines.last.strip,sig.strip,calls]
           [sig,calls]
         end
-        assert_equal rows[2],rows[1]
+        # Equality alone would accept the same incorrect Integer in both runs.
+        unsafe = [:incremental, :fresh].zip(rows.drop(1)).filter_map do |phase, (sig, _)|
+          result = sig.split("->").last.strip
+          [phase, result] unless result == "untyped" || result.match?(/\bnil\b|\?\z/)
+        end
+        assert_empty unsafe, "grams returned nil in both runs"
+        assert_equal rows[2], rows[1]
       end
     end
   end
