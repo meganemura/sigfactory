@@ -132,7 +132,7 @@ class InitTest < Minitest::Test
     Dir.mktmpdir do |dir|
       bare(dir, collection: true)
       status, out, err = Shop.sigfactory(dir, "init")
-      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (36 in the baseline)\n"], [status, out, err]
+      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (33 in the baseline)\n"], [status, out, err]
         wrote Steepfile
         wrote config/sigfactory.rb
         wrote .sigfactory/facts.json (8 models)
@@ -155,11 +155,11 @@ class InitTest < Minitest::Test
         # Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
       RUBY
       assert_equal 36, Sigfactory::Workspace.new(dir).baseline&.size
-      assert_equal [0, "", "0 diagnostics (36 in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [0, "", "0 diagnostics (33 in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
 
       before = tree(dir)
       status, out, err = Shop.sigfactory(dir, "init")
-      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (36 in the baseline)\n"], [status, out, err]
+      assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (33 in the baseline)\n"], [status, out, err]
         Steepfile is already there
         config/sigfactory.rb is already there
         .sigfactory/facts.json is up to date

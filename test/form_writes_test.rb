@@ -10,7 +10,7 @@ class FormWritesTest < Minitest::Test
   FORM = "app/forms/order_form.rb"
 
   def found(texts, mixed: Set.new, ran: texts.keys.to_set)
-    boot = Sigfactory::ClosedWorld.boot(texts, Set.new, Sigfactory::Redefined.definitions(texts))
+    boot = Sigfactory::ClosedWorld.boot(texts, {}, Sigfactory::Redefined.definitions(texts))
     known = FormWrites::Known.new(ran:, boot:, mixed:, family: Set["OrderForm", "Paged", "Object", "Kernel"], held: Set["OrderForm", "Paged", "Order", "Object", "Kernel", "String"], declaring: Set.new)
     FormWrites.of(texts, known)
   end

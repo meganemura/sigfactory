@@ -7,6 +7,7 @@ require "rbs"
 require_relative "cache_file"
 require_relative "false_signatures"
 require_relative "inputs"
+require_relative "spread_blocks"
 
 module Sigfactory
   # What the signatures outside sig/sigfactory/ already declare, by class or
@@ -44,7 +45,7 @@ module Sigfactory
     # the name that a class or module alias stands for, as written.
     KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "type" => :type, "include" => :include, "extend" => :extend,
               "prepend" => :prepend, "variable" => :variable, "returns_self" => :returns_self, "mentions_self" => :mentions_self, "alias" => :alias,
-              "overloads" => :overloads, "private" => :private, "pure" => :pure, "takes_block" => :takes_block, "aliased" => :aliased }.freeze #: Hash[String, Symbol]
+              "overloads" => :overloads, "private" => :private, "pure" => :pure, "takes_block" => :takes_block, "typed_block" => :typed_block, "aliased" => :aliased }.freeze #: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String
@@ -187,6 +188,27 @@ module Sigfactory
       pairs = texts.flat_map { _1.scan(/^\s*alias\s+(?:self\.)?`?([^\s`]+)`?\s+(?:self\.)?`?([^\s`]+)`?/) }.map { |pair| Array(pair).map { _1.to_s.to_sym } }
       nil while pairs.reject! { |pair| names.include?(pair.last) && names.add(pair.first) }
       names
+    end
+
+    # A text with a block that may be handed an Array or something else.
+    MIXED_BLOCK = /\{\s*\([^{}]*\[[^{}]*\][^{}]*[|?]|\{\s*\([^{}]*[|?][^{}]*\[/ #: Regexp
+
+    # The methods that some text declares with a block that is handed an
+    # Array or something else, as `String#scan` hands one, by name.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Set[Symbol]
+    def self.mixed_blocks(texts)
+      texts.each_with_object(Set.new) do |text, names|
+        next unless text.match?(MIXED_BLOCK)
+
+        queue = parse(RBS::Buffer.new(name: Pathname("signatures"), content: text)).last #: Array[untyped]
+        while (row = queue.shift)
+          queue.concat(row.members) if row.respond_to?(:members)
+          next unless row.is_a?(RBS::AST::Members::MethodDefinition)
+
+          names << row.name if row.overloads.any? { |each| (block = each.method_type.block) && [*block.type.each_param].any? { SpreadBlocks.mixed?(_1.type) } }
+        end
+      end
     end
 
     # Whether a type, or one in it, has a self of its own.
@@ -701,6 +723,7 @@ module Sigfactory
         # RBS::Test asks that Ruby's parameter list can take each overload.
         members << [:overloads, "#{member.name} #{member.overloads.map(&:method_type).join("\n | ")}"] if selfish && !member.overloading? && member.kind == :instance
         members << [:takes_block, member.name.to_s] if !member.overloading? && !member.overloads.empty? && member.overloads.all? { _1.method_type.block&.required }
+        kinds.each { members << [:typed_block, "#{_1 == :singleton ? "." : "#"}#{member.name}"] } if member.overloads.any? { typed_block?(_1.method_type.block) }
         visibility = member.visibility || (member.kind == :singleton ? :public : section)
         members << [:private, member.name.to_s] if visibility == :private && member.kind != :singleton
         kinds.each { members << [:pure, "#{_1 == :singleton ? "." : "#"}#{member.name}"] } if [member, *member.overloads].any? { |each| each.annotations.any? { _1.string == "pure" } }
@@ -728,6 +751,16 @@ module Sigfactory
       when RBS::AST::Declarations::Base
         walk(member, namespace)
       end
+    end
+
+    # Whether a block's type says more than that there is one, as
+    # `(untyped) -> untyped` does.
+    # @rbs block: untyped
+    #: (untyped) -> bool
+    def typed_block?(block)
+      return false unless block
+
+      !block.self_type.nil? || [*block.type.each_type].any? { !_1.is_a?(RBS::Types::Bases::Any) }
     end
 
     # Whether an instance method can hand its receiver on, as `tap` and

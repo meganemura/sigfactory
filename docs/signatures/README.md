@@ -111,8 +111,8 @@ end
 ```
 
 - A method gets a type only when the end of its body and each `return` have one, and none of them is `untyped` as a whole or `self`, `instance`, `class`, `top`, `void`, or `bot`. The type is their union. An exit that ends with Ruby's own `raise` or `fail` gives no value and adds none, so `raise ArgumentError if closed?` at the end of a body gives nil. This holds for a method in the body of a class whose superclasses and modules are all known, and for a class's or a module's own method. Another method of a module stays untyped, since a `Thread` may include the module, and `Thread#raise` returns. Where a file of the app defines a method of one of these names, on any class, or spells the name as a symbol, a string, or a key, such an exit leaves the method untyped.
-- A method that a signature the app reads declares keeps that declaration. So does `initialize`, a writer (`name=`), a method with overloads, a method the app's files define twice, a method defined in a block, and a method that overrides one that a signature declares.
-- The methods of one name that override each other in the app's own classes and modules get one type or none: the checker does not hold an override to the method it overrides.
+- A method that a signature the app reads declares keeps that declaration. So does `initialize`, a writer (`name=`), a method with overloads, a method the app's files define twice, and a method defined in a block. A method in the body of a class that a block opens, such as `ActiveSupport.on_load(:active_record) do class Tag ... end end`, gets a type where nothing but that block makes the class.
+- A method gets the type of its own body joined with the type of each method of the app that may answer in its place: one of a class below, or of a module mixed in ahead. The checker does not hold an override to the method it overrides, so it reads `tag.label` on a `ShelfTag` as `ShelfTag#label` where a `GiftTag` answers. Where one of them stays untyped, so does the method. A body that only raises, such as `raise NotImplementedError`, adds nothing. A method that overrides one of a library gets its own body's type, whatever the library declares; a call that may reach it through the library's type stays untyped. A module's method that overrides one of a library and calls `super` stays untyped.
 - An instance variable gets the union of the values its class writes, and `nil` unless every path through `initialize` writes it before use. In an app a write before each read can also settle it, for example in a callback. A read by `@x ||= v` needs no write before it: the nil it can find goes nowhere, since `v` takes its place. So a memo that only `@x ||= v` takes has no nil. `&&=` and `+=` hand on the old value, and a bare read, `defined?`, `instance_variable_get`, or a read in `v` can see the nil, so each of them still needs a write first. A variable with an attribute writer, one that a module writes, one written outside an instance method, and one that another class of the same inheritance line writes too stay untyped.
 - A value with an untyped arm is untyped, wherever it stands: `[1].map { c ? "s" : x }.first` with an untyped `x` has no type. The same holds for an untyped key or value of a hash literal. The checker alone would leave such an arm out and answer `String`.
 - A value is untyped where a call in it chose one of several overloads by an untyped argument: the checker takes the first overload such an argument fits, so `Array(value)` with an untyped `value` would get the empty tuple of `Array(nil)`.
@@ -395,8 +395,9 @@ sigfactory writes one file per class or module at the path matching its name (`P
   - Concern `class_methods do` -> `# @implements ::Concern::ClassMethods`, with `# @type self: singleton(::Model)` on each `def` line (same `@type self` for `module ClassMethods`)
   - `ActiveSupport.on_load(:active_storage_blob) do` -> `# @implements ::ActiveStorage::Blob` when defining methods, or `# @type self: singleton(::ActiveStorage::Blob)` otherwise
   - `has_many :items do` -> `# @implements ::Model::ItemsAssociationExtension`, with `# @type self: ::Item::ActiveRecord_Associations_CollectionProxy & ::Model::ItemsAssociationExtension` on each `def` line when every extending association targets one model
+  - `scope :latest, -> { ... } do` -> `# @type self: ::Model::ActiveRecord_Relation` on each `def` line
   - Instance callbacks (`before_action do`, `before_save do`, `rescue_from KeyError do`, `content_security_policy do |policy|`) -> `# @type self: ::Klass` (or `::ApplicationController & ::Concern` in a shared concern)
-  - Blocks are left untouched when no signature declares the name, when the line already ends with a comment, or for endless `def` methods in `class_methods` or association extensions. For scarp, sigfactory runs it in a temporary directory linking to the app's files and holding the modified ones.
+  - Blocks are left untouched when no signature declares the name, when the line already ends with a comment, or for endless `def` methods in association extensions. For scarp, sigfactory runs it in a temporary directory linking to the app's files and holding the modified ones.
 - **Controller macro lambdas.** sigfactory gives each controller its own overloads for `rate_limit` (`by:`, `with:`), `protect_from_forgery` / `content_security_policy` / `allow_browser` (`if:`, `unless:`, `block:`), and `etag` so their lambdas and blocks receive the controller as self (with separate overloads for Symbol arguments).
 - **`belongs_to` default lambdas.** sigfactory adds an overload for `belongs_to :account, default: -> { board.account }` whose `default:` lambda takes the model instance as self.
 - **Private constants.** Constants hidden with `private_constant` are read from source and emitted as plain constants (RBS has no private constants), so code inside the class can reference them (though Steep will also allow external access that Ruby rejects).
@@ -405,17 +406,14 @@ sigfactory writes one file per class or module at the path matching its name (`P
 
 Some valid Ruby that skeletons describe accurately still draws diagnostics because Steep interprets it differently:
 
-- A `def` inside an unmarked block (such as a scope block, or an endless `def` inside `class_methods` or an association block) is attributed to the enclosing class.
-- A lambda in a class body (such as a scope body or `rescue_from ..., with: -> { ... }`) is typed with the class as self.
+- A `def` inside an unmarked block (such as an endless `def` inside an association block) is attributed to the enclosing class.
+- A lambda in a class body (such as a scope body) is typed with the class as self.
 - Splats (`new(*values)`, `new(**hash)`) passed into required parameters are refused.
 
-The example app shows three of these (the last two come from a scope block in `Order`):
+The example app shows one of these with an RBS collection of Rails:
 
 ```
 app/models/concerns/labelled.rb:8:30: [error] Type `singleton(::ApplicationRecord)` does not have method `order`
-app/models/concerns/labelled.rb:12:8: [warning] Method `::Labelled#label_prefix` is not declared in RBS
-app/models/order.rb:21:8: [warning] Method `::Order#newest_first` is not declared in RBS
-app/models/order.rb:21:23: [error] Type `::Order` does not have method `order`
 ```
 
 ## What sigfactory does with each feature

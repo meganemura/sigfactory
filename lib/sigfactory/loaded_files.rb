@@ -53,6 +53,12 @@ module Sigfactory
       false
     end
 
+    # Whether a text is a script of another language, as its first line says.
+    # It says what it runs in its own words alone.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.foreign?(text) = text.start_with?("#!") && !text.lines.first.to_s.match?(/ruby|rails|rake/)
+
     # @rbs text: String
     #: (String) -> bool
     def self.json?(text)

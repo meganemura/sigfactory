@@ -10,7 +10,7 @@ class RevivedTest < Minitest::Test
 
   def test_a_loader_that_may_revive_an_object_writes_any_variable
     ['YAML.unsafe_load(text)', 'Psych.safe_load(text, permitted_classes: [Q])',
-     'YAML.load(text, permitted_classes: classes)', 'Marshal.load(bytes)', "::Marshal.load(bytes)",
+     'YAML.load(text, permitted_classes: classes)', 'Marshal.load(bytes)', "::Marshal.load(bytes)", 'Marshal.load(Marshal.dump(value))', 'Marshal.send(:dump, value)',
      'Oj.load(text)',
      'serialize :data, coder: YAML', 'coder = Psych', 'YAML.send(name, text)', 'Object.const_get("Marshal")',
      "class Q; def init_with(coder) = nil; end", "class Q; def marshal_load(data) = nil; end",
@@ -51,7 +51,7 @@ class RevivedTest < Minitest::Test
   # JSON revives only a class that defines json_create, which counts above.
   def test_a_load_of_plain_data_writes_nothing
     ['YAML.load(text)', 'YAML.safe_load(text)',
-     'Psych.safe_load(text, aliases: true)', 'JSON.parse(text, symbolize_names: true)', 'YAML.dump(value)',
+     'Psych.safe_load(text, aliases: true)', 'JSON.parse(text, symbolize_names: true)', 'YAML.dump(value)', 'Marshal.dump(value)', '::Marshal.dump(value)',
      'JSON.generate(value)', 'YAML.load_file(path)', 'JSON.parse(text, create_additions: true)', 'JSON.load(text)',
      'store :settings, coder: JSON'].each do |text|
       refute any?(text), text

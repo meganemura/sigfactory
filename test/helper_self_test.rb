@@ -274,4 +274,22 @@ class HelperSelfTest < Minitest::Test
       assert_equal %w[3], out.lines.filter_map { _1[/members_helper\.rb:(\d+):/, 1] }, out + err
     end
   end
+
+  # A constant that holds `Rails.application.routes.url_helpers` gives that
+  # module its name, and the module answers each helper of the routes, also
+  # after Rails draws them again.
+  def test_a_constant_with_the_route_helpers_answers_them
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "app/models/links.rb"), <<~RUBY)
+        class Links
+          URLS = Rails.application.routes.url_helpers
+          def right = [URLS.order_path(1), URLS.order_url(1, host: "shop.example")]
+          def wrong = URLS.ordr_path(1)
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[4], out.lines.filter_map { _1[/links\.rb:(\d+):/, 1] }, out + err
+    end
+  end
 end

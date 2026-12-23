@@ -35,8 +35,19 @@ module Sigfactory
     # : (String) -> Hash[Integer, Array[Array[String]]]
     def self.of: (String) -> Hash[Integer, Array[Array[String]]]
 
-    # Whether the def holds a form that may give its caller a value, or
-    # raises to say that a class below answers.
+    # The first and the last line of each def whose every way through the
+    # body ends in a raise of its own, one that raises to say that a class
+    # below answers included.
+    # @rbs text: String
+    # : (String) -> Array[[Integer, Integer]]
+    def self.raising: (String) -> Array[[ Integer, Integer ]]
+
+    # Whether the def raises to say that a class below answers.
+    # @rbs method: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.abstract?: (Prism::DefNode) -> bool
+
+    # Whether the def holds a form that may give its caller a value.
     # @rbs method: Prism::DefNode
     # : (Prism::DefNode) -> bool
     def self.held?: (Prism::DefNode) -> bool
