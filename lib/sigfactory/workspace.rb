@@ -3095,6 +3095,7 @@ module Sigfactory
     # @rbs path: String
     #: (String) -> String
     def code_text(path) = @written_out.fetch(path) { File.read(File.join(@root, path), encoding: "UTF-8") }
+
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs declared: Declarations
