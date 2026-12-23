@@ -1,0 +1,131 @@
+# Generated from lib/sigfactory/handed_modules.rb with RBS::Inline
+
+module Sigfactory
+  # Which modules the texts may put on an object of a library's class. The
+  # direct body of a class or a module of the texts' own that includes,
+  # prepends, or extends one puts it on that class alone. Every other place
+  # that hands a module to a mixer, or to a method of a library that may be
+  # one, may put it anywhere. It is pure: the texts in, the last names of
+  # the modules out. It knows Prism and nothing of files, Rails, or what the
+  # booted app holds.
+  class HandedModules
+    # The methods of libraries that mix their arguments in, besides Ruby's
+    # own mixers: a relation takes modules, and so does a refinement.
+    LIBRARY_MIXERS: Array[Symbol]
+
+    # The keyword that hands a module to a macro, as in
+    # `has_many :lines, extend: Totals`.
+    KEYWORD: String
+
+    # The calls that take a module and mix it into no object: they ask about
+    # it, or name what a group of examples is about. A group that mixes in
+    # `described_class` hands on a value that is no constant.
+    ASKING: Array[Symbol]
+
+    # The modules that may land on any object, nil where any module may.
+    attr_reader names: Set[String]?
+
+    # The modules that only the top of a file includes. Object holds them,
+    # so they answer after every other class.
+    attr_reader above: Set[String]
+
+    @locals: Hash[Symbol, Array[Prism::Node?]]
+
+    @modules: Set[String]
+
+    @boot: ClosedWorld::Boot
+
+    @constants: HeldConstants
+
+    @own: Set[String]
+
+    @opened: Set[String]
+
+    @library: ^(String) -> bool
+
+    @any: bool
+
+    @found: Set[String]
+
+    # spaces are the classes and modules that the texts open, library says
+    # of a name whether the signatures of a library declare it, and boot is
+    # what the texts make modules with.
+    # @rbs texts: Hash[String, String]
+    # @rbs spaces: Array[Outline::Namespace]
+    # @rbs library: ^(String) -> bool
+    # @rbs boot: ClosedWorld::Boot
+    # : (Hash[String, String], Array[Outline::Namespace], ^(String) -> bool, ClosedWorld::Boot) -> void
+    def initialize: (Hash[String, String], Array[Outline::Namespace], ^(String) -> bool, ClosedWorld::Boot) -> void
+
+    private
+
+    # @rbs name: String
+    # : (String) -> String
+    def last: (String) -> String
+
+    # Around holds the full names of the bodies that a node stands in.
+    # @rbs node: Prism::Node
+    # @rbs home: :own | :top | :any
+    # @rbs around: Array[String]
+    # : (Prism::Node, :own | :top | :any, Array[String]) -> void
+    def walk: (Prism::Node, :own | :top | :any, Array[String]) -> void
+
+    # @rbs node: Prism::Node
+    # @rbs home: :own | :top | :any
+    # @rbs around: Array[String]
+    # : (Prism::Node, :own | :top | :any, Array[String]) -> void
+    def inside: (Prism::Node, :own | :top | :any, Array[String]) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs home: :own | :top | :any
+    # @rbs around: Array[String]
+    # : (Prism::CallNode, :own | :top | :any, Array[String]) -> void
+    def call: (Prism::CallNode, :own | :top | :any, Array[String]) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs mixed: Array[Prism::Node?]
+    # @rbs direct: bool
+    # @rbs home: :own | :top | :any
+    # @rbs around: Array[String]
+    # : (Prism::CallNode, Array[Prism::Node?], bool, :own | :top | :any, Array[String]) -> void
+    def mix: (Prism::CallNode, Array[Prism::Node?], bool, :own | :top | :any, Array[String]) -> void
+
+    # Whether a receiver is a class or a module of the texts' own.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def own?: (Prism::Node?) -> bool
+
+    # What a call that is no mixer of Ruby's hands on: any module that it
+    # names, since the texts do not show what a library does with one.
+    # @rbs node: Prism::CallNode
+    # @rbs around: Array[String]
+    # : (Prism::CallNode, Array[String]) -> void
+    def pass: (Prism::CallNode, Array[String]) -> void
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def name: (Prism::Node) -> void
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def parts: (Prism::Node) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node?
+    # @rbs around: Array[String]
+    # : (Prism::Node?, Array[String]) -> void
+    def hand: (Prism::Node?, Array[String]) -> void
+
+    # The names of the bodies that the defs of a module with no name count
+    # for, where the text shows that the value is such a module: a
+    # Module.new, a local that holds one, what a method that ends with one
+    # gives, or the module of an app's routes. Else nil.
+    # @rbs node: Prism::Node?
+    # @rbs around: Array[String]
+    # : (Prism::Node?, Array[String]) -> Array[String]?
+    def made: (Prism::Node?, Array[String]) -> Array[String]?
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def constant?: (Prism::Node?) -> bool
+  end
+end

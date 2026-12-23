@@ -466,7 +466,7 @@ module Sigfactory
       end
       found
     end
-    private_class_method :locals
+
 
     # Whether one of the constants, or a constant that one of them is
     # written as, may hold another module when a file is loaded again: a
@@ -532,7 +532,7 @@ module Sigfactory
 
       %i[append_features prepend_features extend_object].include?(mixer) ? [node.receiver] : given.reject { |each| NOT_MODULES.any? { each.is_a?(_1) } }
     end
-    private_class_method :handed_modules
+
 
     # Each call that may run after the boot: one in a def, in a lambda, or
     # in a block other than BOOT_BLOCKS, which runs when it is called (a

@@ -6,6 +6,7 @@ require "set"
 require_relative "literal"
 require_relative "outline"
 require_relative "closed_world"
+require_relative "handed_modules"
 require_relative "parameters"
 
 module Sigfactory
@@ -24,6 +25,7 @@ module Sigfactory
     # @rbs @library: ^(String) -> bool
     # @rbs @giving: Array[Redefined::Definition]
     # @rbs @mixed: Array[Redefined::Definition]
+    # @rbs @last: Array[Redefined::Definition]
     # @rbs @definitions: Array[Redefined::Definition]
     # @rbs @places: Hash[[Symbol, String], Array[Redefined::Definition]]
     # @rbs @spans: Hash[String, Array[[Integer, Integer]]]
@@ -39,6 +41,12 @@ module Sigfactory
     # `<`, and `<=` too, but keep in the union the class that a definition
     # of its own is on.
     BY_NAME = %w[is_a? kind_of? instance_of? nil? ! ===].freeze #: Array[String]
+
+    # The classes and the module that every object ends with.
+    LAST = %w[Object Kernel BasicObject].freeze #: Array[String]
+
+    # The methods that every object of Ruby's answers.
+    OBJECTS = (Object.instance_methods + Object.private_instance_methods).to_set(&:to_s).freeze #: Set[String]
 
     # texts are all the texts that may run, checked those whose calls the
     # checker answers. library says of the name of a class or module
@@ -59,12 +67,16 @@ module Sigfactory
       @unwritten = [] #: Array[[String, Integer, String]]
       apart = made_classes(texts)
       @definitions = Redefined.definitions(texts).reject { apart.include?([_1.path, _1.offset]) }
-      namespaces = texts.each_value.flat_map { Outline.of(_1) }.map(&:name)
-      opened = namespaces.select { @library.(_1) }.to_set { last(_1) }
-      handed = handed(texts, hierarchy, Set.new, opened, Set.new)
-      @giving = reaching(handed, hierarchy.modules, namespaces.to_set { last(_1) } - opened)
+      spaces = texts.each_value.flat_map { Outline.of(_1) }
+      handed = HandedModules.new(texts, spaces, library, ClosedWorld.boot(texts, Set.new, @definitions))
+      any = handed.names && held(handed.names, hierarchy)
+      above = held(handed.above, hierarchy) - (any || [])
+      opened, own = spaces.map(&:name).partition { @library.(_1) }
+      own = own.to_set { last(_1) } - opened.map { last(_1) }
+      @giving = reaching(any && (any | above), hierarchy.modules, own)
+      @last = any ? @giving.select { |each| last?(each, any) } : [] #: Array[Redefined::Definition]
       # What the boot mixed in, the checker finds in the facts' ancestors.
-      later = booted ? handed(texts, hierarchy, booted[:ran], booted[:held], booted[:hooks]) : handed
+      later = booted ? handed(texts, hierarchy, booted[:ran], booted[:held], booted[:hooks]) : any
       @mixed = @definitions.select { |each| !each.names.nil? && (each.owners || []).any? { |owner| mixed?(each, owner, later, hierarchy.modules) } }
       return if @giving.empty? && @mixed.empty? && BY_NAME.none? { |name| place(name, []) }
 
@@ -115,20 +127,45 @@ module Sigfactory
     # @rbs hooks: Set[String]
     #: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Set[String]) -> Set[String]?
     def handed(texts, hierarchy, ran, held, hooks)
-      found = ClosedWorld.mixed_later(texts, ran:, held:, boot: ClosedWorld.boot(texts, hooks, @definitions)) or return
+      found = ClosedWorld.mixed_later(texts, ran:, held:, boot: ClosedWorld.boot(texts, hooks, @definitions))
+      found && held(found, hierarchy)
+    end
+
+    # The last names of some modules, with those of the modules they hold.
+    # @rbs found: Set[String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    #: (Set[String], Receivers::Hierarchy) -> Set[String]
+    def held(found, hierarchy)
       names = found.to_a
       names.each { |name| hierarchy.mixins.each { |host, held_there| names.concat(held_there.map { last(_1) } - names) if last(host) == name } }
       names.to_set
     end
 
-    # A module's own singleton methods stay with the module.
+    # Whether a definition answers after every class but Object: one on
+    # Object, as a def at the top of a file is, one on Kernel, and one of a
+    # module that Object alone includes. handed names the modules that may
+    # be on any object.
+    # @rbs definition: Redefined::Definition
+    # @rbs handed: Set[String]
+    #: (Redefined::Definition, Set[String]) -> bool
+    def last?(definition, handed)
+      owners = (definition.owners || []).map { _1.delete_prefix("::") }
+      !owners.empty? && owners.all? { |owner| LAST.include?(owner) || (!@library.(owner) && !mixed?(definition, owner, handed, Set.new)) }
+    end
+
+    # A module's own singleton methods stay with the module, and what a
+    # concern's ClassMethods holds goes where the concern does.
     # @rbs definition: Redefined::Definition
     # @rbs owner: String
     # @rbs handed: Set[String]?
     # @rbs modules: Set[String]
     #: (Redefined::Definition, String, Set[String]?, Set[String]) -> bool
     def mixed?(definition, owner, handed, modules)
-      definition.singleton != true && (handed ? handed.include?(last(owner)) : modules.include?(owner.delete_prefix("::")))
+      return false if definition.singleton == true
+      return modules.include?(owner.delete_prefix("::")) unless handed
+
+      concern, _, name = owner.rpartition("::")
+      handed.include?(name) || (name == "ClassMethods" && handed.include?(last(concern)))
     end
 
     # The places of the defs that stand in the block of a call that makes a
@@ -219,10 +256,23 @@ module Sigfactory
       found = named(:any, name, @definitions).first if BY_NAME.include?(name)
       # An interface has no object of its own, and the ones the checker
       # names are mostly sigfactory's, so it is no library's.
-      found ||= named(:library, name, @giving).first if owners.any? { |owner| owner.nil? || @library.(owner) }
+      found ||= named(:library, name, @giving).find { |each| !after?(each, name, owners) } if owners.any? { |owner| owner.nil? || @library.(owner) }
       # A module's own method that the checker names is the one that answers.
       found ||= named(:mixed, name, @mixed).find { |each| owners.any? { |owner| (each.owners || []).none? { _1.delete_prefix("::") == owner } } }
       found && "#{found.label} at #{found.path}:#{found.line}"
+    end
+
+    # Whether a definition on Object comes after the methods that the
+    # checker names: each is a class's or a module's that comes ahead of
+    # Object, and Ruby's signatures say so. They list a few methods of
+    # Object and Kernel again on a class, so no name that every object
+    # answers is one.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    # @rbs owners: Array[String?]
+    #: (Redefined::Definition, String, Array[String?]) -> bool
+    def after?(definition, name, owners)
+      @last.include?(definition) && !OBJECTS.include?(name) && owners.none? { _1.nil? || LAST.include?(_1) || _1.split("::").last.to_s.start_with?("_") }
     end
 
     # @rbs kind: Symbol

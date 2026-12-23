@@ -23,6 +23,8 @@ module Sigfactory
 
     @definitions: Array[Redefined::Definition]
 
+    @last: Array[Redefined::Definition]
+
     @mixed: Array[Redefined::Definition]
 
     @giving: Array[Redefined::Definition]
@@ -38,6 +40,12 @@ module Sigfactory
     # `<`, and `<=` too, but keep in the union the class that a definition
     # of its own is on.
     BY_NAME: Array[String]
+
+    # The classes and the module that every object ends with.
+    LAST: Array[String]
+
+    # The methods that every object of Ruby's answers.
+    OBJECTS: Set[String]
 
     # texts are all the texts that may run, checked those whose calls the
     # checker answers. library says of the name of a class or module
@@ -76,7 +84,23 @@ module Sigfactory
     # : (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Set[String]) -> Set[String]?
     def handed: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Set[String]) -> Set[String]?
 
-    # A module's own singleton methods stay with the module.
+    # The last names of some modules, with those of the modules they hold.
+    # @rbs found: Set[String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Set[String], Receivers::Hierarchy) -> Set[String]
+    def held: (Set[String], Receivers::Hierarchy) -> Set[String]
+
+    # Whether a definition answers after every class but Object: one on
+    # Object, as a def at the top of a file is, one on Kernel, and one of a
+    # module that Object alone includes. handed names the modules that may
+    # be on any object.
+    # @rbs definition: Redefined::Definition
+    # @rbs handed: Set[String]
+    # : (Redefined::Definition, Set[String]) -> bool
+    def last?: (Redefined::Definition, Set[String]) -> bool
+
+    # A module's own singleton methods stay with the module, and what a
+    # concern's ClassMethods holds goes where the concern does.
     # @rbs definition: Redefined::Definition
     # @rbs owner: String
     # @rbs handed: Set[String]?
@@ -118,6 +142,17 @@ module Sigfactory
     # @rbs reached: Array[String]
     # : (String, Array[String]) -> String?
     def place: (String, Array[String]) -> String?
+
+    # Whether a definition on Object comes after the methods that the
+    # checker names: each is a class's or a module's that comes ahead of
+    # Object, and Ruby's signatures say so. They list a few methods of
+    # Object and Kernel again on a class, so no name that every object
+    # answers is one.
+    # @rbs definition: Redefined::Definition
+    # @rbs name: String
+    # @rbs owners: Array[String?]
+    # : (Redefined::Definition, String, Array[String?]) -> bool
+    def after?: (Redefined::Definition, String, Array[String?]) -> bool
 
     # @rbs kind: Symbol
     # @rbs name: String
