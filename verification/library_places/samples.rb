@@ -5,6 +5,7 @@
 
 require "bigdecimal"
 require "date"
+require "delegate"
 require "ipaddr"
 require "pathname"
 require "set"
@@ -72,7 +73,50 @@ module Samples
   # every object answers.
   def self.answering(name, value) = Class.new { define_method(name) { |*| value } }.new
 
+  # An object that answers one name by method_missing, as a proxy does.
+  def self.missing(name, value)
+    Class.new do
+      define_method(:respond_to_missing?) { |asked, _ = false| asked == name }
+      define_method(:method_missing) { |asked, *rest| asked == name ? value : super(asked, *rest) }
+    end.new
+  end
+
+  # A quantity that is no Numeric and hands every name on to its number, as
+  # ActiveSupport::Duration does.
+  class Quantity < SimpleDelegator
+    def coerce(other) = [other, __getobj__]
+  end
+
+  # What Time asks of a zone, as ActiveSupport::TimeZone answers it.
+  class Zone
+    def utc_to_local(time) = time + 32_400
+    def local_to_utc(time) = time - 32_400
+  end
+
+  # A number of a class of its own.
+  class Amount < Numeric
+    def coerce(other) = [other.to_f, 2.0]
+    def to_int = 1
+  end
+
+  # Texts that some method reads in a way of its own: a month, an offset, a
+  # zone, an encoding, a mode, a place to seek from.
+  TEXTS = ["1", "1.5", "0x1", "jan", "+09:00", "UTC", "Z", "r", "w", "SET", "a-c", ".", "sample", "C", "m", "\n", "root", "utf-8:utf-8", "2026-01-02 03:04:05"].freeze
+
   VALUES = {
+    **TEXTS.flat_map { |text| [["text #{text.inspect}", -> { +text }], ["to_str #{text.inspect}", -> { answering(:to_str, +text) }]] }.to_h,
+    **%i[SET CUR END DATA HOLE begin utf_8 r].to_h { |word| [word.inspect, -> { word }] },
+    **[0, -1, 2, 5].flat_map { |number| [["to_int #{number}", -> { answering(:to_int, number) }], ["to_r #{number}", -> { answering(:to_r, number.to_r) }], ["to_f #{number}", -> { answering(:to_f, number.to_f) }], ["quantity #{number}", -> { Quantity.new(number) }]] }.to_h,
+    **[2, 3, 8, 16, 100, -100, 0.0, -0.5, 1.9, Float::INFINITY, 1/2r].to_h { |number| [number.inspect, -> { number }] },
+    **[[:to_str, "a"], [:to_int, 1], [:to_path, "/tmp"], [:to_ary, [1]], [:coerce, [7, 2]]].to_h { |name, value| ["proxy #{name}", -> { missing(name, value) }] },
+    **[[7, 2], [1r, 2r], [0, 5]].to_h { |pair| ["coerce #{pair}", -> { answering(:coerce, pair) }] },
+    **["sample", "a"].to_h { |path| ["to_path #{path}", -> { answering(:to_path, path) }] },
+    **[0..1, 1.., ..1, 0.0..1.0, 5..1].to_h { |range| ["range #{range.inspect}", -> { range }] },
+    **{ "like a range" => [0, 1], "like a range of floats" => [0.0, 1.0], "like an endless range" => [0, nil] }.transform_values { |from, to| -> { Class.new { define_method(:begin) { from }; define_method(:end) { to }; define_method(:exclude_end?) { false } }.new } },
+    "steps" => -> { (0..3) % 2 }, "quantity 0.5" => -> { Quantity.new(0.5) }, "amount" => -> { Amount.new }, "zone" => -> { Zone.new }, "DateTime" => -> { DateTime.new(2026, 1, 2) },
+    "coerce and *" => -> { Class.new { define_method(:coerce) { |_| [7r, 2r] }; define_method(:*) { |_| 2r } }.new },
+    "divmod" => -> { answering(:divmod, [1, 0]) }, "abs" => -> { answering(:abs, 1/2r) }, "-@" => -> { answering(:-@, 1) }, "=~" => -> { answering(:=~, 0) }, "to_ary []" => -> { answering(:to_ary, []) }, "to_hash {}" => -> { answering(:to_hash, {}) },
+    "Array below" => -> { Class.new(Array)[1] }, "String below" => -> { Class.new(String).new("a") }, "Hash below" => -> { Class.new(Hash).new }, "[/a/]" => -> { [/a/] }, "[nil]" => -> { [nil] }, "[['a',1]]" => -> { [["a", 1]] }, "lazy" => -> { [1].lazy }, "Dir" => -> { Dir.new(".") }, "Stat" => -> { File.stat(".") },
     "object" => -> { Object.new }, "nil" => -> { nil }, "true" => -> { true }, "false" => -> { false },
     "0" => -> { 0 }, "1" => -> { 1 }, "-1" => -> { -1 }, "2**70" => -> { 2**70 }, "1.5" => -> { 1.5 }, "NaN" => -> { Float::NAN }, "2r" => -> { 2r }, "1i" => -> { 1i }, "BigDecimal" => -> { BigDecimal("1.5") },
     "''" => -> { +"" }, "'a'" => -> { +"a" }, "'12'" => -> { +"12" }, "date text" => -> { +"2026-01-02 03:04:05" }, "path" => -> { +"/tmp" }, "address" => -> { +"10.0.0.1" }, "json" => -> { +'{"a":1}' }, "url" => -> { +"http://a.example/b" }, "binary" => -> { [255].pack("C") }, "encoding name" => -> { +"UTF-8" }, "%s" => -> { +"%s" },

@@ -150,4 +150,16 @@ class LibraryPlacesTest < Minitest::Test
     broken = text.sub('"any": false', '"any": true')
     assert_match(/either takes any value or asks for something/, assert_raises(Sigfactory::Contracts::Invalid) { Sigfactory::Contracts.read(broken) }.message)
   end
+
+  # Interfaces.taken tells a type among the asks by how it begins, and a
+  # literal at the front (`0 | ::Integer`) made it the name of a method that
+  # no value has.
+  def test_each_ask_of_the_table_is_a_type_that_the_interfaces_read_or_a_name
+    rows = JSON.parse(File.read(File.expand_path("../lib/sigfactory/ruby_places.json", __dir__), encoding: "UTF-8")).fetch("places")
+    asks = rows.flat_map { _1.fetch("asks") }.uniq
+    types = Sigfactory::Interfaces.taken(asks)
+    refute_empty types
+    types.each { assert RBS::Parser.parse_type(_1), _1 }
+    assert_empty((asks - types).grep_v(/\A(?:[a-z_]\w*[?!=]?|[-+*\/%<>=~!&|^\[\]]+@?)\z/))
+  end
 end

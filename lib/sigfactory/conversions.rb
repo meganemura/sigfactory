@@ -44,6 +44,9 @@ module Sigfactory
     # object has a to_s, but one that starts from nothing.
     MISSING = "method_missing" #: String
     ALL = [*GIVES.keys, MISSING].freeze #: Array[String]
+    # The names that every object answers, unless its class starts from
+    # nothing.
+    EVERY = %w[to_s ! != == equal? eql? nil? is_a? kind_of? instance_of? respond_to? frozen? present? blank? in?].freeze #: Array[String]
 
     # The calls that make a method, with how the text says its name: the
     # first argument, the last one, or each.
@@ -90,6 +93,11 @@ module Sigfactory
       map flat_map collect sum inject reduce then
     ].freeze #: Array[Symbol]
 
+    # The calls that take a string for the text it is.
+    TEXTS = %i[gsub gsub! sub sub! tr delete split index rindex partition rpartition include? start_with? end_with? join == != << + safe_concat].freeze #: Array[Symbol]
+    # The assertions of a test whose second argument is a name they call.
+    ASSERTIONS = %i[assert_predicate assert_not_predicate refute_predicate assert_operator assert_not_operator refute_operator].freeze #: Array[Symbol]
+
     # The calls that give an object a conversion under its own name, by
     # another object's of that name, or give none.
     PASSES = %i[delegate def_delegators def_instance_delegators private public protected undef_method remove_method].freeze #: Array[Symbol]
@@ -97,12 +105,19 @@ module Sigfactory
     RENAMES = %i[def_delegator def_instance_delegator].freeze #: Array[Symbol]
 
     # Each conversion that some text may make strange, with the first place.
+    # Given other names, it says which of them a text may define in a way
+    # that a reader of defs does not see: under a name that code computes or
+    # a macro takes. The caller reads the defs themselves, and says of a
+    # `define_method` with a block whether the block is one it has read.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[String, String]
-    def self.strange(texts)
+    # @rbs among: Array[String]
+    # @rbs &read: (Prism::CallNode, String) -> bool
+    #: (Hash[String, String], ?Array[String]) ?{ (Prism::CallNode, String) -> bool } -> Hash[String, String]
+    def self.strange(texts, among = ALL, &read)
       # The searches read each text with its hidden names beside it.
       shown = texts.transform_values { shown(_1) }
-      asked = texts.select { |path, _| shown.fetch(path).match?(WORD) || shown.fetch(path).match?(BUILT) }.sort.to_h
+      words = among.equal?(ALL) ? WORD : Regexp.union(WORD, *among)
+      asked = texts.select { |path, _| shown.fetch(path).match?(words) || shown.fetch(path).match?(BUILT) }.sort.to_h
       return {} if asked.empty?
 
       # Few conversions end with a call of Kernel, so a text is read for
@@ -112,7 +127,8 @@ module Sigfactory
         answered.fetch(name) { answered[name] = texts.any? { |path, text| shown.fetch(path).match?(mention(name)) && replaced?(text, name) } }
       end #: ^(Symbol) -> bool
       bare = shown.each_value.any? { _1.match?(BARE) }
-      missing = bare ? GIVES.keys : GIVES.keys - ["to_s"]
+      every = among - [MISSING]
+      missing = bare ? every : every - EVERY
       found = {} #: Hash[String, String]
       asked.each do |path, text|
         quiet = Set.new.compare_by_identity #: Set[Prism::Node]
@@ -120,8 +136,9 @@ module Sigfactory
         nodes = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, Integer?]]
         nodes.each do |node, within|
           line = within || node.location.start_line
-          names = named(node, quiet, replaced)
-          names = ALL if node.is_a?(Prism::CallNode) && takes?(node, built)
+          names = named(node, quiet, among.equal?(ALL) ? replaced : nil, among)
+          names = among if node.is_a?(Prism::CallNode) && takes?(node, built, among)
+          names = names.reject { |name| read.call(node, name) } if read && node.is_a?(Prism::CallNode)
           names.flat_map { _1 == MISSING ? missing : [_1] }.each { |name| found[name] ||= "#{path}:#{line}" }
           nodes.concat(node.compact_child_nodes.map { [_1, within] })
           code = node.is_a?(Prism::CallNode) ? run(node) : nil
@@ -227,6 +244,10 @@ module Sigfactory
       end
     end
     private_class_method :variable
+
+    # The last part of the constant that an expression reads.
+    #: (Prism::Node?) -> String?
+    def self.constant(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) ? node.name.to_s : nil
 
     # Whether an expression is a literal text with a call on it that
     # `pattern` does not read.
@@ -508,20 +529,22 @@ module Sigfactory
     # one.
     # @rbs node: Prism::Node
     # @rbs quiet: Set[Prism::Node]
-    # @rbs replaced: ^(Symbol) -> bool
-    #: (Prism::Node, Set[Prism::Node], ^(Symbol) -> bool) -> Array[String]
-    def self.named(node, quiet, replaced)
+    # @rbs replaced: (^(Symbol) -> bool)?
+    # @rbs among: Array[String]
+    #: (Prism::Node, Set[Prism::Node], (^(Symbol) -> bool)?, Array[String]) -> Array[String]
+    def self.named(node, quiet, replaced, among)
       case node
       when Prism::DefNode
         # A part of a body that code computes makes no method of its own.
         inside = [node.body].compact #: Array[Prism::Node]
         inside.each { inside.concat(_1.compact_child_nodes) }
         inside.each { quiet << _1 if _1.is_a?(Prism::CallNode) && _1.name.to_s == COMPUTED }
-        written(node, replaced) + computed(node.name.to_s)
+        strange = computed(node.name.to_s, among)
+        replaced ? written(node, replaced) + strange : strange
       when Prism::BlockArgumentNode
         expression = node.expression
         quiet << expression if expression
-        expression && maker?(expression) ? ALL : []
+        expression && maker?(expression) ? among : []
       when Prism::CallNode
         given = node.arguments&.arguments || []
         asked = asked(node)
@@ -529,18 +552,20 @@ module Sigfactory
         handed = maker?(node) || (ASKERS.include?(node.name) ? given - asked : given).any? { maker?(_1) }
         asked.flat_map { within(_1) }.each { quiet << _1 }
         listed(node).each { quiet << _1 }
-        handed ? ALL : made(node, quiet) | composed(node, quiet)
+        handed ? among : made(node, quiet, among) | composed(node, quiet, among)
       when Prism::UndefNode
         node.names.each { quiet << _1 }
         []
       when Prism::AliasMethodNode
         quiet << node.old_name
-        maker?(node.old_name) ? ALL : may_be(node.new_name)
+        maker?(node.old_name) ? among : may_be(node.new_name, among)
       when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode
+        # What a string has beside its computed parts is no name by itself.
+        node.parts.each { quiet << _1 if _1.is_a?(Prism::StringNode) } if node.is_a?(Prism::InterpolatedSymbolNode) || node.is_a?(Prism::InterpolatedStringNode)
         name = Outline.spelled(node)
-        return ALL if maker?(node) && !quiet.include?(node)
+        return among if maker?(node) && !quiet.include?(node)
 
-        name && (GIVES.key?(name) || name == MISSING) && !quiet.include?(node) ? [name] : composed(node, quiet)
+        name && among.include?(name) && !quiet.include?(node) ? [name] : composed(node, quiet, among)
       else []
       end
     end
@@ -562,6 +587,8 @@ module Sigfactory
       given = node.arguments&.arguments || []
       return given if PASSES.include?(node.name)
       return given.first(1) if CALLERS.include?(node.name)
+      return given.map { frozen(_1) }.grep(Prism::StringNode) if TEXTS.include?(node.name)
+      return given[1, 1] || [] if ASSERTIONS.include?(node.name)
       return given.drop(1) if node.name == :alias_method
       return [] unless RENAMES.include?(node.name)
 
@@ -570,6 +597,16 @@ module Sigfactory
       given.size < 3 || (last.is_a?(Prism::SymbolNode) && reached.is_a?(Prism::SymbolNode) && last.unescaped == reached.unescaped) ? given : given.first(2)
     end
     private_class_method :called
+
+    # What `"text".freeze` is said on, in parentheses or not.
+    #: (Prism::Node) -> Prism::Node
+    def self.frozen(node)
+      body = node.is_a?(Prism::ParenthesesNode) ? node.body : nil
+      return frozen(body.body.fetch(0)) if body.is_a?(Prism::StatementsNode) && body.body.one?
+
+      node.is_a?(Prism::CallNode) && node.name == :freeze && node.receiver ? node.receiver : node
+    end
+    private_class_method :frozen
 
     # A def of a conversion with an end that does not show its class, and
     # one of method_missing with an end that is not super.

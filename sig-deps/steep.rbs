@@ -29,7 +29,7 @@ module Steep
       def self.type_check: (source: untyped, subtyping: untyped, constant_resolver: untyped, cursor: Integer?) -> untyped
       def initialize: (project: Project) -> void
       def update: (changes: Hash[Pathname, Array[untyped]]) -> untyped
-      def typecheck_source: (path: Pathname, target: untyped) -> Array[untyped]?
+      def typecheck_source: (path: Pathname, target: untyped) -> untyped
       def validate_signature: (path: Pathname, target: untyped) -> untyped
       def signature_validation_diagnostics: () -> Hash[Symbol, Hash[Pathname, Array[untyped]]]
       def source_files: () -> Hash[Pathname, untyped]
@@ -132,6 +132,10 @@ module Steep
       def self.any_type: () -> untyped
       def self.nil_type: () -> untyped
 
+      # Values that answer instance_type, as the modules below do.
+      String: untyped
+      Integer: untyped
+
       module Hash
         def self.instance_type: (untyped key, untyped value) -> untyped
         def self.instance_type?: (untyped) -> boolish
@@ -175,6 +179,11 @@ module Steep
       end
 
       class Nil
+        def self.instance: () -> untyped
+      end
+
+      class Boolean
+        def self.instance: () -> untyped
       end
 
       class Union

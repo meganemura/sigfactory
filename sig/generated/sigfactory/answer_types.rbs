@@ -1,0 +1,59 @@
+# Generated from lib/sigfactory/answer_types.rb with RBS::Inline
+
+module Sigfactory
+  # Decides which common names, such as `present?` and `to_s`, have a type
+  # whoever answers them in one app, from what the booted app's libraries
+  # hold (UntypedAnswers, asked by Reflect) and the app's own texts. Pure:
+  # rows and texts in, types out. It knows Prism and nothing of files,
+  # Rails, or a checker.
+  module AnswerTypes
+    # The libraries that work on a program from outside: they install its
+    # gems, run its tasks, check its code, or drive its tests. A program that
+    # calls one, as `Bundler.with_unbundled_env` does, takes none of the
+    # objects that it keeps for itself, unless it names their class.
+    TOOLS: Set[String]
+
+    # What is taken for granted where a body gives something else and no text
+    # of the app names its class or its library.
+    # `Sigfactory.does_not_hold` makes every such body count.
+    PREMISE: String
+
+    # The type of a call by each name whoever answers it, and why the other
+    # names have none. rows is what the libraries of the booted app hold,
+    # texts every Ruby text of the app by its path, and apart the paths of
+    # the texts that no type is written for and that only run the others,
+    # which are the tests that the check leaves out.
+    #
+    # A body of Ruby's core or of Rails counts always. One of another library
+    # counts where a text names its class, or the library, whose methods may
+    # give such an object. What is left is the premise of these types: an
+    # object that gives something else, and that no text of the app names the
+    # class or the library of, is asked none of these names by a call whose
+    # receiver has no type. The bodies that are `apart` and those of TOOLS
+    # stand under it too, until a text names their class. With `every`, the
+    # premise is off and each body counts.
+    # @rbs rows: Array[UntypedAnswers::Row]
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Array[String]
+    # @rbs every: bool
+    # : (Array[UntypedAnswers::Row], Hash[String, String], ?Array[String], ?every: bool) -> [Hash[String, String], Hash[String, String]]
+    def self.of: (Array[UntypedAnswers::Row], Hash[String, String], ?Array[String], ?every: bool) -> [ Hash[String, String], Hash[String, String] ]
+
+    # Whether a call is a `define_method` under the name, which `open` reads.
+    # : (Prism::CallNode, String) -> bool
+    def self.settled?: (Prism::CallNode, String) -> bool
+
+    # The names at the top of the constants that the texts read where the
+    # value may go on. A call that is a statement of its own, as
+    # `Vips.cache_max = 0`, gives nothing on unless it hands something to a
+    # block. A class that a `rescue` names stands under its whole name, since
+    # the object it catches is of that class.
+    # : (Hash[String, String]) -> Set[String]
+    def self.mentioned: (Hash[String, String]) -> Set[String]
+
+    # The parts of a statement whose value nothing takes that may still give
+    # a value on.
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.going_on: (Prism::Node) -> Array[Prism::Node]
+  end
+end

@@ -59,6 +59,10 @@ module Sigfactory
 
     @closed_world: bool
 
+    @library_names: bool
+
+    @named_answers: bool
+
     @hypotheses: Array[String]
 
     @closed_world_unread: Hash[String, String]?
@@ -705,6 +709,21 @@ module Sigfactory
     # @rbs [T] (Array[String], Facts, ?Declarations?) { () -> T } -> T
     def knowing: [T] (Array[String], Facts, ?Declarations?) { () -> T } -> T
 
+    # The place of each send that counts for the names of the app's own
+    # callers alone (GivenNames::PREMISE).
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # : (Array[String], Facts, Declarations) -> Array[[String, Integer]]
+    def named_sends: (Array[String], Facts, Declarations) -> Array[[ String, Integer ]]
+
+    # The names that have a type on a value with none under the premise of
+    # AnswerTypes, and would lose it without: none where it is withdrawn.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> Array[String]
+    def answers_taken: (Project, Facts) -> Array[String]
+
     # A text that does not parse, or a template of which no one reads the
     # Ruby, counts as one that may name any class it spells.
     # @rbs checked: Array[String]
@@ -1325,6 +1344,22 @@ module Sigfactory
     # : (Project, Array[String], Facts) -> Hash[String, String]
     def unread_code: (Project, Array[String], Facts) -> Hash[String, String]
 
+    # The types of calls on a receiver with no type, by name (AnswerTypes).
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs rows: Array[UntypedAnswers::Row]
+    # @rbs every: bool
+    # : (Project, Facts, Array[UntypedAnswers::Row], ?every: bool) -> [Hash[String, String], Hash[String, String]]
+    def untyped_answers: (Project, Facts, Array[UntypedAnswers::Row], ?every: bool) -> [ Hash[String, String], Hash[String, String] ]
+
+    # Every Ruby text of the app by its path, with each template as its Ruby.
+    # A script of a shell can read as Ruby too, and its first line says that
+    # it is none.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> Hash[String, String]
+    def app_texts: (Project, Facts) -> Hash[String, String]
+
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
     # check does not read), with the first path that holds it.
@@ -1563,12 +1598,14 @@ module Sigfactory
     def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [ Array[String], Set[[ String, Integer ]], Array[String] ]
 
     # The defs with a local whose type says self, read in a block that runs
-    # on another self (CapturedSelf), each with why, and the lines of the
-    # calls and writes around such a read.
+    # on another self or written in a block, and the defs that copy a class
+    # (CapturedSelf), each with why, and the lines of the calls and writes
+    # in them.
     # @rbs project: Project | ScarpProject
     # @rbs capturing: Hash[String, CapturedSelf::Found]
-    # : (Project | ScarpProject, Hash[String, CapturedSelf::Found]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
-    def captured_selves: (Project | ScarpProject, Hash[String, CapturedSelf::Found]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
+    # @rbs calls: Array[Parameters::Call]
+    # : (Project | ScarpProject, Hash[String, CapturedSelf::Found], Array[Parameters::Call]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def captured_selves: (Project | ScarpProject, Hash[String, CapturedSelf::Found], Array[Parameters::Call]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
 
     # The methods whose signature gives their block another self, as a
     # declaration of the app's, sigfactory's, or a library's says it.
