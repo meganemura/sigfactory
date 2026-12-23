@@ -174,7 +174,17 @@ class VoidResultsTest < Minitest::Test
     answers = "def go\n respond_to { |format| format.html { halt } }\n 1\nend\n"
     ["alias respond_to keep", "define_method(:respond_to) { |*| keep(super()) }"].each { refute callback("#{answers}#{_1}"), _1 }
     refute callback("def go\n halt\n 1\nend\ndef ask = params[:halt]\nalias params keep")
+    ["def go = handler_for_rescue(error).call(error).to_s", "def self.handler_for_rescue(*) = keep(super)"].each { refute callback("rescue_from(Missing) { halt }\n#{_1}"), _1 }
+    refute callback("rate_limit to: 1, with: -> { halt }\ndef rate_limiting(**) = keep(super)"), "Rails gives what `with:` gives"
     refute controller("define_method(:process_action) { |*| keep(super()) }"), "it may read what the action gives"
+  end
+
+  # A template that no reading compiles, or a script that is no Ruby.
+  def test_a_text_that_is_not_read_as_code_asks_an_object
+    refute controller("", words: ["<%= ShopsController.new.show %>"])
+    refute controller("", words: ["- page&.show"])
+    assert controller("", words: ["show the list"])
+    refute record("def go\n run\n 1\nend", words: ["run the list"])
   end
 
   def test_a_key_of_the_request_names_no_method

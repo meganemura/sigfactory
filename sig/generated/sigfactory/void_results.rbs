@@ -306,8 +306,15 @@ module Sigfactory
     # : (String) -> bool
     def replaced?: (String) -> bool
 
-    # The same by another way than a def: an alias, define_method, a string
-    # that is run, or a name that the text computes and spells.
+    # Whether the app may reach the method of Rails that runs a handler or
+    # a limit, and so what that one gives: it replaces it, or names it.
+    # @rbs name: String
+    # : (String) -> bool
+    def taken?: (String) -> bool
+
+    # Whether the app may give the name a body by another way than a def:
+    # an alias, define_method, a string that is run, or a name that the
+    # text computes and spells.
     # @rbs name: String
     # : (String) -> bool
     def remade?: (String) -> bool

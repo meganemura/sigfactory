@@ -206,6 +206,8 @@ module Sigfactory
       end
       words.each do |text|
         text.scan(/[a-zA-Z_]\w*[?!]?/).uniq.each { |word| note(word.to_s, "read", nil, TOP) }
+        # Self is no controller there, and what a dot follows may be one.
+        text.scan(/\.\s*([a-zA-Z_]\w*[?!]?)/).flatten.uniq.each { |word| note(word.to_s, "read", nil, TOP.with(owner: ANY)) }
       end
       @named = @found.group_by(&:name)
     end
@@ -326,8 +328,15 @@ module Sigfactory
     #: (String) -> bool
     def replaced?(name) = @defined.include?(name) || remade?(name)
 
-    # The same by another way than a def: an alias, define_method, a string
-    # that is run, or a name that the text computes and spells.
+    # Whether the app may reach the method of Rails that runs a handler or
+    # a limit, and so what that one gives: it replaces it, or names it.
+    # @rbs name: String
+    #: (String) -> bool
+    def taken?(name) = replaced?(name) || @texts.each_value.any? { _1.include?(name) }
+
+    # Whether the app may give the name a body by another way than a def:
+    # an alias, define_method, a string that is run, or a name that the
+    # text computes and spells.
     # @rbs name: String
     #: (String) -> bool
     def remade?(name)
@@ -597,10 +606,10 @@ module Sigfactory
         first = given.first
         given = given.drop(1) if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
         given.each { |part| part.is_a?(Prism::KeywordHashNode) ? part.elements.each { |pair| option(pair, ["action"], frame) } : walk(part, "read", frame.with(body: false)) }
-      elsif own && name == "rescue_from" && frame.body && holds?(frame, ACTION) && !replaced?(name)
+      elsif own && name == "rescue_from" && frame.body && holds?(frame, ACTION) && !replaced?(name) && !taken?("handler_for_rescue")
         given.each { |part| part.is_a?(Prism::KeywordHashNode) ? part.elements.each { |pair| option(pair, ["with"], frame) } : walk(part, "read", frame) }
         runs = true
-      elsif own && name == "rate_limit" && frame.body && holds?(frame, LIMITS) && !replaced?(name)
+      elsif own && name == "rate_limit" && frame.body && holds?(frame, LIMITS) && !replaced?(name) && !taken?("rate_limiting")
         # Rails runs `with:` in a before callback. It reads what the others give.
         pairs = [] #: Array[Prism::Node]
         given.each { pairs.concat(_1.elements) if _1.is_a?(Prism::KeywordHashNode) }
