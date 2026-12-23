@@ -690,6 +690,7 @@ module Sigfactory
     # @rbs declared: Declarations
     #: (Facts, Array[String], Declarations) -> Facts
     def with_checked(facts, checked, declared)
+      before = facts
       facts = facts.with(held_constants: knowing(checked, facts, declared) { literal_constants(facts.held_constants) })
       local = SpecConstants.new if facts.check_tests && facts.spec_constants
       names = [] #: Array[String]
@@ -711,9 +712,12 @@ module Sigfactory
         names_to_add = local.names.reject { declared.declared?(_1) || facts.namespace(_1) || facts.untyped_constants.include?(_1) }
         facts = facts.with(constants: facts.constants | names_to_add) unless names_to_add.empty?
       end
-      return facts if rows.empty?
-
-      facts.with(expansions: (facts.expansions || {}).merge(rows.transform_values(&:uniq)))
+      facts = facts.with(expansions: (facts.expansions || {}).merge(rows.transform_values(&:uniq))) unless rows.empty?
+      # known_names reads nothing that changed here, and takes seconds in a
+      # large app, so what it found stands for these facts too.
+      kept = @known_names
+      @known_names = [facts, kept[1], kept[2], kept[3]] if kept && kept[0].equal?(before)
+      facts
     end
 
     # The files that Ruby reads as they are, by their ending and by their name.
