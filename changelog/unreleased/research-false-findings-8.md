@@ -3,3 +3,4 @@
 - `sigfactory check` knows that a local holds a value after a block that runs once, as in `Order.transaction { order = Order.create! }` or `lock.synchronize { ... }`, and after a loop that goes on until it does (`code = draw until code`).
 - `sigfactory check` knows that `$~` and `Regexp.last_match` hold a match where the code runs only behind one, as it did for `$1`.
 - `sigfactory check` no longer takes `tries` for nil in the `rescue` of a def that starts with `tries ||= 0`, and knows that `unpack1("H*")` gives a string. It says nothing of the key that `Hash.new { |names, id| ... }` hands its block, whose class no signature gives.
+- `sigfactory check` knows that a slice from the start of a string, such as `digest[0, 8]`, is there also where it is an argument.
