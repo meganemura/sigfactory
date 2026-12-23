@@ -267,12 +267,10 @@ module Sigfactory
     # @rbs writers: Set[[String, String, bool]]
     # away holds the places of the defs with a `return` in a block, where
     # self may be another object than the one the def runs on
-    # (CapturedSelf). selfs is the switch SIGFACTORY_SELF_RESULTS: a result
-    # that is self is written so.
+    # (CapturedSelf).
     # @rbs away: Array[String]
-    # @rbs selfs: bool
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?selfs: bool) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, writers: Set.new, away: [], selfs: false)
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String]) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, writers: Set.new, away: [])
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
@@ -282,7 +280,7 @@ module Sigfactory
       decided = methods.filter_map do |method|
         next if method.declared || method.overloaded || (method.name == "initialize" && !method.singleton)
 
-        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, loose: partial, memos:, writers:, away: turned, selfs:)
+        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, loose: partial, memos:, writers:, away: turned)
         [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false)]
       end #: Array[[Method, Decision]]
       types = decided.to_h { |pair| [[pair[0].owner, pair[0].name, pair[0].singleton], pair[1].type] } #: Hash[[String, String, bool], String?]
@@ -484,9 +482,8 @@ module Sigfactory
     # @rbs memos: Hash[[String, String], [String, String]]
     # @rbs writers: Set[[String, String, bool]]
     # @rbs away: Set[String]
-    # @rbs selfs: bool
-    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?writers: Set[[String, String, bool]], ?away: Set[String], ?selfs: bool) -> [String?, String?]
-    def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, memos: {}, writers: Set.new, away: Set.new, selfs: false)
+    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?writers: Set[[String, String, bool]], ?away: Set[String]) -> [String?, String?]
+    def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, memos: {}, writers: Set.new, away: Set.new)
       left = "so sigfactory leaves its result untyped"
       return [nil, "#{method.replaced} may answer it in a class below, #{left}"] if method.replaced
       return [nil, "#{method.taken} takes it as an object and may run it on an object without the module, #{left}"] if method.taken
@@ -500,7 +497,7 @@ module Sigfactory
         # app's class gets what the body gives. Both hold when every arm
         # of the body's type is one the declaration's result holds, for
         # each overload a caller may pick.
-        type, reason = verdict(method.with(library: nil, bounds: nil), defs, blocks, readers:, variables:, unfollowed:, loose:, memos:, writers:, away:, selfs:)
+        type, reason = verdict(method.with(library: nil, bounds: nil), defs, blocks, readers:, variables:, unfollowed:, loose:, memos:, writers:, away:)
         return [type, reason] unless type
         return [type, nil] if bounds.all? { fits?(type, _1) }
 
@@ -553,7 +550,7 @@ module Sigfactory
       return [nil, "its body never returns a value (the def at #{place}), #{left}"] if values.empty?
 
       values.each do |value|
-        refusal = unwritten(value[1], selfs: selfs) or next
+        refusal = unwritten(value[1], selfs: true) or next
         input = found.input
         why = input && value[0] == ending ? " because the #{input} is untyped" : ""
         return [nil, "#{value[0]} is #{refusal}#{why} (the def at #{place}), #{left}"]
@@ -1109,8 +1106,8 @@ module Sigfactory
     def self.keys_lost?(type) = arms(type).any? { _1.start_with?("::Hash[::Symbol,") }
     
     # Why the type may not be written, as the words a reason ends with, or
-    # nil when it may. selfs is true for a method's result where a switch
-    # writes self: it means the object that the method is called on.
+    # nil when it may. selfs is true for a method's result, where
+    # self is written: it means the object that the method is called on.
     # @rbs type: String
     # @rbs selfs: bool
     #: (String, ?selfs: bool) -> String?

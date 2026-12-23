@@ -1,0 +1,226 @@
+# Generated from lib/sigfactory/widened.rb with RBS::Inline
+
+module Sigfactory
+  # Keeps the class of a collection whose elements are in doubt. A def that
+  # reads one CollectionFlow calls changed lost every type before, though an
+  # Array stays an Array whatever it holds. This says what the checker must
+  # be told so that it carries the doubt itself: each local of such a def
+  # that holds a collection gets a note that says `::Array[untyped]`,
+  # and what leaves the def has its elements untyped too. No list of calls
+  # says where an element goes: the checker does.
+  #
+  # A def stands only where the notes reach every collection that may be the
+  # changed one. A block's parameter, a multiple write, and the result of a
+  # call take no note, so what the checker says of their type decides, and
+  # where it does not say, the def is held whole.
+  #
+  # It is pure: defs, texts, and what the checker said in, notes and the
+  # defs that stand out. It knows Prism and RBS, and nothing of files,
+  # Rails, or how a note reaches the checker.
+  class Widened
+    @lines: Hash[String, Hash[Integer, [ String, String ]]]
+
+    @stands: Set[[ String, Integer ]]
+
+    @turns: Hash[[ String, Integer ], Integer]
+
+    @notes: Hash[[ String, Integer ], Hash[String, String]]
+
+    @types: Hash[String, String?]
+
+    # A def that reads a changed collection: unsafe has the names, as
+    # CollectionFlow spells them, that may be one, and open says that no note
+    # can help, since code reaches its locals without naming them.
+    class Held < Data
+      attr_reader entry(): Assigned::Def
+
+      attr_reader unsafe(): Set[String]
+
+      attr_reader open(): bool
+
+      def self.new: (Assigned::Def entry, Set[String] unsafe, bool open) -> instance
+                  | (entry: Assigned::Def, unsafe: Set[String], open: bool) -> instance
+
+      def self.members: () -> [ :entry, :unsafe, :open ]
+
+      def members: () -> [ :entry, :unsafe, :open ]
+    end
+
+    # The classes whose methods hand a block nothing but their elements, so
+    # one with untyped elements hands it untyped values.
+    CORE: Regexp
+
+    # How often the notes of a def may change. A type that a note gives may
+    # make another note, and one that never settles would hold up the rounds
+    # of every other def, so its def is held whole from then on.
+    TURNS: Integer
+
+    # The calls that hand their block the receiver itself.
+    ITSELF: Array[Symbol]
+
+    # A relation holds records of its model alone, and a range does not change.
+    FIXED: Regexp
+
+    # A name of a type that starts with a small letter: an alias.
+    ALIAS: Regexp
+
+    # Ruby's own classes, whose methods make each collection they give anew,
+    # but for the ones that give back the receiver or an element of it.
+    OWN: Regexp
+
+    # : () -> void
+    def initialize: () -> void
+
+    # The notes the checker is to read the next time: by path and line, the
+    # local's name and type.
+    attr_reader lines: Hash[String, Hash[Integer, [ String, String ]]]
+
+    # Whether the def on a line of a path stands: the checker read it with
+    # its notes, and each type that leaves it goes through type.
+    # : ([String, Integer]) -> bool
+    def stands?: ([ String, Integer ]) -> bool
+
+    # The type with nothing said of what a collection holds: the type
+    # arguments of a class are untyped, and a tuple and a record are the
+    # Array and the Hash they are. nil for a text that is no type of RBS.
+    # : (String) -> String?
+    def type: (String) -> String?
+
+    # Whether a type says nothing of what a collection holds.
+    # : (String?) -> bool
+    def wide?: (String?) -> bool
+
+    # Decides, from what the checker said with the notes of the last call in
+    # place, which defs stand and which notes the next check reads. The
+    # answer is whether those notes changed, so that the caller checks again.
+    # A def whose notes are new does not stand until then.
+    # @rbs held: Hash[[String, Integer], Held]
+    # @rbs texts: Hash[String, String] -- what the checker reads, without these notes
+    # @rbs writes: Array[Reassigned::LocalWrite]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs given: Hash[[String, String], Array[String]] -- the types of a parameter, by its method and its name
+    # @rbs changing: ^(Parameters::Call) -> bool -- whether a call may put another element in its receiver, or in what it is given
+    # : (Hash[[String, Integer], Held], Hash[String, String], Array[Reassigned::LocalWrite], Array[Parameters::Call], Hash[[String, String], Array[String]], ^(Parameters::Call) -> bool) -> bool
+    def read: (Hash[[ String, Integer ], Held], Hash[String, String], Array[Reassigned::LocalWrite], Array[Parameters::Call], Hash[[ String, String ], Array[String]], ^(Parameters::Call) -> bool) -> bool
+
+    # Where a note of a local can go in a def: at the end of a statement of
+    # its own body, or of the line that opens it, with no comment there.
+    class Free
+      @text: Array[String]
+
+      @commented: Set[Integer]
+
+      @annotated: Array[Integer]
+
+      @defs: Hash[[ Symbol, Integer ], Prism::DefNode]
+
+      # : (String) -> void
+      def initialize: (String) -> void
+
+      # The free lines of a def, nil where the author gives a value a type
+      # there, which a note would speak against.
+      # : (Prism::DefNode) -> Array[Integer]?
+      def lines: (Prism::DefNode) -> Array[Integer]?
+
+      private
+
+      # : (Prism::Node) -> Integer?
+      def ends: (Prism::Node) -> Integer?
+    end
+
+    private
+
+    # : (Prism::DefNode) -> Array[Prism::Node]
+    def nodes_of: (Prism::DefNode) -> Array[Prism::Node]
+
+    # The note of each local that needs one, nil where a local that needs one
+    # can take none.
+    # @rbs held: Held
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs rows: Hash[[String, Integer, Integer], Array[Reassigned::LocalWrite]]
+    # @rbs given: Hash[[String, String], Array[String]]
+    # : (Held, Array[Prism::Node], Hash[[String, Integer, Integer], Array[Reassigned::LocalWrite]], Hash[[String, String], Array[String]]) -> Hash[String, String]?
+    def wanted: (Held, Array[Prism::Node], Hash[[ String, Integer, Integer ], Array[Reassigned::LocalWrite]], Hash[[ String, String ], Array[String]]) -> Hash[String, String]?
+
+    # Whether a local is written by a statement of the def's own body before
+    # anything else names it.
+    # : (Prism::DefNode, Array[Prism::Node], Symbol) -> bool
+    def first_written?: (Prism::DefNode, Array[Prism::Node], Symbol) -> bool
+
+    # The name a node gives or reads, of anything but a call.
+    # : (Prism::Node) -> Symbol?
+    def named: (Prism::Node) -> Symbol?
+
+    # Whether a call reached a method of a collection on a value whose type
+    # names no element, as one of a class below `Array[Integer]` does.
+    # : (Parameters::Call) -> bool
+    def below?: (Parameters::Call) -> bool
+
+    # The parameters of a def and how each is given: one value, the list of
+    # a splat, or the pairs of a keyword splat.
+    # : (Prism::DefNode) -> Hash[Symbol, Symbol]
+    def parameters: (Prism::DefNode) -> Hash[Symbol, Symbol]
+
+    # The names that a block, a pattern, a rescue, a for, or a multiple write
+    # binds, which no note on the def reaches.
+    # : (Array[Prism::Node]) -> Set[Symbol]
+    def targets: (Array[Prism::Node]) -> Set[Symbol]
+
+    # Whether the checker says of every value that takes no note and may be a
+    # changed collection that its elements are untyped: a name that targets
+    # gives, and a call on self.
+    # @rbs held: Held
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs notes: Hash[String, String]
+    # : (Held, Array[Prism::Node], Array[Parameters::Call], Hash[String, String]) -> bool
+    def seen?: (Held, Array[Prism::Node], Array[Parameters::Call], Hash[String, String]) -> bool
+
+    # Whether nothing in the def but the name it is written to reads the
+    # collection of a value again: it is made here, or the def asks its
+    # source for nothing else. A name with a note, a variable, and a call on
+    # self are read by their own names (seen?).
+    # @rbs node: Prism::Node
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # @rbs unsafe: bool
+    # : (Prism::Node?, Array[Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], bool) -> bool
+    def made_here?: (Prism::Node?, Array[Prism::Node], Hash[[ Integer, String ], Array[Parameters::Call]], bool) -> bool
+
+    # What the first call of a chain is made on, or that call where it is one
+    # on self.
+    # : (Prism::Node) -> Prism::Node
+    def root_of: (Prism::Node) -> Prism::Node
+
+    # The names of blocks' parameters that are bound only by blocks of calls
+    # on a collection whose elements the checker takes as untyped, so theirs
+    # are too.
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs above: Hash[Prism::Node, Prism::Node]
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # : (Array[Prism::Node], Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]]) -> Set[Symbol]
+    def fed: (Array[Prism::Node], Hash[Prism::Node, Prism::Node], Hash[[ Integer, String ], Array[Parameters::Call]]) -> Set[Symbol]
+
+    # : (Prism::CallNode, Hash[[Integer, String], Array[Parameters::Call]]) -> bool
+    def hands_wide?: (Prism::CallNode, Hash[[ Integer, String ], Array[Parameters::Call]]) -> bool
+
+    # Whether the arguments of a call give its block nothing with elements.
+    # : (Prism::ArgumentsNode?) -> bool
+    def plain?: (Prism::ArgumentsNode?) -> bool
+
+    # Whether a value goes only where a row or this rule speaks of its type:
+    # it is asked for a method while its elements are untyped, is written to a
+    # name, leaves the def, or is only tested or dropped.
+    # @rbs node: Prism::Node
+    # @rbs above: Hash[Prism::Node, Prism::Node]
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # : (Prism::Node, Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]]) -> bool
+    def used_wide?: (Prism::Node, Hash[Prism::Node, Prism::Node], Hash[[ Integer, String ], Array[Parameters::Call]]) -> bool
+
+    # : (String) -> String?
+    def widen: (String) -> String?
+
+    # : (untyped) -> untyped
+    def widened: (untyped) -> untyped
+  end
+end
