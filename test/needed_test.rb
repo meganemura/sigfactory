@@ -49,6 +49,28 @@ class NeededTest < Minitest::Test
     assert_equal "`Greeting#shown` takes no such call: `person` has to be a value that answers `name` when `full` is false or nil, and `size` when `full` is true", needs.(given("false", ["name"]), given("true", ["size"]))
   end
 
+  def test_the_class_that_a_library_takes_is_said_by_its_name
+    heading = decision("::Greeting", "heading", ["::Customer"])
+    both = decision("::Greeting", "heading", %w[::Customer shoe_size])
+    assert_equal "Cannot pass `Order` as `person`: `Greeting#heading` needs a value of class `Customer`", said(refused("(::Customer | false | nil)"), 2, 17, [heading]).message
+    assert_equal "Cannot pass `Order` as `person`: `Greeting#heading` needs a value of class `Customer` that answers `shoe_size`", said(refused("(::Customer & ::Sigfactory::_Needs_shoe_size)"), 2, 17, [both]).message
+    # A class whose name starts with the same letters is another one.
+    assert_equal refused("::Customer::Row"), said(refused("::Customer::Row"), 2, 17, [heading]).message
+    assert_equal refused("::CustomerRow"), said(refused("::CustomerRow"), 2, 17, [heading]).message
+
+    message = "Cannot find compatible overloading of method `shown` of type `::Greeting`"
+    needs = ->(*cases) { said(message, 4, 0, [decision("::Greeting", "shown", ["::Customer"], given: cases)]).message.partition("has to be ").last }
+    assert_equal "a value that answers `name`, and is of class `Customer` when `full` is true", needs.(given("false", ["name"]), given("true", %w[::Customer name]))
+    assert_equal "a value that answers `name` when `full` is false or nil, and is of class `Customer` and answers `size` when `full` is true", needs.(given("false", ["name"]), given("true", %w[::Customer size]))
+    assert_equal "a value of class `Customer` that answers `size` when `full` is true", needs.(given("false", ["::Customer"]), given("true", %w[::Customer size]))
+  end
+
+  def test_the_type_of_a_place_is_said_as_a_type
+    text = ->(type, *asks) { said(refused(type), 2, 17, [decision("::Greeting", "heading", asks)]).message }
+    assert_equal "Cannot pass `Order` as `person`: `Greeting#heading` needs a value of type `Integer | String`", text.("(::Integer | ::String)", "=::Integer | ::String")
+    assert_equal "Cannot pass `Order` as `person`: `Greeting#heading` needs a value of type `String` that answers `shoe_size`", text.("(::String & ::Sigfactory::_Needs_shoe_size)", "=::String", "shoe_size")
+  end
+
   def test_the_words_of_the_checker_stay_where_the_method_is_not_known
     heading = decision("::Greeting", "heading", ["name"])
     other = decision("::Card", "heading", ["name"])

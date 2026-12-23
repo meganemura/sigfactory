@@ -174,8 +174,8 @@ class VerifiedMethodsTest < Minitest::Test
   def test_base_writer_uses_the_cli_record_layout
     require_relative "../../test/test_helper"
     require_relative "verified_rbs"
-    writer = VerifiedRbs.base_writer(Shop::DIR)
-    disk = File.read(File.join(Shop::DIR, "sig/sigfactory/order.rbs"))
+    writer = VerifiedRbs.base_writer(Shop.dir)
+    disk = File.read(File.join(Shop.dir, "sig/sigfactory/order.rbs"))
     [writer.files, writer.files_without([])].each do |files|
       assert_equal disk, files.fetch("order.rbs")
     end

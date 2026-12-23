@@ -1501,10 +1501,30 @@ module Sigfactory
     # @rbs apart: Hash[String, String] -- the app's other code
     # @rbs calls: Array[Parameters::Call]
     # @rbs doubted: Set[[String, Integer]]
+    # @rbs moved: Set[[String, Integer]] -- see Interfaces.targets
     # @rbs replaceable: Hash[[String, Integer], String]
     # @rbs &check: (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]]
-    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
-    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Hash[[ String, Integer ], String]) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
+    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
+    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Set[[ String, Integer ]], Hash[[ String, Integer ], String]) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
+
+    # The overloads of each method in signatures, by its name as the checker
+    # spells it.
+    # @rbs files: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, Array[RBS::MethodType]]
+    def overloads: (Hash[String, String]) -> Hash[String, Array[RBS::MethodType]]
+
+    # The class that Active Record takes at each place of a call, nothing
+    # where the app does not hold the bodies that raise for another one, or
+    # where code of the app may answer the question they ask, `is_a?`, with
+    # a method of its own or with a method_missing on an object that has
+    # none of Ruby's.
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs replaced: ^(Symbol) -> bool
+    # @rbs whole: Hash[String, String] -- every text of the app
+    # : (Facts, Signatures::Writer, Array[Redefined::Definition], ^(Symbol) -> bool, Hash[String, String]) -> (^(Prism::CallNode, Array[String]) -> Hash[Needs::place, [String, bool]])
+    def association_writes: (Facts, Signatures::Writer, Array[Redefined::Definition], ^(Symbol) -> bool, Hash[String, String]) -> ^(Prism::CallNode, Array[String]) -> Hash[Needs::place, [ String, bool ]]
 
     # What the signatures that sigfactory wrote declare, in the files that
     # may give a method a block it cannot do without.

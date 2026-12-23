@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# Plain Steep on the signatures of the shop's committed facts: calls that
+# Plain Steep on the signatures of the shop's facts: calls that
 # are right pass, and each planted mistake comes back once, in the model's
 # words. The Rails signatures are the stand-in, so this needs no app.
 class CheckTest < Minitest::Test
