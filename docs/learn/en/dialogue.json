@@ -23,6 +23,7 @@
     "self.md",
     "tuples-and-records.md"
   ],
+  "articles": ["for-rbs-users.md"],
   "cast": {
     "Sora": {
       "side": "right"

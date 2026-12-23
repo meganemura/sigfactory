@@ -1,0 +1,340 @@
+{
+ "gem": "graphql",
+ "version": null,
+ "bodies": [
+  {
+   "path": "lib/graphql/execution/interpreter/arguments.rb",
+   "key": "GraphQL::Execution::Interpreter::Arguments#initialize@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/execution/interpreter/arguments.rb",
+   "key": "GraphQL::Execution::Interpreter::Arguments#merge_extras@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/execution/interpreter/arguments_cache.rb",
+   "key": "GraphQL::Execution::Interpreter::ArgumentsCache#dataload_for@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/execution/interpreter/arguments_cache.rb",
+   "key": "GraphQL::Execution::Interpreter::ArgumentsCache.prepare_args_hash@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/execution/interpreter/runtime.rb",
+   "key": "GraphQL::Execution::Interpreter::Runtime#evaluate_selection@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/execution/interpreter/runtime.rb",
+   "key": "GraphQL::Execution::Interpreter::Runtime#evaluate_selection_with_args@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/execution/interpreter/runtime.rb",
+   "key": "GraphQL::Execution::Interpreter::Runtime#evaluate_selection_with_resolved_keyword_args@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/execution/variable_values.rb",
+   "key": "GraphQL::Execution::VariableValues#build_values@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/execution/variable_values.rb",
+   "key": "GraphQL::Execution::VariableValues#coerce_input_object_value@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/execution/variable_values.rb",
+   "key": "GraphQL::Execution::VariableValues#coerce_scalar_value@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/execution/variable_values.rb",
+   "key": "GraphQL::Execution::VariableValues#coerce_variable_value@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/query/validation_pipeline.rb",
+   "key": "GraphQL::Query::ValidationPipeline#ensure_has_validated@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/argument.rb",
+   "key": "GraphQL::Schema::Argument#coerce_into_values@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/argument.rb",
+   "key": "GraphQL::Schema::Argument#handle_or_reraise_arg_error@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/argument.rb",
+   "key": "GraphQL::Schema::Argument#load_and_authorize_value@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/argument.rb",
+   "key": "GraphQL::Schema::Argument#prepare_value@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/argument.rb",
+   "key": "GraphQL::Schema::Argument#recursively_prepare_input_object@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {"path":"lib/graphql/schema/enum.rb","key":"GraphQL::Schema::Enum::<<self#coerce_input@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {
+   "path": "lib/graphql/schema/enum.rb",
+   "key": "GraphQL::Schema::Enum::<<self#validate_non_null_input@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {"path":"lib/graphql/schema/field.rb","key":"GraphQL::Schema::Field#resolve@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {
+   "path": "lib/graphql/schema/field.rb",
+   "key": "GraphQL::Schema::Field#run_extensions_before_resolve@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {"path":"lib/graphql/schema/field.rb","key":"GraphQL::Schema::Field#with_extensions@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {
+   "path": "lib/graphql/schema/field/connection_extension.rb",
+   "key": "GraphQL::Schema::Field::ConnectionExtension#resolve@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/field_extension.rb",
+   "key": "GraphQL::Schema::FieldExtension#resolve@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/has_single_input_argument.rb",
+   "key": "GraphQL::Schema::HasSingleInputArgument#flatten_arguments@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/has_single_input_argument.rb",
+   "key": "GraphQL::Schema::HasSingleInputArgument#resolve_with_support@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {"path":"lib/graphql/schema/input_object.rb","key":"GraphQL::Schema::InputObject#[]@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {
+   "path": "lib/graphql/schema/input_object.rb",
+   "key": "GraphQL::Schema::InputObject#initialize@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/input_object.rb",
+   "key": "GraphQL::Schema::InputObject#prepare@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/input_object.rb",
+   "key": "GraphQL::Schema::InputObject#to_kwargs@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/input_object.rb",
+   "key": "GraphQL::Schema::InputObject#validate_for@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/input_object.rb",
+   "key": "GraphQL::Schema::InputObject::<<self#coerce_input@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/input_object.rb",
+   "key": "GraphQL::Schema::InputObject::<<self#define_accessor_method@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/input_object.rb",
+   "key": "GraphQL::Schema::InputObject::<<self#validate_non_null_input@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/member/has_arguments.rb",
+   "key": "GraphQL::Schema::Member::HasArguments#coerce_arguments@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/member/validates_input.rb",
+   "key": "GraphQL::Schema::Member::ValidatesInput#coerce_isolated_input@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/member/validates_input.rb",
+   "key": "GraphQL::Schema::Member::ValidatesInput#validate_input@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {"path":"lib/graphql/schema/non_null.rb","key":"GraphQL::Schema::NonNull#coerce_input@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {
+   "path": "lib/graphql/schema/non_null.rb",
+   "key": "GraphQL::Schema::NonNull#validate_input@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/relay_classic_mutation.rb",
+   "key": "GraphQL::Schema::RelayClassicMutation#resolve_with_support@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {"path":"lib/graphql/schema/resolver.rb","key":"GraphQL::Schema::Resolver#call_resolve@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/graphql/schema/resolver.rb","key":"GraphQL::Schema::Resolver#initialize@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {
+   "path": "lib/graphql/schema/resolver.rb",
+   "key": "GraphQL::Schema::Resolver#load_arguments@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/resolver.rb",
+   "key": "GraphQL::Schema::Resolver#resolve_with_support@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/schema/scalar.rb",
+   "key": "GraphQL::Schema::Scalar::<<self#validate_non_null_input@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/static_validation/rules/argument_literals_are_compatible.rb",
+   "key": "GraphQL::StaticValidation::ArgumentLiteralsAreCompatible#on_argument@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/static_validation/rules/required_arguments_are_present.rb",
+   "key": "GraphQL::StaticValidation::RequiredArgumentsArePresent#assert_required_args@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/static_validation/rules/required_input_object_attributes_are_present.rb",
+   "key": "GraphQL::StaticValidation::RequiredInputObjectAttributesArePresent#validate_input_object@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/static_validation/rules/variable_usages_are_allowed.rb",
+   "key": "GraphQL::StaticValidation::VariableUsagesAreAllowed#initialize@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/static_validation/rules/variable_usages_are_allowed.rb",
+   "key": "GraphQL::StaticValidation::VariableUsagesAreAllowed#validate_usage@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/static_validation/validator.rb",
+   "key": "GraphQL::StaticValidation::Validator#validate@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {"path":"lib/graphql/types/boolean.rb","key":"GraphQL::Types::Boolean.coerce_input@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/graphql/types/float.rb","key":"GraphQL::Types::Float.coerce_input@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/graphql/types/id.rb","key":"GraphQL::Types::ID.coerce_input@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {"path":"lib/graphql/types/int.rb","key":"GraphQL::Types::Int.coerce_input@0","digest":null,"state":"missing","detail":"the bundle has no such gem"},
+  {
+   "path": "lib/graphql/types/iso_8601_date.rb",
+   "key": "GraphQL::Types::ISO8601Date.coerce_input@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {
+   "path": "lib/graphql/types/iso_8601_date_time.rb",
+   "key": "GraphQL::Types::ISO8601DateTime.coerce_input@0",
+   "digest": null,
+   "state": "missing",
+   "detail": "the bundle has no such gem"
+  },
+  {"path":"lib/graphql/types/string.rb","key":"GraphQL::Types::String.coerce_input@0","digest":null,"state":"missing","detail":"the bundle has no such gem"}
+ ]
+}
