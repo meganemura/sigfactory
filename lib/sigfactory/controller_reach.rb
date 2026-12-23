@@ -12,23 +12,24 @@ module Sigfactory
   #
   # A controller is made by Rails, one a request, and code reaches it as self
   # or by its name (`controller`, `@controller`, `StoriesController.new`). So
-  # a receiver is none where its text names none and no code of the app hands
-  # one on. Both are allowlists: a file that spells the word at all, a value
-  # that a gem hands a block, and a class that is computed may each be one,
-  # and self or a name of one that stands where a value is taken counts as
-  # handed on (leaks). It does not follow a gem that keeps the controller and
-  # gives it back under another name.
+  # a receiver is none where it names none and no code of the app hands one
+  # on. Self, or a name of one, that stands where a value is taken counts as
+  # handed on (leaks), so no other name of the app's can hold one. What a
+  # receiver may be is an allowlist: a value that a gem hands a block, and an
+  # object of a class that is computed, may each be a controller. It does not
+  # follow a gem that keeps the controller and gives it back under another
+  # name, or hands it to a def.
   #
   # It knows Prism and nothing of the checker or files.
   class ControllerReach
     ANY = "*" #: String
 
-    # A file that spells the word, but for the name of the class as text.
-    WORD = /(?:controller|mailer)(?!_name|_path)/i #: Regexp
-    # What a test calls the object it is about.
-    TESTED = /\b(?:described_class|subject)\b/ #: Regexp
-    TESTS = %r{(?:\A|/)(?:spec|test)/} #: Regexp
+    # What a test calls the object it is about, and a test about one.
+    TESTED = %w[subject described_class].freeze #: Array[String]
+    ABOUT = /(?:Controller|Mailer)\b|:(?:controller|mailer)\b/ #: Regexp
     NAMED = /(?:controller|mailer)\z/i #: Regexp
+    # The key under which Rails keeps the controller of a request.
+    KEPT = "action_controller.instance" #: String
     # In a text that is not read as code, the name where a value is taken.
     PASSED = /[(,=\[]\s*@?\w*(?:controller|mailer)\b(?!\s*[.:=])/ #: Regexp
 
@@ -48,6 +49,7 @@ module Sigfactory
     # @rbs @foreign: Hash[String, Set[Symbol]]
     # @rbs @path: String
     # @rbs @routes: Set[Symbol]
+    # @rbs @about: bool
 
     # texts are read as Ruby, the templates' among them; words are not.
     # @rbs texts: Hash[String, String]
@@ -59,11 +61,13 @@ module Sigfactory
       @foreign = {}
       @path = ""
       @routes = Set.new
+      @about = false
       @leaks << ANY if words.any? { _1.match?(PASSED) }
       texts.each do |path, text|
         @path = path
         tree = Prism.parse(text).value
         @routes = routes(tree)
+        @about = text.match?(ABOUT)
         read(tree, nil, false, true)
       end
     end
@@ -78,10 +82,7 @@ module Sigfactory
     # @rbs node: Prism::Node
     #: (String, Prism::Node) -> bool
     def apart?(path, node)
-      text = @texts.fetch(path, nil) or return false
-      return false if text.match?(WORD) || (path.match?(TESTS) && text.match?(TESTED))
-
-      other?(path, node)
+      @texts.key?(path) && other?(path, node)
     end
 
     private
@@ -92,19 +93,31 @@ module Sigfactory
     def other?(path, node)
       case node
       when Prism::CallNode
+        return false if names?(node)
+
         on = node.receiver
-        return true if on.nil?
+        return !HANDS.include?(node.name.to_s) if on.nil? || on.is_a?(Prism::SelfNode)
         return constant?(on) if %i[new allocate].include?(node.name)
 
         other?(path, on)
-      when Prism::LocalVariableReadNode then !node.name.start_with?("_") && !@foreign.fetch(path, Set.new).include?(node.name)
+      when Prism::LocalVariableReadNode then !node.name.start_with?("_") && !node.name.match?(NAMED) && !@foreign.fetch(path, Set.new).include?(node.name)
       when Prism::ParenthesesNode
         body = node.body
         body.is_a?(Prism::StatementsNode) && other?(path, body.body.last)
-      when Prism::InstanceVariableReadNode, Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode,
+      when Prism::InstanceVariableReadNode, Prism::ConstantReadNode, Prism::ConstantPathNode then !node.name.to_s.match?(NAMED)
+      when Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode,
            Prism::ArrayNode, Prism::HashNode, Prism::IntegerNode, Prism::RangeNode, Prism::RegularExpressionNode then true
       else false
       end
+    end
+
+    # Whether the call itself names a controller, or takes the name of one.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def names?(node)
+      return true if node.name.match?(NAMED) || (node.receiver.nil? && TESTED.include?(node.name.to_s))
+
+      (node.arguments&.arguments || []).any? { |each| (each.is_a?(Prism::StringNode) || each.is_a?(Prism::SymbolNode)) && (each.unescaped.scrub.match?(NAMED) || each.unescaped == KEPT) }
     end
 
     # @rbs node: Prism::Node
@@ -190,7 +203,9 @@ module Sigfactory
       given = node.arguments&.arguments || []
       @leaks << ANY if name == "receiver" || (on && on.slice.delete_prefix("::") == "ObjectSpace")
       @leaks << ANY if value && given.empty? && node.block.nil? && name.match?(NAMED)
-      @leaks << ANY if value && %w[new allocate].include?(name) && on && (on.slice.match?(NAMED) || on.slice == "described_class")
+      @leaks << ANY if value && %w[new allocate].include?(name) && on && (on.slice.match?(NAMED) || (@about && on.slice == "described_class"))
+      @leaks << ANY if value && @about && on.nil? && name == "subject"
+      @leaks << ANY if value && given.any? { _1.is_a?(Prism::StringNode) && _1.unescaped == KEPT }
       @leaks << ANY if name == "instance_variable_get" && given.none? { _1.is_a?(Prism::SymbolNode) && !_1.unescaped.match?(NAMED) }
       if own && HANDS.include?(name)
         @leaks << owner if object && owner

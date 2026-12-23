@@ -8,26 +8,27 @@ module Sigfactory
   #
   # A controller is made by Rails, one a request, and code reaches it as self
   # or by its name (`controller`, `@controller`, `StoriesController.new`). So
-  # a receiver is none where its text names none and no code of the app hands
-  # one on. Both are allowlists: a file that spells the word at all, a value
-  # that a gem hands a block, and a class that is computed may each be one,
-  # and self or a name of one that stands where a value is taken counts as
-  # handed on (leaks). It does not follow a gem that keeps the controller and
-  # gives it back under another name.
+  # a receiver is none where it names none and no code of the app hands one
+  # on. Self, or a name of one, that stands where a value is taken counts as
+  # handed on (leaks), so no other name of the app's can hold one. What a
+  # receiver may be is an allowlist: a value that a gem hands a block, and an
+  # object of a class that is computed, may each be a controller. It does not
+  # follow a gem that keeps the controller and gives it back under another
+  # name, or hands it to a def.
   #
   # It knows Prism and nothing of the checker or files.
   class ControllerReach
     ANY: String
 
-    # A file that spells the word, but for the name of the class as text.
-    WORD: Regexp
+    # What a test calls the object it is about, and a test about one.
+    TESTED: Array[String]
 
-    # What a test calls the object it is about.
-    TESTED: Regexp
-
-    TESTS: Regexp
+    ABOUT: Regexp
 
     NAMED: Regexp
+
+    # The key under which Rails keeps the controller of a request.
+    KEPT: String
 
     # In a text that is not read as code, the name where a value is taken.
     PASSED: Regexp
@@ -43,6 +44,8 @@ module Sigfactory
 
     # Ruby's own calls that hand their block what the receiver holds.
     ITERATORS: Array[String]
+
+    @about: bool
 
     @routes: Set[Symbol]
 
@@ -77,6 +80,11 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # : (String, Prism::Node?) -> bool
     def other?: (String, Prism::Node?) -> bool
+
+    # Whether the call itself names a controller, or takes the name of one.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def names?: (Prism::CallNode) -> bool
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool

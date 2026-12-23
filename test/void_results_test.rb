@@ -201,7 +201,8 @@ class VoidResultsTest < Minitest::Test
     assert controller("before_action :go, only: :show\n rate_limit to: 1, only: %i[show]\n after_action(only: [:show]) { 1 }\ndef go = tick")
     assert controller("def go\n render :show\n 1\nend\ndef gone\n redirect_to action: :show\nend")
     other = "def go\n other.show.to_s\n 1\nend"
-    refute controller(other), "the checker was not asked, and the object may be a page"
+    assert controller(other), "no code hands a controller on, so the object is none"
+    %w[itself dup self.itself].each { refute controller(other.sub("other", _1)), _1 }
     refute controller("def go\n show.to_s\n 1\nend")
     assert controller(other.sub("other.show", "Order.show")), "a class, and an action is no method of one"
     assert controller(other.sub("show", "show(1)")), "an action takes no argument"
@@ -223,11 +224,11 @@ class VoidResultsTest < Minitest::Test
 
   # `@stories.show(story)` in a file that the checker does not read.
   def test_a_receiver_that_names_no_controller_reads_no_action
-    ["a = @shops.show", "a = shops(:one).show", "shops.each { |shop| a = shop.show }", "a = Shop.first.show", "a = Shop.new.show", "a = [1].show", "shop = Shop.first\na = shop.show"].each do |text|
+    ["a = @shops.show", "a = shops(:one).show", "shops.each { |shop| a = shop.show }", "a = Shop.first.show", "a = Shop.new.show", "a = [1].show", "shop = Shop.first\na = shop.show", "link(controller: controller_name)\na = @shops.show # ShopsController"].each do |text|
       assert controller("", texts: { "test/b.rb" => text }), text
       assert controller("", pages: { "b.erb" => text }), text
     end
-    ["a = @controller.show", "a = subject.show", "a = described_class.new.show", "a = kind.new.show", "open { |c| a = c.show }", "open { a = _1.show }", "open { a = it.show }", "ShopsController\na = @shops.show"].each do |text|
+    ["a = @controller.show", "a = subject.show", "a = described_class.new.show", "a = kind.new.show", "open { |c| a = c.show }", "open { a = _1.show }", "open { a = it.show }", "a = shop.controller.show", "a = shop.send(:controller).show", "a = env[\"action_controller.instance\"].show"].each do |text|
       refute controller("", texts: { "test/b.rb" => text }), text
     end
   end
@@ -242,6 +243,7 @@ class VoidResultsTest < Minitest::Test
       assert controller(body, texts: use), body
     end
     ["Shop.new(ShopsController.new)", "Shop.new(controller)", "keep = controller", "ShopsController.class_eval { def go = Shop.new(self) }", "a.binding.receiver", "a.instance_variable_get(:@_controller)", "ObjectSpace.each_object { Shop.keep(_1) }",
+     "@a = env[\"action_controller.instance\"]", "describe(ShopsController) { let(:a) { described_class.new } }", "describe(ShopsController) { keep(subject) }",
      "class Other\n def go = Shop.new(self)\nend"].each do |text|
       assert_equal text.start_with?("class Other"), controller("", texts: use.merge("c.rb" => text)), text
     end
