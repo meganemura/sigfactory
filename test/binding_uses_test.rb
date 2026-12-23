@@ -34,7 +34,8 @@ class BindingUsesTest < Minitest::Test
     [
       "block.send(:binding)", "block.public_send(\"binding\")", "block.method(:binding).call", "Proc.instance_method(:binding).bind_call(block)", "blocks.map(&:binding)",
       "alias_method :frame, :binding", "alias frame binding", "def_delegators :@block, :call, :binding", "def_delegator :@block, :binding, :frame", "delegate :binding, to: :block",
-      "instance_delegate %i[call binding] => :@block", "delegate binding: :@block", "def_single_delegator :Block, :binding"
+      "instance_delegate %i[call binding] => :@block", "delegate binding: :@block", "def_single_delegator :Block, :binding",
+      "block.send(:public_send, :binding)", "block.__send__(\"send\", :try, :binding)", ":binding.to_proc.call(block)"
     ].each { assert Uses.writer(_1), _1 }
     # The word as data, and a method of the name that a text makes.
     [
@@ -44,9 +45,12 @@ class BindingUsesTest < Minitest::Test
   end
 
   def test_a_bare_binding_in_a_method_that_a_text_puts_on_one_object_counts
-    ["def block.frame = binding", "class << block\n  def frame = binding\nend", "block.define_singleton_method(:frame) { binding }"].each { assert Uses.writer(_1), _1 }
+    ["def block.frame = binding", "class << block\n  def frame = binding\nend", "block.define_singleton_method(:frame) { binding }",
+     "def run(&block) = block.instance_eval { binding }", "def run(&block)\n  keep { block.instance_exec { self.binding } }\nend", "def run(&block) = block.instance_eval(\"binding\")",
+     "def run(&block)\n  block.extend(Frame)\n  binding\nend", "def run(&block)\n  FRAME.bind_call(block)\n  binding\nend"].each { assert Uses.writer(_1), _1 }
     # Whether a Proc answers the method of a class is asked of the method.
-    ["def self.frame = binding", "class << self\n  def frame = binding\nend", "define_singleton_method(:frame) { binding }", "class Proc\n  def frame = binding\nend"].each { assert_nil Uses.writer(_1), _1 }
+    ["def self.frame = binding", "class << self\n  def frame = binding\nend", "define_singleton_method(:frame) { binding }", "class Proc\n  def frame = binding\nend",
+     "def run(box, &block) = box.instance_eval { binding }", "def run(&block)\n  block.instance_eval { size }\n  binding\nend"].each { assert_nil Uses.writer(_1), _1 }
   end
 
   def test_a_method_that_takes_the_binding_of_its_own_object_is_read_at_its_line

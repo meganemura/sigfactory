@@ -37,6 +37,14 @@ module Sigfactory
     # The calls that run a string in the frame they stand in.
     EVALS: Array[Symbol]
 
+    # The calls that run their block with the receiver as self. Only the
+    # block that a method takes is known to be a Proc: Rack and Sprockets
+    # take a binding so of an object of their own.
+    ON_SELF: Array[Symbol]
+
+    # The calls that run a method object on the object they are given.
+    BINDS: Array[Symbol]
+
     # What a string of code may call to write a local with no write of its
     # own, by a call or by a name.
     RUNS: Array[Symbol]

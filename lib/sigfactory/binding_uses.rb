@@ -39,6 +39,14 @@ module Sigfactory
     # The calls that run a string in the frame they stand in.
     EVALS = %i[eval instance_eval class_eval module_eval].freeze #: Array[Symbol]
 
+    # The calls that run their block with the receiver as self. Only the
+    # block that a method takes is known to be a Proc: Rack and Sprockets
+    # take a binding so of an object of their own.
+    ON_SELF = %i[instance_eval instance_exec].freeze #: Array[Symbol]
+
+    # The calls that run a method object on the object they are given.
+    BINDS = %i[bind bind_call].freeze #: Array[Symbol]
+
     # What a string of code may call to write a local with no write of its
     # own, by a call or by a name.
     RUNS = (EVALS + TRACES + %i[binding local_variable_set]).freeze #: Array[Symbol]
@@ -63,8 +71,9 @@ module Sigfactory
       quiet = Set.new.compare_by_identity #: Set[Prism::Node]
       # A Binding answers what a refinement or a method_missing gives it.
       closed = Binding.instance_method(:method_missing).owner == BasicObject && !result.value.breadth_first_search { |node| node.is_a?(Prism::CallNode) && node.name == :refine && constant(node.arguments&.arguments&.first) == "Binding" }
-      queue = [[result.value, false]] #: Array[[Prism::Node, bool]]
-      while (node, in_proc = queue.shift)
+      queue = [[result.value, false, nil]] #: Array[[Prism::Node, bool, Symbol?]]
+      while (node, in_proc, given = queue.shift)
+        given = node.parameters&.block.then { _1.name if _1.is_a?(Prism::BlockParameterNode) } if node.is_a?(Prism::DefNode)
         if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
           in_proc = false
         elsif (node.is_a?(Prism::SingletonClassNode) && other?(node.expression)) || (node.is_a?(Prism::DefNode) && other?(node.receiver))
@@ -77,10 +86,14 @@ module Sigfactory
         when Prism::CallNode
           receiver = node.receiver
           block = node.block
-          return node.location.start_line if handed(node).any? { named?(_1) }
+          first = node.arguments&.arguments&.first
+          to_given = given && receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == given
+          return node.location.start_line if handed(node).any? { named?(_1) } || (to_given && (node.name == :extend || (node.name == :instance_eval && first && !reads?(first))))
+          # A method of a module that no Proc includes, bound to the block.
+          return node.location.start_line if given && BINDS.include?(node.name) && first.is_a?(Prism::LocalVariableReadNode) && first.name == given
 
-          if block.is_a?(Prism::BlockNode) && node.name == :define_singleton_method && other?(receiver)
-            queue << [block, true]
+          if block.is_a?(Prism::BlockNode) && ((node.name == :define_singleton_method && other?(receiver)) || (to_given && ON_SELF.include?(node.name)))
+            queue << [block, true, given]
             quiet << block
           end
           # A name a Binding does not answer raises on one, so the value is
@@ -94,7 +107,7 @@ module Sigfactory
           end
           return node.location.start_line if (TRACES.include?(node.name) && !drops?(node.arguments&.arguments&.first, result.value)) || (gives?(node, in_proc) && !quiet.include?(node))
         end
-        node.compact_child_nodes.each { queue << [_1, in_proc] unless _1.is_a?(Prism::BlockNode) && quiet.include?(_1) }
+        node.compact_child_nodes.each { queue << [_1, in_proc, given] unless _1.is_a?(Prism::BlockNode) && quiet.include?(_1) }
       end
       nil
     end
@@ -187,9 +200,14 @@ module Sigfactory
     #: (Prism::CallNode) -> Array[Prism::Node]
     def self.handed(node)
       arguments = node.arguments&.arguments || []
-      return arguments.first(1) if BY_NAME.include?(node.name)
+      if BY_NAME.include?(node.name)
+        # `send(:public_send, :binding)` names the call it makes, and that one's.
+        by_name = arguments.take_while { |each| each.is_a?(Prism::SymbolNode) || each.is_a?(Prism::StringNode) ? BY_NAME.any? { _1.name == each.unescaped } : false }
+        return arguments.first(by_name.size + 1)
+      end
 
       case node.name
+      when :to_proc then [node.receiver].compact
       when :alias_method then arguments.drop(1)
       when :delegate, :instance_delegate, :single_delegate then arguments.flat_map { delegated(_1) }
       # The first name is what the calls go to.
