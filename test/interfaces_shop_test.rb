@@ -331,7 +331,7 @@ class InterfacesShopTest < Minitest::Test
         assert_match(/an interface of what the body needs, 2 one of what the object needs/, out)
         # `new(nil, ...)` raises nothing, so it lets nil through and gets no
         # line. An attribute writer may store another value.
-        assert_equal ["::Sigfactory::_Needs_address? env, top label", "::Sigfactory::_Needs_address env", "untyped env", "::Sigfactory::_Needs_name person"], stored(dir)
+        assert_equal ["::Sigfactory::_Needs_address? env, ::Sigfactory::_Needs_to_s label", "::Sigfactory::_Needs_address env", "untyped env", "::Sigfactory::_Needs_name person"], stored(dir)
         _status, after, = Shop.sigfactory(dir, "check", "--no-baseline")
         assert_empty after.lines.grep(/stored_/)
       end
@@ -342,9 +342,9 @@ class InterfacesShopTest < Minitest::Test
 
   def stored(dir)
     texts = %w[stored_environment stored_turned stored_mailer].to_h { [_1, File.read(File.join(dir, "sig/sigfactory/#{_1}.rbs"))] }
-    # The overload that callers use stands last, after the one for the body.
+    # The overload that callers use, and not the one for the body.
     [["stored_environment", "initialize"], ["stored_environment", "self.from"], ["stored_turned", "initialize"], ["stored_mailer", "keep"]].map do |file, name|
-      texts.fetch(file)[/def #{Regexp.escape(name)}: .*(?:\n +\| .*)*/].lines.last[/\((.*?)\) (?:\?\{|->)/, 1]
+      texts.fetch(file)[/def #{Regexp.escape(name)}: .*(?:\n +\| .*)*/].lines.find { !_1.include?("for_the_body_alone") }.to_s[/\((.*?)\) (?:\?\{|->)/, 1]
     end
   end
 
@@ -444,25 +444,24 @@ class InterfacesShopTest < Minitest::Test
         # once. titled asks for a title on one way, so an overload that no caller
         # fits lets its body.
         assert_equal({ "card" => "top person", "closing" => "::Sigfactory::_Needs_name person", "guess" => "::Sigfactory::_Needs_name? person", "heading" => "::Sigfactory::_Needs_name person", "kept" => "untyped person",
-                       "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "plain" => "top person", "saved" => "untyped person", "shown" => "::Sigfactory::_Needs_name person, ?full: (false | nil)", "signed" => "::Sigfactory::_Needs_name person", "some" => "untyped person, true short", "strict" => "untyped person, true short", "titled" => "::Sigfactory::_Needs_name person",
+                       "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "plain" => "::Sigfactory::_Needs_nil_p_and_to_s person", "saved" => "untyped person", "shown" => "::Sigfactory::_Needs_name person, ?full: (false | nil)", "signed" => "::Sigfactory::_Needs_name person", "some" => "top person, true short", "strict" => "untyped person, true short", "titled" => "::Sigfactory::_Needs_name person",
                        "words" => "::Sigfactory::_Needs_strip_and_upcase text" }, greeting(dir))
         needs = File.read(File.join(dir, "sig/sigfactory/_needs.rbs"))
         assert_includes File.read(File.join(dir, "sig/sigfactory/greeting.rbs")), <<~RBS.gsub(/^/, "  ")
           def titled: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> untyped
                     | (untyped person) { (?) -> ::Sigfactory::for_the_body_alone } -> untyped
         RBS
-        # Any value may go to plain, and its body calls nil? and to_s.
-        assert_includes File.read(File.join(dir, "sig/sigfactory/greeting.rbs")), <<~RBS.gsub(/^/, "  ")
-          def plain: (untyped person) { (?) -> ::Sigfactory::for_the_body_alone } -> ::String
-                   | (top person) ?{ (?) -> untyped } -> ::String
-        RBS
+        # Any value may go to plain, and its body calls nil? and to_s, which
+        # every object answers.
+        assert_includes needs, "  interface _Needs_nil_p_and_to_s\n    def nil?: (?) -> untyped\n    def to_s: (?) -> untyped\n  end\n"
         # What a flag says is an overload of its own.
         assert_includes File.read(File.join(dir, "sig/sigfactory/greeting.rbs")), <<~RBS.gsub(/^/, "  ")
           def shown: (untyped person, ?full: top) { (?) -> ::Sigfactory::for_the_body_alone } -> untyped
                    | (::Sigfactory::_Needs_name person, ?full: (false | nil)) ?{ (?) -> untyped } -> untyped
                    | (::Sigfactory::_Needs_name_and_shoe_size person, ?full: top) ?{ (?) -> untyped } -> untyped
           def signed: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> untyped
-          def some: (untyped person, true short) ?{ (?) -> untyped } -> untyped
+          def some: (untyped person, top short) { (?) -> ::Sigfactory::for_the_body_alone } -> untyped
+                  | (top person, true short) ?{ (?) -> untyped } -> untyped
                   | (::Sigfactory::_Needs_name person, top short) ?{ (?) -> untyped } -> untyped
         RBS
         assert_includes needs, "  type for_the_body_alone = bot\n"
@@ -489,7 +488,8 @@ class InterfacesShopTest < Minitest::Test
         assert_equal "no method is called on it on every way through the body", rows.fetch("saved").fetch("reason")
         assert_equal %w[interface object untyped], %w[heading opening titled].map { rows.fetch(_1).fetch("body") }
         # Any object goes through plain, so its parameter is no gap.
-        assert_equal [true, true, nil], rows.fetch("plain").values_at("any", "top", "reason")
+        assert_equal [true, "::Sigfactory::_Needs_nil_p_and_to_s", nil], rows.fetch("plain").values_at("any", "takes", "reason")
+        assert_equal [true, "top", nil], rows.fetch("card").values_at("any", "takes", "reason")
         refute rows.fetch("saved").key?("any")
       end
 

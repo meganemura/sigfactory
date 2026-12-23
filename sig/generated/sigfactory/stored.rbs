@@ -76,6 +76,8 @@ module Sigfactory
 
     @kept: Hash[Prism::node, Store]
 
+    @found: Hash[[ String, Symbol ], Array[Needs::Method]?]?
+
     @seen: [ Set[Symbol], bool ]?
 
     # The stores of the methods' parameters, and the writes with the type of
@@ -154,6 +156,11 @@ module Sigfactory
     # : () -> Hash[[String, String], [Array[Needs::Method], Symbol]]
     def places: () -> Hash[[ String, String ], [ Array[Needs::Method], Symbol ]]
 
+    # Whoever reads the variables that a def puts one of its parameters in,
+    # with each variable.
+    # : (Needs::Method definition, Symbol name) -> Array[[Array[Needs::Method], Symbol]]
+    def keepers: (Needs::Method definition, Symbol name) -> Array[[ Array[Needs::Method], Symbol ]]
+
     # Whether a call on self may be a reader of the variable. A name is
     # enough: what is held to be a read of the value and is none only takes
     # something away.
@@ -179,6 +186,9 @@ module Sigfactory
     # calls on an object, which may be its own, as in `tap { |o| o.x.title }`.
     # : (Store store) -> Array[Needs::Method]?
     def readers_of: (Store store) -> Array[Needs::Method]?
+
+    # : (Store store) -> Array[Needs::Method]?
+    def find_readers: (Store store) -> Array[Needs::Method]?
 
     # Whether a method calls one of the readers on something else than self.
     # : (Needs::Method method, Set[Symbol] names) -> bool

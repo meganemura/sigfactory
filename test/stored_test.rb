@@ -78,6 +78,9 @@ class StoredTest < Minitest::Test
   # object asks, or nil.
   def asked(source, spot, **)
     decision = decide(source, **).fetch(spot)
+    # What every object answers stands beside `top`, for a BasicObject.
+    return [Interfaces::TOP] if Interfaces.top?(decision)
+
     decision.asks.empty? ? nil : [*decision.asks, *("kept" if decision.kept)]
   end
 
@@ -167,6 +170,16 @@ class StoredTest < Minitest::Test
       assert_raises(NoMethodError, body) { build(source).new.m(Blank.new) }
     end
     assert_equal [Interfaces::TOP], asked(klass("def m(x)\n  y = \"\#{x}\"\n  @x = x\n  y.size\nend"), "Q#m x")
+  end
+
+  # What some method calls on the variable, and every object answers, stands
+  # beside `top`, also for a method that hands its parameter to `new`.
+  def test_what_every_object_answers
+    source = klass("def initialize(x) = @x = x\ndef self.m(x) = new(x).read\ndef read = \"\#{@x}\"\ndef other = @x.nil?")
+    found = decide(source)
+    assert_equal [Interfaces::TOP, "nil?", "to_s"], found.fetch("Q#initialize x").asks
+    assert_equal [Interfaces::TOP, "nil?", "to_s"], found.fetch("Q.m x").asks
+    assert_equal [Interfaces::TOP], decide(klass("def initialize(x) = @x = x")).fetch("Q#initialize x").asks
   end
 
   # The object asks, and no run of initialize does.

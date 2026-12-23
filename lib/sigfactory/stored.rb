@@ -60,6 +60,7 @@ module Sigfactory
     # @rbs @named: Hash[String, Array[Needs::Method]]?
     # @rbs @run: Hash[Prism::node, Store]
     # @rbs @kept: Hash[Prism::node, Store]
+    # @rbs @found: Hash[[String, Symbol], Array[Needs::Method]?]?
     # @rbs @seen: [Set[Symbol], bool]?
 
     # The stores of the methods' parameters, and the writes with the type of
@@ -235,6 +236,16 @@ module Sigfactory
       @stores.filter_map { |store| (found = readers_of(store)) && [[store.owner, store.variable.to_s], [found, store.variable]] }.to_h
     end
 
+    # Whoever reads the variables that a def puts one of its parameters in,
+    # with each variable.
+    #: (Needs::Method definition, Symbol name) -> Array[[Array[Needs::Method], Symbol]]
+    def keepers(definition, name)
+      @stores.select { _1.method.node.equal?(definition.node) }.filter_map do |store|
+        value = Stored.values_in(definition.node, store.node)
+        [readers_of(store) || [], store.variable] if value.is_a?(Prism::LocalVariableReadNode) && value.name == name
+      end
+    end
+
     # Whether a call on self may be a reader of the variable. A name is
     # enough: what is held to be a read of the value and is none only takes
     # something away.
@@ -267,6 +278,13 @@ module Sigfactory
     # calls on an object, which may be its own, as in `tap { |o| o.x.title }`.
     #: (Store store) -> Array[Needs::Method]?
     def readers_of(store)
+      spot = [store.owner, store.variable] #: [String, Symbol]
+      found = @found ||= {} #: Hash[[String, Symbol], Array[Needs::Method]?]
+      found.fetch(spot) { found[spot] = find_readers(store) }
+    end
+
+    #: (Store store) -> Array[Needs::Method]?
+    def find_readers(store)
       family = @family.call(store.owner) or return nil
       names, all = by_name
       return nil if all || names.include?(store.variable) || outside.include?(store.variable) || told?(store.variable, family)
