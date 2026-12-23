@@ -39,6 +39,9 @@ module Sigfactory
     # Ruby's own compiler, whose `compile(code).eval` runs a string.
     COMPILER = "InstructionSequence" #: String
 
+    # The names above, whose calls a text may make through the name alone.
+    SPELLED = [*ENUMERATORS, *DELEGATORS, *SENDERS.keys, *LISTED].map(&:to_s).push(COMPILER).to_set.freeze #: Set[String]
+
     # The calls and the reads of a tree that may run any method by a name, or
     # code, that the text does not give, private ones included, and that are no
     # send of Ruby's own: each with how many arguments it hands the method, nil
@@ -49,12 +52,17 @@ module Sigfactory
     def self.runs(tree)
       found = [] #: Array[[Prism::Node, Integer?]]
       reader = new(Set.new, Set.new)
+      keys = Set.new.compare_by_identity #: Set[Prism::Node]
       nodes = [tree] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         case node
         when Prism::ConstantReadNode, Prism::ConstantPathNode then found << [node, nil] if node.name.to_s == COMPILER
-        when Prism::SymbolNode, Prism::StringNode then found << [node, nil] if node.unescaped == COMPILER
+        # A key names nothing.
+        when Prism::AssocNode then keys << node.key
+        # One of these calls by its name, as `box.method(:enum_for)` and
+        # `alias walk to_enum` do: what it is given then shows nowhere.
+        when Prism::SymbolNode, Prism::StringNode then found << [node, nil] if SPELLED.include?(node.unescaped) && !keys.include?(node)
         when Prism::CallNode
           given = node.arguments&.arguments || [] #: Array[Prism::Node]
           at = ENUMERATORS.include?(node.name) ? 0 : SENDERS.fetch(node.name, nil)
