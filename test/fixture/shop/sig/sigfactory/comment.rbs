@@ -172,6 +172,8 @@ class ::Comment < ::ApplicationRecord
   def self.with_recursive: (*untyped args) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
   def self.without: (*untyped records) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
+  def self.find_by_token_for: (untyped purpose, untyped token) -> ::Comment?
+  def self.find_by_token_for!: (untyped purpose, untyped token) -> ::Comment
   def self.or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
   def self.merge: (::Sigfactory::Unextended other) -> (::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)
                 | (untyped other) -> untyped
@@ -361,6 +363,8 @@ class ::Comment::ActiveRecord_Relation < ::ActiveRecord::Relation
   def with_recursive: (*untyped args) -> ::Comment::ActiveRecord_Relation
   def without: (*untyped records) -> ::Comment::ActiveRecord_Relation
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Comment?
+  def find_by_token_for!: (untyped purpose, untyped token) -> ::Comment
   def or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> ::Comment::ActiveRecord_Relation
   def merge: (::Sigfactory::Unextended other) -> ::Comment::ActiveRecord_Relation
            | (untyped other) -> untyped
@@ -525,6 +529,8 @@ class ::Comment::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationR
   def without: (*untyped records) -> ::Comment::ActiveRecord_AssociationRelation
   def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Comment?
+  def find_by_token_for!: (untyped purpose, untyped token) -> ::Comment
   def or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> ::Comment::ActiveRecord_AssociationRelation
   def merge: (::Sigfactory::Unextended other) -> ::Comment::ActiveRecord_AssociationRelation
            | (untyped other) -> untyped
@@ -685,6 +691,8 @@ class ::Comment::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Ass
   def with_recursive: (*untyped args) -> ::Comment::ActiveRecord_AssociationRelation
   def without: (*untyped records) -> ::Comment::ActiveRecord_AssociationRelation
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Comment?
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Comment?
+  def find_by_token_for!: (untyped purpose, untyped token) -> ::Comment
   def or: ((::Comment::ActiveRecord_Relation | ::Comment::ActiveRecord_AssociationRelation)) -> ::Comment::ActiveRecord_AssociationRelation
   def merge: (::Sigfactory::Unextended other) -> ::Comment::ActiveRecord_AssociationRelation
            | (untyped other) -> untyped

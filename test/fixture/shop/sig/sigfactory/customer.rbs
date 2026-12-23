@@ -261,6 +261,8 @@ class ::Customer < ::ApplicationRecord
   def self.with_recursive: (*untyped args) -> (::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)
   def self.without: (*untyped records) -> (::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Customer?
+  def self.find_by_token_for: (untyped purpose, untyped token) -> ::Customer?
+  def self.find_by_token_for!: (untyped purpose, untyped token) -> ::Customer
   def self.or: ((::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)) -> (::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)
   def self.merge: (::Sigfactory::Unextended other) -> (::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)
                 | (untyped other) -> untyped
@@ -456,6 +458,8 @@ class ::Customer::ActiveRecord_Relation < ::ActiveRecord::Relation
   def with_recursive: (*untyped args) -> ::Customer::ActiveRecord_Relation
   def without: (*untyped records) -> ::Customer::ActiveRecord_Relation
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Customer?
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Customer?
+  def find_by_token_for!: (untyped purpose, untyped token) -> ::Customer
   def or: ((::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)) -> ::Customer::ActiveRecord_Relation
   def merge: (::Sigfactory::Unextended other) -> ::Customer::ActiveRecord_Relation
            | (untyped other) -> untyped
@@ -627,6 +631,8 @@ class ::Customer::ActiveRecord_AssociationRelation < ::ActiveRecord::Association
   def without: (*untyped records) -> ::Customer::ActiveRecord_AssociationRelation
   def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Customer?
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Customer?
+  def find_by_token_for!: (untyped purpose, untyped token) -> ::Customer
   def or: ((::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)) -> ::Customer::ActiveRecord_AssociationRelation
   def merge: (::Sigfactory::Unextended other) -> ::Customer::ActiveRecord_AssociationRelation
            | (untyped other) -> untyped
@@ -794,6 +800,8 @@ class ::Customer::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::As
   def with_recursive: (*untyped args) -> ::Customer::ActiveRecord_AssociationRelation
   def without: (*untyped records) -> ::Customer::ActiveRecord_AssociationRelation
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Customer?
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Customer?
+  def find_by_token_for!: (untyped purpose, untyped token) -> ::Customer
   def or: ((::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation)) -> ::Customer::ActiveRecord_AssociationRelation
   def merge: (::Sigfactory::Unextended other) -> ::Customer::ActiveRecord_AssociationRelation
            | (untyped other) -> untyped

@@ -1169,7 +1169,8 @@ def self.check_scripts = @check_scripts
       "default_time_zone" => [], #: Array[String]
       "current_time" => [], #: Array[String]
       "zoned_times" => [], #: Array[String]
-      "whole_responses" => [] #: Array[String]
+      "whole_responses" => [], #: Array[String]
+      "plain_verifiers" => [] #: Array[String]
     }.freeze #: Hash[String, Array[String]]
 
     # The keys the first overload of a controller's render takes, as the
@@ -1370,6 +1371,23 @@ def self.check_scripts = @check_scripts
       # leave out or read before. The value is a gate.
       "whole_responses" => lambda do
         Subclasses.none?("ActionDispatch::Response", but: %w[ActionDispatch::TestResponse ActionController::Live::Response ActionController::LiveTestResponse], values: true) ? [{}] : [] #: Array[Hash[String, String]]
+      end,
+      # A signed id and a token are what the verifier of the record's class
+      # gives, and an app can give a class any object for a verifier. Each
+      # class of Active Record holds Active Support's own here, and no text
+      # of the app names a place where another can come in. The value is a
+      # gate.
+      "plain_verifiers" => lambda do
+        next [] unless Object.const_defined?(:ActiveRecord)
+
+        base = Object.const_get("ActiveRecord::Base") #: untyped
+        plain = Object.const_get("ActiveSupport::MessageVerifier") #: untyped
+        held = [base, *base.descendants].flat_map { [_1.signed_id_verifier, _1.generated_token_verifier] } #: Array[untyped]
+        next [] unless held.uniq(&:__id__).all? { _1.instance_of?(plain) && _1.singleton_methods.empty? }
+
+        Subclasses.unspelled?(/(?:signed_id|token)_verifier|message_verifiers|verifier=|token_definitions|TokenDefinition/) ? [{}] : [] #: Array[Hash[String, String]]
+      rescue StandardError
+        [] #: Array[Hash[String, String]]
       end,
       # Where some template does not end with the buffer, a render still
       # gives the String body in each controller whose renders reach none

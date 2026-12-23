@@ -64,6 +64,20 @@ class DefinitionsTest < Minitest::Test
     end
   RUBY
 
+  # A class that a call makes and a constant names, as Active Record's
+  # TokenDefinition is: the key of its def follows the module alone.
+  MADE = <<~RUBY
+    module DefinitionsProbe
+      Fold = Struct.new(:times) do
+        def deep = times * 2
+
+        def flat = 0
+      end
+
+      Fold.class_eval { def flat = 1 }
+    end
+  RUBY
+
   # What stands between a class and Sheet when Sheet's method is asked for.
   AHEAD = <<~RUBY
     module DefinitionsProbe
@@ -106,6 +120,15 @@ class DefinitionsTest < Minitest::Test
     assert_equal ["active", nil], running("DefinitionsProbe::Sheet#crease@1")
     assert_equal ["active", nil], running("DefinitionsProbe::Sheet::<<self#ruled@0")
     assert_equal ["active", nil], running("DefinitionsProbe::Folding#halve@0")
+  end
+
+  def test_a_def_in_the_block_of_a_made_class_is_that_classs
+    file = File.join(@dir, "made.rb")
+    File.write(file, MADE)
+    load file
+    running = ->(key) { Sigfactory::Definitions.running(key, file, MADE, @dir) }
+    assert_equal ["active", nil], running.("DefinitionsProbe#deep@0")
+    assert_equal "displaced", running.("DefinitionsProbe#flat@0").first
   end
 
   def test_ownership_is_independent_of_module_hooks

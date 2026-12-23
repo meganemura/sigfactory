@@ -29,6 +29,9 @@ module Sigfactory
       :reason #: String?
     )
 
+    # The calls whose block is the body of the class they make.
+    MAKERS = [%w[Struct new], %w[::Struct new], %w[Data define], %w[::Data define], %w[Class new], %w[::Class new]].freeze #: Array[[String?, String]]
+
     # @rbs!
     #   self.@read: Hash[String, Array[Method]]?
     #   self.@placed: Hash[String, Placed]?
@@ -134,6 +137,28 @@ module Sigfactory
                             range: location.start_offset...location.end_offset, reason:)
       end
       node.compact_child_nodes.each { gather(_1, nesting, encoding, found, counts, nodes) }
+    end
+
+    # The constants whose `Name = Struct.new(...) do` blocks hold the def
+    # with the key, outermost first, in the nesting the key gives: Ruby
+    # defines such a def on the class the call makes, and the key, which
+    # follows the class and module statements alone, does not show it.
+    # Empty for any other def.
+    # @rbs source: String
+    # @rbs key: String
+    #: (String, String) -> Array[String]
+    def self.made_in(source, key)
+      node = placed(source).nodes[key] or return []
+
+      names = [] #: Array[String]
+      around = Prism.parse(source).value #: Prism::Node?
+      while around
+        if around.is_a?(Prism::ConstantWriteNode) && (made = around.value).is_a?(Prism::CallNode) && MAKERS.include?([made.receiver&.slice, made.name.to_s]) && made.block
+          names << around.name.to_s
+        end
+        around = around.compact_child_nodes.find { _1.location.start_offset <= node.location.start_offset && _1.location.end_offset >= node.location.end_offset }
+      end
+      names
     end
 
     # The innermost def around a 1-based line, or nil in a class body.
