@@ -45,3 +45,18 @@ A class statement opens the class of its written name only where the booted appl
 ## Counterexamples tried
 
 `test/probes/write-reach/` holds 75 cases: a block handed on to `instance_exec` by each way we found, iterators that a class, a module, a refinement, or an object replaces, modules mixed in late or by a computed name, methods bound to another object, and classes under a second name. No written type fails to hold the run-time value, with Steep and with scarp.
+
+## What it types
+
+Four applications, with inference and interfaces on, checked with scarp. The counts are the instance variables outside the generated view classes that have a type.
+
+| Application | Before | After | All |
+|---|---:|---:|---:|
+| Lobsters, without the one file that reads YAML | 49 | 73 | 231 |
+| Campfire | 25 | 29 | 156 |
+| CodeTriage | 28 | 28 | 120 |
+| Writebook | 0 | 0 | 67 |
+
+No variable loses a type, and `sigfactory check` reports the same lines.
+Lobsters as it is stays at 0: `YAML.load_stream` in a Rake task may build any object ([the open question](../../open-questions/objects-read-back-from-data.md)).
+Writebook stays at 0 because a `class_eval` of a filled-in string may write any variable.
