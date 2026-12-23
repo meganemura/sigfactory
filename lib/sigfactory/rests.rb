@@ -135,6 +135,9 @@ module Sigfactory
       # @rbs @asks: Hash[Prism::CallNode, Symbol]
       # @rbs @splats: Hash[Prism::CallNode, bool]
       # @rbs @lost: Integer?
+      # @rbs @given: Integer? -- the line of a call whose answer, the list, goes to the caller
+      # @rbs @kept: bool -- whether a block or a lambda reads the list
+      # @rbs @inside: Integer -- how many blocks and lambdas stand around the node being read
 
       # Whether a node reads the local. An anonymous splat has no node.
       # @rbs node: Prism::node?
@@ -159,33 +162,39 @@ module Sigfactory
         @asks = asks.compare_by_identity
         @splats = splats.compare_by_identity
         @lost = nil
+        @given = nil
+        @kept = false
+        @inside = 0
       end
 
       #: () -> Uses
       def uses
-        read(@node.parameters, false)
-        read(@node.body, true)
+        read(@node.parameters, nil)
+        read(@node.body, :given)
+        # The caller may change a list it was given, before code that the def
+        # kept reads it again.
+        @lost ||= @given if @kept
         Uses.new(loops: @loops, asks: @asks, splats: @splats, lost: @lost)
       end
 
       private
 
       # @rbs node: Prism::node?
-      # @rbs dropped: bool -- whether nothing in the def takes the value of the node
-      #: (Prism::node?, bool) -> void
-      def read(node, dropped)
+      # @rbs last: Symbol? -- `dropped` where nothing takes the value of the node, `given` where the caller alone does
+      #: (Prism::node?, Symbol?) -> void
+      def read(node, last)
         return if node.nil? || @lost
 
         case node
         when Prism::DefNode, Prism::RestParameterNode, Prism::KeywordRestParameterNode, Prism::ForwardingParameterNode then nil
         # What a body ends with goes to the caller, who gets the list when
         # the def is done with it.
-        when Prism::StatementsNode then node.body.each_with_index { |each, index| read(each, dropped || index < node.body.size - 1) }
+        when Prism::StatementsNode then node.body.each_with_index { |each, index| read(each, index < node.body.size - 1 ? :dropped : last) }
         when Prism::IfNode, Prism::UnlessNode
-          read(node.predicate, false)
-          (node.compact_child_nodes - [node.predicate]).each { read(_1, dropped) }
-        when Prism::ElseNode then read(node.statements, dropped)
-        when Prism::CallNode then read_call(node, dropped)
+          read(node.predicate, nil)
+          (node.compact_child_nodes - [node.predicate]).each { read(_1, last) }
+        when Prism::ElseNode then read(node.statements, last)
+        when Prism::CallNode then read_call(node, last)
         when Prism::LocalVariableReadNode then lose(node) if node.name == @name
         when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableTargetNode
           node.name == @name ? lose(node) : read_children(node)
@@ -194,14 +203,19 @@ module Sigfactory
         when Prism::SplatNode then @place == LIST && Reader.names?(node.expression, @name) ? lose(node) : read_children(node)
         when Prism::AssocSplatNode then @place == KEYS && Reader.names?(node.value, @name) ? lose(node) : read_children(node)
         # A block with a local of the name reads another value by it.
-        when Prism::BlockNode, Prism::LambdaNode then node.locals.include?(@name) ? lose(node) : read_children(node)
+        when Prism::BlockNode, Prism::LambdaNode
+          return lose(node) if node.locals.include?(@name)
+
+          @inside += 1
+          read_children(node)
+          @inside -= 1
         else read_children(node)
         end
       end
 
       # @rbs node: Prism::node
       #: (Prism::node) -> void
-      def read_children(node) = node.compact_child_nodes.each { read(_1, false) }
+      def read_children(node) = node.compact_child_nodes.each { read(_1, nil) }
 
       # @rbs node: Prism::node
       #: (Prism::node) -> void
@@ -210,20 +224,22 @@ module Sigfactory
       end
 
       # @rbs node: Prism::CallNode
-      # @rbs dropped: bool
-      #: (Prism::CallNode, bool) -> void
-      def read_call(node, dropped)
+      # @rbs last: Symbol?
+      #: (Prism::CallNode, Symbol?) -> void
+      def read_call(node, last)
         return lose(node) if FRAMES.include?(node.name)
 
         receiver = node.receiver
         if receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == @name
-          return lose(node) unless @place == LIST ? asked?(node, dropped) : counted?(node)
+          return lose(node) unless @place == LIST ? asked?(node, last) : counted?(node)
 
-          return read(node.block, false)
+          @kept ||= @inside.positive?
+          @given ||= node.location.start_line if last == :given && SAME.include?(node.name)
+          return read(node.block, nil)
         end
-        read(receiver, false)
+        read(receiver, nil)
         read_arguments(node)
-        read(node.block, false)
+        read(node.block, nil)
       end
 
       # @rbs node: Prism::CallNode
@@ -231,14 +247,21 @@ module Sigfactory
       def read_arguments(node)
         (node.arguments&.arguments || []).each do |argument|
           case argument
-          when Prism::SplatNode then handed?(LIST, argument.expression) ? @splats[node] = true : read(argument, false)
+          when Prism::SplatNode then handed?(LIST, argument.expression) ? handed(node) : read(argument, nil)
           when Prism::KeywordHashNode
             argument.elements.each do |each|
-              each.is_a?(Prism::AssocSplatNode) && handed?(KEYS, each.value) ? @splats[node] = true : read(each, false)
+              each.is_a?(Prism::AssocSplatNode) && handed?(KEYS, each.value) ? handed(node) : read(each, nil)
             end
-          else read(argument, false)
+          else read(argument, nil)
           end
         end
+      end
+
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> void
+      def handed(node)
+        @kept ||= @inside.positive?
+        @splats[node] = true
       end
 
       # @rbs place: String
@@ -252,9 +275,9 @@ module Sigfactory
 
       # Whether a call on the list is one that is followed.
       # @rbs node: Prism::CallNode
-      # @rbs dropped: bool
-      #: (Prism::CallNode, bool) -> bool
-      def asked?(node, dropped)
+      # @rbs last: Symbol?
+      #: (Prism::CallNode, Symbol?) -> bool
+      def asked?(node, last)
         return true if counted?(node)
         return false if node.safe_navigation? || !node.arguments.nil?
 
@@ -263,7 +286,7 @@ module Sigfactory
           @asks[node] = :inspect
           return true
         end
-        return false if !EACH.include?(node.name) || (SAME.include?(node.name) && !dropped)
+        return false if !EACH.include?(node.name) || (SAME.include?(node.name) && last.nil?)
 
         case block
         when Prism::BlockArgumentNode

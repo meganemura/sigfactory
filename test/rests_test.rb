@@ -123,6 +123,15 @@ class RestsTest < Minitest::Test
     refute takes?("go(1, **opts)", parameters:, place:, more: "def go(b, a = 1) = a.name", reached:)
   end
 
+  # The caller may change the list it was given before a lambda reads it.
+  def test_a_list_that_goes_out_and_is_read_later
+    lines = ->(body) { Rests.uses(Prism.parse("def m(*list)\n#{body}\nend").value.statements.body.first, "*").lost }
+    assert_equal 3, lines.("@later = -> { list.map { |x| x } }\nlist.each { |x| x.name }")
+    assert_equal 3, lines.("later { go(*list) }\nlist.each { |x| x.name }")
+    assert_nil lines.("@later = -> { list.map { |x| x } }\nlist.each { |x| x.name }\nnil")
+    assert_nil lines.("list.each { |x| x.name }\nlist.each { |x| x.name }")
+  end
+
   def test_the_reason_names_the_read_that_is_not_followed
     needs, = read("class Q\n  def m(*list)\n    1\n    list.shift\n  end\nend\n", {})
     assert_match(/the read of it at q\.rb:4 /, needs.unfollowed("::Q#m", "*"))

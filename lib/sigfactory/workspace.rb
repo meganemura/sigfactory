@@ -3106,7 +3106,6 @@ module Sigfactory
       end
       delegations.concat(included_delegations(checked, facts, delegations))
       undelegated = delegations.empty? ? nil : Contracts.unforwarded(@contracts, facts.bodies, DELEGATE)
-      handing = undelegated ? {} : delegations.to_h { [[_1.owner, _1.name], writer.delegate_takes(_1)] }.compact #: Hash[[String, String], String]
       nil_methods = nil_answers(facts, declared, delegations.map(&:method).uniq)
       readers_written = written_readers(facts, declared)
       readers = checked.flat_map { |path| Outline.attribute_readers(File.read(File.join(@root, path), encoding: "UTF-8"), hooks: HOOKS) }
@@ -3263,6 +3262,7 @@ mailer_parameters = ENV["SIGFACTORY_MAILER_PARAMETERS"] == "1"
 mailer_actions = mailer_parameters ? Workspace.following(Needs.new(texts, ->(_, _) { [] }), writer.own_mailer_actions) : [] #: Array[Parameters::Method]
 found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: Set[String]
       strict_construction = ENV["SIGFACTORY_INITIALIZE_ARGUMENTS"] == "1"
+      handing = undelegated ? {} : delegate_takes(delegations, methods, writer, facts, apart.merge(texts)) #: Hash[[String, String], String]
       bodies = Needs.new(texts, ->(_, _) { [] })
       takers = Workspace.following(bodies, takers)
       publics = Workspace.following(bodies, publics)
@@ -4071,6 +4071,35 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       modules = facts.namespaces.select { _1.kind == "module" }.to_set(&:name)
       writes = AssociationWrites.new(models, columns, ->(name) { writer.related(name) }, definitions, modules)
       ->(call, reached) { writes.of(call, reached) }
+    end
+
+    # The method whose parameters each delegate has (Writer#delegate_takes),
+    # where no text of the app may give the delegate, what it calls first, or
+    # the method another body than the one the facts show.
+    # @rbs delegations: Array[Results::Delegation]
+    # @rbs methods: Array[Results::Method]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs whole: Hash[String, String] -- every text of the app
+    #: (Array[Results::Delegation], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[String, String], String]
+    def delegate_takes(delegations, methods, writer, facts, whole)
+      plain = methods.reject { _1.singleton || _1.declared || _1.overloaded || _1.replaced }.to_set { [_1.owner, _1.name] }
+      found = delegations.select { plain.include?([_1.owner, _1.name]) }.filter_map { |each| (takes = writer.delegate_takes(each)) && [each, takes] }
+      return {} if found.empty?
+
+      # A delegate line in the included block of a concern names no owner, and
+      # the booted app says which classes ran it.
+      placed = whole.values.flat_map { Outline.included_delegations(_1) }.map { _1.fetch(1) }.tally
+      loose = ->(each) { each.label == "delegate" && each.owners.nil? && each.names&.all?(String) } #: ^(Redefined::Definition) -> bool
+      definitions = Redefined.definitions(whole)
+      lines = definitions.select(&loose).flat_map { _1.names.to_a }.tally
+      settled = definitions.reject { |each| loose.call(each) && each.names.to_a.all? { lines[_1] == placed[_1.to_s] } }
+      writes = AssociationWrites.new({}, {}, ->(name) { writer.related(name) }, settled, facts.namespaces.select { _1.kind == "module" }.to_set(&:name))
+      found.select do |each, takes|
+        owner, side, name = takes.rpartition(/[.#]/)
+        own = writer.defines?(owner.delete_prefix("::"), side == ".", name) ? 1 : 0
+        writes.givers(each.owner, each.to, false).zero? && writes.givers(each.owner, each.name, false) <= 1 && writes.givers(owner, name, side == ".") <= own
+      end.to_h { |each, takes| [[each.owner, each.name], takes] }
     end
 
     # Why the rests of each delegate that takes no other method's
