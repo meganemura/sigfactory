@@ -1,0 +1,2 @@
+- `with_lock` on a record has the type of its block's value or nil, as `transaction` has.
+- `compact`, `slice`, and `except` of a controller's parameters give `ActionController::Parameters`, and so does a method that ends with one of them after `permit`. `merge` has its type on Rails 8.2 too.

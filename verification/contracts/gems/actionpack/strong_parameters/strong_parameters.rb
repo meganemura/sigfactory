@@ -73,12 +73,14 @@ module Contracts
       "ActionController::Parameters#new_instance_with_inherited_permitted_status: self.class.new(hash, @logging_context).tap do |new_instance|"
     ]
     MERGE = "(untyped) -> ::ActionController::Parameters"
-    gives "ActionController::Parameters#merge", "(*untyped) ?{ (untyped, untyped, untyped) -> untyped } -> ::ActionController::Parameters",
+    MERGES = "(*untyped) ?{ (untyped, untyped, untyped) -> untyped } -> ::ActionController::Parameters"
+    gives "ActionController::Parameters#merge", MERGES,
       by: %w[merge new_instance_with_inherited_permitted_status].map { "ActionController::Parameters##{_1}" }
     gives "ActionController::Parameters#reverse_merge", MERGE,
       by: %w[reverse_merge new_instance_with_inherited_permitted_status].map { "ActionController::Parameters##{_1}" }
-    { "compact" => "()", "slice" => "(*untyped)", "except" => "(*untyped)" }.each do |name, takes|
-      gives "ActionController::Parameters##{name}", "#{takes} -> ::ActionController::Parameters",
+    PARTS = { "compact" => "()", "slice" => "(*untyped)", "except" => "(*untyped)" }.transform_values { "#{_1} -> ::ActionController::Parameters" }.freeze
+    PARTS.each do |name, type|
+      gives "ActionController::Parameters##{name}", type,
         by: [name, "new_instance_with_inherited_permitted_status"].map { "ActionController::Parameters##{_1}" }
     end
     PERMIT = "(*untyped) -> ::ActionController::Parameters"
@@ -152,8 +154,11 @@ module Contracts
           def expect: (::Symbol) -> ::ActionController::scalar_parameter
                       | (::Hash[::Symbol, ::Array[::Symbol]]) -> untyped
           def permit: #{PERMIT}
-          def merge: #{MERGE}
+          def merge: #{MERGES}
           def reverse_merge: #{MERGE}
+          def compact: #{PARTS.fetch("compact")}
+          def slice: #{PARTS.fetch("slice")}
+          def except: #{PARTS.fetch("except")}
         end
         class ::ActionController::Base
           def params: #{PARAMS}
