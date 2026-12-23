@@ -20,6 +20,7 @@ class LoadedMethodsTest < Minitest::Test
     assert brought?
     assert brought?(call: "\"茶\".boxed(\"*\")")
     assert brought?(load: "require_relative \"../script/labels.rb\"\n")
+    assert brought?(more: { "app/plain.rb" => "text.encode(\"UTF-8\", undef: :replace)\n" })
     assert brought?(script: "require \"json\"\nWIDTH = 10\ndef width = WIDTH\n#{LABELS}print \"x\" if $0 == __FILE__\n")
   end
 
@@ -40,5 +41,6 @@ class LoadedMethodsTest < Minitest::Test
     refute brought?(script: "class String\n  private\n\n  def boxed = self\nend\n")
     refute brought?(script: "class String\n  def self.boxed = self\nend\n")
     refute brought?(more: { "app/plain.rb" => "String.remove_method(:boxed)\n" })
+    refute brought?(more: { "app/plain.rb" => "class String\n  undef :boxed\nend\n" })
   end
 end

@@ -30,7 +30,7 @@ module Sigfactory
     REFUSED = /\AType `::([A-Z]\w*)` does not have method `(\w+[?!]?)`/ #: Regexp
 
     # What takes a method away, or answers `require_relative` in Ruby's place.
-    CHANGES = /\bundef\b|undef_method|remove_method|def\s+(?:self\.)?require_relative/ #: Regexp
+    CHANGES = /\bundef\b(?!:)|undef_method|remove_method|def\s+(?:self\.)?require_relative/ #: Regexp
 
     # @rbs @text: ^(String) -> String?
     # @rbs @texts: ^() -> Hash[String, String]

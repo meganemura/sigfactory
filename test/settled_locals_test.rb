@@ -1,0 +1,53 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# The refusals of a nil that the lines above the read rule out.
+class SettledLocalsTest < Minitest::Test
+  # The place of the read is written as «name».
+  def settled?(text, message = nil)
+    at = text.index("«") or raise "no place"
+    plain = text.delete("«»")
+    line = text[0...at].count("\n") + 1
+    column = at - (text[0...at].rindex("\n") || -1) - 1
+    message ||= plain[at..].start_with?("tip") ? "Cannot pass a value of type `nil` as an argument of type `::String`" : "Type `nil` does not have method `x`"
+    row = Sigfactory::Diagnostic.new(path: "a.rb", line:, column:, severity: "error", id: "Ruby::NoMethod", message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
+    Sigfactory::SettledLocals.new { plain }.settled?(row)
+  end
+
+  def test_a_line_above_settles_the_local
+    ["tags = nil\nnames.each do |name|\n  tags ||= Tag.none\n  tags.«or!»(name)\nend\n",
+     "tip = nil\ntry do\n  tip = pick\n  look(«tip»)\nend\n",
+     "tags = nil\nnames.each { |name| tags = name }\nif tags\n  join(<<~SQL.strip)\n    in \#{tags.«to_sql»}\n  SQL\nend\n",
+     "tags = nil\nnames.each { |name| tags = name }\nputs(1) if names && tags && tags.«size» > 1\n",
+     "tags = nil\nnames.each { |name| tags = name }\nrefute_nil tags\nputs tags.«size»\n",
+     "tags = nil\nrun { tags = 1; go; [2].each { puts tags.«size» } }\n",
+     "def a\n  tags = nil\n  run do\n    tags = 1\n    tags.«size»\n  end\nend\n\ndef b\n  tags = nil\nend\n"].each { assert settled?(_1), _1 }
+  end
+
+  # Each of these can read the nil.
+  def test_a_way_that_leaves_the_nil_is_a_finding
+    ["tags = nil\nnames.each { |name| tags = name }\ntags.«size»\n",
+     "tags = nil\nnames.each { |name| tags = name if name.any? }\ntags.«size»\n",
+     "tags = nil\nrun do\n  tags = 1 if go\n  tags.«size»\nend\n",
+     "tags = nil\nnames.each { |name| tags.«size»; tags = name }\n",
+     "tags = nil\nrun do\n  tags = 1\n  run { tags = nil }\n  tags.«size»\nend\n",
+     "tags = nil\nrun do\n  go\n  tags = 1\nrescue\n  tags.«size»\nend\n",
+     "tags = nil\nrun do\n  go && (tags = 1)\n  tags.«size»\nend\n",
+     "tags = nil\nrun { tags = 1 }\nif names\n  tags.«size»\nend\n",
+     "tags = nil\nrun { tags = 1 }\nif tags\n  1\nelse\n  tags.«size»\nend\n",
+     "tags = nil\nrun { tags = 1 }\nif tags || names\n  tags.«size»\nend\n",
+     "tags = nil\nrun { tags = 1 }\ndef tags = nil\ntags().«size»\n",
+     "tags = nil\ntags.«size»\n"].each { refute settled?(_1), _1 }
+    refute settled?("tags = nil\nrun do\n  tags ||= 1\n  tags.«size»\nend\n", "Type `::Tag` does not have method `size`")
+  end
+
+  STATUS = "Type `(::Process::Status | nil)` does not have method `success?`"
+
+  def test_a_line_above_ran_a_process
+    ["out = `git clone`\nraise unless $?.«success?»\n", "system(\"ls\")\n$?.«success?»\n",
+     "def a\n  Process.waitpid(pid)\n  out.close\n  if $?.«success?»\n    1\n  end\nend\n"].each { assert settled?(_1, STATUS), _1 }
+    ["raise unless $?.«success?»\n", "`ls` if go\n$?.«success?»\n", "Process.wait(pid, Process::WNOHANG)\n$?.«success?»\n", "box.system(1)\n$?.«success?»\n",
+     "def system(*) = nil\nsystem(1)\n$?.«success?»\n", "`ls`\ndef a = $?.«success?»\n", "begin\n  `ls`\nrescue\n  $?.«success?»\nend\n"].each { refute settled?(_1, STATUS), _1 }
+  end
+end

@@ -1,0 +1,251 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require_relative "diagnosis"
+
+module Sigfactory
+  # What Ruby's own library does and its signatures in RBS leave out, where
+  # the text of the call shows it. Each entry is a fact of the library's
+  # code, not of an app.
+  #
+  # `Open3.capture2e(env, "git", "clone")`: the first argument may be a hash of
+  # environment variables, as `Process.spawn` takes it, and the signatures
+  # know only strings.
+  #
+  # `uri.host.present? && uri.path.length`: `URI::Generic#path` is a String or
+  # nil, since `mailto:` has no path. The parser gives a path to each URI that
+  # has a host, an empty one at least, and a scheme to each `URI::HTTP`. So
+  # behind a test of the host the path is no nil, and behind a test of the
+  # class or of the scheme the scheme is none.
+  #
+  # It is pure: a text and a diagnostic in. It knows Prism and nothing of
+  # Steep or files.
+  class LibraryGaps
+    OPEN3 = /\ACannot find compatible overloading of method `(?:capture2e?|capture3|popen2e?|popen3)` of type `singleton\(::Open3\)`/ #: Regexp
+    PART = /\AType `\((?:::String \| nil|nil \| ::String)\)` does not have method/ #: Regexp
+
+    # The options of these methods and of Process.spawn that take no value of
+    # a class the text cannot show wrong.
+    OPTIONS = %w[chdir stdin_data binmode unsetenv_others pgroup umask close_others].freeze #: Array[String]
+
+    # The tests of a URI's host that hold only where it has one.
+    HOSTS = %i[present?].freeze #: Array[Symbol]
+    WEB = %w[URI::HTTP URI::HTTPS ::URI::HTTP ::URI::HTTPS].freeze #: Array[String]
+
+    # @rbs @text: ^(String) -> String?
+    # @rbs @trees: Hash[String, Prism::ProgramNode]
+
+    # @rbs &text: (String) -> String?
+    #: () { (String) -> String? } -> void
+    def initialize(&text)
+      @text = text
+      @trees = {}
+    end
+
+    # @rbs diagnostic: Diagnostic
+    #: (Diagnostic) -> bool
+    def known?(diagnostic)
+      return false unless OPEN3.match?(diagnostic.message) || PART.match?(diagnostic.message)
+
+      program = @trees[diagnostic.path] ||= Prism.parse(@text.call(diagnostic.path) || "").value
+      if OPEN3.match?(diagnostic.message)
+        way = down(program) { |node| node.is_a?(Prism::CallNode) && node.receiver&.slice&.delete_prefix("::") == "Open3" && at?(node.location, diagnostic) }
+        !way.nil? && environment?(way)
+      else
+        way = down(program) { |node| node.is_a?(Prism::CallNode) && at?(node.message_loc, diagnostic) }
+        !way.nil? && part?(way)
+      end
+    end
+
+    private
+
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> bool
+    #: (Prism::Node) { (Prism::Node) -> bool } -> Array[Prism::Node]?
+    def down(node, &block)
+      return [node] if yield node
+
+      node.compact_child_nodes.each do |child|
+        found = down(child, &block)
+        return [node, *found] if found
+      end
+      nil
+    end
+
+    # @rbs place: Prism::Location?
+    # @rbs diagnostic: Diagnostic
+    #: (Prism::Location?, Diagnostic) -> bool
+    def at?(place, diagnostic)
+      !place.nil? && place.start_line == diagnostic.line && place.start_character_column == diagnostic.column
+    end
+
+    # Whether the call is refused for its environment alone: a hash with
+    # strings for keys and values comes first, and the rest is what the
+    # signature takes.
+    # @rbs way: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def environment?(way)
+      call = way.last
+      return false unless call.is_a?(Prism::CallNode)
+
+      env, *rest = call.arguments&.arguments || [] #: Array[Prism::Node]
+      options = rest.pop if rest.last.is_a?(Prism::KeywordHashNode)
+      return false unless variables?(env, way) && rest.any? && rest.all? { _1.is_a?(Prism::StringNode) || _1.is_a?(Prism::InterpolatedStringNode) || _1.is_a?(Prism::SplatNode) }
+
+      !options.is_a?(Prism::KeywordHashNode) || options.elements.all? { |pair| pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && OPTIONS.include?(key.unescaped) }
+    end
+
+    # Whether the node is such a hash, written out or in a local that the
+    # block or def around it writes once.
+    # @rbs node: Prism::Node?
+    # @rbs way: Array[Prism::Node]
+    #: (Prism::Node?, Array[Prism::Node]) -> bool
+    def variables?(node, way)
+      if node.is_a?(Prism::LocalVariableReadNode)
+        value = written(node.name, way)
+        return !value.nil? && variables?(value, [])
+      end
+      node.is_a?(Prism::HashNode) && node.elements.all? do |pair|
+        pair.is_a?(Prism::AssocNode) && string?(pair.key) && (string?(pair.value) || pair.value.is_a?(Prism::NilNode))
+      end
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def string?(node) = node.is_a?(Prism::StringNode) || node.is_a?(Prism::InterpolatedStringNode)
+
+    # The value of a local that its def, or the file, writes in one place.
+    # @rbs name: Symbol
+    # @rbs way: Array[Prism::Node]
+    #: (Symbol, Array[Prism::Node]) -> Prism::Node?
+    def written(name, way)
+      around = way.reverse.find { _1.is_a?(Prism::DefNode) } || way.first or return
+      writes = [] #: Array[Prism::Node]
+      each(around) { writes << _1 if names?(_1, name) }
+      only = writes.first
+      only.value if writes.one? && only.is_a?(Prism::LocalVariableWriteNode)
+    end
+
+    # Whether the node gives a local of that name a value: a write, a
+    # parameter, or a target of either.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def names?(node, name)
+      case node
+      when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode,
+           Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RestParameterNode, Prism::BlockParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode
+        node.name == name
+      else false
+      end
+    end
+
+    # Whether the call is on a part of a URI that a test in front of it rules
+    # the nil out of.
+    # @rbs way: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def part?(way)
+      call = way.last
+      part = call.receiver if call.is_a?(Prism::CallNode)
+      return false unless part.is_a?(Prism::CallNode) && %i[path host scheme].include?(part.name) && part.arguments.nil?
+
+      uri = part.receiver
+      return false unless uri.is_a?(Prism::LocalVariableReadNode) && parsed?(uri.name, way) && !changed?(uri.name, way)
+
+      tests(way).any? { |test| tells?(test, uri.name, part.name) }
+    end
+
+    # Whether the local holds what `URI.parse` gave, as its one write or as
+    # the one parameter of a `tap` on it.
+    # @rbs name: Symbol
+    # @rbs way: Array[Prism::Node]
+    #: (Symbol, Array[Prism::Node]) -> bool
+    def parsed?(name, way)
+      return true if parse?(written(name, way))
+
+      tap = way.reverse.find { |node| node.is_a?(Prism::CallNode) && node.name == :tap && node.block.is_a?(Prism::BlockNode) }
+      return false unless tap.is_a?(Prism::CallNode) && parse?(tap.receiver)
+
+      block = tap.block
+      parameters = block.parameters if block.is_a?(Prism::BlockNode)
+      only = parameters.parameters&.requireds if parameters.is_a?(Prism::BlockParametersNode)
+      first = only&.first
+      written = 0
+      each(tap) { written += 1 if names?(_1, name) }
+      first.is_a?(Prism::RequiredParameterNode) && first.name == name && written == 1
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def parse?(node) = node.is_a?(Prism::CallNode) && node.name == :parse && node.receiver&.slice&.delete_prefix("::") == "URI"
+
+    # Whether the code writes a part of the URI, but with a value made from
+    # the same part, as `uri.host = uri.host.downcase` is.
+    # @rbs name: Symbol
+    # @rbs way: Array[Prism::Node]
+    #: (Symbol, Array[Prism::Node]) -> bool
+    def changed?(name, way)
+      around = way.reverse.find { _1.is_a?(Prism::DefNode) } || way.first or return true
+      changes = false
+      each(around) do |node|
+        next unless node.is_a?(Prism::CallNode) && node.attribute_write? && (uri = node.receiver).is_a?(Prism::LocalVariableReadNode) && uri.name == name
+
+        value = node.arguments&.arguments&.first
+        same = value.receiver if value.is_a?(Prism::CallNode) && !value.safe_navigation?
+        changes = true unless same.is_a?(Prism::CallNode) && same.name.to_s == node.name.to_s.delete_suffix("=") && same.receiver&.slice == name.to_s
+      end
+      changes
+    end
+
+    # The conditions that hold where the call runs: what stands in front of an
+    # `&&` around it, and what an `if` around it asks.
+    # @rbs way: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Array[Prism::Node]
+    def tests(way)
+      way.each_cons(2).flat_map do |around, child|
+        case around
+        when Prism::AndNode then child.equal?(around.right) ? joined(around.left) : []
+        when Prism::IfNode then child.equal?(around.statements) ? joined(around.predicate) : []
+        else [] #: Array[Prism::Node]
+        end
+      end
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def joined(node) = node.is_a?(Prism::AndNode) ? joined(node.left) + joined(node.right) : [node]
+
+    # Whether the condition says that the part of the URI is there.
+    # @rbs test: Prism::Node
+    # @rbs uri: Symbol
+    # @rbs part: Symbol
+    #: (Prism::Node, Symbol, Symbol) -> bool
+    def tells?(test, uri, part)
+      return false unless test.is_a?(Prism::CallNode) && !test.safe_navigation?
+
+      asked = test.receiver
+      given = test.arguments&.arguments || [] #: Array[Prism::Node]
+      if asked.is_a?(Prism::LocalVariableReadNode) && asked.name == uri
+        return part == :scheme && test.name == :is_a? && WEB.include?(given.first&.slice) unless test.name == :host
+
+        return part != :scheme
+      end
+      return false unless asked.is_a?(Prism::CallNode) && (local = asked.receiver).is_a?(Prism::LocalVariableReadNode) && local.name == uri
+
+      case asked.name
+      when :host then part != :scheme && HOSTS.include?(test.name)
+      when :scheme then part == :scheme && test.name == :== && given.first.is_a?(Prism::StringNode)
+      else false
+      end
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs &block: (Prism::Node) -> void
+    #: (Prism::Node) { (Prism::Node) -> void } -> void
+    def each(node, &block)
+      yield node
+      node.compact_child_nodes.each { each(_1, &block) }
+    end
+  end
+end
