@@ -1,13 +1,17 @@
-# Names that a send or a macro takes from its callers
+# The names that a private method's parameter holds, and whose body a class body is
 
-`Redefined.macro_calls` lists every call of a def, so that a macro that defines by a string takes the names those calls pass.
+`Loader.public_send(operation, path)` in a private method calls by the names that the method's callers write. A type that rests on them stands as long as no other name reaches the parameter. Two questions decide it, and each script here asks Ruby first.
 
-- `macro_cases.rb` reaches such a def by calls the table does not count: `Pic[name] ||= 1`, `Pic.made ||= name`, a target of a multiple assignment or a `for`, `case name when Pic`, `[Pic].include?(name)`, `method_missing`, `const_missing`, and `inject(name)`. On main 710a0b53 these 9 give a wrong type with both checkers, and 5 cases do not.
-- `paper_rule.rb` asks the same of a rule that is not built, for `public_send(name, value)` in a def whose calls all pass a symbol.
-- `given_shop_cases.rb` asks what each reader makes of the name a settled send gives. Each class of a booted shop sends one name that changes what `title` answers, 20 of them beside three controls. `LITERAL=1` writes the send by hand in place of the parameter. Run one class at a time with `ONLY=name`, since one that does not settle hides the others.
-- `late_shop_cases.rb` holds such calls with nothing else near them, with and without a send. On main 74275789, 8 of 12 give a wrong type with both checkers: `define_singleton_method`, `class_attribute`, `delegate`, and `redefine_method` by a literal send, `redefine_method` called plainly, `try(:attr_reader, :title)`, and a `require` of a literal path, plain and sent. The plain calls of the first three are read.
-- `view_shop_cases.rb` and `view_parameter_shop_cases.rb` call a private method of a helper from a partial that no text renders by its name, so its Ruby is not read. The first needs a send that settles. The second gives a wrong type on main: the parameter takes the values the Ruby files pass.
+## Which calls may run a private method
 
-```bash
-SHOP_ROOT=$PWD/test/fixture/shop ONLY=delegate bundle exec bin/probe verification/sent_names/given_shop_cases.rb
-```
+`hidden_callers.rb` hands a name of its own to the parameter in 72 ways and opens the method in 23 more, under two orders of the parameters, and compares what Ruby sent with what `GivenNames` says. `shop_cases.rb` keeps the ways that no other reader sees and replaces a typed method of a booted app through them.
+
+What gets past a list of calls by a name: a call by a name that is handed the word for another one (`x.send(:send, "ref#{part}", ...)`, `x.public_send(:method, "ref#{part}")`, `x.try(:send, ...)`), a block made of a computed symbol, two literals beside each other, and `send(:public)` in the class body after `private`.
+
+> A call by a name counts by the name it runs in the end. Where that is a literal which is itself a call by a name, a level (`public`), or a second name (`alias_method`), the arguments move up by one and the question is asked again, whichever call stands outside. A name that the text puts together out of parts counts wherever it stands, and not only as the first argument.
+
+## Whose body it is
+
+`class Top` opens the class that the constant holds. `macro_owners.rb`, `listed_cases.rb`, `directive_owners.rb`, and `late_owners/run.rb` open a class, or put a module into it, under another name: a constant that a text writes, one from `const_set`, and one of its module (`AC = ActionController; class AC::Base`).
+
+> The name of a class body, of an entry in a list of constants, or of a receiver of `class_eval` stands for the class of that name only where no text gives a value to the constant, or to one of the modules in front of it. A superclass counts as shown only under the same condition, up to `Object` or to a class that the booted app knows.
