@@ -48,14 +48,15 @@ module Sigfactory
     def self.scan(text)
       written = text.scrub
       blocks = written.match?(MAY)
-      taken = written.match?(TAKES_APART) ? taken(Prism.parse(text).value) : Set.new #: Set[Integer]
+      taken = written.match?(TAKES_APART) ? taken(Prism.parse(text).value) : {} #: Hash[Integer, bool]
       return NextValues::NONE unless blocks || taken.any?
 
-      found(text) do |node|
-        next "it takes the value of a multiple assignment" if node.is_a?(Prism::MultiWriteNode) && taken.include?(node.location.start_offset)
+      reason = ->(node, ends) { "it takes the value of a multiple assignment" if node.is_a?(Prism::MultiWriteNode) && taken[node.location.start_offset] == ends }
+      within = found(text) { |node| reason.(node, false) || (misread(node) if blocks) }
+      return within unless taken.value?(true)
 
-        misread(node) if blocks
-      end
+      # Where the def alone gives the value, no write in it holds it.
+      NextValues::Found.new(defs: found(text) { reason.(_1, true) }.defs.merge(within.defs), lines: within.lines)
     end
 
     # The same for `Hash[pairs]`, by the calls the checker found in the text.
@@ -112,25 +113,28 @@ module Sigfactory
     end
 
     # The places of the multiple assignments whose value something may take,
-    # but those of an Array written there, which is that value.
+    # but those of an Array written there, which is that value. Each with
+    # whether it is only what a def ends with.
     # @rbs node: Prism::Node
     # @rbs used: bool -- whether something may take the node's value
-    # @rbs found: Set[Integer]
-    #: (Prism::Node, ?bool, ?Set[Integer]) -> Set[Integer]
-    def self.taken(node, used = false, found = Set.new)
+    # @rbs ends: bool -- whether that is only the end of a def
+    # @rbs found: Hash[Integer, bool]
+    #: (Prism::Node, ?bool, ?bool, ?Hash[Integer, bool]) -> Hash[Integer, bool]
+    def self.taken(node, used = false, ends = false, found = {})
       node.compact_child_nodes.each do |child|
-        taken(child, case node
-                     when Prism::StatementsNode then used && child.equal?(node.body.last)
-                     when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode, Prism::CaseMatchNode then used || child.equal?(node.predicate)
-                     when Prism::WhileNode, Prism::UntilNode then child.equal?(node.predicate)
-                     when Prism::ElseNode, Prism::BeginNode, Prism::RescueNode, Prism::WhenNode, Prism::InNode, Prism::ParenthesesNode, Prism::BlockNode then used
-                     when Prism::ProgramNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::EnsureNode then false
-                     when Prism::DefNode then node.name != :initialize && !node.name.end_with?("=")
-                     when Prism::CallNode then !child.equal?(node.block) || !DROPS.include?(node.name)
-                     else true
-                     end, found)
+        case node
+        when Prism::StatementsNode then taken(child, used && child.equal?(node.body.last), ends, found)
+        when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode, Prism::CaseMatchNode, Prism::WhileNode, Prism::UntilNode
+          asked = child.equal?(node.predicate)
+          taken(child, asked || (used && !node.is_a?(Prism::WhileNode) && !node.is_a?(Prism::UntilNode)), ends && !asked, found)
+        when Prism::ElseNode, Prism::BeginNode, Prism::RescueNode, Prism::WhenNode, Prism::InNode, Prism::ParenthesesNode, Prism::BlockNode then taken(child, used, ends, found)
+        when Prism::ProgramNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::EnsureNode then taken(child, false, false, found)
+        when Prism::DefNode then taken(child, node.name != :initialize && !node.name.end_with?("="), true, found)
+        when Prism::CallNode then taken(child, !child.equal?(node.block) || !DROPS.include?(node.name), false, found)
+        else taken(child, true, false, found)
+        end
       end
-      found << node.location.start_offset if used && node.is_a?(Prism::MultiWriteNode) && !node.value.is_a?(Prism::ArrayNode)
+      found[node.location.start_offset] = ends if used && node.is_a?(Prism::MultiWriteNode) && !node.value.is_a?(Prism::ArrayNode)
       found
     end
 

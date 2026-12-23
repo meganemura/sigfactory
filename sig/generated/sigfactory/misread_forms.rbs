@@ -59,12 +59,14 @@ module Sigfactory
     def self.misread: (Prism::Node) -> String?
 
     # The places of the multiple assignments whose value something may take,
-    # but those of an Array written there, which is that value.
+    # but those of an Array written there, which is that value. Each with
+    # whether it is only what a def ends with.
     # @rbs node: Prism::Node
     # @rbs used: bool -- whether something may take the node's value
-    # @rbs found: Set[Integer]
-    # : (Prism::Node, ?bool, ?Set[Integer]) -> Set[Integer]
-    def self.taken: (Prism::Node, ?bool, ?Set[Integer]) -> Set[Integer]
+    # @rbs ends: bool -- whether that is only the end of a def
+    # @rbs found: Hash[Integer, bool]
+    # : (Prism::Node, ?bool, ?bool, ?Hash[Integer, bool]) -> Hash[Integer, bool]
+    def self.taken: (Prism::Node, ?bool, ?bool, ?Hash[Integer, bool]) -> Hash[Integer, bool]
 
     # Whether a call passes one value that is no literal Hash. `Hash[*list]`
     # may pass one too.

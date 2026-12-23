@@ -4,7 +4,10 @@
 require "prism"
 require "set"
 require_relative "changed_reads"
+require_relative "collection_flow"
 require_relative "next_values"
+require_relative "outline"
+require_relative "redefined"
 
 module Sigfactory
   # The defs that read a value again where it may not be the one that an
@@ -56,6 +59,17 @@ module Sigfactory
     # Arguments that hold no object of the app.
     PLAIN = [Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::NilNode].freeze #: Array[singleton(Prism::Node)]
 
+    # What Ruby's own methods, and Ruby itself, may call on a value they are
+    # given: `"a" + one` asks it for to_str, and `format("%s", one)` for to_s.
+    CONVERSIONS = %i[to_s to_str to_sym inspect to_ary to_a to_hash to_h to_int to_i to_f to_r to_c to_proc to_path to_io coerce exception hash eql? == === != <=> =~
+                     < > <= >= + each begin end size write call method_missing respond_to? respond_to_missing?].freeze #: Array[Symbol]
+
+    # The calls that change nothing but ask their receiver by another name.
+    ANSWERED_BY = {
+      :!= => %i[== method_missing], :respond_to? => %i[respond_to_missing?], :blank? => %i[empty? respond_to? respond_to_missing? method_missing],
+      :present? => %i[blank? empty? respond_to? respond_to_missing? method_missing], :presence => %i[present? blank? empty? respond_to? respond_to_missing? method_missing]
+    }.freeze #: Hash[Symbol, Array[Symbol]]
+
     # A def that reads a value again: why its result has no type, and the
     # lines that carry a value in it.
     Found = Data.define(
@@ -68,15 +82,13 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs calls: Array[Parameters::Call]
     # @rbs pure: Set[String]
-    #: (Hash[String, String], Array[Parameters::Call], Set[String]) -> Hash[[String, Integer], Found]
-    def self.of(texts, calls, pure)
+    # @rbs defined: Names -- the names that the texts of the project define
+    #: (Hash[String, String], Array[Parameters::Call], Set[String], ?Names) -> Hash[[String, Integer], Found]
+    def self.of(texts, calls, pure, defined = Names.of(texts))
       found = {} #: Hash[[String, Integer], Found]
       reading = calls.select { |call| call.reached.any? { pure.include?(_1) } }.to_set(&:path)
       return found if reading.empty?
 
-      # A name that changes nothing elsewhere may do so where the texts
-      # define a method under it.
-      defined = defined(texts.values)
       raises = ChangedReads.own_raise?(texts.values)
       by_place = ChangedReads.places(calls)
       texts.each do |path, text|
@@ -105,7 +117,7 @@ module Sigfactory
       reading = calls.select { |call| call.reached.any? { steady.include?(_1) } }.to_set(&:path)
       return [] if reading.empty?
 
-      defined = defined(texts.values)
+      defined = Names.of(texts)
       raises = ChangedReads.own_raise?(texts.values)
       by_place = ChangedReads.places(calls)
       effects = ChangedReads::Effects.new({}, by_place, steady, Set.new, {})
@@ -136,27 +148,58 @@ module Sigfactory
       end
     end
 
-    # The names that the texts define a method under with a def.
-    # @rbs texts: Array[String]
-    #: (Array[String]) -> Set[Symbol]
-    def self.defined(texts)
-      texts.each_with_object(Set.new) do |text, found|
-        pending = [Prism.parse(text).value] #: Array[Prism::Node]
-        while (node = pending.pop)
-          found << node.name if node.is_a?(Prism::DefNode)
-          pending.concat(node.compact_child_nodes)
+    # The names that the texts give a method: one that changes nothing
+    # elsewhere may do so where a text defines a method under it, with a def,
+    # an alias, define_method, a delegate, or in a string of code.
+    class Names
+      # @rbs @names: Set[Symbol]
+      # @rbs @patterns: Array[Regexp]
+      # @rbs @asked: Hash[Symbol, bool]
+
+      # A definition whose name the text computes may give any that its text
+      # spells.
+      # @rbs texts: Hash[String, String]
+      #: (Hash[String, String]) -> Names
+      def self.of(texts)
+        names = Set.new #: Set[Symbol]
+        patterns = [] #: Array[Regexp]
+        definitions = Redefined.definitions(texts)
+        definitions.each { |each| (each.names || []).each { |name| name.is_a?(Regexp) ? patterns << name : names << name.to_sym } }
+        computed = definitions.select { _1.names.nil? && !_1.label.start_with?("prepend", "extend", "load of") }.to_set(&:path)
+        texts.each do |path, text|
+          pending = [Prism.parse(text).value] #: Array[Prism::Node]
+          pending.each do |node|
+            names << node.name if node.is_a?(Prism::DefNode)
+            code = Outline.code(node)
+            pending << Prism.parse(code).value if code&.match?(/\bdef\b|\balias|define_/)
+            names << node.unescaped.to_sym if computed.include?(path) && (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped.valid_encoding?
+            pending.concat(node.compact_child_nodes)
+          end
         end
+        new(names, patterns)
       end
+
+      # @rbs names: Set[Symbol]
+      # @rbs patterns: Array[Regexp]
+      #: (Set[Symbol], Array[Regexp]) -> void
+      def initialize(names, patterns)
+        @names = names
+        @patterns = patterns
+        @asked = {} #: Hash[Symbol, bool]
+      end
+
+      #: (Symbol) -> bool
+      def include?(name) = @asked.fetch(name) { @asked[name] = @names.include?(name) || @patterns.any? { name.to_s.match?(_1) } }
     end
 
     # One file's defs.
     class Code < ChangedReads::Code
-      # @rbs @defined: Set[Symbol]
+      # @rbs @defined: Names
       # @rbs @raises: bool
 
-      # @rbs defined: Set[Symbol]
+      # @rbs defined: Names
       # @rbs raises: bool -- whether a text gives a method the name raise
-      #: (Set[Symbol], bool) -> Hash[Integer, Found]
+      #: (Names, bool) -> Hash[Integer, Found]
       def found(defined, raises)
         @defined = defined
         @raises = raises
@@ -362,12 +405,78 @@ module Sigfactory
              Prism::CallAndWriteNode, Prism::CallOrWriteNode, Prism::IndexTargetNode, Prism::IndexOperatorWriteNode,
              Prism::IndexAndWriteNode, Prism::IndexOrWriteNode then true
         when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode,
-             Prism::LocalVariableAndWriteNode, Prism::LocalVariableTargetNode then key.split.include?("lvar:#{node.name}")
+             Prism::LocalVariableAndWriteNode, Prism::LocalVariableTargetNode then key.split.include?("lvar:#{node.name}") || asks?(node)
         when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode,
-             Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode then key.split.include?("ivar:#{node.name}")
+             Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode then key.split.include?("ivar:#{node.name}") || asks?(node)
         when Prism::CallNode then !changes_nothing?(node) && !apart?(node, key)
+        else asks?(node)
+        end
+      end
+
+      # Whether Ruby runs a method that the text does not write, on a value
+      # that may be an object of the app or of a library: to_s in `"#{one}"`,
+      # `===` in `when one`, to_ary in `a, b = one`. A list of a library, such
+      # as a relation, may run the app's code once it is read.
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> bool
+      def asks?(node)
+        case node
+        when Prism::EmbeddedStatementsNode, Prism::EmbeddedVariableNode then !plain?(node.is_a?(Prism::EmbeddedStatementsNode) ? node.statements : node.variable) && @defined.include?(:to_s)
+        when Prism::MultiWriteNode then !plain?(node.value) && (!node.value.is_a?(Prism::ArrayNode) || [*node.lefts, *node.rights].any?(Prism::MultiTargetNode))
+        when Prism::SplatNode then !plain?(node.expression) && !node.expression.nil?
+        when Prism::AssocSplatNode then !plain?(node.value) && !node.value.nil?
+        when Prism::ForNode then !plain?(node.collection)
+        when Prism::WhenNode then !node.conditions.all? { constant?(_1) || plain?(_1) } && gives_any?(%i[=== ==])
+        when Prism::CaseMatchNode then gives_any?(%i[=== == deconstruct deconstruct_keys method_missing])
+        when Prism::MatchPredicateNode, Prism::MatchRequiredNode then gives_any?(%i[=== == deconstruct deconstruct_keys method_missing])
+        when Prism::AssocNode then !plain?(node.key) && gives_any?(%i[hash eql?])
+        when Prism::RangeNode, Prism::FlipFlopNode then ![node.left, node.right].compact.all? { plain?(_1) } && gives_any?(%i[<=> == coerce method_missing])
+        when Prism::GlobalVariableWriteNode then !plain?(node.value) && gives_any?(CONVERSIONS)
+        when Prism::LocalVariableOperatorWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::ClassVariableOperatorWriteNode, Prism::GlobalVariableOperatorWriteNode
+          @defined.include?(node.binary_operator) || (!plain?(node.value) && gives_any?(CONVERSIONS))
+        when Prism::ConstantReadNode, Prism::ConstantPathNode then @defined.include?(:const_missing)
         else false
         end
+      end
+
+      #: (Prism::Node) -> bool
+      def constant?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+
+      #: (Array[Symbol]) -> bool
+      def gives_any?(names) = names.any? { @defined.include?(_1) }
+
+      # Whether a value is one of VALUES or a new collection of them, by how
+      # it is written. A node of its own answers for what is in it.
+      # @rbs node: Prism::Node?
+      #: (Prism::Node?) -> bool
+      def plain?(node)
+        case node
+        when Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode, Prism::RationalNode, Prism::ImaginaryNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode,
+             Prism::RegularExpressionNode, Prism::XStringNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedRegularExpressionNode, Prism::DefinedNode then true
+        when Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode then node.compact_child_nodes.all? { plain?(_1) }
+        when Prism::StatementsNode then plain?(node.body.last)
+        when Prism::ParenthesesNode then plain?(node.body)
+        when Prism::RangeNode then [node.left, node.right].compact.all? { plain?(_1) }
+        when Prism::CallNode
+          reached = calls_at(node).flat_map(&:reached)
+          node.block.nil? && !reached.empty? && reached.all? { VALUES.include?(_1.split("#").first.to_s) } && !@defined.include?(node.name)
+        else false
+        end
+      end
+
+      # Whether a method that is handed the arguments may ask one of them
+      # something that the app answers.
+      # @rbs node: Prism::CallNode
+      # @rbs rows: Array[Parameters::Call]
+      #: (Prism::CallNode, Array[Parameters::Call]) -> bool
+      def asks_given?(node, rows)
+        asked = ANSWERED_BY[node.name]
+        return true if asked && gives_any?(asked) && !plain?(node.receiver) && (rows.empty? || !rows.all? { of_values?(_1.receiver_type) })
+
+        given = (node.arguments&.arguments || []).reject { constant?(_1) || plain?(_1) }
+        return false if given.empty? || !gives_any?(CONVERSIONS)
+
+        rows.empty? || rows.any? { |row| row.spread || [*row.arguments.map(&:last), *row.keywords.values].then { |types| types.empty? || types.any? { !_1.match?(CollectionFlow::HARMLESS) } } }
       end
 
       # Whether a call writes a variable that the read does not ask.
@@ -385,16 +494,17 @@ module Sigfactory
       #: (Prism::CallNode) -> bool
       def changes_nothing?(node)
         return false if node.block.is_a?(Prism::BlockArgumentNode) || @defined.include?(node.name)
-        return true if ChangedReads::READ_ONLY.include?(node.name)
 
         rows = calls_at(node)
+        return !asks_given?(node, rows) if ChangedReads::READ_ONLY.include?(node.name)
+
         reached = rows.flat_map(&:reached)
         # A call that the checker refuses on a value that may be nil reaches
         # nothing: it runs a method of the value, or raises. One that no
         # signature says could get the object only as an argument.
         return !rows.empty? && (node.arguments&.arguments || []).all? { PLAIN.include?(_1.class) } && rows.all? { of_values?(_1.receiver_type) } if reached.empty?
 
-        reached.all? { @pure.include?(_1) || STILL.include?(_1) || VALUES.include?(_1.split("#").first.to_s) }
+        reached.all? { @pure.include?(_1) || STILL.include?(_1) || VALUES.include?(_1.split("#").first.to_s) } && !asks_given?(node, rows)
       end
 
       # Whether each member of a type is one of VALUES or nil.
@@ -409,9 +519,9 @@ module Sigfactory
     class Bodies < Code
       # @rbs @object: String?
 
-      # @rbs defined: Set[Symbol]
+      # @rbs defined: Names
       # @rbs raises: bool
-      #: (Set[Symbol], bool) -> Array[ChangedReads::Read]
+      #: (Names, bool) -> Array[ChangedReads::Read]
       def unsure(defined, raises)
         @defined = defined
         @raises = raises
@@ -498,6 +608,17 @@ module Sigfactory
         else super
         end
       end
+
+      # A refusal that a method's own mark takes away is false but where such
+      # a call changes the object, and most texts hold one: `check` stays
+      # quiet there.
+      #: (Prism::Node) -> bool
+      def asks?(_node) = false
+
+      # @rbs _node: Prism::CallNode
+      # @rbs _rows: Array[Parameters::Call]
+      #: (Prism::CallNode, Array[Parameters::Call]) -> bool
+      def asks_given?(_node, _rows) = false
 
       # Whether the call is on the object of the read or takes it, where only
       # such a call counts.

@@ -123,6 +123,28 @@ class RepeatedReadsTest < Minitest::Test
     assert_equal 1, reasons(body, "def size = clear\n").size
   end
 
+  # `text.size` changes no object, but where a text gives String a size.
+  def test_a_name_that_a_text_gives_a_method_in_another_way_than_a_def
+    body = ["return unless uri.host", "uri.host.size", "uri.host"]
+    ["define_method(:size) { clear }", "alias size clear", "alias_method :size, :clear", "delegate :size, to: :host", "define_method(\"si\#{1}\") { clear }", "class_eval \"def size = clear\"", "%w[size].each { |name| define_method(name) { clear } }"].each do |other|
+      assert_equal 1, reasons(body, "class Other\n#{other}\nend\n").size, other
+    end
+    ["define_method(:other) { clear }", "alias other size", "prepend Other", "note(:size)"].each { |other| assert_empty reasons(body, "class Other\n#{other}\nend\n"), other }
+  end
+
+  # Ruby calls these on the object with no call written.
+  def test_a_node_that_makes_ruby_ask_an_object_may_change_the_value
+    { "to_s" => ["\"a\#{held}\"", ":\"a\#{held}\"", "puts(held)", "\"a\".size(held)", "$held = held"], "===" => ["case 1\nwhen held then 1\nend", "case held\nin 1 then 1\nelse 2\nend"], "hash" => ["{ held => 1 }"], "<=>" => ["(held..held)"],
+      "==" => ["held != 1"], "empty?" => ["held.present?"], "const_missing" => ["Other"], "other" => ["a, b = held", "[*held]", "note = { **held }", "for a in held do end"] }.each do |name, lines|
+      lines.each do |line|
+        body = ["return unless uri.host", line, "uri.host"]
+        assert_equal 1, reasons(body, "def #{name} = clear\n").size, line
+        assert_empty reasons(body), line unless name == "other"
+      end
+    end
+    ["\"a\#{1}\"", "a, b = 1, held", "[*[1]]", "case held\nwhen 1, String then 1\nend", "{ a: held }", "(1..2)", "puts(\"a\")", "1 != held.size"].each { |line| assert_empty reasons(["return unless uri.host", line, "uri.host"], "def to_s = clear\ndef === = clear\ndef hash = clear\n"), line }
+  end
+
   def test_the_lines_that_carry_a_value_out_of_the_def
     text = "def go(uri)\n  return unless uri.host\n  clear\n  @host = uri.host\nend\n\ndef other = clear\n"
     assert_equal [[[PATH, 1], Set[2, 3, 4]]], Sigfactory::RepeatedReads.of({ PATH => text }, calls(text), PURE).map { [_1, _2.lines] }

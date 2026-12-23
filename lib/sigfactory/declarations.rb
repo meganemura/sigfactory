@@ -45,7 +45,7 @@ module Sigfactory
     # the name that a class or module alias stands for, as written.
     KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "type" => :type, "include" => :include, "extend" => :extend,
               "prepend" => :prepend, "variable" => :variable, "returns_self" => :returns_self, "mentions_self" => :mentions_self, "alias" => :alias,
-              "overloads" => :overloads, "private" => :private, "pure" => :pure, "takes_block" => :takes_block, "aliased" => :aliased }.freeze #: Hash[String, Symbol]
+              "overloads" => :overloads, "private" => :private, "pure" => :pure, "takes_block" => :takes_block, "typed_block" => :typed_block, "aliased" => :aliased }.freeze #: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String

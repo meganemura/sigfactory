@@ -48,6 +48,13 @@ module Sigfactory
     # Arguments that hold no object of the app.
     PLAIN: Array[singleton(Prism::Node)]
 
+    # What Ruby's own methods, and Ruby itself, may call on a value they are
+    # given: `"a" + one` asks it for to_str, and `format("%s", one)` for to_s.
+    CONVERSIONS: Array[Symbol]
+
+    # The calls that change nothing but ask their receiver by another name.
+    ANSWERED_BY: Hash[Symbol, Array[Symbol]]
+
     # A def that reads a value again: why its result has no type, and the
     # lines that carry a value in it.
     class Found < Data
@@ -68,8 +75,9 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs calls: Array[Parameters::Call]
     # @rbs pure: Set[String]
-    # : (Hash[String, String], Array[Parameters::Call], Set[String]) -> Hash[[String, Integer], Found]
-    def self.of: (Hash[String, String], Array[Parameters::Call], Set[String]) -> Hash[[ String, Integer ], Found]
+    # @rbs defined: Names -- the names that the texts of the project define
+    # : (Hash[String, String], Array[Parameters::Call], Set[String], ?Names) -> Hash[[String, Integer], Found]
+    def self.of: (Hash[String, String], Array[Parameters::Call], Set[String], ?Names) -> Hash[[ String, Integer ], Found]
 
     # The reads of the steady results (SteadyResults) that the checker took as
     # not nil after a test, where a node between the two may give another
@@ -103,21 +111,41 @@ module Sigfactory
       def add: (Hash[[ String, Integer ], Found]) -> Hash[[ String, Integer ], Found]
     end
 
-    # The names that the texts define a method under with a def.
-    # @rbs texts: Array[String]
-    # : (Array[String]) -> Set[Symbol]
-    def self.defined: (Array[String]) -> Set[Symbol]
+    # The names that the texts give a method: one that changes nothing
+    # elsewhere may do so where a text defines a method under it, with a def,
+    # an alias, define_method, a delegate, or in a string of code.
+    class Names
+      @names: Set[Symbol]
+
+      @patterns: Array[Regexp]
+
+      @asked: Hash[Symbol, bool]
+
+      # A definition whose name the text computes may give any that its text
+      # spells.
+      # @rbs texts: Hash[String, String]
+      # : (Hash[String, String]) -> Names
+      def self.of: (Hash[String, String]) -> Names
+
+      # @rbs names: Set[Symbol]
+      # @rbs patterns: Array[Regexp]
+      # : (Set[Symbol], Array[Regexp]) -> void
+      def initialize: (Set[Symbol], Array[Regexp]) -> void
+
+      # : (Symbol) -> bool
+      def include?: (Symbol) -> bool
+    end
 
     # One file's defs.
     class Code < ChangedReads::Code
       @raises: bool
 
-      @defined: Set[Symbol]
+      @defined: Names
 
-      # @rbs defined: Set[Symbol]
+      # @rbs defined: Names
       # @rbs raises: bool -- whether a text gives a method the name raise
-      # : (Set[Symbol], bool) -> Hash[Integer, Found]
-      def found: (Set[Symbol], bool) -> Hash[Integer, Found]
+      # : (Names, bool) -> Hash[Integer, Found]
+      def found: (Names, bool) -> Hash[Integer, Found]
 
       private
 
@@ -200,6 +228,33 @@ module Sigfactory
       # : (Prism::Node, String) -> bool
       def may_change?: (Prism::Node, String) -> bool
 
+      # Whether Ruby runs a method that the text does not write, on a value
+      # that may be an object of the app or of a library: to_s in `"#{one}"`,
+      # `===` in `when one`, to_ary in `a, b = one`. A list of a library, such
+      # as a relation, may run the app's code once it is read.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> bool
+      def asks?: (Prism::Node) -> bool
+
+      # : (Prism::Node) -> bool
+      def constant?: (Prism::Node) -> bool
+
+      # : (Array[Symbol]) -> bool
+      def gives_any?: (Array[Symbol]) -> bool
+
+      # Whether a value is one of VALUES or a new collection of them, by how
+      # it is written. A node of its own answers for what is in it.
+      # @rbs node: Prism::Node?
+      # : (Prism::Node?) -> bool
+      def plain?: (Prism::Node?) -> bool
+
+      # Whether a method that is handed the arguments may ask one of them
+      # something that the app answers.
+      # @rbs node: Prism::CallNode
+      # @rbs rows: Array[Parameters::Call]
+      # : (Prism::CallNode, Array[Parameters::Call]) -> bool
+      def asks_given?: (Prism::CallNode, Array[Parameters::Call]) -> bool
+
       # Whether a call writes a variable that the read does not ask.
       # @rbs node: Prism::CallNode
       # @rbs key: String
@@ -220,10 +275,10 @@ module Sigfactory
     class Bodies < Code
       @object: String?
 
-      # @rbs defined: Set[Symbol]
+      # @rbs defined: Names
       # @rbs raises: bool
-      # : (Set[Symbol], bool) -> Array[ChangedReads::Read]
-      def unsure: (Set[Symbol], bool) -> Array[ChangedReads::Read]
+      # : (Names, bool) -> Array[ChangedReads::Read]
+      def unsure: (Names, bool) -> Array[ChangedReads::Read]
 
       private
 
@@ -265,6 +320,17 @@ module Sigfactory
       # @rbs key: String
       # : (Prism::Node, String) -> bool
       def may_change?: (Prism::Node, String) -> bool
+
+      # A refusal that a method's own mark takes away is false but where such
+      # a call changes the object, and most texts hold one: `check` stays
+      # quiet there.
+      # : (Prism::Node) -> bool
+      def asks?: (Prism::Node) -> bool
+
+      # @rbs _node: Prism::CallNode
+      # @rbs _rows: Array[Parameters::Call]
+      # : (Prism::CallNode, Array[Parameters::Call]) -> bool
+      def asks_given?: (Prism::CallNode, Array[Parameters::Call]) -> bool
 
       # Whether the call is on the object of the read or takes it, where only
       # such a call counts.

@@ -3311,6 +3311,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # The readers whose value the checker takes to stand (RepeatedReads).
       pure = declared.pure | RepeatedReads::KNOWN
       repeated = RepeatedReads::Rounds.new
+      defined = RepeatedReads::Names.of(apart.merge(texts))
       decisions = Results::NONE
       # What the last round saw, which the ledger reads its deps from.
       seen = nil #: [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]]?
@@ -3393,7 +3394,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           raising_next = (raising | NilCalls.refused(observed).select { nil_calls.raises?(_1) }) - taken
         end
         observed = NilCalls.told(observed, raising) unless raising.empty?
-        repeats = repeated.add(RepeatedReads.of(texts, observed, pure))
+        repeats = repeated.add(RepeatedReads.of(texts, observed, pure, defined))
         repeat_lines = repeats.flat_map { |(path, _), found| found.lines.map { [path, _1] } }.to_set #: Set[[String, Integer]]
         # Which names hold a collection is the checker's to say, and each
         # round may type more of them.

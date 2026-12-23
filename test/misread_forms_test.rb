@@ -31,6 +31,8 @@ class MisreadFormsTest < Minitest::Test
       assert_equal ["it takes the value of a multiple assignment on line #{body.start_with?("begin", "case") ? 3 : 2}, which the checker reads in another way than Ruby"], scan("def get(x)\n#{body}\nend").defs.values, body
     end
     ["a, b = x\na", "a, b = 1, 2", "a, b = *x", "[1].each { a, b = x }", "while x do a, b = x end", "begin\n  1\nensure\n  a, b = x\nend", "a = x"].each { |body| assert_empty scan("def get(x)\n#{body}\nend").defs, body }
+    # What a def ends with is its value, and no write in it holds it.
+    assert_equal [Set.new, Set[2]], ["@a, @b = x", "@c = (@a, @b = x)"].map { scan("def get(x)\n#{_1}\nend").lines }
     assert_empty scan("def initialize(x)\n  @a, @b = x\nend\ndef pair=(x)\n  @a, @b = x\nend\nc, d = 1").defs
   end
 
