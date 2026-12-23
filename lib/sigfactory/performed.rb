@@ -29,9 +29,9 @@ module Sigfactory
   # a schedule, may run with anything, and so may one whose `arguments` the
   # app's code changes. A mailer whose class goes nowhere is reached by the
   # calls written on it alone, whatever else has a method of the same name.
-  # That Active Job runs the method with
-  # what the call passed is the booted app's and the contracts' to say, in
-  # each method's open reason (Signatures::Writer#own_deliveries).
+  # That Active Job runs the method with what the call passed is the booted
+  # app's and the contracts' to say, in each method's open reason
+  # (Signatures::Writer#own_deliveries).
   #
   # It knows Prism, and nothing of the checker, Rails, or files.
   class Performed
@@ -40,8 +40,14 @@ module Sigfactory
     LATER = "perform_later" #: String
     ROAD = [LATER, "perform_now", "new"].freeze #: Array[String]
 
+    # The calls that make a job's arguments from data.
+    REVIVES = %w[deserialize execute].freeze #: Array[String]
+
     # The words that name a method on the way, which a symbol may call.
-    NAMES = %w[perform_later perform_now arguments arguments= @arguments serialized_arguments= @serialized_arguments job_class].freeze #: Array[String]
+    NAMES = %w[perform_later perform_now deserialize execute arguments arguments= @arguments serialized_arguments= @serialized_arguments job_class].freeze #: Array[String]
+
+    # The names that reach the arguments of any job, whatever they are said to.
+    CHANGES = %w[arguments= @arguments serialized_arguments= @serialized_arguments].freeze #: Array[String]
 
     # Active Job's test helpers and rspec-rails' matchers, which compare the
     # class they are handed with that of an enqueued job, and the calls that
@@ -441,7 +447,7 @@ module Sigfactory
     # @rbs method: Parameters::Method
     #: (Parameters::Method) -> String?
     def unread_run(method)
-      road = method.name == "perform" ? ROAD : [method.name]
+      road = method.name == "perform" ? ROAD + REVIVES : [method.name]
       classes = classes_of(method)
       names = classes.to_set { last(_1) }
       @others.each do |path, text|
@@ -449,7 +455,7 @@ module Sigfactory
           next unless road.include?(name)
 
           reaches = sites.any? do |site|
-            if site.job then names.include?(last(site.job.to_s))
+            if site.job then names.include?(last(site.job.to_s)) || (REVIVES.include?(name) && last(site.job.to_s) == "Base")
             elsif site.bare then run_on(site.owner)&.intersect?(classes) != false
             else !(method.name == "perform" ? @lent_job : @loose).nil?
             end
@@ -558,7 +564,33 @@ module Sigfactory
           end
         end
       end
+      calls.each do |call|
+        next unless REVIVES.include?(call.name) && (!call.arguments.empty? || call.spread)
+
+        revived(call).filter_map { @performs[_1] }.uniq.each { |job| found[[job.owner, nil]] ||= "#{call.path}:#{call.line} may make the arguments of the job from data" }
+      end
       found
+    end
+
+    # The classes of the jobs that a call of `deserialize` or `execute` may
+    # make the arguments of. Much else answers `execute`, so on an unknown
+    # value it counts only where the class of a job may be a value.
+    # @rbs call: Parameters::Call
+    #: (Parameters::Call) -> Array[String]
+    def revived(call)
+      if call.receiver.nil? || call.receiver == "self"
+        sites = @texts[call.path]&.sites&.fetch([call.line, call.name], nil) || []
+        return sites.empty? ? @below.keys : sites.flat_map { run_on(_1.owner) || @below.keys }.uniq
+      end
+
+      Results.arms(call.receiver_type || "untyped").flat_map do |arm|
+        name = arm[/\A(?:singleton\()?(::[\w:]+)\)?\z/, 1].to_s
+        if name == "::ActiveJob::Base" then @below.keys
+        elsif @below.key?(name) then @below.fetch(name)
+        elsif UNKNOWN.include?(arm) then call.name == "deserialize" || @lent_job ? @below.keys : []
+        else []
+        end
+      end.uniq
     end
 
     # The classes of the jobs whose arguments a use on a receiver may change.
@@ -686,8 +718,10 @@ module Sigfactory
         found.lent << [last(frame.nesting.last.to_s), line] if frame.me && !plain
         found.handed << [last(frame.nesting.last.to_s), line] if frame.kind != "top" && !frame.me && !plain && @home_names.include?(last(frame.nesting.last.to_s))
       when Prism::SymbolNode
+        reflected(node, path, line, frame, found)
         found.aimed << ["symbol", line, node.unescaped, frame.to.to_s] if frame.to
       when Prism::StringNode
+        reflected(node, path, line, frame, found)
         found.aimed << ["string", line, node.unescaped, frame.to.to_s] if frame.to
         found.strings << [node.unescaped.scrub.strip, line] if node.unescaped.scrub.strip.match?(/\A(?:::)?[A-Z][\w:]*\z/)
       when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode,
@@ -736,6 +770,20 @@ module Sigfactory
         jobs = [first.name] if first.is_a?(Prism::RequiredParameterNode)
       end
       frame.with(me: plain, body: false, jobs: jobs, call: nil)
+    end
+
+    # A name that a call by a name may reach the arguments of a job with.
+    # @rbs node: Prism::SymbolNode | Prism::StringNode
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs frame: Frame
+    # @rbs found: Text
+    #: (Prism::SymbolNode | Prism::StringNode, String, Integer, Frame, Text) -> void
+    def reflected(node, path, line, frame, found)
+      word = node.unescaped
+      return unless CHANGES.include?(word) || (word == "arguments" && Parameters::BY_NAME.include?(frame.call.to_s))
+
+      found.uses << use(path, line, frame.with(kind: "other"), "may change", nil)
     end
 
     # @rbs node: Prism::Node?
@@ -798,7 +846,7 @@ module Sigfactory
       elsif %w[arguments= serialized_arguments=].include?(name)
         found.uses << use(path, line, job?(node.receiver, frame) ? frame : frame.with(kind: "other"), "changes", nil)
       end
-      return unless ROAD.include?(name) || name == "perform" || mailer?(name)
+      return unless ROAD.include?(name) || REVIVES.include?(name) || name == "perform" || mailer?(name)
 
       key = [line, name] #: [Integer, String]
       owner = frame.kind == "top" ? ("" unless frame.within) : "::#{frame.nesting.join("::")}"

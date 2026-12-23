@@ -22,9 +22,9 @@ module Sigfactory
   # a schedule, may run with anything, and so may one whose `arguments` the
   # app's code changes. A mailer whose class goes nowhere is reached by the
   # calls written on it alone, whatever else has a method of the same name.
-  # That Active Job runs the method with
-  # what the call passed is the booted app's and the contracts' to say, in
-  # each method's open reason (Signatures::Writer#own_deliveries).
+  # That Active Job runs the method with what the call passed is the booted
+  # app's and the contracts' to say, in each method's open reason
+  # (Signatures::Writer#own_deliveries).
   #
   # It knows Prism, and nothing of the checker, Rails, or files.
   class Performed
@@ -34,8 +34,14 @@ module Sigfactory
 
     ROAD: Array[String]
 
+    # The calls that make a job's arguments from data.
+    REVIVES: Array[String]
+
     # The words that name a method on the way, which a symbol may call.
     NAMES: Array[String]
+
+    # The names that reach the arguments of any job, whatever they are said to.
+    CHANGES: Array[String]
 
     # Active Job's test helpers and rspec-rails' matchers, which compare the
     # class they are handed with that of an enqueued job, and the calls that
@@ -377,6 +383,13 @@ module Sigfactory
     # : (Array[Parameters::Call]) -> Hash[[String, String?], String]
     def changed: (Array[Parameters::Call]) -> Hash[[ String, String? ], String]
 
+    # The classes of the jobs that a call of `deserialize` or `execute` may
+    # make the arguments of. Much else answers `execute`, so on an unknown
+    # value it counts only where the class of a job may be a value.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> Array[String]
+    def revived: (Parameters::Call) -> Array[String]
+
     # The classes of the jobs whose arguments a use on a receiver may change.
     # @rbs use: Use
     # @rbs calls: Array[Parameters::Call]
@@ -453,6 +466,15 @@ module Sigfactory
     # @rbs frame: Frame
     # : (Prism::CallNode, Prism::BlockNode, Frame) -> Frame
     def in_block: (Prism::CallNode, Prism::BlockNode, Frame) -> Frame
+
+    # A name that a call by a name may reach the arguments of a job with.
+    # @rbs node: Prism::SymbolNode | Prism::StringNode
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs frame: Frame
+    # @rbs found: Text
+    # : (Prism::SymbolNode | Prism::StringNode, String, Integer, Frame, Text) -> void
+    def reflected: (Prism::SymbolNode | Prism::StringNode, String, Integer, Frame, Text) -> void
 
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
