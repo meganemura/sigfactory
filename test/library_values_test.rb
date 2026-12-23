@@ -172,9 +172,11 @@ class LibraryValuesTest < Minitest::Test
   def test_a_text_that_may_give_a_controller_another_view
     facts = Shop.facts.with(expansions: Shop.facts.expansions.merge("controller_helpers" => [{ "controller" => "CardsController" }]))
     member = "CardsController#helpers"
-    gone = ->(text) { found({ "app/models/late.rb" => text }, facts).key?(member) }
+    gone = ->(text, path = "app/models/late.rb") { found({ path => text }, facts).key?(member) }
     ["def change = CardsController.helper(Loud)", "class CardsController\n  def change = @_helper_proxy = 7\nend", "def change = CardsController._helpers = Loud",
      "def change = CardsController.clear_helpers", "def change = CardsController.instance_variable_set(:@view_context_class, Loud)"].each { |text| assert gone.(text), text }
-    ["class CardsController\n  helper Loud\nend", "def mark = CardsController.helpers.mark", "def helpers = CardsController.helpers"].each { |text| refute gone.(text), text }
+    # The boot ran the body of the first file and no line of the other.
+    ["app/models/order.rb", "app/models/late.rb"].zip([false, true]) { |path, counts| assert_equal counts, gone.("class CardsController\n  helper Loud\nend", path), path }
+    ["def mark = CardsController.helpers.mark", "def helpers = CardsController.helpers"].each { |text| refute gone.(text), text }
   end
 end
