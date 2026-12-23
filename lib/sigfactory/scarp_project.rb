@@ -786,9 +786,9 @@ module Sigfactory
       entries = [range_of(call), range_of(n)].uniq.flat_map { calls[[_1, call.children[1].to_s]] || [] }
       # Kernel#raise never returns, so its bot hides no value (RAISING).
       return entries.any? { _1["return_type"] == "bot" && !raising_entry?(_1) } if bottom
-      # Research (SIGFACTORY_BRANCH_ENDS=1): an exit that reached only
+      # Where raise is Ruby's own (raise_ends), an exit that reached only
       # Kernel#raise or fail gives no value (Project#partial_call?).
-      return false if @raise_ends && !entries.empty? && entries.all? { _1["return_type"] == "bot" && raising_entry?(_1) }
+      return false if !entries.empty? && raise_ends?(call) && entries.all? { _1["return_type"] == "bot" && raising_entry?(_1) }
 
       entries.empty? || entries.any? { |entry|
         entry["kind"] != "typed" || !entry["return_type"] || %w[bot untyped].include?(entry["return_type"])

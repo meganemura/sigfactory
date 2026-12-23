@@ -15,6 +15,7 @@ require_relative "late_changes"
 require_relative "outline"
 require_relative "parameters"
 require_relative "current_attributes"
+require_relative "raises"
 require_relative "registry"
 require_relative "results"
 require_relative "scope_bodies"
@@ -1212,6 +1213,7 @@ module Sigfactory
       # @rbs @string_ids: bool
       # @rbs @relation_forwards: bool
       # @rbs @namespaces_by_name: Hash[String, Facts::Namespace]?
+      # @rbs @namespaces_by_last: Hash[String, Array[String]]?
       # @rbs @patches_by_name: Hash[String, Facts::Patch]?
       # @rbs @answer_index: Hash[[String?, String?], Facts::TypedMethod]?
       # @rbs @indexed_answers: Array[Facts::TypedMethod]?
@@ -2684,9 +2686,6 @@ module Sigfactory
       end
 
       # @rbs name: String
-      #: (String) -> String
-      def last_name(name) = name.split("::").last.to_s
-
       # Whether an object of some class or module may answer with a method of
       # either owner: one stands above the other, or a class has both, as one
       # that inherits a class and includes a module does.
@@ -2730,6 +2729,116 @@ module Sigfactory
       def ancestor_classes
         classes = @facts.namespaces.select { _1.kind == "class" && !outside?(_1.name) }.map(&:name)
         classes.to_h { ["::#{_1}", (superclasses(_1) & classes).map { |name| "::#{name}" }] }
+      end
+
+      # Whose methods run only on objects that take raise and fail from
+      # Kernel: a class as [name, :instance] for the methods of its objects,
+      # and a class or a module as [name, :singleton] for its own. Every
+      # object that runs one is of a holder (holders), so each holder is
+      # asked: its superclasses up to Object are classes the facts or the
+      # texts hold, or ones a signature declares, whose own raise the
+      # checker names itself, as Thread's, and so are its mixins. An
+      # expression, as `DelegateClass(Thread)`, is neither. An OpenStruct
+      # answers any key it is given, ahead of Kernel. A module's methods for
+      # other objects are left out, since a call anywhere may mix it into a
+      # Thread. A class the booted app holds has the superclass that Ruby
+      # gave; any other, only where the texts settle its line of them
+      # (settled_line?).
+      # @rbs booted: Set[String]
+      # @rbs lines: Raises::Lines
+      #: (Set[String], Raises::Lines) -> Set[[String, Symbol]]
+      def raising_owners(booted, lines)
+        kernels = Set.new #: Set[[String, Symbol]]
+        @facts.namespaces.each do |space|
+          next unless settled_line?(space.name, booted, lines)
+
+          kernels << [space.name, :singleton] if kernel?(space.name, :singleton)
+          kernels << [space.name, :instance] if space.kind == "class" && kernel?(space.name, :instance)
+        end
+        kernels.select { holders.fetch(_1, Set.new).subset?(kernels) }.to_set
+      end
+
+      # Whether the superclasses and mixins the facts give for the class or
+      # module are the ones Ruby gives it. Where the booted app did not load
+      # it, every text has to agree: none gives its name, or the name of one
+      # above it, to a value; every place that writes a superclass writes
+      # the one found; and no other class of that name is within reach.
+      # @rbs name: String
+      # @rbs booted: Set[String]
+      # @rbs lines: Raises::Lines
+      #: (String, Set[String], Raises::Lines) -> bool
+      def settled_line?(name, booted, lines)
+        [name, *superclasses(name)].all? do |each|
+          space = namespace_named(each)
+          next true if space.nil? || booted.include?(each)
+          next false if lines.open
+
+          written_once?(space, lines) && [space.superclass, *mixins_of(each, false), *mixins_of(each, true)].compact.all? do |above|
+            !lines.loose.include?(last_name(above)) && sole_meaning?(above, each, booted, lines)
+          end
+        end
+      end
+
+      # Whether the texts give the class or module its name only by `class`
+      # or `module`, with the superclass the facts have or with none.
+      # @rbs space: Facts::Namespace
+      # @rbs lines: Raises::Lines
+      #: (Facts::Namespace, Raises::Lines) -> bool
+      def written_once?(space, lines)
+        last = last_name(space.name)
+        written = lines.parents.fetch(last, Set.new) #: Set[String]
+        !lines.loose.include?(last) && (written.empty? || written == Set[space.superclass&.then { last_name(_1) } || ""])
+      end
+
+      # Whether a constant written in the class or module can mean no class
+      # or module but the one found. Ruby looks in the names around it, then
+      # in what the innermost of them inherits from, so another of the same
+      # last name counts wherever a text defines it, and one a signature
+      # declares counts where a name around it leads out of the texts.
+      # @rbs found: String
+      # @rbs within: String
+      # @rbs booted: Set[String]
+      # @rbs lines: Raises::Lines
+      #: (String, String, Set[String], Raises::Lines) -> bool
+      def sole_meaning?(found, within, booted, lines)
+        return false if (namespaces_by_last[last_name(found)] || []).any? { _1 != found }
+
+        parts = within.split("::")
+        around = lineage((1...parts.size).map { parts.first(_1).join("::") })
+        spaces = around.filter_map { namespace_named(_1) }
+        return false unless spaces.all? { booted.include?(_1.name) || written_once?(_1, lines) }
+
+        outer = around - spaces.map(&:name) + around.select { @declared.declared?(_1) }
+        outer.empty? || (outer.all? { @declared.declared?(_1) } && @declared.names.none? { _1 != found && _1.end_with?("::#{last_name(found)}") })
+      end
+
+      #: () -> Hash[String, Array[String]]
+      def namespaces_by_last = @namespaces_by_last ||= @facts.namespaces.map(&:name).group_by { last_name(_1) }
+
+      #: (String) -> String
+      def last_name(name) = name.split("::").last.to_s
+
+      # Whether an object of the class or module, or the class or module
+      # itself, has no raise but Kernel's, as far as its superclasses and
+      # its mixins say (raising_owners).
+      # @rbs name: String
+      # @rbs side: Symbol
+      #: (String, Symbol) -> bool
+      def kernel?(name, side)
+        chain = [name, *superclasses(name)]
+        return false if chain.any? { Raises::ROOTS.include?(_1) || _1 == "OpenStruct" }
+
+        (chain + chain.flat_map { mixins_of(_1, side == :singleton) }).all? { !namespace_named(_1).nil? || @declared.declared?(_1) }
+      end
+
+      # The modules that a class or module mixes into its objects, or into
+      # itself, as the facts, the patches, and the texts say. `extend self`
+      # holds none but its own.
+      # @rbs name: String
+      # @rbs own: bool
+      #: (String, bool) -> Array[String]
+      def mixins_of(name, own)
+        [namespace_named(name), patch_named(name)].compact.flat_map { own ? _1.extends : _1.includes + _1.prepends } - ["self", name]
       end
 
       # Whether a signature declares the instance variable on the class
