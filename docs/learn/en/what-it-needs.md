@@ -90,9 +90,9 @@ ThankYouNote.new.greeting(order)
 
 ```
 app/services/note_desk.rb:4:30: [error]
-Cannot pass a value of type `::Order`
-as an argument of type
-`::Sigfactory::_Needs_name`
+Cannot pass `Order` as `person`:
+`ThankYouNote#greeting` needs
+a value that answers `name`
 ```
 
 **Sora**: An `Order` has no `name`. I meant `order.customer`!
@@ -156,7 +156,12 @@ def greeting: (_Needs_name? person) -> ::String
 It can also go away when a call passes a value of a class that is not your app's own, such as `"Ann"`. Other gems can add methods to `String`, so sigfactory cannot be sure that the call fails.
 :::
 
-**Haru**: For some methods it never writes an `interface`.
+::: unpin
+:::
+
+## 5. One for each way to call
+
+**Sora**: Now it can write a short note too.
 
 ```ruby
 def greeting(person, long)
@@ -165,24 +170,64 @@ def greeting(person, long)
 end
 ```
 
-**Sora**: If `long` is `false`, it never calls `name`. So a value with no `name` can be fine here.
+**Haru**: Does it always call `name`?
+
+**Sora**: Not if `long` is `false`. So we cannot say that `person` must have it.
+
+**Haru**: Not in one line. But only `long` decides it.
+So sigfactory writes one line for each way to call.
+
+```rbs
+def greeting:
+    (untyped person,
+     (false | nil) long) -> ::String
+  | (_Needs_name person,
+     untyped long) -> ::String
+```
+
+**Sora**: There are two, with a `|` between them.
+
+**Haru**: One for each way to call. They are called **overloads**.
+A call takes the first one that fits, from the top.
+
+**Sora**: The first says: "if `long` is `false` or `nil`, `person` can be anything."
+The second says: "if not, it must have `name`."
+
+**Haru**: Let us pass an order.
+
+```ruby
+# app/services/note_desk.rb
+# lines 4 and 5
+ThankYouNote.new.greeting(order, false)
+ThankYouNote.new.greeting(order, true)
+```
+
+```
+app/services/note_desk.rb:5:4: [error]
+`ThankYouNote#greeting` takes
+no such call: `person` has to be
+a value that answers `name`
+when `long` is true
+```
+
+**Sora**: Only the call with `true` is wrong. It can tell them apart!
 
 ::: big accent
 Only calls that
 always run
 :::
 
-::: unpin
-:::
+**Haru**: This works only when an argument such as `long` decides it.
+If the method skips `name` before six in the morning, the caller cannot see that. Then `person` stays `untyped`.
 
-## 5. Counted apart
+## 6. Counted apart
 
 **Sora**: Then more of my app has a type now.
 
 **Haru**: Not in the count. `sigfactory stats` puts these on a line of their own. This is the line for the whole Shop app.
 
 ```
-interface only: 4 calls on a value
+interface only: 8 calls on a value
 known by the methods it needs,
 not counted as typed
 ```
@@ -204,6 +249,7 @@ $ SIGFACTORY_INTERFACES=1 \
 ::: summary What Sora learned
 - When any code can call a method, nobody can say which class its argument is.
 - So sigfactory can write what the value must have, as an RBS `interface`. It lists only the methods that are always called.
+- When a `true` or `false` argument changes what is needed, it writes one line for each way to call.
 - If the `interface` would stop a call that may work, sigfactory takes it back and leaves `untyped`.
 - It counts these apart from the types that name a class. This is still an experiment, and off by default.
 :::

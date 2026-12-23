@@ -70,6 +70,16 @@ class DeclarationCoverageTest < Minitest::Test
     assert_equal [2, 3, 6], report[:total].values_at(:typed, :interface, :total)
   end
 
+  # The overload whose block never returns is there for the body, and a call
+  # fits it only where the method takes a block.
+  def test_an_overload_for_the_body_alone_leaves_the_parameter_its_interface
+    alone = "(untyped x, ?y: untyped) { (?) -> ::Sigfactory::for_the_body_alone } -> untyped"
+    signature = "class A\n  def f: (_Needs_label x, ?y: false) -> untyped | (_Needs_title x, y: true) -> untyped | #{alone}\nend\n"
+    count = ->(body) { inventory("class A; def f(x, y: false) = #{body}; end").measure([signature])[:parameters].values_at(:typed, :interface, :total) }
+    assert_equal [1, 1, 2], count.call("x.label")
+    assert_equal [0, 0, 2], count.call("yield(x)")
+  end
+
   # Slots reads the same slots from the rows of results.json.
   def test_the_signatures_and_the_rows_count_the_same
     data = inventory("class Item\n  def read(x) = @x = x\nend\n")

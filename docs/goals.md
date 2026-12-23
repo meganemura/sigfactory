@@ -4,10 +4,25 @@
 
 A person who develops a Rails application adds sigfactory, and the application can be type checked and refactored with almost no signature written by hand.
 
-Two things must be true for that, and they are the goal:
+Three things must be true for that, and they are the goal:
 
-1. **The check tells the truth.** `sigfactory check` runs on the application with Steep or scarp, and every line it prints is a real fault of the code or a real gap in what the application states. A type sigfactory writes is exact or `untyped`, never close. A false "may be nil" is a bug of sigfactory, even when the type that caused it is right.
-2. **Almost nothing is left for a person to write.** A refactoring tool that renames a method only where the types prove every call that reaches it can rename nine of ten of the application's methods, with the signatures sigfactory wrote and nothing else. What stays `untyped` is listed with its reason, and the few types a person can add are listed in the order of how much they settle.
+1. **The check tells the truth.** `sigfactory check` runs on the application with Steep or scarp, and every line it prints is a real fault of the code or a real gap in what the application states. What sigfactory writes about a value is true of every value the code can hold there. A false "may be nil" is a bug of sigfactory, even when the type that caused it is right.
+2. **Almost nothing is left for a person to write.** A refactoring tool that renames a method only where the types prove every call that reaches it can rename nine of ten of the application's methods, with the signatures sigfactory wrote and nothing else. What stays `untyped` is listed with its reason, and the few types a person can add are listed in the order of how much they settle. Where a person does write a type, it is one that is nearly self-evident to whoever knows the application, such as the class of a value that comes from outside. A type that takes study to work out, or that must change when the code around it changes, is sigfactory's to derive, so the effort and the upkeep stay near zero.
+3. **As little as possible stays `untyped`, and what is written is as narrow as is true.** The work is not to give every place a type. It is to say of each value the most that is known: its class where that is known, else what it must answer (an interface), else `untyped`. A statement is never made narrower than the truth to raise a number, and never left wider than what sigfactory knows.
+
+### The steps of a type
+
+Ruby code often knows what a value must do before it knows what the value is. So a place in the code is read in steps, not as typed or not:
+
+| Step | What sigfactory writes | What it says |
+| --- | --- | --- |
+| Class | A class, a union of classes, or a literal | Which values can be there |
+| Interface | An interface that names methods and no class | What every value there must answer |
+| `untyped` | `untyped`, with its reason | Nothing yet |
+
+A move down the table loses knowledge, and a move up needs evidence. An interface is a true statement and not a weaker class: it counts as its own step and never as a class. `void`, `bool`, and the other forms that say how a value is used are counted apart from the three steps. An empty or trivially wide statement, written only so that a place does not count as `untyped`, is forbidden as a wrong type is.
+
+The third goal does not move the second. A rename needs to know every call that reaches a method, and an interface does not say which class a receiver is. The 90% is measured as before.
 
 The goal is Rails first. A plain Ruby project, a library's new release on the day it comes out, and a 1.0 release come after the yardstick below passes 80% on the targets.
 
@@ -23,7 +38,7 @@ each extension.
 
 ## Where types come from
 
-A type comes from one of four places. Each is exact or leaves the slot `untyped` with its reason.
+A type comes from one of four places. Each says what is true, as narrow as it can know, or leaves the slot `untyped` with its reason.
 
 1. **The booted application's facts.** Columns, associations, enums, routes, the classes and modules of the application's code and where each method is defined. Reflect reads them in the booted application.
 2. **Contracts on library methods.** A contract says what a public method of a library takes and returns, in the words of the application's facts. sigfactory ships a contract only where it stands on the method bodies the application's lock holds ([the premise sigfactory adds](#the-premise-sigfactory-adds)).
@@ -32,11 +47,12 @@ A type comes from one of four places. Each is exact or leaves the slot `untyped`
 
 The templates are part of the application's code. A method a template calls, and a value a template reads, count as calls the checker must see.
 
-Three things never give a type:
+Two things never give a type:
 
 - running the application's tests, or watching it run in production;
-- how a body uses a value ("it calls `downcase`, so it is a String"). What every run of the body needs may be written as a demand on its callers, an interface that names no class and gives no other value a type;
 - a rule that asks the application to be written another way.
+
+How a body uses a value says what the value needs, and never which class it is. "It calls `downcase`, so it is a String" is a guess and is never written. "Every run of this body calls `downcase` on it" is a fact about the body, and sigfactory may write it as an interface on the parameter: a demand on the callers that names no class and gives no other value a type. A class that happens to have every method the body calls may be shown to a person as a question, and is never written as a type.
 
 ## The ideal
 
@@ -108,6 +124,12 @@ The same run measures the ordinary rename and a second rename with the checked t
 | 1 | 111/248 | 113 | 154/249 | 61.8% | 71 |
 | 2 | 280/638 | 295 | 366/641 | 57.1% | 211 |
 | 3 | 262/464 | 156 | 334/470 | 71.1% | 89 |
+
+### Goal 3. As little `untyped` as is true
+
+`slots.rb` counts the places in the application's own code that can hold a type: a method's result, a parameter, an instance variable. Each place is at one step: class, interface, or `untyped`. Report the three counts side by side, per kind of place, and never add the first two into one share: a place at the interface step still has a cause that keeps its class unknown, and that cause stays in the list. A place whose written form says only how the value is used, such as `void`, is counted apart.
+
+Progress is a place that moves up a step with its evidence. A place that moves down a step because a wrong statement was found is also progress, toward the first goal. No gate is set for this measure yet.
 
 ## Target applications
 

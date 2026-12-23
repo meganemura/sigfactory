@@ -476,7 +476,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
 
     # @rbs mod: untyped
     #: (untyped) -> Array[untyped]
-    def self.ancestors_of(mod) = mod.nil? ? [] : ask(mod, :ancestors)
+    def self.ancestors_of(mod) = NilClass === mod ? [] : ask(mod, :ancestors)
 
     # Whether the value is a class or a module, by what Ruby says of it.
     # @rbs value: untyped
