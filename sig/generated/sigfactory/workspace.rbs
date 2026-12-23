@@ -567,6 +567,18 @@ module Sigfactory
     # : (Hash[String, String], Facts, ?Declarations?) -> Hash[String, String]
     def variables_written: (Hash[String, String], Facts, ?Declarations?) -> Hash[String, String]
 
+    # The variables of a view that code may write through the values a view
+    # is given, each with the place. Action View writes one for each of its
+    # assigns, by the name without the @: `view.assign("tag_builder" => x)`,
+    # `render(inline: "", assigns: { tag_builder: x })`, and a view_assigns
+    # of a controller, which also gives each variable of the controller. So
+    # the name counts wherever a text spells it, and a write of the variable
+    # counts on an object of any class.
+    # @rbs readers: Hash[String, Array[String]]
+    # @rbs sources: Hash[String, String]
+    # : (Hash[String, Array[String]], Hash[String, String]) -> Hash[String, String]
+    def assigned_by_name: (Hash[String, Array[String]], Hash[String, String]) -> Hash[String, String]
+
     # The params of Grape routes that the app's texts may write outside the
     # code an endpoint runs, each under Signatures::ENDPOINT_PARAMS, with
     # the first place. Any file of the app counts, wherever it lies: a

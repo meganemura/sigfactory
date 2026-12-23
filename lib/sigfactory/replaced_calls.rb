@@ -42,6 +42,13 @@ module Sigfactory
     # of its own is on.
     BY_NAME = %w[is_a? kind_of? instance_of? nil? ! ===].freeze #: Array[String]
 
+    # The last names of the modules whose methods may run on an object that
+    # no class of the texts and no fact shows to hold them, or nil for any
+    # module: one that code run after the boot mixes in, and one that is
+    # given to an object, whenever that code runs. What such an object
+    # answers a call on self with, its own class says.
+    attr_reader :given #: Set[String]?
+
     # texts are all the texts that may run, checked those whose calls the
     # checker answers. library says of the name of a class or module
     # whether the signatures of a library declare it. booted is what the
@@ -68,6 +75,8 @@ module Sigfactory
       # What the boot mixed in, the checker finds in the facts' ancestors.
       @later = booted ? handed(texts, hierarchy, booted[:ran], booted[:held], booted[:hooks]) : handed
       @mixed = @definitions.select { |each| !each.names.nil? && (each.owners || []).any? { |owner| mixed?(each, owner, @later, hierarchy.modules) } }
+      later = @later
+      @given = later && holding(later | on_objects(texts, namespaces.to_set { last(_1) }), hierarchy)
       @by_name = BY_NAME.any? { |name| place(name, []) }
 
       checked.each { |path, text| scan(path, Prism.parse(text).value) }
@@ -127,9 +136,41 @@ module Sigfactory
     #: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Set[String]) -> Set[String]?
     def handed(texts, hierarchy, ran, held, hooks)
       found = ClosedWorld.mixed_later(texts, ran:, held:, boot: ClosedWorld.boot(texts, hooks, @definitions)) or return
+      holding(found, hierarchy)
+    end
+
+    # The last names of modules, with those of the modules that they hold.
+    # @rbs found: Set[String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    #: (Set[String], Receivers::Hierarchy) -> Set[String]
+    def holding(found, hierarchy)
       names = found.to_a
       names.each { |name| hierarchy.mixins.each { |host, held_there| names.concat(held_there.map { last(_1) } - names) if last(host) == name } }
       names.to_set
+    end
+
+    # The last names of the modules that a text gives to an object by their
+    # names, as `card.extend(MoneyHelper)` does. The boot may have run that
+    # code, but the facts hold what a class or a module mixes in, and not
+    # what one object does.
+    # @rbs texts: Hash[String, String]
+    # @rbs spaces: Set[String]
+    #: (Hash[String, String], Set[String]) -> Set[String]
+    def on_objects(texts, spaces)
+      found = Set.new #: Set[String]
+      texts.each_value do |text|
+        next unless text.match?(/\b(?:extend|include|prepend)\b/)
+
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::CallNode) && Outline::MIXERS.include?(node.name) && (receiver = node.receiver) && !receiver.is_a?(Prism::SelfNode)
+          next if (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && spaces.include?(last(receiver.slice))
+
+          (node.arguments&.arguments || []).each { |each| found << last(each.slice) if each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode) }
+        end
+      end
+      found
     end
 
     # A module's own singleton methods stay with the module.
