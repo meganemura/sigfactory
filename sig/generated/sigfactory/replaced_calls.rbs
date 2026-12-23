@@ -29,6 +29,8 @@ module Sigfactory
 
     @giving: Array[Redefined::Definition]
 
+    @later: Set[String]?
+
     @library: ^(String) -> bool
 
     # What a call that the checker does not list reaches: a method of an
@@ -53,6 +55,11 @@ module Sigfactory
     # @rbs booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?
     # : (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?) -> void
     def initialize: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?) -> void
+
+    # The last names of the modules that code mixes in while the app runs,
+    # nil for any module.
+    # : () -> Set[String]?
+    def mixed: () -> Set[String]?
 
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the

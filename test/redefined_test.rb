@@ -80,6 +80,20 @@ class RedefinedTest < Minitest::Test
     assert_empty places(text)
   end
 
+  # Self of a macro's call is a class, and a singleton class is one: what the
+  # macro defines on its instances is then a class's own method.
+  def test_a_macro_of_an_owner_the_text_does_not_name_is_on_either_side
+    box = "class Box\n  def self.body = 1\n  def body = 1\n  class << self\n    extend Notes\n    has_note :body\n  end\nend\n"
+    [
+      "module Notes\n  def has_note(name) = define_method(name) { 2 }\nend\n",
+      "module Notes\n  def has_note(_name) = define_method(:body) { 2 }\nend\n",
+      "module Notes\n  def self.has_note(klass) = klass.define_method(:body) { 2 }\nend\n",
+      "module Notes\n  def has_note(name) = attr_reader(name)\nend\n",
+      "Hook = ->(klass) { klass.class_eval { def body = 2 } }\n"
+    ].each { |macro| assert_empty [[PATH, 2], [PATH, 3]] - places(box + macro).keys, macro }
+    assert_empty places("#{box}Box.define_method(:size) { 2 }\nclass Crate\n  define_method(:body) { 2 }\nend\n")
+  end
+
   def test_another_file_counts_whatever_the_order
     first = "class Box\n  def x = 1\nend\n"
     second = "class Box\n  attr_writer :x\n  attr_accessor :x\nend\n"
