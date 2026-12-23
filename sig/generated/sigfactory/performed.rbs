@@ -60,6 +60,9 @@ module Sigfactory
     # The blocks that run where they are written, on the self around them.
     PLAIN_BLOCKS: Set[Symbol]
 
+    # The words by which a page may run a job that it does not name.
+    PAGE_RUNS: Regexp
+
     # The files that no one runs.
     PROSE: Array[String]
 
@@ -179,29 +182,29 @@ module Sigfactory
       def members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :loose, :aimed, :lent, :kept, :passed, :valued, :made, :defines ]
     end
 
-    @jobs: Array[Parameters::Method]
-
-    @mailers: Array[Parameters::Method]
-
-    @below: Hash[String, Array[String]]
-
-    @homes: Hash[String, Set[String]]
-
-    @family: Hash[String, Array[String]]
-
-    @lent: Hash[[ String, String ], String]
-
-    @others: Hash[String, Text]
-
-    @defines: Set[Symbol]
-
-    @loose: String?
-
-    @lent_job: String?
+    @actions: Set[String]
 
     @free: Set[Parameters::Method]
 
-    @actions: Set[String]
+    @lent_job: String?
+
+    @loose: String?
+
+    @defines: Set[Symbol]
+
+    @others: Hash[String, Text]
+
+    @lent: Hash[[ String, String ], String]
+
+    @family: Hash[String, Array[String]]
+
+    @homes: Hash[String, Set[String]]
+
+    @below: Hash[String, Array[String]]
+
+    @mailers: Array[Parameters::Method]
+
+    @jobs: Array[Parameters::Method]
 
     @records: Set[String]
 

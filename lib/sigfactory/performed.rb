@@ -69,6 +69,9 @@ module Sigfactory
     # The blocks that run where they are written, on the self around them.
     PLAIN_BLOCKS = [*Parameters::ITERATORS.map(&:to_sym), :transaction, :with_lock].to_set.freeze #: Set[Symbol]
 
+    # The words by which a page may run a job that it does not name.
+    PAGE_RUNS = /\b(?:perform_later|perform_now|serialized_arguments)\b|\barguments\s*(?:=|<<|\[|\.)/ #: Regexp
+
     # The files that no one runs.
     PROSE = %w[.md .markdown .txt .log .rdoc].freeze #: Array[String]
 
@@ -193,6 +196,11 @@ module Sigfactory
       @records = records
       @performs = jobs.flat_map { |job| job.callers.filter_map { |name| [name, job] if @below.key?(name) } }.to_h
       @last = @family.keys.group_by { _1.split("::").last.to_s }
+      # A page whose Ruby is not known, as one that no render names, is read by
+      # its words.
+      pages = unread.reject { |_, text| Prism.parse_success?(text) }
+      unread = unread.except(*pages.keys)
+      spoken = spoken.merge(pages)
       @texts = texts.to_h { |path, text| [path, scan(path, text)] }
       @others = unread.to_h { |path, text| [path, scan(path, text)] } #: Hash[String, Text]
       every = @texts.merge(@others)
@@ -204,10 +212,13 @@ module Sigfactory
       @quiet = quiet
       at = every.find { |_, text| !text.loose.empty? }
       @loose = at && "#{at.first}:#{at.last.loose.first}" #: String?
+      @loose ||= pages.find { |_, text| text.scrub.match?(/[.:](?:#{SOURCES.to_a.join("|")})\b/) }&.first
       # The class of a job that goes somewhere may be what a new is sent to too.
       @lent_job = @loose || jobs.filter_map { passed_on(_1) }.first #: String?
       @closed = {} #: Hash[String, String]
-      jobs.each { |job| (why = handed(job, spoken) || unread_run(job)) && @closed[job.owner] = why }
+      run, = pages.find { |_, text| text.scrub.match?(PAGE_RUNS) }
+      run &&= "#{run} may run a job or change its arguments, and the check does not read that file"
+      jobs.each { |job| (why = handed(job, spoken) || unread_run(job) || run) && @closed[job.owner] = why }
       @free = mailers.reject { handed(_1, spoken) || lent?(_1) }.to_set #: Set[Parameters::Method]
     end
 
@@ -578,16 +589,17 @@ module Sigfactory
     # @rbs call: Parameters::Call
     #: (Parameters::Call) -> Array[String]
     def revived(call)
+      any = call.name == "deserialize" || @lent_job ? @below.keys : [] #: Array[String]
       if call.receiver.nil? || call.receiver == "self"
         sites = @texts[call.path]&.sites&.fetch([call.line, call.name], nil) || []
-        return sites.empty? ? @below.keys : sites.flat_map { run_on(_1.owner) || @below.keys }.uniq
+        return sites.empty? ? any : sites.flat_map { run_on(_1.owner) || any }.uniq
       end
 
       Results.arms(call.receiver_type || "untyped").flat_map do |arm|
         name = arm[/\A(?:singleton\()?(::[\w:]+)\)?\z/, 1].to_s
         if name == "::ActiveJob::Base" then @below.keys
         elsif @below.key?(name) then @below.fetch(name)
-        elsif UNKNOWN.include?(arm) then call.name == "deserialize" || @lent_job ? @below.keys : []
+        elsif UNKNOWN.include?(arm) then any
         else []
         end
       end.uniq
