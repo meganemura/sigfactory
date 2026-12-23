@@ -43,6 +43,7 @@ COUPON_METHODS = {
   "increment" => [[:req, :attribute], [:opt, :by]],
   "increment!" => [[:req, :attribute], [:opt, :by], [:key, :touch]],
   "toggle" => [[:req, :attribute]],
+  "label" => [],
   "clone" => [[:key, :freeze]],
   "define_singleton_method" => [[:rest]],
   "extend" => [[:rest]],

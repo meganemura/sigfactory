@@ -29,7 +29,7 @@ FORMS = [
   # Two values for the block.
   "[some].each_with_index.map { |(a, b), i| b }", "[some].each_with_index { |(a, b), i| @x = b }\n@x", "[some].map.with_index { |(a, b), i| b }", "[some].each_with_object([]) { |(a, b), all| @x = b }\n@x", "[some].inject(0) { |sum, (a, b)| b }",
   "[some, some].inject { |sum, (a, b)| @x = b; sum }\n@x", "[some, some].sort { |(a, b), (c, d)| @x = d; 0 }\n@x", "[some, some].max { |a, (b, c)| @x = c; 0 }\n@x", "[1].zip([some]) { |a, (b, c)| @x = c }\n@x", "[1].zip([some]).map { |a, (b, c)| c }",
-  "[some].product([1]).map { |(a, b), c| b }", "words.zip([some]).to_h { |a, (b, c)| [a, c] }",
+  "[1].each_with_object(some(false) || some) { |a, (b, c)| @x = c }\n@x", "[1].inject(some) { |(a, b), c| @x = b; list }\n@x", "[some].product([1]).map { |(a, b), c| b }", "words.zip([some]).to_h { |a, (b, c)| [a, c] }",
   # Values that the name of the call alone tells of.
   "\"ab\".scan(/(a)(b)/) { |a, b| @x = b }\n@x", "\"ab\".scan(/(a)(b)/).each { |a, b| @x = b }\n@x", "\"ab\".scan(/(a)(b)/).to_h { |a, b| [a, b] }", "for a, b in [some] do @x = b end\n@x", "for a, (b, c) in [[1, some]] do @x = c end\n@x",
   "[[1, some]].each { |a, (b, c)| return c }\n5", "[some].chunk_while { |(a, b), c| @x = b }.to_a\n@x", "[some].fetch(5) { |a, b| b }", "[some].dig(0).then { |(a, b)| b }", "[some].each_cons(1).map { |((a, b))| b }",
