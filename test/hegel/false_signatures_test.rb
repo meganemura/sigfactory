@@ -96,7 +96,7 @@ class FalseSignaturesPropertyTest < Minitest::Test
   # overload, against the app's method.
   def findings(drawn, shape)
     claim = Sigfactory::FalseSignatures::Claims::Method.new(owner: "Crate", name: "m", singleton: false, visibility: "public", shapes: [shape], at: AT)
-    claims = Sigfactory::FalseSignatures::Claims.new(namespaces: [], relations: [], constants: [], methods: [claim])
+    claims = Sigfactory::FalseSignatures::Claims.new(namespaces: [], relations: [], constants: [], methods: [claim], unsaid: [])
     method = Sigfactory::Facts::Method.new(name: "m", singleton: false, visibility: "public", parameters: parameters(method_of(drawn)))
     answer = Sigfactory::Facts::Answer.new(name: "Crate", kind: "class", superclass: "Object", ancestors: nil, singleton_ancestors: nil,
                                          method_missing: false, singleton_method_missing: false, descendants: false,

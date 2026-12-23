@@ -10,6 +10,7 @@ class OtherOverloadsTest < Minitest::Test
     class Pair
       def join: (String, String) -> String | (nil, String) -> nil | (String, nil) -> nil | (nil, nil) -> nil
       def mixed: (String, String) -> String | (nil, nil) -> nil
+      def listed: (Integer) -> Array[Integer] | (String) -> Array[String]
     end
   RBS
 
@@ -63,6 +64,39 @@ class OtherOverloadsTest < Minitest::Test
     RBS
   end
 
+  # A list may be as long as the method takes, so nothing says that the call
+  # passes too much. The lines that stay: the method takes nothing there,
+  # its elements are of a wrong type, there is no place left for one, or the
+  # argument behind the list is wrong.
+  def test_a_list_that_may_fit_is_not_refused
+    rows = lines(<<~RUBY, <<~RBS)
+      def handed(url, *rest) = fetch(url, *rest)
+      def texts(url, texts) = fetch(url, *texts)
+      def before(url, texts) = fetch(*texts, 3)
+      def untyped_list(url, list) = fetch(url, *list)
+      def none(url, *rest) = alone(url, *rest)
+      def numbers(url, numbers) = fetch(url, *numbers)
+      def full(url, *rest) = fetch(url, "a", 3, *rest)
+      def behind(texts) = fetch(*texts, :b)
+      def misspelled(url, *rest) = fetchh(url, *rest)
+      def fetch(url, way = "", limit = 1) = url
+      def alone(url) = url
+    RUBY
+      def handed: (String url, *untyped rest) -> String
+      def texts: (String url, Array[String] texts) -> String
+      def before: (String url, Array[String] texts) -> String
+      def untyped_list: (String url, untyped list) -> String
+      def none: (String url, *untyped rest) -> String
+      def numbers: (String url, Array[Integer] numbers) -> String
+      def full: (String url, *untyped rest) -> String
+      def behind: (Array[String] texts) -> String
+      def misspelled: (String url, *untyped rest) -> String
+      def fetch: (String url, ?String way, ?Integer limit) -> String
+      def alone: (String url) -> String
+    RBS
+    assert_equal %w[6 7 8 9 10], rows.map { _1[/\d+/] }.uniq, rows.join("\n")
+  end
+
   # `match?` takes a String in one overload and nil in another, and join
   # has an overload for each pair.
   def test_an_argument_whose_every_value_some_overload_takes_is_not_refused
@@ -78,6 +112,66 @@ class OtherOverloadsTest < Minitest::Test
       def question: (String? text) -> untyped
       def both: (String? text, String? other) -> untyped
     RBS
+  end
+
+  # `Array(ids)` with an untyped value is, by the first overload, the empty
+  # list that nil gives, and no block has a value to take there.
+  def test_a_block_that_another_overload_of_the_receiver_gives_a_value_is_not_refused
+    assert_equal [], lines(<<~RUBY, <<~RBS)
+      def whole(ids)
+        [1, *Array(ids).map(&:to_i)]
+      end
+
+      def named(ids)
+        list = Array(ids)
+        list.map(&:to_s)
+      end
+
+      def written(ids)
+        Array(ids).map { |id| id.to_s.strip.downcase }
+      end
+
+      def numbered(ids)
+        Array(ids).map { _1.to_s } + Array(ids).map { it.to_s }
+      end
+    RUBY
+      def whole: (untyped ids) -> untyped
+      def named: (untyped ids) -> untyped
+      def written: (untyped ids) -> untyped
+      def numbered: (untyped ids) -> untyped
+    RBS
+  end
+
+  # Each of these fails for every value of `ids`.
+  def test_a_block_that_no_overload_of_the_receiver_makes_right_is_refused
+    found = lines(<<~RUBY, <<~RBS)
+      def passed(ids)
+        Pair.new.listed(ids).map(&:nmae)
+      end
+
+      def written(ids)
+        Pair.new.listed(ids).map { |one| one.nmae }
+      end
+
+      def one_wrong(ids)
+        Pair.new.listed(ids).map { |one| [one.to_s, one.nmae] }
+      end
+
+      def typed
+        [1, 2].map(&:nmae)
+      end
+
+      def misspelled(ids)
+        Array(ids).mpa(&:to_i)
+      end
+    RUBY
+      def passed: (untyped ids) -> untyped
+      def written: (untyped ids) -> untyped
+      def one_wrong: (untyped ids) -> untyped
+      def typed: () -> untyped
+      def misspelled: (untyped ids) -> untyped
+    RBS
+    assert_equal [3, 7, 11, 15, 19], found.map { _1[/\A\d+/].to_i }.uniq, found.join("\n")
   end
 
   def test_an_argument_with_a_value_that_no_overload_takes_is_refused
