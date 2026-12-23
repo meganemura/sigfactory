@@ -53,6 +53,8 @@ module Sigfactory
     # block, by where it opens, the keys with their types, and for a key or
     # a whole block that has none, the reason. Where several endpoints run
     # one block, as a mounted API's do, a key has the type all of them give.
+    # Only the code that an endpoint runs is asked here: what any other text
+    # of the app writes is Workspace#changed_params's to say on each run.
     # @rbs root: String
     # : (String) -> Array[Hash[Symbol, untyped]]
     def self.inputs: (String) -> Array[Hash[Symbol, untyped]]
@@ -60,9 +62,8 @@ module Sigfactory
     # What one endpoint gives its block: the reason nothing has a type, or
     # its params.
     # @rbs endpoint: untyped
-    # @rbs elsewhere: Hash[String, String]
-    # : (untyped, Hash[String, String]) -> Hash[Symbol, untyped]
-    def self.input: (untyped, Hash[String, String]) -> Hash[Symbol, untyped]
+    # : (untyped) -> Hash[Symbol, untyped]
+    def self.input: (untyped) -> Hash[Symbol, untyped]
 
     # Why the endpoint's params are not the ones Grape itself gives, if so.
     # @rbs endpoint: untyped
@@ -122,11 +123,6 @@ module Sigfactory
     # : (Array[[String, Integer]?]) -> Hash[String, String]
     def self.writes: (Array[[ String, Integer ]?]) -> Hash[String, String]
 
-    # The keys that the app's files write on the params of another object.
-    # @rbs root: String
-    # : (String) -> Hash[String, String]
-    def self.writes_elsewhere: (String) -> Hash[String, String]
-
     # A file, read once for all the endpoints that run code of it. One that
     # cannot be read may write any param (EndpointParams#writes).
     # @rbs path: String
@@ -151,7 +147,7 @@ module Sigfactory
     # on every endpoint, by reopening Grape::Endpoint or including a module
     # in it. A method that Forwardable makes calls the one method its
     # statement names, and Grape has such methods of its own: the statement
-    # is in the text that writes_elsewhere reads.
+    # is in a text that Workspace#changed_params reads.
     # @rbs endpoint: untyped
     # : (untyped) -> Array[[String, Integer]?]
     def self.added_places: (untyped) -> Array[[ String, Integer ]?]
