@@ -23,3 +23,28 @@ What holds: a validation that runs out of time refuses the query, and a parsed d
 gem install graphql -v 2.6.17 --install-dir <folder>
 GEM_PATH=<folder>:$(ruby -e 'puts Gem.default_dir') ruby verification/graphql_arguments/ways.rb [NAMES]
 ```
+
+## The built rule
+
+`built_ways.rb` puts 27 more apps through the conformance of the checkout that holds the rule (4c96c9f4b, graphql 2.6.17). In 22 a value outside the type arrives. By what decides each:
+
+1. **A handler for a class that is not the app's.** The rule asks for handlers of `GraphQL::Error` and of the app's subclasses. `rescue_from(GraphQL::ExecutionError)` and `rescue_from(GraphQL::Schema::Validator::ValidationFailedError)` are missed, and so are `ArgumentError` (a `format` validator on broken bytes) and `NoMethodError` (a `length` validator on a number). What a handler gives becomes the argument. So a schema with a handler for any class that graphql-ruby or Ruby can raise gives no type, and a class that only the app raises is fine.
+2. **A definition behind a flag.** An app hides an argument with `visible?` on the argument class, on its type, on an enum value, or on the schema. A required argument that is hidden is left out: a reader gives nil, and the keyword takes the default of the def, or is missing. A definition of a class above, which the hidden one covers by its name, answers in its place. A default whose enum value is hidden casts to nil. So where the app answers `visible?` on any of the four, required is not sure, and the declarations are those of every ancestor and not of the nearest.
+3. **The default of the def.** The rule leaves it out for a required argument. A call of `resolve` with nothing, from a test or by `super()` from a def below, hands it over. It joins the type wherever a call that shows no such keyword may exist.
+4. **Another way into `resolve`.** `public_send(__method__, v: "own")` spells no name. A module of a gem that holds a `resolve` and is mixed in ahead of the app's is not in the texts: ask the booted class which ancestors ahead of the def answer `resolve`.
+5. **The validation turned off by a write with no call.** `query.validate &&= false` and `query.validate, _ = false, 1` hold no call node. Options from `JSON.parse(text, symbolize_names: true)` handed to `multiplex` hold any key, and so do the options of a class below `GraphQL::Query` with another name. So any options that the text does not spell count, for each class at or below `GraphQL::Query`. `use GraphQL::Subscriptions, validate_update: false` is not seen either, since the label is taken before its name is read.
+6. **A `load_` method made by `define_method`** or by `class_eval`. Ask the booted class.
+7. **A scalar of the library with a method of its own**, such as `def (GraphQL::Types::Int).validate_non_null_input(*, **) = nil`. The rule asks for `coerce_input` alone.
+
+Two enum values of different classes write `def mixed: () -> ::String | ::Symbol`, which RBS refuses to parse, and the checker then stops on every file of the app. The union needs parentheses.
+
+`typical_code.rb` asks the other side: does the type make a false finding? It puts 103 ordinary mutations in the shop, runs a query for each, and compares `sigfactory check` with the types off and on. No query fails, and 24 lines come with the types. Two of them say what a query can do (null for an optional argument). The others:
+
+- **`ID` is a `String` and a foreign key is an integer** (8 lines): `Order.where(coupon_id: id)`, `find_by`, `new`, `update!`, `destroy_by`. Active Record casts the text. An `ID` that stays untyped loses little.
+- **An enum is written as the class of its values** (8 lines): `where(status: status)`, `order(by => :desc)`, `pluck(by)`. Written as its values, `"paid" | "pending" | "shipped"`, it is as exact, and in a patched copy, with `ID` untyped too, the diagnostics of the app went from 36 to 20.
+- **The model's own overloads** (6 lines): a `String` for an enum column, and a `Time` beside a `TimeWithZone`. Both are refused with no GraphQL in the app (`verification/query_arguments/hashes.rb`).
+
+```bash
+GEM_PATH=<folder>:$(ruby -e 'puts Gem.default_dir') ruby verification/graphql_arguments/built_ways.rb <checkout> [PART OF A NAME...]
+SIGFACTORY=<checkout> SHOP=<booted shop with graphql> ruby verification/graphql_arguments/typical_code.rb <new folder>
+```
