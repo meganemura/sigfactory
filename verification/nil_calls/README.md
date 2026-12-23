@@ -37,6 +37,18 @@ The def's own result stays untyped, and yet the value leaves by other ways. `way
 2. **A file with `using` of a module that is not the app's own** has no such name: a refinement is not among the ancestors that the boot shows.
 3. The four conditions of the paper stand. The one on interfaces is needed: with `to_proc` on nil, Steep types `[3].map(&nothing)` as an Array, and it is an Enumerator.
 
+5. **The declaration takes nothing away from the other class's overloads.** A checker joins each overload of the one with each of the other. `Integer & untyped` is `untyped`, and an optional block makes the block optional, so with `(*untyped, **untyped) ?{ ... } -> bot` the first overload takes every call: `items.slice(1..2)` is typed `Integer | nil`. The form that is right, with both checkers:
+
+```
+def tell: (*top, **top) -> bot | (*top, **top) { (*bot) -> top } -> bot
+```
+
+`same_type.rb` compares a call on a value that may be nil with the same call on the value alone, for every public method that RBS declares on 24 classes of Ruby, with 20 lists of arguments. With the first form 15 of 443 calls were wrong; with this one none is.
+
+`by_symbol.rb` hands the name on in 31 and 23 ways, on a value that the checker takes for nil alone. None is wrong.
+
+`after_boot.rb` gives nil the method in 30 ways that the boot did not run, each in a booted shop of its own. 27 take the type away, two are controls, and one is missed: a template that defines the method. A template that opens a class of the app is missed in the same way without the rule, so the hole is in the reading of templates.
+
 ## Found on the way, without the rule
 
 A local that a block writes loses that mark when another local carries what is read of it.
