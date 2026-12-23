@@ -17,9 +17,9 @@ module Sigfactory
 
     @unwritten: Array[[ String, Integer, String ]]
 
-    @lengths: Hash[String, Integer]
+    @checked: bool
 
-    @spans: Hash[String, Array[[ Integer, Integer ]]]
+    @held: HeldLines
 
     @places: Hash[[ Symbol, String ], Array[Redefined::Definition]]
 
@@ -75,7 +75,7 @@ module Sigfactory
 
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
-    # call may go on in a local. Outside every def, the rest of the file is.
+    # call may go on in a local (HeldLines).
     # below gives the calls that a class below their receiver's answers, each
     # with the place (OverriddenCalls), and wrong the calls whose signature is
     # not what Ruby gives, each with the reason (RubySignatures).
@@ -146,8 +146,8 @@ module Sigfactory
     # : (Set[String]?, Set[String], Set[String]) -> Array[Redefined::Definition]
     def reaching: (Set[String]?, Set[String], Set[String]) -> Array[Redefined::Definition]
 
-    # The lines of each def of a file, and the calls that Ruby makes with
-    # no call written there, which the checker does not list.
+    # The calls of a file that Ruby makes with no call written there, which
+    # the checker does not list.
     # @rbs path: String
     # @rbs tree: Prism::Node
     # : (String, Prism::Node) -> void

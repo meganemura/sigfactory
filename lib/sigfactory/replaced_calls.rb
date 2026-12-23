@@ -6,6 +6,7 @@ require "set"
 require_relative "literal"
 require_relative "outline"
 require_relative "closed_world"
+require_relative "held_lines"
 require_relative "parameters"
 
 module Sigfactory
@@ -27,8 +28,8 @@ module Sigfactory
     # @rbs @mixed: Array[Redefined::Definition]
     # @rbs @definitions: Array[Redefined::Definition]
     # @rbs @places: Hash[[Symbol, String], Array[Redefined::Definition]]
-    # @rbs @spans: Hash[String, Array[[Integer, Integer]]]
-    # @rbs @lengths: Hash[String, Integer]
+    # @rbs @held: HeldLines
+    # @rbs @checked: bool
     # @rbs @unwritten: Array[[String, Integer, String]]
     # @rbs @by_name: bool
 
@@ -63,8 +64,6 @@ module Sigfactory
     def initialize(texts, checked, hierarchy, library, booted: nil)
       @library = library
       @places = {} #: Hash[[Symbol, String], Array[Redefined::Definition]]
-      @spans = {} #: Hash[String, Array[[Integer, Integer]]]
-      @lengths = {} #: Hash[String, Integer]
       @unwritten = [] #: Array[[String, Integer, String]]
       apart = made_classes(texts)
       @definitions = Redefined.definitions(texts).reject { apart.include?([_1.path, _1.offset]) }
@@ -79,7 +78,10 @@ module Sigfactory
       @given = later && holding(later | on_objects(texts, namespaces.to_set { last(_1) }), hierarchy)
       @by_name = BY_NAME.any? { |name| place(name, []) }
 
-      checked.each { |path, text| scan(path, Prism.parse(text).value) }
+      roots = checked.transform_values { Prism.parse(_1).value } #: Hash[String, Prism::Node]
+      @checked = !roots.empty?
+      @held = HeldLines.new(roots)
+      roots.each { |path, root| scan(path, root) }
     end
 
     # The last names of the modules that code mixes in while the app runs,
@@ -94,7 +96,7 @@ module Sigfactory
 
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
-    # call may go on in a local. Outside every def, the rest of the file is.
+    # call may go on in a local (HeldLines).
     # below gives the calls that a class below their receiver's answers, each
     # with the place (OverriddenCalls), and wrong the calls whose signature is
     # not what Ruby gives, each with the reason (RubySignatures).
@@ -105,7 +107,7 @@ module Sigfactory
     def affected(calls, below: [], wrong: [])
       reasons = {} #: Hash[[String, Integer], String]
       lines = Set.new #: Set[[String, Integer]]
-      return [reasons, lines] if @lengths.empty? && below.empty? && wrong.empty?
+      return [reasons, lines] if !@checked && below.empty? && wrong.empty?
 
       written = calls.filter_map { [_1.path, _1.line, _1.name, _1.reached] if _1.kind == "typed" } #: Array[[String, Integer, String, Array[String]]]
       unwritten = @unwritten.map { |path, line, name| [path, line, name, UNNAMED] } #: Array[[String, Integer, String, Array[String]]]
@@ -113,16 +115,7 @@ module Sigfactory
       (written.uniq + unwritten).each { |path, line, name, reached| (why = place(name, reached)) && found << [path, line, name, why] } unless @giving.empty? && @mixed.empty? && !@by_name
       told = found.uniq.map { |path, line, name, why| [path, line, "#{why} may answer `#{name}` on line #{line} in place of the method the checker reads"] } #: Array[[String, Integer, String]]
       (told + wrong).each do |path, line, why|
-        spans = @spans.fetch(path, []) #: Array[[Integer, Integer]]
-        around = spans.select { |from, to| line.between?(from, to) }
-        lines << [path, line]
-        around.each do |from, to|
-          reasons[[path, from]] ||= why
-          (from..to).each { lines << [path, _1] }
-        end
-        next unless around.empty?
-
-        (1..@lengths.fetch(path, 0)).each { |each| lines << [path, each] unless spans.any? { |from, to| each.between?(from, to) } }
+        @held.hold(path, line, lines).each { |from| reasons[[path, from]] ||= why }
       end
       [reasons, lines]
     end
@@ -240,19 +233,17 @@ module Sigfactory
       end
     end
 
-    # The lines of each def of a file, and the calls that Ruby makes with
-    # no call written there, which the checker does not list.
+    # The calls of a file that Ruby makes with no call written there, which
+    # the checker does not list.
     # @rbs path: String
     # @rbs tree: Prism::Node
     #: (String, Prism::Node) -> void
     def scan(path, tree)
-      @lengths[path] = tree.location.end_line
       nodes = [tree] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         line = node.location.start_line
         case node
-        when Prism::DefNode then (@spans[path] ||= []) << [line, node.location.end_line]
         when Prism::SplatNode then @unwritten << [path, line, "to_a"]
         when Prism::MultiWriteNode then @unwritten << [path, line, "to_ary"]
         when Prism::ForNode then @unwritten << [path, line, "each"]

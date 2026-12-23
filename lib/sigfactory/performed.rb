@@ -46,8 +46,9 @@ module Sigfactory
     # The words that name a method on the way, which a symbol may call.
     NAMES = %w[perform_later perform_now deserialize execute arguments arguments= @arguments serialized_arguments= @serialized_arguments job_class].freeze #: Array[String]
 
-    # The names that reach the arguments of any job, whatever they are said to.
-    CHANGES = %w[arguments= @arguments serialized_arguments= @serialized_arguments].freeze #: Array[String]
+    # The names that reach the arguments of any job, or of a mail (`@args`),
+    # whatever they are said to.
+    CHANGES = %w[arguments= @arguments serialized_arguments= @serialized_arguments @args].freeze #: Array[String]
 
     # Active Job's test helpers and rspec-rails' matchers, which compare the
     # class they are handed with that of an enqueued job, and the calls that
