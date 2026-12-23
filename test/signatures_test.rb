@@ -199,6 +199,12 @@ class SignaturesTest < Minitest::Test
     assert_match(/def self\.select: \(:id key/, rbs.fetch("customer.rbs"))
   end
 
+  def test_a_list_of_many_models_keeps_the_select_of_each_untyped
+    rbs = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, written: { "listed Order" => "db/migrate/1_a.rb:3" })
+    refute_match(/def (self\.)?select: \(:id key/, rbs.fetch("order.rbs"))
+    assert_match(/def self\.select: \(:id key/, rbs.fetch("customer.rbs"))
+  end
+
   # merge brings the other relation's extending modules into the copy, so
   # only a relation of a model nothing extends gives the receiver's relation;
   # the shop's orders are extended by a scope's block and two associations.

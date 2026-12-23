@@ -370,6 +370,10 @@ module Sigfactory
     # relation was given (EarlierValues.chosen_list).
     CHOSEN = "chosen list" #: String
 
+    # The key, among what the app's files write, of a model that a text lists
+    # with many others (ModelLists).
+    LISTED = "listed " #: String
+
     # The facts with no type for each such column and association, so that
     # no query takes or gives one either, and with a scope that is not shown
     # to give whole records for each model that is read with chosen columns.
@@ -2381,6 +2385,12 @@ module Sigfactory
       # given (EarlierValues.chosen_list).
       #: () -> String?
       def chosen_list = @written[CHOSEN]
+
+      # Where a text of the app lists the model with many others
+      # (ModelLists).
+      # @rbs model: String
+      #: (String) -> String?
+      def listed_at(model) = @written[LISTED + model]
 
       # The registry entry whose overloads a contract's member writes for
       # the method of the class named (Contracts::Member#registry), nil
@@ -5813,6 +5823,11 @@ module Sigfactory
       #: () -> String?
       def chosen_list = @writer.chosen_list
 
+      # As the writer says.
+      # @rbs model: String
+      #: (String) -> String?
+      def listed_at(model) = @writer.listed_at(model)
+
       # @rbs owner: String
       # @rbs name: String
       #: (String, String) -> String?
@@ -7899,6 +7914,8 @@ module Sigfactory
                    "a file of the app reads a value of #{@model.name} from before a change (#{place}), and a record with chosen columns gives any object there"
                  elsif (place = @skeleton.chosen_list)
                    "a file of the app may read the list of a relation's columns (#{place}), and a change of that list changes what its records hold"
+                 elsif (place = @skeleton.listed_at(@model.name))
+                   "a file of the app lists #{@model.name} with many other models (#{place}), and a checker needs too long to join this query of all of them"
                  end
         if reason
           @skeleton.leave_on(owner_of(receiver), "select with #{Signatures.symbol(key)} first", reason)
