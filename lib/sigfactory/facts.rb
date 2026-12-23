@@ -37,6 +37,7 @@ module Sigfactory
     :outside, #: Array[Facts::Outside]?
     :referenced, #: Array[Facts::Reference]?
     :indexed, #: Hash[String, String]
+    :lineages, #: Hash[String, Array[String]]
     :installations, #: Hash[String, String]
     :libraries, #: Facts::Libraries?
     :bodies, #: Array[Facts::Body]?
@@ -74,7 +75,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 113 #: Integer
+    FORMAT = 117 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -345,8 +346,9 @@ module Sigfactory
     # the digest of its body, and whether Ruby runs it.
     #   active     the owner answers the name with this def
     #   displaced  another definition answers: a prepended module, a def
-    #              of another file, or another def of the name in the file
-    #   missing    the bundle has no such gem, or the app no such value
+    #              of another file, or another def of the name in the file,
+    #              or an owner the app holds without the gem
+    #   missing    the bundle has no such gem and the app no owner, or the app no such value
     #   unwritten  the gem has no such file, or the file no such def
     #   unloaded   the app cannot load the owner
     #   unread     the def holds syntax the digest form does not know
@@ -452,7 +454,8 @@ module Sigfactory
       "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
-      "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
+      "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
     # A class or module that answers a name ahead of another. name is nil
@@ -1166,6 +1169,7 @@ end
         outside: outside&.map { { library: _1.library, namespace: Facts.namespace_value(_1.namespace), app_methods: _1.app_methods.map(&:to_json_value) } },
         referenced: referenced&.map(&:to_h),
         indexed: indexed,
+        lineages: lineages,
         installations: installations,
         libraries: libraries&.to_h,
         bodies: bodies&.map(&:to_h),
@@ -1284,6 +1288,7 @@ end
           outside: self["outside"].value.nil? ? nil : each("outside") { Outside.new(library: _1.optional("library", String), namespace: _1["namespace"].namespace, app_methods: _1.each("app_methods") { |method| method.defined_method }) },
           referenced: self["referenced"].value.nil? ? nil : each("referenced") { Reference.new(path: _1.fetch("path", String), nesting: _1.each("nesting") { |name| name.as(String) }) },
           indexed: fetch("indexed", Hash).to_h { |text, name| [text, Reader.new(name, "facts.indexed[#{text.inspect}]").as(String)] },
+          lineages: fetch("lineages", Hash).to_h { |name, above| [name, Reader.new(above, "facts.lineages[#{name.inspect}]").as(Array).map.with_index { |each, index| Reader.new(each, "facts.lineages[#{name.inspect}][#{index}]").as(String) }] },
           installations: fetch("installations", Hash).to_h { |text, name| [text, Reader.new(name, "facts.installations[#{text.inspect}]").as(String)] },
           libraries: self["libraries"].value.nil? ? nil : self["libraries"].then { |found| Libraries.new(asked: found.each("asked") { _1.as(String) }, loaded: found.each("loaded") { _1.as(String) }, read: found.each("read") { _1.as(String) }) },
           bodies: self["bodies"].value.nil? ? nil : each("bodies") { _1.body },

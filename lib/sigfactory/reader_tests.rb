@@ -6,16 +6,20 @@ require "set"
 require_relative "changed_reads"
 require_relative "diagnosis"
 require_relative "parameters"
+require_relative "safe_navigation"
 
 module Sigfactory
   # Finds the tests that speak of a reader without naming it alone: `hat&.worn`
   # holds only where `hat` is not nil, and so does `rotated?` where its body
   # is `rotated_at.present?`. The checkers follow neither to a later read of
-  # the reader, and refuse `hat.name` there.
+  # the reader, and refuse `hat.name` there. The same goes for a local, and
+  # for a test that asks more of what `&.` gave, as `hat&.name.present?` or
+  # `hat&.kind == "top"` (SafeNavigation).
   #
   # It decides nothing about the flow. For such a test C it gives an
   # expression R, `hat` or the body of `rotated?`, that is true wherever C
-  # is, so `R && C` says what C says. The caller has the checker read the
+  # is, so `R && C` says what C says. Where C is true on a nil, as
+  # `hat&.name.blank?` is, `hat.nil? || C` does. The caller has the checker read the
   # file with R written in front of C, and a refusal of a nil that is gone
   # there was wrong (`gone`). Every way around the test, an ensure, a loop,
   # another branch, is then the checker's to follow, as for `hat && ...`
@@ -31,7 +35,7 @@ module Sigfactory
   # Steep or files.
   module ReaderTests
     # An expression to write in front of a test: the line, the column in
-    # characters, the text with its `&&`, the byte offset of the test, the
+    # characters, the text with its `&&` or `||`, the byte offset of the test, the
     # first one of the code that runs after it, which a modifier writes ahead
     # of the test, the def it is in, and the innermost block around it, each
     # by byte offsets.
@@ -64,9 +68,14 @@ module Sigfactory
     def self.of(files, calls, pure, found, changes_nothing, body)
       nils = found.select { nil?(_1) }.group_by(&:path)
       by_place = ChangedReads.places(calls.select { nils.key?(_1.path) })
+      return {} if nils.empty?
+
+      safe = SafeNavigation.new(files.values)
       nils.filter_map do |path, rows|
         text = files[path] or next
-        places = Code.new(path, text, by_place, pure, rows.map(&:line), changes_nothing, body).places
+        places = Code.new(path, text, by_place, pure, rows.map(&:line), changes_nothing, body, safe).places
+        # `a && b c` is no Ruby, and a text the checker cannot read refuses nothing.
+        places = places.select { Prism.parse(written(text, [_1])).success? } unless Prism.parse(written(text, places)).success?
         [path, places] unless places.empty?
       end.to_h
     end
@@ -123,7 +132,8 @@ module Sigfactory
     #: (String, Array[Place]) -> String
     def self.written(text, places)
       bytes = text.b
-      places.sort_by { -_1.offset }.each { bytes.insert(_1.offset, _1.text.b) }
+      # What a branch of a case begins with goes in front of a test there.
+      places.sort_by { [-_1.offset, _1.text.end_with?("; ") ? 1 : 0] }.each { bytes.insert(_1.offset, _1.text.b) }
       bytes.force_encoding(text.encoding)
     end
 
@@ -162,6 +172,63 @@ module Sigfactory
           last = text.byteslice(0, place.last).to_s.count("\n") + 1
           changed.any? { _1.between?(first, last) }
         end
+      end
+    end
+
+    # What the checker says of a def only once a refusal there is gone, each
+    # with its column in the text as it is. It gives a refused call no type, so in `hat.maker.nmae` the
+    # nil of `hat` is all it speaks of, and what comes behind would be lost.
+    # @rbs text: String
+    # @rbs places: Array[Place]
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # @rbs gone: Array[Diagnostic]
+    #: (String, Array[Place], Array[Diagnostic], Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+    def self.behind(text, places, before, after, gone)
+      known = before.to_set { [_1.line, _1.column, _1.id] }
+      spans = places.map { |place| [place.first, place.last].map { text.byteslice(0, _1).to_s.count("\n") + 1 } }.uniq #: Array[Array[Integer]]
+      after.filter_map do |row|
+        column = column_in(places, row) or next
+        next if known.include?([row.line, column, row.id])
+        next if gone.none? { |left| ([left.line, left.column] <=> [row.line, column]) == -1 && spans.any? { |first, last| [left, row].all? { _1.line.between?(first, last) } } }
+
+        row.with(column:)
+      end
+    end
+
+    # The calls, where one that had no type for a nil is known by another
+    # that says the same: one of the name on its line, on the type without
+    # the nil, or the one the checker found in the written text.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs seen: Array[Parameters::Call]
+    #: (Array[Parameters::Call], ?Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.filled(calls, seen = [])
+      told = seen.group_by { [_1.path, _1.line, _1.name] }.transform_values { without_nils(_1) }
+      calls.group_by { [_1.path, _1.line, _1.name] }.flat_map do |key, rows|
+        rows = without_nils(rows)
+        rows.any? { _1.reached.empty? } ? told.fetch(key, rows) : rows
+      end
+    end
+
+    # @rbs rows: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.without_nils(rows)
+      typed = rows.reject { _1.reached.empty? }.to_set { _1.receiver_type.to_s }
+      rows.reject { |row| row.reached.empty? && (type = row.receiver_type.to_s[/\A\((.+) \| nil\)\z/, 1]) && typed.include?(type) }
+    end
+    private_class_method :without_nils
+
+    # The column of the diagnostic without the expressions written on its
+    # line, nil for one in such an expression.
+    # @rbs places: Array[Place]
+    # @rbs row: Diagnostic
+    #: (Array[Place], Diagnostic) -> Integer?
+    def self.column_in(places, row)
+      places.select { _1.line == row.line }.sort_by(&:column).reduce(row.column) do |column, place|
+        next column if column < place.column
+        return if column < place.column + place.text.length
+
+        column - place.text.length
       end
     end
 
@@ -206,6 +273,7 @@ module Sigfactory
       # @rbs @lines: Array[Integer]
       # @rbs @changes_nothing: ^(Array[String]) -> bool
       # @rbs @body: ^(String) -> Prism::DefNode?
+      # @rbs @safe: SafeNavigation
 
       # @rbs path: String
       # @rbs text: String
@@ -214,8 +282,9 @@ module Sigfactory
       # @rbs lines: Array[Integer]
       # @rbs changes_nothing: ^(Array[String]) -> bool
       # @rbs body: ^(String) -> Prism::DefNode?
-      #: (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?) -> void
-      def initialize(path, text, calls, pure, lines, changes_nothing, body)
+      # @rbs safe: SafeNavigation
+      #: (String, String, Hash[[String, Integer, String], Array[Parameters::Call]], Set[String], Array[Integer], ^(Array[String]) -> bool, ^(String) -> Prism::DefNode?, SafeNavigation) -> void
+      def initialize(path, text, calls, pure, lines, changes_nothing, body, safe)
         @path = path
         @root = Prism.parse(text).value
         @calls = calls
@@ -223,6 +292,7 @@ module Sigfactory
         @lines = lines
         @changes_nothing = changes_nothing
         @body = body
+        @safe = safe
       end
 
       #: () -> Array[Place]
@@ -233,13 +303,22 @@ module Sigfactory
           next if @lines.none? { _1.between?(location.start_line, location.end_line) }
 
           locals = locals_in(definition)
-          tests_in(definition.body, nil, nil) do |test, block, from|
+          tests_in(definition.body, nil, nil) do |test, block, from, joined|
             from ||= test.location
             next if @lines.none? { _1.between?(from.start_line, location.end_line) }
 
-            expression = reader_of(test, locals) || body_of(test, locals) or next
-            found << Place.new(line: test.location.start_line, column: test.location.start_character_column, text: "#{expression} && ",
+            said = readers_of(test, locals, joined) || body_of(test, locals)&.then { "#{_1} && " } or next
+            found << Place.new(line: test.location.start_line, column: test.location.start_character_column, text: said,
                                offset: test.location.start_offset, from: from.start_offset, first: location.start_offset, last: location.end_offset, block: block)
+          end
+          branches_in(definition.body, nil) do |value, branch, body, block|
+            next if @lines.none? { _1.between?(body.start_line, body.end_line) }
+
+            read = not_nil(value, @safe.chosen(value, branch), locals)
+            next if read.empty?
+
+            found << Place.new(line: body.start_line, column: body.start_character_column, text: read.map { "raise if #{_1}.nil?; " }.join,
+                               offset: body.start_offset, from: body.start_offset, first: location.start_offset, last: location.end_offset, block: block)
           end
         end
         found
@@ -258,15 +337,16 @@ module Sigfactory
       end
 
       # The calls that are the condition of an if, unless, while, or until,
-      # or a side of `&&` in one or on its own, each with the innermost
-      # block around it, and where the test is a modifier's, the location of
-      # the code it guards. There `R && C` can stand for C with no
-      # parentheses, and nothing asks which false value C gave.
+      # or a side of `&&` or `||` in one or on its own, each with the innermost
+      # block around it, where the test is a modifier's, the location of
+      # the code it guards, and what it is a side of. There `R && C` can stand
+      # for C with no parentheses, but for `||` in a side of `&&`, and nothing
+      # asks which false value C gave.
       # @rbs node: Prism::Node?
       # @rbs block: Range[Integer]?
       # @rbs from: Prism::Location?
-      # @rbs &found: (Prism::CallNode, Range[Integer]?, Prism::Location?) -> void
-      #: (Prism::Node?, Range[Integer]?, Prism::Location?) { (Prism::CallNode, Range[Integer]?, Prism::Location?) -> void } -> void
+      # @rbs &found: (Prism::CallNode, Range[Integer]?, Prism::Location?, Symbol?) -> void
+      #: (Prism::Node?, Range[Integer]?, Prism::Location?) { (Prism::CallNode, Range[Integer]?, Prism::Location?, Symbol?) -> void } -> void
       def tests_in(node, block, from, &found)
         return if node.nil? || node.is_a?(Prism::DefNode)
 
@@ -274,33 +354,104 @@ module Sigfactory
         sides =
           case node
           when Prism::IfNode, Prism::UnlessNode, Prism::WhileNode, Prism::UntilNode then [node.predicate]
-          when Prism::AndNode then [node.left, node.right]
+          when Prism::AndNode, Prism::OrNode then [node.left, node.right]
           else [] #: Array[Prism::Node]
           end
         test = node.predicate if node.is_a?(Prism::IfNode) || node.is_a?(Prism::UnlessNode)
         guarded = node.statements&.location if node.is_a?(Prism::IfNode) || node.is_a?(Prism::UnlessNode)
         guarded = nil if guarded && test && guarded.start_offset > test.location.start_offset
-        sides.each { |side| yield(side, block, guarded || (from if node.is_a?(Prism::AndNode))) if side.is_a?(Prism::CallNode) }
+        side_of = node.is_a?(Prism::AndNode) || node.is_a?(Prism::OrNode)
+        joined = node.is_a?(Prism::AndNode) ? :and : :or if side_of
+        sides.each { |side| yield(side, block, guarded || (from if side_of), joined) if side.is_a?(Prism::CallNode) }
         node.compact_child_nodes.each do |child|
           # The sides of a modifier's test guard what the modifier does.
-          inner = guarded && child.equal?(test) ? guarded : (from if node.is_a?(Prism::AndNode))
+          inner = guarded && child.equal?(test) ? guarded : (from if side_of)
           tests_in(child, block, inner, &found)
         end
       end
 
-      # The reader R of a test `R&.n`, where n changes nothing. A nil R
-      # makes the whole test nil.
+      # Each branch of a `case` that does something, with the value of the
+      # case, the place of what it does, and the innermost block around it.
+      # @rbs node: Prism::Node?
+      # @rbs block: Range[Integer]?
+      # @rbs &found: (Prism::Node, Prism::WhenNode, Prism::Location, Range[Integer]?) -> void
+      #: (Prism::Node?, Range[Integer]?) { (Prism::Node, Prism::WhenNode, Prism::Location, Range[Integer]?) -> void } -> void
+      def branches_in(node, block, &found)
+        return if node.nil? || node.is_a?(Prism::DefNode)
+
+        block = node.location.start_offset...node.location.end_offset if BLOCKS.any? { _1 === node }
+        if node.is_a?(Prism::CaseNode) && (value = node.predicate)
+          node.conditions.each do |branch|
+            body = branch.statements&.location
+            yield(value, branch, body, block) if body
+          end
+        end
+        node.compact_child_nodes.each { branches_in(_1, block, &found) }
+      end
+
+      # What to write in front of a test that a nil under a `&.` in it
+      # settles: the readers R that are not nil where the test is true, or
+      # `R.nil?` for each where it is true on a nil. Nothing the test calls
+      # may change what a reader gives; a local is what it was.
       # @rbs test: Prism::CallNode
       # @rbs locals: Set[Symbol]
-      #: (Prism::CallNode, Set[Symbol]) -> String?
-      def reader_of(test, locals)
-        reader = test.receiver
-        return unless test.call_operator == "&." && test.arguments.nil? && test.block.nil?
-        return unless reader.is_a?(Prism::CallNode) && bare?(reader) && !locals.include?(reader.name)
-        return unless reached(reader).any? { @pure.include?(_1) }
+      # @rbs joined: Symbol?
+      #: (Prism::CallNode, Set[Symbol], Symbol?) -> String?
+      def readers_of(test, locals, joined)
+        return if test.message == "not"
 
-        names = reached(test)
-        reader.name.to_s if !names.empty? && @changes_nothing.(names)
+        on_nil, receivers = @safe.settled(test) || return
+        return if on_nil && joined == :and
+
+        read = not_nil(test, receivers, locals)
+        return if read.empty?
+
+        on_nil ? read.map { "#{_1}.nil? || " }.join : read.map { "#{_1} && " }.join
+      end
+
+      # The receivers as readers that say the same after the test.
+      # @rbs test: Prism::Node
+      # @rbs receivers: Array[Prism::Node]
+      # @rbs locals: Set[Symbol]
+      #: (Prism::Node, Array[Prism::Node], Set[Symbol]) -> Array[String]
+      def not_nil(test, receivers, locals)
+        quiet = nil #: bool?
+        receivers.filter_map do |receiver|
+          next receiver.slice if receiver.is_a?(Prism::LocalVariableReadNode)
+
+          reader = reader_in(receiver, locals) or next
+          quiet = quiet?(test) if quiet.nil?
+          reader if quiet
+        end.uniq
+      end
+
+      # A local, a reader of self, or a chain of readers on one of them, with
+      # `.` for each `&.`, since a reader before it in the text rules its nil
+      # out.
+      # @rbs node: Prism::Node?
+      # @rbs locals: Set[Symbol]
+      #: (Prism::Node?, Set[Symbol]) -> String?
+      def reader_in(node, locals)
+        return node.slice if node.is_a?(Prism::LocalVariableReadNode)
+        return unless node.is_a?(Prism::CallNode) && node.arguments.nil? && node.block.nil? && node.opening_loc.nil?
+        return unless reached(node).any? { @pure.include?(_1) }
+        return (node.name.to_s unless locals.include?(node.name)) if node.receiver.nil?
+
+        above = reader_in(node.receiver, locals)
+        "#{above}.#{node.name}" if above
+      end
+
+      # Whether no call of the test changes what a reader gives. What nil and
+      # plain values answer, as `present?`, changes nothing.
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> bool
+      def quiet?(node)
+        plain = node.is_a?(Prism::CallNode) && !node.safe_navigation? && SafeNavigation::ANSWERS.fetch(NilClass).include?(node.name)
+        if node.is_a?(Prism::CallNode) && !plain && !SafeNavigation::COMPARES.include?(node.name)
+          names = reached(node)
+          return false if names.empty? || !@changes_nothing.(names)
+        end
+        node.compact_child_nodes.all? { quiet?(_1) }
       end
 
       # The body of a test that calls a method of self with no argument,

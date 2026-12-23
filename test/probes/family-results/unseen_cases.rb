@@ -57,7 +57,7 @@ CASES = [
   ["Comparable below, clamp of library name", "class Id < Struct.new(:x)\n  def ==(other) = :same\n  def label = self == 1\nend\nclass Sub < Id\n  include Comparable\nend\n", "Sub.new(1).label", "::Id#label"],
   ["Enumerable extended below, a library class name", "class Id\n  def self.select = :many\n  def self.label = select\nend\nclass Sub < Id\n  extend Enumerable\n  def self.each = yield(1)\nend\n", "Sub.label", "::Id.label"],
   ["Comparable by a module of the project below", "module Ordered\n  include Comparable\nend\nclass Id\n  def ==(other) = :same\n  def label = self == 1\nend\nclass Sub < Id\n  include Ordered\nend\n", "Sub.new.label", "::Id#label"],
-  ["module with select, Enumerable later", "module Picks\n  def select = :s\n  def label = select\nend\nclass Rows\n  include Picks\n  include Enumerable\n  def each = yield(1)\nend\n", "Rows.new.label.class", "::Picks#label"],
+  ["module with select, Enumerable later", "module Picks\n  def select = :s\n  def label = select\nend\nclass Rows\n  include Picks\n  include Enumerable\n  def each = yield(1)\nend\n", "Rows.new.label", "::Picks#label"],
   ["return above the class in a loaded file", {"probe.rb" => "require_relative 'extra'\nclass A\n  def title = \"t\"\n  def label = title\nend\nclass B < A\n  def two = title\nend\nrequire_relative 'extra'\n", "extra.rb" => "return if RUBY_VERSION >= \"3\"\nclass B < A\n  def title = 1\nend\n"}, "B.new.two", "::B#two"],
   ["return, library name", {"probe.rb" => "require_relative 'extra'\nclass Id\n  def label = to_s\nend\n", "extra.rb" => "return if RUBY_VERSION >= \"3\"\nclass Id\n  def to_s = :id\nend\n"}, "Id.new.label", "::Id#label"],
   ["constant called before the def, library name", "class Id\n  FIRST = new.to_s\n  def to_s = :id\nend\n", "Id::FIRST", "::Id#to_s"],
@@ -79,4 +79,14 @@ CASES = [
   ["C, conditional include alone below", "module M\n  def title = \"t\"\nend\nclass C\n  def title = 1\n  def two = title\nend\nclass D < C\n  include M if true\nend\n", "D.new.two", "::C#two"],
   ["C, the def comes after, a value before", "module M\n  def title = \"t\"\nend\nclass C\n  include M\n  FIRST = new.title\n  def title = 1\nend\n", "C::FIRST", "::C#title"],
   ["prepend, a class includes it under if", "module M\n  def title = \"t\"\n  def label = title\nend\nclass A\n  prepend M\n  def title = 1\n  def two = title\nend\nclass C\n  include M if true\n  def title = :c\nend\n", "C.new.label", "::M#label"],
+  # A module that code mixes into a value, which may be a class below.
+  ["send(:include)", "module M\n  def title = :m\nend\nclass A\n  def title = 1\nend\nclass B < A\n  send(:include, M)\nend\n", "B.new.title", "A#title"],
+  ["include from the inherited hook", "module M\n  def title = :m\nend\nclass A\n  def title = 1\n  def self.inherited(low)\n    super\n    low.include(M)\n  end\nend\nclass B < A\n  def two = 2\nend\n", "B.new.title", "A#title"],
+  ["include from the included hook of another module", "module M\n  def title = :m\nend\nmodule N\n  def self.included(base) = base.include(M)\nend\nclass A\n  def title = 1\nend\nclass B < A\n  include N\nend\n", "B.new.title", "A#title"],
+  ["singleton include", "module M\n  def title = :m\nend\nclass A\n  def title = 1\nend\nclass Q\n  def go(o = A.new) = o.tap { |x| x.singleton_class.include(M) }.title\nend\n", "Q.new.go", "A#title"],
+  ["singleton prepend by a value", "module M\n  def title = :m\nend\nclass A\n  def title = 1\nend\nclass Q\n  def go(o = A.new, m = M) = o.singleton_class.prepend(m) && o.title\nend\n", "Q.new.go", "A#title"],
+  ["Class.new with include", "module M\n  def title = :m\nend\nclass A\n  def title = 1\nend\nclass Q\n  def go = Class.new(A) { include M }.new.title\nend\n", "Q.new.go", "A#title"],
+  ["Class.new then include", "module M\n  def title = :m\nend\nclass A\n  def title = 1\nend\nclass Q\n  def go = Class.new(A).include(M).new.title\nend\n", "Q.new.go", "A#title"],
+  ["instance_eval extend", "module M\n  def title = :m\nend\nclass A\n  def self.title = 1\nend\nclass B < A\nend\nB.instance_eval { extend M }\n", "B.title", "A.title"],
+  ["to_s above by a hook", "module L\n  def to_s = :l\nend\nclass A\n  def self.inherited(k) = k.include(L)\nend\nclass B < A\n  def to_s = super\nend\n", "B.new.to_s", "B#to_s"],
 ].freeze

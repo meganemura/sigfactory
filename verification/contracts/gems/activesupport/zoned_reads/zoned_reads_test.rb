@@ -17,14 +17,18 @@ class ZonedReadsTest < Minitest::Test
     assert_equal({
       "::Integer" => %w[day hour mday min mon month nsec sec to_i tv_sec usec wday yday year], "::Float" => %w[to_f], "::Date" => %w[to_date],
       "::String" => %w[httpdate iso8601 rfc2822 rfc3339 rfc822 strftime to_formatted_s to_fs to_s xmlschema],
-      "bool" => %w[after? before? between? future? next_day? past? prev_day? today? tomorrow? yesterday?]
+      "bool" => %w[after? before? between? future? next_day? past? prev_day? today? tomorrow? yesterday?],
+      "::ActiveSupport::TimeWithZone" => %w[change], "untyped" => %w[-]
     }, results)
   end
 
   # A duration has no type, and with an argument the checker does not know
-  # it takes the first overload, so no order of overloads is right for `-`.
-  def test_no_arithmetic_has_a_type
-    assert_empty given.keys & %w[+ - since in ago advance change]
+  # it takes the first overload. So the first one of `-` takes no value, and
+  # the others that give a time for a number and a duration have no type.
+  def test_a_difference_has_a_type_for_a_known_time_alone
+    assert_equal ["(bot) -> untyped", "(::Time | ::ActiveSupport::TimeWithZone) -> (::Float | ::Rational)", "(untyped) -> untyped"],
+                 given.fetch("-").fetch(:type).split(/ \| (?=\()/)
+    assert_empty given.keys & %w[+ since in ago advance]
   end
 
   # A class below TimeWithZone, a name the app's code may answer, and a

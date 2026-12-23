@@ -10,7 +10,7 @@ module ::ActionController::Instrumentation
   def redirect_to: (::String | ::Proc | ::Array[untyped] options, ?status: ::Integer | ::Symbol, ?allow_other_host: untyped, ?notice: untyped, ?alert: untyped, ?flash: untyped) -> ::Integer | (*untyped, **untyped) -> untyped
   def render: (?(::String | ::Symbol) template, ?action: untyped, ?template: untyped, ?partial: untyped, ?plain: ::String, ?html: ::String, ?body: ::String?, ?status: untyped, ?layout: untyped, ?formats: untyped, ?content_type: untyped, ?locals: untyped, ?location: untyped) -> ::String | (*untyped, **untyped) -> untyped
   def send_data: (untyped data, ?untyped options) ?{ (untyped) -> untyped } -> untyped
-  def send_file: (untyped path, ?untyped options) ?{ (untyped) -> untyped } -> untyped
+  def send_file: (untyped path, ?untyped options) -> ::ActionDispatch::Response::FileBody
   def view_runtime: () ?{ (untyped) -> untyped } -> untyped
   def view_runtime=: (untyped) ?{ (untyped) -> untyped } -> untyped
 end

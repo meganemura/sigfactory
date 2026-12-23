@@ -176,7 +176,10 @@ module Sigfactory
 
     # COLLECTION, with the classes that a call on one shows to be below an
     # Array, a Hash, or a Set: `class Ids < ::Array[::Integer]` in a signature
-    # gives its elements a type that its own name does not say.
+    # gives its elements a type that its own name does not say. Where another
+    # arm of the receiver is a collection, as in `(::Array[::Tag] | ::String)`,
+    # the call says nothing of the classes beside it: a read of an element from
+    # a value of such a class alone is a call that does.
     # @rbs calls: Array[Parameters::Call]
     # : (Array[Parameters::Call]) -> Regexp
     def self.holding: (Array[Parameters::Call]) -> Regexp

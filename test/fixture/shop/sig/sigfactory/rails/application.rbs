@@ -32,9 +32,9 @@ class ::Rails::Application < ::Rails::Engine
   def initializer: (untyped name, ?untyped opts) ?{ (untyped) -> untyped } -> untyped
   def initializers: () ?{ (untyped) -> untyped } -> untyped
   def isolate_namespace: (untyped mod) ?{ (untyped) -> untyped } -> untyped
-  def key_generator: (?untyped secret_key_base) ?{ (untyped) -> untyped } -> untyped
+  def key_generator: (?untyped secret_key_base) -> ::ActiveSupport::CachingKeyGenerator
   def load_generators: (?untyped app) ?{ (untyped) -> untyped } -> untyped
-  def message_verifier: (untyped verifier_name) ?{ (untyped) -> untyped } -> untyped
+  def message_verifier: (untyped verifier_name) -> ::ActiveSupport::MessageVerifier
   def message_verifiers: () ?{ (untyped) -> untyped } -> untyped
   def migration_railties: () ?{ (untyped) -> untyped } -> untyped
   def name: () ?{ (untyped) -> untyped } -> untyped

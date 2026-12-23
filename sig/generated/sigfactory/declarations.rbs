@@ -15,7 +15,7 @@ module Sigfactory
 
     @method_names: Set[String]?
 
-    @interface_names: Set[String]?
+    @interface_names: Hash[String, Array[String]]?
 
     @written: Array[[ String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool ]]
 
@@ -269,6 +269,12 @@ module Sigfactory
     # @rbs method: String
     # : (String) -> bool
     def interface_method?: (String) -> bool
+
+    # The names of the interfaces that declare a method of the name, with no
+    # leading colons.
+    # @rbs method: String
+    # : (String) -> Array[String]
+    def interfaces_with: (String) -> Array[String]
 
     # Whether the class, module, or interface declares the method, or a
     # module or an interface it includes, for an :instance method, or

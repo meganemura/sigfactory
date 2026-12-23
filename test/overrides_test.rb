@@ -40,6 +40,28 @@ class OverridesTest < Minitest::Test
     assert_empty overrides("class Late\n  include Module.new\nend", settled: Set["Late"]).loose, "the booted app gave the ancestors"
   end
 
+  # A module whose methods code copies runs them on another object.
+  def test_a_module_is_loose_where_its_methods_are_copied
+    ["module Late\n  def self.title = 1\n  module_function :go\nend", "module Late\n  module_function\n  def go = 1\nend", "module Late\nend\nmodule Ref\n  refine(Box) { import_methods Late }\nend", "module Late\nend\nmodule Ref\n  refine(Box) { import_methods Outer::Late }\nend"].each { assert_equal Set["Late"], overrides(_1).loose, _1 }
+    ["Late.send(:module_function, :go)", "Outer::Late.module_function(:go)"].each { assert_equal Set["Late"], overrides("module Late\nend\n#{_1}").loose, _1 }
+    ["refine(Box) { import_methods(*MODS) }", "refine(Box) { send(:import_methods, one) }", "mod.send(:module_function, :go)", "mod.method(:module_function).call(:go)"].each { assert_equal Set["Box", "Crate"], overrides(_1).loose, _1 }
+    assert_empty overrides("# import_methods and module_function\nmodule Late\nend").loose
+  end
+
+  # The parent of a class answers after what the class mixes in, so its member
+  # is no method ahead of the listed one, and still answers the calls of what
+  # the class mixes in.
+  def test_a_member_of_a_parent_answers_what_the_class_does_not_list
+    place = ->(code, name) { overrides(code).unlisted(name, Set[["Row", false]], ->(_, _) { false }, ->(_) { false }) }
+    ["class Row < Struct.new(:title)\nend", "class Row < ::Data.define(:title) { def a = 1 }\n  include Lab\nend"].each do |code|
+      assert_equal "a member of the class made at lib/late.rb:1", place.(code, "title"), code
+      assert_nil place.(code, "size"), code
+      assert_nil overrides(code).place("title", false, ->(_) { false }, ->(owner) { owner == "Row" }), code
+    end
+    ["SimpleDelegator", "::SimpleDelegator", "Delegator"].each { assert_equal "a member of #{_1}, the superclass of Row,", place.("class Row < #{_1}\nend", "size"), _1 }
+    assert_nil place.("class Row < Lab::Delegator\nend", "size")
+  end
+
   # What no outline holds, so that the families read it from here.
   def test_what_a_text_mixes_in_out_of_the_outlines_sight
     mixins = ->(code, settled: Set[]) { overrides(code, settled: settled).mixins.map { [_1.host, _1.mixed, _1.how, _1.direct] } }
@@ -50,6 +72,15 @@ class OverridesTest < Minitest::Test
     assert_empty mixins.("class Late\n  include Loud\nend"), "the outline holds it"
     assert_empty mixins.("class Late\n  prepend Loud\nend", settled: Set["Late"]), "the booted app gave the ancestors"
     assert_equal Set["Late"], overrides("Parent = Loud\nclass Late\n  prepend Parent\nend").loose
+  end
+
+  # A value may be any class or object, so the module counts for every one.
+  def test_the_modules_that_a_text_mixes_into_a_value
+    spread = ->(code) { overrides(code).spread.keys }
+    ["class Late\n  def self.inherited(low) = low.include(Loud)\nend", "class Late\n  send(:include, Loud)\nend", "Class.new(Late) { include Loud }", "Class.new(Late).prepend(Shop::Loud)",
+     "def go(late) = late.singleton_class.include(Loud)", "Late.instance_eval { extend Loud }", "module Loud\n  def self.included(base) = base.extend(self)\nend"].each { assert_equal ["Loud"], spread.(_1), _1 }
+    assert_equal [nil], spread.("def go(late, loud) = late.extend(loud)")
+    ["class Late\n  include Loud\nend", "class Late\n  include Loud if big\nend", "Late.include(Loud)"].each { assert_empty spread.(_1), _1 }
   end
 
   # A class that a block opens stands in no outline either.

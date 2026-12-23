@@ -321,6 +321,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
 - `noted` は、型検査器が注釈をつけて読むアプリの Ruby ファイルの一覧です。
   `path` はファイル、`text` は `DIR` の中の注釈つきの本文（`noted/<path>`）、`original` は sigfactory が読んだときのファイルの SHA-256、`digest` は本文の SHA-256 です。
   注釈は行の終わりのコメント（`@type self`、`@implements`、`@type var`、`@type ivar`）なので、本文はファイルの行と列とコードをそのまま保ちます。
+  `def x = value` の中に注釈が要るときは、その def を `def x ; value` と書き、`end;` を次の行の空白に置きます。
   ファイルそのものに型検査器をかける道具は注釈を読まないので、注釈があって初めて解ける呼び出しが見えません。
   本文は、ファイルの SHA-256 が `original` のままのあいだだけ使ってください。
 - `calls.json`: `{"version": 1, "files": [...]}`。

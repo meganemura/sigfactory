@@ -19,6 +19,10 @@ module Sigfactory
   # behind a test of the host the path is no nil, and behind a test of the
   # class or of the scheme the scheme is none.
   #
+  # `%w[red blue].sample.upcase`: Ruby gives nil for an empty list alone, and
+  # this one shows its elements, none of them nil. A constant of the same file
+  # that holds such a list frozen shows them too.
+  #
   # `assert_in_delta 60, seconds, 2`: Minitest only compares the delta, so any
   # number will do, and its signature names Float.
   #
@@ -27,6 +31,10 @@ module Sigfactory
   class LibraryGaps
     OPEN3 = /\ACannot find compatible overloading of method `(?:capture2e?|capture3|popen2e?|popen3)` of type `singleton\(::Open3\)`/ #: Regexp
     PART = /\AType `\((?:::String \| nil|nil \| ::String)\)` does not have method/ #: Regexp
+    MAYBE = /\AType `(?=[^`]*(?:\| nil\b|\(nil \|))\([^`]*\)` does not have method/ #: Regexp
+
+    # Array's methods that give an element, and nil only where there is none.
+    PICKS = %i[first last sample min max].freeze #: Array[Symbol]
 
     NUMBER = /\ACannot pass a value of type `::(?:Integer|Rational|BigDecimal|ActiveSupport::Duration)` as an argument of type `::Float`/ #: Regexp
 
@@ -41,6 +49,9 @@ module Sigfactory
     # The tests of a URI's host that hold only where it has one.
     HOSTS = %i[present?].freeze #: Array[Symbol]
     WEB = %w[URI::HTTP URI::HTTPS ::URI::HTTP ::URI::HTTPS].freeze #: Array[String]
+
+    # What an element is written as that is no nil.
+    VALUES = [Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode, Prism::ArrayNode, Prism::HashNode].freeze #: Array[singleton(Prism::Node)]
 
     # @rbs @text: ^(String) -> String?
     # @rbs @trees: Hash[String, Prism::ProgramNode]
@@ -60,7 +71,7 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def known?(diagnostic)
-      return false unless [OPEN3, PART, NUMBER].any? { _1.match?(diagnostic.message) }
+      return false unless [OPEN3, MAYBE, NUMBER].any? { _1.match?(diagnostic.message) }
 
       program = @trees[diagnostic.path] ||= Prism.parse(@text.call(diagnostic.path) || "").value
       if OPEN3.match?(diagnostic.message)
@@ -72,7 +83,7 @@ module Sigfactory
         call.is_a?(Prism::CallNode) && call.receiver.nil? && !@defines.call(call.name.to_s, nil)
       else
         way = down(program) { |node| node.is_a?(Prism::CallNode) && at?(node.message_loc, diagnostic) }
-        !way.nil? && part?(way)
+        !way.nil? && (picked?(way, program) || (PART.match?(diagnostic.message) && part?(way)))
       end
     end
 
@@ -157,6 +168,33 @@ module Sigfactory
         node.name == name
       else false
       end
+    end
+
+    # Whether the call is on an element of a list that shows it has one.
+    # @rbs way: Array[Prism::Node]
+    # @rbs program: Prism::Node
+    #: (Array[Prism::Node], Prism::Node) -> bool
+    def picked?(way, program)
+      call = way.last
+      pick = call.receiver if call.is_a?(Prism::CallNode)
+      return false unless pick.is_a?(Prism::CallNode) && PICKS.include?(pick.name) && pick.arguments.nil? && pick.block.nil?
+      return false if @defines.call(pick.name.to_s, "Array")
+
+      list = pick.receiver
+      list = frozen_list(list.name, program) if list.is_a?(Prism::ConstantReadNode)
+      list.is_a?(Prism::ArrayNode) && list.elements.any? && list.elements.all? { VALUES.include?(_1.class) }
+    end
+
+    # The list that the file's one write of a constant of that name freezes.
+    # @rbs name: Symbol
+    # @rbs program: Prism::Node
+    #: (Symbol, Prism::Node) -> Prism::Node?
+    def frozen_list(name, program)
+      writes = [] #: Array[Prism::Node]
+      each(program) { writes << _1 if (_1.is_a?(Prism::ConstantWriteNode) || _1.is_a?(Prism::ConstantOrWriteNode) || _1.is_a?(Prism::ConstantTargetNode)) && _1.name == name }
+      only = writes.first
+      value = only.value if writes.one? && only.is_a?(Prism::ConstantWriteNode)
+      value.receiver if value.is_a?(Prism::CallNode) && value.name == :freeze && value.arguments.nil?
     end
 
     # Whether the call is on a part of a URI that a test in front of it rules

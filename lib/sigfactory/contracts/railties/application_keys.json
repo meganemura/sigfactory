@@ -1,0 +1,272 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "railties/application_keys: ActiveSupport::CachingKeyGenerator#generate_key",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/key_generator.rb",
+          "key": "ActiveSupport::CachingKeyGenerator#generate_key@0",
+          "bodies": [
+            "9364810b90b60fbcb7b4187ed17040354996aa82668a8587ada8e5d64e6e41a3",
+            "9e28f26de2196112fb4dcd037acd52f516e41df1b51dabc87d5029e2a06c09ab"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/key_generator.rb",
+          "key": "ActiveSupport::CachingKeyGenerator#initialize@0",
+          "bodies": [
+            "1bf7649923fca74ca23da16d9ad12406f4e03e3a6d455eeae00ffffb4cff75ef",
+            "6f3e365181e2702303b8179be42de4cbd22a8e29d16127fb4a77eb90ffd07782"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/key_generator.rb",
+          "key": "ActiveSupport::KeyGenerator#generate_key@0",
+          "bodies": [
+            "8490f5fb90bee182555ede1ca5c1ad641bbf830106e7b1701aad8f921489b177"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/application.rb",
+          "key": "Rails::Application#key_generator@0",
+          "bodies": [
+            "1336be2fdca753e61e444039c4fec0f1954ba591e51819cd8767f316b365e188"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::CachingKeyGenerator",
+          "name": "generate_key",
+          "gem": "activesupport",
+          "path": "lib/active_support/key_generator.rb",
+          "shape": "(*untyped args)",
+          "type": "(*untyped args) -> ::String",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::CachingKeyGenerator#generate_key",
+            "ActiveSupport::CachingKeyGenerator#initialize",
+            "ActiveSupport::KeyGenerator#generate_key",
+            "Rails::Application#key_generator"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "only the application's own defs put a key generator or a verifier in the tables they keep",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "railties/application_keys: Rails::Application#key_generator",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails/application.rb",
+          "key": "Rails::Application#key_generator@0",
+          "bodies": [
+            "1336be2fdca753e61e444039c4fec0f1954ba591e51819cd8767f316b365e188"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::Application",
+          "name": "key_generator",
+          "gem": "railties",
+          "path": "lib/rails/application.rb",
+          "shape": "(?untyped secret_key_base)",
+          "type": "(?untyped secret_key_base) -> ::ActiveSupport::CachingKeyGenerator",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rails::Application#key_generator"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::CachingKeyGenerator"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "only the application's own defs put a key generator or a verifier in the tables they keep",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "railties/application_keys: Rails::Application#message_verifier",
+      "premises": [
+        {
+          "gem": "railties",
+          "path": "lib/rails/application.rb",
+          "key": "Rails::Application#message_verifier@0",
+          "bodies": [
+            "21b2f910741844dab121bf781c61af9b67105b4b91215e1346bb1b96ce160ec6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "railties",
+          "path": "lib/rails/application.rb",
+          "key": "Rails::Application#message_verifiers@0",
+          "bodies": [
+            "5eb4b2119783058019357a1734cfbac22ac93b0c03de267d5319ee99959e2017",
+            "657f7074ed5689e1dc27d7bac7cb3c5615010ea31ea1a27e9db599d43d863055"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/message_verifiers.rb",
+          "key": "ActiveSupport::MessageVerifiers#build@0",
+          "bodies": [
+            "4481ea174c8436ea4893952e633a1d718ab8489fab099eb7b566e895c6090538"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/messages/rotation_coordinator.rb",
+          "key": "ActiveSupport::Messages::RotationCoordinator#[]@0",
+          "bodies": [
+            "d78e5c6fbc45b635103481738c768f6df0790a681bcec8cb21da4d478ce5f75f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/messages/rotation_coordinator.rb",
+          "key": "ActiveSupport::Messages::RotationCoordinator#build_with_rotations@0",
+          "bodies": [
+            "8ef1b335688cad82551ac3cb37b775bea1b0c9c1733c59047ecc35896ed01e92"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/messages/rotator.rb",
+          "key": "ActiveSupport::Messages::Rotator#fall_back_to@0",
+          "bodies": [
+            "7e301733f5fccccffba820128f6cef2dfab9da5bc9fea1f1b31bbb4c26a80f8a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::Application",
+          "name": "message_verifier",
+          "gem": "railties",
+          "path": "lib/rails/application.rb",
+          "shape": "(untyped verifier_name)",
+          "type": "(untyped verifier_name) -> ::ActiveSupport::MessageVerifier",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": "@message_verifiers",
+          "writers": [
+            "message_verifiers"
+          ],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rails::Application#message_verifier",
+            "Rails::Application#message_verifiers",
+            "ActiveSupport::MessageVerifiers#build",
+            "ActiveSupport::Messages::RotationCoordinator#[]",
+            "ActiveSupport::Messages::RotationCoordinator#build_with_rotations",
+            "ActiveSupport::Messages::Rotator#fall_back_to"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "Rails::Application#message_verifiers"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::MessageVerifier"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "only the application's own defs put a key generator or a verifier in the tables they keep",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}
