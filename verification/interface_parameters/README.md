@@ -32,7 +32,10 @@ S is empty for two kinds of parameters. For one, some way through the body asks 
 `lib/sigfactory/any_value.rb` tells the second kind apart, so that a reader of the untyped list knows where a type is missing.
 It holds only where every read of the parameter, and of each local that may hold it, is one of these: a test, the value given back, a method that every object answers in public, the right side of a comparison whose left side is a value of Ruby's own or a record (where no text of the app defines a comparison), an array or a hash that goes nowhere else, an argument of a method of the app that takes any value there, and a call on it, or with it as an argument, for which the checker knows a class of it. The parameter is untyped to the checker, so it knows one only below a test such as `is_a?(String)`. `x || other` and `x && other` only test the left side, so such an argument is read as `x` where nothing asks anything of the other side. Every other read settles nothing: storing it, a library's method, a block or a `yield`, `case` with a computed value, a `super` that names no arguments, `binding`, and an `eval`.
 The claim is about the body alone. What the caller does with a value that the method gives back is the caller's.
-No type is written from it. The RBS says `untyped` as before, and the row in `results.json` has `any`.
+The RBS says so in one of two ways, and the rows in `results.json` have `any`, with what is written as `takes`. Neither is a weaker way to say `untyped`: each says that the reads were all followed. They are counted apart, and no parameter gets one because its reads could not be followed.
+Where some way through the body calls a method that every object answers, the type is the interface of all such methods: `::Sigfactory::_Needs_to_s` for `greeting`. Every object but a `BasicObject` has them, and a `BasicObject` makes `greeting` raise, so `top` would say too much. This interface may hold a method that only some ways call, which an interface of needs may not, since only a `BasicObject` lacks one.
+Where no way calls anything on it, the type is `top`. A body that reads it in a way a checker does not take for a `top` gets the overload for the body, with `untyped` in its place. That overload stands first then: checkers read the body's parameter as the union of the overloads, and take the first of `untyped` and `top` in it.
+The callers are asked as for an interface. A checker refuses a `BasicObject`, a `void`, a `top`, and a value it knows only by an interface without those methods. Any such line takes the type away, and the row then has `any` alone.
 
 ## The class that a library raises without
 
@@ -72,7 +75,7 @@ S is read again twice, with `d` true in each test of it and with `d` false: S(tr
 Both hold S, and each is a claim of the same kind as S about the runs where `d` is so.
 The method gets the overloads `(S(false) x, false | nil d)`, `(S(true) x, true d)` and `(S(true) and S(false) x, untyped d)`, without those that say no more than the last one.
 The last one asks for more than some of its calls need, since a type cannot leave `true` out of `bool`. So it is no claim about those calls, and the seventh condition decides: a call that it refuses has to raise surely, with the flag written as a literal or left to a literal default, or the flag is left out and S stays.
-Where S(false) is empty, the first overload takes any value. The parameter is then counted as untyped, though a call with a true flag is held.
+Where S(false) is empty, the reads that run with `d` false are asked as in "A parameter that takes any value". Where all of them were followed, the first overload says what is written there, and the parameter counts with the interfaces. Else it says `untyped`, and the parameter is counted as untyped, though a call with a true flag is held. The same goes for S(true).
 
 ## What a trial gave
 
