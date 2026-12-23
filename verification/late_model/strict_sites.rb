@@ -1,5 +1,6 @@
 require "test_helper"
 require "open3"
+require "json"
 
 # One action per partial. A shared template diagnostic cannot identify which
 # of its callers supplied a nil value. This fixture makes attribution unique.
@@ -31,14 +32,17 @@ class StrictSites < Minitest::Test
                   "class OrdersController < ActionController::Base\n#{methods.join("\n")}\nend\n")
       script = <<~'SRC'
         require "./config/environment"
+        require "json"
         ARGV.each do |action|
+          body = nil
           begin
             status, _, body = OrdersController.action(action).call(Rack::MockRequest.env_for("/"))
-            abort unless status == 200
-            puts body.each.to_a.join.strip
+            puts JSON.generate([action, status, body.each.to_a.join.bytes])
           rescue ActionView::Template::Error => e
             raise unless e.cause.is_a?(NoMethodError) && e.cause.name == :upcase
-            puts e.cause.receiver.class.name
+            puts JSON.generate([action, "NoMethodError", e.cause.receiver.class.name])
+          ensure
+            body.close if body.respond_to?(:close)
           end
         end
       SRC
@@ -46,9 +50,17 @@ class StrictSites < Minitest::Test
         Open3.capture3(RbConfig.ruby, "-e", script, *CASES.keys, chdir: root)
       end
       assert ok.success?, err
-      actual = out.lines.map(&:strip)
-      assert_equal CASES.values.map { |row| row.last == "NilClass" ? nil_result : row.last }, actual
-      failed = CASES.keys.zip(actual).filter_map { |name, value| name if value.end_with?("NilClass", "::Session") }
+      actual = out.lines.map { JSON.parse(_1) }
+      expected = CASES.map do |name, (_, _, result)|
+        result = nil_result if result == "NilClass"
+        if ["NilClass", "ActionDispatch::Request::Session"].include?(result)
+          [name, "NoMethodError", result]
+        else
+          [name, 200, "#{result}\n".bytes]
+        end
+      end
+      assert_equal expected, actual
+      failed = actual.filter_map { |name, status, _| name if status == "NoMethodError" }
       code, msg, err = Shop.sigfactory(root, "check", "--no-baseline")
       assert_includes [0, 1], code, err
       facts = Sigfactory::Facts.load(File.join(root, ".sigfactory/facts.json"))
