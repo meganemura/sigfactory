@@ -1,0 +1,408 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actiontext/rich_text_fragments: ActionText::Content#fragment",
+      "premises": [
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/content.rb",
+          "key": "ActionText::Content#initialize@0",
+          "bodies": [
+            "0d2e793c260f3c4a5fa0b74fea4c2699a46185ca86ac67eb1f07d904eb17e3f5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/content.rb",
+          "key": "ActionText::Content::<<self#fragment_by_canonicalizing_content@0",
+          "bodies": [
+            "97700547f102d467230b54b9b0c9e58f7dbfb688a941b7ceb73f6a88b77fc59f",
+            "fc7b18b8aa9ca60ac092aa30b1d89bc1d1a1f535b413d306f84ef792a40bd7bb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/attachment_gallery.rb",
+          "key": "ActionText::AttachmentGallery::<<self#fragment_by_canonicalizing_attachment_galleries@0",
+          "bodies": [
+            "fd533ebb9a6c81dff0dca841430b09fc117694c1d21c1e2fa68bc35565670125"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/attachment_gallery.rb",
+          "key": "ActionText::AttachmentGallery::<<self#fragment_by_replacing_attachment_gallery_nodes@0",
+          "bodies": [
+            "559c74fef4b239d27d463c8fd20a96da71ed8adcec3f19aa014f9a7ae4b090fe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "key": "ActionText::Fragment::<<self#wrap@0",
+          "bodies": [
+            "594efcabd70fd5719577c9076cec4587114e5a9088e816402ceb7eb819907f53"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "key": "ActionText::Fragment::<<self#from_html@0",
+          "bodies": [
+            "b984c05b32afb0e5451e94a335f576207f1b95aa9ba6f341769f5d13506a2881"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/markdown_conversion.rb",
+          "key": "ActionText::MarkdownConversion#fragment_by_unwrapping_raw_markdown_tags@0",
+          "bodies": [
+            "8d8e06bc05d6fefffdfd6ee169b569423927e09bc8074e499c065b4ea01eef46"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "key": "ActionText::Fragment#update@0",
+          "bodies": [
+            "a967edd76ae087292eb28d86b8f225edbe90982de54dde8eee9b120b463629a5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionText::Content",
+          "name": "fragment",
+          "gem": "actiontext",
+          "path": "lib/action_text/content.rb",
+          "shape": "()",
+          "type": "() -> ::ActionText::Fragment",
+          "defined_by": null,
+          "statement": null,
+          "reads": "@fragment",
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionText::Content#initialize",
+            "ActionText::Content::<<self#fragment_by_canonicalizing_content",
+            "ActionText::AttachmentGallery::<<self#fragment_by_canonicalizing_attachment_galleries",
+            "ActionText::AttachmentGallery::<<self#fragment_by_replacing_attachment_gallery_nodes",
+            "ActionText::Fragment::<<self#wrap",
+            "ActionText::Fragment::<<self#from_html",
+            "ActionText::MarkdownConversion#fragment_by_unwrapping_raw_markdown_tags",
+            "ActionText::Fragment#update"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionText::Fragment#update"
+          ],
+          "closed": true,
+          "makes": [
+            "ActionText::Fragment"
+          ],
+          "core": [
+            "ActionText::Content::<<self#fragment_by_canonicalizing_content",
+            "ActionText::AttachmentGallery::<<self#fragment_by_canonicalizing_attachment_galleries",
+            "ActionText::AttachmentGallery::<<self#fragment_by_replacing_attachment_gallery_nodes",
+            "ActionText::Fragment::<<self#wrap",
+            "ActionText::Fragment::<<self#from_html"
+          ],
+          "kept_names": [
+            "fragment_by_unwrapping_raw_markdown_tags"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actiontext/rich_text_fragments: ActionText::Fragment#replace",
+      "premises": [
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "key": "ActionText::Fragment#replace@0",
+          "bodies": [
+            "050300dfd9e6a19bf1865131b61d7086a13851df79b4accc91bfc500c80bed7f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "key": "ActionText::Fragment#update@0",
+          "bodies": [
+            "a967edd76ae087292eb28d86b8f225edbe90982de54dde8eee9b120b463629a5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionText::Fragment",
+          "name": "replace",
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "shape": "(untyped selector)",
+          "type": "(untyped) { (untyped) -> untyped } -> ::ActionText::Fragment",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionText::Fragment#replace",
+            "ActionText::Fragment#update"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionText::Fragment#update"
+          ],
+          "closed": true,
+          "makes": [
+            "ActionText::Fragment"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actiontext/rich_text_fragments: ActionText::Fragment#update",
+      "premises": [
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "key": "ActionText::Fragment#update@0",
+          "bodies": [
+            "a967edd76ae087292eb28d86b8f225edbe90982de54dde8eee9b120b463629a5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionText::Fragment",
+          "name": "update",
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "shape": "()",
+          "type": "() { (untyped) -> untyped } -> ::ActionText::Fragment",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionText::Fragment#update"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActionText::Fragment"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actiontext/rich_text_fragments: ActionText::Fragment::<<self#from_html",
+      "premises": [
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "key": "ActionText::Fragment::<<self#from_html@0",
+          "bodies": [
+            "b984c05b32afb0e5451e94a335f576207f1b95aa9ba6f341769f5d13506a2881"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionText::Fragment::<<self",
+          "name": "from_html",
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "shape": "(untyped html)",
+          "type": "(untyped) -> ::ActionText::Fragment",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionText::Fragment::<<self#from_html"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActionText::Fragment"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actiontext/rich_text_fragments: ActionText::Fragment::<<self#wrap",
+      "premises": [
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "key": "ActionText::Fragment::<<self#wrap@0",
+          "bodies": [
+            "594efcabd70fd5719577c9076cec4587114e5a9088e816402ceb7eb819907f53"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "key": "ActionText::Fragment::<<self#from_html@0",
+          "bodies": [
+            "b984c05b32afb0e5451e94a335f576207f1b95aa9ba6f341769f5d13506a2881"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionText::Fragment::<<self",
+          "name": "wrap",
+          "gem": "actiontext",
+          "path": "lib/action_text/fragment.rb",
+          "shape": "(untyped fragment_or_html)",
+          "type": "(untyped) -> ::ActionText::Fragment",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionText::Fragment::<<self#wrap",
+            "ActionText::Fragment::<<self#from_html"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": true,
+          "makes": [
+            "ActionText::Fragment"
+          ],
+          "core": [
+            "ActionText::Fragment::<<self#from_html"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

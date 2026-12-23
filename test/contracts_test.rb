@@ -244,6 +244,15 @@ class ContractsTest < Minitest::Test
     assert_match(/names a registry entry is answered by an ancestor/, refusal.(CURRENT.with(registry: "stack")))
   end
 
+  # Array answers compact_blank with Enumerable's def, whose type is not
+  # the same for every class below Enumerable.
+  def test_an_array_may_be_answered_by_its_ancestor_and_name_its_elements
+    list = STACK.with(owner: "Array", type: "() -> ::Array[E]", expands: nil)
+    lists = C::Contract.new(name: "paper/lists", premises: [FOLD], typed: [list], guards: [], assumed: [])
+    assert_equal [lists], C.read(C.dump([lists]))
+    assert_equal [%w[E], %w[K V], []], ["() -> ::Array[E]", "() -> ::Hash[K, V]", "(::Integer) -> ::String"].map { C.variables(_1) }
+  end
+
   def test_the_types_name_the_classes_an_app_has_to_know
 
     members = [FOLDS.typed.first, C::Member.new(owner: "Ink", name: "mix", gem: "ink", path: "lib/ink.rb", shape: "()", type: "() { (::Ink::Drop) -> void } -> (::Array[::Ink::_Wet] | ::Paper::Crease | nil)", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)]
@@ -313,6 +322,13 @@ class ContractsTest < Minitest::Test
       actionpack/request_and_response: ActionController::Metal#response
       actionpack/request_and_response: ActionDispatch::Response#headers
       actionpack/sent_files: ActionController::Instrumentation#send_file
+      actiontext/plain_text: ActionText::Content#to_plain_text
+      actiontext/plain_text: ActionText::Fragment#to_plain_text
+      actiontext/rich_text_fragments: ActionText::Content#fragment
+      actiontext/rich_text_fragments: ActionText::Fragment#replace
+      actiontext/rich_text_fragments: ActionText::Fragment#update
+      actiontext/rich_text_fragments: ActionText::Fragment::<<self#from_html
+      actiontext/rich_text_fragments: ActionText::Fragment::<<self#wrap
       actionview/html_results: ActionView::Helpers::AssetTagHelper#image_tag
       actionview/html_results: ActionView::Helpers::FormHelper#form_with
       actionview/html_results: ActionView::Helpers::OutputSafetyHelper#raw
@@ -329,14 +345,29 @@ class ContractsTest < Minitest::Test
       activejob/enqueued_jobs: ActiveJob::Enqueuing::ClassMethods#perform_later
       activemodel/error_messages: ActiveModel::Errors#full_messages
       activemodel/model_errors: ActiveModel::Validations#errors
+      activesupport/made_texts: ActiveSupport::Digest::<<self#hexdigest
+      activesupport/made_texts: ActiveSupport::JSON::<<self#encode
+      activesupport/made_texts: ActiveSupport::MessageVerifier#generate
+      activesupport/made_texts: Array#compact_blank
+      activesupport/made_texts: Array#to_sentence
+      activesupport/made_texts: Hash#compact_blank
+      activesupport/made_texts: String#demodulize
+      activesupport/made_texts: String#parameterize
+      activesupport/made_texts: String#remove
+      activesupport/made_texts: String#singularize
+      activesupport/made_texts: String#squish
+      activesupport/made_texts: String#truncate
+      activesupport/made_texts: String#underscore
       activesupport/zone_times: ActiveSupport::TimeZone#at
       activesupport/zone_times: ActiveSupport::TimeZone#now
       activesupport/zone_times: Time::<<self#current
       activesupport/zone_times: Time::<<self#zone
       activesupport/zone_times: Time::<<self#zone_default
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#-
       activesupport/zoned_reads: ActiveSupport::TimeWithZone#after?
       activesupport/zoned_reads: ActiveSupport::TimeWithZone#before?
       activesupport/zoned_reads: ActiveSupport::TimeWithZone#between?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#change
       activesupport/zoned_reads: ActiveSupport::TimeWithZone#day
       activesupport/zoned_reads: ActiveSupport::TimeWithZone#future?
       activesupport/zoned_reads: ActiveSupport::TimeWithZone#hour

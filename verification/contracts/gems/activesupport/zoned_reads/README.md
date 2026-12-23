@@ -19,6 +19,8 @@ Before this contract, every method of it but `blank?`, `present?`, and what Comp
 | `past?`, `future?`, `today?`, `tomorrow?`, `next_day?`, `yesterday?`, `prev_day?` | `() -> bool` |
 | `before?`, `after?` | `(untyped other) -> bool` |
 | `between?` | `(untyped min, untyped max) -> bool` |
+| `change` | `(untyped options) -> ::ActiveSupport::TimeWithZone` |
+| `-` | `(::Time \| ::ActiveSupport::TimeWithZone other) -> (::Float \| ::Rational)`, and `untyped` for any other argument |
 
 The parameters keep the shape of the skeleton, so no call that runs is refused.
 
@@ -30,6 +32,8 @@ Every method reads `utc` or `time`, and both are a `Time`:
 - Where it is given a local time instead, `@time` is kept when it answers `utc?` with true, and made with `Time.utc` when not. So `ActiveSupport::TimeWithZone.new(nil, zone, DateTime.now.new_offset(0))` holds a DateTime. Each method above gives the same class for it, which the conformance reads too.
 - `utc` and `time` add an offset to the other one, which gives a Time again.
 
+`change` ends in `self.class.new`, so it gives a zoned time whatever the options are.
+`-` asks both times for their Time in UTC and subtracts them with Ruby's own `Time#-`, behind two bodies of Active Support that are read here.
 `before?` and `after?` are aliases of Comparable's `<` and `>`, which give true or false or raise.
 `to_fs` ends in `to_s` of what a formatter gives, in `strftime`, or in `to_s`.
 
@@ -49,10 +53,14 @@ A compiled extension of a gem that defines such a method in C is not told apart.
 
 ## What is left out
 
-**`-`, `+`, `since`, `in`, `ago`, `advance`, and `change`.**
-`-` gives a Float for another time, and a zoned time for a number or a duration.
-A type with one overload for each is exact, and both checkers take the first overload that fits where they do not know the argument: `created_at - 1.day` was then a Float.
-The others give a zoned time only where the Time they add to is Ruby's own, and few calls of the four apps gain from them.
+**`+`, `since`, `in`, `ago`, and `advance`.**
+They give a zoned time only where the Time they add to is Ruby's own, and few calls of the four apps gain from them.
+
+**`-` for what is not known to be a time.**
+It gives a number for another time, and a zoned time for a number or a duration.
+Both checkers take the first overload that fits where they do not know the argument, so `created_at - 1.day` would be a number with the overload for a time in front.
+The first overload takes `bot`, a value that does not exist, and gives `untyped`. An argument with no type stops there, and one known to be a time goes on to the second.
+The number is a Float, or a Rational where both times hold a DateTime.
 
 **Durations.** `5.minutes`, `1.hour`, and the others stay untyped.
 Their class, `ActiveSupport::Duration`, is no Numeric, and Ruby takes one where a signature asks for a Numeric: `sleep 5.seconds`, `http.open_timeout = 7.seconds`, and `Time.now - 1.day` all run, and a checker that knows the class refuses each.

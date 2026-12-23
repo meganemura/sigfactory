@@ -11,7 +11,8 @@ require_relative "../../../contract"
 
 module Contracts
   class ZonedReads < Contract
-    about "the readers, formats, and questions of an ActiveSupport::TimeWithZone give the class that the Time it holds gives: an Integer, a Float, a Date, a String, or a bool."
+    about "the readers, formats, and questions of an ActiveSupport::TimeWithZone give the class that the Time it holds gives: an Integer, a Float, a Date, a String, or a bool. " \
+      "The difference of two times is a number, and change gives a time in the zone."
 
     ZONED = "ActiveSupport::TimeWithZone"
     # The readers that one loop defines in a version of the gem, and that
@@ -68,11 +69,13 @@ module Contracts
         "ActiveSupport::TimeWithZone#today?: time.today?",
         "ActiveSupport::TimeWithZone#tomorrow?: time.tomorrow?",
         "ActiveSupport::TimeWithZone#yesterday?: time.yesterday?",
-        "ActiveSupport::TimeWithZone#between?: utc.between?(min, max)"
+        "ActiveSupport::TimeWithZone#between?: utc.between?(min, max)",
+        "ActiveSupport::TimeWithZone#-: getutc - other.getutc",
+        "ActiveSupport::TimeWithZone#change: self.class.new(nil, new_zone, new_time, periods.include?(period) ? period : nil)"
       ],
       "lib/active_support/core_ext/time/calculations.rb" => [
         "Time#plus_with_duration: plus_without_duration(other)", "Time#advance: time_advanced_by_date.since(seconds_to_advance)",
-        "Time#since: self + seconds"
+        "Time#since: self + seconds", "Time#minus_with_duration: minus_without_duration(other)", "Time#minus_with_coercion: other = other.comparable_time if other.respond_to?(:comparable_time)"
       ],
       "lib/active_support/core_ext/time/conversions.rb" => ["Time#to_fs: formatter.respond_to?(:call) ? formatter.call(self).to_s : strftime(formatter)"],
       "lib/active_support/core_ext/date_and_time/calculations.rb" => [
@@ -98,7 +101,8 @@ module Contracts
     HELD = [*defs("initialize"), *CALLED, *MOVED].freeze
     CORE = ["Time::<<self#utc", "Time#+"].freeze
     # The defs that answer one of these under another name.
-    CORE_AS = { "Time#+" => "Time#plus_with_duration", "#{ZONED}#getlocal" => "#{ZONED}#localtime" }.freeze
+    CORE_AS = { "Time#+" => "Time#plus_with_duration", "#{ZONED}#getlocal" => "#{ZONED}#localtime",
+      "Time#-" => "Time#minus_with_coercion", "#{ZONED}#getutc" => "#{ZONED}#utc" }.freeze
     VARIABLES = %w[@time @utc].freeze
 
     def self.reads(name, type, by: [], calls: [], core: [], **more)
@@ -142,12 +146,23 @@ module Contracts
         alias_of: sign, defined_by: "alias_method :#{name}, :#{sign}", shape: "(untyped)"
     end
 
+    # The time that change is given moves the clock or the zone, and the
+    # last line makes a new object.
+    reads "change", "(untyped) -> ::#{ZONED}", makes: [ZONED]
+    # A number for another time, and a zoned time for a duration or a
+    # number. A checker that does not know an argument takes the first
+    # overload that fits, so the first one takes no value and gives untyped:
+    # only an argument known to be a time reaches the second. Two times that
+    # hold a DateTime differ by a Rational.
+    reads "-", "(bot) -> untyped | (::Time | ::#{ZONED}) -> (::Float | ::Rational) | (untyped) -> untyped",
+      by: ["Time#minus_with_coercion", "Time#minus_with_duration"], core: ["#{ZONED}#getutc", "Time#getutc", "Time#-"]
+
     # The class each method gave in the conformance, for every zoned time
     # it made.
     CLASSES = gives.to_h do |row|
       type = row.fetch(:type).split(" -> ").last.delete_prefix("::")
       [row.fetch(:method).split("#", 2).last, type == "bool" ? %w[FalseClass TrueClass] : [type]]
-    end.freeze
+    end.merge("-" => %w[Float Rational]).freeze
     SEEN = { classes: CLASSES }.freeze
 
     def self.write(page)

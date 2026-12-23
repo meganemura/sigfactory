@@ -244,6 +244,14 @@ module Sigfactory
       "current_time" => "sigfactory types it by the default zone the app boots with, and here Time.zone_default holds no time zone, " \
                         "or a class below Time answers current itself or a text writes the zone past Time.zone=, so it stays untyped",
       "zoned_times" => "sigfactory types it where the library alone makes a zoned time, and here a class may inherit from ActiveSupport::TimeWithZone, so it stays untyped",
+      "plain_strings" => "sigfactory types it where each String copies itself and gives its text with Ruby's own methods, and here a class below String has a dup, a to_s, or a part of its own, so it stays untyped",
+      "transliterated_strings" => "sigfactory types it where I18n's own backend transliterates with a table, and here a locale's rule may be a Proc, the backend is another one, " \
+                                  "or a class below String has a dup or a to_s of its own, so it stays untyped",
+      "plain_lists" => "sigfactory types it where Ruby's own reject answers, and here a class below Array or Hash has its own, so it stays untyped",
+      "library_digests" => "sigfactory types it where a digest class of OpenSSL's or Ruby's own hashes the text, and here ActiveSupport::Digest.hash_digest_class is another one, so it stays untyped",
+      "library_json" => "sigfactory types it where Active Support's own encoder writes the text, and here ActiveSupport.json_encoder or the generator of the json gem is another one, so it stays untyped",
+      "library_base64" => "sigfactory types it where Base64's own methods encode the message, and here a file may define one of them again, so it stays untyped",
+      "library_plain_text" => "sigfactory types it where Action Text's own rules make the text of each node, and here a file may define a plain_text_for_ method of its own, so it stays untyped",
       "whole_responses" => "sigfactory types it where the library alone makes a response, and here a class of the app or its tests may inherit from ActionDispatch::Response, " \
                            "or a text hands that class on, so it stays untyped",
       "plain_renders" => "sigfactory types a render that passes only template options and Strings, and here a renderer was added under one of those keys " \
@@ -350,6 +358,42 @@ module Sigfactory
         model.with(attributes: model.attributes.map(&open), virtual_attributes: model.virtual_attributes.map(&open), associations:)
       end)
     end
+
+    # The facts without the type of each column that Action Text's content
+    # loads, where the app may not hold the bodies that give it: one that a
+    # contract stands on, or one that code after the boot may replace.
+    # @rbs facts: Facts
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs written: Hash[String, String]
+    #: (Facts, Array[Contracts::Contract], Hash[String, String]) -> Facts
+    def self.loaded(facts, contracts, written)
+      return facts unless rich_texts?(facts)
+
+      reason = Contracts.unforwarded(contracts, facts.bodies, CONTENT_LOADER)
+      reason ||= "#{written.fetch(CONTENT_LOADER)} may replace a method that loads the content of a rich text" if written.key?(CONTENT_LOADER)
+      return facts unless reason
+
+      facts.with(models: facts.models.map do |model|
+        model.with(attributes: model.attributes.map { |attribute| rich_text?(attribute) ? attribute.with(reads: nil, untyped: reason) : attribute })
+      end)
+    end
+
+    # @rbs facts: Facts
+    #: (Facts) -> bool
+    def self.rich_texts?(facts) = facts.models.any? { |model| model.attributes.any? { rich_text?(_1) } }
+
+    # @rbs attribute: Facts::Attribute
+    #: (Facts::Attribute) -> bool
+    def self.rich_text?(attribute) = attribute.type == "ActiveRecord::Type::Serialized" && attribute.reads == "::ActionText::Content"
+
+    # The method whose contract says what such a column gives, and what a
+    # call of it runs, each with the class or module that answers it.
+    CONTENT_LOADER = "ActionText::Serialization#load" #: String
+    CONTENT_LOADS = [
+      ["load", "ActionText::Content::<<self"], ["load", "ActionText::Serialization::ClassMethods"], ["new", "ActionText::Content::<<self"],
+      ["deserialize", "ActiveRecord::Type::Serialized"], ["default_value?", "ActiveRecord::Type::Serialized"], ["serialize", "ActiveRecord::Type::Serialized"],
+      ["cast", "ActiveModel::Type::Helpers::Mutable"]
+    ].freeze #: Array[[String, String]]
 
     # The names of the instance methods of a model that are not the ones Rails
     # makes for its columns, associations, and enums: the defs of the model
@@ -1328,7 +1372,7 @@ module Sigfactory
       # @rbs files: bool
       # @rbs hypotheses: Array[String]
       def initialize(facts, declared, outlines = [], contracts = [], decisions = Results::NONE, written: {}, calls: nil, files: true, hypotheses: []) #: void
-        facts = Signatures.unsettled(facts, written)
+        facts = Signatures.loaded(Signatures.unsettled(facts, written), contracts, written)
         @module_calls = calls
         @hypotheses = hypotheses
         # The modules of the test libraries matter only where a spec group
@@ -3904,7 +3948,7 @@ module Sigfactory
             singleton = owner != member.owner
             answer = answer_to(answers, member.owner, member.name)
             if member.answered_by
-              next unless model_made?(owner, singleton) || (!singleton && expanded_owner?(owner))
+              next unless model_made?(owner, singleton) || (!singleton && (expanded_owner?(owner) || inherits_in_core?(owner)))
 
               # The model's class answers with a def its facts do not list,
               # so the app's answer gives the def's parameters.
@@ -3971,6 +4015,15 @@ module Sigfactory
           end
         end
         types
+      end
+
+      # Whether the class is one of Ruby's own that a contract types an
+      # inherited method on (Contracts::HEIRS), and that sigfactory writes
+      # what the libraries add to.
+      # @rbs owner: String
+      #: (String) -> bool
+      def inherits_in_core?(owner)
+        Contracts::HEIRS.include?(owner) && !outside?(owner) && (@facts.patches || []).any? { _1.name.delete_prefix("::") == owner && _1.ruby }
       end
 
       # Whether the class is one Active Record makes for a model of the
@@ -4882,10 +4935,23 @@ module Sigfactory
         shape = Signatures.parameters(method.parameters)
         return "it takes #{shape}, not #{member.shape}" unless shape == member.shape
 
+        other = undeclared_parameter(member)
+        return "its type names the type parameter #{other}, which the signature of #{member.owner} does not" if other
+
         # The relation and collection classes of a model are the ones the
         # model's signature writes, as a batch of in_batches names.
         unknown = Contracts.names([member]).find { !known?(_1) && !model_made?(_1, false) }
         "its type names #{unknown}, which no signature the app reads declares" if unknown
+      end
+
+      # The first type parameter that the member's type names and that its
+      # owner does not have under that name. A type such as Hash[K, V] holds
+      # where the signature the app reads gives the parameters these names.
+      # @rbs member: Contracts::Member
+      #: (Contracts::Member) -> String?
+      def undeclared_parameter(member)
+        params = @declared.type_params(member.owner).map { _1[/\w+(?=\s*(?:[<=]|\z))/].to_s }
+        Contracts.variables(member.type).find { !params.include?(_1) }
       end
 
       # Why a member that is an alias is not another name of the method its
@@ -5205,6 +5271,14 @@ module Sigfactory
 
           typed += 1 if type
           "def #{"self." if method.singleton}#{Signatures.method_name(method.name)}: #{type || "#{Signatures.parameters(method.parameters)} #{LIBRARY_BLOCK} -> untyped"}"
+        end
+        # What a contract types on the class of an ancestor's def says more
+        # than the ancestor, whose own signature holds for every other class.
+        written += answered(patch.name).filter_map do |name, type|
+          next if @declared.member?(patch.name, :instance, name) || [*patch.library_methods, *patch.defined_methods].any? { _1.name == name && !_1.singleton }
+
+          typed += 1
+          "def #{Signatures.method_name(name)}: #{type}"
         end
         untyped = written.size - typed
         if untyped.zero?

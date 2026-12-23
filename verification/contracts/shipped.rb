@@ -304,7 +304,12 @@ module Contracts
         raise Refused, "#{folder.name} gives #{row.fetch(:method)} for the values of #{expands}, which the app is not asked for: name one of #{Sigfactory::Reflect::EXPANSIONS.keys.join(', ')}"
       end
 
-      parsed = RBS::Parser.parse_method_type(format(row.fetch(:type), **STAND_INS))
+      # Hash's own compact_blank gives a Hash[K, V] of the receiver's K and V.
+      variables = Sigfactory::Contracts.variables(row.fetch(:type))
+      unknown = variables - VARIABLES.fetch(row.fetch(:method).split("#", 2).first, [])
+      raise Refused, "#{folder.name} gives #{row.fetch(:method)} a type that names #{unknown.join(', ')} not from the root: write ::Name, so the type reads the same wherever it is written" unless unknown.empty?
+
+      parsed = RBS::Parser.parse_method_type(format(row.fetch(:type), **STAND_INS), variables: variables.map(&:to_sym))
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type" unless parsed
 
       relative = []
@@ -322,9 +327,12 @@ module Contracts
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type (#{e.message.lines.first.chomp})"
     end
 
+    # The type parameters of Ruby's own classes, as RBS names them.
+    VARIABLES = { "Array" => %w[E], "Hash" => %w[K V] }.freeze
+
     # A name of each kind for each value an app fills a type with, so that
     # the type parses.
-    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", application: "Application", accessor: "accessor", names: ":name",
+    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", reader: "reader", text: "Text", application: "Application", accessor: "accessor", names: ":name",
                   statement: "statement", definition: "Definition", table: "Table", strategy: "strategy",
                   controller: "Controller", parameters: "Parameters", routes: "Routes", templates: ":name", partials: ":name" }.freeze
 
