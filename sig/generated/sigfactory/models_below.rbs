@@ -80,7 +80,9 @@ module Sigfactory
     def alike?: (Facts::Attribute?, Facts::Attribute?) -> bool
 
     # The names of each association the two declare another way. A foreign
-    # key alone changes no type.
+    # key alone changes no type, and neither does an optional record that the
+    # upper reader may miss too. Where only the lower one may miss it, the
+    # writers take the same class still.
     # @rbs upper: Facts::Model
     # @rbs below: Facts::Model
     # : (Facts::Model, Facts::Model) -> Array[String]

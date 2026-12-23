@@ -138,12 +138,6 @@ module Sigfactory
     # constant does that is written with a value.
     attr_reader loose: Set[String]
 
-    @taken_any: String?
-
-    @taken: Hash[String, String]
-
-    @spec_words: Set[String]
-
     @made: Array[Made]
 
     @open: Array[Redefined::Definition]
@@ -155,6 +149,12 @@ module Sigfactory
     @unspelled: Hash[String, String]
 
     @definitions: Array[Redefined::Definition]
+
+    @taken_any: String?
+
+    @taken: Hash[String, String]
+
+    @spec_words: Set[String]
 
     # The classes and modules of the unread texts.
     attr_reader unread: Array[Space]

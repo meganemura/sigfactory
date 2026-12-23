@@ -121,6 +121,7 @@ module Sigfactory
     # @rbs @named: Hash[String, Array[Redefined::Definition]]
     # @rbs @open: Array[Redefined::Definition]
     # @rbs @made: Array[Made]
+
     # @rbs @spec_words: Set[String]
     # @rbs @taken: Hash[String, String]
     # @rbs @taken_any: String?
@@ -184,6 +185,7 @@ module Sigfactory
       @unspelled = outlines.filter_map { |each| (parent = each.superclass) && each.kind == "class" && (DELEGATORS.match?(parent.path) || (!settled.include?(each.name) && UNSPELLED.match?(parent.path))) ? [each.name, parent.path] : nil }.to_h
       @structs = trees.each_value.flat_map { structs_in(_1, []) }.to_h
       @made = []
+
       # RSpec's words that a text defines itself, as a macro that makes a class.
       macros = outlines.select { |outline| outline.kind == "module" || outline.name == "Object" }
       @spec_words = (macros.flat_map { |outline| outline.defined_methods.map(&:name) } + @named.keys).to_set
