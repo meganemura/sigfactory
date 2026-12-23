@@ -3,7 +3,7 @@
 # A def of the app typed as the code of a saved record, called on a record
 # whose row is not written yet: what gives the id gives nil there. The def
 # may stand in the model or in a module it includes, and may read the id
-# through another def.
+# through another def. The value of each case is what the booted shop gives.
 SHOP = {
   "write" => {
     "app/models/concerns/numbered.rb" => <<~RUBY,
@@ -27,16 +27,18 @@ SHOP = {
         def of_a_module = Gift.new.shelf_number
         def listed = Gift.new.listed
         def given = Gift.new.tap { _1.percent = 5 }.plain
+        def saved = Gift.find(1).plain
         def title = "desk"
       end
     RUBY
   }
 }.freeze
 CASES = [
-  ["a def of the model", nil, "GiftDesk.new.plain", "GiftDesk#plain"],
-  ["a def that calls another", nil, "GiftDesk.new.through", "GiftDesk#through"],
-  ["a def of a module", nil, "GiftDesk.new.of_a_module", "GiftDesk#of_a_module"],
-  ["a def that keeps the id in a list", nil, "GiftDesk.new.listed", "GiftDesk#listed"],
-  ["a def on a new record that passed through tap", nil, "GiftDesk.new.given", "GiftDesk#given"],
-  ["a method that reads no record keeps its type", nil, "GiftDesk.new.title", "GiftDesk#title"]
+  ["a def of the model", nil, "nil", "GiftDesk#plain"],
+  ["a def that calls another", nil, "nil", "GiftDesk#through"],
+  ["a def of a module", nil, "nil", "GiftDesk#of_a_module"],
+  ["a def that keeps the id in a list", nil, "nil", "GiftDesk#listed"],
+  ["a def on a new record that passed through tap", nil, "nil", "GiftDesk#given"],
+  ["a def of the model on a saved record", nil, "1", "GiftDesk#saved"],
+  ["a method that reads no record keeps its type", nil, "\"desk\"", "GiftDesk#title"]
 ].freeze
