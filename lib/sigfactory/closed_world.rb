@@ -749,6 +749,32 @@ module Sigfactory
       nil
     end
 
+    # Every name that a text spells as a symbol or a string, as spelled
+    # looks for one, for a caller that asks about many. The label of a
+    # keyword argument, as in `before_action :find, only: :show`, names an
+    # option and is left out.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]
+    def self.names_spelled(texts)
+      found = Set.new #: Set[String]
+      texts.each_value do |text|
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          found << node.unescaped.scrub.split("::").last.to_s if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+          nodes.concat(node.is_a?(Prism::KeywordHashNode) ? options(node) : node.compact_child_nodes)
+        end
+      end
+      found
+    end
+
+    # What the keyword arguments of a call hold, without the labels.
+    # @rbs node: Prism::KeywordHashNode
+    #: (Prism::KeywordHashNode) -> Array[Prism::Node]
+    def self.options(node)
+      node.elements.flat_map { |element| element.is_a?(Prism::AssocNode) && element.operator_loc.nil? ? [element.value] : element.compact_child_nodes }
+    end
+    private_class_method :options
+
     # Whether a path may be the constant's: one that ends in its name, after
     # its module or after what is no constant.
     #: (Prism::ConstantPathNode | Prism::ConstantPathTargetNode, String?, String?) -> bool
