@@ -44,6 +44,15 @@ class LibraryGapsTest < Minitest::Test
     refute known?("%w[a b].sample.«size»\n", "Type `::String` does not have method `size`")
   end
 
+  def test_the_numbers_of_a_range_with_no_end
+    number = "Type `(::Integer | nil)` does not have method `*`"
+    ["(1..).each { |n| n.«*»(2) }\n", "(1..).lazy.map { |n| n «*» 2 }.first(3)\n", "(0..).step(5) { |n| n «*» 2 }\n", "(0...).step(5).find { |n| list.any? { n «*» 2 } }\n",
+     "(1..).each_with_index { |n, i| n «*» i }\n"].each { assert known?(_1, number), _1 }
+    ["(nil..).each { |n| n «*» 2 }\n", "(a..).each { |n| n «*» 2 }\n", "(1..).each { |n| n = b\n n «*» 2 }\n", "(1..).lazy.map { b }.each { |n| n «*» 2 }\n", "n = 1\n(1..).each { |m| n «*» 2 }\n",
+     "(1..).each_slice(2) { |n| n «*» 2 }\n", "(1..).each { |m| list.each { |n| n «*» 2 } }\n", "(1..).each_with_index { |m, n| n «*» 2 }\n"].each { refute known?(_1, number), _1 }
+    refute known?("(1..).each { |n| n «*» 2 }\n", number, defines: true)
+  end
+
   def test_the_parts_of_a_uri_with_a_host
     ["uri = URI.parse(url)\nuri.host.present? && uri.path.«size» > 1\n",
      "uri = URI.parse(url)\nif uri.host && go\n  uri.path.«size»\nend\n",

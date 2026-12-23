@@ -26,6 +26,9 @@ module Sigfactory
   # `assert_in_delta 60, seconds, 2`: Minitest only compares the delta, so any
   # number will do, and its signature names Float.
   #
+  # `(1..).each { |number| number * 2 }`: the signatures take the missing end
+  # for a nil that the elements may be. They start at the number.
+  #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
   class LibraryGaps
@@ -41,6 +44,9 @@ module Sigfactory
     # Minitest's assertions whose third argument is how far apart two numbers
     # may be, by the name as Rails also gives it.
     NEAR = %i[assert_in_delta refute_in_delta assert_not_in_delta assert_in_epsilon refute_in_epsilon assert_not_in_epsilon].freeze #: Array[Symbol]
+
+    # The methods of a range that hand a block its numbers, first of all.
+    COUNTS = %i[all? any? collect detect each each_with_index each_with_object filter filter_map find find_all find_index flat_map lazy map none? reject select step sum take_while].freeze #: Array[Symbol]
 
     # The options of these methods and of Process.spawn that take no value of
     # a class the text cannot show wrong.
@@ -83,7 +89,7 @@ module Sigfactory
         call.is_a?(Prism::CallNode) && call.receiver.nil? && !@defines.call(call.name.to_s, nil)
       else
         way = down(program) { |node| node.is_a?(Prism::CallNode) && at?(node.message_loc, diagnostic) }
-        !way.nil? && (picked?(way, program) || (PART.match?(diagnostic.message) && part?(way)))
+        !way.nil? && (picked?(way, program) || counted?(way) || (PART.match?(diagnostic.message) && part?(way)))
       end
     end
 
@@ -183,6 +189,43 @@ module Sigfactory
       list = pick.receiver
       list = frozen_list(list.name, program) if list.is_a?(Prism::ConstantReadNode)
       list.is_a?(Prism::ArrayNode) && list.elements.any? && list.elements.all? { VALUES.include?(_1.class) }
+    end
+
+    # Whether the call is on a number that an endless range hands a block.
+    # @rbs way: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def counted?(way)
+      call = way.last
+      number = call.receiver if call.is_a?(Prism::CallNode)
+      return false unless number.is_a?(Prism::LocalVariableReadNode)
+
+      # The block whose own parameter it is, by how far out the local is.
+      blocks = way.each_cons(2).select { |_, child| child.is_a?(Prism::BlockNode) || child.is_a?(Prism::LambdaNode) }
+      counts, block = blocks[-1 - number.depth]
+      return false unless counts.is_a?(Prism::CallNode) && block.is_a?(Prism::BlockNode) && COUNTS.include?(counts.name)
+
+      parameters = block.parameters
+      first = parameters.parameters&.requireds&.first if parameters.is_a?(Prism::BlockParametersNode)
+      written = 0
+      each(block) { written += 1 if names?(_1, number.name) }
+      first.is_a?(Prism::RequiredParameterNode) && first.name == number.name && written == 1 && endless?(counts.receiver) && !@defines.call(counts.name.to_s, "Range")
+    end
+
+    # Whether the node is a range from a number with no end, its lazy form,
+    # or its steps by a number.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def endless?(node)
+      case node
+      when Prism::ParenthesesNode
+        body = node.body
+        body.is_a?(Prism::StatementsNode) && body.body.one? && endless?(body.body.first)
+      when Prism::RangeNode then node.right.nil? && node.left.is_a?(Prism::IntegerNode)
+      when Prism::CallNode
+        given = node.arguments&.arguments || [] #: Array[Prism::Node]
+        node.block.nil? && ((node.name == :lazy && given.empty?) || (node.name == :step && given.one? && given.first.is_a?(Prism::IntegerNode))) && endless?(node.receiver)
+      else false
+      end
     end
 
     # The list that the file's one write of a constant of that name freezes.

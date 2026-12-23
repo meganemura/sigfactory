@@ -22,6 +22,9 @@ module Sigfactory
   # `assert_in_delta 60, seconds, 2`: Minitest only compares the delta, so any
   # number will do, and its signature names Float.
   #
+  # `(1..).each { |number| number * 2 }`: the signatures take the missing end
+  # for a nil that the elements may be. They start at the number.
+  #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
   class LibraryGaps
@@ -39,6 +42,9 @@ module Sigfactory
     # Minitest's assertions whose third argument is how far apart two numbers
     # may be, by the name as Rails also gives it.
     NEAR: Array[Symbol]
+
+    # The methods of a range that hand a block its numbers, first of all.
+    COUNTS: Array[Symbol]
 
     # The options of these methods and of Process.spawn that take no value of
     # a class the text cannot show wrong.
@@ -116,6 +122,17 @@ module Sigfactory
     # @rbs program: Prism::Node
     # : (Array[Prism::Node], Prism::Node) -> bool
     def picked?: (Array[Prism::Node], Prism::Node) -> bool
+
+    # Whether the call is on a number that an endless range hands a block.
+    # @rbs way: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def counted?: (Array[Prism::Node]) -> bool
+
+    # Whether the node is a range from a number with no end, its lazy form,
+    # or its steps by a number.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def endless?: (Prism::Node?) -> bool
 
     # The list that the file's one write of a constant of that name freezes.
     # @rbs name: Symbol

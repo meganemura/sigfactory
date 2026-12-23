@@ -504,6 +504,7 @@ module Sigfactory
       ["ActionMailer::Callbacks::ClassMethods", false, %w[before_deliver after_deliver around_deliver], true, CONDITIONS, true],
       ["ActionCable::Channel::Callbacks::ClassMethods", false,
        %w[before_subscribe after_subscribe before_unsubscribe after_unsubscribe], true, CONDITIONS, true],
+      ["ActionCable::Channel::PeriodicTimers::ClassMethods", false, %w[periodically], false, NO_OPTIONS, true],
       ["ActiveSupport::Rescuable::ClassMethods", false, %w[rescue_from], false, %w[with], true],
       ["ActiveJob::QueueName::ClassMethods", false, %w[queue_as], false, NO_OPTIONS, true],
       ["ActiveJob::QueuePriority::ClassMethods", false, %w[queue_with_priority], false, NO_OPTIONS, true],
