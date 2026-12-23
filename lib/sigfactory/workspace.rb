@@ -3241,7 +3241,7 @@ module Sigfactory
     end
 
     # What a Global ID locator calls on a model's class.
-    LOCATES = %w[find where unscoped includes].freeze #: Array[String]
+    LOCATES = Performed::FINDS #: Array[String]
 
     # The hierarchy with the library classes and modules that the booted app
     # shows mixing in a module (Facts#patches) as its hosts too, so a module

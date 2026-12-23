@@ -104,6 +104,9 @@ module Sigfactory
     # What gives the class itself, so that code may keep it.
     ITSELF: Set[Symbol]
 
+    # The calls that may run a file or a block of the boot again.
+    RERUNS: Array[String]
+
     # The namespaces, whose parts a class that includes one names by the last
     # part alone.
     NAMESPACES: Array[String]
@@ -137,6 +140,10 @@ module Sigfactory
 
     # What every class answers, so a method there may run on a job's class.
     ROOTS: Array[String]
+
+    # What a class of Active Record finds a record by: its own name, and the
+    # methods between find and the record.
+    FINDS: Array[String]
 
     # The methods that give a job, a mail, or a record another value once a
     # module puts its own in front.
@@ -722,6 +729,25 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> Array[[Symbol, String]]
     def required: (Prism::Node?) -> Array[[ Symbol, String ]]
+
+    # The files that a call may run again after the boot, as `load` does: the
+    # one of the name that its text ends with, or every one where it ends
+    # with no literal.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def run_again: (Hash[String, String]) -> Set[String]
+
+    # @rbs node: Prism::CallNode
+    # @rbs name: String
+    # @rbs given: Array[Prism::Node]
+    # : (Prism::CallNode, String, Array[Prism::Node]) -> bool
+    def reruns?: (Prism::CallNode, String, Array[Prism::Node]) -> bool
+
+    # The name of the file that a path leads to, where the text ends it with
+    # a literal.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def file_of: (Prism::Node?) -> String?
 
     # The name of a class that code opens: its last part, and Base for any
     # part of Active Record, since a record comes back through many of them.
