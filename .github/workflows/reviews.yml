@@ -38,7 +38,7 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: |
-          if git diff --quiet "$BEFORE" HEAD -- lib exe Gemfile.lock bin/probe test/probes test/fixture/shop/sig/sigfactory test/fixture/collection/facts.json test/fixture/collection/facts; then
+          if git diff --quiet "$BEFORE" HEAD -- lib exe Gemfile.lock bin/probe test/probes test/fixture/shop/sig/sigfactory; then
             echo "types=false" >> "$GITHUB_OUTPUT"
           else
             echo "types=true" >> "$GITHUB_OUTPUT"

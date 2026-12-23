@@ -53,9 +53,9 @@ class FactsTest < Minitest::Test
     error.message
   end
 
-  def test_the_committed_facts_round_trip_through_json
+  def test_the_facts_round_trip_through_json
     assert_equal Shop.facts, Sigfactory::Facts.parse(Shop.facts.to_json)
-    assert_equal Shop.facts_files(File.join(Shop::DIR, ".sigfactory")), Shop.facts.files.sort.to_h
+    assert_equal Shop.facts_files(File.join(Shop.dir, ".sigfactory")), Shop.facts.files.sort.to_h
   end
 
   # Reflect writes each value of an expansion in the form it checks, and

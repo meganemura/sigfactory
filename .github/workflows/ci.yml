@@ -293,11 +293,11 @@ jobs:
 
   # The Verified RBS comparison of the shop: Lean checks the candidates,
   # the withdrawal, and the emitted overloads the Writer gives for the
-  # committed facts (verification/lean/selection.rb), and a false guard
+  # shop's facts (verification/lean/selection.rb), and a false guard
   # fails the job. A change to the Writer, the contracts, or the fixture
   # that the Lean models do not take would otherwise merge on green and
-  # show only as a failed coverage measurement after it. It reads the
-  # committed facts, so the shop's bundle is not installed. It runs on
+  # show only as a failed coverage measurement after it. It boots
+  # the shop once for the facts, so the shop's bundle is installed. It runs on
   # every pull request, docs only included, as the Lean side asked: the
   # gate is cheap next to the test job, and a skip would read as a pass.
   verified:
@@ -310,6 +310,11 @@ jobs:
         with:
           ruby-version: "3.4"
           bundler-cache: true
+      - name: Install the fixture's bundle
+        working-directory: test/fixture/shop
+        run: bundle install
+        env:
+          BUNDLE_FROZEN: "true"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.elan
