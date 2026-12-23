@@ -59,6 +59,10 @@ module Sigfactory
     # The calls whose block defines methods of another class.
     MOVES: Array[String]
 
+    # What `ActiveSupport.on_load(:active_record) { ... }` runs its block on:
+    # the class itself, which is no controller.
+    LOADED: Hash[String, String]
+
     # Ruby's own calls that hand their block what the receiver holds.
     ITERATORS: Array[String]
 
@@ -309,6 +313,12 @@ module Sigfactory
     # @rbs scope: Scope
     # : (Prism::Node, Prism::CallNode, Scope) -> void
     def argument: (Prism::Node, Prism::CallNode, Scope) -> void
+
+    # The class that a load hook of Rails runs the block of a call on. An
+    # option, such as `yield: true`, leaves self as it was.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> String?
+    def loaded: (Prism::CallNode) -> String?
 
     # The scope of a call's block: the def's own where the call is known to
     # run it in place, the class's objects where a macro of the class takes

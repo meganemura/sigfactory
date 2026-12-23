@@ -53,6 +53,9 @@ module Sigfactory
     HOOKS = %w[included extended prepended inherited].freeze #: Array[String]
     # The calls whose block defines methods of another class.
     MOVES = %w[class_eval class_exec module_eval module_exec instance_eval instance_exec on_load].freeze #: Array[String]
+    # What `ActiveSupport.on_load(:active_record) { ... }` runs its block on:
+    # the class itself, which is no controller.
+    LOADED = { "active_record" => "::ActiveRecord::Base", "active_job" => "::ActiveJob::Base" }.freeze #: Hash[String, String]
     # Ruby's own calls that hand their block what the receiver holds.
     ITERATORS = %w[each map flat_map collect select filter filter_map reject find detect each_with_index each_with_object each_slice each_cons each_entry
                    each_key each_value each_pair each_index sort_by min_by max_by sum any? all? none? one? count partition group_by times upto downto step
@@ -406,7 +409,8 @@ module Sigfactory
       return read(block, scope, true) unless block.is_a?(Prism::BlockNode)
 
       foreign(block) if !ITERATORS.include?(name) || own || (on.is_a?(Prism::CallNode) && names?(on))
-      inner = around(scope, name, on)
+      loaded = loaded(node)
+      inner = loaded ? scope.with(owner: loaded, object: false, name: nil, given: Set.new, hook: Set.new) : around(scope, name, on)
       read(block.parameters, inner, true)
       read(block.body, inner, true)
     end
@@ -564,6 +568,18 @@ module Sigfactory
         argument(node.value, call, scope)
       else read(node, scope, true)
       end
+    end
+
+    # The class that a load hook of Rails runs the block of a call on. An
+    # option, such as `yield: true`, leaves self as it was.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> String?
+    def loaded(node)
+      given = node.arguments&.arguments || []
+      name = given.first
+      return unless node.name == :on_load && node.receiver&.slice&.delete_prefix("::") == "ActiveSupport"
+
+      LOADED[name.unescaped] if given.size == 1 && name.is_a?(Prism::SymbolNode)
     end
 
     # The scope of a call's block: the def's own where the call is known to

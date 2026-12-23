@@ -302,6 +302,19 @@ class VoidResultsTest < Minitest::Test
     assert controller("", pages: { "c.erb" => "shops.each { show }" }), "a template's runs on its view"
   end
 
+  # Rails runs these two hooks on Active Record's and Active Job's own base
+  # class, and any other on an object that may be a controller.
+  def test_a_load_hook_of_models_or_jobs_runs_on_no_controller
+    use = { "b.rake" => "a = @shops.show\n" }
+    ["(:active_record) { extend Lookup }", "(:active_job) { Shop.keep(self) }", "(:active_record) { require_relative 'records' }"].each do |hook|
+      assert controller("", texts: use.merge("c.rb" => "ActiveSupport.on_load#{hook}")), hook
+    end
+    ["(:action_controller) { before_action { |c| Shop.keep(c) } }", "(:shops) { extend Lookup }", "(name) { extend Lookup }", "(:active_record, yield: true) { extend Lookup }",
+     "(:active_record) { ShopsController.class_eval { def go = Shop.keep(self) } }", "(:active_record) { Shop.keep(ShopsController.new) }"].each do |hook|
+      refute controller("", texts: use.merge("c.rb" => "ActiveSupport.on_load#{hook}")), hook
+    end
+  end
+
   def test_a_symbol_of_an_action_reads_it_only_where_a_call_takes_it_for_a_method
     ["def go = log(kind: :show)", "KINDS = %i[show edit].freeze", "def go = kind == :show", "def go = \"show\"", "def go\n case kind when :show then 1 end\nend", "def go = visit([:show, 1])", "caches_page :show", "def self.caches_page(*) = super\n caches_page :show", "skip_before_action :go, only: :show", "private :show"]
       .each { assert controller(_1), _1 }
