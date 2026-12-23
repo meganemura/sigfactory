@@ -50,6 +50,8 @@ class YieldedValuesTest < Minitest::Test
       # `each` gives back what `with_index` was written on, and `each_entry`
       # would drop what the argument says.
       "b.each.with_index(1).each { _1.up }", "b.each_with_object(c.d).map { _1.up }",
+      # These give back the pairs.
+      "b.each_with_index.take_while { _1.up }", "b.each_with_index.uniq { _1.up }", "b.each_with_index.uniq { |a|a.up }",
       # These hand the pair on as an Array.
       "b.each_with_index.select { |a| a.last }", "b.each_with_index.sort_by { |a| a.last }", "b.each_with_index.group_by { |a| a.last }",
       "b.each_with_index.to_a.map { |a| a.last }", "b.each_with_index { |a| a }.map { |a| a }", "b.each_slice(2).map { |a| a.last }", "b.map { |a| a.last }",
@@ -81,6 +83,20 @@ class YieldedValuesTest < Minitest::Test
         end
       end
     end
+  end
+
+  # The judge is Ruby: the call gives the same with the words written in.
+  def test_the_call_gives_what_it_gave
+    sources = ["%w[a b a]", "[[1, 2], [nil]]", "(1..3)", "{ a: 1 }"]
+    edited = Sigfactory::YieldedValues::HANDS.product(%w[each_with_index each_with_object([])], sources, ["{ [_1, 1] }", "{ |a|[a, 1] }", "{ |a| [a, 1] }", "{ _1.nil? }"]).count do |name, pairs, source, block|
+      next if name == "to_h" && block.include?("nil?")
+
+      text = "#{source}.#{pairs}.#{name} #{block}"
+      found = written(text) or next
+      assert_equal [eval(text)], [eval(found)], "#{text} as #{found}"
+      true
+    end
+    assert_operator edited, :>, 300
   end
 
   def test_what_may_replace_the_methods

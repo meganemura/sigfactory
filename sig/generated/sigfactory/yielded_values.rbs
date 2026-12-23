@@ -28,6 +28,10 @@ module Sigfactory
     # The calls that hand the block what the enumerator yields as it is.
     HANDS: Array[String]
 
+    # Those that give back what the enumerator yielded: the pairs, where
+    # `each_entry` would give the words alone.
+    KEEPS: Array[Symbol]
+
     # Who defines them among Ruby's own classes, each with the names asked.
     OWNERS: Array[String]
 
@@ -86,7 +90,8 @@ module Sigfactory
 
     # `each_entry` over the call that makes the pairs, up to its end. `each`
     # gives back what the enumerator was made from, which is another value
-    # after `with_index` and `each_with_object`.
+    # after `with_index` and `each_with_object`, and a call that gives back what
+    # it was handed would give other values.
     # @rbs pairs: Prism::CallNode
     # @rbs name: Symbol
     # : (Prism::CallNode, Symbol) -> [Integer, Integer, String]?
