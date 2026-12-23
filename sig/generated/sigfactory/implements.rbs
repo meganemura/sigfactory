@@ -322,9 +322,9 @@ module Sigfactory
     # : (Prism::Location) -> bool
     def self.blank_after?: (Prism::Location) -> bool
 
-    # The line of a def that ends with `end`, when nothing but a
-    # comment for RDoc (DIRECTIVE) follows its parameters there: a note in a
-    # comment there is inside the method.
+    # The line of a def that ends with `end`, when nothing but a comment for
+    # RDoc (DIRECTIVE) follows its parameters there: a note in a comment
+    # there is inside the method.
     # singleton takes a `def self.name` too.
     # @rbs node: Prism::Node
     # @rbs singleton: bool

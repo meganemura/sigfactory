@@ -65,7 +65,7 @@ module Sigfactory
       lines = text.lines
       notes.each do |line, type|
         at = lines[line - 1] or next
-        lines[line - 1] = "#{at.chomp} # @type instance: #{type}#{"\n" if at.end_with?("\n")}"
+        lines[line - 1] = ending(at, "@type instance: #{type}")
       end
       lines.join
     end
@@ -658,9 +658,9 @@ module Sigfactory
     #: (Prism::Location) -> bool
     def self.blank_after?(place) = place.slice_lines.byteslice(place.end_column..).to_s.strip.empty?
 
-    # The line of a def that ends with `end`, when nothing but a
-    # comment for RDoc (DIRECTIVE) follows its parameters there: a note in a
-    # comment there is inside the method.
+    # The line of a def that ends with `end`, when nothing but a comment for
+    # RDoc (DIRECTIVE) follows its parameters there: a note in a comment
+    # there is inside the method.
     # singleton takes a `def self.name` too.
     # @rbs node: Prism::Node
     # @rbs singleton: bool
@@ -669,11 +669,11 @@ module Sigfactory
       return unless node.is_a?(Prism::DefNode) && (node.receiver.nil? || (singleton && node.receiver.is_a?(Prism::SelfNode))) && node.end_keyword_loc
 
       head = [node.name_loc, node.rparen_loc, node.parameters&.location].compact.max_by(&:end_offset) or return
-      rest = head.slice_lines.byteslice((head.end_column)..).to_s
+      rest = head.slice_lines.byteslice((head.end_column)..).to_s.sub(DIRECTIVE, "")
       body = node.body&.location
       # What with_ends writes: the whole body behind a `;`, and `end` below.
       opened = body && rest.match?(/\A[ \t]*;/) && node.location.end_line > body.end_line && body.end_line == head.end_line && blank_after?(body)
-      (opened || rest.sub(DIRECTIVE, "").match?(/\A[ \t]*;?[ \t]*\r?\n?\z/)) && head.end_line == node.name_loc.start_line ? head.end_line : nil
+      (opened || rest.match?(/\A[ \t]*;?[ \t]*\r?\n?\z/)) && head.end_line == node.name_loc.start_line ? head.end_line : nil
     end
 
     # @rbs body: Prism::Node?
