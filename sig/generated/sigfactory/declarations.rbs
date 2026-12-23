@@ -39,7 +39,8 @@ module Sigfactory
     # module or an interface the declaration includes or extends, by the
     # name written. A pure one is a reader that the checker takes to give the
     # same value twice: an attribute, or a method annotated so. One that takes
-    # a block has no overload without one.
+    # a block has no overload without one. An aliased one is no member but
+    # the name that a class or module alias stands for, as written.
     KINDS: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
@@ -175,6 +176,18 @@ module Sigfactory
     # @rbs name: String
     # : (String) -> bool
     def alias?: (String) -> bool
+
+    # The name of the class or module itself: what an alias stands for, and
+    # any other name as it is. RBS takes no second declaration of an alias,
+    # so whatever adds to such a class is written on this name. Ruby and the
+    # libraries move their classes and leave the old name as an alias, as
+    # rbs 4.4 does with Monitor, so a name may be an alias under one version
+    # and a class under another. An alias of a name that no signature
+    # declares stays as it is, and alias? still says so.
+    # @rbs name: String
+    # @rbs seen: Set[String]
+    # : (String, ?Set[String]) -> String
+    def real_name: (String, ?Set[String]) -> String
 
     # The type parameters as RBS spells them, such as "out T < Integer".
     # @rbs name: String

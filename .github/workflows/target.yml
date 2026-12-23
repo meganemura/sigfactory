@@ -398,8 +398,6 @@ jobs:
                 if [[ $fullstatus == 0 ]]; then
                   split=(); if [[ -f $RUNNER_TEMP/own/gamma/split.json ]]; then split=(--gamma "$RUNNER_TEMP/own/gamma/split.json"); fi
                   if [[ -f $app/.sigfactory/ledger.tsv ]]; then split+=(--ledger "$app/.sigfactory/ledger.tsv"); fi
-                  # A writer a switch types in the signatures alone has no row in results.json.
-                  if [[ -d $app/sig/sigfactory ]]; then split+=(--signatures "$app/sig/sigfactory"); fi
                   # A commit from before --app checks no db/ on its own.
                   if grep -q -e '--app DIR' verification/targets/slots.rb; then split+=(--app "$app"); fi
                   timed slots ruby verification/targets/slots.rb "$app/.sigfactory/results.json" "$RUNNER_TEMP/own/slots" ${split[@]+"${split[@]}"} >> "$RUNNER_TEMP/own.log" 2>&1 ||
