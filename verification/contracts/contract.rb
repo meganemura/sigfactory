@@ -86,6 +86,7 @@ module Contracts
         contract.instance_variable_set(:@routed_tests, [])
         contract.instance_variable_set(:@keeps_self, [])
         contract.instance_variable_set(:@raises, [])
+        contract.instance_variable_set(:@places, [])
         contract.instance_variable_set(:@answers, [])
       end
 
@@ -478,6 +479,31 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         raise ArgumentError, "raises #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
 
         @raises << { method:, by: }
+      end
+
+      # What a method of a library asks of the value that it is handed at a
+      # place: `place:` is the index of a positional argument, or the name
+      # of a keyword as a String. `asks:` holds the methods that every call
+      # which comes back has called on the value, and `passes:` which of
+      # nil and false it takes beside them ("nil", "false"). `any: true`
+      # says that no way through the method asks for a method that some
+      # object lacks, keeps the value, gives it back, or hands it to code
+      # that may. `by:` names the method and every method that the value
+      # goes through. The method is named as the checker names it, with no
+      # `::` in front.
+      def place(method = nil, place: nil, asks: [], passes: [], any: false, by: nil)
+        return @places if method.nil?
+
+        by = Array(by)
+        raise ArgumentError, "place #{method.inspect}: name the method as Owner#name or Owner.name" unless method.is_a?(String) && method.match?(PREMISE_METHOD)
+        raise ArgumentError, "place #{method}: place: is an index or the name of a keyword" unless (place.is_a?(Integer) && !place.negative?) || place.is_a?(String)
+        raise ArgumentError, "place #{method}: say what it asks for, or any: true" unless any == asks.empty? && (!any || passes.empty?)
+        raise ArgumentError, "place #{method}: passes: holds nil and false by their names" unless (passes - %w[nil false]).empty?
+        raise ArgumentError, "place #{method}: by: names every method that the value goes through" if by.empty?
+        wrong = by.reject { _1.is_a?(String) && _1.match?(PREMISE_METHOD) }
+        raise ArgumentError, "place #{method}: by: names each method as Owner#name or Owner.name, not #{wrong.map(&:inspect).join(', ')}" unless wrong.empty?
+
+        @places << { method:, place:, asks:, passes:, any:, by: }
       end
 
       # A method of a library that keeps the block it is given, and the

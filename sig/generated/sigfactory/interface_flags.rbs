@@ -25,8 +25,9 @@ module Sigfactory
     # @rbs rows: Array[Interfaces::Row]
     # @rbs silent: Array[Interfaces::Row]
     # @rbs &given: (Needs::place, Needs::place, bool) -> [Hash[String, bool], Array[String]]?
-    # : (Prism::DefNode, Array[Interfaces::Row], Array[Interfaces::Row]) { (Needs::place, Needs::place, bool) -> [Hash[String, bool], Array[String]]? } -> [Array[Interfaces::Row], Array[Interfaces::Row]]
-    def self.told: (Prism::DefNode, Array[Interfaces::Row], Array[Interfaces::Row]) { (Needs::place, Needs::place, bool) -> [ Hash[String, bool], Array[String] ]? } -> [ Array[Interfaces::Row], Array[Interfaces::Row] ]
+    # @rbs hangs: ^(Interfaces::Row) -> bool -- whether a flag may say more of the parameter
+    # : (Prism::DefNode, Array[Interfaces::Row], Array[Interfaces::Row], ?hangs: ^(Interfaces::Row) -> bool) { (Needs::place, Needs::place, bool) -> [Hash[String, bool], Array[String]]? } -> [Array[Interfaces::Row], Array[Interfaces::Row]]
+    def self.told: (Prism::DefNode, Array[Interfaces::Row], Array[Interfaces::Row], ?hangs: ^(Interfaces::Row) -> bool) { (Needs::place, Needs::place, bool) -> [ Hash[String, bool], Array[String] ]? } -> [ Array[Interfaces::Row], Array[Interfaces::Row] ]
 
     # The row with what each truth of the flag asks, nil where that is no
     # more than every way does.

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "diagnosis"
 
 module Sigfactory
   # The app's Rake files, as the checker reads them. Rake loads a Rakefile
@@ -18,6 +19,12 @@ module Sigfactory
   # refuses a class or a constant there, and it needs a first line with no
   # code. A text the note cannot follow is read as it is, with the reason:
   # one that does not parse, or data after `__END__`.
+  #
+  # A project may keep its tasks in a `.rb` file that a Rake file requires. No
+  # name says so, but its text does: a call of `task` or `namespace` on
+  # Ruby's main, which answers neither until Rake is there (`tasks?`). The
+  # caller then asks the checker about that file wrapped too, and `gone`
+  # says which refusals that takes back.
   #
   # It is pure: a path or a text in, the text the checker reads out. It
   # knows Prism, and nothing of Steep, files, or Rake's code.
@@ -41,6 +48,27 @@ module Sigfactory
     # @rbs path: String
     #: (String) -> bool
     def self.file?(path) = path.end_with?(".rake") || File.basename(path) == "Rakefile"
+
+    # A call of Rake's at the start of a line, in a file of any name.
+    DEFINES = /^(?:task|multitask|namespace)[ (]/ #: Regexp
+
+    TASKS = /\AType `::Object` does not have method `(?:task|multitask|namespace)`/ #: Regexp
+    ON_MAIN = /\AType `::(?:Object|#{MAIN})` does not have method `([^`]+)`/ #: Regexp
+
+    # Whether the refusals of a file say that it defines tasks.
+    # @rbs refused: Array[Diagnostic]
+    #: (Array[Diagnostic]) -> bool
+    def self.tasks?(refused) = refused.any? { TASKS.match?(_1.message) }
+
+    # The refusals of a file on Ruby's main that the checker takes back once
+    # it reads the file as a Rake file. A name Rake does not know stays.
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    #: (Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+    def self.gone(before, after)
+      left = after.to_set { |row| [row.line, row.message[ON_MAIN, 1]] }
+      before.select { |row| (name = row.message[ON_MAIN, 1]) && !left.include?([row.line, name]) }
+    end
 
     # The text the checker reads for a Rake file's text, or nil with the
     # reason it is read as it is. LibraryFiles names another class.

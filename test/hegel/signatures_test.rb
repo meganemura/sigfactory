@@ -153,7 +153,7 @@ class SignaturesPropertyTest < Minitest::Test
       unloaded: [], outside: [], referenced: [], indexed: {}, views: [], controllers: [], templates: [], config_options: [], load_hooks: [], binding_writer: nil, association_targets: {}, stand_ins: [], nil_answers: nil, patches: [],
       bodies: nil, typed_methods: nil, expansions: nil,
       libraries: tc.draw(booleans) ? nil : Sigfactory::Facts::Libraries.new(asked: LIBRARIES, loaded: tc.draw(subsequences(LIBRARIES)), read: tc.draw(subsequences(LIBRARIES))),
-      answers: [], infer_types: false, check_templates: false, check_tests: false, check_db: false, check_tasks: false, check_scripts: false, check_config: false, spec_constants: false, untyped_constants: [], constants: [], installations: {}, delegate_links: {}, held_constants: {}, library_calls: {}, anonymous_concerns: [], application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, route_overrides: {}
+      answers: [], infer_types: false, check_templates: false, check_tests: false, check_db: false, check_scripts: false, untyped_constants: [], constants: [], installations: {}, held_constants: {}, library_calls: {}, anonymous_concerns: [], application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, route_overrides: {}
     )
   end
 
@@ -436,7 +436,7 @@ class SignaturesPropertyTest < Minitest::Test
       ]
       facts = Sigfactory::Facts.new(read_from: "app", ruby: "4.0", rails: "8.1.4.1", inputs: Sigfactory::Inputs.new(digest: "0" * 64, patterns: ["db/schema.rb"], files: { "db/schema.rb" => "1" * 64 }, rendering: nil),
                                  routes: [], route_extensions: [], route_helpers: [], namespaces: namespaces, models: [model], tableless: [], unloaded: [], outside: [],
-                                 referenced: [], indexed: {}, libraries: nil, bodies: nil, typed_methods: nil, expansions: nil, views: [], controllers: [], templates: [], config_options: [], load_hooks: [], binding_writer: nil, association_targets: {}, stand_ins: [], nil_answers: nil, patches: [], answers: [], infer_types: false, check_templates: false, check_tests: false, check_db: false, check_tasks: false, check_scripts: false, check_config: false, spec_constants: false, untyped_constants: [], constants: [], installations: {}, delegate_links: {}, held_constants: {}, library_calls: {}, anonymous_concerns: [], application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, route_overrides: {})
+                                 referenced: [], indexed: {}, libraries: nil, bodies: nil, typed_methods: nil, expansions: nil, views: [], controllers: [], templates: [], config_options: [], load_hooks: [], binding_writer: nil, association_targets: {}, stand_ins: [], nil_answers: nil, patches: [], answers: [], infer_types: false, check_templates: false, check_tests: false, check_db: false, check_scripts: false, untyped_constants: [], constants: [], installations: {}, held_constants: {}, library_calls: {}, anonymous_concerns: [], application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, route_overrides: {})
       text = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new).fetch("order.rbs")
       decls = RBS::Parser.parse_signature(text)[2]
       record, unsaved = %w[_Record _Unsaved].map do |name|
@@ -473,9 +473,10 @@ class SignaturesPropertyTest < Minitest::Test
         record ||= decls.find { _1.name.to_s == "::#{model.name}" }
         saved = readers(record)
         # The other methods hand the record on, and give it unsaved or
-        # untyped.
+        # untyped. An association to the model itself is one of them, and
+        # stays pure.
         pure = unsaved.members.select { |member| member.annotations.any? { _1.string == "pure" } }.map(&:name).to_set
-        nils, handed = readers(unsaved).partition { |name, _| pure.include?(name) }
+        nils, handed = readers(unsaved).partition { |name, type| pure.include?(name) && !type.to_s.include?("::#{model.name}::_Unsaved") }
         nils.each do |name, type|
           assert_kind_of RBS::Types::Optional, type, "#{model.name}##{name}"
           assert_equal saved.fetch(name), type.type, "#{model.name}##{name}"

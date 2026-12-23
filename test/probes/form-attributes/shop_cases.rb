@@ -9,7 +9,6 @@ form = lambda do |name, attributes, more = ""|
   "class #{name}\n  include ActiveModel::Model\n  include ActiveModel::Attributes\n\n#{attributes.map { |attribute, type| "  attribute #{[":#{attribute}", type].compact.join(", ")}\n" }.join}\n#{more}#{shown}end\n"
 end
 SHOP = {
-  "config" => ["Sigfactory.active_model_type_attributes = true"],
   "write" => {
     "app/forms/parcel_form.rb" => form.("ParcelForm", { count: ":integer", weight: ":float", price: ":decimal", whole: ":decimal, scale: 0", fragile: ":boolean", label: ":string", sent_on: ":date", note: nil }),
     "app/forms/aliased_form.rb" => form.("AliasedForm", { count: ":integer", text: ":string" }, "  alias_attribute :count, :text\n"),

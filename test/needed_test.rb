@@ -16,7 +16,7 @@ class NeededTest < Minitest::Test
   RUBY
 
   def decision(owner, method, asks, given: [])
-    Interfaces::Decision.new(owner:, method:, parameter: "person", asks:, passes: [], body: "interface", given:, block: false, path: "q.rb", line: 1, reason: nil)
+    Interfaces::Decision.new(owner:, method:, parameter: "person", asks:, passes: [], body: "interface", given:, block: false, path: "q.rb", line: 1, reason: nil, kept: false)
   end
 
   def given(truth, asks) = Interfaces::Given.new(flag: "full", truth:, omitted: truth == "false", asks:, passes: [])
