@@ -179,6 +179,12 @@ module Sigfactory
     # : (Prism::Node, Set[String]) -> void
     def self.last_uses: (Prism::Node, Set[String]) -> void
 
+    # Whether the operand of a `when` only looks at the value it is asked
+    # about: a literal, a range of them, or a class or module by its name.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.still?: (Prism::Node?) -> bool
+
     # Adds the locals read where their value may get another name. gone says
     # that nothing in the scope holds the node's value afterwards: it is
     # dropped, tested, or what the def gives back.

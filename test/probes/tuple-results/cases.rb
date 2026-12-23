@@ -76,5 +76,8 @@ CASES = [
   ["a change of what a loop gives", "#{LIST}  def run\n    a = pair\n    (while true do break a end).reverse!\n    a.first\n  end\nend\n", "Q.new.run", "Q#run"],
   ["a change after the return", "#{LIST}  def got\n    a = pair\n    return a\n  ensure\n    a.reverse!\n  end\n  def run = got.first\nend\n", "Q.new.run", "Q#run"],
   ["a comparison that changes the list", "class Other\n  def to_ary = []\n  def ==(list)\n    list.reverse!\n    true\n  end\nend\n#{LIST}  def run\n    a = pair\n    a == Other.new\n    a.first\n  end\nend\n", "Q.new.run", "Q#run"],
-  ["a list its caller cuts", "class Q\n  def initialize\n    @n = 1\n  end\n  def pair = [@n, \"a\"]\n  def run = pair.first\nend\nclass Array\n  alias_method :old_first, :first\n  def first(*) = :patched\nend\n", "Q.new.run", "Q#run"]
+  ["a list its caller cuts", "class Q\n  def initialize\n    @n = 1\n  end\n  def pair = [@n, \"a\"]\n  def run = pair.first\nend\nclass Array\n  alias_method :old_first, :first\n  def first(*) = :patched\nend\n", "Q.new.run", "Q#run"],
+  ["a method object asked by a case", "#{LIST}  def turn(list) = list.reverse!.nil?\n  def run\n    a = pair\n    case a\n    when method(:turn) then 1\n    end\n    a.first\n  end\nend\n", "Q.new.run", "Q#run"],
+  ["a proc asked by a case", "#{LIST}  def run(turn)\n    a = pair\n    case a\n    when nil, turn then 1\n    end\n    a.first\n  end\nend\n", "Q.new.run(:reverse!.to_proc)", "Q#run"],
+  ["a class asked by a case", "#{LIST}  def run\n    a = pair\n    case a\n    when nil, Hash then return 1\n    end\n    a.first\n  end\nend\n", "Q.new.run", "Q#run"]
 ].freeze

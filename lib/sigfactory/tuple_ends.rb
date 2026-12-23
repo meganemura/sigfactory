@@ -311,6 +311,20 @@ module Sigfactory
       end
     end
 
+    # Whether the operand of a `when` only looks at the value it is asked
+    # about: a literal, a range of them, or a class or module by its name.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.still?(node)
+      case node
+      when nil, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::IntegerNode, Prism::FloatNode, Prism::StringNode, Prism::SymbolNode then true
+      when Prism::RangeNode then still?(node.left) && still?(node.right)
+      when Prism::ConstantReadNode then node.name.match?(/[a-z]/)
+      when Prism::ConstantPathNode then node.name.to_s.match?(/[a-z]/)
+      else false
+      end
+    end
+
     # Adds the locals read where their value may get another name. gone says
     # that nothing in the scope holds the node's value afterwards: it is
     # dropped, tested, or what the def gives back.
@@ -333,7 +347,10 @@ module Sigfactory
         renamed(node.predicate, true, names, given)
         parts.call(node.compact_child_nodes - [node.predicate], gone)
       when Prism::CaseNode
-        renamed(node.predicate, true, names, given)
+        # Ruby hands the value to `===` of each operand, and a method object
+        # or a proc runs its code with it.
+        still = node.conditions.all? { |each| each.is_a?(Prism::WhenNode) && each.conditions.all? { still?(_1) } }
+        renamed(node.predicate, still, names, given)
         node.conditions.each do |each|
           parts.call(each.compact_child_nodes, gone)
         end
