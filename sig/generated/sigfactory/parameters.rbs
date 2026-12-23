@@ -636,6 +636,14 @@ module Sigfactory
     # : (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[String, String, String], String], ?public: bool) -> Array[[String, [String?, String?]]]
     def self.types: (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[ String, String, String ], String], ?public: bool) -> Array[[ String, [ String?, String? ] ]]
 
+    # The call as a method with no keyword parameter gets it: Ruby hands it the
+    # keywords as one hash behind the other arguments. The type of a hash with
+    # its keys written out is none the checker surely has, as for a literal.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    # : (Array[Facts::Parameter], Call) -> Call
+    def self.folded: (Array[Facts::Parameter], Call) -> Call
+
     # The types that a call with a splat surely passes, by the parameter:
     # those in front of every splat, and the keywords behind the last one.
     # Where only keywords are splatted into a method that takes keywords,

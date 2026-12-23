@@ -977,6 +977,8 @@ module Sigfactory
       known = {} #: Hash[String, Array[String]]
       (calls.sort_by { [_1.path, _1.line] } + loose.sort_by { [_1.path, _1.line] }).each do |call|
         place = "#{call.path}:#{call.line}"
+        surely = sure.include?(call.object_id)
+        call = folded(method.parameters, call)
         matched = call.spread ? in_place(method.parameters, call) : match(method.parameters, call)
         if call.spread && matched
           typed.each { |each| refused[each.name.to_s] ||= "the call at #{place} passes #{call.spread}, which sigfactory does not match to parameters, #{left}" unless matched.key?(each.name.to_s) }
@@ -1013,7 +1015,7 @@ module Sigfactory
             refused[name] ||= "the value passed at #{place} is #{refusal}, #{left}"
           elsif CapturedSelf.said?(type) && (method.name == "initialize" || ![nil, "self"].include?(call.receiver))
             refused[name] ||= "the value passed at #{place} is `#{type}`, which speaks of the caller's own object, #{left}"
-          elsif sure.include?(call.object_id)
+          elsif surely
             passed.fetch(name) << type
           else
             # The receiver of this call may be another class's object, so a
@@ -1042,6 +1044,18 @@ module Sigfactory
 
         [name, Results.typed(type, "its type", ", #{left}")]
       end
+    end
+
+    # The call as a method with no keyword parameter gets it: Ruby hands it the
+    # keywords as one hash behind the other arguments. The type of a hash with
+    # its keys written out is none the checker surely has, as for a literal.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    #: (Array[Facts::Parameter], Call) -> Call
+    def self.folded(parameters, call)
+      return call if call.spread || call.keywords.empty? || parameters.any? { %w[key keyreq keyrest nokey].include?(_1.kind) }
+
+      call.with(arguments: [*call.arguments, ["hash", "untyped"]], keywords: {})
     end
 
     # The types that a call with a splat surely passes, by the parameter:
