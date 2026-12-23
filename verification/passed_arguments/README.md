@@ -20,3 +20,8 @@ At commit 212737b1a44db255fe93c37fd5b32eb48266ebd3, same Ruby:
 - `ruby macro_callers.rb` writes `g/` as above. Still wrong with the closed world: `set_callback :ship, :before, STAMP`, and `Rec.before_ship(STAMP)` or `Rec.attribute_method_suffix("_zapped")` written outside of the class.
 - `key_cases.rb`, wrong here and on 57a1d3f0: a local that takes the value of a doubted one (`m = n; held(m)`, where a block writes `n`), with both checkers for the shorthand; and `stow(label: 1, k => :s)`, where the computed key names the same keyword, with scarp only.
 - `data_names.rb` with `SIGFACTORY_SEEN_CALLERS=1`: read the parameter `held` with `why.rb`, since `send` of a computed name takes the type of the variable for another reason. Wrong: `method(:send)[:held, :odd]`, also through a local, a default value, and `curry`, where `[]` calls a method object and `:held` is a method's name.
+
+At b23b6fe5256239583e95fc97471684189cdfd698, with both checkers and no switch:
+
+- `fold_and_new_cases.rb`: keywords handed to a method that names none, and a `new` on self that the checker did not resolve. The rows named `fold` have no wrong type. The four wrong rows (`new sent`, `new by an own new`) run `new` of the class by its name, which is the gap of the next file.
+- `sent_new_cases.rb`, wrong on main (cc7d7bbc1eefb08253fc8ffce4f5e8884e19e17f, scarp) as well, 13 of 14 ways: `StowBox.send(:new, "x")`, `StowBox.method(:new).call("x")`, `["x"].inject(StowBox, :new)`, and the like. `initialize` keeps the type of the other calls, since `Parameters.opening` looks for the name `initialize` among the symbols and strings, and not for `new`.
