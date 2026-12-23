@@ -88,7 +88,8 @@ module Sigfactory
       later = booted ? @later : handed(texts, hierarchy, Set.new, opened.to_set { last(_1) }, {})
       @given = later && holding(later | on_objects(texts, spaces.to_set { last(_1.name) }), hierarchy)
       inside = in_made(texts, hierarchy)
-      @around = @given && inside && (@given | inside)
+      given = @given
+      @around = given | inside if given && inside
       @bare = texts.each_value.any? { _1.match?(/\bBasicObject\b/) }
       @by_name = BY_NAME.any? { |name| place(name, []) || named(:made, name, @made).any? }
 
@@ -313,12 +314,13 @@ module Sigfactory
     #: (String, Prism::Node) -> void
     def scan(path, tree)
       @lengths[path] = tree.location.end_line
+      around = @around
       nodes = [tree] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         line = node.location.start_line
         case node
-        when Prism::ModuleNode then (@modules[path] ||= []) << [line, node.location.end_line] if @around.nil? || @around.include?(last(node.constant_path.slice))
+        when Prism::ModuleNode then (@modules[path] ||= []) << [line, node.location.end_line] if around.nil? || around.include?(last(node.constant_path.slice))
         when Prism::DefNode then (@spans[path] ||= []) << [line, node.location.end_line]
         when Prism::SplatNode then @unwritten << [path, line, "to_a"]
         when Prism::MultiWriteNode then @unwritten << [path, line, "to_ary"]
