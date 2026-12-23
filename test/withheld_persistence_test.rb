@@ -58,7 +58,7 @@ class WithheldPersistenceTest < Minitest::Test
       model = File.join(dir, "app/models/order.rb")
       text = File.read(model)
       File.write(model, text.sub("class Order < ApplicationRecord\n", "class Order < ApplicationRecord\n  def save(**) = super && :saved\n\n"))
-      # The copy holds the committed facts, which the change of a model
+      # The copy holds the shop's facts, which the change of a model
       # makes old: read the app again.
       assert_equal 0, Shop.sigfactory(dir, "facts").first
       assert_equal 0, Shop.sigfactory(dir, "rbs").first

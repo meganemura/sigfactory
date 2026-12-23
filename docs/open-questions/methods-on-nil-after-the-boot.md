@@ -15,7 +15,7 @@ A plain project has no boot to ask, so the rule is off there and such a call sta
 ## Size
 
 Not measured: no file of the target applications' bundles was read for such a definition.
-On CodeTriage, five method results and one instance variable stand on the rule.
+On the four target applications, 15 method results, one instance variable, and one parameter's interface stand on the rule.
 
 ## What would settle it
 

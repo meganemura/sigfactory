@@ -78,7 +78,7 @@ class UnaskedClassesTest < Minitest::Test
       assert_equal 0, status, err
       assert_equal %w[cli.rb project.rb scarp_project.rb], File.readlines(File.join(dir, "tmp/left_out.txt"), chomp: true).uniq
       models = ->(root) { JSON.parse(File.read(File.join(root, ".sigfactory/facts.json"))).fetch("models").map { _1.fetch("name") } }
-      assert_equal models.call(Shop::DIR), models.call(dir)
+      assert_equal models.call(Shop.dir), models.call(dir)
     end
   end
 
