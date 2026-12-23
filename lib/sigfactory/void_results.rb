@@ -532,8 +532,9 @@ module Sigfactory
       nil while plain.gsub!(/\[[^\[\]]*\]/, "")
       plain = plain[1...-1].to_s if plain.start_with?("(")
       plain.split(" | ").map do |arm|
+        next ANY if ROOTS.include?(arm)
+
         case arm
-        when *ROOTS then ANY
         when /\A(?:::[A-Z]\w*)+\z/, /\Asingleton\((?:::[A-Z]\w*)+\)\z/ then arm
         when "nil", "bool", "true", "false", "", /\A(?::[^:]|["\d-])/ then NONE
         else ANY
@@ -596,9 +597,7 @@ module Sigfactory
 
       names = calls.map do |call|
         given = call.arguments&.arguments || []
-        next if counted(given).nil?
-
-        value = index ? given[index] : passed(given.last, node.name)
+        value = (index ? given[index] : passed(given.last, node.name)) if counted(given)
         value.unescaped if value.is_a?(Prism::SymbolNode)
       end
       names.include?(nil) ? nil : names.compact.uniq

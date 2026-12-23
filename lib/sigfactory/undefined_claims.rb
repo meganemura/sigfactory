@@ -115,7 +115,7 @@ module Sigfactory
       while (name = queue.shift)
         next unless found.add?(name)
 
-        spaces = @spaces[name]
+        spaces = @spaces.fetch(name, nil)
         if spaces.nil?
           return nil unless ruby(name)
 

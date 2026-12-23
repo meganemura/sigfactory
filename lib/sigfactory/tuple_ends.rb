@@ -121,7 +121,7 @@ module Sigfactory
       when Prism::UnlessNode then ends(node.statements) + ends(node.else_clause)
       when Prism::ElseNode then ends(node.statements)
       when Prism::CaseNode
-        node.conditions.flat_map { |each| each.is_a?(Prism::WhenNode) ? ends(each.statements) : [:other] } + ends(node.else_clause)
+        node.conditions.flat_map { ends(_1.statements) } + ends(node.else_clause)
       when Prism::CallNode
         node.receiver.nil? && node.block.nil? && RAISES.include?(node.name) ? [:none] : [:other]
       else [:other]

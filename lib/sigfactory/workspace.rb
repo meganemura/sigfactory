@@ -3099,11 +3099,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           wanted = lists_to_ask(listed, results, decisions, methods, asked)
           unless wanted.empty?
             asked.merge(wanted.keys)
-            questions = decisions.with(methods: decisions.methods.map { |row| (list = wanted[[row.owner, row.name, row.singleton]]) ? row.with(type: TupleEnds.asked(list[0], list[1])) : row })
+            questions = decisions.with(methods: decisions.methods.map { |row| (list = wanted.fetch([row.owner, row.name, row.singleton], nil)) ? row.with(type: TupleEnds.asked(list[0], list[1])) : row })
             project.reread_signatures(write_wanted(writer.files_for(questions, hypotheses: @hypotheses).transform_values { Signatures.unmarked(_1) }))
             given = tuples_given(project.results(typed), wanted)
             tuples.merge!(wanted.slice(*given.keys))
-            decisions = decisions.with(methods: decisions.methods.map { |row| (type = given[[row.owner, row.name, row.singleton]]) ? row.with(type: type) : row })
+            decisions = decisions.with(methods: decisions.methods.map { |row| (type = given.fetch([row.owner, row.name, row.singleton], nil)) ? row.with(type: type) : row })
             last = rounds + ROUNDS
             next
           end
@@ -3254,8 +3254,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       given = {} #: Hash[[String, String, bool], String]
       results.each do |row|
         key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
-        size, array = wanted[key]
-        next unless size && array
+        pair = wanted.fetch(key, nil) or next
+        size, array = pair
 
         tuple = TupleEnds.joined([row.body, *row.returns], size)
         given[key] = tuple if tuple && TupleEnds.same?(tuple, array)
@@ -3274,8 +3274,10 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     def as_tuples(results, tuples, changed)
       results.map do |row|
         key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
-        size, array = tuples[key]
-        next row unless size && array
+        pair = tuples.fetch(key, nil)
+        next row if pair.nil?
+
+        size, array = pair
 
         tuple = TupleEnds.joined([row.body, *row.returns], size) or next row
         next row.with(body: tuple, returns: []) unless changed.call(tuple)
