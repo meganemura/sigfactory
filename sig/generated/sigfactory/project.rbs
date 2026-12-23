@@ -151,6 +151,8 @@ module Sigfactory
 
     @held_at: Hash[String, Hash[Integer, [ String, String ]]]
 
+    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
+
     @guarded_at: Hash[String, Hash[Integer, String]]
 
     @told_at: Hash[String, Array[ReaderTests::Place]]
@@ -410,12 +412,18 @@ module Sigfactory
     # : (String) -> String
     def own_text: (String) -> String
 
-    # The text the checker reads for a Ruby file, a path from the root.
+    # The text the checker reads for a Ruby file, a path from the root, with
+    # the notes of the locals whose elements are in doubt (Widened).
+    # @rbs path: String
+    # : (String) -> String
+    def source: (String) -> String
+
+    # The same without those notes.
     # The notes about unsaved records go in first: Implements leaves a
     # line that has a note already.
     # @rbs path: String
     # : (String) -> String
-    def source: (String) -> String
+    def unwidened: (String) -> String
 
     # The text with test/ and spec/ where check_tests is on, db/ where
     # check_db is on, and the app's other Ruby where check_scripts is on,
@@ -676,6 +684,12 @@ module Sigfactory
     # outside the rounds.
     # : (bool) -> void
     def plain_inference: (bool) -> void
+
+    # The notes that give a local its type in a def, by path and line, for
+    # the rounds of body inference alone.
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
+    # : (Hash[String, Hash[Integer, [String, String]]]) -> void
+    def widened_at: (Hash[String, Hash[Integer, [ String, String ]]]) -> void
 
     # Body inference reads the last statement of a listed def as a write to
     # a local (GenericTails), so a generic call there is solved from its

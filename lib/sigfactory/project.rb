@@ -226,6 +226,7 @@ module Sigfactory
     # @rbs @instance_of: ^(String) -> String?
     # @rbs @unsaved_at: Hash[String, Hash[Integer, String]]
     # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
+    # @rbs @widened_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @in_place: Hash[String, String]
@@ -341,6 +342,7 @@ module Sigfactory
       @instance_of = ->(_) {} #: ^(String) -> String?
       @unsaved_at = {}
       @held_at = {}
+      @widened_at = {}
       @guarded_at = {}
       @told_at = {}
       @in_place = {}
@@ -625,12 +627,21 @@ module Sigfactory
     #: (String) -> String
     def own_text(path) = @said_anew.fetch(path) { File.read(File.join(@root, path), encoding: "UTF-8") }
 
-    # The text the checker reads for a Ruby file, a path from the root.
+    # The text the checker reads for a Ruby file, a path from the root, with
+    # the notes of the locals whose elements are in doubt (Widened).
+    # @rbs path: String
+    #: (String) -> String
+    def source(path)
+      notes = @widened_at[path]
+      notes ? Implements.locals(unwidened(path), notes) : unwidened(path)
+    end
+
+    # The same without those notes.
     # The notes about unsaved records go in first: Implements leaves a
     # line that has a note already.
     # @rbs path: String
     #: (String) -> String
-    def source(path)
+    def unwidened(path)
       template = @templates[path]
       return template.text if template
 
@@ -1173,6 +1184,18 @@ module Sigfactory
       return if @plain_inference == on
 
       @plain_inference = on
+      @service = nil
+      reread
+    end
+
+    # The notes that give a local its type in a def, by path and line, for
+    # the rounds of body inference alone.
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
+    #: (Hash[String, Hash[Integer, [String, String]]]) -> void
+    def widened_at(notes)
+      return if @widened_at == notes
+
+      @widened_at = notes
       @service = nil
       reread
     end
