@@ -228,6 +228,7 @@ module Sigfactory
     # @rbs @instance_of: ^(String) -> String?
     # @rbs @unsaved_at: Hash[String, Hash[Integer, String]]
     # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
+    # @rbs @widened_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @in_place: Hash[String, String]
@@ -344,6 +345,7 @@ module Sigfactory
       @instance_of = ->(_) {} #: ^(String) -> String?
       @unsaved_at = {}
       @held_at = {}
+      @widened_at = {}
       @guarded_at = {}
       @told_at = {}
       @in_place = {}
@@ -628,10 +630,49 @@ module Sigfactory
     #: (String) -> String
     def own_text(path) = @said_anew.fetch(path) { File.read(File.join(@root, path), encoding: "UTF-8") }
 
-    # The text the checker reads for a Ruby file, a path from the root.
+    # The text with sigfactory's own notes. The notes about unsaved records
+    # go in first: Implements leaves a line that has a note already.
     # @rbs path: String
     #: (String) -> String
-    def source(path) = BackReferences.numbered(noted_text(path))
+    def noted_text(path)
+      template = @templates[path]
+      return template.text if template
+
+      text = own_text(path)
+      return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
+      return text unless path.end_with?(".rb")
+
+      text = @in_place.fetch(path, text)
+      told = @told_at[path]
+      text = ReaderTests.written(text, told) if told
+      # sigfactory's own notes go in after, so they stay.
+      text = Asserted.blank(text) if @plain_inference
+      text = GenericTails.rewrite(text).text if @generic_tails
+      notes = @unsaved_at[path]
+      text = Implements.noted(text, notes) if notes
+      guarded = @guarded_at[path]
+      text = Implements.noted(text, guarded) if guarded
+      mixed = @mixed_at[path]
+      text = Implements.noted(text, mixed) if mixed
+      held = @held_at[path]
+      text = Implements.held(text, held) if held
+      text = Implements.annotate(text, @known, @self_of, @instance_of, path)
+      text = SelfNotes.noted(text, @instance_of)
+      owner = @file_owners.fetch(path, nil)
+      return text unless owner
+
+      LibraryFiles.wrap(text, owner).first || text
+    end
+
+    # The text the checker reads for a Ruby file, a path from the root, with
+    # the notes of the locals whose elements are in doubt (Widened).
+    # @rbs path: String
+    #: (String) -> String
+    def source(path)
+      text = noted_text(path)
+      notes = @widened_at.fetch(path, nil)
+      BackReferences.numbered(notes ? Implements.locals(text, notes) : text)
+    end
 
     # The text with test/ and spec/ where check_tests is on, db/ where
     # check_db is on, and the app's other Ruby where check_scripts is on,
@@ -952,6 +993,39 @@ module Sigfactory
       checked_sources(paths).flat_map { source_results(_1) }
     end
 
+    # The types Steep printed for the exits of the defs at the given places,
+    # by path, line, and name: the body's and each return value's. Results
+    # gives untyped for a hash with one untyped value; a caller that reads
+    # the values apart (RecordEnds.known) asks here.
+    # @rbs places: Set[[String, Integer, String]]
+    #: (Set[[String, Integer, String]]) -> Hash[[String, Integer, String], Array[String]]
+    def printed_exits(places)
+      found = {} #: Hash[[String, Integer, String], Array[String]]
+      checked_sources(places.map(&:first).uniq).each do |path|
+        typing = checked_file(path).typing or next
+        typing.source_index.method_index.each do |method_name, entry|
+          entry.definitions.each do |node|
+            place = [path.to_s, node.location.line, method_name.method_name.to_s] #: [String, Integer, String]
+            next unless places.include?(place)
+
+            body = node.children[node.type == :def ? 2 : 3]
+            exits = body ? returns_in(body).map { _1.children.empty? ? "nil" : type_of(_1.children[0], typing) } : [] #: Array[String]
+            found[place] = [body ? type_of(body, typing) : "nil", *exits]
+          end
+        end
+      end
+      found
+    end
+
+    # The returns written in the node, those of a nested def or lambda aside.
+    # @rbs node: untyped
+    #: (untyped) -> Array[untyped]
+    def returns_in(node)
+      return [] if !node.is_a?(::Parser::AST::Node) || LOCAL_SCOPES.include?(node.type) || lambda_block?(node)
+
+      node.type == :return ? [node] : node.children.flat_map { returns_in(_1) }
+    end
+
     # The value of the block of each call with no receiver whose name is
     # among names, in the given files or in every file the Steepfile
     # checks, as a Result at the line the call opens on, with the call's
@@ -1161,10 +1235,22 @@ module Sigfactory
       reread
     end
 
+    # The notes that give a local its type in a def, by path and line, for
+    # the rounds of body inference alone.
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
+    #: (Hash[String, Hash[Integer, [String, String]]]) -> void
+    def widened_at(notes)
+      return if @widened_at == notes
+
+      @widened_at = notes
+      @service = nil
+      reread
+    end
+
     # Body inference reads the last statement of a listed def as a write to
     # a local (GenericTails), so a generic call there is solved from its
-    # block and not from the skeleton's `-> untyped`. A research switch
-    # (SIGFACTORY_GENERIC_TAIL=1); a check reads the text as written.
+    # block and not from the skeleton's `-> untyped`. A check reads the
+    # text as written.
     #: (bool) -> void
     def generic_tails(on)
       return if @generic_tails == on
@@ -1215,40 +1301,6 @@ module Sigfactory
     def mixed_notes = @mixed_at
 
     private
-
-    # The text with sigfactory's own notes. The notes about unsaved records
-    # go in first: Implements leaves a line that has a note already.
-    # @rbs path: String
-    #: (String) -> String
-    def noted_text(path)
-      template = @templates[path]
-      return template.text if template
-
-      text = own_text(path)
-      return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
-      return text unless path.end_with?(".rb")
-
-      text = @in_place.fetch(path, text)
-      told = @told_at[path]
-      text = ReaderTests.written(text, told) if told
-      # sigfactory's own notes go in after, so they stay.
-      text = Asserted.blank(text) if @plain_inference
-      text = GenericTails.rewrite(text).text if @generic_tails
-      notes = @unsaved_at[path]
-      text = Implements.noted(text, notes) if notes
-      guarded = @guarded_at[path]
-      text = Implements.noted(text, guarded) if guarded
-      mixed = @mixed_at[path]
-      text = Implements.noted(text, mixed) if mixed
-      held = @held_at[path]
-      text = Implements.held(text, held) if held
-      text = Implements.annotate(text, @known, @self_of, @instance_of, path)
-      text = SelfNotes.noted(text, @instance_of)
-      owner = @file_owners.fetch(path, nil)
-      return text unless owner
-
-      LibraryFiles.wrap(text, owner).first || text
-    end
 
     # The Steep project of a Steepfile's text. Untyped here: the signatures
     # sigfactory ships name nothing of Steep's.
@@ -1315,6 +1367,43 @@ module Sigfactory
         return conflict(e)
       end
       nil
+    end
+
+    # The class of a literal, by the name the checkers give its node.
+    LITERALS = { "int" => "::Integer", "float" => "::Float", "str" => "::String", "dstr" => "::String", "sym" => "::Symbol", "dsym" => "::Symbol" }.freeze #: Hash[String, String]
+
+    # Whether what a call returns may hang on the untyped part of an
+    # argument, as `pick([x])` does where one overload of pick takes a list
+    # of integers and another a list of strings. The checker takes the first
+    # overload that the arguments fit, and an untyped part fits anything.
+    # The choice is sure where that overload takes the arguments whatever
+    # the part is (read as top there), or where every overload they fit
+    # returns one type. block is nil where nobody knows whether the call
+    # passes one.
+    # @rbs call: Parameters::Call
+    # @rbs block: bool?
+    #: (Parameters::Call, bool?) -> bool
+    def choice_by_elements?(call, block)
+      load unless @loaded
+      subtyping = service.signature_services.values.first&.current_subtyping or return true
+      # scarp gives no type of a literal beside a block it could not type.
+      call = call.with(arguments: call.arguments.map { |node, type| [node, type == "untyped" ? LITERALS.fetch(node, type) : type] })
+      call.reached.any? do |name|
+        types = method_types_named(name) or next true
+        next false if types.size < 2
+
+        overloads = overload_values(types)
+        shapes = (block.nil? ? [true, false] : [block]).map do |given|
+          Overloads::Call.new(positionals: call.arguments.size, splat: !call.spread.nil?, keywords: call.keywords.keys, keyword_splat: !call.spread.nil?, block: given)
+        end
+        shapes.any? do |shape|
+          fitting = types.each_index.select { |i| Overloads.reachable?(overloads.fetch(i), shape) && takes?(types.fetch(i), call, subtyping, sure: false) }
+          first = fitting.first or next false
+          next false if fitting.map { overloads.fetch(_1).returns }.uniq.size < 2
+
+          !takes?(types.fetch(first), call, subtyping, sure: true, passes_block: shape.block)
+        end
+      end
     end
 
     # Those of the names that a signature declares as a class or a module
@@ -3383,6 +3472,110 @@ module Sigfactory
       definition&.methods&.[](name.method_name)&.defs&.map(&:type)
     rescue StandardError
       nil
+    end
+
+    # The overloads of a method as a call names it ("::Shop#price",
+    # "::Shop.new"), nil where the signatures do not say.
+    # @rbs name: String
+    #: (String) -> Array[untyped]?
+    def method_types_named(name)
+      owner, kind, method = name.match(/\A(.+?)([#.])([^#]+)\z/)&.captures
+      return unless owner && kind && method
+
+      builder = alias_builder or return
+      type_name = ::RBS::TypeName.parse(owner)
+      definition =
+        if type_name.interface? then builder.build_interface(type_name)
+        elsif kind == "#" then builder.build_instance(type_name)
+        else builder.build_singleton(type_name)
+        end
+      definition.methods[method.to_sym]&.defs&.map(&:type)
+    rescue StandardError
+      nil
+    end
+
+    # Whether an overload takes the arguments of a call. sure asks it for
+    # every value that their untyped parts may be, else for some value.
+    # @rbs method_type: untyped
+    # @rbs call: Parameters::Call
+    # @rbs subtyping: untyped
+    # @rbs sure: bool
+    # @rbs passes_block: bool
+    #: (untyped, Parameters::Call, untyped, sure: bool, ?passes_block: bool) -> bool
+    def takes?(method_type, call, subtyping, sure:, passes_block: false)
+      function = method_type.type
+      return true unless function.is_a?(::RBS::Types::Function)
+      return !sure if call.spread
+
+      any = ::RBS::Types::Bases::Any.new(location: nil, todo: false)
+      free = method_type.type_params.reject(&:upper_bound_type).map(&:name)
+      return false if sure && passes_block && !any_block?(method_type.block, free)
+
+      # A type parameter of the call itself becomes what it is given. One of
+      # the receiver's class, or with a bound, takes some values alone.
+      open = ->(type) do
+        names = type.free_variables.select { _1.is_a?(Symbol) }
+        type.sub(::RBS::Substitution.build(names, names.map { sure && !free.include?(_1) ? ::RBS::Types::Bases::Bottom.new(location: nil) : any }))
+      end #: ^(untyped) -> untyped
+      named = function.required_keywords.merge(function.optional_keywords)
+      takes_keywords = !named.empty? || function.rest_keywords
+      return !sure unless call.keywords.empty? || takes_keywords
+
+      firsts = function.required_positionals + function.optional_positionals
+      lasts = function.trailing_positionals
+      positional = call.arguments.each_with_index.all? do |(_, type), index|
+        from_end = call.arguments.size - index
+        parameter = from_end <= lasts.size ? lasts.fetch(-from_end) : (firsts[index] || function.rest_positionals)
+        !parameter.nil? && fits_parameter?(type, open.(parameter.type), subtyping, sure)
+      end
+      positional && call.keywords.all? do |key, type|
+        parameter = named[key.to_sym] || function.rest_keywords
+        !parameter.nil? && fits_parameter?(type, open.(parameter.type), subtyping, sure)
+      end
+    end
+
+    # Whether an overload takes a block whatever the block gives: a type
+    # parameter of its own, or a type that every value has. The call's row
+    # does not say what its block gives, which the checker may not know.
+    # @rbs block: untyped
+    # @rbs free: Array[Symbol]
+    #: (untyped, Array[Symbol]) -> bool
+    def any_block?(block, free)
+      return true unless block
+
+      gives = expanded_alias(block.type.return_type)
+      case gives
+      when ::RBS::Types::Bases::Any, ::RBS::Types::Bases::Void, ::RBS::Types::Bases::Top then true
+      when ::RBS::Types::Variable then free.include?(gives.name)
+      else false
+      end
+    end
+
+    # @rbs text: String
+    # @rbs expected: untyped
+    # @rbs subtyping: untyped
+    # @rbs sure: bool
+    #: (String, untyped, untyped, bool) -> bool
+    def fits_parameter?(text, expected, subtyping, sure)
+      return true if expected.is_a?(::RBS::Types::Bases::Any)
+
+      given = ::RBS::Parser.parse_type(text, require_eof: true) or return !sure
+      given = as_top(given) if sure
+      subtyping.check(
+        ::Steep::Subtyping::Relation.new(sub_type: subtyping.factory.type(given), super_type: subtyping.factory.type(expected)),
+        constraints: ::Steep::Subtyping::Constraints.empty, self_type: nil, instance_type: nil, class_type: nil
+      ).success?
+    rescue StandardError
+      !sure
+    end
+
+    # A type with top in place of each untyped part.
+    # @rbs type: untyped
+    #: (untyped) -> untyped
+    def as_top(type)
+      return ::RBS::Types::Bases::Top.new(location: nil) if type.is_a?(::RBS::Types::Bases::Any)
+
+      type.respond_to?(:map_type) ? type.map_type { as_top(_1) } : type
     end
 
     # @rbs overloads: Array[untyped]
