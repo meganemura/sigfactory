@@ -222,7 +222,9 @@ module Sigfactory
       return false if method.action && !(method.arounds.all? { handed?(_1) } && method.through.all? { |name| passed?(name, method, related) })
 
       found = places(method, related)
-      return false if !method.action && found.none? { reaches?(_1.owner, method.owner, related) }
+      # A call that only the method itself makes, as its own super, does not
+      # say that the app is what calls it.
+      return false if !method.action && found.none? { !(_1.how == "given" && method.places.include?([_1.path, _1.line])) && reaches?(_1.owner, method.owner, related) }
       found.all? { |place| %w[dropped given].include?(place.how) || (method.action && place.how == "symbol" && @computing.fetch(place.path, []).none? { reaches?(_1, method.owner, related) }) }
     end
 
