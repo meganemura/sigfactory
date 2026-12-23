@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "diagnosis"
+require_relative "filtered_lists"
 require_relative "match_values"
 require_relative "parameters"
 
@@ -27,6 +28,8 @@ module Sigfactory
   # signature's Numeric hides, the class it starts with. `CSV.parse` gives
   # what `CSV.read` and `CSV.foreach` do, whose signatures know the headers.
   #
+  # The tests of a block that picks elements say more too (FilteredLists).
+  #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
   # `lines` for a `scan` without a group. No line moves. The checker then says
@@ -35,10 +38,10 @@ module Sigfactory
   # It is pure: a text, the calls the checker found, and the diagnostics in.
   # It knows Prism and nothing of Steep or files.
   class LiteralShapes
-    SCANNED = "(::String | ::Array[(::String | nil)])" #: String
-    HIDDEN = /\| nil\)|\(nil \||\AType `nil` |::Numeric\b/ #: Regexp
+    # What the checker says of a value whose class is another one.
+    REFUSALS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::BlockTypeMismatch Ruby::UnresolvedOverloading].freeze #: Array[String]
 
-    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV)\b/ #: Regexp
+    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|#{FilteredLists::NAMES.join("|")})\b/ #: Regexp
 
     # Ruby's own methods, as the checker names them.
     OWN = {
@@ -77,7 +80,7 @@ module Sigfactory
     # Whether the diagnostic may stand on such a call.
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
-    def self.may?(diagnostic) = diagnostic.message.include?(SCANNED) || diagnostic.message.match?(HIDDEN)
+    def self.may?(diagnostic) = REFUSALS.include?(diagnostic.id)
 
     # The text of a file, and the calls the checker found in it.
     # @rbs text: String
@@ -88,7 +91,7 @@ module Sigfactory
       @program = Prism.parse(text).value
       # A call has no column, so every one of the name in a line must agree.
       reached = {} #: Hash[[Integer, Symbol], Array[String]]
-      calls.each { |call| (reached[[call.line, call.name.to_sym]] ||= []).concat(call.reached) if OWN.key?(call.name.to_sym) }
+      calls.each { |call| (reached[[call.line, call.name.to_sym]] ||= []).concat(call.reached) if OWN.key?(call.name.to_sym) || FilteredLists::NAMES.include?(call.name.to_sym) }
       @edits = edits(reached)
     end
 
@@ -98,7 +101,8 @@ module Sigfactory
       return if @edits.empty?
 
       bytes = @text.b
-      @edits.sort_by { -_1.bytes.begin }.each { bytes[_1.bytes] = _1.text.b }
+      # Where two texts go to one place, that of the inner call stands first.
+      @edits.each_with_index.sort_by { |edit, index| [-edit.bytes.begin, index] }.each { |edit, _| bytes[edit.bytes] = edit.text.b }
       bytes.force_encoding(@text.encoding)
     end
 
@@ -148,11 +152,16 @@ module Sigfactory
       waiting = [@program] #: Array[Prism::Node]
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)
-        next unless node.is_a?(Prism::CallNode) && node.receiver && OWN.key?(node.name) && (selector = node.message_loc)
+        next unless node.is_a?(Prism::CallNode) && node.receiver && (selector = node.message_loc)
+
+        names = [node.location.start_line, selector.start_line].uniq.flat_map { reached.fetch([_1, node.name], []) }
+        if FilteredLists::NAMES.include?(node.name)
+          FilteredLists.edits(node, names).each { |line, from, to, first, last, text| found << Edit.new(line:, from:, to:, bytes: first...last, text:) }
+        end
+        next unless OWN.key?(node.name)
 
         text = shape(node) or next
         last = node.name == :parse ? selector : node.closing_loc || node.arguments&.location or next
-        names = [node.location.start_line, selector.start_line].uniq.flat_map { reached.fetch([_1, node.name], []) }
         next unless selector.start_line == last.end_line && !names.empty? && (names - OWN.fetch(node.name)).empty?
 
         found << Edit.new(line: selector.start_line, from: selector.start_character_column, to: last.end_character_column, bytes: selector.start_offset...last.end_offset, text:)
