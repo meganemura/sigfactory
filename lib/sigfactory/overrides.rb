@@ -30,11 +30,14 @@ module Sigfactory
     HANDS = /\b(?:Struct|Data|include|extend|prepend|unbind|(?:public_)?instance_method|define_(?:singleton_)?method)\b/ #: Regexp
 
     # A text without one of these words mixes nothing in.
-    MIXES = /\b(?:include|extend|prepend|import_methods|module_function)\b/ #: Regexp
+    MIXES = /\b(?:include|extend|prepend|import_methods|module_function|append_features|prepend_features|extend_object)\b/ #: Regexp
 
     # The calls that copy the methods of a module to another object.
     COPIERS = %w[import_methods module_function].freeze #: Array[String]
     COPIES = /\b(?:#{COPIERS.join("|")})\b/ #: Regexp
+
+    # The calls that put a module ahead of the class itself.
+    FIRST = %i[prepend prepend_features].to_set.freeze #: Set[Symbol]
 
     # A text without one of these words opens no class in a block.
     OPENS = /\bclass\b[^\n]*\n/ #: Regexp
@@ -126,6 +129,7 @@ module Sigfactory
     # @rbs @taken: Hash[String, String]
     # @rbs @taken_any: String?
     # @rbs @spread: Hash[String?, String]
+    # @rbs @spread_first: Set[String?]
 
     # The classes and modules of the unread texts.
     attr_reader :unread #: Array[Space]
@@ -139,6 +143,10 @@ module Sigfactory
     # name, each with the place. That class or object may be any. The key is
     # nil for a module that no constant names either.
     attr_reader :spread #: Hash[String?, String]
+
+    # The ones among them that a text prepends. Such a module stands ahead of a
+    # class that holds it already, where an include or an extend adds nothing.
+    attr_reader :spread_first #: Set[String?]
 
     # The variables that an unread text writes, each with the place: by the
     # class and the name where the write is on self in a class statement, and
@@ -175,9 +183,14 @@ module Sigfactory
         settled.include?(each.host) || (!each.host.include?("::") && !held.include?(each.host) && known.include?(each.host)) || told.dig(each.host, each.how)&.include?(each.mixed)
       end
       @spread = {}
+      @spread_first = Set.new
       trees.each { |path, tree| spread_in(path, tree, nil, false) }
+      # A constant that is written with a value names a class made there, or
+      # another name of any.
+      trees.each { |path, tree| mixins_in(tree, [], false).each { |each| @spread[each.mixed] ||= path if written.include?(last(each.host)) } }
       # The constant may hold any module.
       aliased = @mixins.select { written.include?(_1.mixed) }.to_set { last(_1.host) } #: Set[String]
+      trees.each_value { aliased.merge(given_unnamed(_1)) }
       @loose.merge(outlines.map(&:name).select { aliased.include?(last(_1)) && !settled.include?(_1) })
       # A class that a block opens stands in no outline.
       names = outlines.to_set(&:name) | settled
@@ -491,6 +504,17 @@ module Sigfactory
       found
     end
 
+    # The last names of the constants that a call mixes into what no constant
+    # names, as `mods.each { |mod| Late.include(mod) }` does.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[String]
+    def given_unnamed(node)
+      found = node.compact_child_nodes.flat_map { given_unnamed(_1) }
+      return found unless node.is_a?(Prism::CallNode) && Outline::MIXERS.include?(node.name) && CONSTANT.match?((host = node.receiver&.slice).to_s)
+
+      (node.arguments&.arguments || []).all? { CONSTANT.match?(_1.slice) } ? found : [last(host.to_s), *found]
+    end
+
     # The full name of a class or module statement in the nesting.
     # @rbs node: Prism::ClassNode | Prism::ModuleNode
     # @rbs nesting: Array[String]
@@ -549,16 +573,45 @@ module Sigfactory
       when Prism::CallNode
         receiver = node.receiver
         given = node.arguments&.arguments || [] #: Array[Prism::Node]
-        sent = Redefined::SENDS.include?(node.name) && (first = given.first).is_a?(Prism::SymbolNode) && Outline::MIXERS.include?(first.unescaped.to_sym)
+        first = given.first
+        named = first.unescaped.to_sym if Redefined::SENDS.include?(node.name) && first.is_a?(Prism::SymbolNode)
+        sent = named && [*Outline::MIXERS, *Outline::HOOKED].include?(named)
+        mixer = sent && named ? named : node.name
         own = receiver.nil? || receiver.is_a?(Prism::SelfNode)
-        if sent || (Outline::MIXERS.include?(node.name) && (own ? moved || home.nil? : !CONSTANT.match?(receiver&.slice.to_s)))
-          (sent ? given.drop(1) : given).each do |each|
-            named = each.is_a?(Prism::SelfNode) ? home : (last(each.slice) if CONSTANT.match?(each.slice))
-            @spread[named] ||= "#{path}:#{node.location.start_line}"
-          end
+        # `Loud.extend_object(late)` names the module in front.
+        mixed = if Outline::HOOKED.include?(mixer)
+          [receiver] #: Array[Prism::Node?]
+        elsif sent || (Outline::MIXERS.include?(mixer) && (own ? moved || home.nil? : !CONSTANT.match?(receiver&.slice.to_s)))
+          sent ? given.drop(1) : given
         end
+        mixed&.each do |each|
+          module_name = each.nil? || each.is_a?(Prism::SelfNode) ? home : (last(each.slice) if CONSTANT.match?(each.slice))
+          @spread[module_name] ||= "#{path}:#{node.location.start_line}"
+          @spread_first << module_name if FIRST.include?(mixer)
+        end
+        spread_in_code(path, first, node.location.start_line) if Redefined::EVALS.include?(node.name)
       end
       node.compact_child_nodes.each { spread_in(path, _1, home, moved) }
+    end
+
+    # The same in a string of code. A string with a part that the text does not
+    # spell may mix in any module, where a part that it spells names a mixer.
+    # @rbs path: String
+    # @rbs code: Prism::Node?
+    # @rbs line: Integer
+    #: (String, Prism::Node?, Integer) -> void
+    def spread_in_code(path, code, line)
+      case code
+      when Prism::StringNode
+        return unless code.unescaped.match?(MIXES)
+
+        inner = Prism.parse(code.unescaped, line:).value
+        spread_in(path, inner, nil, true)
+        mixins_in(inner, [], false).each { @spread[_1.mixed] ||= "#{path}:#{line}" }
+        @spread[nil] ||= "#{path}:#{line}" unless given_unnamed(inner).empty? && unnamed_mixins(inner, []).empty?
+      when Prism::InterpolatedStringNode
+        @spread[nil] ||= "#{path}:#{line}" if code.parts.any? { _1.is_a?(Prism::StringNode) && _1.unescaped.match?(MIXES) }
+      end
     end
 
     # The classes whose superclass is a struct made where they are opened, each
