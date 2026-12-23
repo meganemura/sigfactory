@@ -478,7 +478,10 @@ module Sigfactory
     end
     private_class_method :unwritten
 
-    FOLDED = [[], [nil]].freeze #: Array[passed]
+    FOLDED = [
+      [], #: passed
+      [nil]
+    ].freeze #: Array[passed]
 
     # Whether the calls that give the name which a call sends start at a
     # constant, a global, or a class variable, as in `x.send(Actions.default)`
