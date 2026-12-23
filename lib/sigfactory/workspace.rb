@@ -4141,12 +4141,19 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       candidates = found.to_h { |path, each| [path, Reassigned.followed(each.checks, by_path.fetch(path, none), Set.new)] }.reject { _2.empty? }
       reported = {} #: Hash[String, Set[Integer]]
       project.diagnostics(candidates.keys).each { |diagnostic, _| (reported[diagnostic.path] ||= Set.new) << diagnostic.line } unless candidates.empty?
-      kept = candidates.to_h { |path, checks| [path, Reassigned.followed(checks, by_path.fetch(path, none), reported.fetch(path, Set.new)).to_set] }
+      read = project.locals_read
+      kept = candidates.to_h do |path, checks|
+        followed = Reassigned.followed(checks, by_path.fetch(path, none), reported.fetch(path, Set.new))
+        # A note makes every write of its local print one type, so followed
+        # would take the note away and the next round would ask for it again.
+        notes = read[path]
+        [path, followed.reject { |check| notes&.any? { |line, (name, _)| line.between?(check.line, check.last) && name == check.name.to_s } }.to_set]
+      end
       places = {} #: Hash[String, Set[[Integer, Integer]]]
       project.local_writes(typed).each { (places[_1.path] ||= Set.new) << [_1.line, _1.column] if _1.loose }
       open = found.to_h { |path, each| [path, each.checks.reject { kept.fetch(path, Set.new).include?(_1) }] } #: Hash[String, Array[Reassigned::Check]]
       partly = places.to_h { |path, at| [path, Reassigned.loose(File.read(File.join(@root, path), encoding: "UTF-8"), at).checks] } #: Hash[String, Array[Reassigned::Check]]
-      told = local_notes.take(Workspace.noted_locals(open, partly, by_path), project.locals_read)
+      told = local_notes.take(Workspace.noted_locals(open, partly, by_path), read)
       defs = [] #: Array[String]
       lines = Set.new #: Set[[String, Integer]]
       reassigned.each do |path, each|
