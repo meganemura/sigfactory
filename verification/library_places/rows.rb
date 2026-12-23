@@ -80,11 +80,21 @@ end
 candidates = JSON.parse(File.read(ARGV.fetch(0))).group_by { _1["name"] }
 runs = ARGV.drop(1).map { JSON.parse(File.read(_1)) }
 rows = runs.map { |run| run["rows"].to_h { [[_1["method"], _1["place"]], _1] } }
-written = rows.map(&:keys).reduce(:&).filter_map do |method, place|
+written = rows.map(&:keys).reduce(:&).flat_map do |method, place|
   types = candidates.fetch(method).flat_map { _1["calls"] }.filter_map { |call| [call[place]] if place < call.size }.map(&:first)
   parts = types.any?(&:nil?) ? nil : types.flatten.uniq
-  seen = rows.map { _1.fetch([method, place]) }
-  row_for(method, place, parts, seen.flat_map { _1["back"] }.uniq, seen.all? { _1["all"] })
+  seen = rows.map { _1.fetch([method, place])["shapes"] }
+  row = ->(shapes) do
+    ways = seen.flat_map { _1.values_at(*shapes) }
+    row_for(method, place, parts, ways.flat_map { _1["back"] }.uniq, ways.all? { _1["all"] })
+  end
+  # One row for every shape of the call, else one for each group of shapes
+  # that ask the same: `5.upto(value)` with no block reads no argument.
+  shapes = seen.map(&:keys).reduce(:&).sort
+  whole = row.call(shapes)
+  next [whole.merge(shapes:)] if whole
+
+  shapes.group_by { row.call([_1]) }.filter_map { |found, those| found&.merge(shapes: those) }
 end
 missing = ANY - written.select { _1[:any] }.map { _1.values_at(:method, :place) }
 warn "not every sample came back: #{missing.map { _1.join("/") }.join(", ")}" unless missing.empty?

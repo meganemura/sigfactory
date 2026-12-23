@@ -19,17 +19,25 @@ require_relative "samples"
 
 SECONDS = 20
 MEMORY = 3 << 30
+# What another argument is where a method may stop early.
+EDGES = [nil, false, true, 0, -1, 100, -100, "", "zz", :zz, 1.5, []].freeze
 
-# The names of the values that came back from the place in some call, and
-# those that raised in some call that another value came back from.
+# By the shape of the call, which is how many arguments it has and whether a
+# block ("2&"), the names of the values that came back from the place in some
+# call, and whether none raised in a call that another value came back from.
 def tried(row, place)
-  back, raised = [], []
+  found = Hash.new { |shapes, shape| shapes[shape] = [[], []] }
   row["calls"].each do |types|
     next unless place < types.size
 
     others = types.map { Samples.filler(_1) }
     others[place] = [nil]
+    next if others.any?(&:empty?)
+
     fills = others.first.product(*others.drop(1)).first(60)
+    # Another argument may end the call before the value is read, as nil
+    # and a place past the end do in `"".rindex(value, -1)`.
+    fills += others.each_index.reject { _1 == place }.flat_map { |at| EDGES.map { |edge| fills.first.dup.tap { _1[at] = edge } } }
     Samples.receivers(row["owner"], row["singleton"]).product(fills, [nil, proc { |*| 1 }]) do |receiver, fill, block|
       ways = Samples::VALUES.map do |name, value|
         arguments = fill.map { _1.is_a?(String) ? +_1 : _1 }
@@ -45,17 +53,17 @@ def tried(row, place)
         [name, false]
       end
       came, not_back = ways.partition(&:last)
-      back |= came.map(&:first)
-      raised |= not_back.map(&:first) unless came.empty?
+      back, raised = found["#{types.size}#{"&" if block}"]
+      back.concat(came.map(&:first)).uniq!
+      raised.concat(not_back.map(&:first)).uniq! unless came.empty?
     end
   end
-  [back, raised]
+  found.transform_values { |back, raised| { back:, all: raised.empty? && !back.empty? } }
 end
 
 def rows_of(row)
   row["calls"].map(&:size).max.times.map do |place|
-    back, raised = tried(row, place)
-    { method: row["name"], place:, back:, all: raised.empty? && !back.empty? }
+    { method: row["name"], place:, shapes: tried(row, place) }
   end
 end
 

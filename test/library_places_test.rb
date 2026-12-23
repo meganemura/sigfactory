@@ -14,20 +14,20 @@ class LibraryPlacesTest < Minitest::Test
   ROWS = [
     ["::Kernel#keep", 0, [], [], true], ["::Kernel#digest", 0, %w[bytesize], [], false], ["::Kernel#lines_of", 0, %w[each_line], %w[nil], false],
     ["::Kernel#tag", "label", [], [], true], ["::Kernel#either", 0, %w[bytesize size], [], false]
-  ].map { |method, place, asks, passes, any| Places::Place.new(method:, place:, asks:, passes:, any:) }
+  ].map { |method, place, asks, passes, any| Places::Place.new(method:, place:, asks:, passes:, any:, shapes: nil) }
 
   def places = @places ||= Places.new(ROWS)
 
   def reached = ->(_, call) { call.name == :both ? ["::Kernel#digest", "::Kernel#either"] : ["::Kernel##{call.name}"] }
 
-  def needs(body) = Sigfactory::Needs.new({ "q.rb" => text(body) }, reached, library: ->(key, place) { places.at(key, place) })
+  def needs(body) = Sigfactory::Needs.new({ "q.rb" => text(body) }, reached, library: ->(key, place, shapes) { places.at(key, place, shapes) })
 
   def text(body) = "class Q\n  def m(x, y = nil)\n#{body}\n  end\nend\n"
 
   def asked(body, reading = :value) = needs(body).of("::Q#m", 0).fetch(reading)
 
   def takes?(body)
-    Sigfactory::AnyValue.new(needs(body).methods, reached, everyone: ->(name) { name == "to_s" }, library: ->(key, place) { places.at(key, place) }).takes?("::Q#m", 0)
+    Sigfactory::AnyValue.new(needs(body).methods, reached, everyone: ->(name) { name == "to_s" }, library: ->(key, place, shapes) { places.at(key, place, shapes) }).takes?("::Q#m", 0)
   end
 
   # Something in the library may end the run first, so nothing it asks is
@@ -40,6 +40,20 @@ class LibraryPlacesTest < Minitest::Test
     assert_empty asked("digest(x) if y")
     assert_empty asked("digest(y, x)")
     assert_empty asked("other(x)")
+  end
+
+  # A call with a splat or a keyword, or with another number of arguments
+  # than the row was seen with, may take a value that the row refuses.
+  def test_a_row_holds_for_the_shapes_it_was_seen_with
+    row = Places::Place.new(method: "::Kernel#cut", place: 0, asks: %w[to_int], passes: [], any: false, shapes: %w[1 2])
+    @places = Places.new([row])
+    ["cut(x)", "cut(x, 1)"].each { assert_equal ["to_int"], asked(_1).keys, _1 }
+    ["cut(x) { 1 }", "cut(x, &y)", "cut(x, 1, 2)", "cut(x, *y)", "cut(x, by: 1)"].each { assert_empty asked(_1), _1 }
+  end
+
+  # A way on which the call does not come back, or does not run, asks nothing.
+  def test_a_call_that_may_not_come_back
+    ["y&.digest(x)", "begin\ndigest(x)\nrescue\nend", "digest(x) rescue nil", "[].each { digest(x) }"].each { assert_empty asked(_1), _1 }
   end
 
   # A call that may reach two methods asks what both ask.
@@ -88,11 +102,12 @@ class LibraryPlacesTest < Minitest::Test
   # every row goes where the app was asked about other methods.
   def test_rubys_rows_stand_where_the_app_holds_rubys_methods
     core = Sigfactory::Facts::CorePlaces.new(asked: Places::ASKED, replaced: { "::Hash#key?" => ["Rack::Headers"] })
-    left = Places.standing(core)
+    left = Places.standing(core, "4.0")
     assert_empty left.select { _1.method == "::Hash#key?" }
     assert_equal Places::RUBY.reject { _1.method == "::Hash#key?" }, left
-    assert_empty Places.standing(core.with(asked: "other"))
-    assert_empty Places.standing(nil)
+    assert_empty Places.standing(core.with(asked: "other"), "4.0")
+    assert_empty Places.standing(nil, "4.0")
+    assert_empty Places.standing(core, "9.9")
   end
 
   def test_a_contract_says_what_its_gem_asks

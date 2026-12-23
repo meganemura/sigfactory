@@ -23,20 +23,30 @@ module Sigfactory
     # without. passes says which of nil and false it takes beside those.
     # any says that no way through the method asks the value for a method
     # that some object lacks, keeps it, gives it back, or hands it to code
-    # that may do one of these.
+    # that may do one of these. shapes says which calls it is about, by the
+    # number of arguments and whether a block comes with them ("2&"); nil is
+    # any call.
     Place = Data.define(
       :method, #: String
       :place, #: Integer | String
       :asks, #: Array[String]
       :passes, #: Array[String]
-      :any #: bool
+      :any, #: bool
+      :shapes #: Array[String]?
     )
 
     # What Ruby's own methods ask, from calls of the methods themselves on
     # each Ruby that sigfactory supports: verification/library_places/ makes
     # the values and writes this file. No line of it is written by hand.
-    RUBY = JSON.parse(File.read(File.join(__dir__ || ".", "ruby_places.json"))).fetch("places").map do |row|
-      Place.new(method: row.fetch("method"), place: row.fetch("place"), asks: row.fetch("asks"), passes: row.fetch("passes"), any: row.fetch("any"))
+    SEEN = JSON.parse(File.read(File.join(__dir__ || ".", "ruby_places.json"))) #: Hash[String, untyped]
+    private_constant :SEEN
+
+    # The Rubies those calls ran on, as "4.0". Another one may take a value
+    # that these refuse, as `sleep(nil)` runs since 3.3, so it gets no row.
+    RUBIES = SEEN.fetch("rubies").map { |version| version[/\A\d+\.\d+/] }.freeze #: Array[String]
+
+    RUBY = SEEN.fetch("places").map do |row|
+      Place.new(method: row.fetch("method"), place: row.fetch("place"), asks: row.fetch("asks"), passes: row.fetch("passes"), any: row.fetch("any"), shapes: row.fetch("shapes"))
     end.freeze #: Array[Place]
 
     # The methods those rows speak of, which the booted app is asked about,
@@ -47,22 +57,27 @@ module Sigfactory
     # The rows of Ruby's own methods that hold in an app: a value typed as a
     # String may be of a class of a gem that writes `+` again, so the row of
     # a method that something wrote again goes. Nothing is known where no
-    # app was booted.
+    # app was booted, or on a Ruby that the rows were not seen on.
     # @rbs core: Facts::CorePlaces?
-    #: (Facts::CorePlaces?) -> Array[Place]
-    def self.standing(core) = core && core.asked == ASKED ? RUBY.reject { core.replaced.key?(_1.method) } : []
+    # @rbs ruby: String -- Facts#ruby
+    #: (Facts::CorePlaces?, String) -> Array[Place]
+    def self.standing(core, ruby) = core && core.asked == ASKED && RUBIES.include?(ruby) ? RUBY.reject { core.replaced.key?(_1.method) } : []
 
-    # @rbs @places: Hash[[String, Integer | String], Place]
+    # @rbs @places: Hash[[String, Integer | String], Array[Place]]
 
     # @rbs places: Array[Place]
     #: (?Array[Place]) -> void
     def initialize(places = RUBY)
-      @places = places.to_h { [[_1.method, _1.place], _1] }
+      @places = places.group_by { [_1.method, _1.place] }
     end
 
+    # The row that holds for a call, whatever shape of those given it has.
     # @rbs method: String
     # @rbs place: Integer | String
-    #: (String, Integer | String) -> Place?
-    def at(method, place) = @places[[method, place]]
+    # @rbs shapes: Array[String]? -- the shapes the call may have, nil where its text does not show them
+    #: (String, Integer | String, Array[String]?) -> Place?
+    def at(method, place, shapes)
+      @places[[method, place]]&.find { |row| row.shapes.nil? || (shapes && (shapes - row.shapes).empty?) }
+    end
   end
 end
