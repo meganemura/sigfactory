@@ -189,6 +189,10 @@ module Sigfactory
     # : (Hash[String, String]) -> bool
     def self.rolls_back_in_sight?: (Hash[String, String]) -> bool
 
+    # @rbs text: String
+    # : (String) -> bool
+    def self.rollbacks_in_sight?: (String) -> bool
+
     # A call of new runs initialize with the same arguments, where the
     # class has Ruby's own new.
     # @rbs key: String

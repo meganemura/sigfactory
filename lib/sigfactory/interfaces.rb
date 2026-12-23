@@ -216,20 +216,25 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> bool
     def self.rolls_back_in_sight?(texts)
-      texts.each_value.select { _1.include?(Needs::ROLLBACK) }.all? do |text|
-        queue = [[Prism.parse(text).value, false, false]] #: Array[[Prism::node, bool, bool]]
-        while (entry = queue.pop)
-          node, within, raised = entry
-          case node
-          when Prism::DefNode, Prism::LambdaNode then within = false
-          when Prism::CallNode
-            raised = within && node.receiver.nil? && node.name == :raise
-          when Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::StringNode, Prism::SymbolNode
-            break false if !raised && node.slice.include?(Needs::ROLLBACK)
-          end
-          node.compact_child_nodes.each { |child| queue << [child, child.is_a?(Prism::BlockNode) ? node.is_a?(Prism::CallNode) && node.name == :transaction : within, raised] }
-        end.nil?
+      texts.each_value.select { _1.include?(Needs::ROLLBACK) }.all? { rollbacks_in_sight?(_1) }
+    end
+
+    # @rbs text: String
+    #: (String) -> bool
+    def self.rollbacks_in_sight?(text)
+      queue = [[Prism.parse(text).value, false, false]] #: Array[[Prism::node, bool, bool]]
+      while (entry = queue.pop)
+        node, within, raised = entry
+        case node
+        when Prism::DefNode, Prism::LambdaNode then within = false
+        when Prism::CallNode
+          raised = within && node.receiver.nil? && node.name == :raise
+        when Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::StringNode, Prism::SymbolNode
+          return false if !raised && node.slice.include?(Needs::ROLLBACK)
+        end
+        node.compact_child_nodes.each { |child| queue << [child, child.is_a?(Prism::BlockNode) ? node.is_a?(Prism::CallNode) && node.name == :transaction : within, raised] }
       end
+      true
     end
 
     # A call of new runs initialize with the same arguments, where the
@@ -413,9 +418,9 @@ module Sigfactory
     #: (Array[Row], Hash[Row, String?]) -> [Array[Row], Array[Decision]]
     def self.settle(rows, gone)
       left = rows.filter_map do |row|
-        next row unless gone.key?(row)
-
-        row.with(decision: row.decision.with(object: true)) if gone[row].nil?
+        if !gone.key?(row) then row
+        elsif gone[row].nil? then row.with(decision: row.decision.with(object: true))
+        end
       end
       [left, gone.filter_map { |row, why| row.decision.with(asks: [], passes: [], object: false, reason: why) if why }]
     end
@@ -544,8 +549,9 @@ module Sigfactory
       # @rbs &own: (Prism::CallNode) -> bool
       #: (Prism::node, Array[Symbol]) { (Prism::CallNode) -> bool } -> bool
       def value?(node, seen, &own)
+        return true if LITERALS.any? { node.is_a?(_1) }
+
         case node
-        when *LITERALS then true
         when Prism::ImplicitNode then value?(node.value, seen, &own)
         when Prism::ParenthesesNode
           body = node.body

@@ -96,6 +96,20 @@ module Sigfactory
 
     # Reads one def's body for one parameter and one of the three values.
     class Reading
+      @shared: Set[Symbol]
+
+      @jumps: Array[Way]
+
+      @ends: Array[Way]
+
+      @once: ^(Prism::CallNode) -> bool
+
+      @defined: Set[Symbol]
+
+      @passed: ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool]
+
+      @reading: Symbol
+
       # The calls with no receiver that no run ends normally after.
       RAISES: Array[Symbol]
 
@@ -167,6 +181,10 @@ module Sigfactory
       # that body asked counts only on the way that ends it.
       # : (Prism::BeginNode node, Way way) -> void
       def read_begin: (Prism::BeginNode node, Way way) -> void
+
+      # A rescue and the ones written after it.
+      # : (Prism::RescueNode? clause) -> Array[Prism::RescueNode]
+      def rescues: (Prism::RescueNode? clause) -> Array[Prism::RescueNode]
 
       # : (Prism::RescueModifierNode node, Way way) -> void
       def read_rescued: (Prism::RescueModifierNode node, Way way) -> void
@@ -243,6 +261,16 @@ module Sigfactory
     # The locals of a def that a block or a lambda in it writes.
     # : (Prism::DefNode node) -> Set[Symbol]
     def self.written_in_blocks: (Prism::DefNode node) -> Set[Symbol]
+
+    @callers: Hash[String, Set[String]]
+
+    @asked: Hash[[ String, place, Symbol ], Hash[String, bool]]
+
+    @defined: Set[Symbol]
+
+    @once: ^(String, Prism::CallNode) -> bool
+
+    @targets: ^(String, Prism::CallNode) -> Array[String]
 
     # A method of the app: its def, its file, and its key.
     class Method < Data

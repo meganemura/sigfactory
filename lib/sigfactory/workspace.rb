@@ -3557,7 +3557,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       path = File.join(@root, RESULTS)
       FileUtils.mkdir_p(File.dirname(path))
       names = Interfaces.names(decisions.interfaces)
-      needed = decisions.interfaces.filter_map { |each| (type = Interfaces.type(each, names)) && [[each.owner, each.method, each.parameter], type] }.to_h #: Hash[[String, String, String], String]
+      needed = decisions.interfaces.filter_map { |each| (type = Interfaces.type(each, names)) && [[each.owner, each.method, each.parameter], type] }.to_h #: Hash[[String, String, String], String?]
       # A row that the calls gave no type keeps its reason beside the
       # interface: no call decided it.
       parameters = decisions.parameters.map do |each|
