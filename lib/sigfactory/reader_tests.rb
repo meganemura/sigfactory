@@ -175,6 +175,63 @@ module Sigfactory
       end
     end
 
+    # What the checker says of a def only once a refusal there is gone, each
+    # with its column in the text as it is. It gives a refused call no type, so in `hat.maker.nmae` the
+    # nil of `hat` is all it speaks of, and what comes behind would be lost.
+    # @rbs text: String
+    # @rbs places: Array[Place]
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # @rbs gone: Array[Diagnostic]
+    #: (String, Array[Place], Array[Diagnostic], Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+    def self.behind(text, places, before, after, gone)
+      known = before.to_set { [_1.line, _1.column, _1.id] }
+      spans = places.map { |place| [place.first, place.last].map { text.byteslice(0, _1).to_s.count("\n") + 1 } }.uniq #: Array[Array[Integer]]
+      after.filter_map do |row|
+        column = column_in(places, row) or next
+        next if known.include?([row.line, column, row.id])
+        next if gone.none? { |left| ([left.line, left.column] <=> [row.line, column]) == -1 && spans.any? { |first, last| [left, row].all? { _1.line.between?(first, last) } } }
+
+        row.with(column:)
+      end
+    end
+
+    # The calls, where one that had no type for a nil is known by another
+    # that says the same: one of the name on its line, on the type without
+    # the nil, or the one the checker found in the written text.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs seen: Array[Parameters::Call]
+    #: (Array[Parameters::Call], ?Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.filled(calls, seen = [])
+      told = seen.group_by { [_1.path, _1.line, _1.name] }.transform_values { without_nils(_1) }
+      calls.group_by { [_1.path, _1.line, _1.name] }.flat_map do |key, rows|
+        rows = without_nils(rows)
+        rows.any? { _1.reached.empty? } ? told.fetch(key, rows) : rows
+      end
+    end
+
+    # @rbs rows: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.without_nils(rows)
+      typed = rows.reject { _1.reached.empty? }.to_set { _1.receiver_type.to_s }
+      rows.reject { |row| row.reached.empty? && (type = row.receiver_type.to_s[/\A\((.+) \| nil\)\z/, 1]) && typed.include?(type) }
+    end
+    private_class_method :without_nils
+
+    # The column of the diagnostic without the expressions written on its
+    # line, nil for one in such an expression.
+    # @rbs places: Array[Place]
+    # @rbs row: Diagnostic
+    #: (Array[Place], Diagnostic) -> Integer?
+    def self.column_in(places, row)
+      places.select { _1.line == row.line }.sort_by(&:column).reduce(row.column) do |column, place|
+        next column if column < place.column
+        return if column < place.column + place.text.length
+
+        column - place.text.length
+      end
+    end
+
     # The blocks and lambdas around a byte offset, the outermost first.
     # @rbs root: Prism::Node
     # @rbs offset: Integer

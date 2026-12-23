@@ -217,6 +217,29 @@ class ReaderTestsShopTest < Minitest::Test
     assert_equal %w[misspelled unlike without either otherwise chosen_nil anew negated_word no_parentheses untold], refused(LOCALS)
   end
 
+  # The nil of the order was all the checker spoke of there.
+  def test_what_stands_behind_the_nil_is_reported
+    defs = <<~'RUBY'
+    def behind
+      order = Order.find_by(note: "x")
+      order.note.nmae if order&.note.present?
+    end
+
+    def held
+      order = Order.find_by(note: "x")
+      return unless order&.persisted?
+      code = order.coupon
+      code.nmae
+    end
+
+    def fine
+      order = Order.find_by(note: "x")
+      order.id.to_s if order&.note.present?
+    end
+    RUBY
+    assert_equal ["order.note.nmae if order&.note.present?", "code.nmae"], lines(defs)
+  end
+
   # The app's own `present?` for every object may answer on a nil.
   def test_a_replaced_answer_keeps_the_refusal
     assert_equal %w[present], refused(LOCALS[/  def present.*?^  end\n/m] || LOCALS[/^def present\n.*?^end\n/m], "module Loud\n  def present? = true\nend\n")
@@ -229,7 +252,11 @@ class ReaderTestsShopTest < Minitest::Test
 
   # The names of the defs of the text, added to Order, in which the command
   # refuses a nil or a misspelled name.
-  def refused(defs, beside = nil)
+  def refused(defs, beside = nil) = said(defs, beside) { |lines, line| lines[0, line].reverse.find { _1.start_with?("  def ") }&.[](/def ([a-z_?]+)/, 1) }
+
+  def lines(defs) = said(defs, nil) { |lines, line| lines.fetch(line - 1).strip }
+
+  def said(defs, beside)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       path = File.join(dir, "app/models/order.rb")
@@ -238,7 +265,7 @@ class ReaderTestsShopTest < Minitest::Test
       File.write(File.join(dir, "app/models/loud.rb"), beside) if beside
       _, out, err = Shop.sigfactory(dir, "check", "app/models/order.rb")
       lines = File.read(path).lines
-      found = out.lines.grep(/nil|nmae/).filter_map { |line| lines[0, line[/:(\d+):/, 1].to_i].reverse.find { _1.start_with?("  def ") }&.[](/def ([a-z_?]+)/, 1) }
+      found = out.lines.grep(/nil|nmae/).filter_map { |line| yield(lines, line[/:(\d+):/, 1].to_i) }
       assert_includes out + err, "order.rb"
       found.uniq
     end

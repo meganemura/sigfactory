@@ -120,6 +120,36 @@ module Sigfactory
     # : (String, Array[Place], Array[Diagnostic], Array[Diagnostic], Array[Integer]) -> Array[Diagnostic]
     def self.gone: (String, Array[Place], Array[Diagnostic], Array[Diagnostic], Array[Integer]) -> Array[Diagnostic]
 
+    # What the checker says of a def only once a refusal there is gone, each
+    # with its column in the text as it is. It gives a refused call no type, so in `hat.maker.nmae` the
+    # nil of `hat` is all it speaks of, and what comes behind would be lost.
+    # @rbs text: String
+    # @rbs places: Array[Place]
+    # @rbs before: Array[Diagnostic]
+    # @rbs after: Array[Diagnostic]
+    # @rbs gone: Array[Diagnostic]
+    # : (String, Array[Place], Array[Diagnostic], Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+    def self.behind: (String, Array[Place], Array[Diagnostic], Array[Diagnostic], Array[Diagnostic]) -> Array[Diagnostic]
+
+    # The calls, where one that had no type for a nil is known by another
+    # that says the same: one of the name on its line, on the type without
+    # the nil, or the one the checker found in the written text.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs seen: Array[Parameters::Call]
+    # : (Array[Parameters::Call], ?Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.filled: (Array[Parameters::Call], ?Array[Parameters::Call]) -> Array[Parameters::Call]
+
+    # @rbs rows: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.without_nils: (Array[Parameters::Call]) -> Array[Parameters::Call]
+
+    # The column of the diagnostic without the expressions written on its
+    # line, nil for one in such an expression.
+    # @rbs places: Array[Place]
+    # @rbs row: Diagnostic
+    # : (Array[Place], Diagnostic) -> Integer?
+    def self.column_in: (Array[Place], Diagnostic) -> Integer?
+
     # The blocks and lambdas around a byte offset, the outermost first.
     # @rbs root: Prism::Node
     # @rbs offset: Integer
