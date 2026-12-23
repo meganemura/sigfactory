@@ -30,6 +30,51 @@ module Sigfactory
     # @rbs!
     #   type passed = Array[String?]?
 
+    # What the names of a text may hold beside what stands there: the
+    # constants that it writes, nil where it may write any; the locals that
+    # hold the block of a def and nothing else; and the names of its defs,
+    # where it asks for the one that runs with `__method__`.
+    Held = Data.define(
+      :constants, #: Set[Symbol]?
+      :blocks, #: Set[Symbol]
+      :itself #: Set[String]
+    )
+
+    class Held
+      # The nodes that give a local a value of another kind.
+      BINDS = [Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode, Prism::BlockLocalVariableNode,
+               Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::RestParameterNode, Prism::KeywordRestParameterNode].freeze #: Array[Class]
+
+      # A const_set and a local_variable_set count wherever the text spells
+      # one, since the name that they take may be computed.
+      # @rbs tree: Prism::Node
+      #: (Prism::Node) -> Held
+      def self.of(tree)
+        blocks, bound, defs, called = Array.new(4) { Set.new } #: [Set[Symbol?], Set[Symbol?], Set[String], Set[Symbol]]
+        nodes = [tree] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::BlockParameterNode then blocks << node.name
+
+          when Prism::DefNode then defs << node.name.to_s
+          when Prism::CallNode then called << node.name
+          when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode then called.merge(LibraryCalls.spells(node, SETTERS))
+          else bound << (_ = node).name if BINDS.any? { node.is_a?(_1) }
+          end
+        end
+        new(constants: (Redefined.assigned_constants([tree]) unless called.include?(:const_set)), blocks: called.include?(:local_variable_set) ? Set.new : (blocks - bound).filter_map(&:itself).to_set,
+            itself: called.include?(:__method__) ? defs : Set.new)
+      end
+
+      SETTERS = %i[const_set local_variable_set].freeze #: Array[Symbol]
+
+      # Whether a constant of this name may hold a literal of the text.
+      # @rbs name: Symbol?
+      #: (Symbol?) -> bool
+      def constant?(name) = constants.nil? || constants.include?(name)
+    end
+
     # Ruby's calls by a name, and Active Support's.
     SENDS = [*ClosedWorld::SENDS, *ClosedWorld::TRIES].freeze #: Array[Symbol]
 
@@ -106,9 +151,7 @@ module Sigfactory
       # callable of `method` is common, as `Kernel.instance_method(:method)`,
       # and takes the name where it is called; an eval takes it in a code.
       handed = Set.new #: Set[Symbol]
-      # The constants that the text writes, and the blocks that its defs take.
-      constants = Set.new #: Set[Symbol]
-      blocks = Set.new #: Set[Symbol?]
+      held = Held.of(result.value)
       written = Set.new #: Set[String]
       calls = Set.new #: Set[String]
       codes = Set.new #: Set[[String, passed]]
@@ -124,8 +167,7 @@ module Sigfactory
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         case node
-        when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode then constants << node.name
-        when Prism::BlockParameterNode then blocks << node.name
+
         when Prism::CallNode then modules << node.block if node.name == :class_methods && node.receiver.nil?
         when Prism::AliasMethodNode then settled << node.new_name << node.old_name
         # An alias of the def that stands beside it.
@@ -163,7 +205,7 @@ module Sigfactory
           settled.merge(relayed(node, sends))
           settled.merge(node.arguments&.arguments || []) if INERT.include?(node.name)
           settled << node.block if node.block && %i[define_method define_singleton_method].include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
-          (passed = unwritten(node, sends, constants, blocks)) && unwritten << [node.receiver, place, passed]
+          (passed = unwritten(node, sends, held)) && unwritten << [node.receiver, place, passed]
           (node.arguments&.arguments || []).each { calls.merge(named(_1, names)) } if CALLS.include?(node.name)
           called(node, names, place, sends).each { |name, passed| (found[name] ||= []).concat(passed) }
         end
@@ -172,6 +214,7 @@ module Sigfactory
       open = Set.new #: Set[String]
       open.merge(written) if handed.any? { sends.include?(_1) }
       open.merge(calls) unless handed.empty?
+      open.merge(names.keys.select { held.itself.include?(_1) })
       open.each { (found[_1] ||= []) << nil }
       unwritten.each do |receiver, place, passed|
         written.each { (found[_1] ||= []).concat(passed) if reaches?(receiver, names.fetch(_1), place) }
@@ -305,30 +348,28 @@ module Sigfactory
     private_class_method :relayed
 
     # What a call passes to a method whose name it does not write, nil where
-    # it writes the name or runs none. A constant that this text does not
-    # write holds no literal of it.
+    # it writes the name or runs none.
     # @rbs node: Prism::CallNode
     # @rbs sends: Array[Symbol]
-    # @rbs constants: Set[Symbol]
-    # @rbs blocks: Set[Symbol?]
-    #: (Prism::CallNode, Array[Symbol], Set[Symbol], Set[Symbol?]) -> Array[passed]?
-    def self.unwritten(node, sends, constants, blocks)
+    # @rbs held: Held
+    #: (Prism::CallNode, Array[Symbol], Held) -> Array[passed]?
+    def self.unwritten(node, sends, held)
       block = node.block
-      held = lambda do |given|
+      other = lambda do |given|
         given = given.expression if given.is_a?(Prism::SplatNode)
         case given
-        when Prism::ConstantReadNode, Prism::ConstantPathNode then constants.include?(given.name)
+        when Prism::ConstantReadNode, Prism::ConstantPathNode then held.constant?(given.name)
         when Prism::CallNode then given.name != :__method__
         else !given.nil? && !given.is_a?(Prism::KeywordHashNode) && computed?(given)
         end
       end #: ^(Prism::Node?) -> bool
-      return [nil] if block.is_a?(Prism::BlockArgumentNode) && (each = block.expression) && !callable?(each, blocks) && held.(each)
+      return [nil] if block.is_a?(Prism::BlockArgumentNode) && (each = block.expression) && !callable?(each, held) && other.(each)
 
       call, arguments = sent(node, sends)
-      if sends.include?(call) then passed(arguments.drop(1), nil) if held.(arguments.first)
-      elsif ClosedWorld::METHOD_OBJECTS.include?(call) then [nil] if held.(arguments.first)
-      elsif PASSING.include?(call) then [nil] if !block.is_a?(Prism::BlockNode) && arguments.any? { held.(_1) }
-      elsif call == :to_proc then [nil] if held.(node.receiver)
+      if sends.include?(call) then passed(arguments.drop(1), nil) if other.(arguments.first)
+      elsif ClosedWorld::METHOD_OBJECTS.include?(call) then [nil] if other.(arguments.first)
+      elsif PASSING.include?(call) then [nil] if !block.is_a?(Prism::BlockNode) && arguments.any? { other.(_1) }
+      elsif call == :to_proc then [nil] if other.(node.receiver)
       end
     end
     private_class_method :unwritten
@@ -336,13 +377,13 @@ module Sigfactory
     # Whether a block argument is a callable: one that its text makes, or
     # the block that a def takes.
     # @rbs node: Prism::Node
-    # @rbs blocks: Set[Symbol?]
-    #: (Prism::Node, Set[Symbol?]) -> bool
-    def self.callable?(node, blocks)
+    # @rbs held: Held
+    #: (Prism::Node, Held) -> bool
+    def self.callable?(node, held)
       case node
       when Prism::LambdaNode, Prism::NilNode then true
-      when Prism::LocalVariableReadNode then blocks.include?(node.name)
-      when Prism::CallNode then (ClosedWorld::METHOD_OBJECTS + %i[proc lambda]).include?(node.name)
+      when Prism::LocalVariableReadNode then held.blocks.include?(node.name)
+      when Prism::CallNode then ClosedWorld::METHOD_OBJECTS.include?(node.name) ? !node.arguments.nil? : %i[proc lambda].include?(node.name) && !node.block.nil?
       else false
       end
     end
@@ -370,7 +411,6 @@ module Sigfactory
 
       sends.select { partly?(node, _1.to_s) }
     end
-    private_class_method :spells
 
     # The call that a node spells, where that one runs what it is given.
     # @rbs node: Prism::Node?

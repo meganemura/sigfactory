@@ -54,6 +54,16 @@ class LibraryCallsTest < Minitest::Test
      "x.send(\"\#{y}=\", rows)\ngo(:load)", "send type: 1\ngo(:load)", "rows.each(&->(row) { row })\ngo(:load)"].each { assert_empty passed(_1), _1 }
   end
 
+  # What a constant, a block's local, or `__method__` holds is a value too.
+  def test_a_name_that_a_constant_or_a_block_holds
+    ["Owner::NAME = :load", "NAME, X = :load, 1", "NAME ||= :load", "self::NAME = :load", "const_set(:NAME, :load)", "const_set(\"NA\" \"ME\", :load)", "const_set(\"N\#{x}\", :load)", "send(:const_set, :NAME, :load)", "op = :\"const_\#{x}\"\ngo(op, :NAME, :load)",
+     "alias put const_set\nput(:NAME, :load)"].each { assert_equal [[nil, "last"]], passed("#{_1}\nx.send(NAME, rows, :last)"), _1 }
+    assert_empty passed("go(:load)\nx.send(NAME, rows, :last)")
+    ["def go(&block)\n  block = :load\n  rows.each(&block)\nend", "def go(&block)\n  block ||= :load\n  rows.each(&block)\nend", "def go(&block)\n  block, x = :load, 1\n  rows.each(&block)\nend", "def go(&block) = binding.local_variable_set(:block, :load).then { rows.each(&block) }",
+     "proc = :load\nrows.each(&proc)", "def proc = :load\nrows.each(&proc())", "def load(row) = x.public_send(__method__, row)"].each { assert_equal [nil], passed(_1), _1 }
+    ["def go(&block) = rows.each(&block)\ngo(:load)", "def load(row) = go(row)\ndef size = x.public_send(name)"].each { assert_empty passed(_1), _1 }
+  end
+
   # An escape in a literal gives a character of the name.
   def test_the_ways_a_text_writes_a_name
     ['"lo\x61d"', ':"l\157ad"', '"\u006coad"', '"\u{6c}oad"', '"\u{6C}\x6Fad"', '"\u{6c 6F 61 64}"', '"l\u{ 6f 61 }d"', '"\load"', '"lo" "ad"', "\"lo\" \\\n \"ad\"", "\"lo\\\nad\""].each { assert_equal [[nil, nil]], passed("x.send(#{_1}, rows, side)"), _1 }

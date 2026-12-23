@@ -21,6 +21,43 @@ module Sigfactory
   module LibraryCalls
     type passed = Array[String?]?
 
+    # What the names of a text may hold beside what stands there: the
+    # constants that it writes, nil where it may write any; the locals that
+    # hold the block of a def and nothing else; and the names of its defs,
+    # where it asks for the one that runs with `__method__`.
+    class Held < Data
+      attr_reader constants(): Set[Symbol]?
+
+      attr_reader blocks(): Set[Symbol]
+
+      attr_reader itself(): Set[String]
+
+      def self.new: (Set[Symbol]? constants, Set[Symbol] blocks, Set[String] itself) -> instance
+                  | (constants: Set[Symbol]?, blocks: Set[Symbol], itself: Set[String]) -> instance
+
+      def self.members: () -> [ :constants, :blocks, :itself ]
+
+      def members: () -> [ :constants, :blocks, :itself ]
+    end
+
+    class Held
+      # The nodes that give a local a value of another kind.
+      BINDS: Array[Class]
+
+      # A const_set and a local_variable_set count wherever the text spells
+      # one, since the name that they take may be computed.
+      # @rbs tree: Prism::Node
+      # : (Prism::Node) -> Held
+      def self.of: (Prism::Node) -> Held
+
+      SETTERS: Array[Symbol]
+
+      # Whether a constant of this name may hold a literal of the text.
+      # @rbs name: Symbol?
+      # : (Symbol?) -> bool
+      def constant?: (Symbol?) -> bool
+    end
+
     # Ruby's calls by a name, and Active Support's.
     SENDS: Array[Symbol]
 
@@ -137,21 +174,19 @@ module Sigfactory
     def self.relayed: (Prism::CallNode, Array[Symbol]) -> Array[Prism::Node]
 
     # What a call passes to a method whose name it does not write, nil where
-    # it writes the name or runs none. A constant that this text does not
-    # write holds no literal of it.
+    # it writes the name or runs none.
     # @rbs node: Prism::CallNode
     # @rbs sends: Array[Symbol]
-    # @rbs constants: Set[Symbol]
-    # @rbs blocks: Set[Symbol?]
-    # : (Prism::CallNode, Array[Symbol], Set[Symbol], Set[Symbol?]) -> Array[passed]?
-    def self.unwritten: (Prism::CallNode, Array[Symbol], Set[Symbol], Set[Symbol?]) -> Array[passed]?
+    # @rbs held: Held
+    # : (Prism::CallNode, Array[Symbol], Held) -> Array[passed]?
+    def self.unwritten: (Prism::CallNode, Array[Symbol], Held) -> Array[passed]?
 
     # Whether a block argument is a callable: one that its text makes, or
     # the block that a def takes.
     # @rbs node: Prism::Node
-    # @rbs blocks: Set[Symbol?]
-    # : (Prism::Node, Set[Symbol?]) -> bool
-    def self.callable?: (Prism::Node, Set[Symbol?]) -> bool
+    # @rbs held: Held
+    # : (Prism::Node, Held) -> bool
+    def self.callable?: (Prism::Node, Held) -> bool
 
     # Whether a name is computed in whole: no part of it is written.
     # @rbs node: Prism::Node?
