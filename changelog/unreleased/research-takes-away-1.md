@@ -1,0 +1,1 @@
+- No type is written any more from a call of Ruby's own whose signature leaves out what Ruby gives: `inject` and `reduce` with a block and no start (nil on an empty list), `String#casecmp` and `casecmp?`, `Module#<`, `<=`, `>`, and `>=` (nil), and `map`, `select`, and the like on an `Enumerator::Lazy` (another Lazy, where the signature says Array).

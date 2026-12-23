@@ -76,25 +76,28 @@ module Sigfactory
     # whose values stand on one. A def is held whole, since the value of the
     # call may go on in a local. Outside every def, the rest of the file is.
     # below gives the calls that a class below their receiver's answers, each
-    # with the place (OverriddenCalls).
+    # with the place (OverriddenCalls), and wrong the calls whose signature is
+    # not what Ruby gives, each with the reason (RubySignatures).
     # @rbs calls: Array[Parameters::Call]
     # @rbs below: Array[[String, Integer, String, String]]
-    #: (Array[Parameters::Call], ?below: Array[[String, Integer, String, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
-    def affected(calls, below: [])
+    # @rbs wrong: Array[[String, Integer, String]]
+    #: (Array[Parameters::Call], ?below: Array[[String, Integer, String, String]], ?wrong: Array[[String, Integer, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected(calls, below: [], wrong: [])
       reasons = {} #: Hash[[String, Integer], String]
       lines = Set.new #: Set[[String, Integer]]
-      return [reasons, lines] if @lengths.empty? && below.empty?
+      return [reasons, lines] if @lengths.empty? && below.empty? && wrong.empty?
 
       written = calls.filter_map { [_1.path, _1.line, _1.name, _1.reached] if _1.kind == "typed" } #: Array[[String, Integer, String, Array[String]]]
       unwritten = @unwritten.map { |path, line, name| [path, line, name, UNNAMED] } #: Array[[String, Integer, String, Array[String]]]
       found = below.dup
       (written.uniq + unwritten).each { |path, line, name, reached| (why = place(name, reached)) && found << [path, line, name, why] } unless @giving.empty? && @mixed.empty? && !@by_name
-      found.uniq.each do |path, line, name, why|
+      told = found.uniq.map { |path, line, name, why| [path, line, "#{why} may answer `#{name}` on line #{line} in place of the method the checker reads"] } #: Array[[String, Integer, String]]
+      (told + wrong).each do |path, line, why|
         spans = @spans.fetch(path, []) #: Array[[Integer, Integer]]
         around = spans.select { |from, to| line.between?(from, to) }
         lines << [path, line]
         around.each do |from, to|
-          reasons[[path, from]] ||= "#{why} may answer `#{name}` on line #{line} in place of the method the checker reads"
+          reasons[[path, from]] ||= why
           (from..to).each { lines << [path, _1] }
         end
         next unless around.empty?
