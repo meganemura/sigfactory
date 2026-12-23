@@ -57,6 +57,19 @@ class ConversionsTest < Minitest::Test
      "alias_method :label, name"].each { |text| assert_empty strange(text), text }
   end
 
+  # The name of a call that makes a method counts wherever a text hands it on.
+  def test_the_name_of_a_call_that_makes_a_method
+    every = %w[to_i to_f to_d to_s]
+    ["op = :alias_method; send(op, \"to_\" + \"i\", :x)", "op = \"alias_method\"; send(op, a, b)", "%i[alias_method].each { |op| send(op, a, b) }", "OPS = { make: :define_method }", "codes.each(&:class_eval)",
+     "alias make define_method", "alias_method :make, :define_method", "def_delegator :@a, :define_method, :make", "send(:send, :alias_method, a, b)", "instance_method(op = :define_method)",
+     "op = \"alias_\#{kind}\"; send(op, a, b)", "op = \"alias_\" + \"method\"; send(op, a, b)", "op = %w[alias method].join(\"_\"); send(op, a, b)", "op = (\"alias_\" + \"method\").to_sym", "op = +\"alias_\"; op << \"method\"; send(op, a, b)",
+     "op = \"ALIAS_METHOD\".downcase; send(op, a, b)", "op = \"%s_method\" % \"alias\"; send(op, a, b)", "op = <<~NAME.strip\n  alias_method\nNAME\nsend(op, a, b)", "send(\"ALIAS_METHOD\".downcase, a, b)"].each do |text|
+      assert_equal every, strange(text), text
+    end
+    ["send(op, a)", "send(:alias_method, :label, :x)", "send(:define_method, :label) { 1 }", "respond_to?(:define_method)", "private :define_method", "\"\#{a}_\#{b}\"", "send(name + \"s\", a)", "label = \"A b\".downcase\nsend(op, a)",
+     "op = \"A b\".downcase\nsend(op, 1)", "op = params[:op]\nsend(op, a)"].each { |text| assert_empty strange(text), text }
+  end
+
   # A conversion that ends with a call of Kernel shows the class only where
   # no text gives the name of that method to anything else.
   def test_a_method_of_kernel_that_a_text_replaces
