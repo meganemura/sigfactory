@@ -19,7 +19,7 @@ The body then reads values of an unknown type, which is what it would get from t
 
 ## Size
 
-Not measured by itself. The reason stands in results.json, so counting its rows on the target applications gives it.
+None on the four target applications, with inference, interfaces, and handed-on types on (December 23, 2026). The question stands for the method that comes next.
 
 ## What would settle it
 

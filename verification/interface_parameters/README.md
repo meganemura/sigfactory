@@ -78,6 +78,17 @@ With every read followed:
 
 A `delegate` line has no body to read. It hands its arguments on as they came, so the method has the parameters of the one it calls, where the booted app shows which one that is: a reader of a column or an association takes none, and a method of the app has its own. A call with other arguments raises in the target. Four things keep `(*untyped, **untyped)`: a target of several classes, a class below the target's that answers with its own method, a definition elsewhere in the texts that may take the place of one of the methods on the way, and `allow_nil: true`, where a nil target gives nil whatever the arguments are.
 
+On the same four applications, with the switches of the last table on, Campfire as it is, and views and tests left as an app has them by default:
+
+| | parameters | with a class | with an interface | `top` | untyped |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| before | 1,429 | 118 | 486 | 40 | 785 |
+| with the values of a rest | 1,422 | 121 | 490 | 45 | 766 |
+
+Twelve rests have a type now, and 62 stay untyped, each with its reason in `results.json`. Four `delegate` lines take no arguments or one, so the places of a parameter are 7 fewer.
+Of the 62, 26 belong to a `delegate` line whose target the text does not settle, or which gives nil for a nil target. Most of the others are options of a view helper that go on to a helper of Rails.
+`sigfactory check` counts the same errors as before in each application: 31, 72, 59, and 9.
+
 ## The overload for the body
 
 Steep and scarp type a parameter in the body as the union of what the method's overloads take, and a call by the first overload its arguments fit.

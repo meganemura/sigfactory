@@ -20,7 +20,7 @@ The rest stays `untyped`: a read by key is none of the reads that `Rests` follow
 
 ## Size
 
-Not measured by itself. The count of the rests that stay `untyped`, by reason, would tell it: their row in results.json has the line of the read.
+5 of the 74 rests of the four target applications, with inference, interfaces, and handed-on types on (December 23, 2026): 2 in Writebook and 3 in Campfire. Four of them take `:data` out, and one reads `:created_at`.
 
 ## What would settle it
 
