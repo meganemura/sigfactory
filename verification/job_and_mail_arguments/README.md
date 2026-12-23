@@ -40,3 +40,5 @@ At commit 44be80fa83c81e18ee5e358c2a00f17544b95711 the 14 are untyped. `loosened
 - A later change of `relation`, `allocate`, or `instantiate_instance_of` of the model, which changes every finder and not the job alone: `j_record_relation`, `j_record_allocate`, `j_record_instance_of`.
 
 A record that `create!` has just given has no type on the way through a job in these shops, so a form about records reads one back (`Tag2.last!`).
+
+`single_object_forms.rb` writes 12 forms for a def on one object, as `class << job` and as `def job.go`, and a schema. At commit 70f24f3bf5eed46cc5d8325b8fac64973160d2ef with scarp 4 are wrong: a def that changes the job's list, `def job.go = @arguments = ["wide"]` and `def job.go = arguments.replace(["wide"])`, in both spellings (`j_on_written`, `j_on_list`, `j_opened_written`, `j_opened_list`). A def named `perform` that calls `super` is untyped, a def that calls `perform("wide")` is counted, and the schema's calls are.
