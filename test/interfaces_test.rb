@@ -179,6 +179,12 @@ class InterfacesTest < Minitest::Test
     other_row = row.with(key: "::Q#n", decision: row.decision.with(method: "n"))
     gone, = Interfaces.refuted([row, other_row], words, calls: [], doubted: Set.new, texts: { "c.rb" => CALLER }, makes: Set.new, everyone: nil, may: nil, own: nil)
     assert_equal [row], gone.keys
+    # A block made of a method is refused for the interface it names, and
+    # says nothing of the others.
+    block = [Interfaces::Line.new(path: "c.rb", line: 2, column: 4, message: "Cannot pass a value of type `^(::Sigfactory::_Needs_name) -> untyped` as a block-pass-argument of type `^(::Integer) -> void`", gone: false, plain: false)]
+    sized = row.with(key: "::Q#n", decision: decision(["size"], line: 30).with(method: "n"))
+    gone, = Interfaces.refuted([row, sized], block, calls: [], doubted: Set.new, texts: { "c.rb" => CALLER }, makes: Set.new, everyone: nil, may: nil, own: nil)
+    assert_equal [row], gone.keys
     # A line that no row is near takes them all.
     assert_equal "the checker reads q.rb:1 in another way with it", refuted(path: "q.rb", line: 1, message: other)
   end

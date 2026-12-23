@@ -700,6 +700,9 @@ module Sigfactory
           called = [line.message[UNFIT, 1], *around.starts.map { unfit[[line.path, _1]] }].compact
           called << "initialize" if called.include?("new")
           near = here.empty? ? rows.select { called.include?(_1.decision.method.delete_prefix("self.")) } : here
+          # A line that names an interface, as one on a block made of a method
+          # does, speaks of the parameters that have it and of no other.
+          near = rows.select { asked.call(_1, line.message) } if near.empty?
           near = rows if near.empty?
           near.each { found[_1] ||= "the checker reads #{place} in another way with it" }
         end
