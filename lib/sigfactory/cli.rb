@@ -257,7 +257,7 @@ module Sigfactory
         parameters = done.decisions.parameters.count(&:type)
         said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies, " \
                 "and #{count(parameters, "parameter")} from their calls, in #{count(done.rounds, "round")}"
-        said << "wrote void for #{count(unread, "method")} whose value no code reads" unless unread.zero?
+        said << "wrote void for #{count(unread, "method")} whose value no call by name reads" unless unread.zero?
         said << "wrote bot for #{count(stops, "method")} that always #{stops == 1 ? "raises" : "raise"}" unless stops.zero?
         said << "the types still changed after #{Workspace::ROUNDS} rounds; the ones that changed in the last round stay untyped" if done.bounded
       end

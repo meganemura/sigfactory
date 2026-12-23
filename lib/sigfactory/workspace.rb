@@ -3257,7 +3257,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           (actions[[place.path, place.line]] ||= []).concat(controller.arounds.select { _1.runs?(action) }.map { _1.method.to_s })
         end
       end
-      hidden = facts.namespaces.flat_map { |space| space.defined_methods.reject { _1.visibility == "public" }.map { |one| ["::#{space.name.delete_prefix("::")}", one.name, one.singleton] } }.to_set
+      hidden = facts.namespaces.flat_map { |space| space.defined_methods.select { _1.visibility == "private" }.map { |one| ["::#{space.name.delete_prefix("::")}", one.name, one.singleton] } }.to_set
       asked = methods.filter_map do |method|
         key = [method.owner, method.name, method.singleton] #: [String, String, bool]
         next unless untyped.include?(key) && !method.declared && method.replaced.nil? && method.taken.nil?
