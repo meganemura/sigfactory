@@ -775,6 +775,9 @@ module Sigfactory
       found.filter_map do |diagnostic, call|
         template = @templates[diagnostic.path] or next [diagnostic, call]
         next if diagnostic.id == UNDECLARED_DEFINITION
+        # sigfactory writes the calls of a route, `OrdersController.new.show`,
+        # so a controller with no type is said once, at its name.
+        next if diagnostic.id == UNTYPED_CALL && template.checked.start_with?(Templates::ROUTES)
 
         source = File.read(File.join(@root, template.path), encoding: "UTF-8")
         placed = in_template(diagnostic)

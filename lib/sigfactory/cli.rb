@@ -566,6 +566,8 @@ module Sigfactory
       said.each { @out.puts _1 }
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
+      # The baseline holds what the next check finds, in the templates too.
+      read_templates(project, facts)
       unsaved = unsaved_code(project, facts)
       denied = denied_claims(declared, facts, sources)
       written = touched.count { File.file?(File.join(root, _1)) }
@@ -855,6 +857,15 @@ module Sigfactory
 
     end
 
+    # Hands the checker the app's templates and routes, each compiled to
+    # Ruby, unless config/sigfactory.rb turns them off.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Project, Facts) -> void
+    def read_templates(project, facts)
+      project.templating(Templates.read(facts, @workspace.contracts) + Templates.routes(facts)) if facts.check_templates
+    end
+
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
     # lines of the code that runs before a model's row is written, which
@@ -905,9 +916,7 @@ module Sigfactory
       @pure_results = decisions.methods.select { _1.pure && _1.type && !_1.singleton }.map { "#{_1.owner}##{_1.name}" }
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
-      # config/sigfactory.rb turns the templates on; until then the checker
-      # reads none of them, and a check prints what it printed before.
-      project.templating(Templates.read(facts, @workspace.contracts) + Templates.routes(facts)) if facts.check_templates
+      read_templates(project, facts)
       unsaved = note_code(project, facts, declared, sources, decisions)
       [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources, decisions]
     end

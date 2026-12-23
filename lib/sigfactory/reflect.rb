@@ -6,6 +6,7 @@ require "ripper"
 require "yaml"
 require_relative "inputs"
 require_relative "schema_file"
+require_relative "handed_locals"
 
 # Reads the facts of a booted Rails app: its models, each attribute's Ruby
 # types, its associations, enums, and scopes, the shape of every class and
@@ -80,13 +81,13 @@ module Sigfactory
   # @rbs!
   #   self.@check_templates: bool
 
-  @check_templates = false
+  @check_templates = true
 
   # Whether the checker reads the app's templates, each as a method of the
   # view of its controller or mailer, and sigfactory check prints what it
-  # finds there. config/sigfactory.rb turns it on:
+  # finds there. config/sigfactory.rb turns it off:
   #
-  #   Sigfactory.check_templates = true
+  #   Sigfactory.check_templates = false
   #
   # @rbs on: bool
   #: (bool) -> void
@@ -3625,14 +3626,15 @@ def self.active_model_type_attributes = @active_model_type_attributes
       # partial runs in the view that renders it, so the view a partial
       # has where no render counts, the view of no one owner, is kept too.
       streamed = renderers(root, facts, places, owners, streams: true)
+      handed = HandedLocals.read(root, facts.filter_map { _1[:code] && template_tree(_1[:code]) })
       facts.each do |fact|
         place = places.fetch(fact[:path])
         partial = place.respond_to?(:partial?) && place.partial?
-        fact[:owners], fact[:rendered_by], fact[:undeclared_locals] = in_views(fact, place, partial, rendered, contexts)
-        other = in_views(fact, place, partial, streamed, contexts)
+        fact[:owners], fact[:rendered_by], fact[:undeclared_locals] = in_views(fact, place, partial, rendered, contexts, handed)
+        other = in_views(fact, place, partial, streamed, contexts, handed)
         same = other == [fact[:owners], fact[:rendered_by], fact[:undeclared_locals]]
         fact[:streamed] = same ? nil : { owners: other[0], rendered_by: other[1], undeclared_locals: other[2] }
-        fact[:unrendered] = unrendered(fact, partial, contexts) if fact[:rendered_by] || fact[:streamed]&.[](:rendered_by)
+        fact[:unrendered] = unrendered(fact, place, partial, contexts, handed) if fact[:rendered_by] || fact[:streamed]&.[](:rendered_by)
         fact[:default_render] = partial ? [] : default_render(root, fact[:path], place)
         # A partial that no render Reflect reads names, in a folder no
         # owner holds, runs where a render with a name Reflect cannot read
@@ -3673,8 +3675,9 @@ def self.active_model_type_attributes = @active_model_type_attributes
     # @rbs partial: bool
     # @rbs rendered: Hash[String, Array[[String?, String?]]]
     # @rbs contexts: Hash[String, untyped]
-    #: (Hash[Symbol, untyped], untyped, bool, Hash[String, Array[[String?, String?]]], Hash[String, untyped]) -> [Array[String], Array[String]?, Array[String]?]
-    def self.in_views(fact, place, partial, rendered, contexts)
+    # @rbs handed: HandedLocals
+    #: (Hash[Symbol, untyped], untyped, bool, Hash[String, Array[[String?, String?]]], Hash[String, untyped], HandedLocals) -> [Array[String], Array[String]?, Array[String]?]
+    def self.in_views(fact, place, partial, rendered, contexts, handed)
       calls = partial ? rendered.fetch(place.virtual, []) : [] #: Array[[String?, String?]]
       owners = [fact[:owner]].compact #: Array[String]
       by = nil #: Array[String]?
@@ -3689,7 +3692,7 @@ def self.active_model_type_attributes = @active_model_type_attributes
         owners = known
         by = calls.select(&:first).filter_map(&:last).uniq.sort
       end
-      locals = undeclared_locals(fact[:code], owners, contexts) if fact[:code] && partial && fact[:locals].nil?
+      locals = undeclared_locals(fact[:code], owners, contexts, handed, place) if fact[:code] && partial && fact[:locals].nil?
       [owners, by, locals]
     end
 
@@ -3697,11 +3700,13 @@ def self.active_model_type_attributes = @active_model_type_attributes
     # no render counts: the view of no one owner, and the locals of a
     # partial with no strict locals there.
     # @rbs fact: Hash[Symbol, untyped]
+    # @rbs place: untyped
     # @rbs partial: bool
     # @rbs contexts: Hash[String, untyped]
-    #: (Hash[Symbol, untyped], bool, Hash[String, untyped]) -> Hash[Symbol, untyped]
-    def self.unrendered(fact, partial, contexts)
-      locals = undeclared_locals(fact[:code], [], contexts) if fact[:code] && partial && fact[:locals].nil?
+    # @rbs handed: HandedLocals
+    #: (Hash[Symbol, untyped], untyped, bool, Hash[String, untyped], HandedLocals) -> Hash[Symbol, untyped]
+    def self.unrendered(fact, place, partial, contexts, handed)
+      locals = undeclared_locals(fact[:code], [], contexts, handed, place) if fact[:code] && partial && fact[:locals].nil?
       { owners: [], rendered_by: nil, undeclared_locals: locals }
     end
 
@@ -4069,17 +4074,23 @@ def self.active_model_type_attributes = @active_model_type_attributes
     # The bare names a partial with no strict locals reads that its view
     # does not answer: Action View makes each local a render passes a
     # local variable of the compiled method, so such a name is a local and
-    # not a call. The view of a partial no one owns is any owner's. Where
-    # no view is known, every bare name stays a call.
+    # not a call. The local comes ahead of a method of the view, so a name
+    # the view answers is a local too where a render may hand it on
+    # (HandedLocals). The view of a partial no one owns is any owner's.
+    # Where no view is known, every bare name stays a call.
     # @rbs code: String
     # @rbs owners: Array[String]
     # @rbs contexts: Hash[String, untyped]
-    #: (String, Array[String], Hash[String, untyped]) -> Array[String]
-    def self.undeclared_locals(code, owners, contexts)
+    # @rbs handed: HandedLocals
+    # @rbs place: untyped
+    #: (String, Array[String], Hash[String, untyped], HandedLocals, untyped) -> Array[String]
+    def self.undeclared_locals(code, owners, contexts, handed, place)
       views = owners.empty? ? contexts.values : owners.filter_map { contexts[_1] }
       return [] if views.empty?
 
-      bare_names(template_tree(code)).uniq.reject { |name| views.all? { _1.method_defined?(name) || _1.private_method_defined?(name) } }.sort
+      bare_names(template_tree(code)).uniq.reject do |name|
+        views.all? { _1.method_defined?(name) || _1.private_method_defined?(name) } && !handed.to?(place.name, place.prefix, name)
+      end.sort
     end
 
     # Library classes with a method_missing whose calls a signature can
