@@ -28,6 +28,23 @@ class ViewUpgrade < Minitest::Test
       assert ok.success?, err
       old = JSON.parse(File.read(file))
       assert_equal false, old.fetch("check_templates")
+      lock = File.join(root, "Gemfile.lock")
+      original = File.stat(lock)
+      before = File.binread(lock)
+      case ENV.fetch("LOCK_EDIT", "none")
+      when "mtime"
+        File.utime(original.atime, original.mtime - 60, lock)
+        refute_equal original.mtime, File.mtime(lock)
+        assert_equal before, File.binread(lock)
+      when "bytes"
+        # Alter only the digest, keeping dependencies and timestamp fixed.
+        File.open(lock, "ab") { _1.write("\n") }
+        File.utime(original.atime, original.mtime, lock)
+        assert_equal original.mtime, File.mtime(lock)
+        refute_equal before, File.binread(lock)
+      when "none"
+      else raise ArgumentError, "unknown LOCK_EDIT"
+      end
       rows = [false, true].map do |fresh|
         assert_equal 0, Shop.sigfactory(root, "facts").first if fresh
         code, msg, err = Shop.sigfactory(root, "check", "--no-baseline")
