@@ -4180,7 +4180,7 @@ module Sigfactory
 
     # What it says of a def whose values the checker may read wrong, which
     # says nothing against the def itself.
-    LOCALS_UNREAD = /\Aa (?:local (?:may be written|it reads holds)|block or a lambda it holds can end early)\b/ #: Regexp
+    VALUES_UNREAD = /\Aa (?:local (?:may be written|it reads holds)|block or a lambda it holds can end early)\b|\A(?:a |the )?def at .+ may answer .+ on line \d+ in place of the method the checker reads/ #: Regexp
 
     # The decisions with the type of its own argument for each method that
     # gives one back (SameEnds) and that nothing else leaves untyped. The
@@ -4255,7 +4255,7 @@ module Sigfactory
 
       open = ruled.methods.select { _1.type || _1.reason.to_s.match?(EXITS_UNTYPED) }.to_set { [_1.owner, _1.name, _1.singleton] }
       # What the checker reads wrong in a def does not count where it yields nothing.
-      bare = ruled.methods.select { _1.reason.to_s.match?(LOCALS_UNREAD) }.to_set { [_1.owner, _1.name, _1.singleton] }
+      bare = ruled.methods.select { _1.reason.to_s.match?(VALUES_UNREAD) }.to_set { [_1.owner, _1.name, _1.singleton] }
       alone = methods.select { _1.family.empty? && _1.library.nil? && _1.replaced.nil? && _1.taken.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
       known = check.call(decisions).to_set { [_1.path, _1.line, _1.column, _1.id] }
       written = [] #: Array[Reassigned::LocalWrite]

@@ -1621,7 +1621,7 @@ module Sigfactory
 
     # What it says of a def whose values the checker may read wrong, which
     # says nothing against the def itself.
-    LOCALS_UNREAD: Regexp
+    VALUES_UNREAD: Regexp
 
     # The decisions with the type of its own argument for each method that
     # gives one back (SameEnds) and that nothing else leaves untyped. The
