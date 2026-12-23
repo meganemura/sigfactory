@@ -42,6 +42,7 @@ require_relative "test_blocks"
 require_relative "library_gaps"
 require_relative "match_values"
 require_relative "test_nils"
+require_relative "tested_values"
 require_relative "required_constants"
 require_relative "scarp_project"
 require_relative "stats"
@@ -1655,8 +1656,9 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps, MatchValues). The checker reads the files that hold one again, with the
-    # nil ruled out of each such receiver, so a misspelled call stays.
+    # LibraryGaps, MatchValues, TestedValues). The checker reads the files
+    # that hold one again, with the nil ruled out of each such receiver, so a
+    # misspelled call stays.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
@@ -1667,7 +1669,8 @@ module Sigfactory
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       defines = writers(facts)
       matched = MatchValues.new(-> { defines.call("=~", nil) }) { text_of(_1) }
-      refused = checked.map(&:first).select { TestNils.may?(_1) || (TestNils.nil?(_1) && (settled.settled?(_1) || gaps.known?(_1) || matched.given?(_1))) }.group_by(&:path)
+      tested = tested_values(project, facts, checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq)
+      refused = checked.map(&:first).select { TestNils.may?(_1) || (TestNils.nil?(_1) && (settled.settled?(_1) || gaps.known?(_1) || matched.given?(_1) || tested.given?(_1))) }.group_by(&:path)
       return checked if refused.empty?
 
       first = ruby_texts(project).slice(*refused.keys)
@@ -1689,6 +1692,23 @@ module Sigfactory
       end
       gone = after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }.to_set
       checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # What says whether a test in front of a call rules its nil out.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    #: (Project, Facts, Array[String]) -> TestedValues
+    def tested_values(project, facts, paths)
+      columns = facts.models.flat_map { |model| (model.attributes.map(&:name) + model.associations.map(&:name)).map { "::#{model.name}##{_1}" } }.to_set
+      pure, = readers(facts)
+      known = nil #: Array[Redefined::Definition]?
+      defines = lambda do |name, owner|
+        definitions = (known ||= Redefined.definitions(@workspace.other_texts([]))).select { ClosedWorld.gives?(_1, name) }
+        # A def in a class of the app is none of another class.
+        owner ? definitions.any? { _1.label != "def" || (_1.owners || []).empty? || (_1.owners || []).intersect?([owner, "Object", "Kernel", "BasicObject"]) } : definitions.any?
+      end #: ^(String, String?) -> bool
+      TestedValues.new(paths.empty? ? [] : project.calls(paths), ->(name) { columns.include?(name) }, ->(name) { pure.include?(name) }, defines) { text_of(_1) }
     end
 
     # Whether each definition the app has of the writer is a def that takes a

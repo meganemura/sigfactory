@@ -620,13 +620,21 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps, MatchValues). The checker reads the files that hold one again, with the
-    # nil ruled out of each such receiver, so a misspelled call stays.
+    # LibraryGaps, MatchValues, TestedValues). The checker reads the files
+    # that hold one again, with the nil ruled out of each such receiver, so a
+    # misspelled call stays.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_ruled_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # What says whether a test in front of a call rules its nil out.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    # : (Project, Facts, Array[String]) -> TestedValues
+    def tested_values: (Project, Facts, Array[String]) -> TestedValues
 
     # Whether each definition the app has of the writer is a def that takes a
     # nil as Rails' own writer does.
