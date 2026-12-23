@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "asked_first"
 require_relative "closed_world"
 require_relative "literal"
 require_relative "outline"
@@ -626,11 +627,7 @@ module Sigfactory
       block = call.block
       parameters = block.is_a?(Prism::BlockNode) && block.parameters
       parameter = parameters.is_a?(Prism::BlockParametersNode) && parameters.parameters&.requireds&.first
-      return unless block && parameter.is_a?(Prism::RequiredParameterNode)
-
-      nodes = [block] #: Array[Prism::Node]
-      nodes.each { nodes.concat(_1.compact_child_nodes) }
-      parameter.name if nodes.one? { !_1.is_a?(Prism::LocalVariableReadNode) && _1.deconstruct_keys([:name])[:name] == parameter.name }
+      parameter.name if block && parameter.is_a?(Prism::RequiredParameterNode) && AskedFirst.writes(block, parameter.name) == 1
     end
 
     # The classes whose superclass is a struct made where they are opened, each
