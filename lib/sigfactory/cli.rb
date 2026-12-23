@@ -12,6 +12,7 @@ require_relative "condition_self"
 require_relative "guarded"
 require_relative "guards"
 require_relative "module_self"
+require_relative "open_splats"
 require_relative "helper_self"
 require_relative "test_helper_self"
 require_relative "init"
@@ -1275,7 +1276,8 @@ module Sigfactory
     end
 
     # What the checker says of the files, without the refusals of a call on an
-    # element of `Array(value)` with an untyped value (WrappedLists), and of a
+    # element of `Array(value)` with an untyped value (WrappedLists), of a
+    # call that hands on a list or hash of unknown size (OpenSplats), and of a
     # nil that a test of the app rules out where the checker does not follow
     # the test: it reads the files again with what the test says of the reader
     # written out in front of it (ReaderTests).
@@ -1285,7 +1287,9 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
-      found = without_ranged_rand(project, in_other_forms(project, untyped, paths), paths)
+      splats = OpenSplats.new { text_of(_1) }
+      found = in_other_forms(project, untyped, paths).reject { |diagnostic,| splats.unknown?(diagnostic) }
+      found = without_ranged_rand(project, found, paths)
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
