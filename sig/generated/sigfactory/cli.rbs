@@ -593,6 +593,14 @@ module Sigfactory
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_condition_self: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The diagnostics without the calls that a class with no name, or a value
+    # with a method of its own, answers (UnnamedClass). The checker reads the
+    # files again where such a class has one above it.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_unnamed_class: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # The diagnostics without the calls in a module that each class holding
     # it answers, while the class they have in common does not (ModuleSelf).
     # The checker reads those files again with the classes as self.

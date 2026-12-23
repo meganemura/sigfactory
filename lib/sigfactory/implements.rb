@@ -406,12 +406,8 @@ module Sigfactory
       found << Found.new(line: opening.start_line, name: name, run_elsewhere: run_elsewhere, defs: defs, block: true)
     end
 
-    # The text with each `def newest = order(:id).last` that runs on another
-    # self written with `end`, since a note about self is read only inside a
-    # def, and nothing on the line of the first form is. The `=` becomes a
-    # `;` and the `end;` takes the place of the blanks in front of the next
-    # line, so no line and no column moves but that of an `end`. A def stays as it is where the
-    # text has no such room.
+    # The text with each def that runs on another self and is written with `=`
+    # in the form a note can go in (ended).
     # @rbs root: Prism::ProgramNode
     # @rbs text: String
     #: (Prism::ProgramNode, String) -> String
@@ -420,6 +416,19 @@ module Sigfactory
 
       defs = [] #: Array[Prism::DefNode]
       endless(root, defs)
+      ended(text, defs)
+    end
+
+    # The text with each `def newest = order(:id).last` among the defs
+    # written with `end`, since a note about self is read only inside a def,
+    # and nothing on the line of the first form is. The `=` becomes a `;` and
+    # the `end;` takes the place of the blanks in front of the next line, so
+    # no line and no column moves but that of an `end`. A def stays as it is
+    # where the text has no such room.
+    # @rbs text: String
+    # @rbs defs: Array[Prism::DefNode]
+    #: (String, Array[Prism::DefNode]) -> String
+    def self.ended(text, defs)
       lines = text.lines
       defs.each do |node|
         equal = node.equal_loc or next
@@ -635,10 +644,12 @@ module Sigfactory
 
     # The line of a def that ends with `end`, when nothing follows its
     # parameters there: a note in a comment there is inside the method.
+    # singleton takes a `def self.name` too.
     # @rbs node: Prism::Node
-    #: (Prism::Node) -> Integer?
-    def self.note_line(node)
-      return unless node.is_a?(Prism::DefNode) && node.receiver.nil? && node.end_keyword_loc
+    # @rbs singleton: bool
+    #: (Prism::Node, ?singleton: bool) -> Integer?
+    def self.note_line(node, singleton: false)
+      return unless node.is_a?(Prism::DefNode) && (node.receiver.nil? || (singleton && node.receiver.is_a?(Prism::SelfNode))) && node.end_keyword_loc
 
       head = [node.name_loc, node.rparen_loc, node.parameters&.location].compact.max_by(&:end_offset) or return
       rest = head.slice_lines.byteslice((head.end_column)..).to_s

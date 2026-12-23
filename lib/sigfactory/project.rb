@@ -1293,6 +1293,11 @@ module Sigfactory
       @raise_ends = places
     end
 
+    # Whether a signature declares a class or module of the name.
+    # @rbs name: String
+    #: (String) -> bool
+    def signed?(name) = @known.call(name)
+
     protected
 
     #: () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]

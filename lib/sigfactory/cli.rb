@@ -12,6 +12,7 @@ require_relative "condition_self"
 require_relative "guarded"
 require_relative "guards"
 require_relative "module_self"
+require_relative "unnamed_class"
 require_relative "open_splats"
 require_relative "helper_self"
 require_relative "test_helper_self"
@@ -1290,6 +1291,7 @@ module Sigfactory
       splats = OpenSplats.new { text_of(_1) }
       found = in_other_forms(project, untyped, paths).reject { |diagnostic,| splats.unknown?(diagnostic) }
       found = without_ranged_rand(project, found, paths)
+      found = without_unnamed_class(project, found)
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
@@ -1542,6 +1544,29 @@ module Sigfactory
         again
       end
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the calls that a class with no name, or a value
+    # with a method of its own, answers (UnnamedClass). The checker reads the
+    # files again where such a class has one above it.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_unnamed_class(project, checked)
+      rows = checked.map(&:first).select { [UnnamedClass::UNDECLARED, "Ruby::NoMethod"].include?(_1.id) }.group_by(&:path)
+      known = ->(name) { project.signed?(name) } #: ^(String) -> bool
+      read = ruby_texts(project).slice(*rows.keys).filter_map { |path, text| [path, UnnamedClass.new(text, rows.fetch(path), known)] if UnnamedClass.may?(text) }.to_h
+      return checked if read.empty?
+
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      after = texts.empty? ? [] : project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end #: Array[Diagnostic]
+      gone = read.flat_map { |path, one| one.gone(texts.key?(path) ? after.select { _1.path == path } : nil) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 

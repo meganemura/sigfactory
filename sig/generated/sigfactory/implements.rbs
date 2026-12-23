@@ -192,16 +192,23 @@ module Sigfactory
     # : (Prism::CallNode, String, bool, Array[Found]) -> void
     def self.block_of: (Prism::CallNode, String, bool, Array[Found]) -> void
 
-    # The text with each `def newest = order(:id).last` that runs on another
-    # self written with `end`, since a note about self is read only inside a
-    # def, and nothing on the line of the first form is. The `=` becomes a
-    # `;` and the `end;` takes the place of the blanks in front of the next
-    # line, so no line and no column moves but that of an `end`. A def stays as it is where the
-    # text has no such room.
+    # The text with each def that runs on another self and is written with `=`
+    # in the form a note can go in (ended).
     # @rbs root: Prism::ProgramNode
     # @rbs text: String
     # : (Prism::ProgramNode, String) -> String
     def self.with_ends: (Prism::ProgramNode, String) -> String
+
+    # The text with each `def newest = order(:id).last` among the defs
+    # written with `end`, since a note about self is read only inside a def,
+    # and nothing on the line of the first form is. The `=` becomes a `;` and
+    # the `end;` takes the place of the blanks in front of the next line, so
+    # no line and no column moves but that of an `end`. A def stays as it is
+    # where the text has no such room.
+    # @rbs text: String
+    # @rbs defs: Array[Prism::DefNode]
+    # : (String, Array[Prism::DefNode]) -> String
+    def self.ended: (String, Array[Prism::DefNode]) -> String
 
     # The defs written with `=` in the class_methods blocks and in the
     # ClassMethods modules of a text.
@@ -300,9 +307,11 @@ module Sigfactory
 
     # The line of a def that ends with `end`, when nothing follows its
     # parameters there: a note in a comment there is inside the method.
+    # singleton takes a `def self.name` too.
     # @rbs node: Prism::Node
-    # : (Prism::Node) -> Integer?
-    def self.note_line: (Prism::Node) -> Integer?
+    # @rbs singleton: bool
+    # : (Prism::Node, ?singleton: bool) -> Integer?
+    def self.note_line: (Prism::Node, ?singleton: bool) -> Integer?
 
     # @rbs body: Prism::Node?
     # : (Prism::Node?) -> bool

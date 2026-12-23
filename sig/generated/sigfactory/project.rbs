@@ -742,6 +742,11 @@ module Sigfactory
     # : (Set[[String, Integer, Integer]]) -> void
     def raise_ends: (Set[[ String, Integer, Integer ]]) -> void
 
+    # Whether a signature declares a class or module of the name.
+    # @rbs name: String
+    # : (String) -> bool
+    def signed?: (String) -> bool
+
     # : () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
     def implemented: () -> [ ^(String) -> bool, ^(String) -> String?, ^(String) -> String? ]
 
