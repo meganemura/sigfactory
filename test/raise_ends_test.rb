@@ -45,16 +45,10 @@ class RaiseEndsTest < Minitest::Test
     end
   end
 
-  def test_the_switch_turns_the_rule_off
-    assert_equal({ "pass" => nil, "label" => nil }, results({ "lib/gate.rb" => GATE }, switch: "0"))
-  end
-
   private
 
   # The type each method of Gate gets, by name.
-  def results(files, switch: nil)
-    before = ENV.fetch("SIGFACTORY_BRANCH_ENDS", nil)
-    ENV["SIGFACTORY_BRANCH_ENDS"] = switch
+  def results(files)
     Dir.mktmpdir do |root|
       File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = 'probe' }")
       FileUtils.mkdir_p(File.join(root, "lib"))
@@ -67,7 +61,5 @@ class RaiseEndsTest < Minitest::Test
       rows = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods")
       rows.select { _1["owner"] == "::Gate" && %w[pass label].include?(_1["name"]) }.to_h { [_1["name"], _1["type"]] }
     end
-  ensure
-    ENV["SIGFACTORY_BRANCH_ENDS"] = before
   end
 end

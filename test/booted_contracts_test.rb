@@ -324,8 +324,7 @@ class BootedContractsTest < Minitest::Test
 
   # Where one template may end with another value, a controller whose
   # renders reach none of those templates still gets a render of its own
-  # (unless SIGFACTORY_CONTROLLER_RENDERS=0), which takes a template only by
-  # the names under its prefixes; a controller that reaches it, or whose
+  # which takes a template only by the names under its prefixes; a controller that reaches it, or whose
   # subclass does, gets none.
   def test_a_controller_whose_renders_reach_only_plain_templates_gets_a_render_of_its_own
     Shop.require!(self)
@@ -349,13 +348,6 @@ class BootedContractsTest < Minitest::Test
       boxes = File.read(File.join(dir, "sig/sigfactory/boxes_controller.rbs"))
       assert_includes boxes, 'def render: (?(:_row | "_row" | :show | "show") template, ?action: (:_row | "_row" | :show | "show"), ?partial: (:row | "row")'
       refute_includes File.read(File.join(dir, "sig/sigfactory/notes_controller.rbs")), "def render:"
-      begin
-        ENV["SIGFACTORY_CONTROLLER_RENDERS"] = "0"
-        assert_equal 0, Shop.sigfactory(dir, "rbs").first
-        refute_includes File.read(File.join(dir, "sig/sigfactory/boxes_controller.rbs")), "def render:"
-      ensure
-        ENV.delete("SIGFACTORY_CONTROLLER_RENDERS")
-      end
       # A callback that prepends a view path may hand any file of the name
       # to every render, so no controller is listed.
       Probe.write(dir, "app/controllers/crates_controller.rb", "class CratesController < ActionController::Base\n  before_action { prepend_view_path \"themes\" }\nend\n")

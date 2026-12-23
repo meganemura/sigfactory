@@ -282,13 +282,10 @@ module Sigfactory
                          "or a file of the app's own may move where a render looks a template up after boot " \
                          "(it names a method of ActionView::ViewPaths or lookup_context, or sends a name it computes), so render stays untyped"
     }.freeze #: Hash[String, String]
-    # The values of the controller renders expansion, none where
-    # SIGFACTORY_CONTROLLER_RENDERS=0 turns them off.
+    # The values of the controller renders expansion.
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     #: (Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, String]]
     def self.controller_renders(expansions)
-      return [] if ENV["SIGFACTORY_CONTROLLER_RENDERS"] == "0"
-
       expansions&.fetch("controller_renders", nil) || []
     end
 
@@ -8368,8 +8365,7 @@ module Sigfactory
       #: (Registry::Entry) -> String
       def block(entry) = entry.block ? " ?{ (#{unsaved}) -> void }" : ""
 
-      # Unless SIGFACTORY_PERMITTED_PARAMS=0, Active Model's mass
-      # assignment takes the parameters of a request, as
+      # Active Model's mass assignment takes the parameters of a request, as
       # ForbiddenAttributesProtection#sanitize_for_mass_assignment reads
       # them: permitted ones become a hash of their keys, and unpermitted
       # ones raise ForbiddenAttributesError. A raise is no result, so the
@@ -8380,7 +8376,7 @@ module Sigfactory
       # @rbs returns: String
       #: (Registry::Entry, String) -> Array[String]
       def permitted_parameters(entry, returns)
-        return [] if ENV["SIGFACTORY_PERMITTED_PARAMS"] == "0" || !@skeleton.known?(PARAMETERS)
+        return [] unless @skeleton.known?(PARAMETERS)
 
         ["(::#{PARAMETERS} attributes)#{block(entry)} -> #{returns}"]
       end

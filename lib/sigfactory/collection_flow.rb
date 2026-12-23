@@ -737,6 +737,27 @@ module Sigfactory
             matched.each { matched.concat(_1.compact_child_nodes) }
             from = references(fn.name, value)
             matched.each { |part| from.each { edges << ["#{fn.name}:#{part.name}", _1] } if part.is_a?(Prism::LocalVariableTargetNode) }
+          when Prism::MultiWriteNode
+            # `key, list = pair` gives a name to a part of the value, which
+            # may be a collection that the value holds.
+            from = references(fn.name, node.value).select { holding.include?(_1) }
+            unless from.empty?
+              targets = [*node.lefts, node.rest, *node.rights].compact #: Array[Prism::Node]
+              targets.each { targets.concat(_1.compact_child_nodes) }
+              targets.each do |part|
+                case part
+                when Prism::LocalVariableTargetNode then from.each { edges << ["#{fn.name}:#{part.name}", _1] }
+                when Prism::InstanceVariableTargetNode then from.each { edges << [part.name.to_s, _1] }
+                when Prism::GlobalVariableTargetNode, Prism::ClassVariableTargetNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode, Prism::CallTargetNode,
+                     Prism::IndexTargetNode
+                  # The text does not say who reads it there.
+                  changed.merge(from)
+                end
+              end
+            end
+          when Prism::ForwardingSuperNode
+            # A bare super hands on what each parameter holds by then.
+            changed.merge(parameter_names(fn).map { "#{fn.name}:#{_1}" })
           when Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::YieldNode, Prism::SuperNode, Prism::SplatNode
             # A collection held in another collection, or handed to a block
             # or a super method, changes where the checker does not follow it.
@@ -752,6 +773,12 @@ module Sigfactory
             # The collection may be one that a name further down holds, as
             # in `rows.first[0] ||= x`.
             changed.merge(references(fn.name, node.receiver))
+            changed.merge(kept_elsewhere(fn, node.value)) unless node.is_a?(Prism::IndexTargetNode) || node.is_a?(Prism::CallTargetNode)
+          when Prism::GlobalVariableWriteNode, Prism::GlobalVariableOrWriteNode, Prism::GlobalVariableAndWriteNode, Prism::ClassVariableWriteNode,
+               Prism::ClassVariableOrWriteNode, Prism::ClassVariableAndWriteNode, Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode,
+               Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::OptionalParameterNode,
+               Prism::OptionalKeywordParameterNode
+            changed.merge(kept_elsewhere(fn, node.value))
           when Prism::CallNode
             formals = params[node.name]
             bound = Set.new #: Set[Prism::Node]
@@ -923,6 +950,30 @@ module Sigfactory
     def lines_of(row)
       at = row.entry.node.location
       (at.start_line..at.end_line).map { [row.entry.path, _1] }
+    end
+
+    # The names whose collection, or a part of it, a write puts where no name
+    # of this scan stands for it: a global, a constant, an attribute of
+    # another object, the default of a lambda's parameter.
+    # @rbs fn: Prism::DefNode
+    # @rbs value: Prism::Node
+    #: (Prism::DefNode, Prism::Node) -> Array[String]
+    def kept_elsewhere(fn, value)
+      value.is_a?(Prism::CallNode) && Places::COUNTS.include?(value.name) ? [] : references(fn.name, value)
+    end
+
+    # @rbs fn: Prism::DefNode
+    #: (Prism::DefNode) -> Array[Symbol]
+    def parameter_names(fn)
+      nodes = [fn.parameters].compact #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      nodes.filter_map do |node|
+        case node
+        when Prism::RequiredParameterNode, Prism::OptionalParameterNode, Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode,
+             Prism::RestParameterNode, Prism::KeywordRestParameterNode
+          node.name
+        end
+      end
     end
 
     # @rbs names: Set[String]
