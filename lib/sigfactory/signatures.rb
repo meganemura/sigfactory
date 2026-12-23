@@ -1587,6 +1587,38 @@ module Sigfactory
         end
       end
 
+      # Whether a value of the type may be an object of the class. Ruby's
+      # own literals are of one class, and an object of a class of the app
+      # is of no class that is neither above nor below it.
+      # @rbs type: String -- one arm of a union, as the checker prints it
+      # @rbs name: String -- a model of the app
+      #: (String, String) -> bool
+      def may_be?(type, name)
+        return false if [*Interfaces::VALUES, *Interfaces::COMPARED].include?(type) || Results::LITERAL_CLASSES.any? { |form, _| type.match?(form) }
+
+        owner = (type[/\A(::[\w:]+) & \1::_Unsaved\z/, 1] || type).delete_prefix("::")
+        !closed?(owner) || lineage_of(name).include?(owner) || lineage_of("::#{owner}").include?(name.delete_prefix("::"))
+      end
+
+      # Whether the signature of a model shows a method.
+      # @rbs name: String
+      # @rbs method: String
+      #: (String, String) -> bool
+      def shows?(name, method)
+        return true if lineage_of(name).any? { answers?(_1, :instance, method) }
+
+        model = @facts.models.find { "::#{_1.name}" == name }
+        !model.nil? && [*model.attributes, *model.associations].any? { |each| [each.name, "#{each.name}="].include?(method) }
+      end
+
+      # The classes and modules above a class or below it, on either side.
+      # @rbs name: String
+      #: (String) -> Array[String]
+      def related(name)
+        owner = name.delete_prefix("::")
+        [false, true].flat_map { |singleton| ancestors_of(owner, singleton).map(&:first) } | %i[instance singleton].flat_map { |side| holders.fetch([owner, side], Set.new).map(&:first) }
+      end
+
       # The class that an arm of a union names, with everything above it: the
       # places where a definition gives a value of the type a method.
       # @rbs type: String

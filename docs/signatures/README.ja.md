@@ -300,6 +300,31 @@ sigfactory は interface なしとありの両方でコードを検査し、増�
 クラスは分からないままなので、`sigfactory untyped` は今もこれらの引数を挙げます。
 `sigfactory stats` は、これらの引数への呼び出しを型のついた呼び出しには入れず、`interface only` の行に分けて数えます。
 
+#### Active Record が受け取るクラス
+
+```ruby
+class Basket
+  def place(customer) = Order.create!(customer: customer, note: customer.email)
+end
+```
+
+```rbs
+def place: (::Customer customer) ?{ (?) -> untyped } -> (::Order & ::Order::_Unsaved)
+```
+
+この場合はクラスが分かります。
+`Order` は `belongs_to :customer` を宣言しています。その書き込みメソッドは、`Customer`、`nil`、`false` 以外の値を受け取ると、何も書き込まずに `ActiveRecord::AssociationTypeMismatch` を起こします。
+`nil` と `false` には `email` がないので、`Customer` 以外の値を渡した `place` の呼び出しが戻ることはありません。
+`Basket.new.place(Coupon.new)` は ``Cannot pass `Coupon` as `customer`: `Basket#place` needs a value of class `Customer` `` というエラーになります。
+
+- 数えるのは、`order.customer = value` と、`new`、`create`、`create!`、`assign_attributes`、`update`、`update!` に書いた `customer:` です。メソッドの場合と同じく、本体のどの実行でも通ることが条件です。呼び出し側の条件も同じです。
+- 対象は、クラスが 1 つに決まる `belongs_to` だけです。ポリモーフィックな関連はどのレコードも受け取り、`has_one` は別の関連を経由することがあります。`where(customer: value)` のような検索は、キーや配列も受け取ります。
+- 呼び出しから書き込みメソッドまでの間にある Rails のメソッドは、sigfactory が確認した版でなければなりません。アプリ自身のコードがその間に入る場合も対象外です。モデル自身の `customer=` や `initialize`、それを持ち込みうるモジュール、アプリのクラスが定義した `is_a?` がその例です。
+- `def place(customer) = Order.create!(customer: customer)` のように、本体が `nil` と `false` も受け入れるときは、型は `(::Customer | false)?` です。RBS の `create!` は `false` を受け取らないので、このメソッドには[本体のためのオーバーロード](#ある道でだけ多くを求める本体)もつきます。
+- 本体がほかにも必要とするメソッドのうち、クラスのシグネチャに出ていないものは、`(::Customer & ::Sigfactory::_Needs_shoe_size)` のように並べて書きます。
+- 呼び出し側の都合でクラスを外すときは、本体が呼ぶメソッドの interface を改めて確かめます。
+- クラスがついた引数なので、その引数への呼び出しは型のある呼び出しとして数えます。`sigfactory rbs` は、こうした引数の数も出力します。
+
 #### ある道でだけ多くを求める本体
 
 ```ruby

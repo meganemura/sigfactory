@@ -48,6 +48,8 @@ module Sigfactory
 
     type once = ^(String path, Prism::CallNode call) -> bool
 
+    type takes = ^(Prism::CallNode call, Array[String] reached) -> Hash[place, [ String, bool ]]
+
     # The three values a body is read for.
     READINGS: Array[Symbol]
 
@@ -269,6 +271,8 @@ module Sigfactory
 
     @asked: Hash[[ String, place, Symbol ], Hash[String, bool]]
 
+    @takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [ String, bool ]]
+
     @replaced: ^(Symbol) -> bool
 
     @once: ^(String, Prism::CallNode) -> bool
@@ -297,8 +301,9 @@ module Sigfactory
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs once: ^(String, Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
     # @rbs replaced: ^(Symbol) -> bool -- whether the app may give a name of Ruby's own a method of its own
-    # : (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool) -> void
-    def initialize: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool) -> void
+    # @rbs takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]] -- the class that a library raises without, for each place of a call that takes one, and nil and false beside it
+    # : (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]]) -> void
+    def initialize: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [ String, bool ]]) -> void
 
     # The needs of one parameter, nil where no def of the method takes it.
     # : (String key, place place) -> Hash[Symbol, Hash[String, bool]]?

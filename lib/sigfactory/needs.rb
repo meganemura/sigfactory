@@ -41,6 +41,7 @@ module Sigfactory
     #   type key = [String, place]
     #   type targets = ^(String path, Prism::CallNode call) -> Array[String]
     #   type once = ^(String path, Prism::CallNode call) -> bool
+    #   type takes = ^(Prism::CallNode call, Array[String] reached) -> Hash[place, [String, bool]]
 
     # The three values a body is read for.
     READINGS = %i[value null falsy].freeze #: Array[Symbol]
@@ -639,6 +640,7 @@ module Sigfactory
     # @rbs @targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs @once: ^(String, Prism::CallNode) -> bool
     # @rbs @replaced: ^(Symbol) -> bool
+    # @rbs @takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]]
     # @rbs @asked: Hash[[String, place, Symbol], Hash[String, bool]]
     # @rbs @callers: Hash[String, Set[String]]
 
@@ -655,9 +657,11 @@ module Sigfactory
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs once: ^(String, Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
     # @rbs replaced: ^(Symbol) -> bool -- whether the app may give a name of Ruby's own a method of its own
-    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool) -> void
-    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false })
+    # @rbs takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]] -- the class that a library raises without, for each place of a call that takes one, and nil and false beside it
+    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]]) -> void
+    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, takes: ->(_, _) { {} })
       @targets = targets
+      @takes = takes
       @once = once
       @methods = {}
       @replaced = replaced
@@ -814,6 +818,8 @@ module Sigfactory
       asked = Needs.common(reached.map do |key|
         places.map { |place| @asked.fetch([key, place, reading], NOTHING) }.reduce { |one, other| one.merge(other) { |_, a, b| a || b } } || NOTHING
       end)
+      # Nil and false are taken beside the class.
+      asked = asked.merge(@takes.call(call, reached).slice(*places).values.to_h) { |_, a, b| a || b } if reading == :value
       call.block ? asked.select { |_, first| first } : asked
     end
 

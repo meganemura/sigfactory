@@ -29,6 +29,38 @@ class InterfacesTest < Minitest::Test
     assert_nil Interfaces.type(decision([]), names)
   end
 
+  # A class that a library raises without is among the asks by its name, and
+  # stands in the type in place of an interface, or beside one.
+  def test_the_class_that_a_library_takes_is_in_the_type
+    names = Interfaces.names([decision(["::Card"]), decision(["::Card", "size"])])
+    assert_equal({ ["size"] => "_Needs_size" }, names)
+    assert_equal "::Card", Interfaces.type(decision(["::Card"]), names)
+    assert_equal "(::Card | false)?", Interfaces.type(decision(["::Card"], passes: %w[nil false], body: "object"), names)
+    assert_equal "(::Card & ::Sigfactory::_Needs_size)", Interfaces.type(decision(["::Card", "size"]), names)
+    mark = Interfaces.mark(["::Card"], names)
+    assert_equal [true, true, false, false], ["(::Card | false | nil)", "::Card", "::Card::Row", "::CardRow"].map { _1.match?(mark) }
+    assert_match Interfaces.mark(["::Card", "size"], names), "(::Card & ::Sigfactory::_Needs_size)"
+    # A parameter with a class at each value of a flag is counted with a class.
+    given = ->(truth, asks) { Interfaces::Given.new(flag: "full", truth:, omitted: truth == "false", asks:, passes: []) }
+    assert Interfaces.taken?(decision(["::Card", "size"]))
+    refute Interfaces.taken?(decision(["size"]))
+    refute Interfaces.taken?(decision(["::Card", "size"], given: [given.("false", ["size"]), given.("true", ["::Card"])]))
+  end
+
+  # What the body asks as a value of the class, and of the methods that its
+  # signature does not show. The methods alone are asked about again where a
+  # caller takes the class away.
+  def test_a_class_says_the_methods_that_its_signature_shows
+    source = "class Q\n  def m(card)\n    card.name\n    card.size\n    Order.new(card: card)\n  end\n  def n(card) = Order.new(card: card)\nend\n"
+    needs = Sigfactory::Needs.new({ "q.rb" => source }, ->(_, call) { call.name == :new ? ["::Order#initialize"] : [] }, takes: ->(call, _) { call.name == :new ? { "card" => ["::Card", true] } : {} })
+    known = Interfaces::Known.new(open: {}, families: { "::Q#m" => [], "::Q#n" => [] }, typed: Set.new, everyone: ->(name) { name == "nil?" }, null: ->(_) { false }, falsy: ->(_) { false }, later: Set.new, makes: Set.new)
+    rows, = Interfaces.candidates(needs, known, answers: ->(type, name) { type == "::Card" && name == "name" })
+    assert_equal [%w[::Card size], %w[name size], []], [rows.first.decision.asks, rows.first.always.decision.asks, rows.first.decision.passes]
+    assert_equal [["::Card"], nil, %w[nil false]], [rows.last.decision.asks, rows.last.always, rows.last.decision.passes]
+    left, gone = Interfaces.settle(rows, { rows.first => "why", rows.last => "why" }, {})
+    assert_equal [[%w[name size]], [[]]], [left.map { _1.decision.asks }, gone.map(&:asks)]
+  end
+
   # Whatever the methods are called, rbs reads the file.
   def test_every_name_is_written_as_rbs_reads_it
     asks = %w[[] []= + -@ =~ self class def name= empty? save! end !]

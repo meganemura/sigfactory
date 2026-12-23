@@ -339,6 +339,13 @@ module Sigfactory
     # bodies, and only there does a column writer of the app's models
     # count as a change of those readers alone.
     #
+    # raises names the methods of the library, as `Owner#name`, that raise
+    # for a value of another class than the one they ask for, as Active
+    # Record's association writers do: the contract stands where the app
+    # holds the reviewed bodies of every method between a call and the one
+    # that raises, and only there does the gem say the class of a parameter
+    # that is handed to such a writer.
+    #
     # helper_tests names the test classes of the library, such as
     # ActionView::TestCase, whose direct subclasses include the helper
     # module they test when Ruby makes their first instance: the contract
@@ -389,14 +396,16 @@ module Sigfactory
 
       attr_reader keeps_self(): Array[String]
 
+      attr_reader raises(): Array[String]
+
       attr_reader withdrawn(): String?
 
-      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, bool string_ids, Array[String] forwards, Array[String] spec_shared, Hash[String, String] spec_groups, Hash[String, String] spec_folders, Array[String] renders, Array[String] writes, Array[Answered] answered, Array[String] helper_tests, Array[String] routed_tests, Array[String] keeps_self, String? withdrawn) -> instance
-                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], string_ids: bool, forwards: Array[String], spec_shared: Array[String], spec_groups: Hash[String, String], spec_folders: Hash[String, String], renders: Array[String], writes: Array[String], answered: Array[Answered], helper_tests: Array[String], routed_tests: Array[String], keeps_self: Array[String], withdrawn: String?) -> instance
+      def self.new: (String name, Array[Premise] premises, Array[Member] typed, Array[Guard] guards, Array[String] assumed, bool string_ids, Array[String] forwards, Array[String] spec_shared, Hash[String, String] spec_groups, Hash[String, String] spec_folders, Array[String] renders, Array[String] writes, Array[Answered] answered, Array[String] helper_tests, Array[String] routed_tests, Array[String] keeps_self, Array[String] raises, String? withdrawn) -> instance
+                  | (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], string_ids: bool, forwards: Array[String], spec_shared: Array[String], spec_groups: Hash[String, String], spec_folders: Hash[String, String], renders: Array[String], writes: Array[String], answered: Array[Answered], helper_tests: Array[String], routed_tests: Array[String], keeps_self: Array[String], raises: Array[String], withdrawn: String?) -> instance
 
-      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests, :keeps_self, :withdrawn ]
+      def self.members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests, :keeps_self, :raises, :withdrawn ]
 
-      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests, :keeps_self, :withdrawn ]
+      def members: () -> [ :name, :premises, :typed, :guards, :assumed, :string_ids, :forwards, :spec_shared, :spec_groups, :spec_folders, :renders, :writes, :answered, :helper_tests, :routed_tests, :keeps_self, :raises, :withdrawn ]
     end
 
     class Contract
@@ -416,9 +425,10 @@ module Sigfactory
       # @rbs helper_tests: Array[String]
       # @rbs routed_tests: Array[String]
       # @rbs keeps_self: Array[String]
+      # @rbs raises: Array[String]
       # @rbs withdrawn: String?
-      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?withdrawn: String?) -> void
-      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?withdrawn: String?) -> void
+      # : (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?raises: Array[String], ?withdrawn: String?) -> void
+      def initialize: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?raises: Array[String], ?withdrawn: String?) -> void
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -625,6 +635,15 @@ module Sigfactory
     # @rbs method: String
     # : (Array[Contract], Array[Facts::Body]?, String) -> String?
     def self.unwritten: (Array[Contract], Array[Facts::Body]?, String) -> String?
+
+    # Why the gem does not know that that method (`Owner#name`) raises for
+    # a value of another class, as the contracts on it say, nil when one of
+    # them stands.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # @rbs method: String
+    # : (Array[Contract], Array[Facts::Body]?, String) -> String?
+    def self.unraised: (Array[Contract], Array[Facts::Body]?, String) -> String?
 
     # Why the app does not render a partial in the view of the template
     # that calls that method (`Owner#name`) with `partial:`, as the

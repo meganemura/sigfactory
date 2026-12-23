@@ -190,6 +190,28 @@ Where another of these is missing, the interface goes and the parameter is `unty
 
 `.sigfactory/results.json` lists each parameter under `interfaces`, with the methods it needs or the reason it has none. `sigfactory untyped` still lists these parameters, since no class is known, and `sigfactory stats` counts the calls on them on a line of their own (`interface only`), not as typed.
 
+#### The class that Active Record takes
+
+```ruby
+class Basket
+  def place(customer) = Order.create!(customer: customer, note: customer.email)
+end
+```
+
+```rbs
+def place: (::Customer customer) ?{ (?) -> untyped } -> (::Order & ::Order::_Unsaved)
+```
+
+Here the class is known. `Order` says `belongs_to :customer`, and its writer raises `ActiveRecord::AssociationTypeMismatch` for any value but a `Customer`, `nil`, and `false`, before it writes anything. `nil` and `false` have no `email`, so no call of `place` comes back with anything but a `Customer`, and `Basket.new.place(Coupon.new)` is refused with ``Cannot pass `Coupon` as `customer`: `Basket#place` needs a value of class `Customer` ``.
+
+- The calls that count are `order.customer = value` and a `customer:` written in `new`, `create`, `create!`, `assign_attributes`, `update`, or `update!`, on every run of the body, as for a method. The same conditions hold for the callers.
+- Only a `belongs_to` of one class counts. A polymorphic one takes any record, and a `has_one` may go through another association. A query such as `where(customer: value)` takes keys and lists too.
+- The app has to hold the versions of the Rails methods between the call and the writer that sigfactory has checked, and none of its own code may stand between them: a `customer=` of the model's own, an `initialize`, a module that may bring one, or an `is_a?` that some class of the app defines.
+- Where the body takes `nil` and `false`, as `def place(customer) = Order.create!(customer: customer)` does, the type is `(::Customer | false)?`. The `create!` in the RBS takes no `false`, so such a method gets the [overload for its body](#a-body-that-asks-for-more-on-some-ways) too.
+- What the body needs beside the class, and the class's signature does not show, stands next to it: `(::Customer & ::Sigfactory::_Needs_shoe_size)`.
+- Where a caller takes the class away, the interface of the methods that the body calls is asked about again.
+- Such a parameter has a class, so its calls count as typed, and `sigfactory rbs` prints how many there are.
+
 #### A body that asks for more on some ways
 
 ```ruby

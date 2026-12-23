@@ -103,6 +103,66 @@ class InterfacesShopTest < Minitest::Test
     end
   RUBY
 
+  # Active Record raises for the target of a belongs_to that is of another
+  # class, so the class is what these bodies ask for.
+  BASKET = <<~RUBY
+    class Basket
+      def place(customer) = Order.create!(customer: customer)
+
+      def drop(coupon) = Order.new(coupon: coupon)
+
+      def swap(customer) = Order.new(customer: customer)
+
+      def measured(customer)
+        customer.shoe_size
+        customer.email
+        Order.create!(customer: customer)
+      end
+
+      def noted(row) = Comment.create!(commentable: row, body: "a")
+
+      def listed(customer) = Order.where(customer: customer)
+
+      def tried(customer)
+        Order.create!(customer: customer)
+      rescue ActiveRecord::AssociationTypeMismatch
+        nil
+      end
+    end
+  RUBY
+  BASKET_START = <<~RUBY
+    class BasketStart
+      def self.right = Basket.new.place(Customer.first!)
+
+      def self.maybe = Basket.new.place(Customer.find_by(id: 1))
+
+      def self.none = Basket.new.drop(nil)
+
+      def self.wrong = Basket.new.swap(Coupon.new)
+    end
+  RUBY
+
+  def test_a_parameter_handed_to_a_belongs_to_takes_its_class
+    shop do |dir|
+      Probe.write(dir, "app/models/basket.rb", BASKET)
+      Probe.write(dir, "app/models/basket_start.rb", BASKET_START)
+      with_interfaces do
+        status, out, err = Shop.sigfactory(dir, "rbs")
+        assert_equal 0, status, err
+        assert_match(/^gave \d+ parameters? an interface of what the body needs, and 4 the class that Active Record takes; \d+ more take any value$/, out)
+        # The writer takes nil and false too, and a value that answers the
+        # methods on every way is neither. A polymorphic writer takes any
+        # record, a query takes keys and lists, and what tried takes comes
+        # back from it.
+        assert_equal({ "place" => "(::Customer | false)? customer", "drop" => "(::Coupon | false)? coupon", "swap" => "(::Customer | false)? customer",
+                       "measured" => "(::Customer & ::Sigfactory::_Needs_shoe_size) customer", "noted" => "untyped row", "listed" => "untyped customer",
+                       "tried" => "untyped customer" }, File.read(File.join(dir, "sig/sigfactory/basket.rbs")).scan(/def (\w+): \((.*?)\) \?\{/).to_h)
+        _status, after, = Shop.sigfactory(dir, "check", "--no-baseline")
+        assert_equal ["app/models/basket_start.rb:8:35: [error] Cannot pass `Coupon` as `customer`: `Basket#swap` needs a value of class `Customer`"], after.lines.grep(/basket/).map(&:chomp)
+      end
+    end
+  end
+
   def shop
     Shop.require!(self)
     Dir.mktmpdir do |dir|

@@ -256,7 +256,11 @@ module Sigfactory
         said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies, " \
                 "and #{count(parameters, "parameter")} from their calls, in #{count(done.rounds, "round")}"
         asked = done.decisions.interfaces
-        said << "gave #{count(asked.count { Interfaces.at_every_call?(_1) }, "parameter")} an interface of what the body needs; #{asked.count { Interfaces.any?(_1) }} more take any value" unless asked.empty?
+        unless asked.empty?
+          classes, needs = asked.select { Interfaces.at_every_call?(_1) }.partition { Interfaces.taken?(_1) }
+          said << "gave #{count(needs.size, "parameter")} an interface of what the body needs#{", and #{classes.size} the class that Active Record takes" unless classes.empty?}; " \
+                  "#{asked.count { Interfaces.any?(_1) }} more take any value"
+        end
         said << "the types still changed after #{Workspace::ROUNDS} rounds; the ones that changed in the last round stay untyped" if done.bounded
       end
       answering.failed.sort.each { |path, raised| said << unanswered(path, raised) }

@@ -27,6 +27,12 @@ module Sigfactory
   # that surely has not the methods; any other takes the interface away
   # (refuted). A body that also calls a method on some ways only is such a
   # line, so plain Steep reads what is written as sigfactory does.
+  #
+  # A library may raise for a value that is no object of a class, as Active
+  # Record does for the target of a belongs_to (AssociationWrites). What
+  # such a body asks for is the class, by its name ("::User") among the
+  # methods of an interface. That is a claim about the callers too, and it
+  # holds of every value that a call comes back from.
   module Interfaces
     # The module that holds the interfaces in RBS alone.
     NAMESPACE = "Sigfactory" #: String
@@ -45,7 +51,8 @@ module Sigfactory
     )
 
     # What was decided for one parameter of a method ("self.x" for a class
-    # method). asks holds the names of the methods it needs, and passes the
+    # method). asks holds the names of the methods it needs, and of the
+    # class that a library raises without (taken), and passes the
     # values the body takes beside them ("nil", "false"). A parameter with
     # no interface has an empty asks and the reason. body says how the body
     # reads it (BODIES). given is empty, or says what the body asks where a
@@ -146,13 +153,39 @@ module Sigfactory
     #: (Array[Decision]) -> Hash[Array[String], String]
     def self.names(decisions)
       taken = {} #: Hash[String, Integer]
-      decisions.flat_map { |each| [each.asks, *each.given.map(&:asks)] }.reject(&:empty?).uniq.sort.to_h do |asks|
+      decisions.flat_map { |each| [each.asks, *each.given.map(&:asks)] }.map { _1 - taken(_1) }.reject(&:empty?).uniq.sort.to_h do |asks|
         words = asks.first(SPELLED).map { word(_1) }
         words << "#{asks.size - SPELLED}_more" if asks.size > SPELLED
         name = "#{PREFIX}#{words.join("_and_")}"
         count = taken[name] = taken.fetch(name, 0) + 1
         [asks, count == 1 ? name : "#{name}_#{count}"]
       end
+    end
+
+    # The classes among what a parameter is asked for. Every other name is
+    # one of a method.
+    # @rbs asks: Array[String]
+    #: (Array[String]) -> Array[String]
+    def self.taken(asks) = asks.select { _1.start_with?("::") }
+
+    # Whether a library says the class of the parameter at every call. Such
+    # a parameter is counted with a class, and any other one that has asks
+    # with an interface alone.
+    # @rbs decision: Decision
+    #: (Decision) -> bool
+    def self.taken?(decision)
+      ways = decision.given.empty? ? [decision.asks] : decision.given.map(&:asks)
+      at_every_call?(decision) && ways.none? { taken(_1).empty? }
+    end
+
+    # What stands in the checker's words for the type of a parameter: the
+    # name of its interface, or of its class where it has no interface.
+    # @rbs asks: Array[String]
+    # @rbs names: Hash[Array[String], String]
+    #: (Array[String], Hash[Array[String], String]) -> Regexp
+    def self.mark(asks, names)
+      name = names.fetch(asks - taken(asks)) { taken(asks).fetch(0) }
+      /::#{Regexp.escape(name.delete_prefix("::"))}(?!\w|::\w)/
     end
 
     # @rbs name: String
@@ -209,8 +242,10 @@ module Sigfactory
     def self.spelled(asks, passes, body, names)
       return nil if asks.empty?
 
-      name = "::#{NAMESPACE}::#{names.fetch(asks)}"
-      name = "(#{name} & ::Object)" if body == "object"
+      classes = taken(asks)
+      parts = classes + (asks == classes ? [] : ["::#{NAMESPACE}::#{names.fetch(asks - classes)}"])
+      parts << "::Object" if body == "object" && classes.empty?
+      name = parts.one? ? parts.fetch(0) : "(#{parts.join(" & ")})"
       name = "(#{name} | false)" if passes.include?("false")
       passes.include?("nil") ? "#{name}?" : name
     end
@@ -487,8 +522,9 @@ module Sigfactory
     # @rbs needs: Needs
     # @rbs known: Known
     # @rbs any: AnyValue? -- the parameters that take any value
-    #: (Needs, Known, ?AnyValue?) -> [Array[Row], Array[Decision]]
-    def self.candidates(needs, known, any = nil)
+    # @rbs answers: ^(String, String) -> bool -- whether the signature of a class shows a method
+    #: (Needs, Known, ?AnyValue?, ?answers: ^(String, String) -> bool) -> [Array[Row], Array[Decision]]
+    def self.candidates(needs, known, any = nil, answers: ->(_, _) { false })
       rows = [] #: Array[Row]
       refused = [] #: Array[Decision]
       known.families.each do |key, family|
@@ -511,8 +547,14 @@ module Sigfactory
           end
 
           value, passes = asks(asked, known)
-          row = Row.new(decision: decision.with(asks: value.keys.sort, passes:), key:, last: location.end_line, first: value.select { |_, first| first }.keys,
-                        later: known.later.include?(key), place:, flag: nil, cases: {}, always: nil)
+          made = lambda do |found, always|
+            Row.new(decision: decision.with(asks: found.keys.sort, passes:), key:, last: location.end_line, first: found.select { |_, first| first }.keys,
+                    later: known.later.include?(key), place:, flag: nil, cases: {}, always:)
+          end #: ^(Hash[String, bool], Row?) -> Row
+          # The class says more than the methods, so where a caller takes it
+          # away, the interface of the methods is asked about again.
+          methods = value.except(*taken(value.keys))
+          row = made.call(shown(value, answers), methods.empty? || methods == value ? nil : made.call(methods, nil))
           next here << row unless value.empty?
 
           free = !any.nil? && [key, *family].all? { any.takes?(_1, place) }
@@ -520,12 +562,25 @@ module Sigfactory
         end
         here, silent = InterfaceFlags.told(definition.node, here, silent) do |place, flag, truth|
           asked = [key, *family].map { needs.given(_1, place, flag, truth) }
-          asks(asked, known) unless asked.any?(&:nil?)
+          next if asked.any?(&:nil?)
+
+          value, passes = asks(asked, known)
+          [shown(value, answers), passes]
         end
         rows.concat(here)
         refused.concat(silent.map(&:decision))
       end
       [rows, refused]
+    end
+
+    # What is asked beside a class: the methods that its signature shows are
+    # said by its name.
+    # @rbs value: Hash[String, bool]
+    # @rbs answers: ^(String, String) -> bool
+    #: (Hash[String, bool], ^(String, String) -> bool) -> Hash[String, bool]
+    def self.shown(value, answers)
+      classes = taken(value.keys)
+      value.reject { |name, _| !classes.include?(name) && classes.any? { answers.call(_1, name) } }
     end
 
     # What all the bodies ask of a value, but what every object answers, and
@@ -644,7 +699,7 @@ module Sigfactory
       return [found, looser] if lines.empty?
 
       names = names(rows.map(&:decision))
-      asked = ->(row, text) { text.to_s.match?(/::#{names.fetch(row.decision.asks)}(?!\w)/) } #: ^(Row, String?) -> bool
+      asked = ->(row, text) { text.to_s.match?(mark(row.decision.asks, names)) } #: ^(Row, String?) -> bool
       definitions = Redefined.definitions(texts)
       # An iterator that the app writes too may do anything with its block.
       plain = Parameters::ITERATORS.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }

@@ -34,6 +34,19 @@ It holds only where every read of the parameter, and of each local that may hold
 The claim is about the body alone. What the caller does with a value that the method gives back is the caller's.
 No type is written from it. The RBS says `untyped` as before, and the row in `results.json` has `any`.
 
+## The class that a library raises without
+
+The goals rule out a class from how a body uses a value, since `x.downcase` fits many classes. A check that a library makes of the class itself is another thing: `Order.create!(customer: x)` comes back only for an object of `Customer`, nil, and false, because the writer of the association asks `is_a?` and raises.
+So the class of the association is among what the body needs, under the same rule: on every run that ends without an exception, on the value that was passed, with every body that may answer, and with the callers having the last word.
+Four things have to hold beside it:
+
+1. The app holds the bodies between the call and the line that raises that were read. The contract [association writers](../contracts/gems/activerecord/association_writers/README.md) names them, with a conformance that hands eight values to each of the calls and a Lean model.
+2. No code of the app may stand on the way: a definition of one of those names on the model, on a class or a module above or below it, or on an owner that the text does not show.
+3. No object of the app answers `is_a?` in another way: no text defines one, and none makes an object without Ruby's own methods.
+4. nil and false are let through, since the writer takes both.
+
+A `belongs_to` of one class is the only such place so far.
+
 ## The overload for the body
 
 Steep and scarp type a parameter in the body as the union of what the method's overloads take, and a call by the first overload its arguments fit.
@@ -93,6 +106,15 @@ Two later changes, on the three applications that were not altered: an interface
 | all | 866 | 286 | 278 | 133 | 447 |
 
 `sigfactory check` printed the same lines with the switch on and off in each: 40, 176, and 73.
+
+With the class that a `belongs_to` takes, 11 parameters have a class: 6 on Writebook and 5 on Lobsters. Nine of them had nothing before, and two had an interface. The check prints the same lines as without it.
+
+| application | parameters | with a class | with an interface | takes any value | the rest |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Writebook | 259 | 6 | 64 | 53 | 136 |
+| Lobsters | 426 | 5 | 173 | 52 | 196 |
+| CodeTriage | 181 | 0 | 47 | 28 | 106 |
+| all | 866 | 11 | 284 | 133 | 438 |
 
 ## One loaded class
 

@@ -16,6 +16,7 @@ require_relative "declarations"
 require_relative "facts"
 require_relative "false_signatures"
 require_relative "init"
+require_relative "association_writes"
 require_relative "interfaces"
 require_relative "late_changes"
 require_relative "ledger"
@@ -3150,15 +3151,17 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       held = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
       targets = Interfaces.targets(calls, doubted, known)
       replaced = Interfaces.replaced(definitions, whole, held)
-      needs = Needs.new(texts, targets, once: Interfaces.once(calls, whole), replaced:)
+      needs = Needs.new(texts, targets, once: Interfaces.once(calls, whole), replaced:, takes: association_writes(facts, writer, definitions, replaced, whole))
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
                                                  narrowed: Interfaces.narrowed(calls, doubted), classes: Interfaces.classes(facts.namespaces.map(&:name), replaced))
-      rows, refused = Interfaces.candidates(needs, known, any)
+      rows, refused = Interfaces.candidates(needs, known, any, answers: ->(type, name) { writer.shows?(type, name) })
       return refused if rows.empty?
 
       # Read only where a caller is refused, since it reads all of the code.
       loose = nil #: [^(String, Array[String]) -> bool, Array[String], Set[String]]?
       may = lambda do |arm, name|
+        next writer.may_be?(arm, name) if name.start_with?("::")
+
         given, queried, blocks = loose ||= [Interfaces.loose(whole), QueryNames.of(whole.values, facts).to_a, writer.taking_blocks(written_blocks)]
         plain? || (blocks.include?(name) && !Interfaces::VALUES.include?(arm)) || given.call(name, writer.lineage_of(arm)) || queried.any? { _1 == name || (_1.include?(QueryNames::ANY) && File.fnmatch?(_1, name)) } || writer.may_answer?(arm, name)
       end #: ^(String, String) -> bool
@@ -3179,6 +3182,32 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         refused.concat(taken)
       end
       rows.map(&:decision) + refused
+    end
+
+    # The class that Active Record takes at each place of a call, nothing
+    # where the app does not hold the bodies that raise for another one, or
+    # where code of the app may answer the question they ask, `is_a?`, with
+    # a method of its own or with a method_missing on an object that has
+    # none of Ruby's.
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs replaced: ^(Symbol) -> bool
+    # @rbs whole: Hash[String, String] -- every text of the app
+    #: (Facts, Signatures::Writer, Array[Redefined::Definition], ^(Symbol) -> bool, Hash[String, String]) -> (^(Prism::CallNode, Array[String]) -> Hash[Needs::place, [String, bool]])
+    def association_writes(facts, writer, definitions, replaced, whole)
+      if Contracts.unraised(@contracts, facts.bodies, AssociationWrites::RAISES) || replaced.call(:is_a?) || whole.each_value.any? { _1.match?(AssociationWrites::BARE) }
+        return ->(_, _) { {} }
+      end
+
+      models = facts.models.to_h do |model|
+        targets = model.associations.select { |each| each.macro == "belongs_to" && !each.polymorphic && each.model }
+        ["::#{model.name}", targets.to_h { |each| [each.name, "::#{each.model}"] }]
+      end #: Hash[String, Hash[String, String]]
+      columns = facts.models.to_h { |model| ["::#{model.name}", (model.attributes.map(&:name) + model.aliases.keys).to_set] } #: Hash[String, Set[String]]
+      modules = facts.namespaces.select { _1.kind == "module" }.to_set(&:name)
+      writes = AssociationWrites.new(models, columns, ->(name) { writer.related(name) }, definitions, modules)
+      ->(call, reached) { writes.of(call, reached) }
     end
 
     # What the signatures that sigfactory wrote declare, in the files that

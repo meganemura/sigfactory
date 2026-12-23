@@ -17,6 +17,12 @@ module Sigfactory
   # that surely has not the methods; any other takes the interface away
   # (refuted). A body that also calls a method on some ways only is such a
   # line, so plain Steep reads what is written as sigfactory does.
+  #
+  # A library may raise for a value that is no object of a class, as Active
+  # Record does for the target of a belongs_to (AssociationWrites). What
+  # such a body asks for is the class, by its name ("::User") among the
+  # methods of an interface. That is a claim about the callers too, and it
+  # holds of every value that a call comes back from.
   module Interfaces
     # The module that holds the interfaces in RBS alone.
     NAMESPACE: String
@@ -47,7 +53,8 @@ module Sigfactory
     end
 
     # What was decided for one parameter of a method ("self.x" for a class
-    # method). asks holds the names of the methods it needs, and passes the
+    # method). asks holds the names of the methods it needs, and of the
+    # class that a library raises without (taken), and passes the
     # values the body takes beside them ("nil", "false"). A parameter with
     # no interface has an empty asks and the reason. body says how the body
     # reads it (BODIES). given is empty, or says what the body asks where a
@@ -192,6 +199,26 @@ module Sigfactory
     # @rbs decisions: Array[Decision]
     # : (Array[Decision]) -> Hash[Array[String], String]
     def self.names: (Array[Decision]) -> Hash[Array[String], String]
+
+    # The classes among what a parameter is asked for. Every other name is
+    # one of a method.
+    # @rbs asks: Array[String]
+    # : (Array[String]) -> Array[String]
+    def self.taken: (Array[String]) -> Array[String]
+
+    # Whether a library says the class of the parameter at every call. Such
+    # a parameter is counted with a class, and any other one that has asks
+    # with an interface alone.
+    # @rbs decision: Decision
+    # : (Decision) -> bool
+    def self.taken?: (Decision) -> bool
+
+    # What stands in the checker's words for the type of a parameter: the
+    # name of its interface, or of its class where it has no interface.
+    # @rbs asks: Array[String]
+    # @rbs names: Hash[Array[String], String]
+    # : (Array[String], Hash[Array[String], String]) -> Regexp
+    def self.mark: (Array[String], Hash[Array[String], String]) -> Regexp
 
     # @rbs name: String
     # : (String) -> String
@@ -381,8 +408,16 @@ module Sigfactory
     # @rbs needs: Needs
     # @rbs known: Known
     # @rbs any: AnyValue? -- the parameters that take any value
-    # : (Needs, Known, ?AnyValue?) -> [Array[Row], Array[Decision]]
-    def self.candidates: (Needs, Known, ?AnyValue?) -> [ Array[Row], Array[Decision] ]
+    # @rbs answers: ^(String, String) -> bool -- whether the signature of a class shows a method
+    # : (Needs, Known, ?AnyValue?, ?answers: ^(String, String) -> bool) -> [Array[Row], Array[Decision]]
+    def self.candidates: (Needs, Known, ?AnyValue?, ?answers: ^(String, String) -> bool) -> [ Array[Row], Array[Decision] ]
+
+    # What is asked beside a class: the methods that its signature shows are
+    # said by its name.
+    # @rbs value: Hash[String, bool]
+    # @rbs answers: ^(String, String) -> bool
+    # : (Hash[String, bool], ^(String, String) -> bool) -> Hash[String, bool]
+    def self.shown: (Hash[String, bool], ^(String, String) -> bool) -> Hash[String, bool]
 
     # What all the bodies ask of a value, but what every object answers, and
     # which of nil and false they take beside it.
