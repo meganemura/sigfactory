@@ -114,31 +114,44 @@ class OtherOverloadsTest < Minitest::Test
     RBS
   end
 
-  # `Array(ids)` with an untyped value is, by the first overload, the empty
-  # list that nil gives, and no block has a value to take there.
+  # With an untyped value the checker takes the overload that gives Integers,
+  # and the other one gives Strings.
   def test_a_block_that_another_overload_of_the_receiver_gives_a_value_is_not_refused
     assert_equal [], lines(<<~RUBY, <<~RBS)
       def whole(ids)
-        [1, *Array(ids).map(&:to_i)]
+        [1, *Pair.new.listed(ids).map(&:upcase)]
       end
 
       def named(ids)
-        list = Array(ids)
-        list.map(&:to_s)
+        list = Pair.new.listed(ids)
+        list.map(&:upcase)
       end
 
       def written(ids)
-        Array(ids).map { |id| id.to_s.strip.downcase }
+        Pair.new.listed(ids).map { |id| id.strip.downcase }
       end
 
       def numbered(ids)
-        Array(ids).map { _1.to_s } + Array(ids).map { it.to_s }
+        Pair.new.listed(ids).map { _1.upcase } + Pair.new.listed(ids).map { it.upcase }
       end
     RUBY
       def whole: (untyped ids) -> untyped
       def named: (untyped ids) -> untyped
       def written: (untyped ids) -> untyped
       def numbered: (untyped ids) -> untyped
+    RBS
+  end
+
+  # `Array(ids)` is, by the first overload, the empty list that nil gives.
+  # WrappedLists reads from the text which refusals of its elements go, since
+  # code may have put a value in that no overload tells of.
+  def test_the_elements_of_a_wrapped_list_are_left_to_the_text
+    assert_equal %w[2 3], lines(<<~RUBY, <<~RBS).map { _1[/\d+/] }.uniq
+      def whole(ids) = Array(ids).map(&:to_i)
+      def filled(ids) = Array(ids).fill(1).map { |one| one.upcase }
+    RUBY
+      def whole: (untyped ids) -> untyped
+      def filled: (untyped ids) -> untyped
     RBS
   end
 
