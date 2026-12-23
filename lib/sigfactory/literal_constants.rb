@@ -198,6 +198,7 @@ module Sigfactory
       # @rbs @handed: Hash[Prism::Node, Array[String]]
       # @rbs @macros: Hash[Symbol, Array[Array[Prism::Node]]]
       # @rbs @apart: Set[String]
+      # @rbs @started: bool
 
       # unplaced are the trees of the texts whose path says nothing here.
       # handed has the names that a read a send calls by can give
@@ -217,6 +218,7 @@ module Sigfactory
         @handed = handed
         @macros = macros
         @apart = apart
+        @started = false
         @trees = trees
         @unplaced = unplaced
         @skipped = skipped
@@ -248,7 +250,7 @@ module Sigfactory
           @path = path
           read(@trees.fetch(path), nil)
         end
-        @unknown, @passing, @elsewhere = unknown, passing, elsewhere
+        @unknown, @passing, @elsewhere = unknown, passing, elsewhere unless @started
         @path = nil
         @unplaced.each do |tree|
           idle(tree)
@@ -300,12 +302,12 @@ module Sigfactory
           # `class A::B` opens A as well, a class or a module and no literal.
           path ? path.split("::").each { write(_1) } : write(nil)
           nesting = nested(nesting, path)
-        when Prism::SymbolNode, Prism::StringNode
+        when Prism::SymbolNode, Prism::StringNode, Prism::XStringNode
           spell(node.unescaped) unless @known.include?(node)
           define(node.unescaped) if node.is_a?(Prism::SymbolNode) && ARITHMETIC.include?(node.unescaped) && !@known.include?(node)
-        when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
+        when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedXStringNode
           unless @known.include?(node)
-            @unknown = true if composed?(node)
+            @unknown = true if composed?(node) || commanded?(node)
             code(node.parts.map { _1.is_a?(Prism::StringNode) ? _1.unescaped.scrub : "given" }.join)
           end
         when Prism::SingletonClassNode
@@ -396,10 +398,25 @@ module Sigfactory
       # Whether a string with interpolations may give a name of WRITERS and
       # says part of it: `"const_#{kind}"`. One that says no part of a name
       # counts where a call takes it.
-      #: (Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode) -> bool
+      #: (Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode | Prism::InterpolatedXStringNode) -> bool
       def composed?(node)
         said = node.parts.sum { _1.is_a?(Prism::StringNode) ? _1.unescaped.size : 0 }
         said > 3 && runner?(node, WRITERS)
+      end
+
+      # Whether a string is code that calls a method of WRITERS or RUNNERS by
+      # a name of which it says part, as "Card.const_#{:set}(...)" does. A
+      # command that starts Ruby needs to say no part.
+      #: (Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode | Prism::InterpolatedXStringNode) -> bool
+      def commanded?(node)
+        text = node.parts.map { _1.is_a?(Prism::StringNode) ? _1.unescaped.scrub.delete(ROOT) : ROOT }.join
+        starts = text.match?(/\b(?:ruby|runner)\b/)
+        text.scan(/(?:\.|::)\s*([a-z_]*#{ROOT}[a-z_#{ROOT}]*)/).flatten.compact.any? do |name|
+          next false unless starts || name.delete(ROOT).size > 3
+
+          pattern = name.split(ROOT, -1).map { Regexp.escape(_1) }.join(".*")
+          [*WRITERS, *RUNNERS].any? { _1.match?(/\A#{pattern}\z/) }
+        end
       end
 
       # The literals that a file only states, as one of JSON does. They run
@@ -476,6 +493,7 @@ module Sigfactory
         known(arguments) if KINDS.include?(node.name)
         if EVALS.include?(node.name) then expanded(node, first) || evaluate(first)
         elsif SENDS.include?(node.name)
+          sent(first, arguments.drop(1))
           # A runner with nothing to run or to set raises.
           @unknown = true if (arguments.size > 1 || hidden?(arguments)) && (hidden?(arguments.first(1)) || runner?(first))
           if runner?(first, ["load"])
@@ -527,6 +545,19 @@ module Sigfactory
           @unknown = true if name && name.split("::").any? { _1 == "ERB" || Outline::STRING_RUNNERS.include?(_1) }
         when :[]= then @unknown = true if literal(first) == "inline"
         end
+      end
+
+      # A call by a name that the text gives, itself or through its callers,
+      # is the call of each such name.
+      # @rbs name: Prism::Node?
+      # @rbs given: Array[Prism::Node]
+      #: (Prism::Node?, Array[Prism::Node]) -> void
+      def sent(name, given)
+        spelled = literal(name)
+        names = spelled ? [spelled] : (name && @handed[name]) || [] #: Array[String]
+        forwarded(given) if FORWARDERS.any? { names.include?(_1.name) }
+        defines(given.first) if DEFINERS.any? { names.include?(_1.name) }
+        @unknown = true if names.include?("alias_method") && (given.size != 2 || runner?(given[1]))
       end
 
       # Whether a call of load may be Kernel's, which runs a file as Ruby
@@ -588,6 +619,8 @@ module Sigfactory
         return true if argument.is_a?(Prism::CallNode) && argument.name == :bin_path && argument.receiver&.slice&.delete_prefix("::") == "Gem"
 
         path = placed(argument)
+        # The app runs a script that it loads, however it spells the path.
+        @started = true if @apart.include?(path) && !@apart.include?(@path)
         !path.nil? && @trees.key?(path)
       end
 
@@ -890,7 +923,7 @@ module Sigfactory
       def runner?(node, names = RUNNERS)
         case node
         when Prism::SymbolNode, Prism::StringNode then names.include?(node.unescaped)
-        when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
+        when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedXStringNode
           pattern = node.parts.map { _1.is_a?(Prism::StringNode) ? Literal.pattern(_1.unescaped) : ".*" }.join
           names.any? { _1.match?(/\A#{pattern}\z/m) }
         else

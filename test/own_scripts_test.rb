@@ -33,6 +33,26 @@ class OwnScriptsTest < Minitest::Test
     assert_empty of(BENCH, path: "bin/bench.rb")
   end
 
+  # `rails runner bin/bench` runs any script with the app, and no file has
+  # to say so. A script that names nothing of the app changes none of it.
+  def test_a_script_that_names_a_constant_of_the_app_is_none
+    ["Lamp.const_set(%w[LIM IT].join, :late)", "puts Lamp::LIMIT", "::Lamp.freeze", "system(\"ruby\", \"-e\", \"Lamp.freeze\")", "puts `bin/rails runner 'Lamp.freeze'`",
+     "Object.const_get(ARGV[0])", "\"lamp\".classify.constantize", "ObjectSpace.each_object(Class) { _1 }"].each do |line|
+      assert_empty of("#!/usr/bin/env ruby\n#{line}\n"), line
+    end
+    # A word of a sentence is none, and neither is a constant of a library.
+    ["puts \"Lamp count\"", "puts Net::Lamp.name", "puts \"The end. Lamp on\""].each do |line|
+      assert_equal Set["bin/bench"], of("#!/usr/bin/env ruby\n#{line}\n"), line
+    end
+  end
+
+  def test_a_script_may_spell_a_path_in_any_way
+    ["require \"/srv/app/config/boot\"", "require \"./config/../config/boot\"", "Kernel.require File.join(ARGV[0], \"boot\")", "Object.send(:require, File.join(ARGV[0], \"boot\"))",
+     "system(\"ruby\", \"-r./config/boot\", \"-e\", \"1\")", "system(\"ruby\", \"-e\", \"require('./config/boot')\")", "puts `ruby -r./config/boot -e 1`"].each do |line|
+      assert_empty of("#!/usr/bin/env ruby\n#{line}\n"), line
+    end
+  end
+
   # The app may load the script as any other file.
   def test_a_script_that_the_app_names_is_none
     ["load \"bin/bench\"", "load Rails.root.join(\"bin\", \"bench\")", "load \"\#{root}/bench\"", "Dir[\"bin/*\"].each { load _1 }"].each do |line|

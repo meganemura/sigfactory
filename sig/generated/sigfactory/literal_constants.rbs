@@ -201,6 +201,8 @@ module Sigfactory
 
       @apart: Set[String]
 
+      @started: bool
+
       # unplaced are the trees of the texts whose path says nothing here.
       # handed has the names that a read a send calls by can give
       # (GivenNames.reads), macros the arguments of each method whose calls
@@ -266,8 +268,14 @@ module Sigfactory
       # Whether a string with interpolations may give a name of WRITERS and
       # says part of it: `"const_#{kind}"`. One that says no part of a name
       # counts where a call takes it.
-      # : (Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode) -> bool
-      def composed?: (Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode) -> bool
+      # : (Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode | Prism::InterpolatedXStringNode) -> bool
+      def composed?: (Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode | Prism::InterpolatedXStringNode) -> bool
+
+      # Whether a string is code that calls a method of WRITERS or RUNNERS by
+      # a name of which it says part, as "Card.const_#{:set}(...)" does. A
+      # command that starts Ruby needs to say no part.
+      # : (Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode | Prism::InterpolatedXStringNode) -> bool
+      def commanded?: (Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode | Prism::InterpolatedXStringNode) -> bool
 
       # The literals that a file only states, as one of JSON does. They run
       # nothing, so they are searched as the text of any other file is.
@@ -301,6 +309,13 @@ module Sigfactory
 
       # : (Prism::CallNode) -> void
       def call: (Prism::CallNode) -> void
+
+      # A call by a name that the text gives, itself or through its callers,
+      # is the call of each such name.
+      # @rbs name: Prism::Node?
+      # @rbs given: Array[Prism::Node]
+      # : (Prism::Node?, Array[Prism::Node]) -> void
+      def sent: (Prism::Node?, Array[Prism::Node]) -> void
 
       # Whether a call of load may be Kernel's, which runs a file as Ruby
       # code and takes its path. YAML.load is not; what a variable or a call
