@@ -57,7 +57,7 @@ Condition 3 asks for the name alone, and not for the object that holds the metho
 A new Rails app writes `config.active_support.disallowed_deprecation = :raise` in two files. Rails compares the value of that setting and makes no method from it.
 Four settings are read so: `active_support.deprecation`, `active_support.disallowed_deprecation`, `action_controller.action_on_unpermitted_parameters`, and `active_record.action_on_strict_loading_violation`.
 The write has to stand in the block of `Rails.application.configure` or in the body of a class that inherits from `Rails::Application`, as a statement whose value nothing takes.
-And no text of the app may define `config`, `configure`, or a name of the setting, define a constant named `Rails`, or read the setting back.
+And no text of the app may define `application`, `config`, `configure`, or a name of the setting, give the name `Rails` to anything but Rails itself, or read the setting back.
 
 Every other exit of the method still needs a type of its own, so the result is the union of the other exits.
 A method in which every exit raises has no value to take a type from, and stays untyped.

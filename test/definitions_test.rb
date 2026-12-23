@@ -260,8 +260,12 @@ class DefinitionsTest < Minitest::Test
   def test_what_answers_the_name_ahead_of_the_owner_is_listed
     assert_equal({ state: "defined", gem: nil, path: "sheet.rb", defined_as: "def", defined_by: nil, reads: nil, ahead: [{ name: "DefinitionsProbe::Card", kind: "class" }] }, typed("Sheet", "fold"))
     # A module prepended to the owner and one included in a subclass
-    # both stand before the owner's own def.
-    assert_equal [{ name: "DefinitionsProbe::Loud", kind: "module" }, { name: "DefinitionsProbe::Thick", kind: "module" }], typed("Sheet", "tear").fetch(:ahead)
+    # both stand before the owner's own def. Each says the classes it
+    # answers in, and Sheet among them, as a Sheet may be a Board.
+    assert_equal [
+      { name: "DefinitionsProbe::Loud", kind: "module", within: %w[DefinitionsProbe::Card DefinitionsProbe::Scrap DefinitionsProbe::Sheet] },
+      { name: "DefinitionsProbe::Thick", kind: "module", within: %w[DefinitionsProbe::Board DefinitionsProbe::Sheet] }
+    ], typed("Sheet", "tear").fetch(:ahead)
     # A class that removed the name answers with nothing.
     assert_equal({ state: "defined", gem: nil, path: "other.rb", defined_as: "def", defined_by: nil, reads: nil, ahead: [{ name: "DefinitionsProbe::Scrap", kind: "class" }] }, typed("Sheet", "press"))
   end
@@ -271,8 +275,32 @@ class DefinitionsTest < Minitest::Test
     card.singleton_class.define_method(:halve) { 2 }
     assert_equal [{ name: nil, kind: "singleton" }], typed("Folding", "halve").fetch(:ahead)
     DefinitionsProbe::Card.prepend(Module.new { def halve = 3 })
-    assert_equal [{ name: nil, kind: "module" }, { name: nil, kind: "singleton" }], typed("Folding", "halve").fetch(:ahead)
+    assert_equal [{ name: nil, kind: "module", within: ["DefinitionsProbe::Card"] }, { name: nil, kind: "singleton" }], typed("Folding", "halve").fetch(:ahead)
     assert card
+  end
+
+  # A module that a class with no name mixes in may answer in any class, so
+  # the row does not say where.
+  def test_a_module_in_a_class_with_no_name_says_no_place
+    assert_equal [], typed("Sheet", "crease").fetch(:ahead)
+    unnamed = Class.new(DefinitionsProbe::Board)
+    unnamed.include(DefinitionsProbe.const_set(:Heavy, Module.new { def crease = 4 }))
+    assert_equal [{ name: "DefinitionsProbe::Heavy", kind: "module" }], typed("Sheet", "crease").fetch(:ahead)
+    assert unnamed
+  ensure
+    # The class stays, so the module gives the name up for the other tests.
+    DefinitionsProbe::Heavy.remove_method(:crease)
+  end
+
+  # String defines a `new` of its own, which a subclass answers with, as
+  # Active Support's SafeBuffer does. That is Ruby's own new and nothing
+  # ahead of it, where a new of the app's on String or on the subclass is.
+  def test_the_new_of_a_subclass_of_string_is_rubys_own
+    label = DefinitionsProbe.const_set(:Label, Class.new(String))
+    asked = [{ "owner" => "DefinitionsProbe::Label::<<self", "name" => "new", "answered_by" => "Class" }]
+    assert_equal [], Sigfactory::Definitions.typed(asked, @dir).first.fetch(:ahead)
+    label.define_singleton_method(:new) { |*| super() }
+    assert_equal [{ name: "DefinitionsProbe::Label", kind: "singleton" }], Sigfactory::Definitions.typed(asked, @dir).first.fetch(:ahead)
   end
 
   # The singleton of a class or module is named by it, so the signatures

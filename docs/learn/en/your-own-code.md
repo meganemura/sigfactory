@@ -148,8 +148,6 @@ But it also still says, in some places, that correct code is wrong.
 - This part is still off by default.
 :::
 
-**Sora**: But a collection of failures does not show that no hole is left.
+**Sora**: Now I see where the type of a result comes from. What about the arguments?
 
-**Haru**: It does not. However many examples you collect, they are only what you tried.
-
-**Haru**: To speak about every case, you need another tool. [The next chat](test-and-proof.md) starts with proofs, from zero.
+**Haru**: They are much harder. That is [the next chat](what-it-needs.md).

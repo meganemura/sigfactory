@@ -98,6 +98,14 @@ module Sigfactory
     # : (Module, Symbol, Module) -> UnboundMethod?
     def self.answered: (Module, Symbol, Module) -> UnboundMethod?
 
+    # Who holds Ruby's own `new` for the class whose own object is given:
+    # Class, or String's own object for a subclass of String, since String
+    # defines a new of its own in C. Any other core class with one, as IO,
+    # keeps Class here, so its own new reads as one that stands ahead.
+    # @rbs holder: Module?
+    # : (Module?) -> Module
+    def self.maker: (Module?) -> Module
+
     # The instance variable a method reads when it is Ruby's own attribute
     # reader, nil for any other. Ruby says so, not the text: such a reader
     # has no instruction sequence, takes no argument, and has a source
@@ -183,8 +191,18 @@ module Sigfactory
     # holders are the modules that have the owner among their ancestors,
     # as below gives them.
     # @rbs holders: Array[Module]
-    # : (Module, Symbol, ?Module, ?Array[Module]) -> Array[Hash[Symbol, String?]]
-    def self.ahead: (Module, Symbol, ?Module, ?Array[Module]) -> Array[Hash[Symbol, String?]]
+    # A module can stand ahead in some of them alone, as a module that a
+    # library includes in classes of its own does. So a row of a module
+    # names what it answers in: each holder, and each class above one that
+    # has the owner too, since a value typed as that class may be the
+    # holder's. Where one has no name the row says nothing of them.
+    # : (Module, Symbol, ?Module, ?Array[Module]) -> Array[Hash[Symbol, untyped]]
+    def self.ahead: (Module, Symbol, ?Module, ?Array[Module]) -> Array[Hash[Symbol, untyped]]
+
+    # The names of the modules given and of each class above one of them
+    # that has the owner among its ancestors, nil where one has no name.
+    # : (Module, Array[Module]) -> Array[String]?
+    def self.within: (Module, Array[Module]) -> Array[String]?
 
     # Each of the modules that has the owner among its ancestors, the
     # owner itself among them. Every class and module the process holds is

@@ -71,7 +71,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 92 #: Integer
+    FORMAT = 93 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -419,7 +419,7 @@ module Sigfactory
       # answer has them.
       #: () -> Hash[Symbol, untyped]
       def to_json_value
-        written = to_h.merge(ahead: ahead.map(&:to_h)) #: Hash[Symbol, untyped]
+        written = to_h.merge(ahead: ahead.map { |found| found.within ? found.to_h : found.to_h.except(:within) }) #: Hash[Symbol, untyped]
         given = parameters
         given ? written.merge(parameters: given.map { [_1.kind, _1.name].compact }) : written.except(:parameters)
       end
@@ -448,11 +448,23 @@ module Sigfactory
 
     # A class or module that answers a name ahead of another. name is nil
     # for one with no name, as a singleton class has none. kind is
-    # "class", "module", or "singleton".
+    # "class", "module", or "singleton". within says, of a module, in which
+    # classes and modules it answers ahead, with each class above one of
+    # them that has the owner too; nil where one of them has no name, and
+    # for the other kinds, whose name says it.
     Ahead = Data.define(
       :name, #: String?
-      :kind #: String
+      :kind, #: String
+      :within #: Array[String]?
     )
+
+    class Ahead
+      # @rbs name: String?
+      # @rbs kind: String
+      # @rbs within: Array[String]?
+      #: (name: String?, kind: String, ?within: Array[String]?) -> void
+      def initialize(name:, kind:, within: nil) = super
+    end
 
     AHEAD_KINDS = %w[class module singleton].freeze #: Array[String]
 
@@ -1385,7 +1397,8 @@ end
         TypedMethod.new(owner: fetch("owner", String), name: fetch("name", String), state: one_of("state", TYPED_STATES),
           gem: optional("gem", String), path: optional("path", String),
           defined_as: one_of("defined_as", DEFINITIONS), defined_by: optional("defined_by", String), reads: optional("reads", String),
-          ahead: each("ahead") { |found| Ahead.new(name: found.optional("name", String), kind: found.one_of("kind", AHEAD_KINDS)) },
+          ahead: each("ahead") { |found| Ahead.new(name: found.optional("name", String), kind: found.one_of("kind", AHEAD_KINDS),
+                                                   within: (found.each("within") { _1.as(String) } unless found.optional("within", Array).nil?)) },
           parameters: optional("parameters", Array) && each("parameters") { |found| found.parameter })
       end
 

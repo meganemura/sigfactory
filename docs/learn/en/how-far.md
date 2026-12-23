@@ -1,5 +1,5 @@
 ---
-title: "The road · Chat 12: How far is it today?"
+title: "The road · Chat 13: How far is it today?"
 ---
 
 ::: summary In this chat
@@ -92,6 +92,10 @@ Some of the names you can rename still leave something for a person to look at, 
 
 ::: note
 There are also findings that ask you to write a type somewhere: 26 on CodeTriage, 51 on Lobsters, and 7 on Writebook.
+:::
+
+::: note
+The experiment of chat 9 gave an `interface` to 36 of the 196 arguments of methods in CodeTriage, 106 of 484 in Lobsters, and 47 of 265 in Writebook (measured on the same day, at sigfactory's commit [038c171](https://github.com/meganemura/sigfactory/commit/038c17154ecc7642a90fcd9f6fdb65057a0e8998)). It does not tell us their classes, so we count it apart from the table above.
 :::
 
 **Sora**: What do the true ones look like?

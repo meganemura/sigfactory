@@ -88,10 +88,10 @@ module Sigfactory
     #: (Hash[String, String], Array[Redefined::Definition], String, String) -> bool
     def self.inert?(texts, definitions, reader, writer)
       setting = writer.delete_suffix("=")
-      return false if definitions.any? { |each| ["config", "configure", reader, writer, setting].any? { ClosedWorld.gives?(each, _1) } }
+      return false if definitions.any? { |each| ["application", "config", "configure", reader, writer, setting].any? { ClosedWorld.gives?(each, _1) } }
 
       texts.each_value.none? do |text|
-        next true if text.match?(/\b(?:class|module)\s+(?:\w+::)*Rails\b|\bRails\s*(?:\|\||&&)?=(?![=~>])/)
+        next true if other_rails?(text)
         next false unless text.include?(setting)
 
         nodes = [Prism.parse(text).value] #: Array[Prism::Node]
@@ -106,6 +106,25 @@ module Sigfactory
       end
     end
     private_class_method :inert?
+
+    # Whether a text gives the name Rails to anything but the module at the
+    # top, which `module Rails` there opens again.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.other_rails?(text)
+      return false unless text.match?(/\b(?:class|module)\s+(?:\w+::)*Rails\b|\bRails\b[^\n]*=/)
+
+      tree = Prism.parse(text).value
+      top = tree.statements.body
+      return true if Redefined.assigned_constants([tree]).include?(:Rails)
+
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        (node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)) && node.name == :Rails && !(top.include?(node) && node.constant_path.is_a?(Prism::ConstantReadNode))
+      end
+    end
+    private_class_method :other_rails?
 
     # The places of the values given to a setting of Rails, as
     # `config.active_support.disallowed_deprecation = :raise` in the block
