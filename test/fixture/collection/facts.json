@@ -1,5 +1,5 @@
 {
- "sigfactory": 94,
+ "sigfactory": 96,
  "read_from": "app",
  "ruby": "4.0",
  "rails": "8.1.4.1",
@@ -6313,6 +6313,7 @@
   }
  ],
  "required_constants": {"rails/test_help":[],"test_helper":[]},
+ "library_calls": {},
  "rake_files": null,
  "library_files": null,
  "gems": [

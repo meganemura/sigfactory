@@ -36,6 +36,7 @@ require_relative "closed_world"
 require_relative "redefined"
 require_relative "renamed"
 require_relative "literal_constants"
+require_relative "library_calls"
 require_relative "library_files"
 require_relative "rake_files"
 require_relative "endpoint_params"
@@ -117,6 +118,7 @@ module Sigfactory
     # @rbs @all_definitions: [Hash[String, String], Array[Redefined::Definition]]?
     # @rbs @replaced_halts: [Facts, Hash[String, String], Set[Symbol]]?
     # @rbs @written_variables: [Facts, Hash[String, String], Hash[String, String]]?
+    # @rbs @known_names: [Facts, Array[String], bool, GivenNames::Known]?
     # @rbs @foreign: [Hash[String, String], String?]?
 
     # The contracts given, with those that assume a premise the app says
@@ -289,13 +291,14 @@ module Sigfactory
           { owner: member.owner, name: member.name, bodies: Contracts.asked([contract]).map(&:to_h) }
         end
         expanded = Contracts.expanded(@contracts)
+        sent = sent_by_parameter(checked)
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             named_classes: Contracts.named_classes(@contracts),
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ patches: patches, requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
                                                                matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules + lets).map(&:to_h) } if declared),
-                                            requires: requires,
+                                            requires: requires, library_calls: sent, outside: sent.empty? ? sent : outside_requires,
                                             rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake),
                                             library_files: (LibraryFiles.among(checked) if declared) }),
                    encoding: "UTF-8")
@@ -555,7 +558,7 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
-        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}
       )
       write_facts(facts)
       facts
@@ -615,9 +618,12 @@ module Sigfactory
       # And the requires of the checked files, which are not all inputs.
       requires = own_requires(checked)
       unbrought = libraries && current && !(requires - current.required_constants.keys).empty?
+      # And of the calls of the libraries that may reach a method of theirs.
+      sent = libraries && current ? sent_by_parameter(checked) : [] #: Array[String]
+      uncalled = current && (!(sent - current.library_calls.keys).empty? || (!sent.empty? && !(outside_requires - current.inputs.files.keys).empty?))
       # And of each file a library runs, which object it runs on.
       unrun = libraries && LibraryFiles.among(checked) != (current&.library_files&.files || []).map(&:path)
-      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires) if current.nil? || unbrought || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
+      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires) if current.nil? || unbrought || uncalled || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
 
       inputs = current.inputs.reread(@root)
       changes = inputs.changes_since(current.inputs)
@@ -755,6 +761,31 @@ module Sigfactory
     #: (Array[String]) -> Array[String]
     def own_requires(checked)
       checked.select { _1.end_with?(".rb") }.flat_map { RequiredConstants.requires(File.read(File.join(@root, _1), encoding: "UTF-8")).keys }.uniq.sort
+    end
+
+    # The class methods of the checked files that call by a name a parameter
+    # holds: the libraries may call one through an object of its class.
+    # @rbs checked: Array[String]
+    #: (Array[String]) -> Array[String]
+    def sent_by_parameter(checked)
+      GivenNames.asked(checked.select { _1.end_with?(".rb") && File.file?(File.join(@root, _1)) }.map { File.read(File.join(@root, _1), encoding: "UTF-8") })
+    end
+
+    # The files outside the app that one of its files requires by a path it
+    # writes, as seen from the root. The calls in them are a library's, which
+    # Reflect reads, and it makes each an input.
+    #: () -> Array[String]
+    def outside_requires
+      root = File.realpath(@root)
+      found = other_texts([]).flat_map do |path, text|
+        LibraryCalls.requires(text).flat_map do |kind, written|
+          next [] unless kind == :require_relative || written.match?(%r{\A(?:~?/|\.\.?/)})
+
+          from = kind == :require_relative ? File.dirname(File.realpath(File.join(@root, path))) : root
+          [written, "#{written}.rb"].map { File.expand_path(_1, from) }
+        end
+      end
+      found.uniq.select { File.file?(_1) && !_1.end_with?(".so") }.map { Pathname(File.realpath(_1)).relative_path_from(Pathname(root)).to_s }.select { _1.start_with?("../") }.uniq.sort
     end
 
     # The test helpers that load the libraries of the tests, from the root.
@@ -1166,13 +1197,14 @@ module Sigfactory
     # same. The other files are read once for a workspace.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
-    #: (Array[String], Facts) -> Hash[String, String]
-    def written_variables(checked, facts)
+    # @rbs declared: Declarations?
+    #: (Array[String], Facts, ?Declarations?) -> Hash[String, String]
+    def written_variables(checked, facts, declared = nil)
       texts = checked.sort.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }
       kept = @written_variables
       return kept[2] if kept && kept[0].equal?(facts) && kept[1] == texts
 
-      found = variables_written(by_own_names(texts), facts)
+      found = knowing(checked, facts, declared) { variables_written(by_own_names(texts), facts) }
       @written_variables = [facts, texts, found]
       found
     end
@@ -1407,7 +1439,7 @@ module Sigfactory
     # @rbs facts: Facts
     #: (Facts) -> Set[String]
     def ran(facts)
-      facts.inputs.files.keys.select { |path| path.end_with?(".rb") && !path.start_with?("config/environments/", "test/", "spec/") }.to_set - facts.unloaded
+      facts.inputs.files.keys.select { |path| path.end_with?(".rb") && !path.start_with?(Inputs::LIBRARY, "config/environments/", "test/", "spec/") }.to_set - facts.unloaded
     end
 
     # The last names of the classes and modules the booted app holds.
@@ -1442,6 +1474,9 @@ module Sigfactory
     # @rbs mixed: Set[String]?
     #: (Array[Contracts::Member], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
     def replaced_readers(typed, texts, facts, definitions, boot, mixed)
+      # What such a prepend puts ahead is the def of a module that the boot
+      # or later code (mixed) mixes in, and both are read here.
+      definitions = definitions.reject { _1.label.end_with?(Redefined::TO_ANY) }
       booted = ran(facts)
       at_boot = at_boot(texts, boot, booted)
       named, settled = known_classes(facts)
@@ -1561,6 +1596,60 @@ module Sigfactory
         beside = !checked.key?(definition.path)
         (beside || BESIDE.match?(definition.path)) && Redefined::READ_APART.include?(definition.label) || beside && ran.(definition)
       end
+    end
+
+    # The classes and modules of the facts that a library defines.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def library_names(facts)
+      facts.namespaces.select { |namespace| namespace.defined_methods.any? { namespace.gem_method?(_1) } }.to_set(&:name) | (facts.outside || []).map { _1.namespace.name }
+    end
+
+    # Runs the block with the names that the sends of the app's code call by
+    # (GivenNames#sent), which take every caller in the app to see, and with
+    # the modules of its libraries, as the facts name them and the signatures
+    # where the caller has them. A plain project's callers are outside it.
+    # @rbs [T] (Array[String], Facts, ?Declarations?) { () -> T } -> T
+    def knowing(checked, facts, declared = nil, &)
+      return yield if plain?
+
+      kept = @known_names
+      unless kept && kept[0].equal?(facts) && kept[1] == checked.sort && (kept[2] || declared.nil?)
+        kept = @known_names = [facts, checked.sort, !declared.nil?, known_names(checked, facts, declared)]
+      end
+      GivenNames.knowing(kept[3], &)
+    end
+
+    # A text that does not parse, or a template of which no one reads the
+    # Ruby, counts as one that may name any class it spells.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations?
+    #: (Array[String], Facts, Declarations?) -> GivenNames::Known
+    def known_names(checked, facts, declared)
+      there = checked.select { |path| File.file?(File.join(@root, path)) }
+      texts = there.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      outside = library(facts, checked)
+      # Action View runs a template as a method, so a yield may stand in it.
+      # Of an ERB template with no Ruby in the facts, the tags give it.
+      templates = facts.templates.filter_map do |template|
+        path = File.join(@root, template.path)
+        if (code = template.code) then "def template\n#{code}\nend"
+        elsif File.file?(path)
+          text = File.read(path, encoding: "UTF-8").scrub
+          path.end_with?(".erb") ? RouteReach.erb_code(text) : text
+        end
+      end
+      ours, broken = (texts.values + templates).partition { Prism.parse_success?(_1) }
+      others = outside.others.select { |path, text| !path.end_with?(".erb", ".haml", ".slim") && Prism.parse_success?(text) }
+      trees = [ours, others.values].map { |list| list.map { Prism.parse(_1).value } }
+      names = GivenNames.new(trees[0], broken + outside.others.except(*others.keys).values, trees[1], outside.callers)
+      # Ruby's own modules are named by the signatures, and by the facts
+      # where the boot added to one.
+      libraries = library_names(facts) | facts.patches.map(&:name)
+      opened = trees.flatten.flat_map { Redefined.modules_in(_1).first.to_a }
+      libraries |= opened.select { declared.library?("::#{_1}") } if declared
+      GivenNames::Known.new(sent: names.sent(others.merge(texts)), libraries: libraries.to_set { _1.delete_prefix("::") })
     end
 
     # What the changes take away of each model: the methods that Rails makes
@@ -1883,12 +1972,19 @@ module Sigfactory
       kept = @replaced_halts
       return kept[2] if kept && kept[0].equal?(facts) && kept[1] == texts
 
+      knowing(texts.keys, facts) { halts_replaced(texts, facts) }
+    end
+
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Set[Symbol]
+    def halts_replaced(texts, facts)
       others, = other_code(texts.keys, facts)
       every = Assigned.run(others).reject { |path, _| path.end_with?(".yml", ".yaml") }.merge(texts)
       trees = every.transform_values { Prism.parse(_1).value }
       found = [Set.new, Set.new] #: [Set[String], Set[String]]
       trees.each_value { Redefined.modules_in(_1, nil, found) }
-      theirs = facts.namespaces.select { |namespace| namespace.defined_methods.any? { namespace.gem_method?(_1) } }.to_set(&:name) | (facts.outside || []).map { _1.namespace.name }
+      theirs = library_names(facts)
       modules = found[0].reject { |name| theirs.include?(name) || found[1].include?(name.split("::").last.to_s) }.to_set
       ahead = facts.namespaces.to_h { |namespace| [namespace.name.delete_prefix("::"), namespace.prepends.map { _1.delete_prefix("::") }] }
       lines = ancestries(facts, every)
@@ -2697,6 +2793,17 @@ module Sigfactory
     # @rbs &check: (Results::Decisions, bool plain) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain)
     #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
     def settle(project, facts, declared, outlines, settled: [], &check)
+      knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, &check) }
+    end
+
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs settled: Array[[String, String]]
+    # @rbs &check: (Results::Decisions, bool plain) -> Array[Diagnostic]
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
+    def rounds(project, facts, declared, outlines, settled:, &check)
       # A plain project's type comments are its author's claims, which the
       # checker takes as given: the rounds read the text without them
       # (Asserted), so a body gives only the type its code gives.
@@ -2705,7 +2812,7 @@ module Sigfactory
       checked = project.checked_files.select { _1.end_with?(".rb") }
       project.raise_ends(raise_ends?(checked, facts)) if ENV["SIGFACTORY_BRANCH_ENDS"] == "1"
       key = results_key(facts, checked + project.dependency_signatures)
-      writes = written_variables(project.checked_files, facts)
+      writes = written_variables(project.checked_files, facts, declared)
       calls = module_calls(project.checked_files)
       if (kept = decisions(key))
         return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:), bounded: false)

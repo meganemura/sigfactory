@@ -213,7 +213,8 @@ module Sigfactory
     #: (Hash[String, String]) -> Array[String]
     def self.late_mixins(texts)
       texts.sort.flat_map do |path, text|
-        late_calls(path, text).filter_map { |node, own| "#{path}:#{node.location.start_line}" if !own && late_mixin?(node) }
+        given = GivenNames.names_in(path, text)
+        late_calls(path, text).filter_map { |node, own| "#{path}:#{node.location.start_line}" if !own && late_mixin?(node, given) }
       end
     end
 
@@ -744,8 +745,8 @@ module Sigfactory
     NOT_MODULES = [Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode,
                    Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::RegularExpressionNode].freeze #: Array[singleton(Prism::Node)]
 
-    #: (Prism::CallNode) -> bool
-    def self.late_mixin?(node)
+    #: (Prism::CallNode, Hash[Integer, Array[String]]) -> bool
+    def self.late_mixin?(node, given)
       arguments = node.arguments&.arguments || []
       return false if MIXERS.include?(node.name) && !arguments.empty? && arguments.all? { |each| NOT_MODULES.any? { each.is_a?(_1) } }
       first = arguments.first
@@ -754,6 +755,9 @@ module Sigfactory
       named = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode) ? first.unescaped : nil
       return MIXERS.include?(node.name) unless SENDS.include?(node.name) || METHOD_OBJECTS.include?(node.name)
       return MIXERS.any? { _1.name == named } if named
+
+      names = given[first.location.start_offset] if first.is_a?(Prism::LocalVariableReadNode)
+      return MIXERS.any? { names.include?(_1.name) } if names
 
       METHOD_OBJECTS.include?(node.name) || arguments.size > 1 || arguments.any?(Prism::SplatNode)
     end
@@ -771,4 +775,5 @@ end
 
 # Redefined and PlainShadows read these lists at load, so they come after them.
 require_relative "redefined"
+require_relative "given_names"
 require_relative "plain_shadows"
