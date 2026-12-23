@@ -65,6 +65,9 @@ class FrameWritesTest < Minitest::Test
       assert_equal "app/models/a.rb:1", anywhere("assert_difference(#{code}) { x }", numbers: true), code
     end
     assert_equal "app/models/a.rb:1", anywhere("assert_difference(\"Box.find(\#{box.id}).count\", &blk)", numbers: true)
+    # The id of a record that is not saved is nil and joins what stands around it.
+    ["callback.bind\#{box.id}ing.eval('x = 2')", "call.bi\#{box.id}nd\#{box.id}ing.eval('x = 2')", "a.eval('x = 2')" + "\#{box.id}" * 7].each { |code| assert_equal "app/models/a.rb:1", anywhere("assert_difference(\"#{code}\") { x }", numbers: true), code }
+    assert_nil anywhere("assert_difference(\"box.bind\#{1}ing.eval('x = 2')\") { x }")
   end
 
   # The shop has models whose key is an object of its own, which alone say no.
@@ -141,6 +144,18 @@ class FrameWritesTest < Minitest::Test
     assert_equal [1], scan("def a(x) = box.public_send(name, x)\n").defs.keys
     assert_empty scan("def a(x) = x.public_send(name)\n").defs
     assert_empty scan("def a(x) = box.public_send(\"\#{name}=\", x)\n").defs
+  end
+
+  # GivenNames says which names a local holds, by the offset of its read.
+  def test_a_send_by_a_name_that_every_caller_shows_is_read_by_that_name
+    text = "def a(name, x) = box.public_send(name, x)\ndef b = send(step)\n"
+    known = ->(names) { { "app/models/a.rb" => [text, { text.index("(name, x)\ndef b") + 1 => names }] } }
+    given = ->(names, &block) { Sigfactory::GivenNames.knowing(Sigfactory::GivenNames::Known.new(sent: known.(names), libraries: Set.new), &block) }
+    assert_equal "app/models/a.rb:2 and app/models/a.rb:1", anywhere(text)
+    assert_nil(given.(%w[load read]) { anywhere(text) })
+    assert_equal("app/models/a.rb:2 and app/models/a.rb:1", given.(%w[load local_variable_set]) { anywhere(text) })
+    assert_empty Sigfactory::FrameWrites.scan(text, nil, known.(%w[load])["app/models/a.rb"][1]).defs
+    assert_equal [1], Sigfactory::FrameWrites.scan(text, nil, known.(%w[load eval])["app/models/a.rb"][1]).defs.keys
   end
 
   def test_the_block_of_a_memoized_helper_is_a_method

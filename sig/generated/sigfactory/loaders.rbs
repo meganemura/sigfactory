@@ -62,6 +62,11 @@ module Sigfactory
     # : (Prism::Node?) -> bool
     def self.yaml?: (Prism::Node?) -> bool
 
+    # Whether the call writes data with Marshal, which builds no object. The
+    # load that reads the data is another call.
+    # : (Prism::CallNode) -> bool
+    def self.dump?: (Prism::CallNode) -> bool
+
     # owned holds what Loaders.owned gives for all of the app's texts.
     # : (Set[String?]) -> void
     def initialize: (Set[String?]) -> void

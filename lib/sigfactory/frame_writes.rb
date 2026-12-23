@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "assigned"
 require_relative "binding_uses"
+require_relative "given_names"
 require_relative "outline"
 
 module Sigfactory
@@ -69,7 +70,8 @@ module Sigfactory
     #
     # A name the text does not spell may be one of NAMES. One such call
     # reaches a Binding at most, and another one has to write through it,
-    # with an argument: the texts count where they hold both.
+    # with an argument: the texts count where they hold both. A send whose
+    # names every caller of its method shows (GivenNames) spells them.
     # @rbs texts: Hash[String, String]
     # numbers says that every `id` of the app is a number (numbers?).
     # @rbs unread: Array[String]
@@ -87,7 +89,7 @@ module Sigfactory
 
           next
         end
-        found, giver, taker = reach(result.value, numbers)
+        found, giver, taker = reach(result.value, numbers, GivenNames.names_in(path, text))
         return "#{path}:#{found}" if found
 
         gives ||= "#{path}:#{giver}" if giver
@@ -115,8 +117,9 @@ module Sigfactory
     # may write through one.
     # @rbs tree: Prism::Node
     # @rbs numbers: bool
-    #: (Prism::Node, bool) -> [Integer?, Integer?, Integer?]
-    def self.reach(tree, numbers)
+    # @rbs known: Hash[Integer, Array[String]]
+    #: (Prism::Node, bool, ?Hash[Integer, Array[String]]) -> [Integer?, Integer?, Integer?]
+    def self.reach(tree, numbers, known = {})
       gives = nil #: Integer?
       takes = nil #: Integer?
       harmless = Set.new #: Set[Prism::Node]
@@ -140,7 +143,7 @@ module Sigfactory
           # The first argument is the code; what follows says the difference.
           return [line, nil, nil] if asserts?(node) && !own_frame?(node, numbers)
 
-          if BY_NAME.include?(node.name) && computed?(args.first)
+          if BY_NAME.include?(node.name) && computed?(args.first, known)
             more = args.size > 1 || args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
             # A method object takes its arguments later.
             object = ClosedWorld::METHOD_OBJECTS.include?(node.name)
@@ -175,14 +178,28 @@ module Sigfactory
         next false unless code.is_a?(Prism::InterpolatedStringNode)
 
         # The code as it runs, with 1 for each number: an escape or a line
-        # break inside the literal can hide a name from the text.
-        written = code.parts.map { |part| part.is_a?(Prism::StringNode) ? part.unescaped : ("1" if part.is_a?(Prism::EmbeddedStatementsNode) && number?(part.statements&.body, numbers)) }
-        next false unless written.all?
+        # break inside the literal can hide a name from the text. The id of a
+        # record that is not saved is nil, and puts nothing there: then the
+        # text on its two sides may join to a name.
+        written = code.parts.map do |part|
+          next [part.unescaped] if part.is_a?(Prism::StringNode)
 
-        run = Prism.parse(written.join)
-        run.success? && reach(run.value, false).none?
+          body = part.statements&.body if part.is_a?(Prism::EmbeddedStatementsNode)
+          (body&.first.is_a?(Prism::IntegerNode) ? ["1"] : ["1", ""]) if number?(body, numbers)
+        end
+        given = written.compact
+        next false if given.size < written.size || given.count { _1.size > 1 } > MOST_IDS
+
+        texts = [""]
+        given.each { |part| texts = texts.flat_map { |text| part.map { "#{text}#{_1}" } } }
+        first, *others = texts.map { Prism.parse(_1) }
+        # A text that does not parse without an id raises and runs nothing.
+        first&.success? && [first, *others.select(&:success?)].all? { reach(_1.value, false).none? }
       end
     end
+
+    # A string with more ids than this is not read: each doubles its texts.
+    MOST_IDS = 6 #: Integer
 
     # Whether what one `#{}` holds is a number: an Integer written there, or
     # the id of something where every id of the app is one.
@@ -275,9 +292,15 @@ module Sigfactory
     end
 
     # Whether a name is one the text does not spell, that one of HELD may be.
-    #: (Prism::Node?) -> bool
-    def self.computed?(name)
-      !(name.nil? || name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) || Assigned::Code.affixed?(name, HELD))
+    # Known are the names that a local holds, by the offset of its read.
+    # @rbs name: Prism::Node?
+    # @rbs known: Hash[Integer, Array[String]]
+    #: (Prism::Node?, ?Hash[Integer, Array[String]]) -> bool
+    def self.computed?(name, known = {})
+      return false if name.nil? || name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+
+      names = known[name.location.start_offset] if name.is_a?(Prism::LocalVariableReadNode)
+      names ? names.any? { HELD.include?(_1) } : !Assigned::Code.affixed?(name, HELD)
     end
 
     # The defs of a text whose locals may be written so: each one that reads
@@ -286,8 +309,9 @@ module Sigfactory
     # that runs a string in its own frame.
     # @rbs text: String
     # @rbs place: String?
-    #: (String, String?) -> Found
-    def self.scan(text, place)
+    # @rbs known: Hash[Integer, Array[String]]
+    #: (String, String?, ?Hash[Integer, Array[String]]) -> Found
+    def self.scan(text, place, known = {})
       defs = {} #: Hash[Integer, String]
       lines = Set.new #: Set[Integer]
       found = Found.new(defs:, lines:)
@@ -309,7 +333,7 @@ module Sigfactory
         body = body_of(node)
         next unless body
 
-        at = place || own || runs_string(body)
+        at = place || own || runs_string(body, known)
         next unless at
 
         around = [] #: Array[Integer]
@@ -335,8 +359,9 @@ module Sigfactory
     # The line of the first call in a def or a block that runs a string there
     # which may write a local, or that may run one by a computed name.
     # @rbs body: Prism::Node
-    #: (Prism::Node) -> Integer?
-    def self.runs_string(body)
+    # @rbs known: Hash[Integer, Array[String]]
+    #: (Prism::Node, Hash[Integer, Array[String]]) -> Integer?
+    def self.runs_string(body, known)
       queue = body.compact_child_nodes.dup #: Array[Prism::Node]
       while (node = queue.shift)
         next if SCOPES.any? { node.is_a?(_1) }
@@ -345,7 +370,7 @@ module Sigfactory
           args = node.arguments&.arguments || []
           first = args.first
           return node.location.start_line if first && EVALS.include?(node.name) && !BindingUses.reads?(first)
-          return node.location.start_line if BY_NAME.include?(node.name) && args.size > 1 && computed?(first)
+          return node.location.start_line if BY_NAME.include?(node.name) && args.size > 1 && computed?(first, known)
         end
         queue.concat(node.compact_child_nodes)
       end

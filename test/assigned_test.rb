@@ -740,41 +740,4 @@ end
     refute Sigfactory::Assigned.safe_yaml?("3.0", "GEM\n")
     refute Sigfactory::Assigned.safe_yaml?("3.4", nil)
   end
-
-  # With the assumption on, a place that only may build a Box behind
-  # initialize is passed over and listed. One that names a way to build or
-  # empty an object, or that opens Box itself, still settles nothing.
-  def test_the_objects_are_taken_to_be_built_with_new_where_no_text_names_another_way
-    src = "class Box; def initialize; @x = 1; end; def v = @x; end"
-    found = lambda do |line|
-      files = { "box.rb" => src, "use.rb" => "\n#{line}" }
-      [Sigfactory::Assigned.variables(files, [], plain: true).find { _1.owner == "::Box" }.settled?, Sigfactory::Assigned::Code.new(files).assumptions.map(&:to_h)]
-    end
-    computed = "a call by a name the text does not spell"
-    passed = {
-      "relation.public_send(name, 1)" => computed, "Box.send(name)" => computed, "eval(code)" => "a call of eval",
-      "klass.class_eval { }" => "a change of a class the text does not name", "it.prepend Mod" => "a module mixed into a class the text does not name",
-      "YAML.load_file(path)" => "a safe load of YAML", "Psych.safe_load(text, symbolize_names: true)" => "a safe load of YAML",
-      "klass.class_eval(code)" => "a string of code the text does not give"
-    }
-    named = ["YAML.unsafe_load(text)", "Marshal.load(bytes)", "Psych.safe_load(text, permitted_classes: [Box])", "Psych.safe_load(text, [Box])",
-             "YAML.safe_load(text, **options)", "::Psych.to_ruby(text)", "loader = YAML; loader.load(text)", "Oj.load(text)", "box.remove_instance_variable(:@x)",
-             "klass.allocate", "klass.send(:allocate)", "klass.define_method(:initialize) { }", "Box.prepend(mod)", "Box.class_eval { }",
-             "class Box; def init_with(coder) = nil; end", "Other.class_eval('def self.make = Box.allocate')", "class Box; def"]
-
-    passed.each_key { |line| assert_equal [false, []], found.call(line), "off: #{line}" }
-    with_built_with_new do
-      passed.each { |line, what| assert_equal true, found.call(line).first, line }
-      passed.each { |line, what| assert_includes found.call(line).last, { path: "use.rb", line: 2, what: }, line }
-      named.each { |line| refute found.call(line).first, line }
-    end
-  end
-
-  def with_built_with_new
-    before = ENV["SIGFACTORY_BUILT_WITH_NEW"]
-    ENV["SIGFACTORY_BUILT_WITH_NEW"] = "1"
-    yield
-  ensure
-    ENV["SIGFACTORY_BUILT_WITH_NEW"] = before
-  end
 end

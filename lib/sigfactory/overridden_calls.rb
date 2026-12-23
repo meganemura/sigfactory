@@ -15,8 +15,8 @@ module Sigfactory
   # `def to_s = nil` in one that inherits it), or a definition that no
   # signature shows gives the name (`attr_reader(*FIELDS)`). The checker reads
   # the library's signature there, which says nothing of the project's body.
-  # A method the project defines itself has a family instead, whose bodies
-  # agree on one type (Results.decide). Pure: texts, the checker's calls, and
+  # A method the project defines itself has a family instead, whose types it
+  # holds already (Results.answered). Pure: texts, the checker's calls, and
   # the caller's answer about a class in, the calls with the place of the
   # other body out. It knows Prism and nothing of Steep, Rails, or files.
   class OverriddenCalls

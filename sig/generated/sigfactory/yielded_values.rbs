@@ -46,6 +46,12 @@ module Sigfactory
     # The type of an enumerator of pairs, which a Lazy does not have.
     TYPE: Regexp
 
+    # The same, or a Lazy of pairs.
+    READS: Regexp
+
+    # What a `for` goes through that yields one value at a time.
+    LISTS: Array[singleton(Prism::Node)]
+
     @calls: Hash[[ Integer, String ], Array[Parameters::Call]]
 
     @text: String
@@ -62,11 +68,34 @@ module Sigfactory
     # : (String, Array[Parameters::Call]) -> void
     def initialize: (String, Array[Parameters::Call]) -> void
 
+    # The defs that hold a block that may take the pair for one value, each
+    # with the reason, and the lines of the calls and the instance variable
+    # writes in each: what the checker says of the parameter goes on into
+    # the block's value and every local. The rounds of body inference ask
+    # this, where a right call is no question and a wrong type is. So a call
+    # counts here on any enumerator of pairs, held in a local too, whoever
+    # defines its method, but one a Hash gives of its own, which hands on
+    # one Array.
+    # : () -> [Hash[Integer, String], Set[Integer]]
+    def misread: () -> [ Hash[Integer, String], Set[Integer] ]
+
     # The text the checker is to read, or nil where it holds no such block.
     # : () -> String?
     def written: () -> String?
 
     private
+
+    # Whether a block has one parameter, of any form, so that Ruby gives it
+    # the first of two values, or takes that one apart.
+    # @rbs block: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def takes_one?: (Prism::Node?) -> bool
+
+    # Whether the checker reads an enumerator of pairs as the receiver of
+    # the call, other than one that a Hash gives of its own.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def gives_pairs?: (Prism::CallNode) -> bool
 
     # The blocks on such an enumerator, each with the call that makes it and
     # the name of the call that takes the block.

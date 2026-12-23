@@ -148,8 +148,10 @@ module Sigfactory
     # One such local of a def: the def's first and last lines, the local's
     # name, its first write where the def writes it once where the checker
     # follows the write and that write comes first, nil otherwise, its other
-    # writes, and the first lines of the calls and the writes of instance
-    # variables around its reads.
+    # writes, the first lines of the calls and the writes of instance
+    # variables around its reads, and whether a write runs where the checker
+    # does not follow it. Without one, the local is wrong only by the type the
+    # checker gives a write it follows.
     Check = Data.define(
       :line, #: Integer
       :last, #: Integer
@@ -157,7 +159,8 @@ module Sigfactory
       :first, #: Place?
       :again, #: Array[Place]
       :same, #: Array[Place]
-      :lines #: Set[Integer]
+      :lines, #: Set[Integer]
+      :late #: bool
     )
 
     # The type the checker gave the value of one write of a local. loose
@@ -248,7 +251,7 @@ module Sigfactory
           affected = (first..last).to_set
           defs << first
           lines.merge(affected)
-          checks << Check.new(line: first, last: last, name: ANY.to_s, first: nil, again: [], same: [], lines: affected)
+          checks << Check.new(line: first, last: last, name: ANY.to_s, first: nil, again: [], same: [], lines: affected, late: true)
           next
         end
         next unless body
@@ -272,7 +275,9 @@ module Sigfactory
 # places, and the first lines of the calls and the writes of instance
 # variables around each read. The checker carries the type it gave
 # the write, which leaves out what the untyped part can be, to every
-# read, so a value built from one is as wrong as the local.
+# read, so a value built from one is as wrong as the local. checks holds
+# the loose locals themselves, without their copies: with such a local
+# untyped, the checker takes a copy as untyped by itself.
 # @rbs text: String
 # @rbs places: Set[[Integer, Integer]]
 #: (String, Set[[Integer, Integer]]) -> Found
@@ -285,6 +290,7 @@ def self.loose(text, places)
 
   defs = [] #: Array[Integer]
   lines = Set.new #: Set[Integer]
+  checks = [] #: Array[Check]
   queue = [result.value] #: Array[Prism::Node]
   while (node = queue.pop)
     queue.concat(node.compact_child_nodes)
@@ -292,14 +298,17 @@ def self.loose(text, places)
 
     locals = Locals.new
     walk(node.body, BODY, retried?(node), locals, [])
-    names = copied(node.body, locals.writes.filter_map { |local, writes| local.name if writes.any? { places.include?([_1.line, _1.column]) } }.uniq)
+    held = locals.writes.filter_map { |local, writes| local.name if writes.any? { places.include?([_1.line, _1.column]) } }.uniq
+    names = copied(node.body, held)
     reads = locals.reads.select { |local, _| names.include?(local.name) }.values.flatten(1)
     next if reads.empty?
 
     defs << node.location.start_line
-    reads.each { lines.merge(_1) }
+    around = reads.reduce(Set.new) { |all, each| all.merge(each) } #: Set[Integer]
+    lines.merge(around)
+    checks.concat(held.map { Check.new(line: node.location.start_line, last: node.location.end_line, name: _1.to_s, first: nil, again: [], same: [], lines: around, late: false) })
   end
-  Found.new(defs: defs.sort, lines: lines, checks: [])
+  Found.new(defs: defs.sort, lines: lines, checks: checks)
 end
 
     # The locals of a body that may hold what a loose local holds: the loose
@@ -365,7 +374,7 @@ end
       first = head if head && !given && !head.again && !head.target && rest.none?(&:target) && !tested.include?(name) && !tested.include?(ANY)
       place = ->(write) { Place.new(line: write.line, column: write.column) } #: ^(Write) -> Place
       Check.new(line: node.location.start_line, last: node.location.end_line, name: name.to_s,
-                first: first && place.(first), again: rest.select(&:again).map(&place), same: rest.reject(&:again).map(&place), lines: lines)
+                first: first && place.(first), again: rest.select(&:again).map(&place), same: rest.reject(&:again).map(&place), lines: lines, late: writes.any?(&:again))
     end
 
     # A call that can write any local of the def where the walk sees no
@@ -438,6 +447,31 @@ end
           check.again.all? { (write = typed.(_1)) && (write.type == first.type || members.include?(write.type)) }
       end
     end
+
+    # All that a local can hold, as the union of the types of its writes, nil
+    # where the checker typed one not at all or in part, where the shape does
+    # not list each write (check), or where a type is not a class, nil, or
+    # bool: another name may change the members of a list. The union has no
+    # parentheses around it, which the checker's annotations refuse.
+    # @rbs check: Check
+    # @rbs writes: Hash[[Integer, Integer], LocalWrite]
+    #: (Check, Hash[[Integer, Integer], LocalWrite]) -> String?
+    def self.held(check, writes)
+      first = check.first or return nil
+      arms = [first, *check.same, *check.again].flat_map do |place|
+        write = writes[[place.line, place.column]]
+        return nil unless write && write.name == check.name && !write.loose
+
+        members(write.type)
+      end
+      arms.uniq!
+      return nil unless arms.all? { _1.match?(PLAIN_ARM) }
+
+      arms.sort.join(" | ")
+    end
+
+    # A type with no parameter: a class, nil, or bool.
+    PLAIN_ARM = /\A(?:::[A-Z]\w*(?:::[A-Z]\w*)*|nil|bool)\z/ #: Regexp
 
     # The members of a union as the checker prints it, split at the top
     # level only, inside the parentheses Steep puts around a union.
