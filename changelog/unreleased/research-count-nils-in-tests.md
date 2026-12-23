@@ -1,0 +1,1 @@
+- With `Sigfactory.check_tests = true`, `sigfactory check` says how many calls in tests may be on nil. It does not report them, since the test itself fails there, and `sigfactory assumed` lists them.

@@ -81,6 +81,7 @@ module Sigfactory
     # @rbs @test_classes: TestHelperSelf::Known?
     # @rbs @built: Set[[String, String]]?
     # @rbs @unanswered: Hash[String, String]
+    # @rbs @left_to_tests: Array[Diagnostic]
     # @rbs @said_anew: Hash[String, String]
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
@@ -96,6 +97,7 @@ module Sigfactory
       @workspace = Workspace.new(root, contracts: contracts)
       # The files a project that answered for another one raised on.
       @unanswered = {}
+      @left_to_tests = []
       @said_anew = {}
       @project = nil
     end
@@ -499,6 +501,8 @@ module Sigfactory
       unless json
         taken = taken_as_saved(project, facts, unsaved, wanted, checked.map(&:first)).size
         @err.puts "sigfactory: took #{taken == 1 ? "1 read as a read" : "#{taken} reads as reads"} of a saved record; sigfactory assumed lists them" if taken.positive?
+        left = @left_to_tests.size
+        @err.puts "sigfactory: left #{left == 1 ? "1 call that may be on nil to the test" : "#{left} calls that may be on nil to the tests"} that #{left == 1 ? "makes it" : "make them"}; sigfactory assumed lists #{left == 1 ? "it" : "them"}" if left.positive?
         @unanswered.sort.each { |path, raised| @err.puts "sigfactory: #{unanswered(path, raised)}" }
       end
       return 2 if frozen && result.stale.positive?
@@ -735,7 +739,8 @@ module Sigfactory
     # controller runs inside a request. Then each read in a method of a
     # model that the check took to run on a saved record, as the check
     # would print it without that. Nothing fails on these: any method can be called on a record
-    # from `new`, and most never are.
+    # from `new`, and most never are. Last, each call in a test on a value
+    # that may be nil: the test raises there when it runs (TestNils).
     # @rbs paths: Array[String]
     # @rbs json: bool
     #: (Array[String], json: bool) -> Integer
@@ -750,10 +755,12 @@ module Sigfactory
         method = "#{count(facts.held_constants.size, "constant")} written with a literal"
         @out.puts(json ? JSON.generate({ method:, assumed: LiteralConstants::PREMISE }) : "#{method}: #{LiteralConstants::PREMISE}")
       end
+      checked(project, facts, wanted, untyped: false)
       taken = taken_as_saved(project, facts, unsaved, wanted, project.diagnostics(wanted).map(&:first))
-      taken.each { @out.puts(json ? JSON.generate(_1.to_h) : "#{_1.path}:#{_1.line}:#{_1.column}: #{_1.message}") }
+      (taken + @left_to_tests).each { @out.puts(json ? JSON.generate(_1.to_h) : "#{_1.path}:#{_1.line}:#{_1.column}: #{_1.message}") }
       @err.puts "#{count(contracts.size, "assumption")} of the types sigfactory ships" unless contracts.empty?
       @err.puts "#{count(taken.size, "read")} taken as #{taken.size == 1 ? "a read" : "reads"} of a saved record"
+      @err.puts "#{count(@left_to_tests.size, "call")} that may be on nil left to the tests" unless @left_to_tests.empty?
       0
     end
 
@@ -1711,7 +1718,8 @@ module Sigfactory
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
     # LibraryGaps, MatchValues, TestedValues, BuiltValues). The checker reads the files
     # that hold one again, with the nil ruled out of each such receiver, so a
-    # misspelled call stays.
+    # misspelled call stays. What goes only because a test makes the call is
+    # kept in @left_to_tests, since nothing shows that the value is there.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
@@ -1724,7 +1732,8 @@ module Sigfactory
       matched = MatchValues.new(-> { defines.call("=~", nil) }) { text_of(_1) }
       built = built_values(project, facts)
       tested = tested_values(project, facts, checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq)
-      refused = checked.map(&:first).select { TestNils.may?(_1) || (TestNils.nil?(_1) && (settled.settled?(_1) || gaps.known?(_1) || matched.given?(_1) || tested.given?(_1) || built.given?(_1))) }.group_by(&:path)
+      shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || matched.given?(row) || tested.given?(row) || built.given?(row)) } #: ^(Diagnostic) -> bool
+      refused = checked.map(&:first).select { TestNils.may?(_1) || shown.call(_1) }.group_by(&:path)
       return checked if refused.empty?
 
       first = ruby_texts(project).slice(*refused.keys)
@@ -1745,6 +1754,7 @@ module Sigfactory
         texts = texts.filter_map { |path, text| (more = TestNils.new(text, after.fetch(path).select { TestNils.may?(_1) }).written) && [path, more] }.to_h
       end
       gone = after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }.to_set
+      @left_to_tests = gone.select { TestNils.may?(_1) && !shown.call(_1) }.sort_by { [_1.path, _1.line, _1.column] }
       checked.reject { |row, _| gone.include?(row) }
     end
 

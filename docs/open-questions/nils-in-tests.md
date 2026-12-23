@@ -19,7 +19,18 @@ The call must be right for the value that is no nil, so a misspelled method stay
 So do a nil given as an argument, which may be taken without a word, code outside the tests, and the previews of mails, which a person runs by hand.
 A call on what `URI.parse` gives is read the same way: only a web address has a `request_uri`, and a test that parses another one raises there.
 
+What is left out stays visible: `sigfactory check` ends with one line that counts these calls, and `sigfactory assumed` lists each one with its place.
+The count changes neither the exit status nor the baseline.
+
+## What was not tried
+
+A row that the test makes and reads back with a query, as `customer.orders.first` after a create, or from the fixtures, could be shown to be there.
+That needs what the query selects and what the lines between delete.
+It was not tried, and nobody measured how many of the lines it would settle.
+
 ## Size
+
+Of the 256 lines of this kind at that time, 255 ran in the passing suites of the three applications, so none of those is a fault today.
 
 Main at `d2556072e` with the fixes of false findings that came with this one, everything on, scarp 0.3.4:
 247 lines on CodeTriage, Lobsters, and Writebook.

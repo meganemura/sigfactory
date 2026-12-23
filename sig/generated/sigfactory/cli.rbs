@@ -8,6 +8,8 @@ module Sigfactory
 
     @said_anew: Hash[String, String]
 
+    @left_to_tests: Array[Diagnostic]
+
     @unanswered: Hash[String, String]
 
     @built: Set[[ String, String ]]?
@@ -252,7 +254,8 @@ module Sigfactory
     # controller runs inside a request. Then each read in a method of a
     # model that the check took to run on a saved record, as the check
     # would print it without that. Nothing fails on these: any method can be called on a record
-    # from `new`, and most never are.
+    # from `new`, and most never are. Last, each call in a test on a value
+    # that may be nil: the test raises there when it runs (TestNils).
     # @rbs paths: Array[String]
     # @rbs json: bool
     # : (Array[String], json: bool) -> Integer
@@ -643,7 +646,8 @@ module Sigfactory
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
     # LibraryGaps, MatchValues, TestedValues, BuiltValues). The checker reads the files
     # that hold one again, with the nil ruled out of each such receiver, so a
-    # misspelled call stays.
+    # misspelled call stays. What goes only because a test makes the call is
+    # kept in @left_to_tests, since nothing shows that the value is there.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
