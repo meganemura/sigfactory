@@ -1060,7 +1060,7 @@ module Sigfactory
       body = tree.is_a?(Prism::ProgramNode) ? tree.statements : (tree.body if tree.is_a?(Prism::ClassNode) || tree.is_a?(Prism::ModuleNode))
       return [] unless body
 
-      body.compact_child_nodes.flat_map do |node|
+      body.compact_child_nodes.flat_map do |node| #$ [String, String?, Integer, Integer, String]
         case node
         when Prism::ClassNode, Prism::ModuleNode
           path = node.constant_path
@@ -1655,7 +1655,7 @@ module Sigfactory
       result = Prism.parse(text)
       return [] unless result.success?
 
-      result.value.statements.body.flat_map do |node|
+      result.value.statements.body.flat_map do |node| #$ [String, String, Reference]
         next [] unless node.is_a?(Prism::CallNode) && (target = node.receiver && written(node.receiver))
 
         how, arguments = if %i[include extend].include?(node.name)
