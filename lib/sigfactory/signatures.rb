@@ -712,14 +712,23 @@ module Sigfactory
     # into; for the module of an association's
     # block, the proxy of the one model its associations hold, which
     # extends it.
+    # checking says that no type is written from what the checker answers.
+    # A project read from its text then also says so of a module that
+    # several classes run (Writer#runners). The text may not show them all,
+    # so during body inference such a module keeps no self.
     # @rbs facts: Facts
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs contracts: Array[Contracts::Contract]
-    #: (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract]) -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
-    def self.known(facts, declared, outlines, contracts = [])
+    # @rbs checking: bool
+    #: (Facts, Declarations, Array[Outline::Namespace], ?Array[Contracts::Contract], ?checking: bool) -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
+    def self.known(facts, declared, outlines, contracts = [], checking: false)
       writer = Writer.new(facts, declared, outlines, contracts, files: false)
       known = ->(name) { writer.known?(name) || (!facts.model(name).nil? && name.match?(CONSTANT_PATH)) } #: ^(String) -> bool
+      several = lambda do |name|
+        types = checking && facts.read_from == "text" && known.call(name) ? writer.runners(name) : [] #: Array[String]
+        types.empty? ? nil : types.join(" | ")
+      end #: ^(String) -> String?
       self_of = lambda do |name|
         if (place = name.match(ANONYMOUS_CONCERN))
           stand_in = writer.anonymous_concern(place[1].to_s, place[2].to_i)
@@ -740,7 +749,7 @@ module Sigfactory
           # The self type does not extend the module, as each class that
           # includes the concern does, so the module joins it.
           base = facts.namespace(concern)&.self_type
-          next base && known.call(base) && known.call(name) ? "singleton(::#{base}) & ::#{name}" : nil
+          next base && known.call(base) && known.call(name) ? "singleton(::#{base}) & ::#{name}" : several.call(name)
         end
         model = writer.sole_class(name) || writer.patched_into(name)
         next writer.instance(model) if model && known.call(model)
@@ -759,7 +768,7 @@ module Sigfactory
 
         targets = facts.models.flat_map(&:associations).select { _1.extensions.include?(name) }.map(&:model).uniq
         target = targets.first
-        next unless targets.size == 1 && target && facts.model(target) && known.call(name)
+        next several.call(name) unless targets.size == 1 && target && facts.model(target) && known.call(name)
 
         "::#{target}::ActiveRecord_Associations_CollectionProxy & ::#{name}"
       end #: ^(String) -> String?
@@ -807,7 +816,7 @@ module Sigfactory
         next known.call(model) ? writer.instance(model) : nil if model
 
         base = facts.namespace(name)&.self_type
-        base && known.call(base) && known.call(name) ? "::#{base} & ::#{name}" : nil
+        base && known.call(base) && known.call(name) ? "::#{base} & ::#{name}" : several.call(name)
       end #: ^(String) -> String?
       [known, self_of, instance_of]
     end
@@ -3365,6 +3374,27 @@ module Sigfactory
         return nil unless extending.size > 1 && extending.all? { _1.kind == "class" }
 
         extending.map(&:name).sort
+      end
+
+      # The types of what runs the module's methods, sorted: an instance of
+      # each class that includes it, itself or through another module, the
+      # singleton of each class or module that extends it, and, for the
+      # ClassMethods of a concern, the singleton of each class that
+      # includes the concern. One that no signature can name is left out.
+      # @rbs name: String
+      # @rbs seen: Set[String]
+      #: (String, ?Set[String]) -> Array[String]
+      def runners(name, seen = Set.new)
+        return [] unless seen.add?(name)
+
+        named = @facts.namespaces.select { known?(_1.name) }
+        types = named.select { _1.mixes_in?(name) }.flat_map { _1.kind == "class" ? [instance(_1.name)] : runners(_1.name, seen) }
+        types += named.select { _1.extends.include?(name) }.map { "singleton(::#{_1.name})" }
+        concern = name.delete_suffix("::ClassMethods")
+        if concern != name && namespace_named(concern)&.extends&.include?("ActiveSupport::Concern")
+          types += runners(concern, seen).filter_map { |type| "singleton(#{type[/\A::[\w:]+/]})" if type.start_with?("::") }
+        end
+        types.uniq.sort
       end
 
       # The one library class that the app mixes the module named into, such

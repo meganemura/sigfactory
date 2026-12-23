@@ -23,6 +23,18 @@ module Sigfactory
     # The calls whose block Ruby runs on the class or module they make.
     MAKERS = { "Data" => "define", "Struct" => "new", "Class" => "new", "Module" => "new" }.freeze #: Hash[String, String]
 
+    # A comment at the end of a def's line that speaks to RDoc alone, as in
+    # `def quote(value) # :nodoc:`. Rails writes one on most of its internal
+    # methods. A note takes its place, since the checker reads a note only
+    # where the comment starts with it, and the comment tells it nothing.
+    DIRECTIVE = /[ \t]*#[ \t]*:(?:nodoc|doc|yields?|args?|notnew):[^#"'`\r\n]*(?=\r?\n?\z)/ #: Regexp
+
+    # The line with the note as the comment it ends with.
+    # @rbs line: String
+    # @rbs note: String
+    #: (String, String) -> String
+    def self.ending(line, note) = "#{line.chomp.sub(DIRECTIVE, "")} # #{note}#{"\n" if line.end_with?("\n")}"
+
     # The text with a note at the end of each named line that says what
     # self is in the def or block that opens there: the line, and the type.
     # The caller names lines that end where a note can go, so no line and
@@ -36,7 +48,7 @@ module Sigfactory
       lines = text.lines
       notes.each do |line, type|
         at = lines[line - 1] or next
-        lines[line - 1] = "#{at.chomp} # @type self: #{type}#{"\n" if at.end_with?("\n")}"
+        lines[line - 1] = ending(at, "@type self: #{type}")
       end
       lines.join
     end
@@ -55,7 +67,7 @@ module Sigfactory
       lines = text.lines
       notes.each do |line, (name, type)|
         at = lines[line - 1] or next
-        lines[line - 1] = "#{at.chomp} # @type ivar #{name}: #{type}#{"\n" if at.end_with?("\n")}"
+        lines[line - 1] = ending(at, "@type ivar #{name}: #{type}")
       end
       lines.join
     end
@@ -159,8 +171,7 @@ module Sigfactory
       end
       notes.each do |line, note|
         current = lines[line - 1] or next
-        ending = current.end_with?("\n") ? "\n" : ""
-        lines[line - 1] = "#{current.chomp} # #{note}#{ending}"
+        lines[line - 1] = ending(current, note)
       end
       lines.join
     end
@@ -531,8 +542,9 @@ module Sigfactory
       end
     end
 
-    # The line of a def that ends with `end`, when nothing follows its
-    # parameters there: a note in a comment there is inside the method.
+    # The line of a def that ends with `end`, when nothing but a comment for
+    # RDoc (DIRECTIVE) follows its parameters there: a note in a comment
+    # there is inside the method.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> Integer?
     def self.note_line(node)
@@ -540,7 +552,7 @@ module Sigfactory
 
       head = [node.name_loc, node.rparen_loc, node.parameters&.location].compact.max_by(&:end_offset) or return
       rest = head.slice_lines.byteslice((head.end_column)..).to_s
-      rest.match?(/\A[ \t]*\r?\n?\z/) && head.end_line == node.name_loc.start_line ? head.end_line : nil
+      rest.sub(DIRECTIVE, "").match?(/\A[ \t]*\r?\n?\z/) && head.end_line == node.name_loc.start_line ? head.end_line : nil
     end
 
     # @rbs body: Prism::Node?

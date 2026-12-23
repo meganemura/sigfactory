@@ -599,7 +599,7 @@ module Sigfactory
       sources = outlines(project, facts)
       touched, _, said = write_signatures(project, facts, declared, sources)
       said.each { @out.puts _1 }
-      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
+      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts, checking: true)
       project.implementing(known, self_of, instance_of)
       # The baseline holds what the next check finds, in the templates too.
       read_templates(project, facts)
@@ -942,7 +942,7 @@ module Sigfactory
       # is written pure, and changes nothing.
       @decisions = decisions
       @pure_results = decisions.methods.select { _1.pure && _1.type && !_1.singleton }.map { "#{_1.owner}##{_1.name}" }
-      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
+      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts, checking: true)
       project.implementing(known, self_of, instance_of)
       read_templates(project, facts)
       unsaved = note_code(project, facts, declared, sources, decisions)
