@@ -17,7 +17,7 @@ class PartialSession < Minitest::Test
       render = case ENV.fetch("VIA", "hash")
                when "row", "options"
                  variable = ENV.fetch("VIA")
-                 %Q{#{variable} = { partial: "orders/row", object: "ok" }; #{variable}[("a" + "s").to_sym] = #{key}; render(#{variable})}
+                 %Q{#{variable} = { partial: "orders/row", object: "ok" }; #{variable}[("a" + "s").to_sym] = #{key}; render(#{variable}#{", {}" if ENV["SECOND"] == "1"})}
                when "hash" then %Q{render "orders/row", { #{key} => "ok" }}
                when "object" then %Q{render partial: "orders/row", object: "ok", #{option}}
                when "collection" then %Q{render partial: "orders/row", collection: ["ok"], #{option}}
