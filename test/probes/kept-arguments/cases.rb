@@ -1,5 +1,6 @@
 # An attribute writer gives back what it is handed (each is handed 1), unless another definition may
-# take its place or the macro's: then its type must not be `Value`.
+# take its place or the macro's: then its type must not be `Value`. A plain project's writers stay
+# untyped today, since its callers are outside its texts; the cases hold for the day they do not.
 # [name, source, expression, target]
 over = "module Over\n  def size=(_v)\n    :odd\n  end\nend\n"
 macro = "module Macro\n  def attr_writer(name) = define_method(:\"\#{name}=\") { |_v| :odd }\nend\n"

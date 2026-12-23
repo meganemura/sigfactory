@@ -82,6 +82,25 @@ class KeptArgumentsTest < Minitest::Test
     assert_empty decide(beside("class Late\n def self.go(name) = Box.define_method(name) { |value| }\nend"), booted: { key => true })
   end
 
+  # The values that the checker reads the same way under `untyped` and under
+  # a type of its own, and those that it reads in another way.
+  READ_THE_SAME = [
+    "box.label = 1", "box&.label = nil", "self.label = params[:label] || \"none\"", "box.label = [1, *names]", "box.label = { a: 1, **rest }",
+    "box.label = (ready? ? :a : \"a#{name}\")", "box.label = Time.zone.now", "box.label = box.note = @size", "box.label ||= []",
+    "box.note = {}", "other = {}\nbox.label = other", "label = {}", "box[:label] = {}", "box.send(:label=, {})", "use(label: {})"
+  ].freeze
+  READ_ANOTHER_WAY = [
+    "box.label = {}", "box&.label = {}", "box.label = { **rest }", "box.label = [1, {}]", "box.label = given || {}", "box.label = box.note = {}",
+    "box.label ||= {}", "box.label &&= {}", "box.label += {}", "box.label = -> { 1 }", "box.label = lambda { 1 }", "box.label = names.map { |name| name.size }",
+    "box.label = names.inject(&:+)", "box.label = (size = [])", "box.label = (while ready? do break 1 end)", "box.label, size = pair",
+    "for box.label in names do end", "Box.new.tap { |box| box.label = {} }", "def fill(box) = box.label = {}"
+  ].freeze
+
+  def test_a_value_that_the_parameters_type_reads_in_another_way
+    READ_THE_SAME.each { assert_equal [["::Box", "label=", false]], decide(beside(_1)), _1 }
+    READ_ANOTHER_WAY.each { assert_empty decide(beside(_1)), _1 }
+  end
+
   # A macro inherited from a class counts below that class alone.
   def test_a_macro_of_a_class_above
     texts = beside("class Base\n define_singleton_method(name) { |field| }\nend")
@@ -96,6 +115,6 @@ class KeptArgumentsTest < Minitest::Test
       Sigfactory::Results::Method.new(owner: "::Box", name: "label=", singleton: singleton, overloaded: false, declared: false, family: [], library: nil, bounds: nil, replaced: nil, taken: nil)
     end
     classes = %w[::Box ::Tin ::Late ::Base].to_h { [_1, []] }.merge("::Box" => above)
-    Sigfactory::KeptArguments.decide(methods, Sigfactory::Redefined.definitions(texts), ancestors: classes, booted: booted).to_a
+    Sigfactory::KeptArguments.decide(methods, Sigfactory::Redefined.definitions(texts), open: Sigfactory::KeptArguments.open(texts.values), ancestors: classes, booted: booted).to_a
   end
 end

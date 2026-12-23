@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "prism"
 require "set"
 require_relative "redefined"
 
@@ -15,12 +16,31 @@ module Sigfactory
   # A writer answers to the same question as a def of its name and owner:
   # whether another definition may take its place (Redefined). It also asks
   # whether the macro is the one Ruby or Active Support gives.
+  #
+  # The checker reads the right side of `box.name = {}` with the parameter's
+  # type as the type it expects. Under `untyped` it says nothing of an empty
+  # hash there, and under `Value` it asks for an annotation. So a writer
+  # keeps its type only where each value the texts assign is of a kind that
+  # the checker reads the same way under both (open).
   module KeptArguments
     # The type a decision holds for "the argument itself". Signatures
     # writes it with its type parameter.
     TYPE = "Value" #: String
 
     MACROS = %w[attr_writer attr_accessor mattr_writer mattr_accessor cattr_writer cattr_accessor].freeze #: Array[String]
+
+    # The kinds of nodes a value may hold, for the checker to read it the
+    # same way whatever type it expects. A block, a lambda, a loop, a jump,
+    # an empty hash, and a write of a local are not among them: there the
+    # expected type settles a type variable, a hint, or the local's type.
+    PLAIN = [
+      Prism::AndNode, Prism::ArgumentsNode, Prism::ArrayNode, Prism::AssocNode, Prism::AssocSplatNode, Prism::BeginNode, Prism::CallNode,
+      Prism::CaseNode, Prism::ConstantPathNode, Prism::ConstantReadNode, Prism::ElseNode, Prism::EmbeddedStatementsNode, Prism::FalseNode,
+      Prism::FloatNode, Prism::GlobalVariableReadNode, Prism::HashNode, Prism::IfNode, Prism::ImplicitNode, Prism::InstanceVariableReadNode,
+      Prism::IntegerNode, Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::KeywordHashNode, Prism::LocalVariableReadNode,
+      Prism::NilNode, Prism::OrNode, Prism::ParenthesesNode, Prism::RangeNode, Prism::RegularExpressionNode, Prism::RescueNode, Prism::SelfNode,
+      Prism::SplatNode, Prism::StatementsNode, Prism::StringNode, Prism::SymbolNode, Prism::TrueNode, Prism::UnlessNode, Prism::WhenNode
+    ].freeze #: Array[singleton(Prism::Node)]
 
     # What every class answers a macro from.
     ROOTS = %w[Module Class Object Kernel BasicObject].freeze #: Array[String]
@@ -30,13 +50,16 @@ module Sigfactory
     # of the texts with the ones above it. booted gives the instance
     # writers of each class or module the app booted, with whether Ruby
     # made the method that stands there: it settles which macro ran.
+    # open names the writers that some text assigns a value of another kind
+    # (open).
     # @rbs methods: Array[Results::Method]
     # @rbs among: Array[Redefined::Definition]
+    # @rbs open: Set[String]
     # @rbs ancestors: Hash[String, Array[String]]
     # @rbs booted: Hash[[String, String], bool]
-    #: (Array[Results::Method], Array[Redefined::Definition], ?ancestors: Hash[String, Array[String]], ?booted: Hash[[String, String], bool]) -> Set[[String, String, bool]]
-    def self.decide(methods, among, ancestors: {}, booted: {})
-      writers = methods.select { _1.name.end_with?("=") }
+    #: (Array[Results::Method], Array[Redefined::Definition], open: Set[String], ?ancestors: Hash[String, Array[String]], ?booted: Hash[[String, String], bool]) -> Set[[String, String, bool]]
+    def self.decide(methods, among, open:, ancestors: {}, booted: {})
+      writers = methods.select { _1.name.end_with?("=") && !open.include?(_1.name) }
       made = among.select { MACROS.include?(_1.label) && _1.settled && _1.names&.all?(String) }
       return Set.new if writers.empty? || made.empty?
 
@@ -56,6 +79,43 @@ module Sigfactory
 
         [method.owner, method.name, method.singleton] #: [String, String, bool]
       end.to_set
+    end
+
+    # The names of the writers that some text assigns a value which the
+    # checker may read in another way once the parameter has a type. The
+    # receiver says nothing here: which class it is of is the checker's to
+    # say. A write among several (`a.x, b.y = pair`) is not read.
+    # @rbs texts: Enumerable[String]
+    #: (Enumerable[String]) -> Set[String]
+    def self.open(texts)
+      found = Set.new #: Set[String]
+      nodes = texts.map { Prism.parse(_1).value } #: Array[Prism::Node]
+      while (node = nodes.pop)
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::CallNode
+          values = node.arguments
+          found << node.name.to_s if node.attribute_write? && values && !plain?(values)
+        when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode
+          found << node.write_name.to_s unless plain?(node.value)
+        when Prism::CallTargetNode
+          found << node.name.to_s
+        end
+      end
+      found
+    end
+
+    # @rbs value: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.plain?(value)
+      nodes = [value] #: Array[Prism::Node]
+      nodes.all? do |node|
+        nodes.concat(node.compact_child_nodes)
+        next false if node.is_a?(Prism::CallNode) && node.block
+        next false if node.is_a?(Prism::HashNode) && node.elements.none?(Prism::AssocNode)
+
+        PLAIN.any? { node.is_a?(_1) }
+      end
     end
 
     # Whether a definition may put another method in the writer's place.

@@ -3021,7 +3021,9 @@ module Sigfactory
       # file that the check leaves out may define it again after the boot.
       late = plain? ? Redefined.definitions(apart.merge(texts)) : later_definitions(texts, apart, facts)
       redefined = ClosedWorld.replaceable_defs(texts, among: late)
-      kept_arguments = KeptArguments.decide(methods, late, ancestors: ancestors, booted: ruby_writers(facts))
+      # The callers of a gem are outside its texts, and any may assign a
+      # value that the checker reads by the parameter's type.
+      kept_arguments = plain? ? Set.new : KeptArguments.decide(methods, late, open: KeptArguments.open([*texts.values, *apart.values, *facts.templates.filter_map(&:code)]), ancestors: ancestors, booted: ruby_writers(facts))
       # Research: the static hypothesis (Redefined.places), for a plain
       # project, as a gem's derivation reads it. Every type of the run then
       # stands on it, so the signatures and the kept decisions say so.
