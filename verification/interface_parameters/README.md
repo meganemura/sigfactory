@@ -178,12 +178,13 @@ The parameters of public methods get the types of their callers too, and the tes
 
 | application | parameters | with a class | with an interface | takes any value | the rest |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Writebook | 368 | 66 | 66 | 38 | 198 |
-| Campfire | 782 | 128 | 130 | 22 | 502 |
-| CodeTriage | 220 | 29 | 49 | 10 | 132 |
-| Lobsters | 543 | 35 | 200 | 42 | 266 |
-| all | 1,913 | 258 | 445 | 112 | 1,098 |
+| Writebook | 380 | 63 | 64 | 37 | 216 |
+| Campfire | 782 | 151 | 129 | 22 | 480 |
+| CodeTriage | 220 | 27 | 50 | 10 | 133 |
+| Lobsters | 545 | 42 | 195 | 44 | 264 |
+| all | 1,927 | 283 | 438 | 113 | 1,093 |
 
+The methods of a `delegate` line count here too, 12 more parameters on Writebook than in an earlier count.
 `sigfactory check` prints the lines that it prints with no switch, and four more: `app/models/github_url_from_base_path_line.rb:13` of CodeTriage, `app/helpers/rooms_helper.rb:56` of Campfire, and `app/models/domain.rb:102` and `app/models/origin.rb:77` of Lobsters. Each is a value that may be nil there.
 About half of the parameters that stay open get a value that is untyped itself: a request's `params[:name]`, an instance variable of a controller, or a method with no type.
 
