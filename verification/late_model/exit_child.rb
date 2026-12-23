@@ -19,10 +19,14 @@ class ExitChild < Minitest::Test
         end
       SRC
       form = ENV.fetch("FORM","lib")
-      dir = form == "checked" ? "app/models" : "lib"
+      dir = form.start_with?("checked") ? "app/models" : "lib"
       Probe.write(root,"#{dir}/child_reader.rb", <<~SRC)
         class ChildReader < LabelReader
-          #{"def raise = :ok" unless form == "plain"}
+          #{if form.end_with?("config")
+              "include ActiveSupport::Configurable; config_accessor :raise; self.raise = :ok"
+            elsif form != "plain"
+              "def raise = :ok"
+            end}
         end
       SRC
       script = <<~SRC
