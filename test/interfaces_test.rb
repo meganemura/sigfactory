@@ -13,6 +13,25 @@ class InterfacesTest < Minitest::Test
     Interfaces::Decision.new(owner: "::Q", method: "m", parameter: "x", asks:, passes:, body:, given:, block:, path: "q.rb", line:, reason: nil)
   end
 
+  # What a place takes is asked of the callers as the callee asks it: a
+  # value of which no part fits stays refused, wherever the body hands it on.
+  def test_a_value_that_no_part_of_a_places_type_takes
+    writer = Sigfactory::Signatures::Writer.new(Shop.facts, Shop.declarations, Shop.outlines, [])
+    fits = ->(type, wanted) { writer.may_fit?(type, "=#{wanted}") }
+    [["::Symbol", "::String"], [":aki", "::String"], ["7", "::String | ::Symbol"], ["nil", "::String"], ["::Order", "::String"], ["::Coupon", "::Customer"], ["::Array[::Integer]", "::Integer"],
+     ["\"a\"", "\"b\" | \"c\""], ["::Integer", "\"b\" | :b"], ["bool", "::String"]].each { |type, wanted| refute fits.(type, wanted), "#{type} #{wanted}" }
+    # An alias, an interface, a module, and a class of a library may hold it.
+    [["::Symbol", "::string"], ["::Integer", "::_ToStr"], ["::Order", "::Comparable"], ["::Pathname", "::String"], ["::String", "\"b\""], ["::Array[::Symbol]", "::Array[::String]"],
+     ["::Object", "::String"], ["true", "bool"], ["::Tracking::Shipment", "::Pathname"], ["::GiftCoupon", "::Coupon"]].each { |type, wanted| assert fits.(type, wanted), "#{type} #{wanted}" }
+    refuses = ->(type) { Sigfactory::Interfaces.refuses?(["=::String"], [], type, fits_of(writer)) }
+    assert refuses.("::Symbol")
+    assert refuses.("::Symbol | nil")
+    refute refuses.("::String | nil")
+    refute refuses.("::Symbol | ::Object")
+  end
+
+  def fits_of(writer) = ->(arm, name) { writer.may_fit?(arm, name) }
+
   def test_an_interface_is_named_after_its_methods
     sets = [["name"], %w[[] name], ["save!"], ["valid?"], ["total="], %w[a b c d e f], %w[a b c d g h], ["valid_p"]]
     assert_equal({ ["name"] => "_Needs_name", %w[[] name] => "_Needs_index_and_name", ["save!"] => "_Needs_save_bang", ["valid?"] => "_Needs_valid_p", ["total="] => "_Needs_total_set",
@@ -27,6 +46,81 @@ class InterfacesTest < Minitest::Test
     # The body also calls what every object answers.
     assert_equal "(::Sigfactory::_Needs_name & ::Object)?", Interfaces.type(decision(["name"], passes: ["nil"], body: "object"), names)
     assert_nil Interfaces.type(decision([]), names)
+  end
+
+  # A class that a library raises without is among the asks by its name, and
+  # stands in the type in place of an interface, or beside one.
+  def test_the_class_that_a_library_takes_is_in_the_type
+    names = Interfaces.names([decision(["::Card"]), decision(["::Card", "size"])])
+    assert_equal({ ["size"] => "_Needs_size" }, names)
+    assert_equal "::Card", Interfaces.type(decision(["::Card"]), names)
+    assert_equal "(::Card | false)?", Interfaces.type(decision(["::Card"], passes: %w[nil false], body: "object"), names)
+    assert_equal "(::Card & ::Sigfactory::_Needs_size)", Interfaces.type(decision(["::Card", "size"]), names)
+    mark = Interfaces.mark(["::Card"], names)
+    assert_equal [true, true, false, false], ["(::Card | false | nil)", "::Card", "::Card::Row", "::CardRow"].map { _1.match?(mark) }
+    assert_match Interfaces.mark(["::Card", "size"], names), "(::Card & ::Sigfactory::_Needs_size)"
+    # A parameter with a class at each value of a flag is counted with a class.
+    given = ->(truth, asks) { Interfaces::Given.new(flag: "full", truth:, omitted: truth == "false", asks:, passes: []) }
+    assert Interfaces.taken?(decision(["::Card", "size"]))
+    refute Interfaces.taken?(decision(["size"]))
+    refute Interfaces.taken?(decision(["::Card", "size"], given: [given.("false", ["size"]), given.("true", ["::Card"])]))
+  end
+
+  # What the body asks as a value of the class, and of the methods that its
+  # signature does not show. The methods alone are asked about again where a
+  # caller takes the class away.
+  def test_a_class_says_the_methods_that_its_signature_shows
+    source = "class Q\n  def m(card)\n    card.name\n    card.size\n    Order.new(card: card)\n  end\n  def n(card) = Order.new(card: card)\nend\n"
+    needs = Sigfactory::Needs.new({ "q.rb" => source }, ->(_, call) { call.name == :new ? ["::Order#initialize"] : [] }, takes: ->(call, _) { call.name == :new ? { "card" => ["::Card", true] } : {} })
+    known = Interfaces::Known.new(open: {}, families: { "::Q#m" => [], "::Q#n" => [] }, typed: Set.new, everyone: ->(name) { name == "nil?" }, null: ->(_) { false }, falsy: ->(_) { false }, later: Set.new, makes: Set.new)
+    rows, = Interfaces.candidates(needs, known, answers: ->(type, name) { type == "::Card" && name == "name" })
+    assert_equal [%w[::Card size], %w[name size], []], [rows.first.decision.asks, rows.first.always.decision.asks, rows.first.decision.passes]
+    assert_equal [["::Card"], nil, %w[nil false]], [rows.last.decision.asks, rows.last.always, rows.last.decision.passes]
+    left, gone = Interfaces.settle(rows, { rows.first => "why", rows.last => "why" }, {})
+    assert_equal [[%w[name size]], [[]]], [left.map { _1.decision.asks }, gone.map(&:asks)]
+  end
+
+  # The type of a place that the body hands the value on to. The others say
+  # nothing where one place takes less than all of them.
+  def test_the_type_of_the_places_that_a_value_is_handed_on_to
+    asks = ->(value, null = value, only: true) { Interfaces.agreed([{ value: value.to_h { [_1, false] }, null: null.to_h { [_1, false] } }]) { only }.first.transform_values(&:keys) }
+    assert_equal({ value: ["=::String"], null: ["=::String"] }, asks.call(["=::String"]))
+    assert_equal({ value: ["=::String", "size"], null: [] }, asks.call(["=::String | ::Symbol", "=::String", "size"], ["=::String | ::Symbol"]))
+    assert_equal({ value: ["size"], null: [] }, asks.call(["=::String", "=::Integer", "size"], ["=::String"]))
+    assert_equal({ value: ["size"], null: [] }, asks.call(["=::String", "size"], ["=::String"], only: false))
+    # A library raises without the class, and the place says that it does
+    # not take nil.
+    assert_equal({ value: ["::User"], null: ["=::User"] }, asks.call(["::User", "=::User"], ["=::User"]))
+    assert_equal({ value: ["::User"], null: [] }, asks.call(["::User", "=::User | ::Guest"], ["=::User | ::Guest"]))
+
+    handed = decision(["=::Integer | ::String"]).with(passes: ["nil"])
+    names = Interfaces.names([handed])
+    assert_empty names
+    assert_equal "(::Integer | ::String)?", Interfaces.type(handed, names)
+    assert_equal "(::String & ::Sigfactory::_Needs_x)", Interfaces.type(decision(["=::String", "x"]), { ["x"] => "_Needs_x" })
+    assert Interfaces.handed_on?(handed)
+    refute Interfaces.taken?(handed)
+    refute Interfaces.handed_on?(decision(["::User"]))
+    refute Interfaces.handed_on?(decision(["==", "=~"]))
+    assert_match Interfaces.mark(["=::Integer | ::String"], {}), "(::Integer | ::String | nil)"
+    refute_match Interfaces.mark(["=::String"], {}), "::StringScanner"
+  end
+
+  # What a call leaves out is a value that no checker reads against the type.
+  def test_a_default_is_a_literal_of_the_type
+    fits = ->(default, wanted, passes = []) { Interfaces.fits?(default && Prism.parse(default).value.statements.body.first, "=#{wanted}", passes) }
+    [[nil, "::String"], ['"a"', "::String"], ['"a"', '"a" | "b"'], [":a", "::Symbol | ::String"], [":a", ":a | :b"], ["1", "::Integer"], ["1", "1 | 2"], ["1.5", "::Float"],
+     ["true", "bool"], ["false", "bool"], ["false", "false | ::String"], ["nil", "::String", ["nil"]], ["false", "::String", ["false"]]].each { |each| assert fits.call(*each), each.inspect }
+    [["nil", "::String"], [":a", "::String"], ['"a"', "::Symbol"], ['"c"', '"a" | "b"'], [":c", ":a | :b"], ["3", "1 | 2"], ["1", "::Float"], ["1.5", "::Integer"], ["true", "false"], ["false", "::String", ["nil"]],
+     ["other", "::String"], ["NAME", "::String"], ["[]", "::Array[::String]"], ['"a#{b}"', "::String"], ["1", "::Numeric"]].each { |each| refute fits.call(*each), each.inspect }
+  end
+
+  # The callee refuses the nil too, so the type goes in place of taking it.
+  def test_a_value_that_may_be_nil_takes_the_type_of_a_place_away
+    row = ->(asks) { Interfaces::Row.new(decision: decision(asks), key: "::Q#m", last: 3, first: [], later: false, place: 0, flag: nil, cases: {}, always: nil) }
+    assert Interfaces.let(row.call(%w[name]), "(::String | nil)")
+    refute Interfaces.let(row.call(["=::String"]), "(::String | nil)")
+    refute Interfaces.let(row.call(["=::String", "name"]), "(::String | nil)")
   end
 
   # Whatever the methods are called, rbs reads the file.
@@ -268,9 +362,37 @@ class InterfacesTest < Minitest::Test
   def test_a_new_that_the_class_writes_itself_makes_no_object
     calls = [call(2).with(name: "new", reached: ["::A.new"]), call(4).with(name: "new", reached: ["::B.new"])]
     known = Interfaces::Known.new(open: {}, families: {}, typed: Set.new, everyone: nil, null: nil, falsy: nil, later: Set.new, makes: Set["::A"])
-    found = Interfaces.targets(calls, Set.new, known)
+    found = Interfaces.targets(calls, Set.new, Set.new, known)
     reached = Prism.parse("\nA.new(x)\n\nB.new(x)\n").value.statements.body.map { found.call("c.rb", _1) }
     assert_equal [["::A#initialize"], ["::B.new"]], reached
+  end
+
+  # A list, a hash, or a string may be changed on its way to the place, and
+  # stays a list, a hash, or a string.
+  def test_a_type_that_says_nothing_of_what_a_value_holds
+    { "::String | nil" => "::String | nil", "::Array[(::String | nil)] | ::Set[::String]" => "::Array[untyped] | ::Set[untyped]",
+      "::Hash[(::Symbol | ::String), ::Array[::Integer]]" => "::Hash[untyped, untyped]", "::Range[::Integer] | ::Integer" => "::Range[::Integer] | ::Integer",
+      "\"a\" | \"b\" | :b" => "::String | :b", "[::Integer, ::String] | ::Array[::String]" => "::Array[untyped]" }.each do |type, open|
+      assert_equal open, Interfaces.opened(type)
+      assert_equal({ "=#{type}" => false, "each" => true }, Interfaces.standing({ "=#{type}" => true, "each" => true }))
+      assert_equal({ "=#{open}" => false, "==" => false }, Interfaces.standing({ "=#{type}" => false, "==" => false }))
+    end
+  end
+
+  # Where a def holds a value that the checker does not follow, only a call
+  # on what no such value decides is read, and none where the call itself is
+  # in doubt.
+  def test_a_call_on_a_line_with_a_value_in_doubt
+    known = Interfaces::Known.new(open: {}, families: {}, typed: Set.new, everyone: nil, null: nil, falsy: nil, later: Set.new, makes: Set.new)
+    read = lambda do |text, moved: Set.new|
+      node = Prism.parse("def m(list)\n  #{text}\nend\n").value.statements.body.first.body.body.first
+      Interfaces.targets([call(2).with(name: "keep", reached: ["::A#keep"])], Set[["c.rb", 2]], moved, known).call("c.rb", node)
+    end
+    ["keep(x)", "self.keep(x)", "rows.keep(x)", "rows.recent&.keep(x)", "A.keep(x)", "A::B.keep(x)", "::A.all.keep(x)"].each do |text|
+      assert_equal ["::A#keep"], read.call(text), text
+      assert_empty read.call(text, moved: Set[["c.rb", 2]]), text
+    end
+    ["list.keep(x)", "@list.keep(x)", "list.first.keep(x)", "rows(list).keep(x)", "rows.map { _1 }.keep(x)", "[1].keep(x)", "(rows).keep(x)", "list::B.keep(x)"].each { |text| assert_empty read.call(text), text }
   end
 
   def test_a_call_on_an_interface_reaches_nothing_the_app_defines

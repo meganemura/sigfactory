@@ -226,6 +226,7 @@ class SignaturesTest < Minitest::Test
   end
 
   def test_the_committed_signatures_are_what_the_facts_give
+    Shop.ruby!(self)
     committed = Dir.glob("**/*.rbs", base: File.join(Shop::DIR, "sig/sigfactory")).sort.to_h do |path|
       [path, File.read(File.join(Shop::DIR, "sig/sigfactory", path))]
     end
