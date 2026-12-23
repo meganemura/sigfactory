@@ -324,8 +324,16 @@ class ContractsTest < Minitest::Test
       actionpack/sent_files: ActionController::Instrumentation#send_file
       actiontext/plain_text: ActionText::Content#to_plain_text
       actiontext/plain_text: ActionText::Fragment#to_plain_text
+      actiontext/rich_text_fragments: ActionText::Content#fragment
+      actiontext/rich_text_fragments: ActionText::Fragment#replace
+      actiontext/rich_text_fragments: ActionText::Fragment#update
+      actiontext/rich_text_fragments: ActionText::Fragment::<<self#from_html
+      actiontext/rich_text_fragments: ActionText::Fragment::<<self#wrap
+      actiontext/rich_text_texts: ActionText::RichText#to_plain_text
       actionview/html_results: ActionView::Helpers::AssetTagHelper#image_tag
       actionview/html_results: ActionView::Helpers::FormHelper#form_with
+      actionview/html_results: ActionView::Helpers::NavigationHelper#button_to
+      actionview/html_results: ActionView::Helpers::NavigationHelper#link_to
       actionview/html_results: ActionView::Helpers::OutputSafetyHelper#raw
       actionview/html_results: ActionView::Helpers::OutputSafetyHelper#safe_join
       actionview/html_results: ActionView::Helpers::TagHelper#content_tag
@@ -416,6 +424,8 @@ class ContractsTest < Minitest::Test
       railties/environment_reader: ActiveSupport::EnvironmentInquirer#production?
       railties/environment_reader: ActiveSupport::EnvironmentInquirer#test?
       railties/environment_reader: Rails::<<self#env
+      svg-graph/graph_data: SVG::Graph::Plot#add_data
+      svg-graph/graph_data: SVG::Graph::TimeSeries#add_data
     TYPES
     assert_empty C.standing(withdrawn, []).select(&:stands?)
   end

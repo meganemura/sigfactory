@@ -315,9 +315,11 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.match?(/\b(?:#{MIXERS.join("|")})\b/)
 
+        expected = spec?(path) ? expected(text) : [] #: Array[Range[Integer]]
         calls(path, text, held: (held unless ran.include?(path)), boot:).each do |node, own, later|
-          # `include` with no receiver in a spec is RSpec's matcher.
-          next if own || (node.receiver.nil? && spec?(path))
+          # `include` with no receiver in what a spec expects is RSpec's
+          # matcher. In the body of a class there, it is Ruby's.
+          next if own || (node.receiver.nil? && expected.any? { _1.cover?(node.location.start_offset) })
 
           (handed_modules(node) || []).each do |each|
             constant = each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)
@@ -332,6 +334,29 @@ module Sigfactory
 
       found unless once.any? && swapped?(texts, once, boot)
     end
+
+    # What the specs of a text expect: the arguments of `expect(card).to` and
+    # the like, as ranges of bytes. A class answers `include` itself, so a
+    # statement of its body expects nothing.
+    # @rbs text: String
+    #: (String) -> Array[Range[Integer]]
+    def self.expected(text)
+      nodes = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+      found = [] #: Array[Range[Integer]]
+      nodes.each do |node, in_class|
+        case node
+        when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then in_class = true
+        when Prism::DefNode, Prism::BlockNode then in_class = false
+        end
+        nodes.concat(node.compact_child_nodes.map { [_1, in_class] })
+        next unless node.is_a?(Prism::CallNode) && !in_class && %i[to to_not not_to].include?(node.name) && (receiver = node.receiver).is_a?(Prism::CallNode) && EXPECTING.include?(receiver.name)
+
+        given = node.arguments&.location
+        found << (given.start_offset...given.end_offset) if given
+      end
+      found
+    end
+    private_class_method :expected
 
     # The key of variables_written that says which modules code run after the
     # boot mixes in (mixed_later): their last names, or ANY_MODULE.
@@ -822,6 +847,40 @@ module Sigfactory
         end
       end
       nil
+    end
+
+    # Which of the constants, each by its last name, a text may give a value
+    # in another way than a class or module statement does: an assignment, or
+    # a symbol or a string that a call such as const_set may take. A
+    # const_set of a name that the text does not spell may give each.
+    # @rbs texts: Array[String]
+    # @rbs names: Array[String]
+    #: (Array[String], Array[String]) -> Array[String]
+    def self.constants_given(texts, names)
+      word = /\b(?:const_set|#{Regexp.union(names)})\b/
+      found = Set.new #: Set[String]
+      texts.each do |text|
+        next unless text.match?(word)
+
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          case node
+          when Prism::SymbolNode, Prism::StringNode
+            found << node.unescaped.scrub.split("::").last.to_s
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
+            found << node.name.to_s
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathAndWriteNode
+            found << node.target.name.to_s
+          when Prism::ConstantPathTargetNode
+            found << node.name.to_s
+          when Prism::CallNode
+            name = node.arguments&.arguments&.first
+            return names if node.name == :const_set && !name.is_a?(Prism::SymbolNode) && !name.is_a?(Prism::StringNode)
+          end
+          nodes.concat(node.compact_child_nodes)
+        end
+      end
+      names.select { found.include?(_1) }
     end
 
     # Whether a text may give classes a `delegate` of the app's own: it

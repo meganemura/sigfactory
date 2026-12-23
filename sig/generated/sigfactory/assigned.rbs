@@ -116,8 +116,9 @@ module Sigfactory
     # @rbs models: Array[String]
     # @rbs templates: Array[Facts::Template]
     # @rbs library: Library
-    # : (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Array[Variable]
-    def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Array[Variable]
+    # @rbs sends: Hash[String, Hash[Integer, Array[String]]]
+    # : (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> Array[Variable]
+    def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> Array[Variable]
 
     # A module alone has no one receiver. The booted controller gives
     # both the effective callback chain and the def reached by a symbol.
@@ -191,6 +192,8 @@ module Sigfactory
 
       attr_reader module_reads: Set[Symbol]
 
+      @hooked: Set[String]
+
       @opened: Set[String]
 
       @asked: Set[Prism::Node]
@@ -219,11 +222,13 @@ module Sigfactory
 
       @written: Hash[String, Set[Symbol]]
 
-      @hooked: Set[String]
-
       @library: Library
 
       @given: GivenNames
+
+      @at: String
+
+      @sends: Hash[String, Hash[Integer, Array[String]]]
 
       @timed: Hash[Prism::Node, Symbol]
 
@@ -251,8 +256,9 @@ module Sigfactory
       # @rbs templates: Array[Facts::Template]
       # @rbs library: Library
       # @rbs replaced: Set[Symbol]?
-      # : (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?) -> void
-      def initialize: (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?) -> void
+      # @rbs sends: Hash[String, Hash[Integer, Array[String]]]
+      # : (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> void
+      def initialize: (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> void
 
       # Whether a call of the name with no receiver ends the path. raise and
       # fail end it, and render and the redirects end a before_action's,
@@ -472,7 +478,8 @@ module Sigfactory
       def sent: (Prism::CallNode, Symbol, Array[Prism::Node], Around) -> void
 
       # The names a parameter of the def around can hold, nil where the
-      # texts do not show each caller. Code outside a plain project calls
+      # texts do not show each caller. SettledSends has them for the methods
+      # of an object, by the place of the read, and GivenNames for a class's. Code outside a plain project calls
       # its methods too.
       # : (Prism::Node?, Around) -> Array[Symbol]?
       def given: (Prism::Node?, Around) -> Array[Symbol]?

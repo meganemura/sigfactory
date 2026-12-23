@@ -1251,6 +1251,98 @@ end
     end
   end
 
+  # An untyped argument leaves the type of a call in doubt only where the
+  # call can reach two overloads that give different types, and that doubt
+  # stays with the argument that the call's value goes to.
+  def test_a_doubt_about_one_argument_stays_with_it
+    code = <<~RUBY
+      class Shelf
+        def go(x)
+          put(id: text(x), at: 1)
+          put(id: picked(x), at: 1)
+          put(**{ id: picked(x) }, at: 1)
+          place(text(x), 1)
+          place(picked(x), 1)
+          local = picked(x)
+          put(id: 1, at: local)
+          place(kept({ a: x }), text(x))
+        end
+      end
+    RUBY
+    sig = <<~RBS
+      class Shelf
+        def go: (untyped x) -> void
+        def text: (untyped) -> ::String
+        def picked: (::Integer) -> ::String | (::String) -> ::Integer
+        def kept: (::Hash[::Symbol, ::Integer]) -> ::String | (::Hash[::Symbol, ::String]) -> ::Integer
+        def put: (?id: untyped, ?at: untyped) -> void
+        def place: (untyped, untyped) -> void
+      end
+    RBS
+    Dir.mktmpdir do |dir|
+      Dir.mkdir(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  signature 'sig'\n  check 'a.rb'\nend\n")
+      File.write(File.join(dir, "sig/a.rbs"), sig)
+      File.write(File.join(dir, "a.rb"), code)
+      projects = [Sigfactory::Project.new(dir)]
+      projects << Sigfactory::ScarpProject.new(dir) if Sigfactory::ScarpProject.executable?
+      projects.each do |project|
+        project.reading([])
+        calls = project.calls(["a.rb"]).select { %w[put place].include?(_1.name) }.sort_by(&:line)
+        given = calls.to_h { |call| [call.line, call.name == "put" ? call.keywords : call.arguments.map(&:last)] }
+        assert_equal({ "id" => "::String", "at" => "::Integer" }, given[3], project.class.name)
+        assert_equal({ "id" => "untyped", "at" => "::Integer" }, given[4], project.class.name)
+        # What the hash holds may stand under any key.
+        assert_equal ["untyped"], given[5].values.uniq, project.class.name
+        assert_equal ["::String", "::Integer"], given[6], project.class.name
+        assert_equal ["untyped", "::Integer"], given[7], project.class.name
+        assert_equal({ "id" => "::Integer", "at" => "untyped" }, given[9], project.class.name)
+        assert_equal ["untyped", "::String"], given[10], project.class.name
+      end
+    end
+  end
+
+  # A block or a lambda that goes to such a call gets what the overload the
+  # app reaches hands it, through its parameter or a local it writes.
+  def test_a_block_of_a_doubtful_call_hands_on_no_type
+    code = <<~RUBY
+      class Shelf
+        def go(x)
+          held = nil
+          feed(x) { |one| held = one }
+          place(held)
+          feed(x) { |one, two| place(two) }
+          feed(x) { place(_1) }
+          lend(x, ->(one) { place(one) })
+          feed("a") { |one| place(one) }
+          same(x) { |one| place(one) }
+        end
+      end
+    RUBY
+    sig = <<~RBS
+      class Shelf
+        def go: (untyped x) -> void
+        def feed: (::String) { (::String, ::String) -> void } -> void | (::Float) { (::Float, ::Float) -> void } -> void
+        def lend: (::String, ^(::String) -> void) -> void | (::Float, ^(::Float) -> void) -> void
+        def same: (::String) { (::Integer) -> void } -> void | (::Float) { (::Integer) -> void } -> void
+        def place: (untyped) -> void
+      end
+    RBS
+    Dir.mktmpdir do |dir|
+      Dir.mkdir(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  signature 'sig'\n  check 'a.rb'\nend\n")
+      File.write(File.join(dir, "sig/a.rbs"), sig)
+      File.write(File.join(dir, "a.rb"), code)
+      projects = [Sigfactory::Project.new(dir)]
+      projects << Sigfactory::ScarpProject.new(dir) if Sigfactory::ScarpProject.executable?
+      projects.each do |project|
+        project.reading([])
+        calls = project.calls(["a.rb"]).select { _1.name == "place" }.sort_by(&:line)
+        assert_equal ["untyped", "untyped", "untyped", "untyped", "::String", "::Integer"], calls.map { _1.arguments.first.last }, project.class.name
+      end
+    end
+  end
+
   private
 
   def with_probe_shop

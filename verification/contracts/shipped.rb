@@ -94,6 +94,8 @@ module Contracts
                       generated(folder, row, reviewed, cache)
                     elsif row.fetch(:compiled, []).any?
                       compiled(folder, row, reviewed)
+                    elsif row[:moved_from]
+                      moved(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache, reviewed)
                     else
                       member(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache)
                     end
@@ -194,7 +196,7 @@ module Contracts
           raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it says nothing of what one asks" unless folder.gem
 
           premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
-          place = Sigfactory::LibraryPlaces::Place.new(method: "::#{method}", shapes: nil, **row.slice(:place, :asks, :passes, :any))
+          place = Sigfactory::LibraryPlaces::Place.new(method: "::#{method}", shapes: nil, **row.slice(:place, :asks, :passes, :any, :calls))
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: asks #{method} #{row.fetch(:place)}", premises:, typed: [], guards: [], assumed: assumed(folder),
                                               places: [place])
         end
@@ -305,10 +307,8 @@ module Contracts
       end
 
       # Hash's own compact_blank gives a Hash[K, V] of the receiver's K and V.
-      variables = Sigfactory::Contracts.variables(row.fetch(:type))
-      unknown = variables - VARIABLES.fetch(row.fetch(:method).split("#", 2).first, [])
-      raise Refused, "#{folder.name} gives #{row.fetch(:method)} a type that names #{unknown.join(', ')} not from the root: write ::Name, so the type reads the same wherever it is written" unless unknown.empty?
-
+      # Any other bare name stays a relative class name, for the walk below.
+      variables = Sigfactory::Contracts.variables(row.fetch(:type)) & VARIABLES.fetch(row.fetch(:method).split("#", 2).first, [])
       parsed = RBS::Parser.parse_method_type(format(row.fetch(:type), **STAND_INS), variables: variables.map(&:to_sym))
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type" unless parsed
 
@@ -332,7 +332,7 @@ module Contracts
 
     # A name of each kind for each value an app fills a type with, so that
     # the type parses.
-    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", application: "Application", accessor: "accessor", names: ":name",
+    STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", reader: "reader", text: "Text", application: "Application", accessor: "accessor", names: ":name",
                   statement: "statement", definition: "Definition", table: "Table", strategy: "strategy",
                   controller: "Controller", parameters: "Parameters", routes: "Routes", templates: ":name", partials: ":name", traits: "(:name)" }.freeze
 
@@ -363,7 +363,7 @@ module Contracts
         raise Refused, "#{folder.name} gives #{method}, which keeps its value in #{keeps}, and #{generator} in #{id} #{premise.path} writes no such variable" if kept && held.none? { kept.match?(_1) }
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem: premise.gem, path: premise.path, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: [], generator: premise.key, expands:, by: row.fetch(:by),
+                                        defined_by: nil, statement: text, reads: nil, reaches: keeps, writers: row.fetch(:writers), generator: premise.key, expands:, by: row.fetch(:by),
                                         partial: row.fetch(:partial, false))
     end
 
@@ -633,6 +633,20 @@ module Contracts
                                         answered_by:, by: row.fetch(:by), registry: row[:registry])
     end
 
+    # The member of a method that a newer version of the gem defines in
+    # another module: the shop's lock holds the earlier def alone, whose
+    # parameters it takes, and the reviewed list names the file of its own.
+    # An app that holds the newer version is asked for the def in that
+    # file, and other parameters there leave the method untyped.
+    def self.moved(folder, row, sources, lock, cache, reviewed)
+      method = row.fetch(:method)
+      own = premise(folder, method, reviewed)
+      earlier = member(folder, row.merge(method: row.fetch(:moved_from)), sources, lock, cache)
+      raise Refused, "#{folder.name} gives #{method}, which moved from #{row.fetch(:moved_from)} within #{own.path}: name it with no moved_from:" if own.path == earlier.path
+
+      earlier.with(owner: method.split("#", 2).first, path: own.path)
+    end
+
     # The calls whose methods Ruby says are defined on one shared line of
     # Active Support, which does not say which variable a reader reads:
     # the booted app says that, so a type of one names it with reads:.
@@ -671,7 +685,7 @@ module Contracts
                        "which does not say which variable it reads: name the variable with reads:, and the app answers which one its reader reads"
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, reaches: nil, writers: [], generator: nil,
+                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, reaches: nil, writers: row.fetch(:writers), generator: nil,
                                         expands: row[:expands], answered_by: row[:answered_by], by: row.fetch(:by))
 
     end
@@ -889,18 +903,23 @@ module Contracts
       end
     end
 
-    # The Ruby files of a gem of the shop's lock that name the variable,
-    # by path.
+    # The Ruby files of a gem that name the variable, by path. A gem that
+    # the shop's lock lacks is read in every version the cache holds: a
+    # version nobody reviewed can only add a writer, and archived_files
+    # refuses a cache that lacks a reviewed one.
     def self.mentioning(lock, cache, name, variable)
-      gem = Inventory.packages(lock, cache).find { _1[:name] == name } or raise Refused, "the shop's lock holds no #{name}"
-      found = {}
-      Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |path, entry|
-        next unless path.end_with?(".rb")
+      gem = Inventory.packages(lock, cache).find { _1[:name] == name }
+      ids = gem ? [gem.fetch(:id)] : Dir.glob("#{name}-[0-9]*.gem", base: cache).map { _1.delete_suffix(".gem") }.sort
+      raise Refused, "neither the shop's lock nor the cache holds #{name}: run `#{ARCHIVES}`" if ids.empty?
 
-        source = entry.read
-        found[path] = source if source.include?(variable)
+      ids.each_with_object({}) do |id, found|
+        Inventory.sources(File.join(cache, "#{id}.gem")) do |path, entry|
+          next unless path.end_with?(".rb")
+
+          source = entry.read
+          found[gem ? path : "#{path} of #{id}"] = source if source.include?(variable)
+        end
       end
-      found
     end
 
     # The lines of the tree that write the variable.

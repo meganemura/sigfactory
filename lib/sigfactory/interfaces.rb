@@ -426,6 +426,53 @@ module Sigfactory
       end
     end
 
+    # Action View's `tag` with no name gives its builder, which answers any
+    # name with an element, so no signature says what `tag.price_list` calls.
+    TAG = "::ActionView::Helpers::TagHelper#tag" #: String
+    TAG_BUILDER = "::ActionView::Helpers::TagHelper::TagBuilder" #: String
+
+    # The public methods of the builder that are no element.
+    BUILDERS_OWN = %w[attributes content_tag_string tag_options].freeze #: Array[String]
+
+    # What runs between such a call and the text of the element. Another one
+    # of the app's may ask an attribute for more. The checker says which `tag`
+    # it is.
+    BUILDING = %i[tag_builder build_tag_values define_element define_void_element define_self_closing_element method_missing tag_string self_closing_tag_string content_tag_string tag_options
+                  tag_option prefix_tag_option append_tag_option append_prefix_tag_option safe_join unwrapped_html_escape].freeze #: Array[Symbol]
+
+    # The same as targets, with the element that a call on `tag` makes, where
+    # the checker says that this `tag` is Action View's. A name that every
+    # object answers is no element, and neither is any where a text of the app
+    # names the builder or its class, since it may put another in its place.
+    # Turbo has a builder of that name too, for its streams.
+    # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
+    # @rbs texts: Hash[String, String] -- all of the app's code
+    # @rbs everyone: ^(String) -> bool
+    # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
+    # @rbs namespaces: Array[Facts::Namespace] -- the classes and modules of the booted app
+    #: (^(String, Prism::CallNode) -> Array[String], Hash[String, String], ^(String) -> bool, Array[Redefined::Definition], Array[Facts::Namespace]) -> (^(String, Prism::CallNode) -> Array[String])
+    def self.elements(targets, texts, everyone, definitions, namespaces)
+      return targets if texts.each_value.any? { _1.match?(/(?<!Streams::)TagBuilder|tag_builder/) }
+
+      builder = [TAG_BUILDER.delete_prefix("::"), "Object", "BasicObject"]
+      replaced = replaced_on(builder, definitions, texts, namespaces)
+      return targets if BUILDING.any?(&replaced)
+
+      # A name such as "button" stands in many texts of an app that give no
+      # object a method, so for an element only a definition counts.
+      given = replaced_on(builder, definitions, {}, namespaces)
+      objects = texts.each_value.flat_map { AssociationWrites.on_objects(_1) }.to_set #: Set[String?]
+
+      lambda do |path, call|
+        found = targets.call(path, call)
+        tag = call.receiver
+        next found unless found.empty? && tag.is_a?(Prism::CallNode) && tag.name == :tag && tag.receiver.nil? && tag.arguments.nil? && tag.block.nil?
+        next found if BUILDERS_OWN.include?(call.name.to_s) || everyone.call(call.name.to_s) || targets.call(path, tag) != [TAG] || given.call(call.name) || objects.intersect?(Set[nil, call.name.to_s])
+
+        ["#{TAG_BUILDER}##{call.name}"]
+      end
+    end
+
     # Whether no value that a def holds decides what a call on the receiver
     # reaches: it is self, a constant, or what a call on such a one gives
     # with no argument and no block, which has the type the signatures say.
@@ -485,6 +532,32 @@ module Sigfactory
                         (spelled ||= texts.each_value.flat_map { handed_on(_1) }.to_set).include?(name.to_s)
         end
       end
+    end
+
+    # The classes that an Array or a Hash is an object of, whatever the app
+    # defines, and Symbol, whose to_proc a `&:name` over a list calls.
+    LISTS = %w[Array Hash Symbol Object BasicObject].freeze #: Array[String]
+
+    # The same as replaced, for a call on an Array or a Hash that Ruby made,
+    # as a rest is. A method of any other class is none of its methods. One
+    # of a module may be, since the app may mix the module in.
+    # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
+    # @rbs texts: Hash[String, String] -- all of the app's code
+    # @rbs namespaces: Array[Facts::Namespace] -- the classes and modules of the booted app
+    #: (Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> (^(Symbol) -> bool)
+    def self.replaced_on_lists(definitions, texts, namespaces) = replaced_on(LISTS, definitions, texts, namespaces)
+
+    # The same for an object of any of the classes.
+    # @rbs classes: Array[String]
+    # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
+    # @rbs texts: Hash[String, String] -- all of the app's code
+    # @rbs namespaces: Array[Facts::Namespace] -- the classes and modules of the booted app
+    #: (Array[String], Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> (^(Symbol) -> bool)
+    def self.replaced_on(classes, definitions, texts, namespaces)
+      apart = namespaces.select { _1.kind == "class" && !classes.include?(_1.name) }
+      names = apart.to_set(&:name)
+      held = (namespaces - apart).flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
+      replaced(definitions.reject { |each| each.owners&.all? { |owner| names.include?(owner.delete_prefix("::")) } }, texts, held)
     end
 
     # The classes of Ruby whose `==` takes any object and asks it nothing.
@@ -547,11 +620,15 @@ module Sigfactory
     # and make none.
     RUNS = %i[send public_send __send__ try try! respond_to? assert_predicate refute_predicate assert_not_predicate].freeze #: Array[Symbol]
 
+    # The hooks of RSpec, which take the name of a scope: `before(:each)`.
+    HOOKS = %i[before after around prepend_before append_before prepend_after append_after].freeze #: Array[Symbol]
+
     # The names that a text spells, as a symbol or a string, where a macro
     # may take one for a method to make. `&:name`, an argument of RUNS, the
-    # value of a setting (`config.on_error = :raise`), and the key of an
-    # option that is true or false (`skip_before_action :a, raise: false`)
-    # make none.
+    # value of a setting (`config.on_error = :raise`), the key of an
+    # option that is true or false (`skip_before_action :a, raise: false`),
+    # and what a hook of RSpec takes make none. A `before` of the app's own
+    # that makes methods is a definition that Redefined sees.
     # @rbs text: String
     #: (String) -> Array[String]
     def self.handed_on(text)
@@ -566,7 +643,7 @@ module Sigfactory
           within = case node
                    when Prism::BlockArgumentNode, Prism::InterpolatedStringNode then false
                    when Prism::AssocNode then !node.value.is_a?(Prism::TrueNode) && !node.value.is_a?(Prism::FalseNode)
-                   when Prism::CallNode then !RUNS.include?(node.name) && !node.attribute_write?
+                   when Prism::CallNode then !RUNS.include?(node.name) && !node.attribute_write? && !(node.receiver.nil? && HOOKS.include?(node.name))
                    when Prism::ArgumentsNode then takes
                    else true
                    end
@@ -639,7 +716,7 @@ module Sigfactory
 
           asks(agreed(asked) { false }, known)
         end #: ^(Array[Hash[Symbol, Hash[String, bool]]?], Needs::place) -> [Hash[String, bool], Array[String]]
-        Needs.places(definition.node).each do |place, parameter|
+        Needs.all_places(definition.node).each do |place, parameter|
           next if known.typed.include?([owner, method, parameter.to_s])
 
           decision = Decision.new(owner:, method:, parameter: parameter.to_s, asks: [], passes: [], body: BODIES.fetch(0), given: [], block: takes_block?(definition.node), path: definition.path, line: location.start_line, reason: known.open[key], kept: false)
@@ -663,7 +740,8 @@ module Sigfactory
           next here << row unless value.empty?
 
           free = !any.nil? && [key, *family].all? { any.takes?(_1, place) }
-          silent << row.with(decision: decision.with(reason: free ? ANY : "no method is called on it on every way through the body"))
+          lost = [key, *family].filter_map { needs.unfollowed(_1, place) }.first unless free
+          silent << row.with(decision: decision.with(reason: free ? ANY : lost || "no method is called on it on every way through the body"))
         end
         # A parameter that takes any value may be a flag, and hangs on none.
         here, silent = InterfaceFlags.told(definition.node, here, silent, hangs: ->(row) { !any?(row.decision) }) do |place, flag, truth|
@@ -936,6 +1014,14 @@ module Sigfactory
           # A line that names an interface, as one on a block made of a method
           # does, speaks of the parameters that have it and of no other.
           near = rows.select { asked.call(_1, line.message) } if near.empty?
+          # Then the methods whose names the line holds, and then the file. Their
+          # rows are gone the next time, so a line that still stands takes every row.
+          if near.empty?
+            words = texts[line.path].to_s.lines[line.line - 1].to_s.scan(/\w+[?!]?/)
+            words << "initialize" if words.include?("new")
+            near = rows.select { words.include?(_1.decision.method.delete_prefix("self.")) }
+          end
+          near = rows.select { _1.decision.path == line.path } if near.empty?
           near = rows if near.empty?
           near.each { found[_1] ||= "the checker reads #{place} in another way with it" }
         end

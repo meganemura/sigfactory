@@ -23,11 +23,20 @@ module Sigfactory
     LEFT_OUT = {
       "::String#casecmp" => "nil for a text of another encoding",
       "::String#casecmp?" => "nil for a text of another encoding",
+      # `to_enum(:each) { size }` says what the size is.
+      "::Enumerator#size" => "what a block says",
       "::Module#<" => "nil for a class of another line",
       "::Module#<=" => "nil for a class of another line",
       "::Module#>" => "nil for a class of another line",
       "::Module#>=" => "nil for a class of another line"
     }.freeze #: Hash[String, String]
+
+    # What a number does with another object that has a `coerce`: Ruby gives
+    # what the operator gives on the two objects of the pair.
+    COERCING = /\A::(?:Integer|Float|Rational|Complex|Numeric)#(?:[-+*\/%&|^]|\*\*|<=>|[<>]=?|div|modulo|divmod|remainder|fdiv|quo|pow)\z/ #: Regexp
+
+    # A number of Ruby's own, by the class or as a literal.
+    NUMBER = /\A(?:-?\d|::(?:Integer|Float|Rational|Complex)\z)/ #: Regexp
 
     # A fold with a block and no start gives nil on what holds nothing. One
     # with arguments has a start, or names a method and is untyped.
@@ -69,16 +78,17 @@ module Sigfactory
     # one of the two answers these names as it does, and the checkers print
     # its name, or `self`, as the receiver, so every such name is held where
     # the project has one. lists says that the project gives some object a
-    # to_a or a to_ary.
+    # to_a or a to_ary, and coerces that it gives some object a coerce.
     # @rbs calls: Array[Parameters::Call]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs lists: bool
-    #: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool) -> Array[[String, Integer, String]]
-    def self.wrong(calls, hierarchy, lists: false)
+    # @rbs coerces: bool
+    #: (Array[Parameters::Call], Receivers::Hierarchy, ?lists: bool, ?coerces: bool) -> Array[[String, Integer, String]]
+    def self.wrong(calls, hierarchy, lists: false, coerces: false)
       own = hierarchy.parents.each_value.filter_map { _1&.delete_prefix("::") }.uniq.select { _1.start_with?("Enumerator") }
       found = [] #: Array[[String, Integer, String]]
       calls.each do |call|
-        why = why(call, own, lists)
+        why = why(call, own, lists, coerces)
         found << [call.path, call.line, "`#{call.name}` on line #{call.line} gives #{why}, which Ruby's signature does not say"] if why
       end
       found.uniq
@@ -87,12 +97,16 @@ module Sigfactory
     # @rbs call: Parameters::Call
     # @rbs own: Array[String]
     # @rbs lists: bool
-    #: (Parameters::Call, Array[String], bool) -> String?
-    def self.why(call, own, lists)
+    # @rbs coerces: bool
+    #: (Parameters::Call, Array[String], bool, bool) -> String?
+    def self.why(call, own, lists, coerces)
       return unless call.kind == "typed"
 
       left_out = call.reached.filter_map { LEFT_OUT[_1] }.first
       return left_out if left_out
+      if coerces && call.reached.any? { COERCING.match?(_1) } && !Results.arms(call.arguments.first&.last.to_s).all? { NUMBER.match?(_1) }
+        return "what the `coerce` of the other object leads to"
+      end
       return "nil where there is nothing to fold" if call.arguments.empty? && call.reached.any? { FOLDS.include?(_1) }
 
       if call.reached.any? { LISTED.include?(_1) }

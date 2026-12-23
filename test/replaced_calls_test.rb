@@ -50,7 +50,7 @@ class ReplacedCallsTest < Minitest::Test
     mixed = lambda do |text, hooks, own = ""|
       texts = { "lib/loud.rb" => "module Loud\n  def go = 1\nend\n#{text}\n", "lib/own.rb" => own }
       Sigfactory::ReplacedCalls.new(texts, {}, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud].to_set, mixins: {}), ->(_) { false },
-                                    booted: { ran: texts.keys.to_set, held: Set["Shelf"], named: Set["Shelf"], hooks: }).mixed
+                                    booted: { ran: texts.keys.to_set, held: Set["Shelf"], named: Set["Shelf"], hooks:, holds: {} }).mixed
     end
     block = "Rails.autoloaders.once.on_load(\"Shop::Shelf\") { ::Shop::Shelf.prepend Loud }"
     known = { "Shop::Shelf" => "Shop::Shelf" }
@@ -62,12 +62,23 @@ class ReplacedCallsTest < Minitest::Test
      "Rails.autoloaders.main.on_load(:\"Shop::Shelf\") { ::Shop::Shelf.prepend Loud }"].each { |text| assert_equal Set["Loud"], mixed.(text, known), text }
   end
 
+  # RSpec's matcher of the name is what a spec expects.
+  def test_an_include_of_a_spec_that_expects_nothing_mixes_the_module_in
+    mixed = lambda do |text|
+      texts = { "lib/loud.rb" => "module Loud\n  def go = 1\nend\n", "spec/shelf_spec.rb" => text }
+      Sigfactory::ReplacedCalls.new(texts, {}, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud].to_set, mixins: {}), ->(_) { false },
+                                    booted: { ran: Set["lib/loud.rb"], held: Set["Shelf"], named: Set["Shelf"], hooks: {}, holds: {} }).mixed
+    end
+    ["RSpec.describe Shelf do\n  it do\n    all.each { |one| expect(one).to include(Loud) }\n    expect(all).not_to be_empty.and(include([Loud]))\n  end\nend", "module Asks\n  def go = is_expected.to(include(Loud))\nend"].each { |text| assert_equal Set[], mixed.(text), text }
+    ["class Shelf\n  include Loud\nend", "Shelf.class_eval { include Loud }", "it { Class.new(Shelf) { include Loud } }", "class Shelf\n  expect(1).to(include(Loud))\nend"].each { |text| assert_equal Set["Loud"], mixed.(text), text }
+  end
+
   # The facts say what a class of a library holds, and nothing of an object.
   def test_a_module_that_the_boot_gave_to_a_class_it_names_is_on_no_other_object
     given = lambda do |text|
       texts = { "lib/loud.rb" => "module Loud\n  def go = 1\nend\n#{text}\n" }
       Sigfactory::ReplacedCalls.new(texts, {}, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud].to_set, mixins: {}), ->(_) { false },
-                                    booted: { ran: texts.keys.to_set, held: Set["Shelf"], named: Set["Kit::Shelf"], hooks: {} }).given
+                                    booted: { ran: texts.keys.to_set, held: Set["Shelf"], named: Set["Kit::Shelf"], hooks: {}, holds: {} }).given
     end
     assert_equal Set[], given.("::Kit::Shelf.include Loud")
     ["Shelf.include Loud", "Other::Shelf.include Loud", "shelf.extend(Loud)", "def late = Kit::Shelf.include(Loud)"].each { |text| assert_equal Set["Loud"], given.(text), text }
@@ -207,6 +218,41 @@ class ReplacedCallsTest < Minitest::Test
   end
 
   # The object may answer a call on self with what no def of its class shows.
+  # What the known holders of a module answer says nothing of an object that
+  # code hands the module to, or that holds a module of Ruby's own.
+  def test_a_module_that_objects_out_of_sight_may_hold
+    unseen = lambda do |code, name, library: false|
+      texts = { "a.rb" => code }
+      Sigfactory::ReplacedCalls.new(texts, texts, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud Quiet].to_set, mixins: { "Quiet" => %w[Loud] }), ->(each) { LIBRARY.include?(each) }).held_unseen?(name, library)
+    end
+    handing = "class Run\n  def go(kind) = kind.include(Quiet)\nend"
+
+    assert unseen.(handing, "Quiet")
+    assert unseen.(handing, "Loud")
+    assert unseen.(handing, "Quiet::ClassMethods")
+    assert unseen.("class Run\n  def go(kind, mod) = kind.include(mod)\nend", "Loud")
+    assert unseen.("class Box\nend", "Comparable", library: true)
+    refute unseen.("class Box\n  include Quiet\nend", "Quiet")
+    refute unseen.(handing, "Run")
+  end
+
+  # The booted app shows what a class it names mixes in, also where the facts
+  # do not say that the boot ran the file, as one that code loads by its path.
+  def test_a_module_that_the_booted_app_shows_on_the_class_a_text_names_is_in_sight
+    unseen = lambda do |code, on: { false => %w[Loud], true => %w[Loud] }, more: {}|
+      texts = { "a.rb" => code }
+      booted = { ran: Set.new, held: Set["Errors"], named: Set["Kit::Errors", "Card"], hooks: {}, holds: { "Kit::Errors" => on, "Card" => { false => [], true => [] } }.merge(more) }
+      Sigfactory::ReplacedCalls.new(texts, texts, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud].to_set, mixins: {}), ->(each) { LIBRARY.include?(each) }, booted:).held_unseen?("Loud", false)
+    end
+    on_class = ["Kit::Errors.include Loud", "Kit::Errors.singleton_class.prepend Loud", "Kit::Errors.extend(Loud)", "Errors.include(Loud)", "def go = Kit::Errors.include(Loud)", "class Kit::Errors\n  include Loud\nend"]
+    on_class.each { |code| refute unseen.(code), code }
+    on_class.each { |code| assert unseen.(code, on: { false => [], true => [] }), code }
+    ["Card.include(Loud)", "def go(errors) = errors.extend(Loud)", "Errors = Card.new\nErrors.extend(Loud)", "card.singleton_class.prepend(Loud)", "run { include Loud }", "Kit::Errors.send(:include, Loud)",
+     "Kit::Errors.include(Loud)\nCard.include(Loud)", "Kit::Errors.include(pick)"].each { |code| assert unseen.(code), code }
+    assert unseen.("Kit::Errors.extend(Loud)", on: { false => %w[Loud], true => [] }), "on its objects alone"
+    assert unseen.("Errors.include(Loud)", more: { "Late::Errors" => { false => [], true => [] } }), "either of two classes"
+  end
+
   def test_a_module_that_runs_on_an_object_of_a_made_class_is_given
     given = lambda do |code|
       texts = { "a.rb" => code }

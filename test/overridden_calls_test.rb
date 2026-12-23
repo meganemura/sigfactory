@@ -44,6 +44,33 @@ class OverriddenCallsTest < Minitest::Test
     assert_equal [["Box", false], ["Box", true]], found(call("to_s", 6, ["::Module#to_s"]), first: nil).last.map { _1.take(2) }
   end
 
+  # An error's message is what its to_s says, which the class itself may define.
+  def test_the_message_of_an_error_asks_for_its_to_s
+    asked = lambda do |reached|
+      seen = []
+      calls = Sigfactory::OverriddenCalls.new({ "box.rb" => SOURCE }, Set.new, ->(*) {}, written: ->(owner, name) { seen << [owner, name] && "Broken#to_s" })
+      [calls.found([], [call("message", 4, [reached], receiver: "local", type: "::Broken")]), seen]
+    end
+    assert_equal [[["box.rb", 4, "message", "Broken#to_s"]], [["Broken", "to_s"]]], asked.("::Exception#message")
+    assert_equal [[], []], asked.("::Letter#message")
+  end
+
+  # The checkers type `self.class` in a module as the module's own object, and
+  # Ruby gives the class of the object that holds it. A constant is no such value.
+  def test_the_class_of_self_asks_for_the_classes_that_may_hold_the_module
+    asked = lambda do |receiver, passed: nil|
+      seen = []
+      each = passed || call("name", 2, ["::Module#name"], receiver:, type: "singleton(::Shown)")
+      calls = Sigfactory::OverriddenCalls.new({ "box.rb" => SOURCE }, Set.new, ->(*) {}, hosted: ->(owner, name, _) { seen << [owner, name] && "Box.name" })
+      [calls.found([], [each]), seen]
+    end
+    assert_equal [[["box.rb", 2, "name", "Box.name"]], [["Shown", "name"]]], asked.("send")
+    ["const", "self", nil].each { assert_equal [[], []], asked.(_1), _1.inspect }
+    # `[self.class].map(&:to_s)`
+    listed = call("map", 4, ["::Array#map"], receiver: "array", type: "::Array[singleton(::Shown)]")
+    assert_includes asked.("array", passed: listed).last, ["Shown", "to_s"]
+  end
+
   # RSpec runs the block of a group on the group's class, and an example's on
   # an instance of it.
   def test_a_call_on_self_in_an_example_group_asks_for_the_class_of_the_group

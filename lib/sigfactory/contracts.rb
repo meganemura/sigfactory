@@ -159,7 +159,8 @@ module Sigfactory
 # value of Ruby's own class, as TimeWithZone#hour calls Time#hour. Ruby
 # defines them, or Active Support does in front of Ruby, so no gem's file
 # holds the premise. The booted app says who answers each, and it must be
-# Ruby or a def of by; the app's texts are read for each as for calls.
+# Ruby or a def of by; the app's texts are read for each as closed has
+# them read for calls, whether the member is closed or not.
 # core_as names the defs of by that answer one of them under another
 # name, as Active Support's plus_with_duration answers Time#+.
 #
@@ -679,14 +680,15 @@ end
       return [member] unless source
 
       values = expansions&.fetch(source, nil) || [] #: Array[Hash[String, String]]
-      named = [member.owner, member.name, member.type, member.reaches.to_s, *member.by].join.scan(/%\{(\w+)\}/).flatten.uniq
+      named = [member.owner, member.name, member.type, member.reaches.to_s, *member.by, *member.kept_names].join.scan(/%\{(\w+)\}/).flatten.uniq
       values.filter_map do |value|
         next unless named.all? { value.key?(_1) }
 
         fill = value.to_h { [_1.to_sym, _2] }
         reaches = member.reaches
         member.with(owner: format(member.owner, **fill), name: format(member.name, **fill), type: format(member.type, **fill),
-                    reaches: reaches && format(reaches, **fill), by: member.by.map { format(_1, **fill) }, expands: nil)
+                    reaches: reaches && format(reaches, **fill), by: member.by.map { format(_1, **fill) },
+                    kept_names: member.kept_names.map { format(_1, **fill) }, expands: nil)
       end
     end
 
@@ -1155,8 +1157,8 @@ end
     #: (untyped, String) -> String
     def self.string(value, at) = value.is_a?(String) ? value : raise(Invalid, "#{at}: expected string, got #{value.inspect}")
 
-    # A row that says neither what the method asks nor that it asks nothing
-    # says nothing, and one that says both contradicts itself.
+    # A row that says neither what the method asks nor that it takes any value
+    # says nothing, and one that takes any value takes nil and false too.
     # @rbs found: untyped
     # @rbs at: String
     #: (untyped, String) -> LibraryPlaces::Place
@@ -1164,8 +1166,9 @@ end
       row = hash(found, at)
       place = row["place"].is_a?(Integer) ? row["place"] : string(row["place"], "#{at}.place") #: Integer | String
       entry = LibraryPlaces::Place.new(method: string(row["method"], "#{at}.method"), place:, asks: list(row["asks"], "#{at}.asks").map { string(_1, "#{at}.asks") },
-                                       passes: list(row["passes"], "#{at}.passes").map { string(_1, "#{at}.passes") }, any: boolean(row["any"], "#{at}.any"), shapes: nil)
-      raise Invalid, "#{at}: a place either takes any value or asks for something" if entry.any != entry.asks.empty? || (entry.any && !entry.passes.empty?)
+                                       passes: list(row["passes"], "#{at}.passes").map { string(_1, "#{at}.passes") }, any: boolean(row["any"], "#{at}.any"),
+                                       calls: list(row.fetch("calls", []), "#{at}.calls").map { string(_1, "#{at}.calls") }, shapes: nil)
+      raise Invalid, "#{at}: a place takes any value, nil and false among them, or asks for something" if entry.any ? !entry.passes.empty? : entry.asks.empty?
 
       entry
     end

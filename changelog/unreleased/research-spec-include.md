@@ -1,0 +1,1 @@
+- An `include` in a spec that stands in a class, in `Class.new(Note) { }`, or in `Note.class_eval { }` counts as mixing the module in, so a method that the module answers has no type from the class above. Only what `expect(...).to` is given is RSpec's matcher.

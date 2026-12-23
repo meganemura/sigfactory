@@ -14,6 +14,7 @@ require_relative "kept_refusals"
 require_relative "asked_defs"
 require_relative "assigned"
 require_relative "declarations"
+require_relative "declared_overloads"
 
 module Sigfactory
   # A project that scarp type checks: a checker that reports what Steep
@@ -35,10 +36,19 @@ module Sigfactory
     # @rbs @with_results: bool
     # @rbs @checked_key: String?
     # @rbs @refusals: KeptRefusals
+    # @rbs @overloads: DeclaredOverloads
+    # @rbs @overloads_key: String?
+    # @rbs @library_texts: [untyped, Hash[String, String]]?
 
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
     CHECKER = "SIGFACTORY_CHECKER" #: String
+
+    # The arguments that may give any number of values.
+    SPREADS = %w[splat forwarded_args forwarded_restarg forwarded_kwrestarg].freeze #: Array[String]
+
+    # The nodes under which the checker keeps a call with a block of its own.
+    BLOCK_CALLS = %w[block numblock itblock].freeze #: Array[String]
 
     UNTYPED_ANSWERS = "--untyped-answers" #: String
 
@@ -54,6 +64,7 @@ module Sigfactory
     def initialize(root, refusals: nil)
       super(root)
       @refusals = KeptRefusals.new(refusals)
+      @overloads = DeclaredOverloads.new
     end
 
     # Whether scarp can check a project here: its gem is installed with the
@@ -332,7 +343,7 @@ module Sigfactory
           path: path, line: entry.dig("start", "line"), name: entry.fetch("method_name"), kind: kind,
           receiver: receiver && receiver["node"], receiver_type: receiver && entry["receiver_type"],
           reached: kind == "typed" ? Parameters.answered((entry["method_decls"] || []).uniq.sort, entry.fetch("method_name"), entry["receiver_type"]) : [],
-          arguments: arguments, keywords: (entry["keywords"] || {}).transform_values { _1 || "untyped" }, spread: spread
+          arguments: arguments, keywords: (entry["keywords"] || {}).transform_values { _1 || "untyped" }, spread: spread, placed: nil
         )
       end
     end
@@ -350,9 +361,10 @@ module Sigfactory
       # mismatch on them.
       files = check(results: self.class.results_supported?)
       asked = {} #: Hash[String, String]
+      silent = paths.empty? ? only_read : Set.new #: Set[String]
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
       files.keys.sort.each do |path|
-        next unless paths.empty? || paths.include?(path)
+        next unless paths.empty? ? !silent.include?(path) : paths.include?(path)
 
         file = files.fetch(path)
         if file["kind"] == "signature"
@@ -599,7 +611,8 @@ module Sigfactory
       after_start && before_end
     end
 
-    # An independent terminal literal survives an earlier overload choice.
+    # An independent terminal literal survives an earlier overload choice, and
+    # so do the literals of one class that every branch at the end gives.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
     # @rbs root: untyped
@@ -617,19 +630,31 @@ module Sigfactory
         next row unless definitions && definitions.one?
 
         body = definitions.first.children.last
-        next row unless body && body.type == :begin
+        next row unless body
 
         pending = [body] #: Array[untyped]
         pending.each { |node| pending.concat(node.children.grep(::Parser::AST::Node)) }
         next row if pending.any? { |node| %i[block numblock itblock rescue ensure retry redo break next return yield super zsuper def defs class module sclass].include?(node.type) }
 
-        last = body.children.last
-        next row unless last
+        types = terminal_values(body).map { _1 && LITERALS[_1.type] }.uniq
+        next row unless types.one? && types.first && entry["body_type"] == types.first
 
-        type = { str: "::String", dstr: "::String", int: "::Integer", sym: "::Symbol", float: "::Float" }[last.type]
-        next row unless type && entry["body_type"] == type
+        row.with(body: types.first)
+      end
+    end
 
-        row.with(body: type)
+    LITERALS = { str: "::String", dstr: "::String", int: "::Integer", sym: "::Symbol", float: "::Float" }.freeze #: Hash[Symbol, String]
+
+    # The nodes a body may end with, one for each branch at its end, and nil
+    # for a branch that the text leaves out, which gives nil.
+    # @rbs node: untyped
+    #: (untyped) -> Array[untyped]
+    def terminal_values(node)
+      case node&.type
+      when :begin then terminal_values(node.children.last)
+      when :if then node.children.drop(1).flat_map { terminal_values(_1) }
+      when :case then [*node.children[1..-2].map { _1.children.last }, node.children.last].flat_map { terminal_values(_1) }
+      else [node]
       end
     end
 
@@ -691,17 +716,33 @@ module Sigfactory
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
-        next [] if @templates.key?(path)
 
-        entries = file["locals"] || []
-        containers = entries.select { self.class.holds_elements?(_1.fetch("type")) }.map { [_1.dig("start", "line"), _1.dig("start", "column")] }
-        handed = containers.empty? ? Set.new : self.class.handed_writes(own_text(path), self.class.calls_from(file), containers.to_set)
-        entries.map do |entry|
-          place = [entry.dig("start", "line"), entry.dig("start", "column")]
-          Reassigned::LocalWrite.new(path: path, line: place[0], column: place[1],
-                                     name: entry.fetch("name"), type: self.class.exact(entry, entry.fetch("type")),
-                                     loose: self.class.exact(entry, entry.fetch("type")) != entry.fetch("type") || handed.include?(place))
-        end
+        @templates.key?(path) ? [] : local_writes_in(path, file)
+      end
+    end
+
+    #: () -> Array[Reassigned::LocalWrite]
+    def template_local_writes
+      files = files_with_results
+      @templates.keys.flat_map do |path|
+        file = files[path]
+        file && file["kind"] == "ruby" && file["status"] == "typed" ? local_writes_in(path, file) : []
+      end
+    end
+
+    # The writes of locals in one file of scarp's document.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    #: (String, Hash[String, untyped]) -> Array[Reassigned::LocalWrite]
+    def local_writes_in(path, file)
+      entries = file["locals"] || []
+      containers = entries.select { self.class.holds_elements?(_1.fetch("type")) }.map { [_1.dig("start", "line"), _1.dig("start", "column")] }
+      handed = containers.empty? ? Set.new : self.class.handed_writes(@templates[path]&.text || own_text(path), self.class.calls_from(file), containers.to_set)
+      entries.map do |entry|
+        place = [entry.dig("start", "line"), entry.dig("start", "column")]
+        Reassigned::LocalWrite.new(path: path, line: place[0], column: place[1],
+                                   name: entry.fetch("name"), type: self.class.exact(entry, entry.fetch("type")),
+                                   loose: self.class.exact(entry, entry.fetch("type")) != entry.fetch("type") || handed.include?(place))
       end
     end
 
@@ -712,24 +753,75 @@ module Sigfactory
       found = files.keys.sort.flat_map do |path|
         file = files.fetch(path)
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
-        next [] if @templates.key?(path)
 
-        root, parents = tree(path)
-        calls = self.class.unread_hashes(own_text(path), self.class.calls_from(file))
-        next calls unless root
-
-        # The calls document lacks overload alternatives. A typed result
-        # selected with an unknown input cannot certify another argument.
-        choices = Set.new #: Set[[Integer, String]]
-        (file["calls"] || []).each do |entry|
-          next unless entry["kind"] == "typed" && entry["return_type"] != "untyped"
-          next unless (entry["arguments"] || []).any? { _1["type"] == "untyped" } || (entry["keywords"] || {}).value?("untyped")
-
-          choices << [entry.dig("start", "line"), entry.fetch("method_name")]
-        end
-        hold_loop_arguments(calls, root, parents, choices)
+        @templates.key?(path) ? [] : calls_in(path, file)
       end #: Array[Parameters::Call]
       Interfaces.unsettled(found)
+    end
+
+    #: () -> Array[Parameters::Call]
+    def template_calls
+      files = @files || check
+      found = @templates.keys.flat_map do |path|
+        file = files[path]
+        file && file["kind"] == "ruby" && file["status"] == "typed" ? calls_in(path, file) : []
+      end
+      Interfaces.unsettled(found)
+    end
+
+    # The calls of one file of scarp's document.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    #: (String, Hash[String, untyped]) -> Array[Parameters::Call]
+    def calls_in(path, file)
+      root, parents = tree(path)
+      calls = self.class.unread_hashes(@templates[path]&.text || own_text(path), self.class.calls_from(file))
+      return calls unless root
+
+      # A typed result selected with an unknown input cannot certify
+      # another argument. The document lacks the overloads, so the
+      # signatures say whether the call can reach two that differ.
+      choices = Set.new #: Set[[Integer, String]]
+      (file["calls"] || []).each do |entry|
+        next unless entry["kind"] == "typed" && entry["return_type"] != "untyped"
+        # The type of a hash literal leaves an untyped element out.
+        given = (entry["arguments"] || []).map { _1["node"] == "hash" ? "untyped" : _1["type"] || "untyped" }
+        given.concat((entry["keywords"] || {}).values.map { _1.nil? || _1.start_with?("{", "::Hash[") ? "untyped" : _1 })
+        next unless given.any? { _1.include?("untyped") }
+        next if declared_overloads.agree?(entry["method_decls"] || [], shapes_of(entry))
+
+        choices << [entry.dig("start", "line"), entry.fetch("method_name")]
+      end
+      hold_loop_arguments(calls, root, parents, choices)
+    end
+
+    # The ways a call of the document may be read by Overloads: with its
+    # block where the document shows one, else with and without.
+    # @rbs entry: Hash[String, untyped]
+    #: (Hash[String, untyped]) -> Array[Overloads::Call]
+    def shapes_of(entry)
+      nodes = (entry["arguments"] || []).map { _1["node"] }
+      spread, single = nodes.partition { SPREADS.include?(_1) }
+      blocks = entry.key?("block_pass") || BLOCK_CALLS.include?(entry["node"]) ? [true] : [true, false]
+      blocks.map do |block|
+        Overloads::Call.new(positionals: single.size, splat: !spread.empty?, keywords: (entry["keywords"] || {}).keys,
+                            keyword_splat: !(entry["keyword_splats"] || []).empty?, block: block)
+      end
+    end
+
+    # What the signatures of this check say of the overloads of a method.
+    #: () -> DeclaredOverloads
+    def declared_overloads
+      return @overloads if @overloads_key == @checked_key
+
+      # Another Steepfile text may name other libraries (Project#reading).
+      steep, texts = @library_texts
+      unless texts && steep.equal?(@steep)
+        texts = Declarations.library_files(@steep.targets.map(&:new_env_loader)).to_h { |path, text| [path.to_s, text] }
+        @library_texts = [@steep, texts]
+      end
+      @overloads_key = @checked_key
+      @overloads.read(texts.merge(signature_files.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }))
     end
 
     # The files of scarp's document, which is the calls JSON a rename tool

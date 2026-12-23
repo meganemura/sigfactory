@@ -18,6 +18,12 @@ module Sigfactory
 
     self.@untyped_answers_supported: bool
 
+    @library_texts: [ untyped, Hash[String, String] ]?
+
+    @overloads_key: String?
+
+    @overloads: DeclaredOverloads
+
     @refusals: KeptRefusals
 
     @checked_key: String?
@@ -31,6 +37,12 @@ module Sigfactory
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
     CHECKER: String
+
+    # The arguments that may give any number of values.
+    SPREADS: Array[String]
+
+    # The nodes under which the checker keeps a call with a block of its own.
+    BLOCK_CALLS: Array[String]
 
     UNTYPED_ANSWERS: String
 
@@ -232,7 +244,8 @@ module Sigfactory
     # : (untyped, Integer, Integer) -> bool
     def holds_place?: (untyped, Integer, Integer) -> bool
 
-    # An independent terminal literal survives an earlier overload choice.
+    # An independent terminal literal survives an earlier overload choice, and
+    # so do the literals of one class that every branch at the end gives.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
     # @rbs root: untyped
@@ -240,6 +253,14 @@ module Sigfactory
     # @rbs unknown: Set[[Integer, String, bool]]
     # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
     def with_literal_exits: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[ Integer, String, bool ]]) -> Array[Results::Result]
+
+    LITERALS: Hash[Symbol, String]
+
+    # The nodes a body may end with, one for each branch at its end, and nil
+    # for a branch that the text leaves out, which gives nil.
+    # @rbs node: untyped
+    # : (untyped) -> Array[untyped]
+    def terminal_values: (untyped) -> Array[untyped]
 
     # A def that ends with a respond_to block takes the union of its arms
     # (FormatArms).
@@ -262,9 +283,37 @@ module Sigfactory
     # : (?Array[String]) -> Array[Reassigned::LocalWrite]
     def local_writes: (?Array[String]) -> Array[Reassigned::LocalWrite]
 
+    # : () -> Array[Reassigned::LocalWrite]
+    def template_local_writes: () -> Array[Reassigned::LocalWrite]
+
+    # The writes of locals in one file of scarp's document.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    # : (String, Hash[String, untyped]) -> Array[Reassigned::LocalWrite]
+    def local_writes_in: (String, Hash[String, untyped]) -> Array[Reassigned::LocalWrite]
+
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Parameters::Call]
     def calls: (?Array[String]) -> Array[Parameters::Call]
+
+    # : () -> Array[Parameters::Call]
+    def template_calls: () -> Array[Parameters::Call]
+
+    # The calls of one file of scarp's document.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    # : (String, Hash[String, untyped]) -> Array[Parameters::Call]
+    def calls_in: (String, Hash[String, untyped]) -> Array[Parameters::Call]
+
+    # The ways a call of the document may be read by Overloads: with its
+    # block where the document shows one, else with and without.
+    # @rbs entry: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> Array[Overloads::Call]
+    def shapes_of: (Hash[String, untyped]) -> Array[Overloads::Call]
+
+    # What the signatures of this check say of the overloads of a method.
+    # : () -> DeclaredOverloads
+    def declared_overloads: () -> DeclaredOverloads
 
     # The files of scarp's document, which is the calls JSON a rename tool
     # reads, templates included: path, kind, status, calls, and

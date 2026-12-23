@@ -11,7 +11,7 @@ require "sigfactory/workspace"
 # hands Workspace#written_variables small texts and asks whether what the
 # texts do takes the type away.
 class LibraryValuesTest < Minitest::Test
-  SHIPPED = Sigfactory::Contracts.shipped.select { _1.name.start_with?("actionpack/cookies", "actionpack/sent_files", "railties/application_keys", "railties/application_routes", "actionmailer/mailer_mail") }
+  SHIPPED = Sigfactory::Contracts.shipped.select { _1.name.start_with?("actionpack/cookies", "actionpack/sent_files", "railties/application_keys", "railties/application_routes", "actionpack/controller_helpers", "actionmailer/mailer_mail") }
   MEMBERS = Sigfactory::Contracts.expand(SHIPPED, Shop.facts.expansions).flat_map(&:typed)
 
   # The keys under which the check finds a place that takes the member's
@@ -21,14 +21,14 @@ class LibraryValuesTest < Minitest::Test
      *member.makes.map { "#{Sigfactory::Contracts.factory(_1)}#new" }].compact
   end
 
-  def found(files)
+  def found(files, facts = Shop.facts)
     Dir.mktmpdir do |root|
       files.each do |path, code|
         full = File.join(root, path)
         FileUtils.mkdir_p(File.dirname(full))
         File.write(full, code)
       end
-      Sigfactory::Workspace.new(root, contracts: SHIPPED).send(:written_variables, files.keys.grep(%r{\A(?:app|lib)/.*\.rb\z}), Shop.facts)
+      Sigfactory::Workspace.new(root, contracts: SHIPPED).send(:written_variables, files.keys.grep(%r{\A(?:app|lib)/.*\.rb\z}), facts)
     end
   end
 
@@ -166,5 +166,17 @@ class LibraryValuesTest < Minitest::Test
     assert_withheld(routes, "def change = #{helpers}.define_singleton_method(:order_path) { 7 }", "def held = #{helpers}",
                     { "app/models/late.rb" => "1", "config/initializers/routes.rb" => "#{helpers}.extend(Loud)" },
                     "class Shop::Application\n  def routes = 7\nend", "def swap = Rails.application.define_singleton_method(:routes) { 7 }")
+  end
+
+  # Two variables keep a controller's view, and helper adds a module to it.
+  def test_a_text_that_may_give_a_controller_another_view
+    facts = Shop.facts.with(expansions: Shop.facts.expansions.merge("controller_helpers" => [{ "controller" => "CardsController" }]))
+    member = "CardsController#helpers"
+    gone = ->(text, path = "app/models/late.rb") { found({ path => text }, facts).key?(member) }
+    ["def change = CardsController.helper(Loud)", "class CardsController\n  def change = @_helper_proxy = 7\nend", "def change = CardsController._helpers = Loud",
+     "def change = CardsController.clear_helpers", "def change = CardsController.instance_variable_set(:@view_context_class, Loud)"].each { |text| assert gone.(text), text }
+    # The boot ran the body of the first file and no line of the other.
+    ["app/models/order.rb", "app/models/late.rb"].zip([false, true]) { |path, counts| assert_equal counts, gone.("class CardsController\n  helper Loud\nend", path), path }
+    ["def mark = CardsController.helpers.mark", "def helpers = CardsController.helpers"].each { |text| refute gone.(text), text }
   end
 end

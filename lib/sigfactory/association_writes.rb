@@ -47,7 +47,7 @@ module Sigfactory
     # @rbs @related: ^(String) -> Array[String]
     # @rbs @definitions: Array[Redefined::Definition]
     # @rbs @modules: Set[String]
-    # @rbs @given: Hash[[String, String, bool], bool]
+    # @rbs @given: Hash[[String, String, bool], Integer]
 
     # Whether the app's code may make an object that passes for one of
     # another class: a text writes such a class, or names one that the
@@ -58,6 +58,50 @@ module Sigfactory
     def self.stood_in?(texts, stand_ins)
       texts.each_value.any? { _1.match?(BARE) } || StandIns.named?(texts, stand_ins)
     end
+
+    # The names that a text gives a method on one object: a `def self.tag` or a
+    # `class << self` in a block or in another def, where self is the object
+    # that the code runs on, a `def order.tag` anywhere, and what
+    # define_singleton_method makes, called or named. nil among them is a
+    # name that the text does not write.
+    # @rbs text: String
+    #: (String) -> Array[String?]
+    def self.on_objects(text)
+      found = [] #: Array[String?]
+      queue = [[Prism.parse(text).value, false, false]] #: Array[[Prism::node, bool, bool]]
+      while (entry = queue.pop)
+        node, inside, opened = entry
+        one = ->(object) { object.is_a?(Prism::SelfNode) ? inside : !object.is_a?(Prism::ConstantReadNode) && !object.is_a?(Prism::ConstantPathNode) } #: ^(Prism::node) -> bool
+        case node
+        when Prism::DefNode
+          receiver = node.receiver
+          found << node.name.to_s if receiver.nil? ? opened : one.(receiver)
+          inside = true
+        when Prism::SingletonClassNode then opened = one.(node.expression)
+        when Prism::ClassNode, Prism::ModuleNode then opened = false
+        when Prism::BlockNode, Prism::LambdaNode then inside = true
+        when Prism::CallNode
+          given = node.arguments&.arguments || [] #: Array[Prism::node]
+          if node.name == ONE_OBJECT
+            found << written(given.first) if (receiver = node.receiver) ? one.(receiver) : inside
+          elsif (at = given.index { written(_1) == ONE_OBJECT.to_s })
+            # `send(:define_singleton_method, :tag)` names it, and a method
+            # object may be called with any name.
+            found << written(given[at + 1])
+          end
+        end
+        node.compact_child_nodes.each { queue << [_1, inside, opened] }
+      end
+      found
+    end
+
+    # The method of Ruby's that gives one object a method.
+    ONE_OBJECT = :define_singleton_method #: Symbol
+
+    # The name that a symbol or a string writes, or nil.
+    # @rbs node: Prism::node?
+    #: (Prism::node?) -> String?
+    def self.written(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil
 
     # models gives each model's belongs_to associations with the class each
     # takes, and columns the names whose writers Active Record makes for it,
@@ -90,6 +134,25 @@ module Sigfactory
       common = found.first or return {}
 
       common.select { |place, taken| found.all? { _1[place] == taken } }
+    end
+
+    # How many places of the app's texts may give the model a method of the
+    # name in place of Active Record's: on the model, on a class or a module
+    # above or below it, on a module that code may mix into it later, or on
+    # an owner that the text does not show.
+    # @rbs owner: String
+    # @rbs name: String
+    # @rbs singleton: bool
+    #: (String, String, bool) -> Integer
+    def givers(owner, name, singleton)
+      key = [owner, name, singleton] #: [String, String, bool]
+      @given.fetch(key) do
+        related = @related.call(owner).to_set { last(_1) } << last(owner)
+        @given[key] = @definitions.count do |each|
+          gives = each.names.nil? ? !each.label.start_with?("prepend", "load of a computed path") : ClosedWorld.gives?(each, name)
+          gives && reaches?(each, related, singleton)
+        end
+      end
     end
 
     private
@@ -140,24 +203,11 @@ module Sigfactory
       found
     end
 
-    # Whether a text of the app may give the model a method of the name in
-    # place of Active Record's: on the model, on a class or a module above
-    # or below it, on a module that code may mix into it later, or on an
-    # owner that the text does not show.
     # @rbs owner: String
     # @rbs name: String
     # @rbs singleton: bool
     #: (String, String, bool) -> bool
-    def given?(owner, name, singleton)
-      key = [owner, name, singleton] #: [String, String, bool]
-      @given.fetch(key) do
-        related = @related.call(owner).to_set { last(_1) } << last(owner)
-        @given[key] = @definitions.any? do |each|
-          gives = each.names.nil? ? !each.label.start_with?("prepend", "load of a computed path") : ClosedWorld.gives?(each, name)
-          gives && reaches?(each, related, singleton)
-        end
-      end
-    end
+    def given?(owner, name, singleton) = givers(owner, name, singleton).positive?
 
     # @rbs definition: Redefined::Definition
     # @rbs related: Set[String]

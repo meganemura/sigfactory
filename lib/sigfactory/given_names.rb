@@ -59,16 +59,23 @@ module Sigfactory
     # `Sigfactory.does_not_hold` takes the reading away.
     PREMISE = "library names: a library that calls the method around this line by a name that the library's files do not show passes no other names than the app's own callers pass" #: String
 
+    # Whether a file is one the app is made of. A test, a task, or a script
+    # stands apart, though a check reads it: what it spells for its own
+    # ends names no method of a class it never mentions.
+    # @rbs path: String
+    #: (String) -> bool
+    def self.own?(path) = (path.start_with?("app/", "config/", "lib/") || !path.include?("/")) && path.end_with?(".rb")
+
     # Whether Ruby may call a method of the name by itself.
     # @rbs name: Symbol
     #: (Symbol) -> bool
     def self.rubys?(name) = RUBYS.include?(name) || name.match?(/\A(?:to_|respond_to)|_missing\??\z|\W\z/)
 
-
     # @rbs @calls: Hash[Symbol, Array[Prism::CallNode]]
     # @rbs @above: Set[String]
     # @rbs @named: Set[String]
-    # @rbs @apart: Array[[Set[String], Set[String]]]
+    # @rbs @apart: Array[[Set[String], Set[String], bool]]
+    # @rbs @computes: bool
     # @rbs @spelled: Set[String]
     # @rbs @handed: Set[String]
     # @rbs @renamed: Set[String]
@@ -297,6 +304,7 @@ module Sigfactory
       @looked_up = false
       @partly = []
       @open = []
+      @computes = false
       @blocks = []
       @settled = {}
       @method = nil
@@ -306,8 +314,9 @@ module Sigfactory
       @apart = others.map do |tree|
         @spelled = Set.new
         @named = Set.new
+        @computes = false
         read(tree, nil, nil, :instance)
-        [@spelled, @named]
+        [@spelled, @named, @computes]
       end
       @spelled = whole
     end
@@ -529,14 +538,25 @@ module Sigfactory
 
     # Whether a text may name the method for a call by name on its class. In
     # a file apart, only where the file mentions the class, or asks a value
-    # for its class.
+    # for its class. One such file may hand the name to a call of another
+    # that computes the name it calls, so there the other one is asked.
     #: (String, String) -> bool
     def spelled?(owner, name)
+      return true if @spelled.include?(name)
+
       word = /\b(?:#{Regexp.escape(owner)}|class)\b/
-      @spelled.include?(name) || @apart.any? do |spelled, named|
-        spelled.include?(name) && (named.include?(owner) || named.include?("class") || spelled.any? { !_1.valid_encoding? || _1.match?(word) })
+      near = @apart.select { |spelled, named, _| named.include?(owner) || named.include?("class") || spelled.any? { !_1.valid_encoding? || _1.match?(word) } }
+      return true if near.any? { |spelled, _, _| spelled.include?(name) }
+      return false if @apart.none? { |spelled, _, _| spelled.include?(name) }
+
+      # Of the strings that hold the word, one that nothing runs as code
+      # gives the class by its name alone.
+      near.any? do |spelled, named, computes|
+        computes && (named.include?(owner) || named.include?("class") || named.include?("eval") || spelled.any? { !_1.valid_encoding? || _1 == "class" || _1.match?(/\b#{Regexp.escape(owner)}\z/) || EVALS.include?(_1) })
       end
     end
+
+    EVALS = ClosedWorld::STRING_EVALS.map(&:to_s).freeze #: Array[String]
 
     # Whether no text hands the class on: each place that names it calls a
     # method of it, derives from it, or looks a constant up in it, no string
@@ -629,7 +649,9 @@ module Sigfactory
         made = ClosedWorld::SENDS.include?(node.name) ? given.drop(1) : given
         made.each { @defined << _1.unescaped if _1.is_a?(Prism::SymbolNode) || (strings && _1.is_a?(Prism::StringNode)) } unless node.name == :[]
         open(node).each { @open << [_1, holder(node, host)] }
+        @computes ||= computes?(node)
         @named << "class" if node.name == :class
+        @named << "eval" if ClosedWorld::STRING_EVALS.include?(node.name)
         # `self.class` is the class itself, and a module's class methods can
         # hand on the class that takes them. A keeper with no receiver is called
         # on self, so it hands on the class as `self.itself` does.
@@ -718,6 +740,23 @@ module Sigfactory
         ClosedWorld::METHOD_OBJECTS.include?(node.name) ? !first.nil? && GivenNames.spelled_out?(first) && !GivenNames.carrier?(first) : %i[proc lambda].include?(node.name) && !node.block.nil?
       else false
       end
+    end
+
+    # Whether a call runs or shows a method, public or not, by a name that
+    # the text does not write: a send, a method object, a macro or a fold,
+    # and a value made a block.
+    #: (Prism::CallNode) -> bool
+    def computes?(node)
+      given = node.arguments&.arguments || []
+      made = node.block
+      each = made.expression if made.is_a?(Prism::BlockArgumentNode)
+      return true unless each.nil? || each.is_a?(Prism::SymbolNode) || (each.is_a?(Prism::LocalVariableReadNode) && @blocks.include?(each.name))
+
+      asked = if [ClosedWorld::SENDS, ClosedWorld::TRIES, ClosedWorld::METHOD_OBJECTS].any? { _1.include?(node.name) } then given.first(1)
+              elsif LibraryCalls::PASSING.include?(node.name) then given
+              else [] #: Array[Prism::Node]
+              end
+      asked.any? { !(_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) || _1.is_a?(Prism::KeywordHashNode)) }
     end
 
     # Keeps the names that a call by a partly computed name, such as

@@ -78,12 +78,13 @@ module Sigfactory
     :rake_files, #: Facts::RakeFiles?
     :required_constants, #: Hash[String, Array[String]]
     :library_files, #: Facts::LibraryFiles?
-    :library_calls #: Hash[String, Array[Array[String?]?]]
+    :library_calls, #: Hash[String, Array[Array[String?]?]]
+    :library_runs #: Array[Facts::LibraryRun]?
   )
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 120 #: Integer
+    FORMAT = 124 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -376,6 +377,21 @@ module Sigfactory
 
     BODY_STATES = %w[active displaced missing unloaded unread unsettled unwritten].freeze #: Array[String]
 
+    # The public methods of the app's own that have one name and take the
+    # same, with the first place where a library may run them with what it
+    # passes, as "gem path:line" (LibraryNames). place is nil where none does.
+    LibraryRun = Data.define(
+      :name, #: String
+      :parameters, #: Array[Parameter]
+      :place #: String?
+    )
+
+    class LibraryRun
+      # Each parameter as Method#parameters gives it.
+      #: () -> Hash[Symbol, untyped]
+      def to_h = super().merge(parameters: parameters.map { [_1.kind, _1.name].compact })
+    end
+
     # What the booted app holds of a method of a library that a shipped
     # contract types. state is "defined" where the owner defines the name
     # itself, "absent" where it does not, and "unloaded" where the app
@@ -457,6 +473,7 @@ module Sigfactory
     EXPANSION_KEYS = {
       "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
+      "reader" => /\A[a-z_]\w*\z/, "text" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
       "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
@@ -1238,6 +1255,7 @@ end
         test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), patch_bodies: _1.patch_bodies.map(&:to_h), patch_methods: _1.patch_methods.map(&:to_json_value), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) }, patches: _1.patches.map(&:to_json_value), includes: _1.includes.map { |mixin| { type: mixin.type, module: mixin.path } }, changed: _1.changed.map { |found| Facts.outside_value(found) } } },
         required_constants: required_constants,
         library_calls: library_calls,
+        library_runs: library_runs&.map(&:to_h),
         rake_files: rake_files && { gem: rake_files.gem, skipped: rake_files.skipped, error: rake_files.error, extends: rake_files.extends, outside: rake_files.outside.map { Facts.outside_value(_1) } },
         library_files: library_files && { files: library_files.files.map(&:to_h), outside: library_files.outside.map { Facts.outside_value(_1) } }
       }
@@ -1259,6 +1277,16 @@ end
     # to_h as JSON reads it back, with text for each key.
     #: () -> Hash[String, untyped]
     def to_value = JSON.parse(JSON.generate(to_h))
+
+    # Whether the checker reads the app's tests: where the check reports on
+    # them, and where the rounds type the app's code from its calls, since a
+    # call in a test is a call too.
+    #: () -> bool
+    def reads_tests? = check_tests || infer_types
+
+    # The same for config/, the Rake tasks, and the scripts.
+    #: () -> bool
+    def reads_scripts? = check_scripts || infer_types
 
     #: (String) -> Model?
     def model(name) = models.find { _1.name == name }
@@ -1363,6 +1391,7 @@ end
           test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), group_modules: _1.names("group_modules"), group_bodies: _1.each("group_bodies") { |item| item.body }, patch_bodies: _1.each("patch_bodies") { |item| item.body }, patch_methods: _1.each("patch_methods") { |item| item.typed_method }, group_dependencies: _1.dependencies("group_dependencies"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }, patches: _1.each("patches") { |found| found.patch }, includes: _1.each("includes") { |mixin| Specs::Included.new(path: mixin.fetch("module", String), type: mixin.optional("type", String)) }, changed: _1.each("changed") { |found| found.test_outside }) },
           required_constants: dependencies("required_constants"),
           library_calls: passed("library_calls"),
+          library_runs: self["library_runs"].value.nil? ? nil : each("library_runs") { |row| LibraryRun.new(name: row.fetch("name", String), parameters: row.each("parameters") { _1.parameter }, place: row.optional("place", String)) },
           rake_files: self["rake_files"].value.nil? ? nil : self["rake_files"].then { |found| RakeFiles.new(gem: found.optional("gem", String), skipped: found.optional("skipped", String), error: found.optional("error", String), extends: found.names("extends"), outside: found.each("outside") { _1.test_outside }) },
           library_files: self["library_files"].value.nil? ? nil : self["library_files"].then { |found| LibraryFiles.new(files: found.each("files") { LibraryFile.new(path: _1.fetch("path", String), owner: _1.optional("owner", String), reason: _1.optional("reason", String)) }, outside: found.each("outside") { _1.test_outside }) }
         )

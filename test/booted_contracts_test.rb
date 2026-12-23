@@ -924,10 +924,10 @@ end
     assert_empty %w[br img] - voids
     assert_empty %w[public_send content_tag_string attributes method_missing] & (elements + voids)
     assert_equal({ "application_routes" => [{ "application" => "Shop::Application", "routes" => "ActionDispatch::Routing::RouteSet" }],
-                   "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "current_time" => [{}], "default_time_zone" => [{}], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
+                   "attachment_names" => [], "configured_application" => [], "content_sanitizer" => [], "controller_helpers" => [], "controller_renders" => [], "current_time" => [{}], "default_time_zone" => [{}], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
-                   "library_base64" => [{}], "library_digests" => [{}], "library_json" => [{}], "library_plain_text" => [], "plain_lists" => [{}], "plain_strings" => [{}], "transliterated_strings" => [{}],
+                   "library_base64" => [{}], "library_digests" => [{}], "library_json" => [{}], "library_plain_text" => [], "library_rich_text" => [], "plain_lists" => [{}], "plain_strings" => [{}], "rich_texts" => [], "transliterated_strings" => [{}],
                    "plain_renders" => [{}], "plain_verifiers" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "rails_environment" => [{}], "rails_root" => [{}], "retried_requests" => [], "token_models" => models, "unsettled_fixture_sets" => [], "whole_responses" => [{}], "zoned_times" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods", "tag_elements", "void_tag_elements"))
     defined, ran = Shop.facts.typed_methods.partition { !Sigfactory::Facts::RUNS.include?(_1.defined_as) }.map { |rows| rows.map { [_1.owner, _1.name] }.sort }
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, defined

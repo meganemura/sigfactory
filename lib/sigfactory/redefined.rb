@@ -436,7 +436,7 @@ module Sigfactory
         found = runners(trees, templates, aliases:, procs:) + unnamed
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
         prepends = []
-        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, handed).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object", held: false)) }
+        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, handed).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "module", held: false)) }
         seen = alias_map(pairs, procs, code)
         # A walk that takes every call for a runner reads no alias, so the
         # places come from the walk before it.
@@ -962,34 +962,7 @@ module Sigfactory
       found
     end
 
-    # The names each send of a computed name may send, by path and line,
-    # where the name is a parameter of the method the send is written in
-    # and every call of that method passes a literal there, as the macro
-    # table reads them (Redefined.macro_calls): `def self.within(parent) =
-    # define_method(:up) { send(parent) }` with `within :book` sends only
-    # book. A line where any such send is not settled so is left out. The
-    # parameter must be one the method never writes, and no text may make
-    # a binding, which could give it another value.
-    # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[[String, Integer], Array[String]]
-    def self.macro_sends(texts)
-      trees = [] #: Array[[String, Prism::Node]]
-      texts.each do |path, text|
-        result = Prism.parse(text)
-        trees << [path, result.value] if result.success?
-      end
-      return {} if trees.any? { |_, tree| binds?(tree) }
-
-      macros = macro_calls(trees)
-      return {} if macros.empty?
-
-      found = {} #: Hash[[String, Integer], Array[String]]
-      open = Set.new #: Set[[String, Integer]]
-      trees.each { |path, tree| sends_in(tree, path, nil, 0, macros, found, open, false) }
-      found.reject { |key, _| open.include?(key) }.transform_values(&:uniq)
-    end
-
-    # Research (SIGFACTORY_ATTACHMENT_SENDS=1): the names each send of a
+    # The names each send of a
     # computed name may send, by path and line, where the name is the key a
     # block takes from attachment_reflections
     # (`record.attachment_reflections.each { |name, _| record.send(name) }`):
@@ -1180,43 +1153,6 @@ module Sigfactory
       param.name
     end
 
-    # @rbs node: Prism::Node
-    # @rbs path: String
-    # @rbs definition: Prism::DefNode?
-    # @rbs level: Integer
-    # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
-    # @rbs found: Hash[[String, Integer], Array[String]]
-    # @rbs open: Set[[String, Integer]]
-    # @rbs made: bool
-    #: (Prism::Node, String, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]], Hash[[String, Integer], Array[String]], Set[[String, Integer]], bool) -> void
-    def self.sends_in(node, path, definition, level, macros, found, open, made)
-      case node
-      when Prism::DefNode
-        definition = node
-        level = 0
-        made = false
-      when Prism::BlockNode, Prism::LambdaNode
-        level += 1
-      when Prism::CallNode
-        first = node.arguments&.arguments&.first
-        if SENDS.include?(node.name) && !first.nil? && !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
-          key = [path, node.location.start_line] #: [String, Integer]
-          # Only in the body of a method the macro makes: a send in the
-          # macro's own body runs on whatever its caller passes.
-          names = made ? sent_values(first, definition, level, macros) : nil
-          names ? (found[key] ||= []).concat(names) : open << key
-        end
-        if MADE_BY.include?(node.name) && node.block.is_a?(Prism::BlockNode)
-          node.compact_child_nodes.each { sends_in(_1, path, definition, level, macros, found, open, made || _1.equal?(node.block)) }
-          return
-        end
-      end
-      node.compact_child_nodes.each { sends_in(_1, path, definition, level, macros, found, open, made) }
-    end
-
-    # The definers whose block is the body of the method they make.
-    MADE_BY = %i[define_method define_singleton_method].freeze #: Array[Symbol]
-
     # The calls that hand out a binding or set a local by name.
     BINDERS = %w[binding local_variable_set].freeze #: Array[String]
 
@@ -1231,8 +1167,9 @@ module Sigfactory
       last = arguments.last
       return unless last.is_a?(Prism::KeywordHashNode)
 
-      pair = last.elements.find { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == name.to_s }
-      pair.value if pair.is_a?(Prism::AssocNode)
+      # Ruby takes the last of two, and a reader of the text may miss one.
+      pair, twice = last.elements.select { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == name.to_s }
+      pair.value if pair.is_a?(Prism::AssocNode) && twice.nil?
     end
 
     # @rbs node: Prism::Node
@@ -1243,33 +1180,6 @@ module Sigfactory
       when Prism::SymbolNode, Prism::StringNode then return true if BINDERS.include?(node.unescaped)
       end
       node.compact_child_nodes.any? { binds?(_1) }
-    end
-
-    # The literal names a parameter read may hold: every call of its method
-    # passes a symbol or a string there. nil where that is not so.
-    # @rbs read: Prism::Node
-    # @rbs definition: Prism::DefNode?
-    # @rbs level: Integer
-    # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
-    #: (Prism::Node, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[String]?
-    def self.sent_values(read, definition, level, macros)
-      return unless definition && read.is_a?(Prism::LocalVariableReadNode) && read.depth == level
-
-      parameters = definition.parameters
-      requireds = parameters&.requireds || []
-      index = requireds.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == read.name }
-      keyword = (parameters&.keywords || []).any? { _1.is_a?(Prism::RequiredKeywordParameterNode) && _1.name == read.name }
-      calls = macros[definition.name]
-      return unless (index || keyword) && calls && !calls.empty? && !writes?(definition, read.name) && !runs_first?(definition)
-
-      values = calls.map { |arguments| index ? arguments[index] : keyword_value(arguments, read.name) }
-      return unless values.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
-
-      values.filter_map do |value|
-        case value
-        when Prism::SymbolNode, Prism::StringNode then value.unescaped
-        end
-      end
     end
 
     # For each method a def of the texts makes, the positional arguments
@@ -1285,9 +1195,11 @@ module Sigfactory
     # missing from the table may be reached some other way. handed has the
     # names that a read a send calls by can give (GivenNames.reads).
     # @rbs trees: Array[[String, Prism::Node]]
+    # procs has the constants that hold a proc of code (proc_constants).
     # @rbs handed: Hash[Prism::Node, Array[String]]
-    #: (Array[[String, Prism::Node]], ?Hash[Prism::Node, Array[String]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
-    def self.macro_calls(trees, handed = {})
+    # @rbs procs: Set[Symbol]
+    #: (Array[[String, Prism::Node]], ?Hash[Prism::Node, Array[String]], ?Set[Symbol]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    def self.macro_calls(trees, handed = {}, procs = Set.new)
       defs = Hash.new(0) #: Hash[Symbol, Integer]
       arities = {} #: Hash[Symbol, [Integer, Integer?]]
       # The counts each send of a computed name may pass: nil for any.
@@ -1296,7 +1208,7 @@ module Sigfactory
       named = Set.new #: Set[String]
       open = Set.new #: Set[Symbol]
       trees.each do |_, tree|
-        return {} if computed_proc?(tree, nil)
+        return {} if computed_proc?(tree, nil, 0, procs) || ComputedNames.runs(tree).any?
 
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
@@ -1316,7 +1228,7 @@ module Sigfactory
             arities[node.name] = arity(node)
           when Prism::SymbolNode
             named << node.unescaped
-          when Prism::StringNode
+          when Prism::StringNode, Prism::XStringNode
             # A string may be code an eval runs (`eval("C.mk(:x)")`,
             # `class_eval("mk(:x)")`), whose calls of the macro no tree
             # shows: a name a string holds as a word counts as named.
@@ -1338,7 +1250,7 @@ module Sigfactory
             # An alias of such a name is another way to call it.
             return {} if called == :alias_method && given.size == 2 && Outline.spelled(given.fetch(1)).nil?
 
-            passed << (first.is_a?(Prism::SplatNode) ? nil : counts(given.drop(1), node.block)) if computed && (ClosedWorld::SENDS + LIBRARY_SENDS).include?(called)
+            passed << (first.is_a?(Prism::SplatNode) ? nil : sent_counts(given, node.block)) if computed && (ClosedWorld::SENDS + LIBRARY_SENDS).include?(called)
             # [Pic, :x].inject(name) calls the method on Pic with :x.
             passed << (1..1) if Folds::NAMES.include?(called) && Folds.names(given, node.block).any? { Outline.spelled(_1).nil? }
             # A super in a method of such a name comes to the method above.
@@ -1463,8 +1375,9 @@ module Sigfactory
     # @rbs node: Prism::Node
     # @rbs block: Symbol?
     # @rbs level: Integer
-    #: (Prism::Node, Symbol?, ?Integer) -> bool
-    def self.computed_proc?(node, block, level = 0)
+    # @rbs procs: Set[Symbol]
+    #: (Prism::Node, Symbol?, ?Integer, ?Set[Symbol]) -> bool
+    def self.computed_proc?(node, block, level = 0, procs = Set.new)
       case node
       when Prism::DefNode
         own = node.parameters&.block
@@ -1477,12 +1390,68 @@ module Sigfactory
         return true if node.name == :to_proc && !node.receiver.is_a?(Prism::SymbolNode)
       when Prism::BlockArgumentNode
         held = node.expression
-        unless held.nil? || held.is_a?(Prism::SymbolNode) || held.is_a?(Prism::LambdaNode) ||
-               held.is_a?(Prism::LocalVariableReadNode) && !block.nil? && held.name == block && held.depth == level
-          return true
+        # `&block || DEFAULT` takes one of the two.
+        parts = held.is_a?(Prism::OrNode) ? [held.left, held.right] : [held]
+        shown = parts.all? do |part|
+          part.nil? || part.is_a?(Prism::SymbolNode) || part.is_a?(Prism::LambdaNode) || part.is_a?(Prism::ConstantReadNode) && procs.include?(part.name) ||
+            part.is_a?(Prism::LocalVariableReadNode) && !block.nil? && part.name == block && part.depth == level
+        end
+        return true unless shown
+      end
+      node.compact_child_nodes.any? { computed_proc?(_1, block, level, procs) }
+    end
+
+    # The constants that hold a proc of code wherever the trees read them by
+    # their bare name: written one time, right in a class or module body, as
+    # `proc { ... }` or a lambda, and read only inside that body, where Ruby
+    # finds that one first. None where a call sets a constant by a name that
+    # the text does not give, or where the trees define proc or lambda.
+    # @rbs trees: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Set[Symbol]
+    def self.proc_constants(trees)
+      found = {} #: Hash[Symbol, Integer]
+      writes = Hash.new(0) #: Hash[Symbol, Integer]
+      reads = Hash.new(0) #: Hash[Symbol, Integer]
+      nodes = trees.dup #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::DefNode, Prism::SymbolNode, Prism::StringNode
+          return Set.new if %w[proc lambda].include?(node.is_a?(Prism::DefNode) ? node.name.to_s : node.unescaped)
+        when Prism::CallNode
+          _, given = sent(node)
+          named = sent(node).first
+          return Set.new if CONSTANT_SETTERS.include?(named) && !given.first.is_a?(Prism::SymbolNode)
+
+          writes[Literal.symbol((_ = given.first).unescaped)] += 1 if CONSTANT_SETTERS.include?(named)
+        when Prism::ConstantReadNode then reads[node.name] += 1
+        when Prism::ConstantTargetNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode then writes[node.name] += 1
+        when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode
+          writes[node.target.name.to_s.to_sym] += 1
+        when Prism::ConstantPathTargetNode then writes[node.name.to_s.to_sym] += 1
+        when Prism::ConstantWriteNode then writes[node.name] += 1
+        when Prism::ClassNode, Prism::ModuleNode
+          writes[node.name] += 1
+          body = node.body
+          next unless body.is_a?(Prism::StatementsNode)
+
+          body.body.each do |step|
+            next unless step.is_a?(Prism::ConstantWriteNode) && proc?(step.value)
+
+            inside = [body] #: Array[Prism::Node]
+            inside.each { inside.concat(_1.compact_child_nodes) }
+            found[step.name] = inside.count { _1.is_a?(Prism::ConstantReadNode) && _1.name == step.name }
+          end
         end
       end
-      node.compact_child_nodes.any? { computed_proc?(_1, block, level) }
+      found.select { |name, inside| writes[name] == 1 && reads[name] == inside }.keys.to_set
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.proc?(node)
+      node.is_a?(Prism::LambdaNode) ||
+        node.is_a?(Prism::CallNode) && node.receiver.nil? && node.arguments.nil? && node.block.is_a?(Prism::BlockNode) && %i[proc lambda].include?(node.name)
     end
 
     # The fewest and the most positional arguments a def takes, nil for no
@@ -1512,6 +1481,30 @@ module Sigfactory
 
       size = arguments.size
       hash ? (size - 1)..size : size..size
+    end
+
+    # The counts of arguments that a send of a name the text does not give
+    # passes to the method. The name may be a send or `method`, which takes its
+    # own from the next argument and lets the text say nothing more, unless
+    # what the text gives of the name fits none of those (Elsewhere.ends), or
+    # the next argument is no name.
+    # @rbs given: Array[Prism::Node]
+    # @rbs block: Prism::Node?
+    #: (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
+    def self.sent_counts(given, block)
+      name, following = given
+      return counts([], block) if name.nil? || following.nil?
+      return nil unless nameless?(following) || Elsewhere.ends(name)
+
+      counts(given.drop(1), block)
+    end
+
+    # Whether a literal shows that a value is no name and no code.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.nameless?(node)
+      [Prism::IntegerNode, Prism::FloatNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::SelfNode, Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode,
+       Prism::LambdaNode, Prism::RangeNode, Prism::RegularExpressionNode, Prism::InterpolatedRegularExpressionNode].any? { node.is_a?(_1) }
     end
 
     # Whether a def writes the local anywhere, the defaults of its
@@ -2187,14 +2180,14 @@ end
       # @rbs modules: Array[String]?
       #: (Array[String]?) -> Array[String]?
       def extenders(modules)
-        return nil if @lent || modules.nil?
+        return nil if @lent || modules.nil? || modules.any? { EVERYWHERE.include?(_1) }
 
         reached = modules.dup
         found = [] #: Array[String]
         reached.each do |name|
           found |= @extended[name] || []
           (@mixes[name] || []).each do |includer|
-            return nil if @modules.include?(includer)
+            return nil if modules?([includer])
 
             reached << includer unless reached.include?(includer)
           end
@@ -2345,11 +2338,16 @@ end
         found
       end
 
+      # The classes and modules whose instance methods every module answers,
+      # as a class is an Object too: a macro written there defines on
+      # whatever class or module calls it.
+      EVERYWHERE = Set["Object", "Kernel", "BasicObject"].freeze #: Set[String]
+
       # Whether an instance of one of the owners may be a module.
       # @rbs owners: Array[String]?
       #: (Array[String]?) -> bool
       def modules?(owners)
-        owners.nil? || owners.any? { @modules.include?(_1) }
+        owners.nil? || owners.any? { @modules.include?(_1) || EVERYWHERE.include?(_1) }
       end
 
       private
@@ -3860,6 +3858,9 @@ end
   end
 end
 
+# Both read this file's module, so they come after it.
+require_relative "computed_names"
+require_relative "elsewhere"
 # PlainShadows reads DEFINERS at load, so it comes after it, whichever of
 # these files is asked for first.
 require_relative "given_names"

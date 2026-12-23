@@ -70,6 +70,14 @@ module Contracts
         "ActionView::Helpers::FormHelper#form_with: form_tag_with_body(html_options, output)",
         "ActionView::Helpers::FormHelper#form_with: form_tag_html(html_options)"
       ]
+    # Rails 8.2 defines link_to and button_to in a module of their own.
+    stands_on "actionview",
+      "lib/action_view/helpers/navigation_helper.rb" => [
+        'ActionView::Helpers::NavigationHelper#link_to: content_tag("a", name || url, html_options, &block)',
+        "ActionView::Helpers::NavigationHelper#button_to: form_tag(url || false, form_options) { inner_tags }"
+      ],
+      "lib/action_view/helpers/form_tag_helper.rb" => ["ActionView::Helpers::FormTagHelper#form_tag: form_tag_with_body(html_options, capture(&block))"],
+      part: :navigation
     at_run_time "@tag_builder", guarded: "tag_builder alone writes it, with a TagBuilder. A write of the app's, by name or by a name its text does not give, takes the types that read it away."
     at_run_time "ActionView::Helpers::ContentExfiltrationPreventionHelper.prepend_content_exfiltration_prevention", free: "It chooses between the buffer and the markup with the buffer added, which are both a buffer."
     at_run_time "ActionView::Helpers::ContentExfiltrationPreventionHelper::CONTENT_EXFILTRATION_PREVENTION_MARKUP", free: "The file that defines the method makes it from four buffers added together, and a constant that is set again says so."
@@ -134,6 +142,12 @@ module Contracts
     gives "#{HELPERS}::UrlHelper#link_to", TYPES.fetch("#{HELPERS}::UrlHelper#link_to"), by: ["#{HELPERS}::UrlHelper#link_to", *CONTENT]
     gives "#{HELPERS}::UrlHelper#button_to", TYPES.fetch("#{HELPERS}::UrlHelper#button_to"), by: ["#{HELPERS}::UrlHelper#button_to", *PREVENTED, *CONTENT],
       calls: [PREVENTED.first]
+    # The same two, in the module that a newer Rails gives them. Its
+    # button_to ends with form_tag, which it hands a block.
+    { "link_to" => [], "button_to" => ["#{HELPERS}::FormTagHelper#form_tag", "#{HELPERS}::FormTagHelper#form_tag_with_body", *PREVENTED] }.each do |name, through|
+      method = "#{HELPERS}::NavigationHelper##{name}"
+      gives method, TYPES.fetch("#{HELPERS}::UrlHelper##{name}"), by: [method, *through, *CONTENT], calls: through.grep(/Helper#/), moved_from: "#{HELPERS}::UrlHelper##{name}"
+    end
     gives "#{HELPERS}::AssetTagHelper#image_tag", TYPES.fetch("#{HELPERS}::AssetTagHelper#image_tag"), by: ["#{HELPERS}::AssetTagHelper#image_tag", "#{TAG}#tag", SAFE]
     # raw asks html_safe of a text that may be of a subclass of String, and
     # safe_join of what join gives, which a subclass of Array may make one.

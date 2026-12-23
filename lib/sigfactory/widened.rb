@@ -173,6 +173,17 @@ module Sigfactory
       changed
     end
 
+    # The notes without the ones on a line that another note of the same round
+    # takes (LocalNotes): the checker reads one annotation to a line, and two
+    # leave the whole file unread. read finds the other note in the text then,
+    # and lets no def with one stand.
+    # @rbs lines: Hash[String, Hash[Integer, [String, String]]]
+    # @rbs others: Hash[String, Hash[Integer, [String, String]]]
+    #: (Hash[String, Hash[Integer, [String, String]]], Hash[String, Hash[Integer, [String, String]]]) -> Hash[String, Hash[Integer, [String, String]]]
+    def self.beside(lines, others)
+      lines.to_h { |path, notes| [path, notes.reject { |line, _| others.dig(path, line) }] }
+    end
+
     # Where a note of a local can go in a def: at the end of a statement of
     # its own body, or of the line that opens it, with no comment there.
     class Free

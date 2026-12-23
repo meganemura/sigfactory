@@ -1,0 +1,93 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actiontext/content_sanitizer: ActionText::ContentHelper::<<self#sanitizer",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/attribute_accessors.rb",
+          "key": "Module#mattr_accessor@0",
+          "bodies": [
+            "87b106275393865cfcf57137d054d7946e4ca9b7b39d321a9415628d04b82519"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/module/attribute_accessors.rb",
+          "key": "Module#mattr_reader@0",
+          "bodies": [
+            "5157e440f15692fab9912705a701b4e2aecd5150bcde0e86d40c56486b0477f2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rails-html-sanitizer",
+          "path": "lib/rails/html/sanitizer.rb",
+          "key": "Rails::HTML4::Sanitizer::VendorMethods#safe_list_sanitizer@0",
+          "bodies": [
+            "1ab8b1bc84448437a2799193fa9059ce209307c3e7ac47d775ab9edb92064b0c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rails-html-sanitizer",
+          "path": "lib/rails/html/sanitizer.rb",
+          "key": "Rails::HTML5::Sanitizer::<<self#safe_list_sanitizer@0",
+          "bodies": [
+            "41661695c9a5a7bbbb5a3e27412a4d248766fd82c8f4eead15ba5c0d7a692d22"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionText::ContentHelper::<<self",
+          "name": "sanitizer",
+          "gem": "actiontext",
+          "path": "app/helpers/action_text/content_helper.rb",
+          "shape": "()",
+          "type": "() -> (::Rails::HTML4::SafeListSanitizer | ::Rails::HTML5::SafeListSanitizer)",
+          "defined_by": "f75a0c74925c837bdf51b4e2c4faf570b49ad3e66789b48f0a7b0daba89a7e2e",
+          "statement": "mattr_accessor(:sanitizer, default: Rails::HTML4::Sanitizer.safe_list_sanitizer.new)",
+          "reads": null,
+          "reaches": null,
+          "writers": [
+            "sanitizer="
+          ],
+          "generator": null,
+          "expands": "content_sanitizer",
+          "answered_by": null,
+          "by": [
+            "Module#mattr_accessor",
+            "Module#mattr_reader",
+            "Rails::HTML4::Sanitizer::VendorMethods#safe_list_sanitizer",
+            "Rails::HTML5::Sanitizer::<<self#safe_list_sanitizer"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

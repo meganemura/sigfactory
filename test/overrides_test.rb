@@ -40,6 +40,26 @@ class OverridesTest < Minitest::Test
     assert_empty overrides("class Late\n  include Module.new\nend", settled: Set["Late"]).loose, "the booted app gave the ancestors"
   end
 
+  # A class with no settled superclass may stand below any class, and a mixin
+  # that no text names may give any method: the two are told apart, since the
+  # second reaches only what stands above the class.
+  def test_a_loose_class_says_which_of_the_two_no_text_settles
+    ["class Late < pick\nend", "Parent = Box\nclass Late < Parent\nend"].each { |code| assert_equal [Set["Late"], Set.new], [overrides(code).rootless, overrides(code).carrying], code }
+    ["class Late\n  include Kit.has\nend", "Fields = Loud\nclass Late\n  extend Fields\nend", "class Late\n  prepend(*MODS)\nend"].each { |code| assert_equal [Set.new, Set["Late"]], [overrides(code).rootless, overrides(code).carrying], code }
+    both = overrides("class Late < pick\n  include Kit.has\nend")
+    assert_equal [Set["Late"]] * 3, [both.rootless, both.carrying, both.loose]
+  end
+
+  # `Module.new { def title = 1 }` has no name, so a value may be it.
+  def test_a_def_of_a_module_that_a_call_makes_has_a_place_where_a_value_is_mixed_in
+    made = overrides("module Kit\n  def self.has = Module.new { def title = 1 }\nend")
+    at = ->(name, singleton, values) { made.place(name, singleton, ->(owner) { owner == "Box" }, ->(owner) { owner == "Crate" }, values:) }
+    assert_equal ["def at lib/late.rb:2"] * 2, [at.("title", false, true), at.("title", true, true)]
+    assert_nil at.("title", false, false)
+    assert_nil at.("size", false, true)
+    assert_nil overrides("module Kit\n  def title = 1\nend").place("title", false, ->(_) { false }, ->(owner) { owner == "Crate" }, values: true), "a module of a name says who mixes it in"
+  end
+
   # A module whose methods code copies runs them on another object.
   def test_a_module_is_loose_where_its_methods_are_copied
     ["module Late\n  def self.title = 1\n  module_function :go\nend", "module Late\n  module_function\n  def go = 1\nend", "module Late\nend\nmodule Ref\n  refine(Box) { import_methods Late }\nend", "module Late\nend\nmodule Ref\n  refine(Box) { import_methods Outer::Late }\nend"].each { assert_equal Set["Late"], overrides(_1).loose, _1 }

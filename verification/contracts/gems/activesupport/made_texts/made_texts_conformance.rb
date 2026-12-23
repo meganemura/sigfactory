@@ -35,9 +35,9 @@ Contracts::Conformance.run("made_texts", plan: :required) do |check|
       kept[method] |= values.map { [_1.blank?, held.(given, _1)] }
     end
     check.holds("a hash with indifferent access gives one, which is a Hash") { ActiveSupport::HashWithIndifferentAccess === { a: 1, b: nil }.with_indifferent_access.compact_blank }
-    # The hashes of other gems with a reject of their own, the ones that
+    # The other hashes with a reject of their own, the ones that
     # the application holds.
-    %w[Rack::Headers Hashie::Mash Sinatra::IndifferentHash].select { Object.const_defined?(_1) }.each do |other|
+    %w[ActiveSupport::OrderedHash Rack::Headers Hashie::Mash Sinatra::IndifferentHash].select { Object.const_defined?(_1) }.each do |other|
       hash = Object.const_get(other)
       check.holds("#{other} gives one of its own, without the blank value") { hash[{ "a" => "1", "b" => "" }].compact_blank.then { |given| hash === given && given.keys == ["a"] } }
     end
