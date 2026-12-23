@@ -12,7 +12,7 @@ class HandedLocalsTest < Minitest::Test
   Handed = Sigfactory::HandedLocals
 
   def handed(text, name = "session", partial: "row", folder: "orders")
-    Handed.new([Ripper.sexp(text) || flunk(text)], %w[order flash row cart session]).to?(partial, folder, name)
+    Handed.new([Ripper.sexp(text) || flunk(text)]).to?(partial, folder, name)
   end
 
   def test_a_name_the_text_can_hand_on_is_a_local
@@ -70,6 +70,9 @@ class HandedLocalsTest < Minitest::Test
       %(options = { partial: "row", object: order }\noptions[:as] = kind\nrender(options)),
       %(render(options.merge(as: kind))),
       %(render(options)),
+      %(render orders),
+      %(render @orders),
+      %(render(shop.orders.recent)),
       %(render(**options)),
       %(render(kind ? options : "row")),
       %(render partial: "cart", object: order, **Hash[("a" + "s").to_sym, kind]),
@@ -109,9 +112,6 @@ class HandedLocalsTest < Minitest::Test
       %(render "row", session_id: 1),
       %(render "cart", options),
       %(render partial: "cart", locals: options),
-      %(render orders),
-      %(render @orders),
-      %(render(shop.orders.recent)),
       %(render(kind ? "row" : "cart")),
       %(render :show),
       %(render "rows/\#{kind}"),
@@ -134,8 +134,8 @@ class HandedLocalsTest < Minitest::Test
       %(render(object: order, **options)),
       %(class Order\n  def to_partial_path = "orders/flash"\nend)
     ].each { |text| assert handed(text, "flash", partial: "flash"), text }
-    [%(render "flash"), %(render partial: "row", object: order), %(render order)].each { |text| refute handed(text, "flash", partial: "flash"), text }
-    assert handed("render order", "order", partial: "order"), "orders/_order is the partial of an order"
+    [%(render "flash"), %(render partial: "row", object: order)].each { |text| refute handed(text, "flash", partial: "flash"), text }
+    assert handed("", "order", partial: "order"), "orders/_order is the partial of an order"
   end
 
   # Each partial, how the page renders it, and whether its own local comes

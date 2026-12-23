@@ -3595,8 +3595,7 @@ def self.active_model_type_attributes = @active_model_type_attributes
       # partial runs in the view that renders it, so the view a partial
       # has where no render counts, the view of no one owner, is kept too.
       streamed = renderers(root, facts, places, owners, streams: true)
-      partials = facts.map { File.basename(_1[:path]) }.grep(/\A_/) { _1.delete_prefix("_")[/\A[^.]+/].to_s } #: Array[String]
-      handed = HandedLocals.read(root, facts.filter_map { _1[:code] && template_tree(_1[:code]) }, partials)
+      handed = HandedLocals.read(root, facts.filter_map { _1[:code] && template_tree(_1[:code]) })
       facts.each do |fact|
         place = places.fetch(fact[:path])
         partial = place.respond_to?(:partial?) && place.partial?
@@ -4739,7 +4738,7 @@ def self.active_model_type_attributes = @active_model_type_attributes
       reflection = klass.reflect_on_association(target.to_sym)
       if reflection.nil? || reflection.polymorphic? || reflection.collection?
         untyped << { subject: "delegate_missing_to #{target}",
-                     reason: "the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error",
+                     reason: "the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one",
                      fix: "declare the methods #{klass.name} hands to #{target} in a signature file under sig/" }
         return []
       end

@@ -40,8 +40,6 @@ module Sigfactory
     # Files that render no page, and give routes a name by `as:`.
     ROUTES: Regexp
 
-    @partials: Set[String]
-
     @any: bool
 
     @own: Set[String]
@@ -54,21 +52,17 @@ module Sigfactory
 
     # @rbs root: String
     # @rbs templates: Array[untyped]
-    # @rbs partials: Array[String]
-    # : (String, Array[untyped], Array[String]) -> HandedLocals
-    def self.read: (String, Array[untyped], Array[String]) -> HandedLocals
+    # : (String, Array[untyped]) -> HandedLocals
+    def self.read: (String, Array[untyped]) -> HandedLocals
 
-    # partials are the names of the app's partials, with no underscore.
     # @rbs trees: Array[untyped]
-    # @rbs partials: Array[String]
-    # : (Array[untyped], ?Array[String]) -> void
-    def initialize: (Array[untyped], ?Array[String]) -> void
+    # : (Array[untyped]) -> void
+    def initialize: (Array[untyped]) -> void
 
     # Whether a render may hand the partial of the name in the folder a
     # local of the name given. A partial's own name is a local where a
-    # render passes an object or a collection, and where it renders a
-    # record, whose partial is `orders/_order` unless its class says
-    # otherwise. `render "flash"` hands on no `flash`. A render whose
+    # render passes an object or a collection. `render "flash"` hands on no
+    # `flash`. The partial `orders/_order` is a record's own. A render whose
     # locals the text does not spell, as `render "row", options` or
     # `render "row", kind.to_sym => order`, may hand its partial any name,
     # and one whose options it does not spell may hand any partial any name.
@@ -119,12 +113,11 @@ module Sigfactory
     # : (untyped) -> String?
     def option_of: (untyped) -> String?
 
-    # Whether the one argument of a render names a partial: a text, or a
-    # record or a list of them, which the code calls by the name of the
-    # partial (`render @orders`). Any other may be a hash of options.
+    # Whether the one argument of a render is a text, which names a partial.
+    # Any other may be a hash of options, whatever the code calls it.
     # @rbs node: untyped
     # : (untyped) -> bool
-    def names_partial?: (untyped) -> bool
+    def text?: (untyped) -> bool
 
     # The partials a hash names, each nil where the text does not spell it,
     # or one nil where it names none.
