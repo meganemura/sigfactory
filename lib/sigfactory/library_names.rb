@@ -93,10 +93,11 @@ module Sigfactory
     def self.compiled(raw, asked)
       return asked.select { |name, _| raw.include?(name.b) } if raw.match?(UNENDED)
 
-      longest = asked.keys.map(&:bytesize).max.to_i
+      # Not bytesize: this runs in the app, which may answer it another way.
+      longest = asked.keys.map { _1.bytes.size }.max.to_i
       held = Set.new #: Set[String]
       raw.scan(/[\w\x80-\xff]+[?!]?(?=\x00)/n) { |word| held << (word.to_s.byteslice(-longest, longest) || word.to_s) }
-      ends = held.flat_map { |word| (0...word.bytesize).map { word.byteslice(_1..).to_s } }.to_set
+      ends = held.flat_map { |word| (0...word.bytes.size).map { word.byteslice(_1..).to_s } }.to_set
       asked.select { |name, _| ends.include?(name.b) }
     end
     private_class_method :compiled
