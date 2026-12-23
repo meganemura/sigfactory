@@ -1,0 +1,93 @@
+# Generated from lib/sigfactory/handed_locals.rb with RBS::Inline
+
+module Sigfactory
+  # The names a render of the app may hand a partial as a local. Action View
+  # writes the locals of a render ahead of every method of the view, so in a
+  # partial with no strict locals `session` is the order that
+  # `render "session", session: order` passes, though the view answers
+  # `session` too. Reflect asks it before it reads a bare name as a call.
+  #
+  # It asks by the name and follows no hash: a name that the app's code or
+  # its templates write as a key, a symbol, or a string may be handed on
+  # through any number of `**options`. Such a local is untyped, so a name
+  # too many loses a check and says nothing false. A hash that a gem makes
+  # is not seen. The tests are left out: what a view test passes no page
+  # passes. Reflect loads it in the app, so it needs nothing but Ripper.
+  class HandedLocals
+    # Folders at the top that hold no code that renders a page.
+    ASIDE: Array[String]
+
+    # The options that hand a partial a local with the partial's own name.
+    OWN: Array[String]
+
+    # The options that name the partials those reach.
+    NAMING: Array[String]
+
+    @names: Set[String]
+
+    @own: Set[String]
+
+    @any: bool
+
+    # @rbs root: String
+    # @rbs templates: Array[untyped]
+    # : (String, Array[untyped]) -> HandedLocals
+    def self.read: (String, Array[untyped]) -> HandedLocals
+
+    # @rbs trees: Array[untyped]
+    # : (Array[untyped]) -> void
+    def initialize: (Array[untyped]) -> void
+
+    # Whether a render may hand the partial of the name in the folder a
+    # local of the name given. A partial's own name is a local where a
+    # render passes an object or a collection, and where it renders a
+    # record, whose partial is `orders/_order` unless its class says
+    # otherwise. `render "flash"` hands on no `flash`.
+    # @rbs partial: String
+    # @rbs folder: String
+    # @rbs name: String
+    # : (String, String, String) -> bool
+    def to?: (String, String, String) -> bool
+
+    private
+
+    # declaring: whether the node is in the body of a class, where
+    # `helper_method :current_user` hands a name to the class and to no
+    # render.
+    # @rbs node: untyped
+    # @rbs declaring: bool
+    # : (untyped, bool) -> void
+    def walk: (untyped, bool) -> void
+
+    # A concern's `included do` declares as the body of a class does, and
+    # any other block runs code.
+    # @rbs node: untyped
+    # @rbs declaring: bool
+    # : (untyped, bool) -> void
+    def walk_block: (untyped, bool) -> void
+
+    # The arguments of a declaration: what a hash or a call among them
+    # holds, without the names it lists.
+    # @rbs node: untyped
+    # : (untyped) -> void
+    def walk_arguments: (untyped) -> void
+
+    # The arguments of a render. The first, when it is a string, names a
+    # partial or a template.
+    # @rbs node: untyped
+    # : (untyped) -> void
+    def walk_render: (untyped) -> void
+
+    # The names a symbol, a string, or a list such as `%i[session flash]`
+    # spells.
+    # @rbs node: untyped
+    # : (untyped) -> void
+    def spelled: (untyped) -> void
+
+    # The partials a hash with `object:` or `collection:` names, or any
+    # partial where it names one the text does not spell.
+    # @rbs node: untyped
+    # : (untyped) -> void
+    def own_name: (untyped) -> void
+  end
+end
