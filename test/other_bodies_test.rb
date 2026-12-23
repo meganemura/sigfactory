@@ -31,4 +31,12 @@ class OtherBodiesTest < Minitest::Test
     ["", "Other = Class.new(Q)", "Other = Struct.new(:a)", "Third = Q", "Other = 1", "Object.const_set(name, Class.new(Q))"].each { |line| assert_empty lines("#{own}#{line}\n#{body}"), line }
     assert_equal [2, 5], lines("#{own}Other = Q\nclass Other\n  class Inner\n    def way = 2\n  end\nend\n")
   end
+  def test_a_module_put_only_into_classes_the_text_names_is_left_to_redefined
+    placed = "#{BASE}Q.prepend(M)\nclass Z\n  include M\nend\n"
+
+    assert_empty lines(placed, mixed: Set["M"])
+    assert_equal [2, 3], lines("#{placed}def go(kind) = kind.include(M)\n", mixed: Set["M"])
+    assert_equal [2, 3], lines("#{placed}Y = Q\nY.include(M)\n", mixed: Set["M"])
+    assert_equal [2, 3], lines("#{placed}[M].each { Q.include(_1) }\n", mixed: Set["M"])
+  end
 end

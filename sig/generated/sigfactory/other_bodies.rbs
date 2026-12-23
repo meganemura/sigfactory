@@ -8,7 +8,8 @@ module Sigfactory
   # - A module that code mixes in while it runs, as `kind.include(Extra)` in
   #   a def does. Its methods stand ahead of those that the class inherits,
   #   and any class may be in `kind`. The caller says which modules
-  #   (ReplacedCalls#given).
+  #   (ReplacedCalls#given). A module that the texts name only where they mix
+  #   it into a class they name (`Crate.prepend(Extra)`) is Redefined's.
   # - A class or module opened again under another constant: after
   #   `Other = M`, a def in `module Other` is one of M. A def there counts
   #   for the class that the constant was given, and for any where the text
@@ -23,12 +24,33 @@ module Sigfactory
 
     ANY: String
 
+    # The calls that mix the modules they are given into their receiver.
+    MIXES: Array[Symbol]
+
     # @rbs texts: Hash[String, String]
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs mixed: Set[String]? -- the last names of the modules mixed in late, nil for any
     # @rbs modules: Set[String] -- the full names of the modules
     # : (Hash[String, String], Array[Redefined::Definition], Set[String]?, Set[String]) -> Hash[[String, Integer], String]
     def self.reasons: (Hash[String, String], Array[Redefined::Definition], Set[String]?, Set[String]) -> Hash[[ String, Integer ], String]
+
+    # The last names of the modules that the texts read only to mix them into
+    # a class that stands there: one written before the call, by a name that
+    # no text gives another class, or the one whose body holds the call. The
+    # call is a statement of that body, or of the top of a text: one in a def
+    # runs after the signatures are read.
+    # @rbs texts: Hash[String, String]
+    # @rbs renamed: Array[String]
+    # @rbs any: Set[String]?
+    # : (Hash[String, String], Array[String], Set[String]?) -> Set[String]
+    def self.placed: (Hash[String, String], Array[String], Set[String]?) -> Set[String]
+
+    # @rbs receiver: Prism::Node?
+    # @rbs place: Symbol?
+    # @rbs renamed: Array[String]
+    # @rbs any: Set[String]?
+    # : (Prism::Node?, Symbol?, Array[String], Set[String]?) -> bool
+    def self.stands?: (Prism::Node?, Symbol?, Array[String], Set[String]?) -> bool
 
     # The last names of the constants that a text gives a class, each with
     # the last names of what it may be given, or ANY, and what a const_set under a computed name gives

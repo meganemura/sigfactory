@@ -14,7 +14,8 @@ module Sigfactory
   # - A module that code mixes in while it runs, as `kind.include(Extra)` in
   #   a def does. Its methods stand ahead of those that the class inherits,
   #   and any class may be in `kind`. The caller says which modules
-  #   (ReplacedCalls#given).
+  #   (ReplacedCalls#given). A module that the texts name only where they mix
+  #   it into a class they name (`Crate.prepend(Extra)`) is Redefined's.
   # - A class or module opened again under another constant: after
   #   `Other = M`, a def in `module Other` is one of M. A def there counts
   #   for the class that the constant was given, and for any where the text
@@ -29,6 +30,9 @@ module Sigfactory
 
     ANY = "*" #: String
 
+    # The calls that mix the modules they are given into their receiver.
+    MIXES = %i[include prepend extend].freeze #: Array[Symbol]
+
     # @rbs texts: Hash[String, String]
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs mixed: Set[String]? -- the last names of the modules mixed in late, nil for any
@@ -36,12 +40,13 @@ module Sigfactory
     #: (Hash[String, String], Array[Redefined::Definition], Set[String]?, Set[String]) -> Hash[[String, Integer], String]
     def self.reasons(texts, definitions, mixed, modules)
       given, any = given(texts)
+      placed = placed(texts, given.keys, any) #: Set[String]
       ahead = {} #: Hash[String, Array[[Redefined::Definition, Set[String]?, String]]]
       definitions.each do |each|
         owners = (each.owners || []).map { _1.delete_prefix("::") }
         why = nil #: String?
         on = nil #: Set[String]?
-        if each.singleton != true && owners.any? { |owner| modules.include?(owner) && (mixed.nil? || mixed.include?(last(owner))) }
+        if each.singleton != true && owners.any? { |owner| modules.include?(owner) && (mixed.nil? || mixed.include?(last(owner))) && !placed.include?(last(owner)) }
           why = "in a module that code mixes in while it runs"
         elsif (name = owners.find { |owner| owner.split("::").any? { given.key?(_1) } })
           why = "under another name of its class"
@@ -68,6 +73,51 @@ module Sigfactory
         found[[mine.path, mine.line]] ||= "#{other.label} at #{other.path}:#{other.line}, #{why}, may answer for it" if other
       end
       found
+    end
+
+    # The last names of the modules that the texts read only to mix them into
+    # a class that stands there: one written before the call, by a name that
+    # no text gives another class, or the one whose body holds the call. The
+    # call is a statement of that body, or of the top of a text: one in a def
+    # runs after the signatures are read.
+    # @rbs texts: Hash[String, String]
+    # @rbs renamed: Array[String]
+    # @rbs any: Set[String]?
+    #: (Hash[String, String], Array[String], Set[String]?) -> Set[String]
+    def self.placed(texts, renamed, any)
+      found = Set.new #: Set[String]
+      elsewhere = Set.new #: Set[String]
+      texts.each_value do |text|
+        pending = [[Prism.parse(text).value, :top, false]] #: Array[[Prism::Node, Symbol?, bool]]
+        while (row = pending.pop)
+          node, place, mixed = row
+          if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+            (mixed ? found : elsewhere) << node.name.to_s
+          elsif node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+            pending << [node.superclass, nil, false] if node.is_a?(Prism::ClassNode) && node.superclass
+            pending << [node.body, :body, false] if node.body
+            next
+          end
+          here = node.is_a?(Prism::CallNode) && MIXES.include?(node.name) && stands?(node.receiver, place, renamed, any)
+          inside = node.is_a?(Prism::StatementsNode) || node.is_a?(Prism::ProgramNode) ? place : nil
+          node.compact_child_nodes.each do |child|
+            pending << [child, inside, node.is_a?(Prism::ArgumentsNode) ? mixed : here && child.is_a?(Prism::ArgumentsNode)]
+          end
+        end
+      end
+      found - elsewhere
+    end
+
+    # @rbs receiver: Prism::Node?
+    # @rbs place: Symbol?
+    # @rbs renamed: Array[String]
+    # @rbs any: Set[String]?
+    #: (Prism::Node?, Symbol?, Array[String], Set[String]?) -> bool
+    def self.stands?(receiver, place, renamed, any)
+      return false if place.nil?
+      return place == :body if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+
+      any.nil? && (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && !renamed.include?(receiver.name.to_s)
     end
 
     # The last names of the constants that a text gives a class, each with
@@ -127,6 +177,6 @@ module Sigfactory
     #: (String) -> String
     def self.last(name) = name.split("::").last.to_s
 
-    private_class_method :given, :give, :held, :last
+    private_class_method :given, :placed, :stands?, :give, :held, :last
   end
 end
