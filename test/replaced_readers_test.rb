@@ -28,7 +28,7 @@ class ReplacedReadersTest < Minitest::Test
 
   # What takes a type away when the file holds the text. A path under app/
   # is a checked file, and the boot ran the file unless ran is false.
-  def found(text, **rest) = written(text, **rest).reject { |key, _| key.start_with?(Sigfactory::Signatures::LATE, Sigfactory::Signatures::CHANGED) }
+  def found(text, **rest) = written(text, **rest).reject { |key, _| key.start_with?(Sigfactory::Signatures::LATE, Sigfactory::Signatures::CHANGED, Sigfactory::Signatures::AHEAD) }
 
   # The names of a class that Rails fills, as patterns, by the class.
   def late(text, **rest)
