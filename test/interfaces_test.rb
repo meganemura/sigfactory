@@ -32,6 +32,12 @@ class InterfacesTest < Minitest::Test
 
   def fits_of(writer) = ->(arm, name) { writer.may_fit?(arm, name) }
 
+  # A library's row may name the interface of one method.
+  def test_an_interface_that_a_type_names_is_written_too
+    asks = ["::Class | ::Sigfactory::_Needs_to_key"]
+    assert_equal({ ["to_key"] => "_Needs_to_key" }, Interfaces.names([decision(asks)]))
+  end
+
   def test_an_interface_is_named_after_its_methods
     sets = [["name"], %w[[] name], ["save!"], ["valid?"], ["total="], %w[a b c d e f], %w[a b c d g h], ["valid_p"]]
     assert_equal({ ["name"] => "_Needs_name", %w[[] name] => "_Needs_index_and_name", ["save!"] => "_Needs_save_bang", ["valid?"] => "_Needs_valid_p", ["total="] => "_Needs_total_set",

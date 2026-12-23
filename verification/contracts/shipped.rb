@@ -192,7 +192,7 @@ module Contracts
           raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it says nothing of what one asks" unless folder.gem
 
           premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
-          place = Sigfactory::LibraryPlaces::Place.new(method: "::#{method}", **row.slice(:place, :asks, :passes, :any))
+          place = Sigfactory::LibraryPlaces::Place.new(method: "::#{method}", **row.slice(:place, :asks, :passes, :any), shapes: nil)
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: asks #{method} #{row.fetch(:place)}", premises:, typed: [], guards: [], assumed: assumed(folder),
                                               places: [place])
         end

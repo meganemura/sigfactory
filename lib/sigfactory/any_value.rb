@@ -481,8 +481,16 @@ module Sigfactory
       places = places.reject { told?(node, _1, Needs.argument(node, _1)) }
       return places.empty? if reached.empty?
 
-      reached.each { |key| places.each { |place| @handed << [key, place] unless @library.call(key, place, Needs.shapes(node))&.any } }
+      reached.each { |key| places.each { |place| @handed << [key, place] unless library_takes?(key, place, node) } }
       true
+    end
+
+    # Whether a method of Ruby or a library takes every object there: it
+    # asks for nothing, or for methods that every object answers.
+    #: (String key, Needs::place place, Prism::CallNode node) -> bool
+    def library_takes?(key, place, node)
+      row = @library.call(key, place, Needs.shapes(node)) or return false
+      row.any || row.asks.all? { @everyone.call(_1) }
     end
   end
 end

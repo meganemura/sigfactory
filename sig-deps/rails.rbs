@@ -19,6 +19,14 @@ module Rails
 end
 
 module ActiveRecord
+  # The verifiers that sign the ids of records, by name.
+  def self.message_verifiers: () -> ActiveSupport::MessageVerifiers?
+
+  module SignedId
+    module ClassMethods
+    end
+  end
+
   # What a relation hands on to its model.
   module Delegation
   end
@@ -152,6 +160,12 @@ module ActiveRecord
 end
 
 module ActiveSupport
+  class MessageVerifier
+  end
+
+  class MessageVerifiers
+  end
+
   class TestCase
   end
 
@@ -203,6 +217,11 @@ module GlobalID
 end
 
 module ActionView
+  module Helpers
+    module SanitizeHelper
+    end
+  end
+
   class Template
     STRICT_LOCALS_REGEX: Regexp
 
