@@ -2429,6 +2429,29 @@ module Sigfactory
         "::#{target}##{name}" if [*record.attributes, *record.associations].any? { _1.name == name }
       end
 
+      # The method of a controller's or a mailer's that a method which
+      # helper_method writes hands its arguments to, as they came, where
+      # the facts settle it: the one def of the name that an object of the
+      # class, or of one below it, can run. nil where there are several or
+      # none, where a signature gives the name another shape, and where the
+      # views of a class that is not below this one mix the module in, whose
+      # `controller` is another object.
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> String?
+      def helper_takes(owner, name)
+        family = [owner, *below(owner)]
+        return nil if @facts.views.any? { |view| view.helpers.include?("#{owner}::HelperMethods") && !family.include?(view.owner.delete_prefix("::")) }
+
+        places = family.flat_map { [_1, *ancestors_of(_1, false).map(&:first)] }.uniq
+        return nil if places.any? { @declared.answers?(_1, :instance, name) || late(_1, false, name) }
+
+        # A library's own method takes what its version says, which no text
+        # of the app shows.
+        found = places.select { defines?(_1, false, name) }
+        "::#{found.first}##{name}" if found.size == 1 && !outside?(found.first.to_s)
+      end
+
       # Whether a file of the app defines the method on the class or module
       # itself.
       # @rbs owner: String
@@ -5423,7 +5446,7 @@ module Sigfactory
           common_view(name, views.select { owners.include?(_1.owner) }) if name.start_with?(Templates::SHARED)
         end
         owned = views.map do |view|
-          view_class("#{Templates::VIEWS}#{view.owner}", view.helpers, view.helper_methods, route_helpers_of(view))
+          view_class("#{Templates::VIEWS}#{view.owner}", view.helpers, view.helper_methods, route_helpers_of(view), [view])
         end
         namespaces = views.flat_map do |view|
           parts = view.owner.delete_prefix("::").split("::")
@@ -5443,7 +5466,22 @@ module Sigfactory
         shared = views.map { |view| view.helper_methods.map(&:name).to_set }.reduce(:&) || Set.new
         given = views.first&.helper_methods&.select { shared.include?(_1.name) } || []
         routes = views.map { route_helpers_of(_1) }.reduce { _1 & _2 } || [] #: Array[String]
-        view_class(name, common, given, routes)
+        view_class(name, common, given, routes, views)
+      end
+
+      # The parameters of a method of helper_method's in the views: those
+      # that its module is written with, where the same module is the first
+      # to answer the name in each of them, else what the app shows.
+      # @rbs method: Facts::Method
+      # @rbs views: Array[Facts::View]
+      #: (Facts::Method, Array[Facts::View]) -> String
+      def helper_parameters(method, views)
+        holders = views.map { |view| view.helpers.find { defines?(_1, false, method.name) } }.uniq
+        holder = holders.first
+        return Signatures.parameters(method.parameters) if holders.size != 1 || holder.nil? || !@results[["::#{holder}", false, method.name]]&.takes
+
+        from, taking = taken(holder, method)
+        Signatures.parameters(taking.parameters, types: parameter_types(from, taking))
       end
 
       # The route helper modules the owner of a view includes: a
@@ -5460,8 +5498,9 @@ module Sigfactory
       # @rbs helpers: Array[String]
       # @rbs given: Array[Facts::Method]
       # @rbs routes: Array[String]
-      #: (String, Array[String], Array[Facts::Method], Array[String]) -> String
-      def view_class(name, helpers, given, routes)
+      # @rbs views: Array[Facts::View]
+      #: (String, Array[String], Array[Facts::Method], Array[String], Array[Facts::View]) -> String
+      def view_class(name, helpers, given, routes, views)
         lines = [
           # The variables a template reads, which ViewVariables types from
           # the controllers that render it.
@@ -5471,7 +5510,7 @@ module Sigfactory
           *given.filter_map do |method|
             next if method.name.include?("`")
 
-            "def #{Signatures.method_name(method.name)}: #{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped"
+            "def #{Signatures.method_name(method.name)}: #{helper_parameters(method, views)} #{BLOCK} -> untyped"
           end
         ]
         "class #{name} < ::#{VIEW}\n#{Signatures.indent(lines)}\nend\n"

@@ -3889,6 +3889,7 @@ module Sigfactory
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts, facts.templates, library: outside, replaced: replaced_halts(texts, facts), sends: seen_sends.reads)
       handing = undelegated ? {} : delegate_takes(delegations, methods, writer, facts, apart.merge(texts)) #: Hash[[String, String], String]
+      handing = handing.merge(helper_takes(forwards, methods, writer, facts, apart.merge(texts)))
       bodies = Needs.new(texts, ->(_, _) { [] }, others: apart.values)
       takers = Workspace.following(bodies, takers)
       publics = Workspace.following(bodies, publics)
@@ -4199,7 +4200,7 @@ module Sigfactory
           interfaces: []
         )
         found = found.with(methods: found.methods.map { |row| (takes = row.singleton ? nil : handing[[row.owner, row.name]]) ? row.with(takes:) : row },
-                           parameters: found.parameters + delegate_rests(delegations, handing, undelegated, writer))
+                           parameters: found.parameters.reject { handing.key?([_1.owner, _1.method]) } + delegate_rests(delegations, handing, undelegated, writer))
         found = found.with(methods: with_supers(found.methods, results, supers, facts)) unless supers.empty?
         unless reasons.empty?
           withheld = {} #: Hash[[String, String, bool], String]
@@ -4832,7 +4833,8 @@ module Sigfactory
       marked = hand ? handed.marked(known) : [] #: Array[Interfaces::Decision]
       handed.hear(check.call(decisions.with(interfaces: marked)).fetch(1)) unless marked.empty?
       listed = LibraryPlaces.new(LibraryPlaces::RUBY + Contracts.places(@contracts, facts.bodies).reject { |row| row.calls.any? { replaced.call(_1.to_sym) } })
-      targets = Interfaces.elements(targets, whole, known.everyone)
+      builds = Interfaces.replaced_on(["ActionView::Helpers::TagHelper::TagBuilder", "Object", "BasicObject"], definitions, whole, facts.namespaces)
+      targets = Interfaces.elements(targets, whole, known.everyone, builds)
       library = ->(key, place) { listed.at(key, place) } #: ^(String, Needs::place) -> LibraryPlaces::Place?
       stored = stored(keeping, methods_of, targets, writer, whole)
       told = Interfaces.narrowed(calls, doubted)
@@ -4953,17 +4955,73 @@ module Sigfactory
       definitions = Redefined.definitions(whole)
       lines = definitions.select(&loose).flat_map { _1.names.to_a }.tally
       settled = definitions.reject { |each| loose.call(each) && each.names.to_a.all? { lines[_1] == placed[_1.to_s] } }
-      writes = AssociationWrites.new({}, {}, ->(name) { writer.related(name) }, settled, facts.namespaces.select { _1.kind == "module" }.to_set(&:name))
-      # A method that code gives one object answers ahead of the class's own.
-      objects = whole.values.flat_map { AssociationWrites.on_objects(_1) }.to_set
+      writes = Workspace.writes_among(settled, writer, facts)
+      objects = Workspace.on_objects(whole)
       found.select do |each, takes|
         owner, side, name = takes.rpartition(/[.#]/)
-        next false if objects.intersect?(Set[each.to, each.name, name.to_s])
+        next false if objects.intersect?(Set[nil, each.to, each.name, name.to_s])
 
         own = writer.defines?(owner.delete_prefix("::"), side == ".", name) ? 1 : 0
         writes.givers(each.owner, each.to, false).zero? && writes.givers(each.owner, each.name, false) <= 1 && writes.givers(owner, name, side == ".") <= own
       end.transform_keys { |each| [each.owner, each.name] }
     end
+
+    # The method whose parameters each method that helper_method writes has
+    # (Writer#helper_takes), where no text of the app may give the module's
+    # method or the controller's another body than the one the facts show.
+    # @rbs forwards: Hash[[String, String], [String, String]]
+    # @rbs methods: Array[Results::Method]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs whole: Hash[String, String] -- every text of the app
+    #: (Hash[[String, String], [String, String]], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[String, String], String]
+    def helper_takes(forwards, methods, writer, facts, whole)
+      plain = methods.reject { _1.singleton || _1.declared || _1.overloaded || _1.replaced }.to_set { [_1.owner, _1.name] }
+      found = {} #: Hash[[String, String], String]
+      forwards.each do |key, target|
+        takes = plain.include?(key) ? writer.helper_takes(target.fetch(0).delete_prefix("::"), target.fetch(1)) : nil
+        found[key] = takes if takes && plain.include?([takes.rpartition("#").fetch(0), target.fetch(1)])
+      end
+      return {} if found.empty? || Workspace.other_controller?(whole)
+
+      definitions = Redefined.definitions(whole)
+      return {} if definitions.any? { |each| each.names&.any? { _1 === "controller" } }
+
+      writes = Workspace.writes_among(definitions, writer, facts)
+      objects = Workspace.on_objects(whole)
+      found.reject do |(helpers, name), takes|
+        controller = forwards.fetch([helpers, name]).fetch(0)
+        family = [controller, *writer.below(controller.delete_prefix("::")).map { "::#{_1}" }]
+        # The one def may stand in a concern, which code could mix into the
+        # views' module too: that body takes the same.
+        owner = takes.rpartition("#").fetch(0)
+        own = facts.namespace(owner.delete_prefix("::"))&.kind == "module" ? 1 : 0
+        objects.intersect?(Set[nil, name]) || writes.givers(helpers, name, false) > own || [owner, *family].any? { writes.givers(_1, name, false) > 1 }
+      end
+    end
+
+    # Whether a text may give a view another controller than the one that
+    # made it, or mix a controller's module of helper methods into another
+    # class. A plain word is enough: a text of an app names neither for
+    # anything else.
+    # @rbs whole: Hash[String, String]
+    #: (Hash[String, String]) -> bool
+    def self.other_controller?(whole) = whole.each_value.any? { _1.match?(/\bassign_controller\b|\.controller\s*=(?![=~>])|\bcontroller=|@_controller\b|\bHelperMethods\b|\b_helpers\b/) }
+
+    # The definitions, asked by the class they may reach.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    #: (Array[Redefined::Definition], Signatures::Writer, Facts) -> AssociationWrites
+    def self.writes_among(definitions, writer, facts)
+      AssociationWrites.new({}, {}, ->(name) { writer.related(name) }, definitions, facts.namespaces.select { _1.kind == "module" }.to_set(&:name))
+    end
+
+    # The names of the methods that code gives one object, which answer ahead
+    # of its class's own, and nil where a text does not write such a name.
+    # @rbs whole: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String?]
+    def self.on_objects(whole) = whole.values.flat_map { AssociationWrites.on_objects(_1) }.to_set
 
     # Why the rests of each delegate that takes no other method's
     # parameters stay untyped, one row for each.

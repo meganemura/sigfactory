@@ -1887,6 +1887,38 @@ module Sigfactory
     # : (Array[Results::Delegation], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[String, String], String]
     def delegate_takes: (Array[Results::Delegation], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[ String, String ], String]
 
+    # The method whose parameters each method that helper_method writes has
+    # (Writer#helper_takes), where no text of the app may give the module's
+    # method or the controller's another body than the one the facts show.
+    # @rbs forwards: Hash[[String, String], [String, String]]
+    # @rbs methods: Array[Results::Method]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs whole: Hash[String, String] -- every text of the app
+    # : (Hash[[String, String], [String, String]], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[String, String], String]
+    def helper_takes: (Hash[[ String, String ], [ String, String ]], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[ String, String ], String]
+
+    # Whether a text may give a view another controller than the one that
+    # made it, or mix a controller's module of helper methods into another
+    # class. A plain word is enough: a text of an app names neither for
+    # anything else.
+    # @rbs whole: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.other_controller?: (Hash[String, String]) -> bool
+
+    # The definitions, asked by the class they may reach.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # : (Array[Redefined::Definition], Signatures::Writer, Facts) -> AssociationWrites
+    def self.writes_among: (Array[Redefined::Definition], Signatures::Writer, Facts) -> AssociationWrites
+
+    # The names of the methods that code gives one object, which answer ahead
+    # of its class's own, and nil where a text does not write such a name.
+    # @rbs whole: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String?]
+    def self.on_objects: (Hash[String, String]) -> Set[String?]
+
     # Why the rests of each delegate that takes no other method's
     # parameters stay untyped, one row for each.
     # @rbs delegations: Array[Results::Delegation]

@@ -583,6 +583,9 @@ module Sigfactory
       reached = @targets.call(@path, node)
       places = Needs.handed(node, ->(each) { named?(each) })
       given = arguments.flat_map { |each| each.is_a?(Prism::KeywordHashNode) ? each.elements : [each] } #: Array[Prism::node]
+      # The value as a key is no argument that a place names.
+      return false unless given.all? { !_1.is_a?(Prism::AssocNode) || fine?(_1.key, false) }
+
       given = given.map { _1.is_a?(Prism::AssocNode) ? _1.value : _1 }.map { _1.is_a?(Prism::ImplicitNode) ? _1.value : _1 }
       whole, others = given.partition { named?(_1) }
       return false if whole.size != places.size || !others.all? { fine?(_1, false) }

@@ -61,10 +61,20 @@ module Sigfactory
 
     # The names that a text gives a method on one object: a `def self.tag` or a
     # `class << self` in a block or in another def, where self is the object
-    # that the code runs on, and a `def order.tag` anywhere.
+    # that the code runs on, a `def order.tag` anywhere, and what
+    # define_singleton_method makes, called or named. nil among them is a
+    # name that the text does not write.
     # @rbs text: String
-    # : (String) -> Array[String]
-    def self.on_objects: (String) -> Array[String]
+    # : (String) -> Array[String?]
+    def self.on_objects: (String) -> Array[String?]
+
+    # The method of Ruby's that gives one object a method.
+    ONE_OBJECT: Symbol
+
+    # The name that a symbol or a string writes, or nil.
+    # @rbs node: Prism::node?
+    # : (Prism::node?) -> String?
+    def self.written: (Prism::node?) -> String?
 
     # models gives each model's belongs_to associations with the class each
     # takes, and columns the names whose writers Active Record makes for it,

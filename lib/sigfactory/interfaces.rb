@@ -434,6 +434,11 @@ module Sigfactory
     # The public methods of the builder that are no element.
     BUILDERS_OWN = %w[attributes content_tag_string tag_options].freeze #: Array[String]
 
+    # What runs between such a call and the text of the element. Another one
+    # of the app's may ask an attribute for more.
+    BUILDING = %i[tag tag_builder build_tag_values define_element define_void_element define_self_closing_element method_missing tag_string self_closing_tag_string content_tag_string tag_options
+                  tag_option prefix_tag_option append_tag_option append_prefix_tag_option safe_join unwrapped_html_escape].freeze #: Array[Symbol]
+
     # The same as targets, with the element that a call on `tag` makes, where
     # the checker says that this `tag` is Action View's. A name that every
     # object answers is no element, and neither is any where a text of the app
@@ -442,15 +447,16 @@ module Sigfactory
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs texts: Hash[String, String] -- all of the app's code
     # @rbs everyone: ^(String) -> bool
-    #: (^(String, Prism::CallNode) -> Array[String], Hash[String, String], ^(String) -> bool) -> (^(String, Prism::CallNode) -> Array[String])
-    def self.elements(targets, texts, everyone)
-      return targets if texts.each_value.any? { _1.match?(/(?<!Streams::)TagBuilder|tag_builder/) }
+    # @rbs replaced: ^(Symbol) -> bool -- whether the app may give the builder a method of the name
+    #: (^(String, Prism::CallNode) -> Array[String], Hash[String, String], ^(String) -> bool, ^(Symbol) -> bool) -> (^(String, Prism::CallNode) -> Array[String])
+    def self.elements(targets, texts, everyone, replaced)
+      return targets if texts.each_value.any? { _1.match?(/(?<!Streams::)TagBuilder|tag_builder/) } || BUILDING.any?(&replaced)
 
       lambda do |path, call|
         found = targets.call(path, call)
         builder = call.receiver
         next found unless found.empty? && builder.is_a?(Prism::CallNode) && builder.name == :tag && builder.receiver.nil? && builder.arguments.nil? && builder.block.nil?
-        next found if BUILDERS_OWN.include?(call.name.to_s) || everyone.call(call.name.to_s) || targets.call(path, builder) != [TAG]
+        next found if BUILDERS_OWN.include?(call.name.to_s) || everyone.call(call.name.to_s) || targets.call(path, builder) != [TAG] || replaced.call(call.name)
 
         ["#{TAG_BUILDER}##{call.name}"]
       end
@@ -528,8 +534,16 @@ module Sigfactory
     # @rbs texts: Hash[String, String] -- all of the app's code
     # @rbs namespaces: Array[Facts::Namespace] -- the classes and modules of the booted app
     #: (Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> (^(Symbol) -> bool)
-    def self.replaced_on_lists(definitions, texts, namespaces)
-      apart = namespaces.select { _1.kind == "class" && !LISTS.include?(_1.name) }
+    def self.replaced_on_lists(definitions, texts, namespaces) = replaced_on(LISTS, definitions, texts, namespaces)
+
+    # The same for an object of any of the classes.
+    # @rbs classes: Array[String]
+    # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
+    # @rbs texts: Hash[String, String] -- all of the app's code
+    # @rbs namespaces: Array[Facts::Namespace] -- the classes and modules of the booted app
+    #: (Array[String], Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> (^(Symbol) -> bool)
+    def self.replaced_on(classes, definitions, texts, namespaces)
+      apart = namespaces.select { _1.kind == "class" && !classes.include?(_1.name) }
       names = apart.to_set(&:name)
       held = (namespaces - apart).flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
       replaced(definitions.reject { |each| each.owners&.all? { |owner| names.include?(owner.delete_prefix("::")) } }, texts, held)
