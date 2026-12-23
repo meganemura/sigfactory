@@ -106,22 +106,24 @@ module Sigfactory
     #: (Prism::Node) -> bool
     def self.nested?(element) = element.is_a?(Prism::ArrayNode) && element.elements.size > 1 && !alike?(element.elements)
 
-    # The values a body ends with: the elements of a list, :nil, :none for
+    # The values a body ends with: the elements of a list, or the pairs of
+    # a hash where kind asks for hashes, :nil, :none for
     # an exit that gives no value here, or :other.
     # @rbs node: Prism::Node?
-    #: (Prism::Node?) -> Array[Array[Prism::Node] | Symbol]
-    def self.ends(node)
+    # @rbs kind: singleton(Prism::ArrayNode) | singleton(Prism::HashNode)
+    #: (Prism::Node?, ?singleton(Prism::ArrayNode) | singleton(Prism::HashNode)) -> Array[Array[Prism::Node] | Symbol]
+    def self.ends(node, kind = Prism::ArrayNode)
       case node
       when nil, Prism::NilNode then [:nil]
-      when Prism::StatementsNode then ends(node.body.last)
-      when Prism::ParenthesesNode then ends(node.body)
-      when Prism::ArrayNode then [node.elements]
+      when Prism::StatementsNode then ends(node.body.last, kind)
+      when Prism::ParenthesesNode then ends(node.body, kind)
+      when Prism::ArrayNode, Prism::HashNode then node.is_a?(kind) ? [node.elements] : [:other]
       when Prism::ReturnNode then [:none]
-      when Prism::IfNode then ends(node.statements) + ends(node.subsequent)
-      when Prism::UnlessNode then ends(node.statements) + ends(node.else_clause)
-      when Prism::ElseNode then ends(node.statements)
+      when Prism::IfNode then ends(node.statements, kind) + ends(node.subsequent, kind)
+      when Prism::UnlessNode then ends(node.statements, kind) + ends(node.else_clause, kind)
+      when Prism::ElseNode then ends(node.statements, kind)
       when Prism::CaseNode
-        node.conditions.flat_map { |each| each.is_a?(Prism::WhenNode) ? ends(each.statements) : [:other] } + ends(node.else_clause)
+        node.conditions.flat_map { |each| each.is_a?(Prism::WhenNode) ? ends(each.statements, kind) : [:other] } + ends(node.else_clause, kind)
       when Prism::CallNode
         node.receiver.nil? && node.block.nil? && RAISES.include?(node.name) ? [:none] : [:other]
       else [:other]
@@ -132,8 +134,9 @@ module Sigfactory
     # lambda in it included, since the text of a lambda does not say where
     # its return leads.
     # @rbs body: Prism::Node?
-    #: (Prism::Node?) -> Array[Array[Prism::Node] | Symbol]
-    def self.returned(body)
+    # @rbs kind: singleton(Prism::ArrayNode) | singleton(Prism::HashNode)
+    #: (Prism::Node?, ?singleton(Prism::ArrayNode) | singleton(Prism::HashNode)) -> Array[Array[Prism::Node] | Symbol]
+    def self.returned(body, kind = Prism::ArrayNode)
       return [] unless body
 
       found = [] #: Array[Array[Prism::Node] | Symbol]
@@ -145,7 +148,7 @@ module Sigfactory
         next unless node.is_a?(Prism::ReturnNode)
 
         values = node.arguments&.arguments || []
-        found.concat(values.size > 1 ? [values] : ends(values.first))
+        found.concat(values.size > 1 ? [kind == Prism::ArrayNode ? values : :other] : ends(values.first, kind))
       end
       found
     end
@@ -265,8 +268,9 @@ module Sigfactory
     )
 
     # @rbs text: String
-    #: (String) -> Array[Scope]
-    def self.scopes(text)
+    # @rbs reads: Array[Symbol]
+    #: (String, ?Array[Symbol]) -> Array[Scope]
+    def self.scopes(text, reads = READS)
       root = Prism.parse(text).value
       found = [] #: Array[Scope]
       queue = [root] #: Array[Prism::Node]
@@ -276,7 +280,7 @@ module Sigfactory
 
         names = Set.new #: Set[String]
         given = Set.new #: Set[String]
-        renamed(node.is_a?(Prism::DefNode) ? node.body : node.statements, true, names, given)
+        renamed(node.is_a?(Prism::DefNode) ? node.body : node.statements, true, names, given, reads)
         found << Scope.new(lines: node.location.start_line..node.location.end_line, names: names, blocks: names.intersect?(given))
       end
       found
@@ -299,12 +303,13 @@ module Sigfactory
     # untyped, so no type there says that the list changes.
     # @rbs node: Prism::Node
     # @rbs names: Set[String]
-    #: (Prism::Node, Set[String]) -> void
-    def self.last_uses(node, names)
+    # @rbs reads: Array[Symbol]
+    #: (Prism::Node, Set[String], Array[Symbol]) -> void
+    def self.last_uses(node, names, reads)
       queue = [node] #: Array[Prism::Node]
       while (part = queue.shift)
         rest = part.compact_child_nodes
-        rest -= [part.receiver] if part.is_a?(Prism::CallNode) && local(part.receiver) && READS.include?(part.name) && !COMPARED.include?(part.name.to_s)
+        rest -= [part.receiver] if part.is_a?(Prism::CallNode) && local(part.receiver) && reads.include?(part.name) && !COMPARED.include?(part.name.to_s)
         queue.concat(rest)
         name = part.is_a?(Prism::LocalVariableReadNode) || part.is_a?(Prism::ItLocalVariableReadNode) ? local(part) : nil
         names << name if name
@@ -332,61 +337,64 @@ module Sigfactory
     # @rbs gone: bool
     # @rbs names: Set[String]
     # @rbs given: Set[String]
-    #: (Prism::Node?, bool, Set[String], Set[String]) -> void
-    def self.renamed(node, gone, names, given)
-      parts = ->(nodes, each_gone) { nodes.each { |part| renamed(part, each_gone, names, given) } }
+    # @rbs reads: Array[Symbol]
+    #: (Prism::Node?, bool, Set[String], Set[String], Array[Symbol]) -> void
+    def self.renamed(node, gone, names, given, reads)
+      parts = ->(nodes, each_gone) { nodes.each { |part| renamed(part, each_gone, names, given, reads) } }
       case node
       when nil, Prism::DefNode then nil
       when Prism::LocalVariableReadNode then names << node.name.to_s unless gone
       when Prism::ItLocalVariableReadNode then names << "it" unless gone
       when Prism::StatementsNode
         parts.call(node.body[...-1] || [], true)
-        renamed(node.body.last, gone, names, given)
+        renamed(node.body.last, gone, names, given, reads)
       when Prism::ParenthesesNode, Prism::ElseNode then parts.call(node.compact_child_nodes, gone)
       when Prism::IfNode, Prism::UnlessNode
-        renamed(node.predicate, true, names, given)
+        renamed(node.predicate, true, names, given, reads)
         parts.call(node.compact_child_nodes - [node.predicate], gone)
       when Prism::CaseNode
         # Ruby hands the value to `===` of each operand, and a method object
         # or a proc runs its code with it.
         still = node.conditions.all? { |each| each.is_a?(Prism::WhenNode) && each.conditions.all? { still?(_1) } }
-        renamed(node.predicate, still, names, given)
+        renamed(node.predicate, still, names, given, reads)
         node.conditions.each do |each|
           parts.call(each.compact_child_nodes, gone)
         end
-        renamed(node.else_clause, gone, names, given)
+        renamed(node.else_clause, gone, names, given, reads)
       when Prism::AndNode
         # The left side is the value only where it is nil or false.
-        renamed(node.left, true, names, given)
-        renamed(node.right, gone, names, given)
+        renamed(node.left, true, names, given, reads)
+        renamed(node.right, gone, names, given, reads)
       when Prism::OrNode, Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::AssocNode
         parts.call(node.compact_child_nodes, gone)
       when Prism::ReturnNode, Prism::EmbeddedStatementsNode, Prism::InterpolatedStringNode, Prism::WhileNode, Prism::UntilNode
         parts.call(node.compact_child_nodes, true)
+      # `**hash` hands on a copy.
+      when Prism::AssocSplatNode then renamed(node.value, true, names, given, reads)
       when Prism::ArgumentsNode then parts.call(node.arguments, gone)
-      when Prism::EnsureNode then last_uses(node, names)
-      when Prism::SplatNode then node.expression && !local(node.expression) ? renamed(node.expression, false, names, given) : nil
+      when Prism::EnsureNode then last_uses(node, names, reads)
+      when Prism::SplatNode then node.expression && !local(node.expression) ? renamed(node.expression, false, names, given, reads) : nil
       when Prism::CallNode
         # What a call takes has a type, which changed? asks about.
         name = local(node.receiver)
         if name
-          names << name unless READS.include?(node.name)
+          names << name unless reads.include?(node.name)
         else
-          renamed(node.receiver, false, names, given)
+          renamed(node.receiver, false, names, given, reads)
         end
         # A list that a call spreads is one the checker refuses.
         node.arguments&.arguments&.each do |part|
           spread = part.is_a?(Prism::SplatNode) ? local(part.expression) : nil
           names << spread if spread
-          renamed(part, !local(part).nil?, names, given)
+          renamed(part, !local(part).nil?, names, given, reads)
         end
-        renamed(node.block, false, names, given)
+        renamed(node.block, false, names, given, reads)
       when Prism::MultiWriteNode
-        renamed(node.value, node.value.is_a?(Prism::LocalVariableReadNode), names, given)
+        renamed(node.value, node.value.is_a?(Prism::LocalVariableReadNode), names, given, reads)
         parts.call(node.compact_child_nodes - [node.value], false)
       when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
         names << node.name.to_s unless gone
-        renamed(node.value, false, names, given)
+        renamed(node.value, false, names, given, reads)
       when Prism::BlockNode, Prism::LambdaNode
         queue = [node.parameters].compact #: Array[Prism::Node]
         queue.each do |part|
@@ -402,6 +410,42 @@ module Sigfactory
         parts.call(node.compact_child_nodes, false)
       else parts.call(node.compact_child_nodes, false)
       end
+    end
+
+    # The writes that keep a value where no type says what the code reads
+    # later, as `$kept = pair` or `LIST[0] ||= pair`.
+    STORES = [
+      Prism::GlobalVariableWriteNode, Prism::GlobalVariableOrWriteNode, Prism::GlobalVariableAndWriteNode,
+      Prism::ClassVariableWriteNode, Prism::ClassVariableOrWriteNode, Prism::ClassVariableAndWriteNode,
+      Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode,
+      Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode,
+      Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::MultiWriteNode
+    ].freeze #: Array[singleton(Prism::Node)]
+
+    # The names of the methods called in the value of such a write. The
+    # value of the write is the list too, so `def both = $kept = pair` gives
+    # a list that has another name.
+    # @rbs text: String
+    #: (String) -> Set[String]
+    def self.stored(text)
+      found = Set.new #: Set[String]
+      queue = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+      while (node, within = queue.shift)
+        within ||= STORES.include?(node.class) && !(node.is_a?(Prism::MultiWriteNode) && node.lefts.all?(Prism::LocalVariableTargetNode))
+        found << node.name.to_s if within && node.is_a?(Prism::CallNode)
+        queue.concat(node.compact_child_nodes.map { [_1, within] })
+      end
+      found
+    end
+
+    # Whether one of the methods of those names gives a value of the type.
+    # @rbs type: String
+    # @rbs results: Array[Results::Result]
+    # @rbs stored: Set[String]
+    #: (String, Array[Results::Result], Set[String]) -> bool
+    def self.kept?(type, results, stored)
+      lists = Results.spelled(type) - ["nil"]
+      results.any? { |row| stored.include?(row.name) && [row.body, *row.returns].any? { |given| lists.any? { given.include?(_1) } } }
     end
 
     # Whether a local that holds a value of the tuple may have another name

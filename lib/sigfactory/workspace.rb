@@ -52,6 +52,7 @@ require_relative "core_results"
 require_relative "results"
 require_relative "route_reach"
 require_relative "signatures"
+require_relative "record_ends"
 require_relative "tuple_ends"
 require_relative "view_variables"
 require_relative "bot_results"
@@ -2924,6 +2925,13 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         end
       end
       tuples = {} #: Hash[[String, String, bool], [Integer, String]]
+      # The same for the defs that give a new hash with its keys written out
+      # (RecordEnds), and the names called again after a test.
+      keyed = ENV["SIGFACTORY_RECORD_RESULTS"] == "1" ? keyed_defs(project, texts, facts) : {} #: Hash[[String, Integer, String], Array[Symbol]]
+      twice = keyed.empty? ? Set.new : texts.each_value.reduce(Set.new) { |names, text| names | RecordEnds.repeated(text) } #: Set[String]
+      record_scopes = keyed.empty? ? {} : texts.transform_values { TupleEnds.scopes(_1, RecordEnds::READS) } #: Hash[String, Array[TupleEnds::Scope]]
+      records = {} #: Hash[[String, String, bool], Array[Symbol]]
+      stored_calls = listed.empty? && keyed.empty? ? Set.new : texts.each_value.reduce(Set.new) { |names, text| names | TupleEnds.stored(text) } #: Set[String]
       asked = Set.new #: Set[[String, String, bool]]
       last = ROUNDS
       opened = [] #: Array[Results::Result]
@@ -3033,7 +3041,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           stored, counted = WriterCalls.decide(texts, direct, accessor_sites.keys)
           assignments += stored
         end
-        results = as_tuples(results, tuples, ->(tuple) { TupleEnds.changed?(tuple, observed, assigned, passed) || TupleEnds.renamed?(tuple, observed, project.local_writes(typed), scopes) }) unless tuples.empty?
+        rows = results
+        results = as_tuples(results, tuples, ->(tuple) { TupleEnds.kept?(tuple, rows, stored_calls) || TupleEnds.changed?(tuple, observed, assigned, passed) || TupleEnds.renamed?(tuple, observed, project.local_writes(typed), scopes) }) unless tuples.empty?
+        results = as_records(results, records, twice, ->(record) { TupleEnds.kept?(record, rows, stored_calls) || RecordEnds.changed?(record, observed, assigned) || TupleEnds.renamed?(record, observed, project.local_writes(typed), record_scopes) }) unless records.empty?
         opened = results
         called = reached
         seen = [results, reached, assignments]
@@ -3093,13 +3103,25 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           # they read have settled, and the rounds go on from the tuples,
           # since a caller of one may gain a type or lose one.
           wanted = lists_to_ask(listed, results, decisions, methods, asked)
-          unless wanted.empty?
-            asked.merge(wanted.keys)
-            questions = decisions.with(methods: decisions.methods.map { |row| (list = wanted[[row.owner, row.name, row.singleton]]) ? row.with(type: TupleEnds.asked(list[0], list[1])) : row })
+          hashes = hashes_to_ask(keyed, results, decisions, methods, asked)
+          unless wanted.empty? && hashes.empty?
+            asked.merge(wanted.keys, hashes.keys)
+            questions = decisions.with(methods: decisions.methods.map do |row|
+              key = [row.owner, row.name, row.singleton] #: [String, String, bool]
+              list = wanted[key]
+              next row.with(type: TupleEnds.asked(list[0], list[1])) if list
+
+              keys = hashes[key]
+              keys ? row.with(type: RecordEnds.asked(keys), reason: nil) : row
+            end)
             project.reread_signatures(write_wanted(writer.files_for(questions, hypotheses: @hypotheses).transform_values { Signatures.unmarked(_1) }))
-            given = tuples_given(project.results(typed), wanted)
+            answers = project.results(typed)
+            given = tuples_given(answers, wanted)
             tuples.merge!(wanted.slice(*given.keys))
-            decisions = decisions.with(methods: decisions.methods.map { |row| (type = given[[row.owner, row.name, row.singleton]]) ? row.with(type: type) : row })
+            rows = records_given(answers, results, hashes, twice)
+            records.merge!(hashes.slice(*rows.keys))
+            given = given.merge(rows)
+            decisions = decisions.with(methods: decisions.methods.map { |row| (type = given[[row.owner, row.name, row.singleton]]) ? row.with(type: type, reason: nil) : row })
             last = rounds + ROUNDS
             next
           end
@@ -3138,6 +3160,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         end
         decisions = found
       end
+      decisions = decisions.with(
+        methods: decisions.methods.map { (type = _1.type) ? _1.with(type: RecordEnds.as_rbs(type)) : _1 }
+      ) unless records.empty?
       decisions = with_bot(decisions, methods, opened, texts, writer, facts) if ENV["SIGFACTORY_BOT_RESULTS"] == "1"
       if check && seen && ENV["SIGFACTORY_INTERFACES"] == "1"
         open = redefined.merge(named)
@@ -3350,6 +3375,88 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
 
         tuples.delete(key)
         row.with(body: array, returns: [])
+      end
+    end
+
+    # The defs that give a new hash with its keys written out (RecordEnds),
+    # by the line each opens on. A method that a text names or hands on is
+    # left out, since a wrapper may keep the hash, and so is one that a
+    # template or a Rake file calls: the checker reads those too, and the
+    # rounds do not ask what they do with the value.
+    # @rbs project: Project | ScarpProject
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Project | ScarpProject, Hash[String, String], Facts) -> Hash[[String, Integer, String], Array[Symbol]]
+    def keyed_defs(project, texts, facts)
+      found = {} #: Hash[[String, Integer, String], Array[Symbol]]
+      texts.each { |path, text| RecordEnds.scan(text).each { found[[path, _1.line, _1.name]] = _1.keys } }
+      return found if found.empty?
+
+      others = other_texts(texts.keys + facts.templates.map(&:path))
+      pages = facts.templates.filter_map(&:code) + (project.checked_files - texts.keys).map { File.read(File.join(@root, _1), encoding: "UTF-8") } + others.values
+      held = (texts.values + pages).reduce(Set.new) { |names, text| names | RecordEnds.named(text) } #: Set[String]
+      held = pages.reduce(held) { |names, text| names | RecordEnds.called(text) }
+      found.reject { |key, _| held.include?(key[2]) }
+    end
+
+    # The methods that Results leaves untyped only because the checker does
+    # not keep the keys of their hash, each with those keys. As for a tuple,
+    # a method with a family or of a library's is left out.
+    # @rbs keyed: Hash[[String, Integer, String], Array[Symbol]]
+    # @rbs results: Array[Results::Result]
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs asked: Set[[String, String, bool]]
+    #: (Hash[[String, Integer, String], Array[Symbol]], Array[Results::Result], Results::Decisions, Array[Results::Method], Set[[String, String, bool]]) -> Hash[[String, String, bool], Array[Symbol]]
+    def hashes_to_ask(keyed, results, decisions, methods, asked)
+      return {} if keyed.empty?
+
+      open = decisions.methods.select { _1.type.nil? && _1.reason.to_s.include?(Results::KEYS_LOST) }.to_set { [_1.owner, _1.name, _1.singleton] }
+      alone = methods.select { _1.family.empty? && _1.library.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
+      wanted = {} #: Hash[[String, String, bool], Array[Symbol]]
+      results.each do |row|
+        key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
+        keys = keyed[[row.path, row.line, row.name]]
+        wanted[key] = keys if keys && open.include?(key) && alone.include?(key) && !asked.include?(key)
+      end
+      wanted
+    end
+
+    # The record the checker gave each asked method, where it says of the
+    # values what the hash type said before.
+    # @rbs answers: Array[Results::Result]
+    # @rbs before: Array[Results::Result]
+    # @rbs wanted: Hash[[String, String, bool], Array[Symbol]]
+    # @rbs twice: Set[String]
+    #: (Array[Results::Result], Array[Results::Result], Hash[[String, String, bool], Array[Symbol]], Set[String]) -> Hash[[String, String, bool], String]
+    def records_given(answers, before, wanted, twice)
+      hashes = before.to_h { [[_1.owner.to_s, _1.name, _1.singleton], Results.union([_1.body, *_1.returns])] } #: Hash[[String, String, bool], String]
+      given = {} #: Hash[[String, String, bool], String]
+      answers.each do |row|
+        key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
+        keys = wanted[key] or next
+        record = RecordEnds.joined([row.body, *row.returns], keys, twice.include?(row.name))
+        given[key] = record if record && RecordEnds.same?(record, hashes.fetch(key, ""))
+      end
+      given
+    end
+
+    # The results of a round with one record for each method typed as one. A
+    # method whose hash may change after a caller has it is untyped again.
+    # @rbs results: Array[Results::Result]
+    # @rbs records: Hash[[String, String, bool], Array[Symbol]]
+    # @rbs twice: Set[String]
+    # @rbs changed: ^(String) -> bool
+    #: (Array[Results::Result], Hash[[String, String, bool], Array[Symbol]], Set[String], ^(String) -> bool) -> Array[Results::Result]
+    def as_records(results, records, twice, changed)
+      results.map do |row|
+        key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
+        keys = records[key] or next row
+        record = RecordEnds.joined([row.body, *row.returns], keys, twice.include?(row.name))
+        next row.with(body: record, returns: []) if record && !changed.call(record)
+
+        records.delete(key)
+        row.body == "untyped" ? row : row.with(body: RecordEnds::KEYS_LOST, returns: [], built: true)
       end
     end
 
@@ -3614,7 +3721,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

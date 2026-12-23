@@ -82,18 +82,21 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def self.nested?: (Prism::Node) -> bool
 
-    # The values a body ends with: the elements of a list, :nil, :none for
+    # The values a body ends with: the elements of a list, or the pairs of
+    # a hash where kind asks for hashes, :nil, :none for
     # an exit that gives no value here, or :other.
     # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> Array[Array[Prism::Node] | Symbol]
-    def self.ends: (Prism::Node?) -> Array[Array[Prism::Node] | Symbol]
+    # @rbs kind: singleton(Prism::ArrayNode) | singleton(Prism::HashNode)
+    # : (Prism::Node?, ?singleton(Prism::ArrayNode) | singleton(Prism::HashNode)) -> Array[Array[Prism::Node] | Symbol]
+    def self.ends: (Prism::Node?, ?singleton(Prism::ArrayNode) | singleton(Prism::HashNode)) -> Array[Array[Prism::Node] | Symbol]
 
     # The values of each `return` written in the def, those of a block or a
     # lambda in it included, since the text of a lambda does not say where
     # its return leads.
     # @rbs body: Prism::Node?
-    # : (Prism::Node?) -> Array[Array[Prism::Node] | Symbol]
-    def self.returned: (Prism::Node?) -> Array[Array[Prism::Node] | Symbol]
+    # @rbs kind: singleton(Prism::ArrayNode) | singleton(Prism::HashNode)
+    # : (Prism::Node?, ?singleton(Prism::ArrayNode) | singleton(Prism::HashNode)) -> Array[Array[Prism::Node] | Symbol]
+    def self.returned: (Prism::Node?, ?singleton(Prism::ArrayNode) | singleton(Prism::HashNode)) -> Array[Array[Prism::Node] | Symbol]
 
     # What the method is declared as while the checker reads the elements,
     # nil beside it where the type it has now holds nil.
@@ -163,8 +166,9 @@ module Sigfactory
     end
 
     # @rbs text: String
-    # : (String) -> Array[Scope]
-    def self.scopes: (String) -> Array[Scope]
+    # @rbs reads: Array[Symbol]
+    # : (String, ?Array[Symbol]) -> Array[Scope]
+    def self.scopes: (String, ?Array[Symbol]) -> Array[Scope]
 
     # The one local that is the node, parentheses aside.
     # @rbs node: Prism::Node?
@@ -176,8 +180,9 @@ module Sigfactory
     # untyped, so no type there says that the list changes.
     # @rbs node: Prism::Node
     # @rbs names: Set[String]
-    # : (Prism::Node, Set[String]) -> void
-    def self.last_uses: (Prism::Node, Set[String]) -> void
+    # @rbs reads: Array[Symbol]
+    # : (Prism::Node, Set[String], Array[Symbol]) -> void
+    def self.last_uses: (Prism::Node, Set[String], Array[Symbol]) -> void
 
     # Whether the operand of a `when` only looks at the value it is asked
     # about: a literal, a range of them, or a class or module by its name.
@@ -192,8 +197,27 @@ module Sigfactory
     # @rbs gone: bool
     # @rbs names: Set[String]
     # @rbs given: Set[String]
-    # : (Prism::Node?, bool, Set[String], Set[String]) -> void
-    def self.renamed: (Prism::Node?, bool, Set[String], Set[String]) -> void
+    # @rbs reads: Array[Symbol]
+    # : (Prism::Node?, bool, Set[String], Set[String], Array[Symbol]) -> void
+    def self.renamed: (Prism::Node?, bool, Set[String], Set[String], Array[Symbol]) -> void
+
+    # The writes that keep a value where no type says what the code reads
+    # later, as `$kept = pair` or `LIST[0] ||= pair`.
+    STORES: Array[singleton(Prism::Node)]
+
+    # The names of the methods called in the value of such a write. The
+    # value of the write is the list too, so `def both = $kept = pair` gives
+    # a list that has another name.
+    # @rbs text: String
+    # : (String) -> Set[String]
+    def self.stored: (String) -> Set[String]
+
+    # Whether one of the methods of those names gives a value of the type.
+    # @rbs type: String
+    # @rbs results: Array[Results::Result]
+    # @rbs stored: Set[String]
+    # : (String, Array[Results::Result], Set[String]) -> bool
+    def self.kept?: (String, Array[Results::Result], Set[String]) -> bool
 
     # Whether a local that holds a value of the tuple may have another name
     # (scopes). writes are the writes of locals and calls the calls the
