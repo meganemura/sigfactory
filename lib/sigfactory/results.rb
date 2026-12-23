@@ -159,14 +159,26 @@ module Sigfactory
     )
 
     # What Signatures writes from: every decision of a round. parameters
-    # are Parameters' decisions, each for a parameter of a method.
+    # are Parameters' decisions, each for a parameter of a method, and
+    # interfaces those of Interfaces, made after the last round for the
+    # parameters that have none.
     Decisions = Data.define(
       :methods, #: Array[Decision]
       :variables, #: Array[Variable]
-      :parameters #: Array[Parameters::Decision]
+      :parameters, #: Array[Parameters::Decision]
+      :interfaces #: Array[Interfaces::Decision]
     )
 
-    NONE = Decisions.new(methods: [], variables: [], parameters: []) #: Decisions
+    class Decisions
+      # @rbs methods: Array[Decision]
+      # @rbs variables: Array[Variable]
+      # @rbs parameters: Array[Parameters::Decision]
+      # @rbs interfaces: Array[Interfaces::Decision]
+      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision]) -> void
+      def initialize(methods:, variables:, parameters:, interfaces: []) = super
+    end
+
+    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: []) #: Decisions
 
     # The types a result or a variable may not be. untyped as a whole would
     # say nothing; self, instance, and class mean another type in each

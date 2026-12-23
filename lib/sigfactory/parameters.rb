@@ -269,9 +269,13 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
     # @rbs new_shape: bool
-    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
-    def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, arity: false, new_shape: false)
+    # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
+    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?fitted: Array[[Regexp, String]]?) -> Array[Decision]
+    def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, arity: false, new_shape: false, fitted: nil)
       by_name = calls.group_by(&:name)
+      written = fitted ? spelled(names) : names
+      # A call that takes its name from a value names nothing itself.
+      named_calls = fitted ? calls.reject { BY_NAME.include?(_1.name) && !%w[sym str].include?(_1.arguments.first&.first) } : calls
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
         next [] if typed.empty?
@@ -279,7 +283,11 @@ module Sigfactory
         # A reason the checked code gives holds whichever checker read it,
         # so it comes before a file one checker gave no answer for: the
         # same code then gets the same reason from Steep and from scarp.
-        reason = method.open || opening(method, by_name, calls, names, arity:, new_shape:) || outside(method, elsewhere) || unread(method, unchecked)
+        # The premise is about private methods: a new reaches initialize by
+        # another way than its name.
+        premised = !fitted.nil? && method.name != "initialize"
+        reason = method.open || opening(method, by_name, premised ? named_calls : calls, premised ? written : names, arity:, new_shape:) ||
+                 (premised ? assembled(method, fitted || []) : nil) || outside(method, elsewhere, spelled: premised) || unread(method, unchecked)
         if reason
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end
@@ -288,6 +296,82 @@ module Sigfactory
           Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
         end
       end
+    end
+
+    # Research, on only with SIGFACTORY_SPELLED_CALLERS=1: what the
+    # parameters of a private method take for granted, which a run can
+    # withdraw. A call by a computed name (a send of a value, a string with
+    # an interpolation run as code) may reach any method, so one such line
+    # anywhere leaves every private method of the app open. The premise
+    # says that none of them reaches a private method whose name no text
+    # spells. What a text does spell still opens the method: its name as a
+    # symbol or a string, in a file the check does not read too, and an
+    # interpolated string or symbol that its name fits (Parameters.fitted).
+    # A type the callers do not all give stays untyped as before.
+    SPELLED_CALLERS = "no code calls a private method of the app's own by a name that is put together at run time and written nowhere" #: String
+
+    # The texts that hold an interpolated string or symbol, or a word of
+    # one, that some name fits: each as a pattern with its place, in which
+    # an interpolation stands for any part of a name. An interpolation
+    # with no part of a name beside it spells nothing, and is the
+    # premise's to answer for.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Array[[Regexp, String]]
+    def self.fitted(texts)
+      texts.flat_map do |path, text|
+        next [] unless text.include?("\#{")
+
+        found = [] #: Array[[Regexp, String]]
+        run = Set.new #: Set[Integer]
+        nodes = [Prism.parse(path.end_with?(".erb") ? Elsewhere.ruby_of(text) : text).value] #: Array[Prism::Node]
+        while (node = nodes.pop)
+          nodes.concat(node.compact_child_nodes)
+          run << node.arguments&.arguments&.first&.location&.start_offset.to_i if node.is_a?(Prism::CallNode) && ClosedWorld::STRING_EVALS.include?(node.name)
+          next unless node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode)
+
+          # A call takes the whole string as the name, so a text with more
+          # in it is none; code in a string may call each of its words.
+          words = spelled_words(node.parts)
+          next unless run.include?(node.location.start_offset) || words == [filled(node.parts)]
+
+          words.each do |word|
+            next unless word.include?("\0") && word.match?(/[^\0]/)
+
+            found << [/\A#{word.split("\0", -1).map { Regexp.escape(_1) }.join("\\w*")}\z/, "#{path}:#{node.location.start_line}"]
+          end
+        end
+        found
+      end
+    end
+
+    # The words of an interpolated string that may name a method, with a
+    # null character where a value is put in.
+    # @rbs parts: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Array[String]
+    def self.spelled_words(parts) = filled(parts).scan(/[a-zA-Z_\0][\w\0]*[?!=]?/).map(&:to_s).uniq
+
+    # The text of an interpolated string with a null character where a
+    # value is put in, and a space for one the text writes itself.
+    # @rbs parts: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> String
+    def self.filled(parts) = parts.map { _1.is_a?(Prism::StringNode) ? _1.unescaped.scrub.tr("\0", " ") : "\0" }.join
+
+    # The names a run reads under the premise: a computed name is left
+    # out, and code in a string counts for the words it spells.
+    # @rbs names: Array[Name]
+    #: (Array[Name]) -> Array[Name]
+    def self.spelled(names)
+      names.reject { _1.name.nil? && %w[dynamic loose relay public published run].include?(_1.how) }
+    end
+
+    # Why a name put together from the texts may be the method's, nil when
+    # none fits it.
+    # @rbs method: Method
+    # @rbs fitted: Array[[Regexp, String]]
+    #: (Method, Array[[Regexp, String]]) -> String?
+    def self.assembled(method, fitted)
+      _, place = fitted.find { |pattern, _| pattern.match?(method.name) }
+      place && "a name put together at #{place} may be #{method.name}, so sigfactory leaves its parameters untyped"
     end
 
     # Research, on only with SIGFACTORY_CLOSED_WORLD=1: the parameters of
@@ -484,9 +568,10 @@ module Sigfactory
     # above may build it (`self.class.new`, `new` in a class method).
     # @rbs method: Method
     # @rbs elsewhere: Elsewhere?
-    #: (Method, Elsewhere?) -> String?
-    def self.outside(method, elsewhere)
-      why = elsewhere&.reason(method.name, method.callers + method.above, built: method.name == "initialize") or return nil
+    # @rbs spelled: bool
+    #: (Method, Elsewhere?, ?spelled: bool) -> String?
+    def self.outside(method, elsewhere, spelled: false)
+      why = elsewhere&.reason(method.name, method.callers + method.above, built: method.name == "initialize", spelled:) or return nil
       "#{why}, so sigfactory leaves its parameters untyped"
     end
 
@@ -1043,6 +1128,10 @@ module Sigfactory
       return [] unless ClosedWorld::STRING_EVALS.include?(node.name)
 
       code = node.arguments&.arguments&.first or return []
+      # The fixed words of an interpolated string stand beside the nil that
+      # says that the text does not give the whole.
+      return [nil, *spelled_words(code.parts).reject { _1.include?("\0") }] if code.is_a?(Prism::InterpolatedStringNode)
+
       code.is_a?(Prism::StringNode) ? code.unescaped.scan(/[a-zA-Z_]\w*[?!]?/).map(&:to_s).uniq : [nil]
     end
 

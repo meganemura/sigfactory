@@ -1,5 +1,5 @@
 ---
-title: "Lean 第10話: 定理を読む"
+title: "Lean 第11話: 定理を読む"
 ---
 
 ::: summary この話の内容

@@ -31,7 +31,32 @@ class WideArgumentsTest < Minitest::Test
     "Customer.create!({ nmae: text })" => "Customer has no column nmae.",
     "Customer.create!(%w[a b].map { |one| { name: one, email: text } })" => nil,
     "Customer.create!(%w[a b].map { |one| { nmae: one, email: text } })" => "Customer has no column nmae.",
-    "Customer.new([{ name: text, email: text }])" => "Cannot find compatible overloading"
+    "Customer.new([{ name: text, email: text }])" => "Cannot find compatible overloading",
+    "attributes = { name: text }; Customer.new(attributes); attributes = { nmae: text }" => nil,
+    "attributes = { nmae: text }; attributes = { name: text }; Customer.new(attributes)" => nil,
+    "attributes = { name: text }; Customer.new(attributes); attributes[:nmae] = text" => nil,
+    "attributes = { name: text }; [1].each { |attributes| attributes = { nmae: text } }; Customer.new(attributes)" => nil,
+    "attributes = { nmae: text }; Customer.new(attributes); attributes.clear" => "Customer has no column nmae.",
+    "[1].each { attributes = { name: text }; Customer.new(attributes) }; [1].each { attributes = { note: text }; Order.new(attributes) }" => nil,
+    "attributes = { nmae: text, token: text }; attributes.delete(:token); Customer.new(attributes)" => "Customer has no column nmae.",
+    "attributes = { name: nil, email: text }; Customer.new(attributes)" => "Cannot find compatible overloading",
+    "attributes = { customer: Coupon.new, total: 3 }; Order.new(attributes)" => "Cannot find compatible overloading",
+    "attributes = { customer: Coupon.new, total: 3 }; attributes.delete(:customer); Order.new(attributes)" => nil,
+    "attributes = { customer: Vip.new, total: 3 }; Order.new(attributes)" => nil,
+    "attributes = { status: \"padi\" }; Order.new(attributes)" => "Order.status takes",
+    "attributes = { status: \"padi\", note: text }; Order.new(attributes)" => "Order.status takes",
+    "attributes = { status: \"padi\" }.merge(status: \"paid\"); Order.new(attributes)" => nil,
+    "attributes = { status: \"paid\" }.merge(status: \"padi\"); Order.new(attributes)" => "Order.status takes",
+    "attributes = { total: \"x\", note: text }; Order.new(attributes)" => "Order.total takes Money or Integer, not String.",
+    "filters = { status: %w[paid padi] }; Order.where(filters)" => "Order.status takes",
+    "attributes = { status: \"paid\" }.merge({ status: \"padi\" }) { |_, old, _| old }; Order.new(attributes)" => nil,
+    "attributes = { quantity: 3 }; Customer.new(attributes)" => "Customer has no column quantity.",
+    "attributes = { name: text }; copy = attributes; attributes[:nmae] = text; Customer.new(copy)" => "Cannot find compatible overloading",
+    "attributes = { name: text }; copy = attributes; copy[:nmae] = text; Customer.new(attributes)" => "Cannot find compatible overloading",
+    "attributes = { name: text }; copy = attributes.dup; copy[:nmae] = text; Customer.new(attributes)" => nil,
+    "attributes = { name: text }; build = -> { Customer.new(attributes) }; attributes = { nmae: text }; build.call" => "Cannot find compatible overloading",
+    "attributes = { name: text }; build = -> { Customer.new(attributes) }; build.call" => nil,
+    "attributes = { name: text }; Customer.new(attributes); Customer.create!(attributes)" => nil
   }.freeze
 
   NAMES = {
@@ -42,6 +67,7 @@ class WideArgumentsTest < Minitest::Test
     "Order.where(status: \"PAID\".downcase, total: \"x\".to_sym)" => "Order.total takes Money or Integer, not Symbol.",
     "Order.where(status: \"PAID\".downcase, totl: 5)" => "Order has no column totl.",
     "Order.where(status: \"PAID\".length)" => "Order.status takes",
+    "state = \"PAID\".downcase; name = state; name << \"x\"; Order.where(status: state)" => "Order.status takes",
     "Order.first!.update!(status: \"PAID\".downcase)" => nil,
     "Order.first!.update!(status: \"PAID\".downcase, total: nil)" => "Cannot find compatible overloading",
     "Order.first!.status = \"PAID\".downcase" => nil,
@@ -51,6 +77,10 @@ class WideArgumentsTest < Minitest::Test
     "Order.order(\"totl\".to_sym => :desc)" => "Cannot pass a value of type `::Symbol`",
     "Order.order(\"TOTAL\".downcase => :dsc)" => "Cannot pass a value of type `::Symbol`",
     "Order.order(created_at: \"DESC\".downcase)" => nil,
+    "Order.order(:status, \"total\".to_sym => :desc)" => nil,
+    "Order.order(:statu, \"total\".to_sym => :desc)" => "Order has no column statu.",
+    "%w[paid padi].each { |state| Order.where(status: state) }" => "Order.status takes",
+    "state = \"PAID\"; state = state.downcase; Order.where(status: state)" => nil,
     "Painter.new.paint(\"RED\".downcase)" => "Cannot pass a value of type `::String`"
   }.freeze
 
@@ -59,6 +89,7 @@ class WideArgumentsTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.write(File.join(dir, "app/models/holder.rb"), "class Holder\n#{body}end\n")
+      File.write(File.join(dir, "app/models/vip.rb"), "class Vip < Customer\nend\n")
       File.write(File.join(dir, "app/models/painter.rb"), "class Painter\n  def paint(color) = color\nend\n")
       File.write(File.join(dir, "sig/painter.rbs"), "class Painter\n  def paint: (\"red\" | \"blue\" color) -> String\nend\n")
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/holder.rb")

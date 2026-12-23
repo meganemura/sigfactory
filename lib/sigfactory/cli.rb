@@ -232,7 +232,18 @@ module Sigfactory
       unsaved_code(project, facts)
       settled = Assigned.variables(ruby_texts(project), facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, ruby_texts(project).keys)).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
       answering = project.answering_results
-      done = @workspace.settle(answering, facts, declared, sources, settled: settled)
+      # The interfaces of parameters are asked for by the lines that a check
+      # gives, so the project reads the code as one does.
+      templates = facts.check_templates ? Templates.read(facts, @workspace.contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
+      done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain|
+        # What the checker says when it reads the signatures by itself.
+        next by_itself(facts).diagnostics(every: true).map(&:first) if plain
+
+        project.templating(templates) if facts.check_templates
+        note_code(project, facts, declared, sources, tried)
+        project.reread
+        project.diagnostics.map(&:first)
+      end
       said = [] #: Array[String]
       unless done.rounds.zero?
         # `void` names no class, so it is counted apart.
@@ -303,7 +314,7 @@ module Sigfactory
     #: (Project, Facts?) -> bool
     def read_as(project, facts)
       added = project.added_libraries
-      project.reading((facts&.libraries&.loaded || []).select { Signatures::STANDARD_LIBRARIES.include?(_1) })
+      project.reading(loaded_libraries(facts))
       tests = project.checking_tests(facts&.check_tests || false, apart: facts&.test_patches&.any? || false)
       db = project.checking_db(facts&.check_db || false)
       scripts = project.checking_scripts(facts&.check_scripts || false, tasks: facts&.check_tasks || false, config: facts&.check_config || false)
@@ -313,6 +324,18 @@ module Sigfactory
       project.running(facts&.file_owners || {})
       project.added_libraries != added || tests || db || scripts
     end
+
+    # The project as the checker reads it with nothing of sigfactory's but
+    # the signatures: the Steepfile's own files, with no note in them, and
+    # the standard libraries that `sigfactory init` says to name there.
+    # @rbs facts: Facts
+    #: (Facts) -> Project
+    def by_itself(facts) = Project.open(@workspace.root).tap { _1.reading(loaded_libraries(facts)) }
+
+    # The standard libraries the app can call that the signatures need.
+    # @rbs facts: Facts?
+    #: (Facts?) -> Array[String]
+    def loaded_libraries(facts) = (facts&.libraries&.loaded || []).select { Signatures::STANDARD_LIBRARIES.include?(_1) }
 
     # @rbs project: Project
     # @rbs declared: Declarations
@@ -888,11 +911,25 @@ module Sigfactory
       # config/sigfactory.rb turns the templates on; until then the checker
       # reads none of them, and a check prints what it printed before.
       project.templating(Templates.read(facts, @workspace.contracts) + Templates.routes(facts)) if facts.check_templates
+      unsaved = note_code(project, facts, declared, sources, decisions)
+      [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources, decisions]
+    end
+
+    # Gives the project what sigfactory writes into the code for the
+    # checker, and returns the lines of the code that runs before a row is
+    # written.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # @rbs decisions: Results::Decisions
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
+    def note_code(project, facts, declared, sources, decisions)
       unsaved = unsaved_code(project, facts)
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
       mixed_code(project, facts, declared, sources)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources)
-      [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources, decisions]
+      unsaved
     end
 
     # Give the checker a narrower type only where it holds for every

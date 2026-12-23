@@ -173,8 +173,10 @@ class BootedContractsTest < Minitest::Test
       status, _, err = Shop.sigfactory(dir, "rbs", contracts: contracts)
       assert_equal [0, ""], [status, err]
       facts = Sigfactory::Workspace.new(dir).facts
-      assert_equal [Sigfactory::Facts::Ahead.new(name: "ActionController::Instrumentation", kind: "module")],
-                   facts.typed_methods.find { _1.owner == "ActionController::Redirecting" }.ahead
+      ahead = facts.typed_methods.find { _1.owner == "ActionController::Redirecting" }.ahead
+      assert_equal [["ActionController::Instrumentation", "module"]], ahead.map { [_1.name, _1.kind] }
+      # The classes that hold the module, which the shop's own are among.
+      assert_includes ahead.first.within, "OrdersController"
       contracts.each do |contract|
         file = File.join(dir, "sig/sigfactory/action_controller/#{contract.name.downcase}.rbs")
         assert_includes File.read(file), "  def redirect_to: #{type}\n"
@@ -205,7 +207,7 @@ class BootedContractsTest < Minitest::Test
       assert_equal 0, Shop.sigfactory(dir, "facts", contracts: contracts).first
       assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: contracts).first
       facts = Sigfactory::Workspace.new(dir).facts or flunk("no facts")
-      assert_equal [Sigfactory::Facts::Ahead.new(name: "LoudPath", kind: "module")], facts.typed_methods.find { _1.name == "controller_path" }.ahead
+      assert_equal [Sigfactory::Facts::Ahead.new(name: "LoudPath", kind: "module", within: %w[AbstractController::Base ActionMailer::Base ReceiptMailer])], facts.typed_methods.find { _1.name == "controller_path" }.ahead
       assert C.standing(contracts, facts.bodies).first.stands?
       assert_includes File.read(File.join(dir, "sig/sigfactory/abstract_controller/base.rbs")), UNTYPED_PATH
       assert_includes File.read(File.join(dir, "sig/sigfactory/action_mailer/base.rbs")), "-> ::Mail::Message\n"

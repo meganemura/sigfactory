@@ -310,8 +310,9 @@ module Sigfactory
 
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    #: (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def diagnostics(paths = [], untyped: false)
+    # @rbs every: bool
+    #: (?Array[String], ?untyped: bool, ?every: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics(paths = [], untyped: false, every: false)
       # sigfactory builds the project before it writes the signatures a check
       # reads, so each check reads the files again. With --results, scarp
       # marks locals and assignments whose type came from an untyped overload
@@ -327,8 +328,8 @@ module Sigfactory
         if file["kind"] == "signature"
           found.concat(signature_diagnostics(file))
         else
-          lines = lines_of_choice(file)
-          asked[path] = AskedDefs.only(source(path), lines) unless lines.empty?
+          lines = lines_of_choice(file) unless every
+          asked[path] = AskedDefs.only(source(path), lines) unless lines.nil? || lines.empty?
           found.concat(source_diagnostics(file, untyped: untyped))
         end
       end
@@ -689,7 +690,7 @@ module Sigfactory
     #: (?Array[String]) -> Array[Parameters::Call]
     def calls(paths = [])
       files = @files || check
-      files.keys.sort.flat_map do |path|
+      found = files.keys.sort.flat_map do |path|
         file = files.fetch(path)
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
         next [] if @templates.key?(path)
@@ -711,7 +712,8 @@ module Sigfactory
           choices << [entry.dig("start", "line"), entry.fetch("method_name")]
         end
         hold_loop_arguments(calls, root, parents, choices)
-      end
+      end #: Array[Parameters::Call]
+      Interfaces.unsettled(found)
     end
 
     # The files of scarp's document, which is the calls JSON a rename tool

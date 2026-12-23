@@ -26,7 +26,7 @@ class PagesSampleTest < Minitest::Test
       calls = { typed: 2, total: 3, incomplete: false, reason: "private" }
       stats = JSON.generate(type_coverage: { typed: 1, total: 1 }, call_coverage: calls)
       asked = nil
-      responses = lambda do |_, command, *args|
+      responses = lambda do |_, command, *args, **|
         case command
         when "stats"
           asked = args
@@ -49,6 +49,31 @@ class PagesSampleTest < Minitest::Test
       assert_equal 2, report.dig("default", "total", "total")
       refute report.key?("body")
       refute_includes File.read(output), "private"
+    end
+  end
+
+  def test_the_interfaces_are_measured_apart_after_the_inference
+    Dir.mktmpdir do |app|
+      %w[app sig/sigfactory config].each { FileUtils.mkdir_p(File.join(app, _1)) }
+      File.write("#{app}/Gemfile.lock", "    steep (2.1.0)\n")
+      File.write("#{app}/app/a.rb", "class A; def f(x); end; end")
+      File.write("#{app}/sig/sigfactory/a.rbs", "class A\n def f: (untyped) -> String\nend")
+      stats = JSON.generate(type_coverage: { typed: 1, total: 1 }, call_coverage: { typed: 2, total: 3, incomplete: false })
+      ran = []
+      responses = lambda do |_, command, *, switches: {}, **|
+        ran << [command, switches["SIGFACTORY_INTERFACES"]]
+        if command == "rbs" && !switches.empty?
+          File.write("#{app}/sig/sigfactory/a.rbs", "module Sigfactory\n interface _Needs_b\n  def b: (*untyped, **untyped) ?{ (*untyped) -> untyped } -> untyped\n end\nend\nclass A\n def f: (::Sigfactory::_Needs_b) -> String\nend")
+        end
+        command == "stats" ? stats : ""
+      end
+      output = "#{app}/sample.json"
+      sampler = PagesSample.dup
+      sampler.define_singleton_method(:read, responses)
+      capture_io { sampler.run(app, "a", "b", output) }
+      assert_equal [["stats", nil], ["check", nil], ["rbs", nil], ["stats", nil], ["check", nil], ["rbs", "1"], ["stats", "1"], ["check", "1"]], ran
+      report = JSON.parse(File.read(output))
+      assert_equal [[1, 0, 2], [1, 0, 2], [1, 1, 2]], report.values_at("default", "body", "interfaces").map { _1["total"].values_at("typed", "interface", "total") }
     end
   end
 end

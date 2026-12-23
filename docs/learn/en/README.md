@@ -4,7 +4,7 @@ sigfactory is a gem that finds typos and type mistakes in a Rails app before any
 Sora has written a little Rails and asks the questions. Haru knows sigfactory and answers.
 
 Types, RBS, proofs, and Lean are all explained from zero.
-Chats 1 to 3 are about RBS, 4 and 5 about using sigfactory, 6 to 8 about how it works, 9 to 11 about Lean, and 12 and 13 about today and the road ahead.
+Chats 1 to 3 are about RBS, 4 and 5 about using sigfactory, 6 to 9 about how it works, 10 to 12 about Lean, and 13 and 14 about today and the road ahead.
 If you want to try it now, read chat 1 and go on to chat 4.
 
 The five extra chats at the end say more about RBS, such as what `bot` is short for. Read them at any time after chat 5.
