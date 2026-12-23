@@ -239,10 +239,6 @@ module Sigfactory
     # : (?Array[String]) -> Array[Results::Assignment]
     def assignments: (?Array[String]) -> Array[Results::Assignment]
 
-    # Only a typed virtual source can confirm a literal template store.
-    # : () -> Array[Results::Assignment]
-    def template_assignments: () -> Array[Results::Assignment]
-
     # The writes of locals, from the document's `locals`, which a scarp
     # that does not report them leaves out: Reassigned then keeps every
     # such local's def untyped.
@@ -410,13 +406,6 @@ module Sigfactory
     # @rbs entry: Hash[String, untyped]
     # : (Hash[String, untyped]) -> [Integer, Integer, Integer, Integer]
     def range_in: (Hash[String, untyped]) -> [ Integer, Integer, Integer, Integer ]
-
-    # Only change the parameter evidence, never the checker's document.
-    # @rbs file: Hash[String, untyped]
-    # @rbs root: untyped
-    # @rbs parents: Hash[untyped, untyped]
-    # : (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[String, untyped]
-    def with_index_arguments: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[String, untyped]
 
     # The document's call of a send of the tree, by its range and name. A
     # call Steep builds around the tree's nodes has no send of its own.

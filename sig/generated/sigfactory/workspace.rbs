@@ -1216,14 +1216,6 @@ module Sigfactory
     # : (Array[Results::Variable]) -> Hash[[String, String], String]
     def self.held_by: (Array[Results::Variable]) -> Hash[[ String, String ], String]
 
-    # The models whose records Active Job gives back as a record of their
-    # class: the Global ID locator calls the class's find, so a model with
-    # a find of the app's own, on itself or a superclass of the app's, is
-    # left out.
-    # @rbs facts: Facts
-    # : (Facts) -> Set[String]
-    def self.found_records: (Facts) -> Set[String]
-
     # The hierarchy with the library classes and modules that the booted app
     # shows mixing in a module (Facts#patches) as its hosts too, so a module
     # of the app that lands on a library class is seen to land where the
@@ -1673,9 +1665,8 @@ module Sigfactory
     SHAPED_TYPE: ::String
 
     # The defs of the checked files whose one exit is a call shape, keyed by
-    # path and line, where the direct shapes (on unless SIGFACTORY_CALL_SHAPES=0)
-    # or the local ones (SIGFACTORY_BARE_ENDS=1) are on and a shipped contract
-    # that types permit stands in the app.
+    # path and line, unless SIGFACTORY_CALL_SHAPES=0 and where a shipped
+    # contract that types permit stands in the app.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # : (Hash[String, String], Facts) -> Hash[[String, Integer], CallShapes::Found]

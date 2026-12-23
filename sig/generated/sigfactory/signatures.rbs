@@ -132,6 +132,10 @@ module Sigfactory
     # relation's class declares untyped.
     GROUPED_UNKEPT: Array[String]
 
+    # The methods that read the records of a relation, which that class
+    # declares untyped too.
+    GROUPED_RECORD_READS: Array[String]
+
     # The registry's methods that a model's class defines itself, where
     # Active Record hands the others on to a relation (Querying).
     OWN_QUERIES: Array[String]
@@ -1522,19 +1526,6 @@ module Sigfactory
       # @rbs own: Array[String]
       # : (Array[String]) -> Array[Parameters::Method]
       def own_class_publics: (Array[String]) -> Array[Parameters::Method]
-
-      # Research (SIGFACTORY_MAILER_PARAMETERS=1): the public actions of
-      # the app's own mailers, as Parameters takes them. Rails runs an
-      # action by name, but only from a delivery that a class call of the
-      # action's name built, with the arguments of that call: deliver_now
-      # hands them on as they came, and deliver_later hands them through
-      # Active Job, which gives back a plain value or a record as the same
-      # class only where Reflect says so (delivered_later) and the contract
-      # of the delivery job stands. So the class call, or the call on the
-      # mailer that `with` gives, counts as a call of the action; every
-      # other reason a public method stays open holds here too.
-      # : () -> Array[Parameters::Method]
-      def own_mailer_actions: () -> Array[Parameters::Method]
 
       # Why something other than a call of new that the checker sees may run
       # the initialize of the class or module named, nil when nothing can.
@@ -3487,7 +3478,7 @@ module Sigfactory
 
       private
 
-      # Research (SIGFACTORY_SUPER_RESULT=1): Rails keeps a model's column
+      # Rails keeps a model's column
       # and association methods in modules of the model's own,
       # GeneratedAttributeMethods and GeneratedAssociationMethods, which
       # the class includes when it is made, so a def of the class body

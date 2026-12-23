@@ -5,9 +5,8 @@
 # class method again with them, and Active Job gives back nil, true,
 # false, an Integer, a Float, and a Symbol as they were, a String as a
 # String, and a record as the record of its class that the default
-# Global ID locator finds. Signatures then counts a class call of an
-# action as a call of the action (SIGFACTORY_MAILER_PARAMETERS), with
-# every other class of argument untyped. This contract reads no app code.
+# Global ID locator finds. No rule types an action's parameters
+# from such a call today. This contract reads no app code.
 require_relative "../../../contract"
 
 module Contracts

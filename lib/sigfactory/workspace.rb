@@ -2726,27 +2726,6 @@ module Sigfactory
       held
     end
 
-    # The models whose records Active Job gives back as a record of their
-    # class: the Global ID locator calls the class's find, so a model with
-    # a find of the app's own, on itself or a superclass of the app's, is
-    # left out.
-    # @rbs facts: Facts
-    #: (Facts) -> Set[String]
-    def self.found_records(facts)
-      namespaces = facts.namespaces.to_h { [_1.name, _1] }
-      facts.models.each_with_object(Set.new) do |model, found|
-        current = model.name.delete_prefix("::")
-        lineage = [] #: Array[String]
-        until lineage.include?(current)
-          lineage << current
-          above = namespaces.fetch(current, nil)&.superclass or break
-          current = above
-        end
-        own_find = lineage.any? { |name| namespaces.fetch(name, nil)&.defined_methods&.any? { _1.singleton && _1.name == "find" } }
-        found << "::#{model.name.delete_prefix("::")}" unless own_find
-      end
-    end
-
     # The hierarchy with the library classes and modules that the booted app
     # shows mixing in a module (Facts#patches) as its hosts too, so a module
     # of the app that lands on a library class is seen to land where the
@@ -3175,7 +3154,6 @@ module Sigfactory
           sure ? method : method.with(open: "the definition at #{directive} may answer the call that makes it private")
         end
       end
-      private_names = ENV["SIGFACTORY_CALLBACK_SYMBOLS"] == "1" ? Parameters.without_action_lists(texts, facts.controllers, names) : names
       # The defs whose body ends with `@x ||= value` (MemoEnds), which
       # Results types from the variable's decision.
       memo_ends = ENV["SIGFACTORY_IVAR_MEMO"] == "0" ? [] : texts.flat_map { |path, text| MemoEnds.scan(text).map { [path, _1] } } #: Array[[String, MemoEnds::Found]]
@@ -3243,15 +3221,6 @@ module Sigfactory
       end
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts, facts.templates, library: outside, replaced: replaced_halts(texts, facts))
-# Research: the parameters of a mailer's actions from the class calls
-# that deliver them (Signatures#own_mailer_actions).
-mailer_parameters = ENV["SIGFACTORY_MAILER_PARAMETERS"] == "1"
-mailer_actions = mailer_parameters ? writer.own_mailer_actions : [] #: Array[Parameters::Method]
-found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: Set[String]
-      strict_construction = ENV["SIGFACTORY_INITIALIZE_ARGUMENTS"] == "1"
-      if strict_construction
-        takers = Parameters.initializers(takers, code, facts.models.to_set { _1.name.delete_prefix("::") }, texts)
-      end
       # A variable an attribute reader hands out, or one the texts read by
       # reflection, may hold a collection that code outside changes.
       exposed = { CollectionFlow::ANY_OWNER => CollectionFlow.reflected(texts.values) } #: Hash[String, Set[String]]
@@ -3306,7 +3275,6 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       project.returning_nil(true)
       # A file whose target the switch did not reach answers nothing, so
       # its methods stay untyped rather than lose a nil.
-      template_stores = [] #: Array[Results::Assignment]
       typed = checked - project.without_nil(checked)
       displaced = displaced_arms(texts, facts, late, Redefined.definitions(apart.merge(texts)))
       loop do
@@ -3428,18 +3396,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         # checker does not see withhold the controllers' rows first.
         variables = Workspace.set_writes(variables, sets, related)
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
-        if rounds == 1 && ENV["SIGFACTORY_TEMPLATE_WRITES"] == "1" && facts.check_templates
-          # A separate checker keeps virtual sources out of the app's
-          # rounds. Literal types need no feedback from inferred signatures.
-          pages = Templates.viewed(facts, @contracts).select { ViewVariables.page_store(_1) }.to_set(&:path)
-          page_reads = Templates.read(facts, @contracts).select { pages.include?(_1.path) }
-          unless page_reads.empty?
-            checker = project.class.new(@root).read_as(project)
-            checker.templating(page_reads)
-            template_stores = checker.template_assignments
-          end
-        end
-        variables += view_variables(texts, facts, variables, assignments + template_stores)
+        variables += view_variables(texts, facts, variables, assignments)
         variables = foreign_writes(variables)
         variables = Workspace.set_writes(variables, sets, related)
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
@@ -3451,10 +3408,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
                                    writers: kept_arguments) +
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
-          parameters: Parameters.decide(takers, reached, private_names, elsewhere: unread_calls, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
-                                                                     new_shape: strict_construction || ENV["SIGFACTORY_NEW_SHAPE"] == "1", fitted: fitted) +
-                      (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : []) +
-                      (mailer_parameters ? Parameters.carried(Parameters.decide_public(mailer_actions, reached, names, closed_world_unread(checked).merge(unchecked)), found_records) : []),
+          parameters: Parameters.decide(takers, reached, names, elsewhere: unread_calls, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
+                                                                     new_shape: ENV["SIGFACTORY_NEW_SHAPE"] == "1", fitted: fitted) +
+                      (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : []),
           interfaces: []
         )
         unless reasons.empty?
@@ -4193,10 +4149,10 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     end
     
     KEYED_SWITCHES = %w[
-      SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
-      SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
-      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
-      SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
+      SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
+      SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER SIGFACTORY_MACRO_SENDS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
+      SIGFACTORY_ACCESSOR_CALLERS
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
@@ -4313,16 +4269,13 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     SHAPED_TYPE = "::ActionController::Parameters"
 
     # The defs of the checked files whose one exit is a call shape, keyed by
-    # path and line, where the direct shapes (on unless SIGFACTORY_CALL_SHAPES=0)
-    # or the local ones (SIGFACTORY_BARE_ENDS=1) are on and a shipped contract
-    # that types permit stands in the app.
+    # path and line, unless SIGFACTORY_CALL_SHAPES=0 and where a shipped
+    # contract that types permit stands in the app.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     #: (Hash[String, String], Facts) -> Hash[[String, Integer], CallShapes::Found]
     def call_shapes(texts, facts)
-      direct = ENV["SIGFACTORY_CALL_SHAPES"] != "0"
-      bare = ENV["SIGFACTORY_BARE_ENDS"] == "1"
-      return {} unless direct || bare
+      return {} if ENV["SIGFACTORY_CALL_SHAPES"] == "0"
 
       typing = @contracts.select { |contract| contract.typed.any? { [_1.owner, _1.name] == SHAPED_MEMBER } }
       return {} unless Contracts.standing(typing, facts.bodies).any?(&:stands?)
@@ -4331,7 +4284,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       texts.each do |path, text|
         next unless path.end_with?(".rb")
 
-        CallShapes.scan(text, direct:, bare:).each { found[[path, _1.line]] = _1 }
+        CallShapes.scan(text).each { found[[path, _1.line]] = _1 }
       end
       found
     end

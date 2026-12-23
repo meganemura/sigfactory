@@ -190,6 +190,10 @@ module Sigfactory
     # relation's class declares untyped.
     GROUPED_UNKEPT = %w[minimum maximum count size sum average calculate or].freeze #: Array[String]
 
+    # The methods that read the records of a relation, which that class
+    # declares untyped too.
+    GROUPED_RECORD_READS = %w[to_a records count size length empty? any? many? none? one? sole].freeze #: Array[String]
+
     # The registry's methods that a model's class defines itself, where
     # Active Record hands the others on to a relation (Querying).
     OWN_QUERIES = %w[find_signed new create create!].freeze #: Array[String]
@@ -2578,44 +2582,6 @@ module Sigfactory
                       forwarders.map { _1.split("#").fetch(0) } + %w[::Class ::Module]
             Parameters::Method.new(owner: "::#{owner}", name: "self.#{name}", parameters: method.parameters,
                                    callers: callers.sort, open: reason, forwarders: forwarders.sort, above: [])
-          end
-        end
-      end
-
-      # Research (SIGFACTORY_MAILER_PARAMETERS=1): the public actions of
-      # the app's own mailers, as Parameters takes them. Rails runs an
-      # action by name, but only from a delivery that a class call of the
-      # action's name built, with the arguments of that call: deliver_now
-      # hands them on as they came, and deliver_later hands them through
-      # Active Job, which gives back a plain value or a record as the same
-      # class only where Reflect says so (delivered_later) and the contract
-      # of the delivery job stands. So the class call, or the call on the
-      # mailer that `with` gives, counts as a call of the action; every
-      # other reason a public method stays open holds here too.
-      #: () -> Array[Parameters::Method]
-      def own_mailer_actions
-        return [] unless @mailer_forwards
-
-        own = @facts.namespaces.reject { outside?(_1.name) }.map(&:name)
-        reach = own.to_h { |name| [name, lineage([name]) | lineage(namespace_of(name).extends)] }
-        own.sort.flat_map do |owner|
-          namespace = namespace_of(owner)
-          next [] if namespace.mailer_actions.empty? || model?(owner)
-
-          namespace.mailer_actions.filter_map do |action|
-            name = action.name
-            method = namespace.defined_methods.find { !_1.singleton && _1.visibility == "public" && _1.name == name } or next
-            callers = own.select { reach.fetch(_1).include?(owner) }
-            late = callers.map { namespace_of(_1) }.find { _1.delivered_later != "exact" }
-            reason = if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
-                     elsif @declared.method_named?(name) then "a signature declares a method #{name}, which a library may call"
-                     elsif !@mailer_redelivers then "the contract of Action Mailer's delivery job does not stand, so deliver_later may hand the action other arguments"
-                     elsif late then "#{late.delivered_later || "Reflect did not read the delivery"} for #{late.name}, so deliver_later may hand the action other arguments"
-                     else overridden(owner, name, callers)
-                     end
-            forwarders = callers.flat_map { ["::#{_1}.#{name}", "::#{_1}::_Parameterized##{name}"] }
-            Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
-                                   callers: callers.flat_map { ["::#{_1}", "singleton(::#{_1})"] }.sort, open: reason, forwarders: forwarders.sort, above: [])
           end
         end
       end
@@ -6685,7 +6651,7 @@ module Sigfactory
 
       private
 
-      # Research (SIGFACTORY_SUPER_RESULT=1): Rails keeps a model's column
+      # Rails keeps a model's column
       # and association methods in modules of the model's own,
       # GeneratedAttributeMethods and GeneratedAssociationMethods, which
       # the class includes when it is made, so a def of the class body
@@ -7318,7 +7284,7 @@ module Sigfactory
         typed << define("count", count, owner: owner)
         related = owner_of(:relation)
         names = [*@skeleton.relation_names, *GROUPED_UNKEPT, *scope_names, *@model.relation_methods.map(&:name),
-                 *@skeleton.answered(related).map(&:first), *@skeleton.unanswered(related), *Registry::RELATION_READS.map(&:name), "each"]
+                 *@skeleton.answered(related).map(&:first), *@skeleton.unanswered(related), *GROUPED_RECORD_READS, "each"]
         held = (names.uniq - entries.map(&:name) - ["count"]).sort.map { define(_1, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], owner: owner) }
         "\n\nclass #{@grouped}\n#{indent(["include ::Enumerable[#{@name}]"])}\n\n#{indent([*typed, *held].compact)}\nend"
       end
@@ -7653,8 +7619,6 @@ module Sigfactory
         when :record_or_nil then "#{@name}?"
         when :bool then "bool"
         when :bool_or_nil then "bool?"
-        when :integer then "::Integer"
-        when :records then "::Array[#{@name}]"
         when :true then "true"
         when :true_or_nil then "true?"
         when :void then "void"

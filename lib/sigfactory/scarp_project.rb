@@ -432,23 +432,7 @@ module Sigfactory
           end
         end
         rows = without_loose_splats(file, rows, root, parents) if root
-        rows = with_format_arms(file, rows, root, parents, replaced) if root && replaced
-        next rows unless root && ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
-
-        writes = Set.new #: Set[[Integer, Integer, String]]
-        [root, *parents.keys].each do |node|
-          next unless %i[def defs].include?(node.type) && string_index_write?(node.children.last)
-
-          writes << [node.location.line, node.location.column, node.children[node.type == :def ? 0 : 1].to_s]
-        end
-        rows.each_with_index.map do |row, i|
-          start = file.fetch("results").fetch(i).fetch("start")
-          if row.body == "untyped" && writes.include?([start["line"], start["column"], row.name])
-            row.with(body: "::String", input: nil)
-          else
-            row
-          end
-        end
+        root && replaced ? with_format_arms(file, rows, root, parents, replaced) : rows
       end
     end
 
@@ -665,16 +649,6 @@ module Sigfactory
       end
     end
 
-    # Only a typed virtual source can confirm a literal template store.
-    #: () -> Array[Results::Assignment]
-    def template_assignments
-      files = files_with_results
-      @templates.keys.flat_map do |path|
-        file = files[path]
-        file && file["kind"] == "ruby" && file["status"] == "typed" ? self.class.assignments_from(file) : []
-      end
-    end
-
     # The writes of locals, from the document's `locals`, which a scarp
     # that does not report them leaves out: Reassigned then keeps every
     # such local's def untyped.
@@ -709,9 +683,6 @@ module Sigfactory
         next [] if @templates.key?(path)
 
         root, parents = tree(path)
-        if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
-          file = with_index_arguments(file, root, parents) if root
-        end
         calls = self.class.unread_hashes(own_text(path), self.class.calls_from(file))
         next calls unless root
 
@@ -1153,31 +1124,6 @@ module Sigfactory
     # @rbs entry: Hash[String, untyped]
     #: (Hash[String, untyped]) -> [Integer, Integer, Integer, Integer]
     def range_in(entry) = [entry.dig("start", "line"), entry.dig("start", "column"), entry.dig("end", "line"), entry.dig("end", "column")]
-
-    # Only change the parameter evidence, never the checker's document.
-    # @rbs file: Hash[String, untyped]
-    # @rbs root: untyped
-    # @rbs parents: Hash[untyped, untyped]
-    #: (Hash[String, untyped], untyped, Hash[untyped, untyped]) -> Hash[String, untyped]
-    def with_index_arguments(file, root, parents)
-      sites = Set.new #: Set[[[Integer, Integer, Integer, Integer], String]]
-      [root, *parents.keys].each do |node|
-        next unless node.type == :send && node.children.size == 3 && string_index_write?(node.children.last)
-
-        span = range_of(node)
-        sites << [span, node.children[1].to_s] if span
-      end
-      return file if sites.empty?
-
-      calls = (file["calls"] || []).map do |entry|
-        args = entry["arguments"]
-        next entry unless !entry["built"] && args && args.one? && args.first["type"] == "untyped"
-        next entry unless sites.include?([range_in(entry), entry["method_name"]])
-
-        entry.merge("arguments" => [args.first.merge("type" => "::String")])
-      end
-      file.merge("calls" => calls)
-    end
 
     # The document's call of a send of the tree, by its range and name. A
     # call Steep builds around the tree's nodes has no send of its own.
