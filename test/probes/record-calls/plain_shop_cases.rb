@@ -14,6 +14,10 @@ SHOP = {
       def c4 = Customer.destroy_all
       def c5 = Order.where(id: 0).delete_all
       def c6 = orders.where(id: 0).update_all(note: "x")
+      def c7 = Coupon.first!.save
+      def c8 = Coupon.first!.save!
+      def c9 = Coupon.first!.update(percent: 3)
+      def c10 = Coupon.first!.destroy!
 
     RUBY
   ]
@@ -26,5 +30,9 @@ CASES = [
   ["c3 destroy_all of an association relation", nil, "[]", "Customer#c3"],
   ["c4 destroy_all of the class", nil, "[]", "Customer#c4"],
   ["c5 delete_all", nil, "0", "Customer#c5"],
-  ["c6 update_all of an association relation", nil, "0", "Customer#c6"]
+  ["c6 update_all of an association relation", nil, "0", "Customer#c6"],
+  ["c7 save", nil, "true", "Customer#c7"],
+  ["c8 save!", nil, "true", "Customer#c8"],
+  ["c9 update", nil, "true", "Customer#c9"],
+  ["c10 destroy!", nil, "true", "Customer#c10"]
 ].freeze

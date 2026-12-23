@@ -4,3 +4,4 @@
 - `update_all` and `delete_all` give an Integer on Rails 8.2 too, and on the relation of an association.
 - `touch`, `destroy`, and `destroy_all` have types: `touch` gives a boolean or `[nil, nil]`, `destroy` the record, `false`, or nil, and `destroy_all` a list of the model's records. `with` and `with_recursive` give a relation of the model.
 - `update_column`, `update_columns`, `increment!`, `decrement!`, and `toggle!` keep their types on Rails 8.2.
+- `save`, `save!`, `destroy`, `destroy!`, and `touch` stay untyped where a model answers a method whose value they give, such as `freeze` or `with_transaction_returning_status`, and so does a read of a relation where the block of a scope answers a method that the read runs. The types were wrong there.

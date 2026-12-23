@@ -616,6 +616,16 @@
         },
         {
           "gem": "activerecord",
+          "path": "lib/active_record/timestamp.rb",
+          "key": "ActiveRecord::Timestamp#create_or_update@0",
+          "bodies": [
+            "31e8741673ce2e1a86ca023af68419b55a0d00f977cb1f7625c76de391456677"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
           "path": "lib/active_record/callbacks.rb",
           "key": "ActiveRecord::Callbacks#create_or_update@0",
           "bodies": [
@@ -667,6 +677,7 @@
             "ActiveRecord::Transactions#save",
             "ActiveRecord::Validations#save",
             "ActiveRecord::Persistence#save",
+            "ActiveRecord::Timestamp#create_or_update",
             "ActiveRecord::Callbacks#create_or_update",
             "ActiveRecord::Persistence#create_or_update",
             "ActiveRecord::Transactions#with_transaction_returning_status"
@@ -675,6 +686,7 @@
           "partial": false,
           "calls": [
             "ActiveRecord::Transactions#with_transaction_returning_status",
+            "ActiveRecord::Timestamp#create_or_update",
             "ActiveRecord::Callbacks#create_or_update",
             "ActiveRecord::Persistence#create_or_update"
           ],
@@ -746,6 +758,16 @@
         },
         {
           "gem": "activerecord",
+          "path": "lib/active_record/timestamp.rb",
+          "key": "ActiveRecord::Timestamp#create_or_update@0",
+          "bodies": [
+            "31e8741673ce2e1a86ca023af68419b55a0d00f977cb1f7625c76de391456677"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
           "path": "lib/active_record/callbacks.rb",
           "key": "ActiveRecord::Callbacks#create_or_update@0",
           "bodies": [
@@ -797,6 +819,7 @@
             "ActiveRecord::Transactions#save!",
             "ActiveRecord::Validations#save!",
             "ActiveRecord::Persistence#save!",
+            "ActiveRecord::Timestamp#create_or_update",
             "ActiveRecord::Callbacks#create_or_update",
             "ActiveRecord::Persistence#create_or_update",
             "ActiveRecord::Transactions#with_transaction_returning_status"
@@ -805,6 +828,7 @@
           "partial": false,
           "calls": [
             "ActiveRecord::Transactions#with_transaction_returning_status",
+            "ActiveRecord::Timestamp#create_or_update",
             "ActiveRecord::Callbacks#create_or_update",
             "ActiveRecord::Persistence#create_or_update"
           ],
@@ -962,6 +986,16 @@
         },
         {
           "gem": "activerecord",
+          "path": "lib/active_record/timestamp.rb",
+          "key": "ActiveRecord::Timestamp#create_or_update@0",
+          "bodies": [
+            "31e8741673ce2e1a86ca023af68419b55a0d00f977cb1f7625c76de391456677"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
           "path": "lib/active_record/callbacks.rb",
           "key": "ActiveRecord::Callbacks#create_or_update@0",
           "bodies": [
@@ -1005,6 +1039,7 @@
             "ActiveRecord::Transactions#save",
             "ActiveRecord::Validations#save",
             "ActiveRecord::Persistence#save",
+            "ActiveRecord::Timestamp#create_or_update",
             "ActiveRecord::Callbacks#create_or_update",
             "ActiveRecord::Persistence#create_or_update"
           ],
@@ -1225,6 +1260,16 @@
         },
         {
           "gem": "activerecord",
+          "path": "lib/active_record/timestamp.rb",
+          "key": "ActiveRecord::Timestamp#create_or_update@0",
+          "bodies": [
+            "31e8741673ce2e1a86ca023af68419b55a0d00f977cb1f7625c76de391456677"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
           "path": "lib/active_record/callbacks.rb",
           "key": "ActiveRecord::Callbacks#create_or_update@0",
           "bodies": [
@@ -1268,6 +1313,7 @@
             "ActiveRecord::Transactions#save",
             "ActiveRecord::Validations#save",
             "ActiveRecord::Persistence#save",
+            "ActiveRecord::Timestamp#create_or_update",
             "ActiveRecord::Callbacks#create_or_update",
             "ActiveRecord::Persistence#create_or_update"
           ],
@@ -1368,6 +1414,16 @@
         },
         {
           "gem": "activerecord",
+          "path": "lib/active_record/timestamp.rb",
+          "key": "ActiveRecord::Timestamp#create_or_update@0",
+          "bodies": [
+            "31e8741673ce2e1a86ca023af68419b55a0d00f977cb1f7625c76de391456677"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
           "path": "lib/active_record/callbacks.rb",
           "key": "ActiveRecord::Callbacks#create_or_update@0",
           "bodies": [
@@ -1411,6 +1467,7 @@
             "ActiveRecord::Transactions#save!",
             "ActiveRecord::Validations#save!",
             "ActiveRecord::Persistence#save!",
+            "ActiveRecord::Timestamp#create_or_update",
             "ActiveRecord::Callbacks#create_or_update",
             "ActiveRecord::Persistence#create_or_update"
           ],

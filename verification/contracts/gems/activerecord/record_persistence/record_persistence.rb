@@ -60,6 +60,7 @@ module Contracts
         "ActiveRecord::Persistence#touch: true"
       ],
       "lib/active_record/core.rb" => ["ActiveRecord::Core#freeze: self"],
+      "lib/active_record/timestamp.rb" => ["ActiveRecord::Timestamp#create_or_update: super"],
       "lib/active_record/no_touching.rb" => ["ActiveRecord::NoTouching#touch: super unless no_touching?"],
       "lib/active_record/touch_later.rb" => [
         "ActiveRecord::TouchLater#touch: @_defer_touch_attrs, @_touch_time = nil, nil",
@@ -111,9 +112,9 @@ module Contracts
             "and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
 
     SAVE = ["ActiveRecord::Suppressor#save", "ActiveRecord::Transactions#save", "ActiveRecord::Validations#save", "ActiveRecord::Persistence#save",
-      "ActiveRecord::Callbacks#create_or_update", "ActiveRecord::Persistence#create_or_update"].freeze
+      "ActiveRecord::Timestamp#create_or_update", "ActiveRecord::Callbacks#create_or_update", "ActiveRecord::Persistence#create_or_update"].freeze
     SAVE_BANG = ["ActiveRecord::Suppressor#save!", "ActiveRecord::Transactions#save!", "ActiveRecord::Validations#save!", "ActiveRecord::Persistence#save!",
-      "ActiveRecord::Callbacks#create_or_update", "ActiveRecord::Persistence#create_or_update"].freeze
+      "ActiveRecord::Timestamp#create_or_update", "ActiveRecord::Callbacks#create_or_update", "ActiveRecord::Persistence#create_or_update"].freeze
     ASSIGN = "ActiveModel::AttributeAssignment#assign_attributes"
     WRAP = "ActiveRecord::Transactions#with_transaction_returning_status"
     INCREMENT = ["ActiveRecord::Callbacks#increment!", "ActiveRecord::Persistence#increment!", "ActiveRecord::Persistence#increment"].freeze
@@ -160,9 +161,9 @@ module Contracts
     # name, so where the app answers save with another def, they fall
     # with it (Contracts.withdrawn).
     gives "%{model}#save", "(**untyped) ?{ (untyped) -> untyped } -> bool?", by: [*SAVE, WRAP], expands: "models", answered_by: "ActiveRecord::Suppressor",
-      calls: [WRAP, *SAVE.last(2)], kept_names: KEPT_BY.fetch("save")
+      calls: [WRAP, *SAVE.last(3)], kept_names: KEPT_BY.fetch("save")
     gives "%{model}#save!", "(**untyped) ?{ (untyped) -> untyped } -> true?", by: [*SAVE_BANG, WRAP], expands: "models", answered_by: "ActiveRecord::Suppressor",
-      calls: [WRAP, *SAVE_BANG.last(2)], kept_names: KEPT_BY.fetch("save!")
+      calls: [WRAP, *SAVE_BANG.last(3)], kept_names: KEPT_BY.fetch("save!")
 
     # destroy! has no registry entry: it takes no argument, and gives what
     # destroy gives where that is not false or nil, which is the record

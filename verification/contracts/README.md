@@ -166,6 +166,8 @@ The application answers which variable each asked method reads, from the method 
 
 No contract says anything for this one: a file of the app that gives a typed method another body on one object (`def response.headers`, `define_singleton_method`, `class << zone`), or on its class by code that runs after the boot, keeps that method untyped (`Workspace#replaced_readers`). The definition counts where its text gives the name. `closed: true` asks for more: no definition with a computed name and no module mixed in late either.
 
+A body may give the value of a method that `calls:` cannot name, since no def of `by:` is its own: `_run_destroy_callbacks`, which Active Support makes anew on each class with a callback, or the `is_a?` of an argument. `kept_names:` lists those names. A text of the application that defines one, on any class, takes the type away. The booted application is not asked, so what a gem may define there goes into `assumes`.
+
 A def that reads what the object holds in variables that no reader or accessor of the library's makes, as `TimeWithZone#hour` reads `@time`, names each with `variables:`, and `by:` holds every def of the contract's gems whose own body writes one. A write of the application's on such an object takes the type away, as for the variable of a reader.
 
 `core:` names the methods of Ruby's own classes that the bodies call, as `Time#hour`, which no gem's file holds. The booted application says who answers each: Ruby itself, as a Ruby that loaded nothing else would, or a def of `by:` that has the name. `core_as:` names the def of `by:` that answers one under another name, as `{ "Time#+" => "Time#plus_with_duration" }`.

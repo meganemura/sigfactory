@@ -28,6 +28,8 @@ The pipeline writes nothing for these methods, so this contract writes nothing t
 
 - A record answers these methods with Active Record's own defs. The gem withholds the type where the app holds another.
 
+- No gem answers `run_callbacks`, `with_connection`, or a method of a kind of callback, such as `_run_destroy_callbacks`, on a model with a body of its own. Where a file of the app defines one, the types go (`kept_names:`), and so they do where the app or a gem answers `freeze`, `create_or_update`, or `with_transaction_returning_status` ahead of Active Record (`calls:`).
+
 ## What Lean proves
 
 `RecordPersistence.lean` models the bodies the results stand on: `save` through Suppressor, the transaction that gives nil on ActiveRecord::Rollback, the validations, and `create_or_update`; `save!` with a raise in place of false; `update`, `update!`, and `toggle!` through them; and `destroy!` over what `destroy` gives.
