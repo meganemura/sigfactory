@@ -147,7 +147,7 @@ module Sigfactory
     # @rbs names: Set[String]
     #: (Prism::Node, Set[String]) -> bool
     def self.names?(tree, names)
-      return true if strings(tree).any? { |text| text.scan(/([[:upper:]]\w*)\s*(?:&?\.|::)/).any? { |found| names.include?(found.first.to_s) } }
+      return true if strings(tree).any? { |text| text.scan(/([[:upper:]]\w*)\s*(?:&?\.|::)/).flatten.any? { |found| names.include?(found.to_s) } }
 
       nodes = [tree] #: Array[Prism::Node]
       nodes.any? do |node|
