@@ -9,7 +9,8 @@
 #
 # RIGHT calls run on the shop's tables. WRONG calls raise, or name a value
 # that no row can have. Each stands alone in a method, and `text` is a
-# String that the text does not show ("paid").
+# String that the text does not show ("paid"). CASES=reach_calls.rb takes the
+# calls of that file.
 require "bundler"
 require "fileutils"
 require "json"
@@ -198,6 +199,8 @@ HELPERS = <<~RUBY
   def way = "DESC".downcase.to_sym
   def owned(customer) = { customer: customer }
   def given_status(text) = { status: text }
+  def trim(all) = all.delete(:sku)
+  def keep(&block) = block
 RUBY
 
 root = File.expand_path(ARGV.fetch(0))
@@ -206,7 +209,12 @@ FileUtils.cp_r(ENV.fetch("SHOP"), root)
 FileUtils.rm_rf("#{root}/sig/sigfactory")
 place = {}
 text = +"class Holder\n#{HELPERS}"
-{ right: RIGHT, wrong: WRONG }.each do |kind, calls|
+lists = { right: RIGHT, wrong: WRONG }
+if (file = ENV["CASES"])
+  more = Module.new.tap { _1.module_eval(File.read(File.join(__dir__, file)), file) }
+  lists = { right: more::RIGHT, wrong: more::WRONG }
+end
+lists.each do |kind, calls|
   calls.each do |name, body|
     from = text.lines.size + 1
     text << "def #{kind}_#{name}(**given)\n#{body.gsub("\\\#{", "\#{")}\nend\n"

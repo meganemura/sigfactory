@@ -43,3 +43,12 @@ The text shows the wrong name in most of the 32. Three conditions bring them bac
 - Where the text shows every key of the Hash, each member of its value type comes from one of these keys. A member that none of them takes is wrong: `{ customer: Coupon.new, total: 3 }`.
 
 A key passes when any class of the app has a writer of its name (`quantity_text=` of a line item, given to a customer). The facts know which modules a class has.
+
+## The reach of a write, at fd81afe2b
+
+Calls that run and are refused: 72 on main, 7 there. Calls that raise and are reported: 48 and 45. `CASES=reach_calls.rb` has 65 more that run (61 refused on main, 24 there) and 10 that raise, where a value is written in another place than it is read:
+
+- A read in a lambda or a kept block sees the writes that stand after it in the text (5). For such a read, every write and change of the local in the def counts.
+- The same Hash changes under another name (8): `other = attributes`, `trim(attributes)`, `attributes.tap { |all| all.delete(:sku) }`, `[attributes].each`, an instance variable, `merge!({}).delete(:sku)`, `public_send`. Once the value goes anywhere but into a listed read, its keys are not shown.
+- `for attributes in rows`, `attributes &&= …`, a delete in the arguments of the same call (3), and a list that a call shortens (1).
+- `retry`, `throw`, `next`, and `break` (4) stay: another path brings the wrong keys there.
