@@ -13,6 +13,7 @@ require_relative "helper_self"
 require_relative "init"
 require_relative "joined_tables"
 require_relative "literal_constants"
+require_relative "wide_arguments"
 require_relative "workspace"
 require_relative "presented"
 require_relative "project"
@@ -1328,9 +1329,11 @@ module Sigfactory
       required = RequiredConstants.new(facts, -> { @workspace.other_texts([]) }) { text_of(_1) }
       joined = JoinedTables.new(facts) { text_of(_1) }
       structs = OpenStructs.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
+      wide = WideArguments.new(facts) { text_of(_1) }
       kept = presented(checked, facts)
              .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
+             .filter_map { |diagnostic, call| wide.settle(diagnostic, call) }
       found = kept.map do |diagnostic, call|
         call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
       end

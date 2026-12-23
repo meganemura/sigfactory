@@ -526,6 +526,30 @@ module Sigfactory
     # : (Hash[String, String], Facts) -> Hash[String, String]
     def variables_written: (Hash[String, String], Facts) -> Hash[String, String]
 
+    # The params of Grape routes that the app's texts may write outside the
+    # code an endpoint runs, each under Signatures::ENDPOINT_PARAMS, with
+    # the first place. Any file of the app counts, wherever it lies: a
+    # service in a folder of its own or a Rake file is handed an endpoint as
+    # one in app/ is. In a controller, a template, and a test, a params with
+    # no receiver is another object's.
+    # @rbs texts: Hash[String, String]
+    # @rbs compiled: Hash[String, String]
+    # @rbs uncompiled: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Hash[String, String], Hash[String, String], Facts) -> Hash[String, String]
+    def changed_params: (Hash[String, String], Hash[String, String], Hash[String, String], Facts) -> Hash[String, String]
+
+    # The attributes of form classes that code run after the boot may
+    # declare again, or whose set of values it may write (FormWrites), as
+    # Signatures.late_key names a reader that has another body.
+    # @rbs texts: Hash[String, String]
+    # @rbs uncompiled: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs boot: ClosedWorld::Boot
+    # @rbs mixed: Set[String]?
+    # : (Hash[String, String], Hash[String, String], Facts, ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+    def changed_forms: (Hash[String, String], Hash[String, String], Facts, ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+
     # The app's files that the check leaves out (other_texts): the Ruby
     # ones, the templates whose handler gave the facts their Ruby, as that
     # Ruby, and the other templates as they are.

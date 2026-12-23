@@ -62,6 +62,7 @@ module Sigfactory
     :anonymous_concerns, #: Array[Facts::AnonymousConcern]
     :application_object, #: Facts::ApplicationObject?
     :endpoints, #: Facts::Endpoints?
+    :forms, #: Array[Facts::Form]?
     :test_libraries, #: Array[Facts::TestLibrary]?
     :rake_files, #: Facts::RakeFiles?
     :required_constants, #: Hash[String, Array[String]]
@@ -71,7 +72,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 94 #: Integer
+    FORMAT = 95 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -686,6 +687,26 @@ end
       :answering #: Array[String]
     )
 
+    # A class with attributes of ActiveModel::Attributes and no table, where
+    # the app asks for their types (active_model_type_attributes): the
+    # classes and modules it stands under, the classes below it, and its
+    # attributes.
+    Form = Data.define(
+      :name, #: String
+      :ancestors, #: Array[String]
+      :below, #: Array[String]
+      :attributes #: Array[FormAttribute]
+    )
+
+    # An attribute with what its reader gives where it is not nil, or the
+    # reason that is not known, and the name of the type class it casts with.
+    FormAttribute = Data.define(
+      :name, #: String
+      :reads, #: String?
+      :cast, #: String?
+      :reason #: String?
+    )
+
     # A Grape entity, where the app asks to check them (grape_check_entities):
     # the names it surely sends to its object, or why that is not known.
     Entity = Data.define(
@@ -1106,6 +1127,7 @@ end
         anonymous_concerns: anonymous_concerns.map(&:to_h),
         application_object: application_object && { superclass: application_object.superclass, methods: application_object.defined_methods.map(&:to_json_value) },
         endpoints: endpoints && { helpers: endpoints.helpers.map { { modules: _1.modules, methods: _1.defined_methods.map(&:to_json_value) } }, places: endpoints.places.map(&:to_h), files: endpoints.files, scopes: endpoints.scopes, inputs: endpoints.inputs.map { |input| input.to_h.merge(params: input.params.map(&:to_h)) }, entities: endpoints.entities.map { |entity| entity.to_h.merge(reads: entity.reads.map(&:to_h)) }, answering: endpoints.answering },
+        forms: forms&.map { |form| form.to_h.merge(attributes: form.attributes.map(&:to_h)) },
         test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), patch_bodies: _1.patch_bodies.map(&:to_h), patch_methods: _1.patch_methods.map(&:to_json_value), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) }, patches: _1.patches.map(&:to_json_value), includes: _1.includes.map { |mixin| { type: mixin.type, module: mixin.path } }, changed: _1.changed.map { |found| Facts.outside_value(found) } } },
         required_constants: required_constants,
         library_calls: library_calls,
@@ -1221,6 +1243,7 @@ end
           anonymous_concerns: each("anonymous_concerns") { AnonymousConcern.new(path: _1.fetch("path", String), line: _1.fetch("line", Integer), hosts: _1["hosts"].value.nil? ? nil : _1.names("hosts")) },
           application_object: self["application_object"].value.nil? ? nil : self["application_object"].then { |found| ApplicationObject.new(superclass: found.fetch("superclass", String), defined_methods: found.each("methods") { _1.defined_method }) },
           endpoints: self["endpoints"].value.nil? ? nil : self["endpoints"].endpoints,
+          forms: self["forms"].value.nil? ? nil : each("forms") { _1.form },
           test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), group_modules: _1.names("group_modules"), group_bodies: _1.each("group_bodies") { |item| item.body }, patch_bodies: _1.each("patch_bodies") { |item| item.body }, patch_methods: _1.each("patch_methods") { |item| item.typed_method }, group_dependencies: _1.dependencies("group_dependencies"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }, patches: _1.each("patches") { |found| found.patch }, includes: _1.each("includes") { |mixin| Specs::Included.new(path: mixin.fetch("module", String), type: mixin.optional("type", String)) }, changed: _1.each("changed") { |found| found.test_outside }) },
           required_constants: dependencies("required_constants"),
           library_calls: passed("library_calls"),
@@ -1322,6 +1345,12 @@ end
           attribute_writer: as(Hash).key?("attribute_writer") && boolean("attribute_writer"),
           parameters: each("parameters") { _1.parameter }
         )
+      end
+
+      #: () -> Form
+      def form
+        attributes = each("attributes") { |one| FormAttribute.new(name: one.fetch("name", String), reads: one.optional("reads", String), cast: one.optional("cast", String), reason: one.optional("reason", String)) }
+        Form.new(name: fetch("name", String), ancestors: names("ancestors"), below: names("below"), attributes: attributes)
       end
 
       #: () -> Endpoints
