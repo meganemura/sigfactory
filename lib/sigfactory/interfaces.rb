@@ -1014,6 +1014,14 @@ module Sigfactory
           # A line that names an interface, as one on a block made of a method
           # does, speaks of the parameters that have it and of no other.
           near = rows.select { asked.call(_1, line.message) } if near.empty?
+          # Then the methods whose names the line holds, and then the file. Their
+          # rows are gone the next time, so a line that still stands takes every row.
+          if near.empty?
+            words = texts[line.path].to_s.lines[line.line - 1].to_s.scan(/\w+[?!]?/)
+            words << "initialize" if words.include?("new")
+            near = rows.select { words.include?(_1.decision.method.delete_prefix("self.")) }
+          end
+          near = rows.select { _1.decision.path == line.path } if near.empty?
           near = rows if near.empty?
           near.each { found[_1] ||= "the checker reads #{place} in another way with it" }
         end

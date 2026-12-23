@@ -293,6 +293,18 @@ class InterfacesTest < Minitest::Test
     sized = row.with(key: "::Q#n", decision: decision(["size"], line: 30).with(method: "n"))
     gone, = Interfaces.refuted([row, sized], block, calls: [], doubted: Set.new, texts: { "c.rb" => CALLER }, makes: Set.new, everyone: nil, may: nil, own: nil)
     assert_equal [row], gone.keys
+    # A line about no name takes the methods that its text calls, then the
+    # rows of its file, and all of them only where neither is there.
+    apart = row.with(key: "::P#pack", decision: row.decision.with(method: "pack", path: "p.rb"))
+    near = lambda do |rows, path, text|
+      line = Interfaces::Line.new(path:, line: 1, column: 0, message: "More keyword arguments are required: size", gone: false, plain: false)
+      Interfaces.refuted(rows, [line], calls: [], doubted: Set.new, texts: { path => text }, makes: Set.new, everyone: nil, may: nil, own: nil).first.keys
+    end
+    assert_equal [apart], near.call([row, apart], "q.rb", "pack(**sizes)\n")
+    assert_equal [apart], near.call([row, apart], "p.rb", "hold(**sizes)\n")
+    built = apart.with(key: "::P#initialize", decision: apart.decision.with(method: "initialize"))
+    assert_equal [built], near.call([row, apart, built], "p.rb", "sizes.map { new(**_1) }\n")
+    assert_equal [row, apart], near.call([row, apart], "c.rb", "hold(**sizes)\n")
     # A line that no row is near takes them all.
     assert_equal "the checker reads q.rb:1 in another way with it", refuted(path: "q.rb", line: 1, message: other)
   end
