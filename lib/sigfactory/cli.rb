@@ -19,8 +19,10 @@ require_relative "workspace"
 require_relative "presented"
 require_relative "project"
 require_relative "line_advice"
+require_relative "undefined_claims"
 require_relative "open_structs"
 require_relative "past_columns"
+require_relative "needed"
 require_relative "ranged_rand"
 require_relative "required_constants"
 require_relative "scarp_project"
@@ -1147,11 +1149,28 @@ module Sigfactory
     def denied_claims(declared, facts, sources)
       known = Set.new([*facts.namespaces.map(&:name), *facts.models.map(&:name), *sources.map(&:name)])
       claims = declared.claims(->(name) { known.include?(name) })
-      FalseSignatures.of(claims, facts.answers, sources.map(&:name)).map do |finding|
+      found = facts.read_from == "text" ? undefined_claims(declared, claims) : FalseSignatures.of(claims, facts.answers, sources.map(&:name))
+      found.map do |finding|
         at = finding.at
         Diagnostic.new(path: at.path, line: at.line, column: at.column, severity: "error", id: FalseSignatures::ID,
                        message: finding.message, model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil)
       end
+    end
+
+    # The claims of a gem's own signature files that nothing in the gem
+    # defines. A method that only a test or a tool of the repository
+    # defines is none that the gem has, and an extension's methods are in
+    # no Ruby text.
+    # @rbs declared: Declarations
+    # @rbs claims: FalseSignatures::Claims
+    #: (Declarations, FalseSignatures::Claims) -> Array[FalseSignatures::Finding]
+    def undefined_claims(declared, claims)
+      return [] if claims.methods.empty? || @workspace.extension?
+
+      texts = @workspace.other_texts([]).select { |path, _| path.match?(%r{\A(?:lib|app|exe|bin)/}) }
+      UndefinedClaims.new(texts) do |method|
+        %w[Object Kernel BasicObject Module Class].any? { |name| declared.member?(name, :instance, method) }
+      end.of(claims.methods)
     end
 
     # Every diagnostic of the files, each rewritten in the model's words
@@ -1389,8 +1408,10 @@ module Sigfactory
              .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || answering.answers?(diagnostic) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
              .filter_map { |diagnostic, call| wide.settle(diagnostic, call) }
+      needed = Needed.new((@decisions || Results::NONE).interfaces)
       found = kept.map do |diagnostic, call|
-        call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
+        said = call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
+        said.kind ? said : needed.rewrite(said) { text_of(diagnostic.path) }
       end
       among(found, denied.select { paths.empty? || paths.include?(_1.path) })
     end

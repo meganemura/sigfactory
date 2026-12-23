@@ -73,7 +73,7 @@ module Sigfactory
     # : (Symbol) -> bool
     def self.key?: (Symbol) -> bool
 
-    # The names that the texts call twice or more in one def, or outside of
+    # The names that a text calls twice or more in one def, or outside of
     # one. The checker forgets what a test said of a method's value before
     # the next call of it: `row[:name].upcase if row[:name]` is refused
     # where the name can be nil.

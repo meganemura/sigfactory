@@ -467,8 +467,9 @@ module Sigfactory
       nil while plain.gsub!(/\[[^\[\]]*\]/, "")
       plain = plain[1...-1].to_s if plain.start_with?("(")
       plain.split(" | ").map do |arm|
+        next ANY if ROOTS.include?(arm)
+
         case arm
-        when *ROOTS then ANY
         when /\A(?:::[A-Z]\w*)+\z/, /\Asingleton\((?:::[A-Z]\w*)+\)\z/ then arm
         when "nil", "bool", "true", "false", "", /\A(?::[^:]|["\d-])/ then NONE
         else ANY

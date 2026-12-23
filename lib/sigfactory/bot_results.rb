@@ -84,7 +84,7 @@ module Sigfactory
       when Prism::BeginNode, Prism::ElseNode then ends(node.statements)
       when Prism::IfNode then every([node.statements, node.subsequent])
       when Prism::UnlessNode then every([node.statements, node.else_clause])
-      when Prism::CaseNode then every([*node.conditions.map { _1.is_a?(Prism::WhenNode) ? _1.statements : nil }, node.else_clause])
+      when Prism::CaseNode then every([*node.conditions.map(&:statements), node.else_clause])
       when Prism::CallNode then call(node)
       else []
       end

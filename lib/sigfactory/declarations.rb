@@ -39,10 +39,11 @@ module Sigfactory
     # A member is a method of each kind, a constant, a type alias, or a
     # module or an interface the declaration includes or extends, by the
     # name written. A pure one is a reader that the checker takes to give the
-    # same value twice: an attribute, or a method annotated so.
+    # same value twice: an attribute, or a method annotated so. One that takes
+    # a block has no overload without one.
     KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "type" => :type, "include" => :include, "extend" => :extend,
               "prepend" => :prepend, "variable" => :variable, "returns_self" => :returns_self, "mentions_self" => :mentions_self, "alias" => :alias,
-              "overloads" => :overloads, "private" => :private, "pure" => :pure }.freeze #: Hash[String, Symbol]
+              "overloads" => :overloads, "private" => :private, "pure" => :pure, "takes_block" => :takes_block }.freeze #: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String
@@ -313,6 +314,18 @@ module Sigfactory
         renamed.each { |given, kept| own << "##{given}" if own.include?("##{kept}") }
         own.each { found << "::#{name.delete_prefix("::")}#{_1}" }
       end
+    end
+
+    # The names that some class, module, or interface declares with a block in
+    # every overload, as `transaction`, with their aliases. A checker takes no
+    # such method where an interface asks for one that may be called without a
+    # block, though Ruby runs it with the block that the code gives.
+    #: () -> Set[String]
+    def taking_blocks
+      members = @entries.each_value.flat_map { _1[:members].to_a } #: Array[[Symbol, String]]
+      names = members.filter_map { |kind, member| member if kind == :takes_block }.to_set
+      members.each { |kind, member| names << member.split(" ").fetch(0) if kind == :alias && names.include?(member.split(" ").fetch(1)) }
+      names
     end
 
     # Whether any class, module, or interface declares a method of the
@@ -604,6 +617,7 @@ module Sigfactory
         # method its own parameters with the receiver read as the record:
         # RBS::Test asks that Ruby's parameter list can take each overload.
         members << [:overloads, "#{member.name} #{member.overloads.map(&:method_type).join("\n | ")}"] if selfish && !member.overloading? && member.kind == :instance
+        members << [:takes_block, member.name.to_s] if !member.overloading? && !member.overloads.empty? && member.overloads.all? { _1.method_type.block&.required }
         visibility = member.visibility || (member.kind == :singleton ? :public : section)
         members << [:private, member.name.to_s] if visibility == :private && member.kind != :singleton
         kinds.each { members << [:pure, "#{_1 == :singleton ? "." : "#"}#{member.name}"] } if [member, *member.overloads].any? { |each| each.annotations.any? { _1.string == "pure" } }
