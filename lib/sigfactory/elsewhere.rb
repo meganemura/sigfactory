@@ -25,7 +25,7 @@ module Sigfactory
   # that the call may reach stays open.
   class Elsewhere
     # A word that may name a method, a class, or a module.
-    WORD = /[a-zA-Z_][a-zA-Z0-9_]*[?!]?/ #: Regexp
+    WORD = /#{Literal::WORD}[?!]?/ #: Regexp
 
     # The calls that take the name of a method from a value, and the ones
     # among them that reach a public method alone, as `new` is.

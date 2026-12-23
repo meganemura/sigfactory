@@ -100,4 +100,11 @@ class ElsewhereTest < Minitest::Test
     assert_nil by_value(script, "bin/setup")
     refute_nil Sigfactory::Elsewhere.new({ "bin/setup" => script }).reason("initialize", ["::Badge"], built: true)
   end
+
+  def test_a_name_with_letters_outside_ascii_is_a_word
+    others = Sigfactory::Elsewhere.new({ "lib/tasks/a.rake" => "shelf.größe(:odd)\nshelf.größe_neu = 1\n" })
+    refute_nil others.reason("größe", ["::Shelf"], built: false)
+    refute_nil others.reason("größe_neu=", ["::Shelf"], built: false)
+    assert_nil others.reason("gr", ["::Shelf"], built: false)
+  end
 end

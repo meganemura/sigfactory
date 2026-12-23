@@ -609,7 +609,9 @@ module Sigfactory
       text = File.read(full, encoding: "UTF-8").scrub
       # Rails runs the ERB of a configuration file, and builds an object for
       # a tag that names a class; other YAML holds no code.
-      text if by_kind || (path.end_with?(".yml", ".yaml") && (text.include?("<%") || text.match?(Loaders::TAG))) || LoadedFiles.code?(text)
+      return text if by_kind || (path.end_with?(".yml", ".yaml") && (text.include?("<%") || text.match?(Loaders::TAG))) || LoadedFiles.code?(text)
+
+      LoadedFiles.commands(path, text)
     end
 
     # The facts of a plain project, from its text alone, written as

@@ -53,6 +53,84 @@ module Sigfactory
       false
     end
 
+    # The files that tell people what to run and run nothing themselves.
+    PAGES = %w[.md .markdown .rdoc .adoc .rst .html].freeze #: Array[String]
+
+    # A program that runs Ruby it is given on its command line.
+    GIVEN = /\b(?:rails|spring)[ \t]+(?:runner|r)\b|\bruby(?=[ \t])(?:[ \t]+-(?!\w*e\b)[^ \t\n]+)*[ \t]+-\w*e\b/ #: Regexp
+
+    # The code of a job that a scheduler runs from a list of them, as Solid
+    # Queue does with config/recurring.yml.
+    COMMAND = /^[ \t]*(?:-[ \t]+)?["']?command["']?:/ #: Regexp
+    SCHEDULE = /^[ \t]*(?:-[ \t]+)?["']?schedule["']?:/ #: Regexp
+
+    # The Ruby that a file which is none hands to a program on a command
+    # line, as a Procfile, a Makefile, and a workflow do, or to a scheduler:
+    # each piece on its own line, without the quotes around it, and nothing
+    # else of the text but its lines. nil where it hands on none.
+    # @rbs path: String
+    # @rbs text: String
+    #: (String, String) -> String?
+    def self.commands(path, text)
+      return if PAGES.include?(File.extname(path))
+
+      code = +""
+      at = 0 #: Integer
+      places = text.match?(SCHEDULE) ? Regexp.union(GIVEN, COMMAND) : GIVEN
+      while (found = places.match(text, at))
+        from = found.end(0) || text.size
+        code << "\n" * text[at...from].to_s.count("\n") << ";"
+        key = found[0].to_s
+        piece, size = key.end_with?(":") ? value(text[from..].to_s, key[/\A[ \t]*(?:-[ \t]+)?/].to_s.size) : argument(text[from..].to_s)
+        code << piece
+        at = from + size
+        while (again = text[at..].to_s[/\A[ \t]+-e\b/])
+          piece, size = argument(text[(at + again.size)..].to_s)
+          code << ";" << piece
+          at += again.size + size
+        end
+      end
+      at.zero? ? nil : code
+    end
+
+    # What stands after a program's name: a quoted word, over lines, a
+    # heredoc, or else the rest of the line, and how much of the text that
+    # is. What follows the quoted word on its line may hold names the code
+    # is given, so it stays as a comment.
+    #: (String) -> [String, Integer]
+    def self.argument(rest)
+      line = rest[/\A[^\n]*/].to_s
+      if (tag = line[/<<[-~]?\s*["']?(\w+)/, 1])
+        body = rest[/\A[^\n]*\n.*?(?=^[ \t]*#{tag}\b)/m] || rest
+        return ["#" + body, body.size]
+      end
+
+      opened = line.match(/\A[^"'\n]*?(\\?["'])/)
+      return [line.sub(/\A(?:[ \t]+(?:-e[ \t]+|--environment[= ])\S+)+/, ""), line.size] unless opened
+
+      quote = opened[1].to_s
+      from = opened[0].to_s.size
+      ended = rest.index(quote.size == 1 ? /(?<!\\)#{quote}/ : quote, from) || rest.size
+      piece = rest[from...ended].to_s
+      piece = piece.gsub("\\\"", "\"") if quote == "\""
+      after = ended + quote.size
+      tail = rest[after..].to_s[/\A[^\n]*?(?=[ \t]-e\b|\n|\z)/].to_s
+      [tail.strip.empty? ? "#{piece};" : "#{piece} ##{tail}", [after + tail.size, rest.size].min]
+    end
+    private_class_method :argument
+
+    # The value of a key in YAML, and how much of the text it is: its line,
+    # and those below that stand deeper than the key.
+    #: (String, Integer) -> [String, Integer]
+    def self.value(rest, depth)
+      taken = rest[/\A[^\n]*(?:\n(?:[ \t]{#{depth + 1},}[^\n]*|[ \t]*(?=\n)))*/].to_s
+      piece = taken.sub(/\A([ \t]*)[|>][-+\d]*[ \t]*$/, "")
+      quoted = piece.match(/\A[ \t]*(["'])(.*)\1/m)
+      piece = quoted[2].to_s.gsub(quoted[1] == "'" ? "''" : "\\\"", quoted[1].to_s) if quoted
+      [piece, taken.size]
+    end
+    private_class_method :value
+
     # Whether a text is a script of another language, as its first line says.
     # It says what it runs in its own words alone.
     # @rbs text: String

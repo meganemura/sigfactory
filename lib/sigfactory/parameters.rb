@@ -292,7 +292,7 @@ module Sigfactory
     # null character where a value is put in.
     # @rbs parts: Array[Prism::Node]
     #: (Array[Prism::Node]) -> Array[String]
-    def self.spelled_words(parts) = filled(parts).scan(/[a-zA-Z_\0][\w\0]*[?!=]?/).map(&:to_s).uniq
+    def self.spelled_words(parts) = filled(parts).scan(/[a-zA-Z_\0[^\x00-\x7F]][\w\0[^\x00-\x7F]]*[?!=]?/).map(&:to_s).uniq
 
     # The text of an interpolated string with a null character where a
     # value is put in, and a space for one the text writes itself.
@@ -512,7 +512,7 @@ module Sigfactory
     #: (Hash[String, String]) -> Hash[String, String]
     def self.words(texts)
       found = {} #: Hash[String, String]
-      texts.each { |path, text| text.scrub.scan(/@?[a-zA-Z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path } }
+      texts.each { |path, text| text.scrub.scan(/@?#{Literal::WORD}[?!]?/o) { |word| found[word.to_s] ||= path } }
       found
     end
 
@@ -1078,7 +1078,7 @@ module Sigfactory
           calls.concat(written(node))
         end
       end
-      code.scan(/[a-zA-Z_]\w*[?!]?/).map(&:to_s) | calls | names.filter_map(&:name)
+      code.scan(/#{Literal::WORD}[?!]?/o).map(&:to_s) | calls | names.filter_map(&:name)
     end
 
     # Whether each name of a method that the call is given is a literal.
