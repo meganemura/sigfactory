@@ -63,10 +63,13 @@ class RelayOverloadTest < Minitest::Test
       text = File.read(File.join(root, "sig/sigfactory/reader.rbs"))
       decl = RBS::Parser.parse_signature(text).last.fetch(0)
       methods = decl.members.to_h { |m| [m.name, m.overloads.fetch(0).method_type.type] }
-      %i[sink carried parallel via_spread first_value single_value fixed_value].each do |name|
+      %i[sink carried parallel via_spread first_value single_value].each do |name|
         assert_equal "untyped", methods.fetch(name).required_positionals.first.type.to_s
         assert_equal "untyped", methods.fetch(name).return_type.to_s
       end
+      # The value of a multiple assignment that something takes is left out
+      # (MisreadForms).
+      assert_equal "untyped", methods.fetch(:fixed_value).return_type.to_s
       assert_equal "untyped", methods.fetch(:direct).return_type.to_s
       assert_equal "untyped", methods.fetch(:keyed).required_keywords.fetch(:input).type.to_s
       assert_equal "untyped", methods.fetch(:keyed).return_type.to_s
