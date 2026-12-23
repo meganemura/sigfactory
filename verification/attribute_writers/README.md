@@ -29,3 +29,11 @@ The 22 more are 8 warnings `Empty hash doesn't have type annotation` (`self.sett
 ## Condition
 
 **The type written for the parameter brings no line to an assignment that had none.** A parameter that stays `untyped` meets it. So does a check that leaves out exactly the lines at the right side of an assignment to a writer with this type, though a plain `steep check` still prints them.
+
+## Asked again of the rule as built
+
+The rule keeps a writer's type only where each value assigned by its name is of a kind on a list, and keeps every writer of a plain project untyped.
+
+- `found_sides.rb` reads the assignments of the gems of a Rails bundle: 8,692, of 2,287 different texts that the list lets through. Each is written on `self` and on another object under both types. Lines with one type and not with the other: none, with Steep 2.1.0 and with scarp. With `ALL=1`, which leaves the list out, 137 more texts bring 42 new lines, all on an empty hash, a lambda, or a block.
+- `booted.rb` writes the cases of `cases.rb` as files of a booted app, where a plain writer has its type. Each writer that another definition replaces is untyped there.
+- A writer handed `{}` through `super`, `send`, or an alias brings no line either: a writer with a def of its name below it, and the alias of one, stay untyped, and no checker follows `send`.
