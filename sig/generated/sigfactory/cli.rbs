@@ -261,6 +261,18 @@ module Sigfactory
     # : (Hash[String, String], Facts, json: bool) -> void
     def built_with_new: (Hash[String, String], Facts, json: bool) -> void
 
+    # Each send that counts for the names of the app's own callers. One that
+    # may run any name could define any method, so each type from the code of
+    # methods may stand on it: how many do shows once the premise is
+    # withdrawn.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs decisions: Results::Decisions
+    # @rbs json: bool
+    # : (Project, Facts, Declarations, Results::Decisions, json: bool) -> void
+    def named_sends: (Project, Facts, Declarations, Results::Decisions, json: bool) -> void
+
     # Type, call, and verification coverage over the checked files.
     # @rbs paths: Array[String]
     # @rbs json: bool

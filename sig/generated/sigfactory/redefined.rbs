@@ -24,9 +24,11 @@ module Sigfactory
     # `Box.prepend(M)`, and `M.prepend_features(Box)`, which prepend runs.
     PREPENDERS: Array[Symbol]
 
-    # A singleton definition on a receiver the texts do not name may be on
-    # any object, and an object's singleton class answers ahead of its
-    # class's instance methods: such a definition is on either side.
+    # A definition on a receiver the texts do not name is on either side. A
+    # singleton one may be on any object, whose singleton class answers
+    # ahead of its class's instance methods. One of instances may be on a
+    # singleton class (`class << self; gives :size; end` with a macro that
+    # calls define_method), whose instances are classes.
     # @rbs owners: Array[String]?
     # @rbs singleton: bool?
     # : (Array[String]?, bool?) -> bool?

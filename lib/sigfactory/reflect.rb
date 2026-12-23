@@ -501,6 +501,8 @@ def self.check_scripts = @check_scripts
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       # It loads every class of Rails, which no other fact may see.
       facts[:stand_ins] = stand_ins
+      # After all of the library code: a part of it may add a method to nil.
+      facts[:nil_answers] = nil_answers
       File.write(path, JSON.generate(facts))
     end
 
@@ -2924,6 +2926,18 @@ def self.check_scripts = @check_scripts
         named = bases.uniq.select { Module === _1 }.map { Namespaces::MODULE_NAME.bind_call(_1) }
         { name: name.to_s, base: named.first } if bases.uniq.size == 1 && named.first
       end.sort_by { _1[:name] }
+    end
+
+    # The name of each public method that nil answers in the booted app,
+    # with `method_missing` where something other than Ruby's own answers
+    # it. Every name is listed, Ruby's too: a library may define one on nil
+    # in C, where nothing tells it from Ruby's.
+    #: () -> Array[String]
+    def self.nil_answers
+      names = ask(NilClass, :public_instance_methods) #: Array[Symbol]
+      missing = ask(NilClass, :instance_method, :method_missing) #: untyped
+      names |= [:method_missing] unless missing.owner.equal?(BasicObject) && missing.source_location.nil?
+      names.map(&:to_s).sort
     end
 
     # The belongs_to associations of each model whose writer is Active

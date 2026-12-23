@@ -97,7 +97,11 @@ module Sigfactory
     # A call by a name written in part.
     PARTLY: Regexp
 
-    # A send of a name that a module answers.
+    # The calls that read a constant or a class variable by a name.
+    GETS: Array[Symbol]
+
+    # A send of a name that a call on a constant, a global, or a class
+    # variable gives.
     ANSWERED: Regexp
 
     # A second name for a method: an alias, or a method made of the first.
@@ -254,15 +258,19 @@ module Sigfactory
     # : (Prism::CallNode, Prism::Node, Array[Symbol]) -> Array[passed]
     def self.unwritten: (Prism::CallNode, Prism::Node, Array[Symbol]) -> Array[passed]
 
-    # Whether a module answers the name that a call sends, as in
-    # `x.send(Actions.default, row)`. No text shows which one it answers. An
-    # element of a list or a hash is what some text puts there, which
-    # LibraryValues follows as it does the constant itself.
+    FOLDED: Array[passed]
+
+    # Whether the calls that give the name which a call sends start at a
+    # constant, a global, or a class variable, as in `x.send(Actions.default)`
+    # and `x.send(VIA[:rows].call)`. Each text of the libraries may write what
+    # it holds, so no text shows which name that is. An element of a list or a
+    # hash is what some text puts there, which LibraryValues follows as it
+    # does the constant itself.
     # @rbs by: Prism::Node
     # @rbs tables: Set[Symbol]
     # @rbs near: Set[Prism::Node?] -- the reads of the lists and hashes of the class around them
-    # : (Prism::Node, Set[Symbol], Set[Prism::Node?]) -> bool
-    def self.answered?: (Prism::Node, Set[Symbol], Set[Prism::Node?]) -> bool
+    # : (Prism::Node, ?Set[Symbol], ?Set[Prism::Node?]) -> bool
+    def self.answered?: (Prism::Node, ?Set[Symbol], ?Set[Prism::Node?]) -> bool
 
     # The bare reads, in the body of a class or a module, of each constant
     # that the body itself gives a list or a hash and nothing else. Ruby
