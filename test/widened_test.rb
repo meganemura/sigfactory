@@ -79,4 +79,11 @@ class WidenedTest < Minitest::Test
   def test_the_authors_own_type_of_a_local_holds_the_def
     refute read("# @type var x: ::Array[::Integer]\nx = [1]\nx << f\nx", ["go:x"], INTS)[1]
   end
+  # A model's queries bear its name, and their blocks only test, as those of
+  # Active Record's own classes do. A method of the model is any method.
+  def test_whose_block_only_tests
+    %w[::Array#select ::ActiveRecord::Relation#select ::Shop::Order::ActiveRecord_Relation#select ::Order::ActiveRecord_AssociationRelation#any?
+       ::Order::ActiveRecord_Associations_CollectionProxy#find].each { assert_match Sigfactory::Widened::TESTED, _1 }
+    %w[::Order#select ::Order.select ::Order::Relation#select ::Order::ActiveRecord_Relation::Mine#select].each { refute_match Sigfactory::Widened::TESTED, _1 }
+  end
 end
