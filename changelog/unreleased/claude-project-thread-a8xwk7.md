@@ -10,4 +10,4 @@
 - With types from bodies on, a controller method that ends with `render` is written `-> void` in more places: one that `rate_limit with: -> { ... }`, a block of a callback, or a block of `respond_to` ends with, and an action whose name, such as `destroy`, is called on a value with no type.
 - With types from bodies on, a method that only yields plain values to its block, as `yield self, 1`, is written with their types, `?{ (self, ::Integer) -> untyped }`, where that brings no new line of the checker.
 - With types from bodies on, a method that gives a hash whose keys the checker does not keep is written `-> ::Hash[untyped, untyped]` in place of `-> untyped`, where that brings no new line of the checker.
-- An action whose name some other object answers in a file the checker does not read, as `@stories.index(story)` in a template, is written `-> void` where no code of the app hands a controller on.
+- An action whose name some other object answers in a file the checker does not read, as `@stories.index(story)` in a template, is written `-> void` where no code of the app hands a controller on. `sigfactory assumed` prints what that takes for granted of the gems.

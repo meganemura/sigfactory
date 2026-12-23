@@ -258,6 +258,50 @@ class VoidResultsTest < Minitest::Test
     assert controller("", texts: use, words: ["= controller.name"])
   end
 
+  # Rails gives a controller's class a `new` with no argument alone, so the
+  # class may go anywhere, and only such a `new` makes a controller.
+  def test_a_new_object_of_a_class_that_is_not_known_may_be_a_controller
+    use = { "b.rake" => "a = @shops.show\n" }
+    ["k = ShopsController\na = k.new", "a = name.constantize.new", "a = [ShopsController].map(&:new)", "a = ShopsController.public_send(:new)", "a = ShopsController.method(:new).call", "a = Class.new(ShopsController).new",
+     "a = kind.new(*list)", "a = kind.new(**options)", "K = kind\na = K.new", "class Home < ActionController::Base\nend\na = Home.new", "describe(ShopsController) { let(:a) { described_class.new } }",
+     "class Shop\n  def make(kind) = keep(kind.new)\n  def go = make(ShopsController)\nend", "class Shop\n  def make(kind) = keep(kind.new)\n  def go = send(:make, Order)\nend"].each do |text|
+      refute controller("", texts: use.merge("c.rb" => text)), text
+    end
+    ["a = kind.new(1)", "a = kind.new(name: 1)", "a = Order.new", "a = kinds.include?(ShopsController)", "describe(Order) { let(:a) { described_class.new } }",
+     "class Shop\n  def make(kind) = keep(kind.new)\n  def go = make(Order)\nend", "module Plan\n  def self.make = kind.new\n  def self.kind = Kernel.const_get(\"Plan::\#{name}\")\nend"].each do |text|
+      assert controller("", texts: use.merge("c.rb" => text)), text
+    end
+    refute controller("def self.build = new", texts: use)
+    refute controller("def go = Shop.new(self.class.new)", texts: use)
+    refute controller("def initialize(name) = super()", texts: use.merge("c.rb" => "a = kind.new(1)"))
+  end
+
+  def test_what_rails_hands_a_controller_to
+    use = { "b.rake" => "a = @shops.show\n" }
+    ["set_callback(:process_action, :before) { |c| Shop.keep(c) }", "before_action :go, if: Shop.new", "before_action :go, if: [Shop.new]", "before_action(&Shop.method(:keep))", "send(:before_action, Shop.new)",
+     "with_options(only: :a) { |o| o.before_action Shop.new }", "protect_from_forgery with: Shop", "def self.check(it) = before_action(it)\n check Shop.new", "def go = Shop.new(presence)", "def go = Shop.new(try(:itself))",
+     "def go\n with(a: 1) { |c| Shop.keep(c) }\n 1\nend", "def go\n eval(\"Shop.new(self)\")\n 1\nend"].each do |body|
+      refute controller(body, texts: use), body
+    end
+    ["before_action :go, only: :show", "before_action :go, if: -> { ready? }", "protect_from_forgery with: :exception", "def self.check(**options) = before_action(:go, **options)\n check only: :show", "def go = try(:name)", "rate_limit to: 1, within: 1.minute"].each do |body|
+      assert controller(body, texts: use), body
+    end
+    ["a = request.controller_instance", "a = view.instance_values", "a = controller.presence", "ShopsController.before_action Shop.new", "ActiveSupport.on_load(:action_controller) { |base| base.before_action { |c| Shop.keep(c) } }",
+     "policy.script_src -> { Shop.keep(self) }", "Login.configure { owner { Shop.keep(self) } }", "class Shop\n  delegate_missing_to :controller\nend", "Shop.class_eval(\"\#{body}\")"].each do |text|
+      refute controller("", texts: use.merge("c.rb" => text)), text
+    end
+    ["Shop.validate { errors }", "class Shop\n  after_create -> { Log.keep(self) }\nend", "class Shop\n  def self.name_it(name) = class_eval(\"def \#{name}; self.\#{name} = 1; end\")\nend"].each do |text|
+      assert controller("", texts: use.merge("c.rb" => text)), text
+    end
+    ["= keep controller", "= render 'x', page: controller", "= render 'x', :page => controller", "= keep(controller.itself)"].each { refute controller("", texts: use, words: [_1]), _1 }
+    ["# the controller, as in keep(controller)\na: 1", "data: { controller: 'form' }", "<div data-controller=\"form\">", "= controller.controller_name"].each { assert controller("", texts: use, words: [_1]), _1 }
+  end
+
+  def test_a_block_outside_every_class_may_run_on_a_controller
+    ["policy.script_src -> { show }", "Login.configure { owner { self.show } }"].each { refute controller("", texts: { "c.rb" => _1 }), _1 }
+    assert controller("", pages: { "c.erb" => "shops.each { show }" }), "a template's runs on its view"
+  end
+
   def test_a_symbol_of_an_action_reads_it_only_where_a_call_takes_it_for_a_method
     ["def go = log(kind: :show)", "KINDS = %i[show edit].freeze", "def go = kind == :show", "def go = \"show\"", "def go\n case kind when :show then 1 end\nend", "def go = visit([:show, 1])", "caches_page :show", "def self.caches_page(*) = super\n caches_page :show", "skip_before_action :go, only: :show", "private :show"]
       .each { assert controller(_1), _1 }

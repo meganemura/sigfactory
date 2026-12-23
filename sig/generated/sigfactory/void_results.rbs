@@ -126,6 +126,9 @@ module Sigfactory
 
     ANY: String
 
+    # Self in a block outside every class and def.
+    LOOSE: String
+
     NONE: String
 
     UNKNOWN: String
@@ -234,6 +237,8 @@ module Sigfactory
 
     @reach: ControllerReach
 
+    @page: bool
+
     # texts are the app's Ruby, checked or not; pages the Ruby that its
     # templates compile to; words the texts that are not read as code; holds says whether a class of the app
     # holds a module of Rails.
@@ -243,8 +248,9 @@ module Sigfactory
     # @rbs holds: ^(String, String) -> bool
     # @rbs types: Hash[[String, Integer, String], Array[String]] -- by the path, line, and name of a call, what the checker gave its receivers
     # @rbs definitions: Array[Redefined::Definition] -- every definition the texts make
-    # : (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition]) -> void
-    def initialize: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[ String, Integer, String ], Array[String]], ?definitions: Array[Redefined::Definition]) -> void
+    # @rbs relations: Set[String] -- the names of the models' associations
+    # : (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String]) -> void
+    def initialize: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[ String, Integer, String ], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String]) -> void
 
     # The methods whose value nobody reads: the largest set in which each
     # one is only read by another of the set, since a ring of methods that
@@ -475,6 +481,13 @@ module Sigfactory
     # @rbs frame: Frame
     # : (Prism::Node?, Frame) -> bool
     def parameters?: (Prism::Node?, Frame) -> bool
+
+    # The frame of a block outside every class and def, which a library may
+    # run on a controller, as it does one of a content security policy. A
+    # template's runs on its view.
+    # @rbs frame: Frame
+    # : (Frame) -> Frame
+    def elsewhere: (Frame) -> Frame
 
     # A block or a lambda that Rails runs on an object of the class and
     # whose value it drops.

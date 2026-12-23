@@ -100,6 +100,8 @@ module Sigfactory
     # The options of a macro that name a method whose value it reads.
     CONDITIONS = %w[if unless].freeze #: Array[String]
     ANY = "*" #: String
+    # Self in a block outside every class and def.
+    LOOSE = "*block" #: String
     NONE = "-" #: String
     UNKNOWN = "?" #: String
     # The modules of Rails that hold `rate_limit` and `respond_to`.
@@ -162,6 +164,7 @@ module Sigfactory
     # @rbs @yields: Hash[String, Array[String]]
     # @rbs @above: Hash[String, String?]
     # @rbs @reach: ControllerReach
+    # @rbs @page: bool
 
     # texts are the app's Ruby, checked or not; pages the Ruby that its
     # templates compile to; words the texts that are not read as code; holds says whether a class of the app
@@ -172,8 +175,9 @@ module Sigfactory
     # @rbs holds: ^(String, String) -> bool
     # @rbs types: Hash[[String, Integer, String], Array[String]] -- by the path, line, and name of a call, what the checker gave its receivers
     # @rbs definitions: Array[Redefined::Definition] -- every definition the texts make
-    #: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition]) -> void
-    def initialize(texts, pages, words, holds, types = {}, definitions: Redefined.definitions(texts))
+    # @rbs relations: Set[String] -- the names of the models' associations
+    #: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String]) -> void
+    def initialize(texts, pages, words, holds, types = {}, definitions: Redefined.definitions(texts), relations: Set.new)
       @texts = texts
       @holds = holds
       @types = types
@@ -191,7 +195,8 @@ module Sigfactory
       @found = []
       @yields = {}
       @above = {}
-      @reach = ControllerReach.new(texts.merge(pages), words)
+      @page = false
+      @reach = ControllerReach.new(texts.merge(pages), words, relations: relations)
       trees = texts.transform_values { Prism.parse(_1).value }
       @defined = Set.new
       @definitions = definitions.reject { _1.def || _1.label.start_with?("prepend") }
@@ -205,6 +210,7 @@ module Sigfactory
         walk(tree, "dropped", TOP)
       end
       # Action View may take what a template ends with for its text.
+      @page = true
       pages.each do |path, text|
         @path = path
         walk(Prism.parse(text).value.statements, "read", TOP)
@@ -307,7 +313,7 @@ module Sigfactory
       # A receiver that names no controller is none, where no code hands
       # one on. That says nothing of a migration.
       apart = !@forwards && method.through == RUNS_ACTION && @reach.leaks.none? { reaches?(_1, method.owner, related) }
-      found.select { |place| place.owner != UNKNOWN && !(apart && place.apart) && at_home?(place) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
+      found.select { |place| place.owner != UNKNOWN && !(apart && place.apart) && at_home?(place) && (place.owner != LOOSE || method.through == RUNS_ACTION) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
     end
 
     # Whether self may be a controller at the place: outside every class and
@@ -326,7 +332,7 @@ module Sigfactory
     #: (String?, String, ^(String?, String) -> bool, ?Array[String]) -> bool
     def reaches?(name, owner, related, seen = [])
       # A class that answers names it does not define may hand on to any.
-      return true if name.nil? || [ANY, UNKNOWN, "singleton(#{ANY})"].include?(name) || seen.include?(name) || (@forwards && name.start_with?("singleton("))
+      return true if name.nil? || [ANY, UNKNOWN, LOOSE, "singleton(#{ANY})"].include?(name) || seen.include?(name) || (@forwards && name.start_with?("singleton("))
       return false if name == NONE
 
       name = name.delete_prefix("singleton(").delete_suffix(")")
@@ -518,8 +524,8 @@ module Sigfactory
         walk(node.predicate, "read", frame)
         body(node.statements, frame)
       when Prism::LambdaNode
-        all(node.compact_child_nodes, "read", frame.with(body: false, block: true))
-      when Prism::BlockNode then all(node.compact_child_nodes, "read", frame.with(body: false, block: true))
+        all(node.compact_child_nodes, "read", elsewhere(frame).with(body: false, block: true))
+      when Prism::BlockNode then all(node.compact_child_nodes, "read", elsewhere(frame).with(body: false, block: true))
       when Prism::SuperNode, Prism::ForwardingSuperNode
         note(frame.name.to_s, how, frame.line, frame)
         all(node.compact_child_nodes, "read", frame)
@@ -550,7 +556,7 @@ module Sigfactory
     #: (Prism::ClassNode | Prism::ModuleNode, String?) -> String
     def inside(node, owner)
       name = node.constant_path.slice
-      name.start_with?("::") || owner.nil? ? "::#{name.delete_prefix("::")}" : "#{owner}::#{name}"
+      name.start_with?("::") || owner.nil? || owner == LOOSE ? "::#{name.delete_prefix("::")}" : "#{owner}::#{name}"
     end
 
     # A name written as a symbol or a string, in a class or a def, may be
@@ -558,7 +564,7 @@ module Sigfactory
     # @rbs name: String
     # @rbs frame: Frame
     #: (String, Frame) -> void
-    def literal(name, frame) = note(name, "symbol", nil, frame.owner || frame.line ? frame.with(owner: ANY) : frame)
+    def literal(name, frame) = note(name, "symbol", nil, frame.owner == LOOSE || (frame.owner.nil? && frame.line.nil?) ? frame.with(owner: nil) : frame.with(owner: ANY))
 
     # The same of each name in a node that a call takes for a method.
     # @rbs node: Prism::Node
@@ -780,6 +786,13 @@ module Sigfactory
     # @rbs frame: Frame
     #: (Prism::Node?, Frame) -> bool
     def parameters?(node, frame) = node.is_a?(Prism::CallNode) && node.name == :params && node.receiver.nil? && node.arguments.nil? && !replaced?("params") && holds?(frame, ACTION)
+
+    # The frame of a block outside every class and def, which a library may
+    # run on a controller, as it does one of a content security policy. A
+    # template's runs on its view.
+    # @rbs frame: Frame
+    #: (Frame) -> Frame
+    def elsewhere(frame) = !@page && frame.owner.nil? && frame.line.nil? ? frame.with(owner: LOOSE) : frame
 
     # A block or a lambda that Rails runs on an object of the class and
     # whose value it drops.

@@ -10,69 +10,121 @@ module Sigfactory
   # the checker gave no answer for, as in a template or a test that it does
   # not read: `@stories.index(story)` says nothing of the action `index`.
   #
-  # A controller is made by Rails, one a request, and code reaches it as self
-  # or by its name (`controller`, `@controller`, `StoriesController.new`). So
-  # a receiver is none where it names none and no code of the app hands one
-  # on. Self, or a name of one, that stands where a value is taken counts as
-  # handed on (leaks), so no other name of the app's can hold one. What a
-  # receiver may be is an allowlist: a value that a gem hands a block, and an
-  # object of a class that is computed, may each be a controller. It does not
-  # follow a gem that keeps the controller and gives it back under another
-  # name, or hands it to a def.
+  # Code has a controller as self, by its name (`controller`, `@controller`),
+  # from a `new` with no argument, since Rails gives a controller's class no
+  # other, or as what Rails hands a callback. Each such place must stand
+  # where it hands nothing on, else no receiver is apart (leaks). The lists
+  # below name what is known to hand nothing on, and of Ruby's and Active
+  # Support's own methods of every object the ones that do (GIVES, which is
+  # the whole of `Object.instance_methods` read one by one).
+  #
+  # It takes for granted that no gem keeps a controller and gives it to the
+  # app under another name (PREMISE), which `sigfactory assumed` prints.
   #
   # It knows Prism and nothing of the checker or files.
   class ControllerReach
     ANY = "*" #: String
+    PREMISE = "no gem hands the app one of its controllers or mailers under a name that does not say so" #: String
 
-    # What a test calls the object it is about, and a test about one.
-    TESTED = %w[subject described_class].freeze #: Array[String]
-    ABOUT = /(?:Controller|Mailer)\b|:(?:controller|mailer)\b/ #: Regexp
-    NAMED = /(?:controller|mailer)\z/i #: Regexp
+    NAMED = /(?:controller|mailer)s?\z|\Actrl\z/i #: Regexp
+    # A class whose subclasses, or itself, may be a controller's.
+    ROOTS = /(?:\A|::)(?:Object|BasicObject|Base|Metal|API)\z/ #: Regexp
     # The key under which Rails keeps the controller of a request.
     KEPT = "action_controller.instance" #: String
-    # In a text that is not read as code, the name where a value is taken.
-    PASSED = /[(,=\[]\s*@?\w*(?:controller|mailer)\b(?!\s*[.:=])/ #: Regexp
+    # In a text that is not read as code, the name where nothing shows that
+    # it is a key, a word of another name, or asked for one of its own names.
+    PASSED = %r{(?<![\w\-:"'/$])@?_?(?:controller|mailer)(?![\w\-:"'/]|\s*=>|\s*\.\s*(?:name|class|controller_name|controller_path|action_name|request|params)\b)|controller_instance|instance_values|\bself\.class\.new} #: Regexp
 
-    # The calls on self that give self back or hand it to their block.
-    HANDS = %w[tap then yield_self itself instance_eval to_enum enum_for dup clone binding].freeze #: Array[String]
-    # The macros that hand the controller to a callback that takes a parameter.
-    CALLBACKS = /\A(?:(?:prepend|append|skip)_)?(?:before|after|around)_action\z|\A(?:layout|(?:before|after|around)_(?:deliver|render))\z/ #: Regexp
-    # The calls whose block runs on another self.
-    MOVES = %w[class_eval class_exec module_eval module_exec instance_eval instance_exec included prepended define_method on_load new].freeze #: Array[String]
+    # The methods of every object that give it back, hand it to their block,
+    # or give what holds it.
+    GIVES = %w[tap then yield_self itself presence presence_in instance_eval instance_exec to_enum enum_for dup clone deep_dup freeze extend binding
+               method public_method singleton_method try try! send public_send __send__ with with_options instance_values].freeze #: Array[String]
+    SENDS = %w[send public_send __send__ try try! method public_method instance_method public_instance_method].freeze #: Array[String]
+    # The calls on any object that may give a controller.
+    ODD = %w[receiver controller_instance instance_values self binding].freeze #: Array[String]
+    EVALS = %w[eval instance_eval class_eval module_eval].freeze #: Array[String]
+
+    # The macros that hand the controller to a callback that takes a
+    # parameter, or to an object.
+    CALLBACKS = /\A(?:(?:prepend|append|skip)_)?(?:before|after|around)_(?:action|deliver|render)\z|\A(?:layout|set_callback|skip_callback|protect_from_forgery|default)\z/ #: Regexp
+    # The keys of theirs whose value is no code.
+    PLAIN = %w[only except prepend raise prefix on].freeze #: Array[String]
+    # Ruby's hooks, whose parameter is the class that the module goes into.
+    HOOKS = %w[included extended prepended inherited].freeze #: Array[String]
+    # The calls whose block defines methods of another class.
+    MOVES = %w[class_eval class_exec module_eval module_exec instance_eval instance_exec on_load].freeze #: Array[String]
     # Ruby's own calls that hand their block what the receiver holds.
     ITERATORS = %w[each map flat_map collect select filter filter_map reject find detect each_with_index each_with_object each_slice each_cons each_entry
                    each_key each_value each_pair each_index sort_by min_by max_by sum any? all? none? one? count partition group_by times upto downto step
                    find_index take_while drop_while to_h inject reduce zip cycle].freeze #: Array[String]
+    # The calls of Ruby and Rails, in a def, that run their block where it is
+    # written, so its self is the def's.
+    IN_PLACE = (ITERATORS + %w[transaction with_lock synchronize find_each find_in_batches in_batches each_line open create create! new build find_or_create_by find_or_create_by!
+                               find_or_initialize_by create_or_find_by create_or_find_by! first_or_create first_or_create! first_or_initialize create_with fetch
+                               tap then yield_self index_by index_with sort uniq loop catch silence benchmark instrument with_index with_object gsub sub scan delete_if keep_if
+                               select! filter! reject! map! collect! sort_by! uniq! define_method respond_to format html json delete measure timeout]).freeze #: Array[String]
+    # The methods of a test's that take the class they are about.
+    ABOUT = %w[describe context feature].freeze #: Array[String]
+    LITERALS = [
+      Prism::SymbolNode, Prism::StringNode, Prism::IntegerNode, Prism::FloatNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::RegularExpressionNode
+    ].freeze #: Array[singleton(Prism::Node)]
+
+    # Where a node stands: the class or module written around it, whether
+    # self is an object of it rather than the class, the def, and whether a
+    # block may run on another self.
+    Scope = Data.define(
+      :owner, #: String?
+      :object, #: bool
+      :name, #: String?
+      :given, #: Set[String]
+      :hook, #: Set[String]
+      :routes #: Set[Symbol]
+    )
 
     # @rbs @texts: Hash[String, String]
     # @rbs @leaks: Set[String]
     # @rbs @foreign: Hash[String, Set[Symbol]]
     # @rbs @path: String
-    # @rbs @routes: Set[Symbol]
-    # @rbs @about: bool
     # @rbs @classes: Set[String]
+    # @rbs @macros: Set[String]
+    # @rbs @built: bool
+    # @rbs @nodes: Array[Prism::Node]
+    # @rbs @defs: Hash[String, Array[Prism::DefNode]]
+    # @rbs @calls: Hash[String, Array[Prism::CallNode]]
+    # @rbs @spelled: Set[String]
+    # @rbs @words: Array[String]
+    # @rbs @relations: Set[String]
+    # @rbs @tested: bool
 
     # texts are read as Ruby, the templates' among them; words are not.
+    # relations are the names of the models' associations.
     # @rbs texts: Hash[String, String]
     # @rbs words: Array[String]
-    #: (Hash[String, String], Array[String]) -> void
-    def initialize(texts, words)
+    # @rbs relations: Set[String]
+    #: (Hash[String, String], Array[String], ?relations: Set[String]) -> void
+    def initialize(texts, words, relations: Set.new)
       @texts = texts
       @leaks = Set.new
       @foreign = {}
       @path = ""
-      @routes = Set.new
-      @about = false
-      @classes = Set.new
-      @leaks << ANY if words.any? { _1.match?(PASSED) }
+      @tested = false
       trees = texts.transform_values { Prism.parse(_1).value }
-      @classes = controller_classes(trees.values)
+      nodes = trees.transform_values { all(_1) }
+      @nodes = nodes.values.flatten
+      @defs = defs_of(@nodes).group_by { _1.name.to_s }
+      @calls = calls_of(@nodes).group_by { _1.name.to_s }
+      @spelled = @nodes.filter_map { |node| node.unescaped.scrub if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) }.to_set
+      @words = words
+      @relations = relations - @defs.keys
+      @classes = controller_classes(@nodes)
+      @macros = macros(@nodes)
+      @built = @nodes.any? { |node| node.is_a?(Prism::ClassNode) ? controller_class?(node.constant_path) && initialized?(node.body) : node.is_a?(Prism::ModuleNode) && initialized?(node.body) }
+      # A comment of YAML or a shell is prose.
+      @leaks << ANY if words.any? { _1.gsub(/^\s*#\s.*$/, "").match?(PASSED) }
       trees.each do |path, tree|
         @path = path
-        text = texts.fetch(path)
-        @routes = routes(tree)
-        @about = text.match?(ABOUT)
-        read(tree, nil, false, true)
+        @tested = tested?(nodes.fetch(path))
+        read(tree, Scope.new(owner: nil, object: false, name: nil, given: Set.new, hook: Set.new, routes: routes(tree)), true)
       end
     end
 
@@ -100,11 +152,12 @@ module Sigfactory
         return false if names?(node)
 
         on = node.receiver
-        return !HANDS.include?(node.name.to_s) if on.nil? || on.is_a?(Prism::SelfNode)
-        return constant?(on) && !controller_class?(on) if %i[new allocate].include?(node.name)
+        name = node.name.to_s
+        return !GIVES.include?(name) && !%w[subject described_class new allocate].include?(name) if on.nil? || on.is_a?(Prism::SelfNode)
+        return constant?(on) && !controller_class?(on) if %w[new allocate].include?(name)
 
         other?(path, on)
-      when Prism::LocalVariableReadNode then !node.name.start_with?("_") && !node.name.match?(NAMED) && !@foreign.fetch(path, Set.new).include?(node.name)
+      when Prism::LocalVariableReadNode then !node.name.start_with?("_") && node.name != :it && !node.name.match?(NAMED) && !@foreign.fetch(path, Set.new).include?(node.name)
       when Prism::ParenthesesNode
         body = node.body
         body.is_a?(Prism::StatementsNode) && other?(path, body.body.last)
@@ -119,41 +172,60 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> bool
     def names?(node)
-      return true if node.name.match?(NAMED) || (node.receiver.nil? && TESTED.include?(node.name.to_s))
+      return true if node.name.match?(NAMED) || ODD.include?(node.name.to_s)
 
       (node.arguments&.arguments || []).any? { |each| (each.is_a?(Prism::StringNode) || each.is_a?(Prism::SymbolNode)) && (each.unescaped.scrub.match?(NAMED) || each.unescaped == KEPT) }
     end
 
-    # @rbs node: Prism::Node
-    #: (Prism::Node) -> bool
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
     def constant?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
 
     # Whether a constant names a class of controllers or mailers, by its own
     # name or by what the texts say it inherits from.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
-    def controller_class?(node) = node.slice.match?(NAMED) || @classes.include?(last(node))
+    def controller_class?(node) = node.slice.match?(NAMED) || node.slice.match?(ROOTS) || @classes.include?(last(node))
 
     # @rbs node: Prism::Node
     #: (Prism::Node) -> String
     def last(node) = node.slice.split("::").last.to_s
 
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def all(tree)
+      found = [tree] #: Array[Prism::Node]
+      found.each { found.concat(_1.compact_child_nodes) }
+    end
+
+    # @rbs nodes: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Array[Prism::DefNode]
+    def defs_of(nodes) = nodes.filter_map { _1 if _1.is_a?(Prism::DefNode) }
+
+    # @rbs nodes: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Array[Prism::CallNode]
+    def calls_of(nodes) = nodes.filter_map { _1 if _1.is_a?(Prism::CallNode) }
+
     # The last part of the name of each class that inherits from a controller,
-    # or constant that holds one, though its name does not say so.
-    # @rbs trees: Array[Prism::Node]
+    # or constant that may hold one, though its name does not say so.
+    # @rbs nodes: Array[Prism::Node]
     #: (Array[Prism::Node]) -> Set[String]
-    def controller_classes(trees)
+    def controller_classes(nodes)
       pairs = [] #: Array[[String, String]]
-      nodes = trees.dup #: Array[Prism::Node]
-      while (node = nodes.pop)
-        nodes.concat(node.compact_child_nodes)
+      found = Set.new #: Set[String]
+      nodes.each do |node|
         case node
-        when Prism::ClassNode then pairs << [last(node.constant_path), node.superclass.slice] if node.superclass
-        when Prism::ConstantWriteNode then pairs << [node.name.to_s, node.value.slice]
-        when Prism::ConstantPathWriteNode then pairs << [last(node.target), node.value.slice]
+        when Prism::ClassNode
+          above = node.superclass or next
+          pairs << [last(node.constant_path), above.slice]
+          found << last(node.constant_path) if above.slice.match?(/\A(?:::)?Action(?:Controller|Mailer)::/)
+        when Prism::ConstantWriteNode, Prism::ConstantPathWriteNode
+          name = node.is_a?(Prism::ConstantWriteNode) ? node.name.to_s : last(node.target)
+          pairs << [name, node.value.slice]
+          value = node.value
+          found << name if value.is_a?(Prism::LocalVariableReadNode) || value.is_a?(Prism::InstanceVariableReadNode) || value.slice.match?(/constantize|const_get/) || (value.is_a?(Prism::CallNode) && !constant?(value.receiver))
         end
       end
-      found = Set.new #: Set[String]
       loop do
         more = pairs.select { |name, from| !found.include?(name) && from.split(/\W+/).any? { _1.match?(NAMED) || found.include?(_1) } }
         return found if more.empty?
@@ -162,41 +234,118 @@ module Sigfactory
       end
     end
 
+    # The names of the app's own methods that pass a parameter of theirs to a
+    # callback, so what they are given is read as a callback's.
+    # @rbs nodes: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Set[String]
+    def macros(nodes)
+      defs = defs_of(nodes)
+      found = Set.new #: Set[String]
+      loop do
+        more = defs.reject { found.include?(_1.name.to_s) }.select do |each|
+          names = parameters(each)
+          calls_of(all(each)).any? { |call| (call.name.match?(CALLBACKS) || found.include?(call.name.to_s)) && passed(call).any? { |part| parameter?(part, names) } }
+        end
+        return found if more.empty?
+
+        found.merge(more.map { _1.name.to_s })
+      end
+    end
+
+    # What a call is given, with the values of its lists and keywords.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::Node]
+    def passed(call)
+      found = [*(call.arguments&.arguments || []), call.block].compact #: Array[Prism::Node]
+      found.each do |part|
+        case part
+        when Prism::KeywordHashNode, Prism::HashNode, Prism::ArrayNode then found.concat(part.compact_child_nodes)
+        when Prism::AssocNode then found << part.value
+        end
+      end
+    end
+
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> Set[String]
+    def parameters(node) = node.parameters&.slice.to_s.scan(/[a-z_]\w*/).to_set(&:to_s)
+
+    # Whether a node is a parameter of the def around it, or all of them.
+    # @rbs node: Prism::Node
+    # @rbs names: Set[String]
+    #: (Prism::Node, Set[String]) -> bool
+    def parameter?(node, names)
+      case node
+      when Prism::LocalVariableReadNode then names.include?(node.name.to_s)
+      when Prism::SplatNode then (inner = node.expression).nil? || parameter?(inner, names)
+      when Prism::AssocSplatNode then (inner = node.value).nil? || parameter?(inner, names)
+      when Prism::BlockArgumentNode then (inner = node.expression).nil? || parameter?(inner, names)
+      when Prism::ForwardingArgumentsNode then true
+      else false
+      end
+    end
+
+    # @rbs body: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def initialized?(body) = body.is_a?(Prism::StatementsNode) && body.body.any? { _1.is_a?(Prism::DefNode) && _1.name == :initialize && !_1.parameters.nil? }
+
+    # Whether a test's text may be about a controller: it names one where it
+    # says what it is about, says it of nothing, or is shared.
+    # @rbs nodes: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def tested?(nodes)
+      calls = calls_of(nodes)
+      return true if calls.any? { _1.name.match?(/\Ashared_/) }
+
+      about = calls.select { ABOUT.include?(_1.name.to_s) }.flat_map { _1.arguments&.arguments || [] }.select { constant?(_1) }
+      about.empty? || about.any? { controller_class?(_1) }
+    end
+
+    # @rbs scope: Scope
+    #: (Scope) -> void
+    def leak(scope) = @leaks << (scope.owner || ANY)
+
     # Finds where self, or a name of a controller, stands where a value is
     # taken. value says that it does at this node.
     # @rbs node: Prism::Node?
-    # @rbs owner: String? -- the class or module written around the node
-    # @rbs object: bool -- whether self is an object of it there
+    # @rbs scope: Scope
     # @rbs value: bool
-    #: (Prism::Node?, String?, bool, bool) -> void
-    def read(node, owner, object, value)
+    #: (Prism::Node?, Scope, bool) -> void
+    def read(node, scope, value)
       case node
       when nil then nil
       when Prism::ClassNode, Prism::ModuleNode
         name = node.constant_path.slice
+        owner = scope.owner
         inner = name.start_with?("::") || owner.nil? || owner == ANY ? "::#{name.delete_prefix("::")}" : "#{owner}::#{name}"
-        read(node.body, inner, false, true)
-      when Prism::SingletonClassNode then read(node.body, owner, false, true)
+        read(node.body, scope.with(owner: inner, object: false, name: nil, given: Set.new, hook: Set.new), true)
+      when Prism::SingletonClassNode then read(node.body, scope.with(object: false, name: nil), true)
       when Prism::DefNode
-        around = @routes
-        @routes = routes(node)
-        read(node.parameters, owner, node.receiver.nil?, true)
-        read(node.body, owner, node.receiver.nil?, true)
-        @routes = around
-      when Prism::SelfNode then @leaks << owner if value && object && owner
-      when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then @leaks << ANY if value && node.name.match?(NAMED) && !@routes.include?(node.name)
+        names = parameters(node)
+        # A def outside every class is a method of every object.
+        inner = scope.with(owner: scope.owner || ANY, object: node.receiver.nil?, name: node.name.to_s, given: names, hook: HOOKS.include?(node.name.to_s) ? names : Set.new, routes: routes(node))
+        read(node.parameters, inner, true)
+        read(node.body, inner, true)
+      when Prism::SelfNode then leak(scope) if value && scope.object
+      when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then @leaks << ANY if value && node.name.match?(NAMED) && !scope.routes.include?(node.name)
       # What stands left of && is given only where it is no object, and a text
       # takes a string of what stands in it.
       when Prism::AndNode
-        read(node.left, owner, object, false)
-        read(node.right, owner, object, value)
-      when Prism::EmbeddedStatementsNode then (node.statements&.body || []).each { read(_1, owner, object, false) }
+        read(node.left, scope, false)
+        read(node.right, scope, value)
+      when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode
+        read(node.receiver, scope, false)
+        (node.compact_child_nodes - [node.receiver]).each { read(_1, scope, true) }
+      when Prism::EmbeddedStatementsNode then (node.statements&.body || []).each { read(_1, scope, false) }
       when Prism::IfNode, Prism::UnlessNode
-        read(node.predicate, owner, object, false)
-        (node.compact_child_nodes - [node.predicate]).each { read(_1, owner, object, value) }
-      when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode then read(node.value, owner, object, !node.name.match?(NAMED))
-      when Prism::CallNode then call(node, owner, object, value)
-      else node.compact_child_nodes.each { read(_1, owner, object, true) }
+        read(node.predicate, scope, false)
+        (node.compact_child_nodes - [node.predicate]).each { read(_1, scope, value) }
+      when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode then read(node.value, scope, !node.name.match?(NAMED))
+      when Prism::LambdaNode
+        # Whoever calls it may run it on a controller.
+        read(node.parameters, scope, true)
+        read(node.body, scope.with(owner: ANY, object: true), true)
+      when Prism::CallNode then call(node, scope, value)
+      else node.compact_child_nodes.each { read(_1, scope, true) }
       end
     end
 
@@ -230,56 +379,243 @@ module Sigfactory
     end
 
     # @rbs node: Prism::CallNode
-    # @rbs owner: String?
-    # @rbs object: bool
+    # @rbs scope: Scope
     # @rbs value: bool
-    #: (Prism::CallNode, String?, bool, bool) -> void
-    def call(node, owner, object, value)
+    #: (Prism::CallNode, Scope, bool) -> void
+    def call(node, scope, value)
       name = node.name.to_s
       on = node.receiver
       own = on.nil? || on.is_a?(Prism::SelfNode)
       given = node.arguments&.arguments || []
-      @leaks << ANY if name == "receiver" || (on && on.slice.delete_prefix("::") == "ObjectSpace")
-      @leaks << ANY if value && given.empty? && node.block.nil? && name.match?(NAMED)
-      @leaks << ANY if value && %w[new allocate].include?(name) && on && (on.slice.match?(NAMED) || (@about && on.slice == "described_class"))
-      @leaks << ANY if value && @about && on.nil? && name == "subject"
-      @leaks << ANY if value && given.any? { _1.is_a?(Prism::StringNode) && _1.unescaped == KEPT }
-      @leaks << ANY if name == "instance_variable_get" && given.none? { _1.is_a?(Prism::SymbolNode) && !_1.unescaped.match?(NAMED) }
-      if own && HANDS.include?(name)
-        @leaks << owner if object && owner
-      elsif on && HANDS.include?(name)
+      @leaks << ANY if odd?(node, name, own, given, value)
+      made(node, scope, name, on, given) if (value || node.block) && %w[new allocate].include?(name)
+      evaluated(given, scope, own) if EVALS.include?(name)
+      gives = GIVES.include?(name) && !(SENDS.include?(name) && said?(given))
+      if own && gives
+        leak(scope) if (value || node.block) && (scope.object || name == "binding")
+      elsif gives
         # `controller.tap { |c| ... }` hands it on as `foo(controller)` does.
-        read(on, owner, object, true)
+        read(on, scope, true)
         on = nil
       end
-      callback(node, owner || ANY) if on.nil? && name.match?(CALLBACKS)
-      read(on, owner, object, false)
-      given.each { read(_1, owner, object, true) }
+      callback(node, scope) if name.match?(CALLBACKS) || @macros.include?(name)
+      @leaks << ANY if SENDS.include?(name) && given.first.then { |sent| (sent.is_a?(Prism::SymbolNode) || sent.is_a?(Prism::StringNode)) && (sent.unescaped.match?(CALLBACKS) || @macros.include?(sent.unescaped)) }
+      read(on, scope, false)
+      given.each { argument(_1, node, scope) }
       block = node.block
-      return read(block, owner, object, true) unless block.is_a?(Prism::BlockNode)
+      return read(block, scope, true) unless block.is_a?(Prism::BlockNode)
 
-      foreign(block) unless ITERATORS.include?(name) && !own
-      # A block in the body of a class may run on an object of it, and one
-      # that another class runs on an object of any.
-      moved = owner.nil? && MOVES.include?(name)
-      read(block.parameters, moved ? ANY : owner, true, true)
-      read(block.body, moved ? ANY : owner, true, true)
+      foreign(block) if !ITERATORS.include?(name) || own || (on.is_a?(Prism::CallNode) && names?(on))
+      inner = around(scope, name, on)
+      read(block.parameters, inner, true)
+      read(block.body, inner, true)
+    end
+
+    # Whether the call may give a controller of any class.
+    # @rbs node: Prism::CallNode
+    # @rbs name: String
+    # @rbs own: bool
+    # @rbs given: Array[Prism::Node]
+    # @rbs value: bool
+    #: (Prism::CallNode, String, bool, Array[Prism::Node], bool) -> bool
+    def odd?(node, name, own, given, value)
+      on = node.receiver
+      return true if on && on.slice.delete_prefix("::") == "ObjectSpace"
+      return true if ODD.include?(name) && !own
+      return true if value && given.empty? && node.block.nil? && name.match?(NAMED)
+      return true if value && on.is_a?(Prism::CallNode) && on.name.match?(/(?:controller|mailer)s\z/i)
+      return true if value && @tested && on.nil? && name == "subject" && node.block.nil?
+      return true if value && given.any? { _1.is_a?(Prism::StringNode) && _1.unescaped == KEPT }
+      return true if name == "instance_variable_get" && given.none? { _1.is_a?(Prism::SymbolNode) && !_1.unescaped.match?(NAMED) }
+
+      # A name that a call runs, as `map(&:new)` and `delegate :a, to: :controller`.
+      block = node.block
+      run = block.is_a?(Prism::BlockArgumentNode) ? [block.expression] : [] #: Array[Prism::Node?]
+      run << given.first if SENDS.include?(name)
+      run.concat(passed(node)) if name.match?(/\A(?:delegate|def_|instance_delegate)/)
+      run.any? { |each| (each.is_a?(Prism::SymbolNode) || each.is_a?(Prism::StringNode)) && (each.unescaped.match?(NAMED) || [*ODD, "new", "allocate"].include?(each.unescaped)) }
+    end
+
+    # Whether a send names, in the text, a method that does not give self.
+    # @rbs given: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def said?(given)
+      name = given.first
+      (name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)) && !GIVES.include?(name.unescaped) && !name.unescaped.match?(CALLBACKS) && !@macros.include?(name.unescaped)
+    end
+
+    # A `new` of a class that the text does not show to be another. Rails
+    # gives a controller's class a `new` with no argument alone, so one that
+    # is given something makes no controller.
+    # @rbs node: Prism::CallNode
+    # @rbs scope: Scope
+    # @rbs name: String
+    # @rbs on: Prism::Node?
+    # @rbs given: Array[Prism::Node]
+    #: (Prism::CallNode, Scope, String, Prism::Node?, Array[Prism::Node]) -> void
+    def made(node, scope, name, on, given)
+      sure = given.any? { |each| LITERALS.any? { |kind| each.is_a?(kind) } || !(each.is_a?(Prism::SplatNode) || each.is_a?(Prism::KeywordHashNode) || each.is_a?(Prism::ForwardingArgumentsNode)) || (each.is_a?(Prism::KeywordHashNode) && each.elements.any? { _1.is_a?(Prism::AssocNode) }) }
+      return if name == "new" && sure && !@built
+      return if on && (constant?(on) ? !controller_class?(on) : other_class?(on, scope))
+      return leak(scope) if on.nil? || on.slice.match?(/\A(?:self|(?:self\.)?class)\z/)
+      return if on.slice == "described_class" && !@tested
+
+      @leaks << ANY
+    end
+
+    # Whether what stands for a class is shown to be no controller's: an
+    # association of a model, a parameter that every call gives such a class,
+    # or a def that looks a class up in a module of the app's without one.
+    # @rbs on: Prism::Node
+    # @rbs scope: Scope
+    #: (Prism::Node, Scope) -> bool
+    def other_class?(on, scope)
+      case on
+      when Prism::LocalVariableReadNode then scope.given.include?(on.name.to_s) && given_classes?(scope.name.to_s, on.name)
+      when Prism::CallNode
+        name = on.name.to_s
+        return @relations.include?(name) unless on.receiver.nil?
+
+        found = @defs.fetch(name, [])
+        body = found.first&.body
+        found.size == 1 && body.is_a?(Prism::StatementsNode) && body.body.size == 1 && looked_up?(body.body.first)
+      else false
+      end
+    end
+
+    # @rbs name: String
+    # @rbs parameter: Symbol
+    #: (String, Symbol) -> bool
+    def given_classes?(name, parameter)
+      defs = @defs.fetch(name, [])
+      one = defs.first
+      return false if one.nil? || defs.size > 1 || @spelled.include?(name) || @words.any? { _1.include?(name) }
+      return false if all(one).any? { |node| node.class.name.to_s.match?(/LocalVariable\w*(?:Write|Target)Node\z/) && node.slice.start_with?(parameter.to_s) }
+
+      at = one.parameters&.requireds&.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == parameter } or return false
+      @calls.fetch(name, []).all? do |call|
+        given = call.arguments&.arguments || []
+        given.first(at + 1).none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) } && constant?(given[at]) && !controller_class?(given.fetch(at))
+      end
+    end
+
+    # `Kernel.const_get "Shops::#{name}"`, where the app writes the module
+    # and no controller stands in it.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def looked_up?(node)
+      return false unless node.is_a?(Prism::CallNode) && node.name == :const_get
+
+      text = node.arguments&.arguments&.first
+      start = text.is_a?(Prism::InterpolatedStringNode) ? text.parts.first : text
+      top = start.is_a?(Prism::StringNode) ? start.unescaped[/\A(?:::)?([A-Z]\w*)::/, 1] : nil
+      return false if top.nil?
+
+      inside = @nodes.select { |each| (each.is_a?(Prism::ModuleNode) || each.is_a?(Prism::ClassNode)) && each.constant_path.slice.delete_prefix("::").split("::").first == top }
+      inside.any? && inside.flat_map { all(_1) }.none? { _1.is_a?(Prism::ClassNode) && controller_class?(_1.constant_path) }
+    end
+
+    # Code in a string runs on the self around it, or on another's.
+    # @rbs given: Array[Prism::Node]
+    # @rbs scope: Scope
+    # @rbs own: bool
+    #: (Array[Prism::Node], Scope, bool) -> void
+    def evaluated(given, scope, own)
+      code = given.first or return
+      text = code.is_a?(Prism::StringNode) ? code.unescaped : filled(code)
+      return @leaks << ANY if text.nil?
+
+      read(Prism.parse(text).value, own ? scope : scope.with(owner: ANY, object: true), true)
+    end
+
+    # The text of a string where each value put in is a part of a name, as in
+    # `def #{name}` and `self.#{name}`; nil for any other.
+    # @rbs code: Prism::Node
+    #: (Prism::Node) -> String?
+    def filled(code)
+      return nil unless code.is_a?(Prism::InterpolatedStringNode)
+
+      text = +""
+      code.parts.each do |part|
+        if part.is_a?(Prism::StringNode) then text << part.unescaped
+        elsif text.match?(/(?:\bdef |[\w.@])\z/) then text << "name"
+        else return nil
+        end
+      end
+      text
+    end
+
+    # A lambda given to a macro of the class around it runs on its objects.
+    # @rbs node: Prism::Node
+    # @rbs call: Prism::CallNode
+    # @rbs scope: Scope
+    #: (Prism::Node, Prism::CallNode, Scope) -> void
+    def argument(node, call, scope)
+      own = scope.owner && !scope.object && call.receiver.nil?
+      case node
+      when Prism::LambdaNode
+        return read(node, scope, true) unless own
+
+        read(node.parameters, scope, true)
+        read(node.body, scope.with(object: true), true)
+      when Prism::KeywordHashNode then node.elements.each { argument(_1, call, scope) }
+      when Prism::AssocNode
+        read(node.key, scope, true)
+        argument(node.value, call, scope)
+      else read(node, scope, true)
+      end
+    end
+
+    # The scope of a call's block: the def's own where the call is known to
+    # run it in place, the class's objects where a macro of the class takes
+    # it, and any object else.
+    # @rbs scope: Scope
+    # @rbs name: String
+    # @rbs on: Prism::Node?
+    #: (Scope, String, Prism::Node?) -> Scope
+    def around(scope, name, on)
+      own = on.nil? || on.is_a?(Prism::SelfNode)
+      return scope.with(owner: ANY, object: true) if scope.owner.nil? || (MOVES.include?(name) && !own)
+      return scope.with(object: true) if own || IN_PLACE.include?(name)
+
+      scope.with(owner: ANY, object: true)
     end
 
     # A callback that takes a parameter, or an object that Rails calls with
     # the controller, has it under another name.
     # @rbs node: Prism::CallNode
-    # @rbs owner: String
-    #: (Prism::CallNode, String) -> void
-    def callback(node, owner)
-      given = node.arguments&.arguments || []
-      @leaks << owner unless given.all? { |each| [Prism::SymbolNode, Prism::StringNode, Prism::KeywordHashNode, Prism::LambdaNode, Prism::NilNode, Prism::FalseNode].any? { |kind| each.is_a?(kind) } }
-      queue = [*given, node.block].compact #: Array[Prism::Node]
-      while (part = queue.shift)
-        queue.concat(part.compact_child_nodes) unless part.is_a?(Prism::BlockNode) || part.is_a?(Prism::LambdaNode)
-        next unless part.is_a?(Prism::BlockNode) || part.is_a?(Prism::LambdaNode)
+    # @rbs scope: Scope
+    #: (Prism::CallNode, Scope) -> void
+    def callback(node, scope)
+      on = node.receiver
+      parts = [*(node.arguments&.arguments || []), node.block].compact #: Array[Prism::Node]
+      return if parts.all? { named?(_1, scope) }
 
-        @leaks << owner unless names(part).all? { _1&.match?(NAMED) }
+      # On a receiver it is a callback of another class, but for the one that
+      # a hook of Ruby's hands the module.
+      own = on.nil? || on.is_a?(Prism::SelfNode) || (on.is_a?(Prism::LocalVariableReadNode) && scope.hook.include?(on.name.to_s))
+      own ? leak(scope) : @leaks << ANY
+    end
+
+    # Whether what a callback is given gets the controller under its name or
+    # not at all.
+    # @rbs node: Prism::Node
+    # @rbs scope: Scope
+    #: (Prism::Node, Scope) -> bool
+    def named?(node, scope)
+      return true if LITERALS.any? { node.is_a?(_1) } || (scope.name && parameter?(node, scope.given))
+
+      case node
+      when Prism::KeywordHashNode, Prism::HashNode, Prism::ArrayNode then node.elements.all? { named?(_1, scope) }
+      when Prism::AssocNode
+        key = node.key
+        (key.is_a?(Prism::SymbolNode) && PLAIN.include?(key.unescaped)) || named?(node.value, scope)
+      when Prism::BlockNode, Prism::LambdaNode then names(node).all? { _1&.match?(NAMED) }
+      when Prism::BlockArgumentNode then node.expression.is_a?(Prism::SymbolNode)
+      # `1.minute`, and a text of what is no controller.
+      when Prism::CallNode then LITERALS.any? { |kind| node.receiver.is_a?(kind) }
+      when Prism::InterpolatedStringNode then true
+      else false
       end
     end
 
