@@ -54,6 +54,7 @@ SHOP = {
     RUBY
   },
   "insert" => [
+    ["Steepfile", "  signature \"sig\"\n", "  check \"lib\"\n"],
     ["config/application.rb", "require \"action_cable/engine\"\n", "require \"active_storage/engine\"\nrequire \"action_text/engine\"\n"],
     ["db/schema.rb", "  add_foreign_key \"line_items\", \"orders\"\n", <<-RUBY]
   create_table "action_text_rich_texts", force: :cascade do |t|
