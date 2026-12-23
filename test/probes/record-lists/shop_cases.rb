@@ -13,7 +13,12 @@ BODIES = {
   "l5" => ["r = Coupon.all; a = r.to_a; b = a; b << \"x\"; a.last", '"x"'],
   "l6" => ["c = Coupon.new; c.push(1); l = [1]; m = l; m.push(\"x\"); l.last", '"x"'],
   "l7" => ["c = Coupon.new; c.kept; l = [c.kept]; l.first << \"x\"; c.kept.last", '"x"'],
-  "l8" => ["Coupon.new.go", '"x"']
+  "l8" => ["Coupon.new.go", '"x"'],
+  "l9" => ["l = [1]; Coupon.all.select { |_c| l }; m = l; m << \"x\"; l.last", '"x"'],
+  "l10" => ["l = [Coupon.new]; r = Coupon.all.select { |c| c }; l.concat(r); l << \"x\"; l.last", '"x"'],
+  "l11" => ["r = Coupon.all.select { |c| c.kept }; r << \"x\"; r.last", '"x"'],
+  "l12" => ["c = Coupon.new; c.kept << \"x\"; Coupon.all.any? { |_| c.kept }; c.kept.last", '"x"'],
+  "l13" => ["l = [1]; r = Coupon.all.select { |c| c.kept }; Coupon.new.replace(r); r.size", "1"]
 }.freeze
 SHOP = {
   "insert" => [
