@@ -10,6 +10,9 @@ class CastCodeTest < Minitest::Test
       when "escaped" then %q{class_eval 'alias_method :"to_\x69", :replacement'}
       when "literal" then "class_eval 'alias_method :to_i, :replacement'"
       when "concat" then 'alias_method "to_" + "i", :replacement'
+      when "sent" then %q{op = :alias_method; send(op, "to_" + "i", :replacement)}
+      when "bound" then %q{maker = method("alias_" + "method"); maker.call("to_" + "i", :replacement)}
+      when "direct_send" then %q{send(:alias_method, "to_" + "i", :replacement)}
       when "control" then "def to_i = 1"
       else raise ArgumentError, form
       end
