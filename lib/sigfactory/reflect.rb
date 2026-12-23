@@ -6446,7 +6446,7 @@ def self.check_scripts = @check_scripts
 
           path = file && Reflect.real(file)
           return nil if path && folders.any? { path.start_with?(_1) }
-          return "#{Reflect.module_text(method.owner)} defines #{name}" unless wrapped && path && HandsOn.on?(File.read(path, encoding: "UTF-8"), name, line)
+          return "#{Reflect.module_text(method.owner)} defines #{name}" unless wrapped && path && HandsOn.on?(File.read(path, encoding: "UTF-8"), name, line, keeps: !app_file?(path) && !gem_of(path).nil?)
 
           method = method.super_method
         end

@@ -20,6 +20,10 @@ module Sigfactory
   # `@arguments`, and `job_data["arguments"]`.
   # What the methods that it calls on self do is not read.
   #
+  # A library may also keep a parameter in a variable of the job (`keeps`),
+  # as a gem that measures the size of a job's data does. That gives no more
+  # than the job gives itself: who holds the job can call `arguments` on it.
+  #
   # Unlike FirstSuper, it lets code run ahead of `super`.
   #
   # Knows Prism and nothing of Rails, files, or Steep: a text and the line a
@@ -28,13 +32,14 @@ module Sigfactory
     # @rbs text: String
     # @rbs name: String
     # @rbs line: Integer
-    #: (String, String, Integer) -> bool
-    def self.on?(text, name, line)
+    # @rbs keeps: bool
+    #: (String, String, Integer, ?keeps: bool) -> bool
+    def self.on?(text, name, line, keeps: false)
       result = Prism.parse(text)
       return false unless result.success?
 
       found = every(result.value).grep(Prism::DefNode).select { _1.name.to_s == name && _1.location.start_line == line }
-      found.size == 1 && found.all? { hands_on?(_1) }
+      found.size == 1 && found.all? { hands_on?(_1, keeps) }
     end
 
     # Code in a string, or a local written by its name, is not seen.
@@ -46,8 +51,9 @@ module Sigfactory
     ASKED = %i[nil? present? blank? empty? any? size length to_s inspect is_a? frozen?].freeze #: Array[Symbol]
 
     # @rbs node: Prism::DefNode
-    #: (Prism::DefNode) -> bool
-    def self.hands_on?(node)
+    # @rbs keeps: bool
+    #: (Prism::DefNode, bool) -> bool
+    def self.hands_on?(node, keeps)
       parts = every(node)
       return false if parts.any? { _1.is_a?(Prism::SuperNode) || (_1.is_a?(Prism::CallNode) && UNSEEN.include?(_1.name)) }
 
@@ -58,6 +64,7 @@ module Sigfactory
 
       reads = parts.select { _1.is_a?(Prism::LocalVariableReadNode) && given.include?(_1.name) }
       plain = parts.grep(Prism::CallNode).select { plain?(_1) }.map(&:receiver)
+      plain += parts.grep(Prism::StatementsNode).flat_map(&:body).grep(Prism::InstanceVariableWriteNode).map(&:value) if keeps
       reads.all? { |read| plain.any? { read.equal?(_1) } } && parts.any?(Prism::ForwardingSuperNode)
     end
     private_class_method :hands_on?

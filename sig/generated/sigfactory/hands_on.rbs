@@ -17,6 +17,10 @@ module Sigfactory
   # `@arguments`, and `job_data["arguments"]`.
   # What the methods that it calls on self do is not read.
   #
+  # A library may also keep a parameter in a variable of the job (`keeps`),
+  # as a gem that measures the size of a job's data does. That gives no more
+  # than the job gives itself: who holds the job can call `arguments` on it.
+  #
   # Unlike FirstSuper, it lets code run ahead of `super`.
   #
   # Knows Prism and nothing of Rails, files, or Steep: a text and the line a
@@ -25,8 +29,9 @@ module Sigfactory
     # @rbs text: String
     # @rbs name: String
     # @rbs line: Integer
-    # : (String, String, Integer) -> bool
-    def self.on?: (String, String, Integer) -> bool
+    # @rbs keeps: bool
+    # : (String, String, Integer, ?keeps: bool) -> bool
+    def self.on?: (String, String, Integer, ?keeps: bool) -> bool
 
     # Code in a string, or a local written by its name, is not seen.
     UNSEEN: Array[Symbol]
@@ -38,8 +43,9 @@ module Sigfactory
     ASKED: Array[Symbol]
 
     # @rbs node: Prism::DefNode
-    # : (Prism::DefNode) -> bool
-    def self.hands_on?: (Prism::DefNode) -> bool
+    # @rbs keeps: bool
+    # : (Prism::DefNode, bool) -> bool
+    def self.hands_on?: (Prism::DefNode, bool) -> bool
 
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> bool

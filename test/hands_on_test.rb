@@ -6,7 +6,7 @@ require_relative "test_helper"
 require "sigfactory/hands_on"
 
 class HandsOnTest < Minitest::Test
-  def on?(source) = Sigfactory::HandsOn.on?("module Watched\n#{source}\nend\n", source[/def (\w+)/, 1], 2)
+  def on?(source, keeps: false) = Sigfactory::HandsOn.on?("module Watched\n#{source}\nend\n", source[/def (\w+)/, 1], 2, keeps: keeps)
 
   def test_a_def_that_only_adds_to_what_it_hands_on
     [
@@ -17,6 +17,15 @@ class HandsOnTest < Minitest::Test
       "def enqueue(options = {})\n  self.wait = options[:wait] if options.key?(:wait)\n  super\nend",
       "def perform_now\n  watched { super }\nend"
     ].each { assert on?(_1), _1 }
+  end
+
+  def test_a_library_may_keep_what_it_was_given
+    kept = "def deserialize(job_data)\n  super\n  @data = job_data\n  self.trace = job_data[\"trace\"]\nend"
+    refute on?(kept)
+    assert on?(kept, keeps: true)
+    refute on?("def deserialize(job_data)\n  $data = job_data\n  super\nend", keeps: true)
+    refute on?("def deserialize(job_data)\n  clean(@data = job_data)\n  super\nend", keeps: true)
+    refute on?("def deserialize(job_data)\n  @data = job_data.clear\n  super\nend", keeps: true)
   end
 
   def test_a_def_that_may_change_the_arguments
