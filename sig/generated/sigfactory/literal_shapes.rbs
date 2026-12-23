@@ -102,13 +102,15 @@ module Sigfactory
     def self.may?: (Diagnostic) -> bool
 
     # The text of a file, and the calls the checker found in it, with the
-    # names of the associations and the models that SavedRecords may follow.
+    # names of the associations and the models that SavedRecords may follow,
+    # and what else is to be written in it.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
     # @rbs associations: Set[String]
     # @rbs saved: Set[String]
-    # : (String, Array[Parameters::Call], ?Set[String], ?Set[String]) -> void
-    def initialize: (String, Array[Parameters::Call], ?Set[String], ?Set[String]) -> void
+    # @rbs more: Array[FilteredLists::place]
+    # : (String, Array[Parameters::Call], ?Set[String], ?Set[String], ?Array[FilteredLists::place]) -> void
+    def initialize: (String, Array[Parameters::Call], ?Set[String], ?Set[String], ?Array[FilteredLists::place]) -> void
 
     # The text the checker is to read, or nil where it holds no such call.
     # : () -> String?
@@ -137,8 +139,9 @@ module Sigfactory
     def scope_of: (Prism::Node, Integer, ?Prism::Node) -> Prism::Node
 
     # @rbs reached: Hash[[Integer, Symbol], Array[String]]
-    # : (Hash[[Integer, Symbol], Array[String]]) -> Array[Edit]
-    def edits: (Hash[[ Integer, Symbol ], Array[String]]) -> Array[Edit]
+    # @rbs more: Array[FilteredLists::place]
+    # : (Hash[[Integer, Symbol], Array[String]], Array[FilteredLists::place]) -> Array[Edit]
+    def edits: (Hash[[ Integer, Symbol ], Array[String]], Array[FilteredLists::place]) -> Array[Edit]
 
     # @rbs place: FilteredLists::place
     # : (FilteredLists::place) -> Edit

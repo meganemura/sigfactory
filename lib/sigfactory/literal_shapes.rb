@@ -100,13 +100,15 @@ module Sigfactory
     def self.may?(diagnostic) = REFUSALS.include?(diagnostic.id)
 
     # The text of a file, and the calls the checker found in it, with the
-    # names of the associations and the models that SavedRecords may follow.
+    # names of the associations and the models that SavedRecords may follow,
+    # and what else is to be written in it.
     # @rbs text: String
     # @rbs calls: Array[Parameters::Call]
     # @rbs associations: Set[String]
     # @rbs saved: Set[String]
-    #: (String, Array[Parameters::Call], ?Set[String], ?Set[String]) -> void
-    def initialize(text, calls, associations = Set.new, saved = Set.new)
+    # @rbs more: Array[FilteredLists::place]
+    #: (String, Array[Parameters::Call], ?Set[String], ?Set[String], ?Array[FilteredLists::place]) -> void
+    def initialize(text, calls, associations = Set.new, saved = Set.new, more = [])
       @text = text
       @associations = associations
       @saved = saved
@@ -117,7 +119,7 @@ module Sigfactory
         name = call.name.to_sym
         (reached[[call.line, name]] ||= []).concat(call.reached) if NAMES.include?(name) || (!saved.empty? && SavedRecords.name?(name))
       end
-      @edits = edits(reached)
+      @edits = edits(reached, more)
     end
 
     # The text the checker is to read, or nil where it holds no such call.
@@ -174,9 +176,10 @@ module Sigfactory
     end
 
     # @rbs reached: Hash[[Integer, Symbol], Array[String]]
-    #: (Hash[[Integer, Symbol], Array[String]]) -> Array[Edit]
-    def edits(reached)
-      found = [] #: Array[Edit]
+    # @rbs more: Array[FilteredLists::place]
+    #: (Hash[[Integer, Symbol], Array[String]], Array[FilteredLists::place]) -> Array[Edit]
+    def edits(reached, more)
+      found = more.map { placed(_1) } #: Array[Edit]
       waiting = [@program] #: Array[Prism::Node]
       while (node = waiting.shift)
         waiting.concat(node.compact_child_nodes)

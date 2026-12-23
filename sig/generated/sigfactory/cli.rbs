@@ -6,33 +6,39 @@ module Sigfactory
   class CLI
     USAGE: String
 
-    @said_anew: Hash[String, String]
-
-    @left_to_tests: Array[Diagnostic]
-
-    @unanswered: Hash[String, String]
-
-    @built: Set[[ String, String ]]?
-
-    @test_classes: TestHelperSelf::Known?
-
-    @decisions: Results::Decisions?
-
-    @steady_results: Hash[String, bool]?
-
-    @pure_results: Array[String]?
-
-    @queried: Set[String]?
-
-    @guards: Array[Guards::Guard]?
-
-    @project: Project?
-
-    @workspace: Workspace
+    @out: IO
 
     @err: IO
 
-    @out: IO
+    @workspace: Workspace
+
+    @project: Project?
+
+    @guards: Array[Guards::Guard]?
+
+    @queried: Set[String]?
+
+    @pure_results: Array[String]?
+
+    @steady_results: Hash[String, bool]?
+
+    @decisions: Results::Decisions?
+
+    @test_classes: TestHelperSelf::Known?
+
+    @built: Set[[ String, String ]]?
+
+    @unanswered: Hash[String, String]
+
+    @left_to_tests: Array[Diagnostic]
+
+    @said_anew: Hash[String, String]
+
+    @held: Hash[String, Hash[Integer, [ String, String ]]]?
+
+    @held_with_reads: Hash[String, Hash[Integer, [ String, String ]]]?
+
+    @own_reads: Hash[String, Array[FilteredLists::place]]?
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE: String

@@ -25,6 +25,7 @@ require_relative "wide_arguments"
 require_relative "workspace"
 require_relative "yielded_values"
 require_relative "presented"
+require_relative "own_readers"
 require_relative "project"
 require_relative "line_advice"
 require_relative "undefined_claims"
@@ -85,6 +86,9 @@ module Sigfactory
     # @rbs @unanswered: Hash[String, String]
     # @rbs @left_to_tests: Array[Diagnostic]
     # @rbs @said_anew: Hash[String, String]
+    # @rbs @held: Hash[String, Hash[Integer, [String, String]]]?
+    # @rbs @held_with_reads: Hash[String, Hash[Integer, [String, String]]]?
+    # @rbs @own_reads: Hash[String, Array[FilteredLists::place]]?
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE = File.join(Workspace::SIGNATURES, "x.rbs") #: String
@@ -1035,9 +1039,18 @@ module Sigfactory
       files = ruby_texts(project)
       seen, written, writes, truths = guard_starts(project, facts, declared, sources, files)
       @built = made = built(facts, files, variables, written)
-      notes = Guarded.notes(files, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others: @workspace.other_texts(files.keys + facts.templates.map(&:path)),
-                                                                      replaced: @workspace.replaced_halts(files, facts))
-      project.held_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } })
+      others = @workspace.other_texts(files.keys + facts.templates.map(&:path))
+      replaced = @workspace.replaced_halts(files, facts)
+      noted = lambda do |texts|
+        notes = Guarded.notes(texts, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others:, replaced:)
+        notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } }
+      end #: ^(Hash[String, String]) -> Hash[String, Hash[Integer, [String, String]]]
+      @held = held = noted.call(files)
+      project.held_at(held)
+      @own_reads = reads = OwnReaders.edits(files, others, variables.filter_map { |owner, name, type| [owner, name] if Results.arms(type).include?("nil") || type.end_with?("?") })
+      return if reads.empty?
+
+      @held_with_reads = noted.call(files.merge(reads.to_h { |path, places| [path, LiteralShapes.new(files.fetch(path), [], Set.new, Set.new, places).written || files.fetch(path)] }))
     end
 
     # The variables whose type holds a nil only for an object that no `new`
@@ -1521,22 +1534,27 @@ module Sigfactory
     def without_literal_shapes(project, facts, checked)
       refused = checked.map(&:first).select { LiteralShapes.may?(_1) }.group_by(&:path)
       all = ruby_texts(project)
-      files = all.slice(*refused.keys).select { |_, text| LiteralShapes::CALLED.match?(text) || SavedRecords::CALLED.match?(text) }
+      reads = @own_reads || {} #: Hash[String, Array[FilteredLists::place]]
+      files = all.slice(*refused.keys).select { |path, text| LiteralShapes::CALLED.match?(text) || SavedRecords::CALLED.match?(text) || reads.key?(path) }
       return checked if files.empty?
 
       saved = files.any? { |_, text| SavedRecords::CALLED.match?(text) } ? saved_models(all, facts) : Set.new #: Set[String]
       calls = project.calls(files.keys).group_by(&:path)
       associations = facts.models.flat_map { |model| model.associations.map(&:name) }.to_set
-      read = files.to_h { |path, text| [path, LiteralShapes.new(text, calls.fetch(path, []), associations, saved)] }
+      read = files.to_h { |path, text| [path, LiteralShapes.new(text, calls.fetch(path, []), associations, saved, reads.fetch(path, []))] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
+      with_reads = @held_with_reads
+      project.held_at(with_reads) if with_reads
       after = project.telling({}, in_place: texts) do
         again = project.diagnostics(texts.keys).map(&:first)
         # A file the checker fails on has no refusal left, and shows none gone.
         texts = texts.except(*project.failed.keys)
         again
       end
+      as_written = @held
+      project.held_at(as_written) if as_written
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
