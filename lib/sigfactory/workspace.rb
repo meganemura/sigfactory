@@ -629,7 +629,7 @@ module Sigfactory
       empty = [] #: Array[untyped]
       facts = Facts.new(
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
-        routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
+        routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, namespaces: empty, models: empty, tableless: empty, unloaded: empty, required: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, association_targets: {}, stand_ins: empty, nil_answers: nil, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
@@ -993,6 +993,10 @@ module Sigfactory
       mailer = outlines.any? { _1.superclass&.path&.delete_prefix("::") == Signatures::MAILER_BASE }
       library = mailer ? Signatures::LIBRARY_CLASSES + Signatures::MAILER_CLASSES : Signatures::LIBRARY_CLASSES
       named = library.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: _1, nesting: none) }
+      # A block that a loader runs with a class it loads names the class in a
+      # string, and only the booted app knows whether that is its name. An
+      # initializer, which is not checked, holds most of them.
+      loaded = (sources + other_texts(checked).values).flat_map { LoadedBlocks.paths(_1) }.uniq.reject { declared.declared?(_1) || defined.include?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
       own = declared.names.select { declared.own?(_1) }
       opened = (outlined.reject { declared.declared?(_1) } | own).map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
       members = @contracts.flat_map(&:typed)
@@ -1012,7 +1016,7 @@ module Sigfactory
       # code never names (Specs).
       grouped = sources.any? { |text| Specs::GROUPS.any? { text.include?(_1) } && Outline.of(text, path: "spec").any? { _1.name.start_with?("#{Specs::NAMESPACE}::") } }
       groups = grouped && !declared.declared?(Specs::EXAMPLE_GROUP) ? [Facts::Reference.new(path: "::#{Specs::EXAMPLE_GROUP}", nesting: none)] : [] #: Array[Facts::Reference]
-      (written + named + opened + typed + groups).uniq.sort_by { [_1.path, _1.nesting] }
+      (written + named + opened + typed + groups + loaded).uniq.sort_by { [_1.path, _1.nesting] }
     end
 
     # The calls whose block Rails runs once the framework it names loads,
@@ -1382,7 +1386,7 @@ module Sigfactory
       # A template with no compiled Ruby can redefine and mix in too.
       whole = every.merge(uncompiled_code(uncompiled))
       definitions = Redefined.definitions(whole)
-      boot = ClosedWorld.boot(whole, facts.load_hooks.to_h { [_1.name, _1.base] }, definitions)
+      boot = ClosedWorld.boot(whole, hooks(facts), definitions)
       mixed = ClosedWorld.mixed_later(whole, ran: ran(facts), held: booted_names(facts), boot:)
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
@@ -1627,19 +1631,29 @@ module Sigfactory
 
     # The Ruby files whose top level the boot ran, so what the facts say of a
     # class holds what they mix in: the ones it loaded, as the facts' inputs
-    # name them. A template runs when it is rendered, a file of
+    # name them, and of the ones that the autoloaders ignore those that the
+    # app required itself, as an initializer does. A template runs when it is rendered, a file of
     # config/environments in its own environment alone, and what defines
     # test data when a test asks.
     # @rbs facts: Facts
     #: (Facts) -> Set[String]
     def ran(facts)
-      facts.inputs.files.keys.select { |path| path.end_with?(".rb") && !path.start_with?(Inputs::LIBRARY, "config/environments/", "test/", "spec/") }.to_set - facts.unloaded
+      facts.inputs.files.keys.select { |path| path.end_with?(".rb") && !path.start_with?(Inputs::LIBRARY, "config/environments/", "test/", "spec/") }.to_set - (facts.unloaded - facts.required)
     end
 
     # The last names of the classes and modules the booted app holds.
     # @rbs facts: Facts
     #: (Facts) -> Set[String]
     def booted_names(facts) = known_classes(facts).flat_map(&:keys).to_set { _1.split("::").last.to_s }
+
+    # What the boot ran each hook on: a load hook of Rails by its name, and
+    # the block that Zeitwerk runs with a class it loads by the class's path.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, String?]
+    def hooks(facts)
+      loaded = @loaded_blocks ? known_classes(facts).flat_map(&:keys).to_h { |name| [path = name.delete_prefix("::"), path] } : {} #: Hash[String, String?]
+      loaded.merge(facts.load_hooks.to_h { [_1.name, _1.base] })
+    end
 
     # The typed methods of a library, as "Owner#name", that a text gives
     # another body where the booted app cannot say so, each with the place:
@@ -1819,7 +1833,7 @@ module Sigfactory
     def later_definitions(checked, others, facts)
       every = others.merge(checked)
       definitions = Redefined.definitions(every)
-      ran = at_boot(every, ClosedWorld.boot(every, facts.load_hooks.to_h { [_1.name, _1.base] }, definitions), ran(facts))
+      ran = at_boot(every, ClosedWorld.boot(every, hooks(facts), definitions), ran(facts))
       definitions.reject do |definition|
         beside = !checked.key?(definition.path)
         (beside || Redefined::BESIDE.match?(definition.path)) && Redefined::READ_APART.include?(definition.label) || beside && ran.(definition)
@@ -3652,14 +3666,14 @@ module Sigfactory
       blocks = BlockSelves.new(texts, apart, ->(method) { (with_types ||= typed_blocks(writer, declared)).include?(method) }, changers)
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
-                                    booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_h { [_1.name, _1.base] } } unless plain?),
+                                    booted: ({ ran: ran(facts), held: booted_names(facts), named: known_classes(facts).flat_map(&:keys).to_set, hooks: hooks(facts) } unless plain?),
                                     stops: Declarations.stopping(declaring), readers: declared.pure | RepeatedReads::KNOWN)
       shared = SharedCollections.new(texts, apart)
       choices = ElementChoices.new(texts, ->(call, block) { project.choice_by_elements?(call, block) })
       # A class below may override a library's method that the checker reads
       # from the type above it (OverriddenCalls).
       every_text = apart.merge(texts)
-      at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, facts.load_hooks.to_h { [_1.name, _1.base] }, Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
+      at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, hooks(facts), Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
       overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot, given: elsewhere.given),
                                        groups: facts.namespaces.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set)
       # A def whose name the texts define again on its owner is not

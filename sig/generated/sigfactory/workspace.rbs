@@ -673,7 +673,8 @@ module Sigfactory
 
     # The Ruby files whose top level the boot ran, so what the facts say of a
     # class holds what they mix in: the ones it loaded, as the facts' inputs
-    # name them. A template runs when it is rendered, a file of
+    # name them, and of the ones that the autoloaders ignore those that the
+    # app required itself, as an initializer does. A template runs when it is rendered, a file of
     # config/environments in its own environment alone, and what defines
     # test data when a test asks.
     # @rbs facts: Facts
@@ -684,6 +685,12 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Facts) -> Set[String]
     def booted_names: (Facts) -> Set[String]
+
+    # What the boot ran each hook on: a load hook of Rails by its name, and
+    # the block that Zeitwerk runs with a class it loads by the class's path.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, String?]
+    def hooks: (Facts) -> Hash[String, String?]
 
     # The typed methods of a library, as "Owner#name", that a text gives
     # another body where the booted app cannot say so, each with the place:
