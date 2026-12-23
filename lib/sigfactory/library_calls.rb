@@ -140,8 +140,15 @@ module Sigfactory
     GETS = %i[const_get class_variable_get].freeze #: Array[Symbol]
 
     # A send of a name that a call on a constant, a global, or a class
-    # variable gives.
-    ANSWERED = /\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS).map(&:to_s)).source})[ (]+(?:(?:(?:::)?[A-Z][\w:]*|(?:\$|@@)\w+)[ \n]*(?:&?\.|\[)|[^\n]*\b(?:#{Regexp.union(GETS.map(&:to_s)).source})\b)|\b[A-Z][\w:]*&?\.\w+[?!]?\.to_proc\b/n #: Regexp
+    # variable gives, first in its arguments, also past a parenthesis, a
+    # splat, or a line's end, or behind a condition, and such a value as a
+    # block.
+    HELD = "(?:(?:::)?[A-Z][\\w:]*|(?:\\$|@@)\\w+)" #: String
+    ANSWERS = "#{HELD}[ \\n]*(?:&?\\.|::(?=[a-z_])|\\[)" #: String
+    ANSWERED = Regexp.new(
+      "\\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS + Folds::NAMES).map(&:to_s)).source})(?:[ \\t]+|[ \\t]*\\([ \\t\\n]*)(?:[^\\n,]*[^\\w:.$@,\\n])?" \
+      "(?:#{ANSWERS}|\\b(?:#{Regexp.union(GETS.map(&:to_s)).source})\\b)|&[ \\t(]*#{ANSWERS}|\\b[A-Z][\\w:]*(?:&?\\.\\w+[?!]?)+\\.to_proc\\b", Regexp::NOENCODING
+    ) #: Regexp
 
     # A second name for a method: an alias, or a method made of the first.
     RENAMES = /\balias(?:_method)?[ (]+:?["']?(\w+[?!]?)["']?,?\s+:?["']?(\w+[?!]?)|\bdefine_method[ (]+:?["']?(\w+[?!]?)["']?\s*,([^\n]*)/n #: Regexp
@@ -231,12 +238,14 @@ module Sigfactory
       # What the node around it settles: the name of a send that is handed
       # to one, a name that nothing runs by, and the block of a definer.
       settled = Set.new.compare_by_identity #: Set[Prism::Node]
+      # A text that defines an `inject` of its own calls that one.
+      folds = Folds::NAMES.dup #: Array[Symbol]
       modules = Set.new.compare_by_identity #: Set[Prism::Node?]
       nodes = [result.value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         case node
-
+        when Prism::DefNode then folds.delete(node.name)
         when Prism::CallNode then modules << node.block if node.name == :class_methods && node.receiver.nil?
         when Prism::AliasMethodNode then settled << node.new_name << node.old_name
         # An alias of the def that stands beside it.
@@ -278,7 +287,7 @@ module Sigfactory
           settled.merge(node.arguments&.arguments || []) if INERT.include?(node.name)
           settled << node.block if node.block && %i[define_method define_singleton_method].include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
           named_by(node, sends, place).each do |by|
-            may = answered?(by) ? names.keys : flow&.names_in(by) || []
+            may = answered?(by) && (!Folds::NAMES.include?(node.name) || folds.include?(node.name)) ? names.keys : flow&.names_in(by) || []
             from = by.is_a?(Prism::SplatNode) || by.is_a?(Prism::BlockArgumentNode) ? by.expression : by
             next if constant?(from) && !held.constant?((_ = from).name) && may.empty?
 
@@ -514,13 +523,18 @@ module Sigfactory
     # constant, a global, or a class variable, as in `x.send(Actions.default)`
     # and `x.send(VIA[:rows].call)`. Each text of the libraries may write what
     # it holds, so no text shows which name that is.
-    # @rbs by: Prism::Node
-    #: (Prism::Node) -> bool
+    # @rbs by: Prism::Node?
+    #: (Prism::Node?) -> bool
     def self.answered?(by)
-      return false unless by.is_a?(Prism::CallNode)
-
-      from = by.receiver
-      GETS.include?(by.name) || (!from.nil? && (LibraryValues::WIDE.any? { from.is_a?(_1) } || answered?(from)))
+      case by
+      when Prism::CallNode
+        from = by.receiver
+        GETS.include?(by.name) || (!from.nil? && (LibraryValues::WIDE.any? { from.is_a?(_1) } || answered?(from)))
+      when Prism::SplatNode, Prism::BlockArgumentNode then answered?(by.expression)
+      when Prism::DefNode, Prism::LambdaNode, nil then false
+      # A choice, a parenthesis, or a string made of it gives it on.
+      else by.compact_child_nodes.any? { answered?(_1) }
+      end
     end
     private_class_method :answered?
 

@@ -139,7 +139,20 @@ class LibraryCallsTest < Minitest::Test
     assert_equal [nil], passed("Owner::Names.pick.to_proc.call(x)")
     ["VIA[:rows].call", "$via.fetch(:rows)", "@@via[0].name", "Owner.config.name", "const_get(:NAME)", "Owner.const_get(name).first", "self.class.class_variable_get(:@@name)"].each { assert_equal [[nil, "last"]], passed("x.send(#{_1}, rows, :last)"), _1 }
     ["name", "pick", "row.name", "@via.name", "self.name"].each { assert_empty passed("x.send(#{_1}, rows, :last)"), _1 }
-    ["Store.send(Owner.pick, rows)", "rows.each(&Owner.pick)", "Shellwords.method(:split).to_proc"].each { assert_empty passed(_1), _1 }
+    ["Store.send(Owner.pick, rows)", "Shellwords.method(:split).to_proc"].each { assert_empty passed(_1), _1 }
+  end
+
+  # However the call is laid out, and whatever hands the answer on to it.
+  def test_a_name_that_a_module_answers_behind_something_else
+    ["\n  Owner.pick", "\tOwner.pick", "(Owner.pick)", "nil || Owner.pick", "y ? Owner.pick : :size", "\"\#{Owner.pick}\"", "Owner::pick"].each { assert_equal [[nil, "last"]], passed("x.send(#{_1}, rows, :last)"), _1 }
+    ["x.send(*Owner.all)", "rows.each(&Owner.pick)", "rows.each(&Owner.all.first)", "Owner.all.first.to_proc.call(x)"].each { assert_equal [nil], passed(_1), _1 }
+    assert_equal [[], [nil]], passed("[x, rows].inject(Owner.pick)")
+    assert_empty passed("def inject(name) = name\ndef go = inject(Owner.pick)")
+    assert_empty passed("rows.each(&-> { Owner.pick })")
+  end
+
+  def test_an_alias_of_a_global_holds_what_either_name_is_given
+    assert_equal [[nil]], between("alias $other $name", "$other = :load", "x.send($name, rows)")
   end
 
   # @rbs *texts: String
