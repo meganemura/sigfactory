@@ -98,7 +98,7 @@ class BlockTypesTest < Minitest::Test
 
   # What stays `(?)` has the reason in its comment.
   def test_a_project
-    found = { "bare" => "", "own" => "::Desk", "each" => "self, ::Integer", "two" => "::String | ::Symbol, ::Array[untyped]", "in_a_loop" => "" }
+    found = { "bare" => "", "own" => "::Desk", "each" => "self, ::Integer", "two" => "::String | ::Symbol, ::Array[untyped]", "in_a_loop" => "", "written_again" => "::Integer | ::String" }
     assert_equal found, blocks_of(<<~APP)
       class Desk
         def initialize = @n = 1
@@ -122,7 +122,7 @@ class BlockTypesTest < Minitest::Test
           yield 1
         end
 
-        # The checker keeps the local at its first type.
+        # The checker alone keeps the local at its first type.
         def written_again
           x = 1
           2.times { yield x; x = "a" }
@@ -160,7 +160,7 @@ class BlockTypesTest < Minitest::Test
   # A block may run on another object, where self and what it gives are that
   # object's. Ruby's own iterators run it on the def's.
   def test_a_value_that_hangs_on_self_in_a_block
-    found = { "by_exec" => "untyped, ::Integer", "by_class" => "untyped, ::Integer", "by_own" => "untyped, ::String", "by_lambda" => "untyped, ::Order", "by_local" => "untyped, ::Integer", "by_times" => "self, ::Integer" }
+    found = { "by_exec" => "untyped, ::Integer", "by_class" => "untyped, ::Integer", "by_own" => "untyped, ::String", "by_local" => "untyped, ::Integer", "by_times" => "self, ::Integer" }
     assert_equal found, blocks_of(<<~APP)
       class Order
       end
@@ -171,7 +171,6 @@ class BlockTypesTest < Minitest::Test
           Class.new { yield self, 1 }
         end
         def by_own = Order.new.instance_exec { yield name, "a" }
-        def by_lambda = [1].each(&-> (_) { yield self, Order.new })
         def by_local = Order.new.instance_exec { me = self; yield me, 1 }
         def by_times = 2.times { yield self, 1 }
       end

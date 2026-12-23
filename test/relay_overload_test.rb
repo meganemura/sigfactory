@@ -68,9 +68,7 @@ class RelayOverloadTest < Minitest::Test
         assert_equal "Value", methods.fetch(name).required_positionals.first.type.to_s
         assert_equal "Value", methods.fetch(name).return_type.to_s
       end
-      # The value of a multiple assignment that something takes is left out
-      # (MisreadForms).
-      assert_equal "untyped", methods.fetch(:fixed_value).return_type.to_s
+      assert_equal "Value", methods.fetch(:fixed_value).return_type.to_s
       assert_equal "untyped", methods.fetch(:direct).return_type.to_s
       assert_equal "Value", methods.fetch(:keyed).required_keywords.fetch(:input).type.to_s
       assert_equal "Value", methods.fetch(:keyed).return_type.to_s
