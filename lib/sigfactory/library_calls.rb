@@ -663,6 +663,7 @@ module Sigfactory
       when Prism::HashNode, Prism::ArrayNode then true
       when Prism::CallNode
         if %i[freeze compare_by_identity].include?(node.name) then (from = node.receiver) ? table?(from) : false
+        elsif node.name == :new then spelling_table?(node)
         else
           node.name == :each_with_object && node.block.is_a?(Prism::BlockNode) && (held = node.arguments&.arguments&.first) ? table?(held) : false
         end
@@ -670,6 +671,24 @@ module Sigfactory
       end
     end
     private_class_method :table?
+
+    # Whether the call makes a hash that fills itself with names whose text
+    # stands there, as `Hash.new { |all, type| all[type] = :"on_#{type}" }`
+    # does. What else a text puts in one is read as for a hash written out.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.spelling_table?(node)
+      block = node.block
+      return false unless (_ = node.receiver).is_a?(Prism::ConstantReadNode) && (_ = node.receiver).name == :Hash && node.arguments.nil? && block.is_a?(Prism::BlockNode)
+
+      body = block.body
+      write = body.body.first if body.is_a?(Prism::StatementsNode) && body.body.size == 1
+      return false unless write.is_a?(Prism::CallNode) && write.name == :[]=
+
+      value = write.arguments&.arguments&.last
+      [Prism::SymbolNode, Prism::InterpolatedSymbolNode, Prism::StringNode, Prism::InterpolatedStringNode].any? { value.is_a?(_1) }
+    end
+    private_class_method :spelling_table?
 
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool

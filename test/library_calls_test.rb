@@ -62,6 +62,10 @@ class LibraryCallsTest < Minitest::Test
     assert_empty passed("NAMES = %i[load]\nrows.reduce(Kit.pick, :|)")
     assert_equal [[], [nil]], passed("rows.reduce(rows, Kit.pick)")
     assert_equal [[], [nil]], passed("rows.reduce(Kit.pick)")
+    # A hash may fill itself with names whose text stands there.
+    fill = "module Kit\n  VIA = Hash.new { |all, type| all[type] = :\"on_\#{type}\" }\n  def self.go(x) = x.send(VIA[x.type], x)\nend\n"
+    assert_empty passed(fill)
+    { "on_" => "lo", ":\"on_\#{type}\"" => "Kit.pick(type)", "|all, type| all" => "|all, type| Kit.go(all); all" }.each { |from, to| assert_equal [[nil]], passed(fill.sub(from) { to }), to }
     # A class may have an `inject` of its own.
     own = "class Kit\n  def self.go(rows)\n    kit = new(rows)\n    kit.inject(Kit.pick, Kit.other)\n  end\n\n  def inject(one, two) = one\nend\n"
     assert_empty passed(own)

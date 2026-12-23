@@ -314,6 +314,13 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def self.table?: (Prism::Node) -> bool
 
+    # Whether the call makes a hash that fills itself with names whose text
+    # stands there, as `Hash.new { |all, type| all[type] = :"on_#{type}" }`
+    # does. What else a text puts in one is read as for a hash written out.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.spelling_table?: (Prism::CallNode) -> bool
+
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def self.constant?: (Prism::Node?) -> bool
