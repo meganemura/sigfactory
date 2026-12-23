@@ -271,7 +271,7 @@ module Sigfactory
 
       @mixes: Hash[String, Array[Prism::Node]]
 
-      @published: bool
+      @published: ^(String) -> bool
 
       # @rbs files: Hash[String, String]
       # @rbs templates: Array[Facts::Template]
@@ -806,6 +806,12 @@ module Sigfactory
       # the class's variables, not an instance's.
       # : (Prism::Node, Array[String], String, (String | :singleton)?) -> void
       def visit: (Prism::Node, Array[String], String, (String | :singleton)?) -> void
+
+      # Whether a def of a file may be public in spite of a `private` above
+      # it. A test runs in no app, so one that sends a computed name counts
+      # for the classes of the tests alone.
+      # : (Hash[String, String], Hash[String, String]) -> ^(String) -> bool
+      def published: (Hash[String, String], Hash[String, String]) -> ^(String) -> bool
 
       # The statements of a class body: its defs with their visibility
       # (public where the app may answer the call that says otherwise),

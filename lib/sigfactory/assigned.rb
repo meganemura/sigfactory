@@ -294,7 +294,7 @@ module Sigfactory
       # @rbs @foreign: Set[Symbol]
       # @rbs @replaced: Set[Symbol]?
       # @rbs @mixes: Hash[String, Array[Prism::Node]]
-      # @rbs @published: bool
+      # @rbs @published: ^(String) -> bool
 
       # @rbs files: Hash[String, String]
       # @rbs templates: Array[Facts::Template]
@@ -332,7 +332,7 @@ module Sigfactory
         timed = {} #: Hash[Prism::Node, Symbol]
         @timed = timed.compare_by_identity
         @mixes = {}
-        @published = !ClosedWorld.directive(files.merge(Assigned.run(library.others))).nil?
+        @published = published(files, Assigned.run(library.others))
         trees = [] #: Array[[String, Prism::Node]]
         files.sort.each do |path, text|
           result = Prism.parse(text)
@@ -1542,6 +1542,18 @@ module Sigfactory
         end
       end
 
+      # Whether a def of a file may be public in spite of a `private` above
+      # it. A test runs in no app, so one that sends a computed name counts
+      # for the classes of the tests alone.
+      #: (Hash[String, String], Hash[String, String]) -> ^(String) -> bool
+      def published(files, others)
+        return ->(_path) { false } if ClosedWorld.directive(files.merge(others)).nil?
+
+        own = Assigned.run(files)
+        all = own.size == files.size || !ClosedWorld.directive(own.merge(others)).nil?
+        ->(path) { all || !own.key?(path) }
+      end
+
       # The statements of a class body: its defs with their visibility
       # (public where the app may answer the call that says otherwise),
       # the symbols it names, and the reads outside a def, which run with
@@ -1558,7 +1570,7 @@ module Sigfactory
           readers(child, owner)
           if child.is_a?(Prism::CallNode) && child.receiver.nil? && %i[private protected public].include?(child.name)
             arguments = child.arguments&.arguments || []
-            made = @published ? :public : child.name #: Symbol
+            made = @published.call(path) ? :public : child.name #: Symbol
             visibility = made if arguments.empty?
             arguments.each do |argument|
               case argument

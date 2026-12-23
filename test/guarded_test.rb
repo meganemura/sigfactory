@@ -222,6 +222,20 @@ end
     end
   end
 
+  # A send of a computed name with another method's value may give `private` a
+  # body of the app's own, which leaves every def public, and a public def may
+  # be run with no guard. A test runs in no app, so one there says nothing of
+  # the controllers.
+  def test_a_computed_send_in_a_test_makes_no_method_of_the_app_public
+    text = PARCELS.sub("@parcel.label\n    respond_to", "titled\n    respond_to").sub("  def reset_parcel", "  def titled\n    @title = @parcel.label\n  end\n\n  def reset_parcel")
+    noted = ->(more) { Sigfactory::Guarded.notes({ "parcels.rb" => text, **more }, [PARCELS_CONTROLLER], [["::ParcelsController", "@parcel", "::Parcel | nil"]], replaced: Set.new).map(&:line).include?(text.lines.index("  def titled\n") + 1) }
+    sent = "class Kit\n  def go(name, file) = Paper::Kind.public_send(name, file.path)\nend\n"
+    assert noted.({})
+    assert noted.({ "test/kit_test.rb" => sent })
+    refute noted.({ "app/kit.rb" => sent })
+    refute noted.({ "test/kit_test.rb" => sent, "app/kit.rb" => sent })
+  end
+
   # The facts give the app's around callbacks apart from the before ones. One
   # that can write the variable before its yield hands the action any value.
   def test_an_around_callback_that_can_write_the_variable_guards_no_action
