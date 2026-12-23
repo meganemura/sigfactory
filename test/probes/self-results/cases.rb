@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# Run with --env SIGFACTORY_SELF_RESULTS=1, and without it: a def that gives its own object is typed as
-# self. The first cases must keep a type that holds; in the rest, the checkers' word self would mean
-# another object: a block that runs on another self reads a local, or a return stands in a block.
+# A def that gives its own object is typed as self. The first cases must keep a type that holds; in the
+# rest, the checkers' word self would mean another object: a block that runs on another self reads a
+# local, or a return stands in a block.
 S = "class Sub < Q\n  def own = 5\nend\n"
 O = "class Other\n  def run(&) = instance_eval(&)\n  def way = 1\nend\n"
 CASES = [
