@@ -561,6 +561,20 @@ module Sigfactory
     # : (Hash[String, String], Facts, ?Declarations?) -> Hash[String, String]
     def variables_written: (Hash[String, String], Facts, ?Declarations?) -> Hash[String, String]
 
+    # The variables of a view that code may write through the values a view
+    # is given, each with the place. Action View writes one for each of its
+    # assigns, by the name without the @: `view.assign("tag_builder" => x)`,
+    # `render(inline: "", assigns: { tag_builder: x })`, and a view_assigns
+    # of a controller, which also gives each variable of the controller. So
+    # the name counts wherever a text spells it, and a write of the variable
+    # counts on an object of any class. A helper that a statement hands to
+    # the controller, such as `flash`, reads a variable of that controller,
+    # and of the view only the one that holds it.
+    # @rbs typed: Array[Contracts::Member]
+    # @rbs sources: Hash[String, String]
+    # : (Array[Contracts::Member], Hash[String, String]) -> Hash[String, String]
+    def assigned_by_name: (Array[Contracts::Member], Hash[String, String]) -> Hash[String, String]
+
     # The params of Grape routes that the app's texts may write outside the
     # code an endpoint runs, each under Signatures::ENDPOINT_PARAMS, with
     # the first place. Any file of the app counts, wherever it lies: a
@@ -1278,6 +1292,33 @@ module Sigfactory
     # @rbs modules: Array[String]
     # : (Array[Results::Variable], Array[Results::Assignment], Array[[String?, String]], Array[String]) -> Array[Results::Variable]
     def self.mixed_writes: (Array[Results::Variable], Array[Results::Assignment], Array[[ String?, String ]], Array[String]) -> Array[Results::Variable]
+
+    # Whose methods every object has. A def at the top of a file is Object's.
+    IN_EVERY_OBJECT: Array[String]
+
+    # The classes and modules whose methods run on an object of any class:
+    # those three, and what the texts or the boot mix into one.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs facts: Facts
+    # : (Receivers::Hierarchy, Facts) -> Set[String]
+    def self.on_every_object: (Receivers::Hierarchy, Facts) -> Set[String]
+
+    # The writes by a name of set_writes, with those on self that a method of
+    # every object makes counted on every class.
+    # @rbs sets: [Hash[String, String], String?, Hash[[String, String?], String]]
+    # @rbs every: Set[String]
+    # : ([Hash[String, String], String?, Hash[[String, String?], String]], Set[String]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
+    def self.with_every: ([ Hash[String, String], String?, Hash[[ String, String? ], String] ], Set[String]) -> [ Hash[String, String], String?, Hash[[ String, String? ], String] ]
+
+    # The variables that a method of every object writes, each with the place,
+    # in the form of set_writes. The checker gives such a write to the owner
+    # of the method, which no class names as its parent. A write outside every
+    # def is on the class, or on the program's own object, alone.
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs attributes: Array[[String, String]]
+    # @rbs every: Set[String]
+    # : (Array[Results::Assignment], Array[[String, String]], Set[String]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
+    def self.written_by_every: (Array[Results::Assignment], Array[[ String, String ]], Set[String]) -> [ Hash[String, String], String?, Hash[[ String, String? ], String] ]
 
     # Action Controller's respond_to (Contracts#keeps_self).
     RESPOND_TO: ::String
