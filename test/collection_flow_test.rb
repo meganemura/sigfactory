@@ -57,6 +57,13 @@ class CollectionFlowTest < Minitest::Test
     assert_equal({ ["::Q", true] => %i[get size other] }, Sigfactory::CollectionFlow.unlisted(texts, listed).transform_values { |defs| defs.map { _1.node.name } })
   end
 
+  # A block that may run on any object changes a variable of any class.
+  def test_the_variables_a_moved_block_names
+    moved = ->(text) { Sigfactory::CollectionFlow.moved({ "a.rb" => text }).to_a }
+    ["o.instance_eval { @k << 1 }", "ADD = -> { @k << 1 }", "ADD = lambda { x = @k }", "Proc.new { @k.push(1) }", "define_method(:a) { [1].each { @k << _1 } }", "K.class_eval { def a = @k << 1 }"].each { assert_equal ["@k"], moved.(_1), _1 }
+    ["[1].each { @k << _1 }", "@k << 1", "@k.instance_eval { size }"].each { assert_empty moved.(_1), _1 }
+  end
+
   # The values and the receivers of which the checker says that they hold no
   # collection.
   def test_what_holds_no_collection

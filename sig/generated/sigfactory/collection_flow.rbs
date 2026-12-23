@@ -24,6 +24,8 @@ module Sigfactory
 
     @code: Assigned::Code
 
+    @unsure: Set[Prism::Node]
+
     @apiece: Set[Prism::Node]
 
     @alike: Hash[[ String, Integer, String ], Integer]
@@ -259,6 +261,19 @@ module Sigfactory
     # : (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call], Regexp, ^(String) -> bool, ^(String) -> bool) -> { flat: Set[Array[untyped]], full: Set[Array[untyped]] }
     def self.flat: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call], Regexp, ^(String) -> bool, ^(String) -> bool) -> { flat: Set[Array[untyped]], full: Set[Array[untyped]] }
 
+    # The calls that run their block on another object, or as a method of one.
+    MOVES: Array[Symbol]
+
+    # The instance variables that a block names which may run on any object: a
+    # variable of each class may be the one it changes.
+    # : (Hash[String, String]) -> Set[String]
+    def self.moved: (Hash[String, String]) -> Set[String]
+
+    # Whether a def on this receiver is one of a class's or a module's own
+    # object, and of no instance: `def self.x` or `def Order.x`.
+    # : (Prism::Node) -> bool
+    def self.own?: (Prism::Node) -> bool
+
     # The defs that Assigned::Code does not list, by the class or module their
     # text stands in and whether they are methods of its own object: a def with
     # a receiver or in `class << self`, one in a block or under a condition, one
@@ -415,6 +430,18 @@ module Sigfactory
     # query may give the list of its records, and a block of `then` anything.
     # : (String, Prism::CallNode) -> bool
     def apiece?: (String, Prism::CallNode) -> bool
+
+    # The writes that keep an old value: `x ||= value` and `x &&= value`.
+    KEEPS: Array[untyped]
+
+    # The nodes of the defs where the checker's type of a value says nothing:
+    # it takes the type of `x ||= value` from the value written and leaves out
+    # the old one, which may be a list, and any other name may carry it on. A
+    # method that such a def hands an argument to is one of them. The memo a
+    # def ends with is none, since its result is joined with the variable's
+    # type (MemoEnds).
+    # : (Array[Assigned::Def]) -> Set[Prism::Node]
+    def unsure: (Array[Assigned::Def]) -> Set[Prism::Node]
 
     # The calls on a value that holds no collection. What one gives comes
     # from no name its receiver is written with.
