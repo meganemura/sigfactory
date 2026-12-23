@@ -22,7 +22,8 @@ module Sigfactory
 
     # What Ruby's own methods, and those of a compiled library, give. No text
     # of theirs is there to read. Array#empty? is what Array#blank? is an
-    # alias of.
+    # alias of. Active Record's promise takes Kernel's `is_a?` for itself,
+    # and the two classes of the AWS SDK are a Hash and an Array.
     COMPILED: Set[String]
 
     # The methods that only raise.
@@ -59,6 +60,34 @@ module Sigfactory
       def members: () -> [ :gives, :held, :apart ]
     end
 
+    # A body in a file that the process has not loaded: the name it answers,
+    # its key and place, its def, or nil where the text shows none, and
+    # whether it is a method_missing. above is the superclass as written, for
+    # a method_missing of a class that has Ruby's own methods by its own text.
+    # hands says that a `delegate` line gives the method of another object.
+    class Later < Data
+      attr_reader key(): String
+
+      attr_reader place(): [ String, Integer ]
+
+      attr_reader node(): Prism::DefNode?
+
+      attr_reader result(): Prism::ParseResult
+
+      attr_reader missing(): bool
+
+      attr_reader above(): String?
+
+      attr_reader hands(): bool
+
+      def self.new: (String key, [ String, Integer ] place, Prism::DefNode? node, Prism::ParseResult result, bool missing, String? above, bool hands) -> instance
+                  | (key: String, place: [ String, Integer ], node: Prism::DefNode?, result: Prism::ParseResult, missing: bool, above: String?, hands: bool) -> instance
+
+      def self.members: () -> [ :key, :place, :node, :result, :missing, :above, :hands ]
+
+      def members: () -> [ :key, :place, :node, :result, :missing, :above, :hands ]
+    end
+
     # What a body gives by itself (:bool, :nil), and the names it asks of
     # another object, whose bodies are all read too.
     class Read < Data
@@ -82,17 +111,35 @@ module Sigfactory
 
     @shown: ^(String) -> String
 
+    @later: Hash[String, Array[Later]]?
+
+    @files: Array[String]
+
     @modules: Array[Module]
 
     # Every class and module of the process. shown gives a path as the facts
     # may hold it. columns are the attributes of the models, each with one
     # that has it: Active Record writes `present?` for a column named present
-    # at its first use.
+    # at its first use. files are the Ruby files of the libraries that the
+    # process has not loaded and may load later.
     # @rbs modules: Array[Module]
     # @rbs columns: Hash[String, String]
     # @rbs &shown: (String) -> String
-    # : (Array[Module], ?columns: Hash[String, String]) { (String) -> String } -> void
-    def initialize: (Array[Module], ?columns: Hash[String, String]) { (String) -> String } -> void
+    # @rbs files: Array[String]
+    # : (Array[Module], ?columns: Hash[String, String], ?files: Array[String]) { (String) -> String } -> void
+    def initialize: (Array[Module], ?columns: Hash[String, String], ?files: Array[String]) { (String) -> String } -> void
+
+    # The names as a text writes them, and the forms by which a file may give
+    # a value another body of one. Nearly every file calls some of them.
+    WRITTEN: String
+
+    CHANGES: Regexp
+
+    # The calls that make a method by a name they are handed, and the ones
+    # that make none: def_callback names the ways of a walk (RuboCop).
+    MAKERS: Regexp
+
+    KEEPERS: Array[Symbol]
 
     # What each name gives. A name that another one asks is held with it.
     # : () -> Hash[String, Answer]
@@ -113,6 +160,82 @@ module Sigfactory
     # @rbs name: String
     # : (String) -> [Read, String?, Array[String]]
     def of: (String) -> [ Read, String?, Array[String] ]
+
+    # What a body of a file that is not loaded gives, nil for one that takes
+    # no plain call.
+    # @rbs body: Later
+    # @rbs name: String
+    # : (Later, String) -> Read?
+    def later_body: (Later, String) -> Read?
+
+    # Whether a def takes a call with so many arguments and no block.
+    # @rbs node: Prism::DefNode
+    # @rbs count: Integer
+    # : (Prism::DefNode, Integer) -> bool
+    def takes?: (Prism::DefNode, Integer) -> bool
+
+    # The bodies of each name in the files that are not loaded. A class below
+    # one without Ruby's own methods, whose text may stand in another file,
+    # answers the names by its method_missing too.
+    # : () -> Hash[String, Array[Later]]
+    def later: () -> Hash[String, Array[Later]]
+
+    # The last part of a constant's name.
+    # @rbs name: String
+    # : (String) -> String
+    def last: (String) -> String
+
+    # Gives each body with its name, and under the name "" a method_missing
+    # of a class whose superclass may be one without Ruby's own methods.
+    # @rbs node: Prism::Node
+    # @rbs owner: String
+    # @rbs file: String
+    # @rbs result: Prism::ParseResult
+    # @rbs &give: (String, Later) -> void
+    # @rbs inside: bool
+    # : (Prism::Node, String, String, Prism::ParseResult, ?inside: bool) { (String, Later) -> void } -> void
+    def gather: (Prism::Node, String, String, Prism::ParseResult, ?inside: bool) { (String, Later) -> void } -> void
+
+    # The bodies that a call makes by a name written in it: an alias of a def
+    # of the same text, a `delegate`, else one that the text does not show.
+    # Outside a def any call with no receiver may make one, since a library
+    # has macros of its own.
+    # @rbs node: Prism::CallNode
+    # @rbs owner: String
+    # @rbs place: [String, Integer]
+    # @rbs result: Prism::ParseResult
+    # @rbs inside: bool
+    # @rbs &give: (String, Later) -> void
+    # : (Prism::CallNode, String, [String, Integer], Prism::ParseResult, bool) { (String, Later) -> void } -> void
+    def made: (Prism::CallNode, String, [ String, Integer ], Prism::ParseResult, bool) { (String, Later) -> void } -> void
+
+    # @rbs made: Prism::Node?
+    # @rbs from: Prism::Node?
+    # @rbs owner: String
+    # @rbs place: [String, Integer]
+    # @rbs result: Prism::ParseResult
+    # @rbs &give: (String, Later) -> void
+    # : (Prism::Node?, Prism::Node?, String, [String, Integer], Prism::ParseResult) { (String, Later) -> void } -> void
+    def aliased: (Prism::Node?, Prism::Node?, String, [ String, Integer ], Prism::ParseResult) { (String, Later) -> void } -> void
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def spelled: (Prism::Node?) -> String?
+
+    # The names that a class answers by method_missing, since its text takes
+    # Ruby's own methods away, each with its method_missing where the text
+    # shows one: with none, the call raises or runs the one of a class or a
+    # module above, which is read where it stands. "" is given for a
+    # method_missing alone.
+    # @rbs node: Prism::ClassNode | Prism::ModuleNode
+    # : (Prism::ClassNode | Prism::ModuleNode) -> Array[[String, Prism::DefNode?]]
+    def bare: (Prism::ClassNode | Prism::ModuleNode) -> Array[[ String, Prism::DefNode? ]]
+
+    # Whether the node runs a block for each symbol of a list written there,
+    # and the list holds none of the names, as `[:gem].each { undef_method _1 }`.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def others?: (Prism::Node) -> bool
 
     # Each method that may run for a call of the name, with the class or the
     # module it was found on, and whether it is a method_missing. A

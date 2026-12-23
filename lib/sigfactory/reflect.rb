@@ -3138,7 +3138,21 @@ def self.graphql_type_arguments = @graphql_type_arguments
       end
       # sigfactory's own classes leave with this process.
       modules = ObjectSpace.each_object(Module).reject { ask(_1, :name).to_s.start_with?("Sigfactory::") } #: Array[Module]
-      EveryAnswer.new(modules, columns: columns) { |path| shown.call(real(path) || path) }.answers.transform_values(&:to_h)
+      EveryAnswer.new(modules, columns: columns, files: files_to_come(root)) { |path| shown.call(real(path) || path) }.answers.transform_values(&:to_h)
+    end
+
+    # The Ruby files of the libraries that this process has not loaded and
+    # that a require, or the autoloader of an engine, may load by their
+    # names: the ones below the load path or an engine's app/. Another file
+    # of a gem, such as an example, runs only where something spells its
+    # path.
+    # @rbs root: String
+    #: (String) -> Array[String]
+    def self.files_to_come(root)
+      folders = Gem.loaded_specs.values.flat_map { |spec| [*spec.full_require_paths, File.join(spec.full_gem_path, "app")] }
+      folders = (folders + $LOAD_PATH.map(&:to_s)).filter_map { |dir| (path = real(dir)) && "#{path}/" }.uniq
+      loaded = $LOADED_FEATURES.to_set { real(_1) || _1 }
+      bundled(root).filter_map { |file, runs| file if runs && !loaded.include?(file) && file.start_with?(*folders) }
     end
 
     # The belongs_to associations of each model whose writer is Active

@@ -51,6 +51,18 @@ class EveryValueTest < Minitest::Test
       "JbuilderTemplate.prepend(Unknown)\n", "\"Jbuilder\".constantize\n", "json = Jbuilder.new\n", "Jbuilder.encode { |json| json.a 1 }\n"],
     "Builder" => ["xml = Builder::XmlMarkup.new\n", "orders.to_xml { |xml| xml.a }\n"],
     "ScoutApm" => ["ScoutApm::Environment.instance.app_server_integration\n"],
+    "XPath" => ["XPath.descendant(:a)\n", "Capybara.add_selector(:row) { xpath { |a| a } }\n"],
+    "YARD" => ["YARD::Registry.all\n"],
+    "RSpec::Mocks" => ["x = allow_any_instance_of(Order).to receive(:a)\nkeep(x)\n", "def stub = allow_any_instance_of(Order).to(receive(:a))\n"],
+    "ActiveRecord::Transaction" => [
+      "Order.transaction { |held| keep(held) }\n", "Order.transaction { keep(_1) }\n", "Order.transaction { keep(it) }\n", "Order.transaction(&block)\n", "keep(Order.current_transaction)\n",
+      "x.is_a?(ActiveRecord::ConnectionAdapters::RealTransaction) || ActiveRecord::Transaction\n"
+    ],
+    "Vips" => [
+      "keep(Vips::Image.new_from_file(path))\n", "image = Vips::Image.new_from_file(path)\nkeep(image)\n", "image = Vips::Image.new_from_file(path)\nkeep(image.resize(2))\n", "x = !Vips::Image.black(1, 1)\n",
+      "@image = Vips::Image.black(1, 1)\n", "def image = Vips::Image.black(1, 1)\n", "Vips::Image.black(1, 1).mutate { |held| keep(held) }\n", "KINDS = [Vips::Image]\n", "include Vips\n", "keep(Vips)\n",
+      "ImageProcessing::Vips.source(file).call(save: false)\n", "read_image { |image| keep(image) }\n", "test(\"a\") { x = [Vips::Image.black(1, 1)] }\n"
+    ],
     "FactoryBot" => [
       "FactoryBot.define do\n  factory(:order) { |it| it.nil? }\nend\n", "FactoryBot.define do\n  factory(:order) { keep(self) }\nend\n",
       "FactoryBot.register_strategy(:json, Json)\n", "FactoryBot::NullObject.new([])\n"
@@ -63,7 +75,13 @@ class EveryValueTest < Minitest::Test
   # The texts that name such a library and hand nothing of it on.
   NAMED = {
     "Jbuilder" => ["# Jbuilder keeps its own cache\nrequire \"jbuilder/jbuilder_template\"\n", "module Kept\n  private\n\n  def keep(key) = @context.cache.write(key, yield)\nend\nJbuilderTemplate.prepend(Kept)\n"],
-    "ScoutApm" => ["ScoutApm::Context.add(user: 1)\n"]
+    "ScoutApm" => ["ScoutApm::Context.add(user: 1)\n"],
+    "RSpec::Mocks" => ["it \"a\" do\n  allow_any_instance_of(Order).to receive(:a)\n  allow_any_instance_of(Order).to receive(:a).and_return(1)\nend\n"],
+    "ActiveRecord::Transaction" => ["Order.transaction { save }\nOrder.current_transaction.after_commit { save }\n", "class Transaction\nend\nTransaction.new\n"],
+    "Vips" => [
+      "ActiveStorage::Transformers::Vips\nVips.block_untrusted(true)\n", "keep(Vips::Image.new_from_file(path).webpsave_buffer)\n", "image = Vips::Image.new_from_file(path)\nimage = image.resize(2) if image.bands > 3\nkeep(image.width)\n",
+      "assert_raises(Vips::Error) { Vips::Image.public_send(name, path) }\n", "rescue_from(Vips::Error)\n"
+    ]
   }.freeze
 
   # A template of each handler with whether its builder stays a receiver.

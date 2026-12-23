@@ -1,0 +1,66 @@
+# Generated from lib/sigfactory/kept_objects.rb with RBS::Inline
+
+module Sigfactory
+  # Says whether a text keeps an object of a library that it makes, or only
+  # calls it: `Vips::Image.new_from_file(path).width` keeps none. What a call
+  # on such an object gives is taken for another one, unless the caller names
+  # the method as one that gives something plain, and a local that is given
+  # one is followed by its name through the whole text.
+  #
+  # Pure: the nodes of a text and the places that make an object in, an
+  # answer out. It lists the uses that keep nothing, so any other use keeps
+  # the object. It knows Prism and no library.
+  class KeptObjects
+    @parents: Hash[Prism::Node, Prism::Node]
+
+    @reads: Hash[Symbol, Array[Prism::Node]]
+
+    @asked: Array[String]
+
+    @plain: Regexp
+
+    @followed: Array[Symbol]
+
+    # The calls that drop what their block gives.
+    DROPS: Array[Symbol]
+
+    # asked are the names whose very answer the object changes, so a call of
+    # one on it counts as a use that keeps it.
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs asked: Array[String]
+    # @rbs plain: Regexp
+    # : (Array[Prism::Node], asked: Array[String], plain: Regexp) -> void
+    def initialize: (Array[Prism::Node], asked: Array[String], plain: Regexp) -> void
+
+    # Whether the text may keep what the node gives.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def kept?: (Prism::Node) -> bool
+
+    # What holds a node, nil for the root.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Prism::Node?
+    def above: (Prism::Node) -> Prism::Node?
+
+    private
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def called?: (Prism::CallNode) -> bool
+
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def local?: (Symbol) -> bool
+
+    # Whether the node is the condition.
+    # @rbs above: Prism::Node
+    # @rbs node: Prism::Node
+    # : (Prism::Node, Prism::Node) -> bool
+    def asks?: (Prism::Node, Prism::Node) -> bool
+
+    # Whether what a list of statements ends with is kept.
+    # @rbs statements: Prism::StatementsNode
+    # : (Prism::StatementsNode) -> bool
+    def last?: (Prism::StatementsNode) -> bool
+  end
+end

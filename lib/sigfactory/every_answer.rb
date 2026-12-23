@@ -30,10 +30,12 @@ module Sigfactory
 
     # What Ruby's own methods, and those of a compiled library, give. No text
     # of theirs is there to read. Array#empty? is what Array#blank? is an
-    # alias of.
+    # alias of. Active Record's promise takes Kernel's `is_a?` for itself,
+    # and the two classes of the AWS SDK are a Hash and an Array.
     COMPILED = %w[
       BasicObject#! BasicObject#!= BasicObject#equal? Kernel#is_a? Kernel#kind_of? Kernel#instance_of? Kernel#nil? NilClass#nil?
       Hash#empty? Array#empty? Symbol#empty? String#empty? Nokogiri::XML::Node#blank?
+      ActiveRecord::Promise#is_a? Aws::Xml::DefaultMap#empty? Aws::Xml::DefaultList#empty?
     ].to_set.freeze #: Set[String]
 
     # The methods that only raise.
@@ -47,7 +49,7 @@ module Sigfactory
       "ActiveSupport::Duration#is_a?" => %w[4dfa0cec8a62455acc25f18605e17999b471a0fe5627c2cb32e7e0b9752b8f0f],
       "ActiveSupport::Duration#instance_of?" => %w[f894d3b78caf24b15f4aba398485b2cc8e8821e0907cb93b465e6fb0e8e52ebd],
       # String#empty? and Regexp#match?.
-      "String#blank?" => %w[a5fd1bef5f3e4bb1edb8d541d792677d83b599621d64eb7327786bcd72b43592 30a7241685a34e032a753fde1f6be4cb51900081c0326a12415567d004595c4e],
+      "String#blank?" => %w[a5fd1bef5f3e4bb1edb8d541d792677d83b599621d64eb7327786bcd72b43592 30a7241685a34e032a753fde1f6be4cb51900081c0326a12415567d004595c4e 10078fbb3a36349eec00d5e13dd90ae4dc967bb4a00159d44a41cd75dec4dd23],
       # String#empty? of the path.
       "Pathname#blank?" => %w[c47bfe17e40091fa01e4ad584c56239b6de2f3cc2bce5dde6bd69fcb335c45db],
       # Array#empty? of a list that the initializer builds.
@@ -56,6 +58,9 @@ module Sigfactory
       # gives. Minitest's mock gives what a test told it to for a name that
       # the test spells, which EveryValue asks the texts for.
       "ConnectionPool::Wrapper#method_missing" => %w[3e8d46eba33e41633a7076082b41a7be37bea1a80d0d3ea428a4652fe0f8912c dd67554eb761889ccd5a006b91fe81d65632644b9c1899bdf3b43d4873c52ec8],
+      "Bundler::ConnectionPool::Wrapper#method_missing" => %w[3e8d46eba33e41633a7076082b41a7be37bea1a80d0d3ea428a4652fe0f8912c],
+      "Skiptrace::BindingLocations#method_missing" => %w[7fdcb0629565366dba9cbf9dd6b84b3b782a41b0db7a4931547ea78529e67c78],
+      "RSpec::Rails::ViewRendering::EmptyTemplateResolver::ResolverDecorator#method_missing" => %w[eb76cefc7cc767525b27fd9dc0e1a757f95c76326216e767dc5ef8871ceaeddd],
       "RSpec::Matchers::MatcherDelegator#method_missing" => %w[2c5889586110cd265572e424b47664a19b2036769e4c031298caeb809e8b5d25],
       "Minitest::Mock#method_missing" => %w[
         74b1d5d47ed59bdee84d66e40d55ae76dbbed1fba0f07115ec4975b90dc94ddc 8ff2f383948af6d1df2cd88237f2dd6804bb20279dec1b2a48fc39db1d215c27
@@ -64,8 +69,14 @@ module Sigfactory
       ],
       # Module#== of a class, else what the method above gives.
       "Rake::FileList#is_a?" => %w[0f2d578c6480de3798a871d9e2fd1dae014cb7255213d19969eccf38f9bdddd4],
+      "I18n::Backend::KeyValue::SubtreeProxy#is_a?" => %w[cfb776a133a5dc57ed0c95c06c4617a752766c30b90ec47ae0c27b7708575081],
+      "I18n::Backend::KeyValue::SubtreeProxy#instance_of?" => %w[6544a8c496735d34ef48c772ad770eac0e26a8ce04ed7fe79ba48fdeb69a7c6f],
+      "Zip::FileSystem::File::Stat#kind_of?" => %w[074e22358eb8d6db3365a1e3c55d1fbe2fcebe3a850df2078590de17ac770d21],
       "Zip::IOExtras::FakeIO#kind_of?" => %w[60199e4f1ace1cfa796487d3a973462867d7ab13d0edf8886c0d134ede377cde],
       "Pry::Method#is_a?" => %w[926cca6088c7d67fedfdaf022cd59c8988db9f14ff24a6dd3e5984b66eb97d4f],
+      # File.exist?, and Array#any? of a list written there.
+      "Gem::Package::FileSource#present?" => %w[49d997cce36a44c4d4b5741c6e3ca3e00cdcae1a9bf8fad668bcb19639b86b3f],
+      "RSpec::Mocks::Implementation#present?" => %w[758d958eb5907fdd3f6bca5fcfd44c54c668e3b2fb4fc3508ba5651417a62314],
       # Array#include?, Array#all?, and a variable that initialize sets to
       # true or false.
       "Redis::Future#is_a?" => %w[e66ec3915e61c92091f1dd821c6e95582fc693a9e96c440df55220d6ffc25ac8],
@@ -82,6 +93,13 @@ module Sigfactory
     # out in ways a text shows. The app's texts say whether one can be a
     # value there (EveryValue).
     APART = {
+      "XPath" => /\AXPath::/,
+      "Vips" => /\AVips::Image\b/,
+      # `blank?` of a transaction gives the state it ended in, or nil.
+      "ActiveRecord::Transaction" => /\AActiveRecord::Transaction\b/,
+      # What `allow_any_instance_of(...).to receive(...)` gives.
+      "RSpec::Mocks" => /\ARSpec::Mocks::AnyInstance::FluentInterfaceProxy\b/,
+      "YARD" => /\AYARD::/,
       "Jbuilder" => /\AJbuilder/,
       "Builder" => /\A(?:Builder::|BlankSlate\z)/,
       "FactoryBot" => /\AFactoryBot::(?:DefinitionProxy|NullObject|Decorator)\b/,
@@ -103,6 +121,21 @@ module Sigfactory
       :apart #: Array[String]
     )
 
+    # A body in a file that the process has not loaded: the name it answers,
+    # its key and place, its def, or nil where the text shows none, and
+    # whether it is a method_missing. above is the superclass as written, for
+    # a method_missing of a class that has Ruby's own methods by its own text.
+    # hands says that a `delegate` line gives the method of another object.
+    Later = Data.define(
+      :key, #: String
+      :place, #: [String, Integer]
+      :node, #: Prism::DefNode?
+      :result, #: Prism::ParseResult
+      :missing, #: bool
+      :above, #: String?
+      :hands #: bool
+    )
+
     # What a body gives by itself (:bool, :nil), and the names it asks of
     # another object, whose bodies are all read too.
     Read = Data.define(
@@ -111,6 +144,8 @@ module Sigfactory
     )
 
     # @rbs @modules: Array[Module]
+    # @rbs @files: Array[String]
+    # @rbs @later: Hash[String, Array[Later]]?
     # @rbs @shown: ^(String) -> String
     # @rbs @columns: Hash[String, String]
     # @rbs @texts: Hash[String, Prism::ParseResult]
@@ -119,18 +154,31 @@ module Sigfactory
     # Every class and module of the process. shown gives a path as the facts
     # may hold it. columns are the attributes of the models, each with one
     # that has it: Active Record writes `present?` for a column named present
-    # at its first use.
+    # at its first use. files are the Ruby files of the libraries that the
+    # process has not loaded and may load later.
     # @rbs modules: Array[Module]
     # @rbs columns: Hash[String, String]
     # @rbs &shown: (String) -> String
-    #: (Array[Module], ?columns: Hash[String, String]) { (String) -> String } -> void
-    def initialize(modules, columns: {}, &shown)
+    # @rbs files: Array[String]
+    #: (Array[Module], ?columns: Hash[String, String], ?files: Array[String]) { (String) -> String } -> void
+    def initialize(modules, columns: {}, files: [], &shown)
       @modules = modules
       @columns = columns
+      @files = files
+      @later = nil
       @shown = shown
       @texts = {} #: Hash[String, Prism::ParseResult]
       @reads = {} #: Hash[[String, Integer, String], Read]
     end
+
+    # The names as a text writes them, and the forms by which a file may give
+    # a value another body of one. Nearly every file calls some of them.
+    WRITTEN = NAMES.keys.map { Regexp.escape(_1) }.join("|") #: String
+    CHANGES = /\bdef\s+(?:[\w:]+\s*\.\s*)?(?:#{WRITTEN})|\balias\s+:?(?:#{WRITTEN})|:["']?(?:#{WRITTEN})|["'](?:#{WRITTEN})["']|\bBasicObject\b|\bundef(?:_method)?\b|\bremove_method\b|\bmethod_missing\b/n #: Regexp
+    # The calls that make a method by a name they are handed, and the ones
+    # that make none: def_callback names the ways of a walk (RuboCop).
+    MAKERS = /\A(?:define_|def_(?:instance_)?delegator|(?:instance_)?delegate|attr)/ #: Regexp
+    KEEPERS = %i[def_callback method_defined? module_function private protected public public_method_defined? remove_method respond_to? undef_method].freeze #: Array[Symbol]
 
     # What each name gives. A name that another one asks is held with it.
     #: () -> Hash[String, Answer]
@@ -177,7 +225,204 @@ module Sigfactory
       rescue Unread
         held ||= "#{named(method.owner) || named(mod) || "a class with no name"}##{method.name}#{place(method)}"
       end
+      later.fetch(name, []).each do |each|
+        library = APART.find { |_, pattern| each.key.match?(pattern) }&.first
+        next apart << library if library
+
+        found = later_body(each, name) or next
+        kinds.merge(found.kinds)
+        asks.merge(found.asks)
+      rescue Unread
+        held ||= "#{each.key} (#{@shown.call(each.place[0])}:#{each.place[1]})"
+      end
       [Read.new(kinds: kinds, asks: asks), held, apart.to_a]
+    end
+
+    # What a body of a file that is not loaded gives, nil for one that takes
+    # no plain call.
+    # @rbs body: Later
+    # @rbs name: String
+    #: (Later, String) -> Read?
+    def later_body(body, name)
+      return Read.new(kinds: Set[], asks: Set[name]) if body.hands
+
+      node = body.node
+      return Read.new(kinds: Set[:bool], asks: Set[]) if node.nil? && COMPILED.include?(body.key)
+      raise Unread if node.nil?
+      return if !body.missing && !takes?(node, NAMES.fetch(name))
+      return Read.new(kinds: Set[:bool], asks: Set[name]) if REVIEWED.fetch(body.key, []).include?(digest(node, body.result))
+
+      EveryAnswer.read(node, name, missing: body.missing)
+    end
+
+    # Whether a def takes a call with so many arguments and no block.
+    # @rbs node: Prism::DefNode
+    # @rbs count: Integer
+    #: (Prism::DefNode, Integer) -> bool
+    def takes?(node, count)
+      given = node.parameters or return count.zero?
+      return true if given.keywords.any?
+
+      least = given.requireds.size + given.posts.size
+      count >= least && (!given.rest.nil? || count <= least + given.optionals.size)
+    end
+
+    # The bodies of each name in the files that are not loaded. A class below
+    # one without Ruby's own methods, whose text may stand in another file,
+    # answers the names by its method_missing too.
+    #: () -> Hash[String, Array[Later]]
+    def later
+      @later ||= begin
+        found = {} #: Hash[String, Array[Later]]
+        @files.each do |file|
+          text = File.binread(file)
+          next unless text.match?(CHANGES)
+
+          result = Prism.parse(text)
+          gather(result.value, "", file, result) { |name, body| (found[name] ||= []) << body }
+        rescue SystemCallError
+          next
+        end
+        unsettled = found.delete("") || []
+        NAMES.each_key do |name|
+          below = unsettled
+          without = found.fetch(name, []).select(&:missing).to_set { last(_1.key.delete_suffix("##{MISSING}")) }
+          without.merge(@modules.select { Class === _1 && !ask(_1, :public_method_defined?, name) }.filter_map { named(_1) }.map { last(_1) })
+          loop do
+            more = below.select { _1.above && without.include?(last(_1.above)) }
+            break if more.empty?
+
+            below -= more
+            more.each do |each|
+              (found[name] ||= []) << each
+              without << last(each.key.delete_suffix("##{MISSING}"))
+            end
+          end
+        end
+        found
+      end
+    end
+
+    # The last part of a constant's name.
+    # @rbs name: String
+    #: (String) -> String
+    def last(name) = name[/\w*\z/].to_s
+
+    # Gives each body with its name, and under the name "" a method_missing
+    # of a class whose superclass may be one without Ruby's own methods.
+    # @rbs node: Prism::Node
+    # @rbs owner: String
+    # @rbs file: String
+    # @rbs result: Prism::ParseResult
+    # @rbs &give: (String, Later) -> void
+    # @rbs inside: bool
+    #: (Prism::Node, String, String, Prism::ParseResult, ?inside: bool) { (String, Later) -> void } -> void
+    def gather(node, owner, file, result, inside: false, &give)
+      place = [file, node.location.start_line] #: [String, Integer]
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        owner = [owner, node.constant_path.slice].reject(&:empty?).join("::")
+        above = node.is_a?(Prism::ClassNode) ? node.superclass&.slice : nil
+        bare(node).each { |name, missing| give.call(name, Later.new(key: "#{owner}##{MISSING}", place: place, node: missing, result: result, missing: true, above: above, hands: false)) }
+      when Prism::DefNode
+        give.call(node.name.to_s, Later.new(key: "#{owner}##{node.name}", place: place, node: node, result: result, missing: false, above: nil, hands: false)) if NAMES.key?(node.name.to_s)
+      when Prism::AliasMethodNode
+        aliased(node.new_name, node.old_name, owner, place, result, &give)
+      when Prism::CallNode
+        made(node, owner, place, result, inside, &give)
+      end
+      inside ||= node.is_a?(Prism::DefNode)
+      node.compact_child_nodes.each { gather(_1, owner, file, result, inside: inside, &give) }
+    end
+
+    # The bodies that a call makes by a name written in it: an alias of a def
+    # of the same text, a `delegate`, else one that the text does not show.
+    # Outside a def any call with no receiver may make one, since a library
+    # has macros of its own.
+    # @rbs node: Prism::CallNode
+    # @rbs owner: String
+    # @rbs place: [String, Integer]
+    # @rbs result: Prism::ParseResult
+    # @rbs inside: bool
+    # @rbs &give: (String, Later) -> void
+    #: (Prism::CallNode, String, [String, Integer], Prism::ParseResult, bool) { (String, Later) -> void } -> void
+    def made(node, owner, place, result, inside, &give)
+      given = node.arguments&.arguments || []
+      return aliased(given.first, given[1], owner, place, result, &give) if node.name == :alias_method
+      return unless node.name.to_s.match?(MAKERS) || (!inside && node.receiver.nil? && !KEEPERS.include?(node.name))
+
+      given.each do |each|
+        name = spelled(each)
+        next aliased(each, nil, owner, place, result, &give) unless name && delegate?(node, name)
+
+        give.call(name, Later.new(key: "#{owner}##{name}", place: place, node: nil, result: result, missing: false, above: nil, hands: true))
+      end
+    end
+
+    # @rbs made: Prism::Node?
+    # @rbs from: Prism::Node?
+    # @rbs owner: String
+    # @rbs place: [String, Integer]
+    # @rbs result: Prism::ParseResult
+    # @rbs &give: (String, Later) -> void
+    #: (Prism::Node?, Prism::Node?, String, [String, Integer], Prism::ParseResult) { (String, Later) -> void } -> void
+    def aliased(made, from, owner, place, result, &give)
+      name = spelled(made)
+      return unless name && NAMES.key?(name)
+
+      old = spelled(from)
+      nodes = [result.value] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      defs = nodes.select { |each| each.is_a?(Prism::DefNode) && each.name.to_s == old }
+      node = defs.first
+      give.call(name, Later.new(key: "#{owner}##{old || name}", place: place, node: defs.one? && node.is_a?(Prism::DefNode) ? node : nil, result: result, missing: false, above: nil, hands: false))
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> String?
+    def spelled(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil
+
+    # The names that a class answers by method_missing, since its text takes
+    # Ruby's own methods away, each with its method_missing where the text
+    # shows one: with none, the call raises or runs the one of a class or a
+    # module above, which is read where it stands. "" is given for a
+    # method_missing alone.
+    # @rbs node: Prism::ClassNode | Prism::ModuleNode
+    #: (Prism::ClassNode | Prism::ModuleNode) -> Array[[String, Prism::DefNode?]]
+    def bare(node)
+      inside = [node.body].compact #: Array[Prism::Node]
+      inside.each { |each| inside.concat(each.compact_child_nodes) unless each.is_a?(Prism::ClassNode) || each.is_a?(Prism::ModuleNode) || each.is_a?(Prism::DefNode) || others?(each) }
+      missing = inside.find { |each| each.is_a?(Prism::DefNode) && each.name.to_s == MISSING }
+      missing = nil unless missing.is_a?(Prism::DefNode)
+      above = node.is_a?(Prism::ClassNode) ? node.superclass&.slice.to_s.delete_prefix("::") : nil
+      # Ruby gives BasicObject itself these three.
+      names = above == "BasicObject" && node.constant_path.slice != "Object" ? NAMES.keys - %w[! != equal?] : [] #: Array[String]
+      mixed = false
+      inside.each do |each|
+        case each
+        when Prism::UndefNode then names |= each.names.flat_map { |given| (name = spelled(given)) ? [name] : NAMES.keys }
+        when Prism::CallNode
+          mixed ||= each.name == :include && each.receiver.nil? && (each.arguments&.arguments || []).any? { !_1.slice.match?(/\A(?:::)?Kernel\z/) }
+          next unless each.name == :undef_method && each.receiver.nil?
+
+          names |= (each.arguments&.arguments || []).flat_map { |given| (name = spelled(given)) ? [name] : NAMES.keys }
+        end
+      end
+      names &= NAMES.keys
+      return missing ? [["", missing]] : [] if names.empty?
+      return [] if missing.nil? && !mixed
+
+      names.map { |name| [name, missing] }
+    end
+
+    # Whether the node runs a block for each symbol of a list written there,
+    # and the list holds none of the names, as `[:gem].each { undef_method _1 }`.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def others?(node)
+      return false unless node.is_a?(Prism::CallNode) && node.name == :each && (list = node.receiver).is_a?(Prism::ArrayNode)
+
+      list.elements.all? { |each| (name = spelled(each)) && !NAMES.key?(name) }
     end
 
     # Each method that may run for a call of the name, with the class or the

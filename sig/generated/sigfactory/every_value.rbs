@@ -111,6 +111,34 @@ module Sigfactory
     # : (String) -> String?
     def apart: (String) -> String?
 
+    # Whether a text may hold a transaction of Active Record's: the block of
+    # `transaction` is given it, and `current_transaction` returns it.
+    # @rbs path: String
+    # : (String) -> bool
+    def transaction?: (String) -> bool
+
+    NOTHING: Regexp
+
+    # Whether a text may hold what `allow_any_instance_of(...).to` gives,
+    # which is one of RSpec's own proxies.
+    # @rbs path: String
+    # : (String) -> bool
+    def expected?: (String) -> bool
+
+    # The ways a text may be given an image with no name of its class, and
+    # what an image gives that is none.
+    PIPELINES: Regexp
+
+    PLAIN: Regexp
+
+    # Whether a text may hold an image of Vips, which answers `!` and `!=`
+    # with another image: it names the class or a way to one, unless each
+    # image is only called and what a call gives is a number, a string, or
+    # another such image.
+    # @rbs path: String
+    # : (String) -> bool
+    def image?: (String) -> bool
+
     # A text without the parts that hand no object on: the comments, what a
     # require loads, and a class that gets a module of the app's which does
     # not speak of self, where self is an object of the class.

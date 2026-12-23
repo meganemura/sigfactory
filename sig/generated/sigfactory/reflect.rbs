@@ -1350,6 +1350,15 @@ module Sigfactory
     # : (String, Array[untyped]) -> Hash[String, Hash[Symbol, untyped]]
     def self.every_answers: (String, Array[untyped]) -> Hash[String, Hash[Symbol, untyped]]
 
+    # The Ruby files of the libraries that this process has not loaded and
+    # that a require, or the autoloader of an engine, may load by their
+    # names: the ones below the load path or an engine's app/. Another file
+    # of a gem, such as an example, runs only where something spells its
+    # path.
+    # @rbs root: String
+    # : (String) -> Array[String]
+    def self.files_to_come: (String) -> Array[String]
+
     # The belongs_to associations of each model whose writer is Active
     # Record's own on the model and on every model below it, each with the
     # one class that all of them take: whatever the model is, that writer

@@ -109,6 +109,41 @@ class EveryAnswerTest < Minitest::Test
     end
   end
 
+  # A file that the process has not loaded, with what it makes of the names.
+  LATER = {
+    "class Plain\n  def size = 1\n  def save = delete(:nil?)\nend" => {},
+    "class Own\n  def nil? = true\n  alias_method :is_a?, :nil?\nend" => {},
+    "class Odd\n  def nil? = 1\nend" => { "nil?" => nil },
+    "class Odd\n  def held = 1\n  alias nil? held\nend" => { "nil?" => nil },
+    "class Odd\n  alias nil? held\nend" => { "nil?" => nil },
+    "class Odd\n  define_method(:nil?) { 1 }\nend" => { "nil?" => nil },
+    "class Odd\n  define_method(\"nil?\") { 1 }\nend" => { "nil?" => nil },
+    "class Odd\n  macro :nil?\nend" => { "nil?" => nil },
+    "class Odd\n  attr_reader :nil?\nend" => { "nil?" => nil },
+    "def self.included(base) = base.define_method(:nil?) { 1 }" => { "nil?" => nil },
+    "class Bare < BasicObject\n  def method_missing(name, *) = [name]\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil },
+    "class Bare < ::BasicObject\n  include Odd\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil },
+    "class Bare < BasicObject\n  include ::Kernel\nend" => {},
+    "class Proxy < BasicObject\n  def method_missing(...) = @held.__send__(...)\nend" => {},
+    "class Bare\n  undef_method :nil?\n  def method_missing(name, *) = [name]\nend" => { "nil?" => nil },
+    "class Bare\n  undef nil?\n  def method_missing(name, *) = [name]\nend" => { "nil?" => nil },
+    "class Dsl < Other\n  [:gem].each { |x| undef_method x }\n  def method_missing(name, *) = [name]\nend" => {},
+    "class Dsl < Other\n  [:gem, :nil?].each { |x| undef_method x }\n  def method_missing(name, *) = [name]\nend" => { "!" => nil, "!=" => nil, "equal?" => nil, "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil },
+    "class Below < Lib::Top\n  def method_missing(name, *) = [name]\nend\nclass Top < BasicObject\n  def method_missing(name, *) = @held.send(name)\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil },
+    "class Fine\n  def method_missing(name, *) = [name]\nend" => {}
+  }.freeze
+
+  def test_a_file_that_is_not_loaded_counts_by_its_text
+    base = answers([BasicObject, Kernel, NilClass]).transform_values(&:gives)
+    Dir.mktmpdir do |dir|
+      LATER.each_with_index do |(text, changed), index|
+        File.write(file = File.join(dir, "later#{index}.rb"), text)
+
+        assert_equal base.merge(changed), answers([BasicObject, Kernel, NilClass], files: [file]).transform_values(&:gives), text
+      end
+    end
+  end
+
   def test_a_column_takes_the_name_of_its_question_away
     given = answers([BasicObject, Kernel, NilClass], columns: { "nil" => "Order" })
 
@@ -126,7 +161,7 @@ class EveryAnswerTest < Minitest::Test
 
   def node(text) = Prism.parse(text).value.statements.body.first
 
-  def answers(modules, columns: {}) = Sigfactory::EveryAnswer.new(modules.uniq, columns: columns) { File.basename(_1) }.answers
+  def answers(modules, columns: {}, files: []) = Sigfactory::EveryAnswer.new(modules.uniq, columns: columns, files: files) { File.basename(_1) }.answers
 
   # The classes and modules that a text makes, in a namespace of its own.
   def loaded(text)

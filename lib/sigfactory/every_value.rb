@@ -6,6 +6,7 @@ require "set"
 require_relative "closed_world"
 require_relative "every_answer"
 require_relative "facts"
+require_relative "kept_objects"
 require_relative "outline"
 require_relative "redefined"
 
@@ -26,8 +27,10 @@ module Sigfactory
   # the templates in, names out. It knows Prism and nothing of Steep, files,
   # or the database.
   #
-  # It takes one thing for granted: no library puts another body of one of
-  # these names in the app's process after the app has booted.
+  # EveryAnswer reads the libraries' files that the process has not loaded
+  # too, so what is left out of sight is a body that a library makes after the
+  # boot under a name that no text spells: by a computed name, from a string,
+  # or in a compiled file.
   class EveryValue
     # @rbs @answers: Hash[String, Facts::EveryAnswer]
     # @rbs @definitions: Array[Redefined::Definition]
@@ -62,7 +65,9 @@ module Sigfactory
     HELD = {
       "Jbuilder" => /\bJbuilder/,
       "Builder" => /(?<![\w:])(?:::)?Builder::|\bXmlMarkup\b|\bXmlBase\b|\bBlankSlate\b|\bto_xml\b/,
-      "ScoutApm" => /\bScoutApm\b(?!::Context\b)/
+      "ScoutApm" => /\bScoutApm\b(?!::Context\b)/,
+      "XPath" => /\bXPath\b|\bCapybara::(?:Selector|Queries|RSpecMatchers)\b|\b(?:add|modify)_selector\b/,
+      "YARD" => /\bYARD\b/
     }.freeze #: Hash[String, Regexp]
 
     # The local that the compiled templates of each handler keep it in.
@@ -171,6 +176,9 @@ module Sigfactory
     #: (String) -> String?
     def apart(library)
       return factories if library == "FactoryBot"
+      return @texts.keys.find { image?(_1) } if library == "Vips"
+      return @texts.keys.find { transaction?(_1) } if library == "ActiveRecord::Transaction"
+      return @texts.keys.find { expected?(_1) } if library == "RSpec::Mocks"
 
       pattern = HELD[library] or return "a place that is not known"
       path = @texts.keys.find { @texts.fetch(_1).match?(pattern) && code(_1).match?(pattern) }
@@ -180,6 +188,72 @@ module Sigfactory
       return if handler.nil? || local.nil?
 
       @templates.find { |template| template.handler == handler && ((code = template.code).nil? || !EveryValue.only_called?(code, local)) }&.path
+    end
+
+    # Whether a text may hold a transaction of Active Record's: the block of
+    # `transaction` is given it, and `current_transaction` returns it.
+    # @rbs path: String
+    #: (String) -> bool
+    def transaction?(path)
+      return false unless @texts.fetch(path).include?("transaction") || @texts.fetch(path).include?("Transaction")
+
+      called = Set.new #: Set[Integer]
+      tree(path).any? do |node|
+        next @texts.fetch(path).include?("ActiveRecord") && %i[Transaction NullTransaction].include?(node.name) if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+        next false unless node.is_a?(Prism::CallNode)
+
+        receiver = node.receiver
+        called << receiver.object_id if receiver && %i[after_commit after_rollback].include?(node.name)
+        next !called.include?(node.object_id) if %i[current_transaction user_transaction].include?(node.name)
+
+        node.name.to_s.end_with?("transaction") && (node.block.is_a?(Prism::BlockArgumentNode) || ((block = node.block).is_a?(Prism::BlockNode) && !block.parameters.nil?))
+      end
+    end
+
+    NOTHING = /(?!)/ #: Regexp
+
+    # Whether a text may hold what `allow_any_instance_of(...).to` gives,
+    # which is one of RSpec's own proxies.
+    # @rbs path: String
+    #: (String) -> bool
+    def expected?(path)
+      text = @texts.fetch(path)
+      return true if text.include?("FluentInterfaceProxy")
+      return false unless text.include?("any_instance_of")
+
+      nodes = tree(path)
+      objects = KeptObjects.new(nodes, asked: NAMES, plain: NOTHING)
+      nodes.any? { |node| node.is_a?(Prism::CallNode) && %i[allow_any_instance_of expect_any_instance_of].include?(node.name) && objects.kept?(node) }
+    end
+
+    # The ways a text may be given an image with no name of its class, and
+    # what an image gives that is none.
+    PIPELINES = /\bImageProcessing|\bread_image\b|\bimage_processing\b/ #: Regexp
+    PLAIN = /\A(?:width|height|bands|size|\w+_buffer|write_to_\w+|avg|min|max)\z/ #: Regexp
+
+    # Whether a text may hold an image of Vips, which answers `!` and `!=`
+    # with another image: it names the class or a way to one, unless each
+    # image is only called and what a call gives is a number, a string, or
+    # another such image.
+    # @rbs path: String
+    #: (String) -> bool
+    def image?(path)
+      text = @texts.fetch(path)
+      return true if text.match?(PIPELINES) && code(path).match?(PIPELINES)
+      return false unless text.include?("Vips")
+
+      nodes = tree(path)
+      objects = KeptObjects.new(nodes, asked: NAMES, plain: PLAIN)
+      nodes.any? do |node|
+        next false unless EveryValue.constant(node) == "Vips"
+
+        case above = objects.above(node)
+        when Prism::StatementsNode then false
+        when Prism::CallNode then !(above.receiver.equal?(node) && %i[block block_untrusted vips_foreign_find_load].include?(above.name))
+        when Prism::ConstantPathNode then above.name != :Error && (above.name != :Image || objects.kept?(above))
+        else true
+        end
+      end
     end
 
     # A text without the parts that hand no object on: the comments, what a
