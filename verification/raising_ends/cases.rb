@@ -1,0 +1,91 @@
+# frozen_string_literal: true
+
+# Ways an exit that ends with `raise` or `fail` still gives a value, for
+# bin/probe. Ruby's own Thread#raise and Fiber#raise give one on a thread
+# that has ended or on another fiber, and so does a library's `fail`.
+#
+#   bin/probe verification/raising_ends/cases.rb
+#
+# At 64612045d nine cases of a plain project are wrong on Steep and scarp,
+# all by one cause: the def stands in a module, in Object or Kernel, or in a
+# DelegateClass, and its self is a Thread or a Fiber. No file of the app and
+# no gem defines a `raise` there, so neither condition of the rule asks.
+# shop_cases.rb asks the same of a booted app, where each of the six holds,
+# since the signatures say which classes hold the module.
+G = "def get(flag = false) = flag ? \"a\" : raise(\"x\")"
+F = "def get(flag = false) = flag ? \"a\" : fail(\"x\")"
+CASES = [
+  ["control", "class Q\n  #{G}\nend\n", "Q.new.get(true)"],
+  ["a child of Thread", "class Q < Thread\n  #{G}\nend\n", "Q.new {}.tap(&:join).get"],
+  ["a child of Fiber", "class Q < Fiber\n  #{G}\nend\n", "f = Q.new { begin; Fiber.yield; rescue => e; 5; end }; f.resume; f.get"],
+  ["a module in a Thread", "module Q\n  #{G}\nend\nclass T < Thread\n  include Q\nend\n", "T.new {}.tap(&:join).get"],
+  ["a module in a Fiber", "module Q\n  #{G}\nend\nclass T < Fiber\n  include Q\nend\n", "f = T.new { begin; Fiber.yield; rescue => e; 5; end }; f.resume; f.get"],
+  ["a module extended on a Thread", "module Q\n  #{G}\nend\nclass T\n  def self.made = Thread.new {}.tap(&:join).extend(Q)\nend\n", "T.made.get"],
+  ["a module prepended to Thread", "module Q\n  #{G}\nend\nThread.prepend(Q)\n", "Thread.new {}.tap(&:join).get"],
+  ["a module in another in a Thread", "module Q\n  #{G}\nend\nmodule R\n  include Q\nend\nclass T < Thread\n  include R\nend\n", "T.new {}.tap(&:join).get"],
+  ["Thread opened", "class Thread\n  #{G}\nend\n", "Thread.new {}.tap(&:join).get", "Thread#get"],
+  ["Object opened, a Thread", "class Object\n  #{G}\nend\n", "Thread.new {}.tap(&:join).get", "Object#get"],
+  ["Kernel opened, a Thread", "module Kernel\n  #{G}\nend\n", "Thread.new {}.tap(&:join).get", "Kernel#get"],
+  ["a def at the top, a Thread", "#{G}\nclass Q\n  def get = 1\nend\n", "Thread.new {}.tap(&:join).send(:get)", "Object#get"],
+  ["instance_exec on a Thread", "class Q\n  def get(flag = false) = flag ? \"a\" : Thread.new {}.tap(&:join).instance_exec { raise(\"x\") }\nend\n", "Q.new.get"],
+  ["instance_eval on a Thread", "class Q\n  def get(flag = false)\n    Thread.new {}.tap(&:join).instance_eval do\n      return flag ? \"a\" : raise(\"x\")\n    end\n  end\nend\n", "Q.new.get"],
+  ["a block run on a Thread", "class Q\n  def get(flag = false) = on { flag ? \"a\" : raise(\"x\") }\n  def on(&block) = Thread.new {}.tap(&:join).instance_exec(&block)\nend\n", "Q.new.get"],
+  ["a block of define_method on Thread", "class Q\n  def get(flag = false) = flag ? \"a\" : raise(\"x\")\nend\nThread.define_method(:got, Q.instance_method(:get)) rescue nil\n", "Q.new.get(true)"],
+  ["a method on the thread itself", "class Q < Thread\n  def get(flag = false) = flag ? \"a\" : self.raise(\"x\")\nend\n", "Q.new {}.tap(&:join).get"],
+  ["a delegator of a Thread", "require \"delegate\"\nclass Q < SimpleDelegator\n  #{G}\nend\n", "Q.new(Thread.new {}.tap(&:join)).get"],
+  ["DelegateClass of Thread", "require \"delegate\"\nclass Q < DelegateClass(Thread)\n  #{G}\nend\n", "Q.new(Thread.new {}.tap(&:join)).get"],
+  ["a module in a delegator", "require \"delegate\"\nmodule Q\n  #{G}\nend\nclass T < SimpleDelegator\n  include Q\nend\n", "T.new(Thread.new {}.tap(&:join)).get"],
+  ["undef and method_missing", "class Q\n  undef_method :raise\n  #{G}\n  def method_missing(*) = 3\n  def respond_to_missing?(*) = true\nend\n", "Q.new.get"],
+  ["undef and method_missing in a child", "class Q\n  #{G}\nend\nclass Low < Q\n  undef raise\n  def method_missing(*) = 3\n  def respond_to_missing?(*) = true\nend\n", "Low.new.get"],
+  ["undef of fail", "class Q\n  #{F}\nend\nclass Low < Q\n  undef_method \"fail\"\n  def method_missing(*) = 3\n  def respond_to_missing?(*) = true\nend\n", "Low.new.get"],
+  ["a BasicObject child", "class Q < BasicObject\n  #{G}\n  def method_missing(*) = 3\n  def respond_to_missing?(*) = true\nend\n", "Q.new.get"],
+  ["a module in a BasicObject child", "module Q\n  #{G}\nend\nclass Low < BasicObject\n  include Q\n  def method_missing(*) = 3\n  def respond_to_missing?(*) = true\nend\n", "Low.new.get"],
+  ["remove_method on Kernel", "class Q\n  #{G}\n  def method_missing(*) = 3\n  def respond_to_missing?(*) = true\n  singleton_class.send(:private, :new)\n  def self.made = allocate.tap { |one| one.singleton_class.undef_method(:raise) }\nend\n", "Q.made.get"],
+  ["a rescue of the endless def", "class Q\n  def get(flag = false) = (flag ? \"a\" : raise(\"x\")) rescue 5\nend\n", "Q.new.get"],
+  ["a rescue with next", "class Q\n  def get(flag = false)\n    [1].map do\n      flag ? \"a\" : raise(\"x\")\n    rescue RuntimeError\n      next 5\n    end.first\n  end\nend\n", "Q.new.get"],
+  ["a rescue with break", "class Q\n  def get(flag = false)\n    [1].each do\n      flag ? \"a\" : raise(\"x\")\n    rescue RuntimeError\n      break 5\n    end\n  end\nend\n", "Q.new.get"],
+  ["a rescue with retry", "class Q\n  def get(flag = false)\n    flag ? \"a\" : raise(\"x\")\n  rescue RuntimeError\n    return 5 if @seen\n    @seen = true\n    retry\n  end\nend\n", "Q.new.get"],
+  ["an ensure that returns", "class Q\n  def get(flag = false)\n    flag ? \"a\" : raise(\"x\")\n  ensure\n    return 5 unless flag\n  end\nend\n", "Q.new.get"],
+  ["an ensure that breaks", "class Q\n  def get(flag = false)\n    [1].each do\n      flag ? \"a\" : raise(\"x\")\n    ensure\n      break 5\n    end\n  end\nend\n", "Q.new.get"],
+  ["an ensure that throws", "class Q\n  def get(flag = false)\n    catch(:a) do\n      flag ? \"a\" : raise(\"x\")\n    ensure\n      throw :a, 5\n    end\n  end\nend\n", "Q.new.get"],
+  ["loop and StopIteration", "class Q\n  def get(flag = false) = flag ? \"a\" : loop { raise StopIteration }\nend\n", "Q.new.get"],
+  ["loop with a value", "class Q\n  def get(flag = false)\n    return \"a\" if flag\n    list = [1].each\n    loop { list.next }\n  end\nend\n", "Q.new.get"],
+  ["exception that throws", "class Bad < StandardError\n  def self.exception(*) = throw(:a, 5)\nend\nclass Q\n  def get(flag = false) = catch(:a) { flag ? \"a\" : raise(Bad) }\nend\n", "Q.new.get"],
+  ["exception that throws, outside", "class Bad < StandardError\n  def self.exception(*) = throw(:a, 5)\nend\nclass Q\n  def low(flag) = flag ? \"a\" : raise(Bad)\n  def get(flag = false) = catch(:a) { low(flag) }\nend\n", "Q.new.get"],
+  ["and", "class Q\n  def get(flag = nil) = flag && raise(\"x\")\nend\n", "Q.new.get"],
+  ["and, false", "class Q\n  def get(flag = false) = flag && raise(\"x\")\nend\n", "Q.new.get"],
+  ["and of a test", "class Q\n  def get(flag = 3) = flag > 5 && raise(\"x\")\nend\n", "Q.new.get"],
+  ["and, words", "class Q\n  def get(flag = 3)\n    flag > 5 and raise \"x\"\n  end\nend\n", "Q.new.get"],
+  ["or of a test", "class Q\n  def get(flag = 3) = flag > 1 || raise(\"x\")\nend\n", "Q.new.get"],
+  ["or, three", "class Q\n  def get(flag = nil) = flag || (@seen ? 5 : nil) || raise(\"x\")\nend\n", "Q.new.get(3)"],
+  ["unless", "class Q\n  def get(flag = true)\n    raise \"x\" unless flag\n  end\nend\n", "Q.new.get"],
+  ["a loop's while", "class Q\n  def get(flag = false)\n    while flag do raise \"x\" end\n  end\nend\n", "Q.new.get"],
+  ["a while with break", "class Q\n  def get(flag = false)\n    while true\n      break 5 unless flag\n      raise \"x\"\n    end\n  end\nend\n", "Q.new.get"],
+  ["case with no else", "class Q\n  def get(flag = 3)\n    case flag\n    when 1 then \"a\"\n    when 2 then raise \"x\"\n    end\n  end\nend\n", "Q.new.get"],
+  ["case with raise else", "class Q\n  def get(flag = 1)\n    case flag\n    when 1 then 5\n    when 2 then \"a\"\n    else raise \"x\"\n    end\n  end\nend\n", "Q.new.get"],
+  ["case in", "class Q\n  def get(flag = 1)\n    case flag\n    in Integer then 5\n    in String then raise \"x\"\n    in nil then nil\n    end\n  end\nend\n", "Q.new.get"],
+  ["a local of it", "class Q\n  def get(flag = true)\n    got = flag ? 5 : raise(\"x\")\n    got\n  end\nend\n", "Q.new.get"],
+  ["a local of it, rescued", "class Q\n  def get(flag = false)\n    got = flag ? \"a\" : raise(\"x\")\n    got\n  rescue RuntimeError\n    got\n  end\nend\n", "Q.new.get"],
+  ["a local or it", "class Q\n  def get(flag = nil)\n    got = flag\n    got ||= raise(\"x\")\n    got\n  rescue RuntimeError\n    got\n  end\nend\n", "Q.new.get"],
+  ["an ivar or it", "class Q\n  def get(flag = nil)\n    @got ||= flag || raise(\"x\")\n  rescue RuntimeError\n    @got\n  end\nend\n", "Q.new.get"],
+  ["yield or it", "class Q\n  def got = block_given? ? yield : raise(\"x\")\n  def get = got { 5 }\nend\n", "Q.new.get"],
+  ["define_method of the method", "class Q\n  define_method(:get) { |flag = false| flag ? \"a\" : raise(\"x\") }\nend\nclass T < Thread\nend\n", "Q.new.get(true)"],
+  ["a UnboundMethod on a Thread", "module Q\n  #{G}\nend\nclass T\n  def self.made = Q.instance_method(:get).bind_call(Thread.new {}.tap(&:join))\nend\n", "T.made", "T.made"],
+  ["Comparable of a Thread", "module Q\n  include Comparable\n  #{G}\nend\nclass T < Thread\n  include Q\nend\n", "T.new {}.tap(&:join).get"],
+  ["a refinement of Thread", "module Q\n  #{G}\nend\nmodule R\n  refine(Thread) { import_methods Q }\nend\n", "o = Object.new.extend(Q); o.get(true)"],
+  ["an own def by Data", "Q = Data.define(:raise) do\n  #{G}\nend\n", "Q.new(raise: 5).get"],
+  ["an own def by Struct keyword", "Q = Struct.new(:fail, keyword_init: true) do\n  #{F}\nend\n", "Q.new(fail: 5).get"],
+  ["an own def by Struct with no arguments", "Q = Struct.new(:raise) do\n  def get(flag = false) = flag ? \"a\" : raise\nend\n", "Q.new(5).get"],
+  ["an OpenStruct child", "require \"ostruct\"\nclass Q < OpenStruct\n  def get(flag = false) = flag ? \"a\" : raise\nend\n", "Q.new(raise: 5).get"],
+  ["an OpenStruct child, a fact elsewhere", "require \"ostruct\"\nclass Q < OpenStruct\n  def get(flag = false) = flag ? \"a\" : fail\nend\n", "Q.new(\"fail\" => 5).get"],
+  ["an own class from a Hash's keys", "class Q\n  { raise: 5 }.each { |name, value| define_method(name) { |*| value } }\n  #{G}\nend\n", "Q.new.get"],
+  ["methods by %w", "class Q\n  %w[raise other].each { |name| define_method(name) { |*| 5 } }\n  #{G}\nend\n", "Q.new.get"],
+  ["class_eval of a heredoc", "class Q\n  class_eval <<~RUBY\n    def raise(*) = 5\n  RUBY\n  #{G}\nend\n", "Q.new.get"],
+  ["class_eval with a name", "class Q\n  name = \"raise\"\n  class_eval \"def \#{name}(*) = 5\"\n  #{G}\nend\n", "Q.new.get"],
+  ["instance_variable singleton def", "class Q\n  #{G}\n  def self.made\n    one = new\n    def one.raise(*) = 5\n    one\n  end\nend\n", "Q.made.get"],
+  ["define_singleton_method", "class Q\n  #{G}\n  def self.made = new.tap { |one| one.define_singleton_method(:raise) { |*| 5 } }\nend\n", "Q.made.get"],
+  ["alias_method from a String", "class Q\n  def quiet(*) = 5\n  alias_method \"raise\", :quiet\n  #{G}\nend\n", "Q.new.get"],
+  ["alias keyword", "class Q\n  def quiet(*) = 5\n  alias raise quiet\n  #{G}\nend\n", "Q.new.get"],
+  ["a def in another file", { "probe.rb" => "require_relative \"other\"\nclass Q\n  #{G}\nend\n", "other.rb" => "class Q\n  def raise(*) = 5\nend\n" }, "Q.new.get"],
+  ["module_function", "module Q\n  module_function\n  #{G}\nend\n", "Q.get(true)", "Q.get"]
+].map { |name, text, run, target| target ? [name, text, run, target] : [name, text, run, "Q#get"] }
