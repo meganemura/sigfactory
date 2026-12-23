@@ -392,8 +392,9 @@ module Sigfactory
     # : (Array[[String, String?]], Set[String?]) -> Set[String]
     def spread: (Array[[ String, String? ]], Set[String?]) -> Set[String]
 
-    # The full name of the class or module, or its last part where the texts
-    # define none of the names.
+    # The full name of the class or module, or its last part where the texts do
+    # not settle it. Ruby looks in the classes above before the top of the
+    # program, so a name found only there may be another one of that name.
     # @rbs names: Array[String]
     # : (Array[String]) -> String
     def known: (Array[String]) -> String

@@ -526,11 +526,20 @@ module Sigfactory
       end
     end
 
-    # The full name of the class or module, or its last part where the texts
-    # define none of the names.
+    # The full name of the class or module, or its last part where the texts do
+    # not settle it. Ruby looks in the classes above before the top of the
+    # program, so a name found only there may be another one of that name.
     # @rbs names: Array[String]
     #: (Array[String]) -> String
-    def known(names) = names.find { ROOTS.include?(_1.delete_prefix("::")) || @selves.key?(_1) }&.then { ROOTS.include?(_1.delete_prefix("::")) ? _1.delete_prefix("::") : _1 } || last(names.first.to_s)
+    def known(names)
+      short = last(names.first.to_s)
+      root = names.last.to_s.delete_prefix("::")
+      name = names.find { @selves.key?(_1) }
+      return root if ROOTS.include?(root) && (name.nil? || name == names.last)
+      return short if name.nil? || (names.size > 1 && name == names.last && @selves.keys.count { last(_1) == short } > 1)
+
+      name
+    end
 
     # Whether one of the names that known gave is the owner's.
     # @rbs names: Set[String]
