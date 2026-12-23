@@ -102,7 +102,7 @@ class BlockTypesTest < Minitest::Test
 
   # What stays `(?)` has the reason in its comment.
   def test_a_project_with_the_switch_on
-    found = { "bare" => "", "own" => "::Desk", "each" => "self, ::Integer", "two" => "::String | ::Symbol, ::Array[untyped]" }
+    found = { "bare" => "", "own" => "::Desk", "each" => "self, ::Integer", "two" => "::String | ::Symbol, ::Array[untyped]", "in_a_loop" => "" }
     assert_equal found, blocks_of(<<~APP)
       class Desk
         def initialize = @n = 1
@@ -130,6 +130,13 @@ class BlockTypesTest < Minitest::Test
         def written_again
           x = 1
           2.times { yield x; x = "a" }
+        end
+
+        # What it yields does not hang on the local.
+        def in_a_loop
+          x = 1
+          2.times { yield; x = "a" }
+          x
         end
 
         # A caller with a parameter of its own that has a default.

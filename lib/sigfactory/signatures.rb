@@ -3044,7 +3044,10 @@ module Sigfactory
         return true if @facts.model(name)
         return false if namespace_named(name)&.kind != "class" || outside?(name) || apart.any? { meet?(name, _1, :instance) }
 
-        ancestors_of(name, false).all? { |above, _| BlockTypes::PLAIN_ROOTS.include?(above) || (!namespace_named(above).nil? && !outside?(above)) }
+        # What a library mixes into every object cannot answer `to_ary`: no
+        # block would take any value whole.
+        everywhere = lineage(["Object"])
+        ancestors_of(name, false).all? { |above, _| BlockTypes::PLAIN_ROOTS.include?(above) || everywhere.include?(above) || (!namespace_named(above).nil? && !outside?(above)) }
       end
 
       # Whether the class or module named holds a library's module.

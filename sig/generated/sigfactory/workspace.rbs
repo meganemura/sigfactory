@@ -1619,6 +1619,10 @@ module Sigfactory
     # The same for a method with an early exit too, which SameEnds reads.
     EXITS_UNTYPED: Regexp
 
+    # What it says of a def whose values the checker may read wrong, which
+    # says nothing against the def itself.
+    LOCALS_UNREAD: Regexp
+
     # The decisions with the type of its own argument for each method that
     # gives one back (SameEnds) and that nothing else leaves untyped. The
     # type is written on the parameter too, where no call and no interface

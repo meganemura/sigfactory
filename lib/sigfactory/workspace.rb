@@ -3778,7 +3778,7 @@ module Sigfactory
       decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) unless plain?
       decisions = with_literals(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LITERAL_RESULTS"] == "1"
       decisions = with_same(decisions, methods, opened, texts, writer, facts, &hinted) if check
-      decisions = with_blocks(decisions, ruled, methods, opened, texts, writer, project, doubted | held_back, &hinted) if check && ENV["SIGFACTORY_BLOCK_TYPES"] == "1"
+      decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, &hinted) if check && ENV["SIGFACTORY_BLOCK_TYPES"] == "1"
       marked = write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
@@ -4178,6 +4178,10 @@ module Sigfactory
     # The same for a method with an early exit too, which SameEnds reads.
     EXITS_UNTYPED = /#{ENDS_UNTYPED}|\Aa value it returns is untyped/ #: Regexp
 
+    # What it says of a def whose values the checker may read wrong, which
+    # says nothing against the def itself.
+    LOCALS_UNREAD = /\Aa (?:local (?:may be written|it reads holds)|block or a lambda it holds can end early)\b/ #: Regexp
+
     # The decisions with the type of its own argument for each method that
     # gives one back (SameEnds) and that nothing else leaves untyped. The
     # type is written on the parameter too, where no call and no interface
@@ -4250,7 +4254,9 @@ module Sigfactory
       return decisions if read.empty?
 
       open = ruled.methods.select { _1.type || _1.reason.to_s.match?(EXITS_UNTYPED) }.to_set { [_1.owner, _1.name, _1.singleton] }
-      alone = methods.select { _1.family.empty? && _1.library.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
+      # What the checker reads wrong in a def does not count where it yields nothing.
+      bare = ruled.methods.select { _1.reason.to_s.match?(LOCALS_UNREAD) }.to_set { [_1.owner, _1.name, _1.singleton] }
+      alone = methods.select { _1.family.empty? && _1.library.nil? && _1.replaced.nil? && _1.taken.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
       known = check.call(decisions).to_set { [_1.path, _1.line, _1.column, _1.id] }
       written = [] #: Array[Reassigned::LocalWrite]
       project.telling({}, in_place: read.transform_values(&:last)) do
@@ -4262,7 +4268,11 @@ module Sigfactory
       left = results.uniq { [_1.path, _1.line, _1.owner, _1.name, _1.singleton] }.filter_map do |row|
         key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
         found = read.dig(row.path, 0)&.find { _1.lines.first == row.line && _1.name == row.name }
-        next unless found && open.include?(key) && alone.include?(key) && found.lines.none? { doubted.include?([row.path, _1]) } && !writer.library_above?(key[0].delete_prefix("::"), row.singleton, row.name)
+        next unless found && alone.include?(key) && !writer.library_above?(key[0].delete_prefix("::"), row.singleton, row.name)
+
+        nothing = found.yields.all?(&:empty?)
+        next unless open.include?(key) || (nothing && bare.include?(key))
+        next if !nothing && found.lines.any? { doubted.include?([row.path, _1]) }
 
         given = found.yields.flatten.to_h { [_1, types.fetch([row.path, _1], [])] }
         places = BlockTypes.types(found, given) { |arm| lone.call(arm == "self" ? key[0] : arm) && !(arm == "self" && row.singleton) } or next
