@@ -37,14 +37,26 @@ Let `W` be a write and `C@x` a variable. `W` counts against `C@x` when it can ru
 Every other write counts as before, against each variable of its name, or against all of them where the name is not known.
 A class statement opens the class of its written name only where the booted application holds the def there, or where no text gives a class a second name.
 
+## A variable of the class itself
+
+`def self.root = @root ||= build` writes a variable of the class, not of its objects, and RBS has a form for it: `self.@root: Root?`. Each subclass has one of its own, written by the same defs, so one type with `nil` holds for all of them.
+It is written only where all of these hold (`ClassState`):
+
+- Every write of the name, in every text, stands in a `def self.` in the body of a class or module, or in a def of its `class << self`, and all of them on one owner. A def in a block, in another def, or on a class named by a constant or a local does not count.
+- The checker reports the same writes.
+- No symbol or string of a text spells the name, with or without the `@`, so no macro makes a writer of it, and no macro and no `instance_variable_set` takes a name that the text does not give.
+
+A class is an object too: it runs the methods of `Module`, `Object`, and the modules it extends. So a variable of such an owner loses its type where a class or a module writes one of the name itself. This closes five wrong types that stood before.
+
 ## What it takes for granted
 
 - A method of Ruby's own on the list yields to the block and changes no self. A test runs each one (`test/block_self_test.rb`).
+- A library that the application loads writes no variable on the application's classes under a name that the application uses there, but for names that begin with `@_` and `@parent_name`.
 - A library gives back no list or hash of a subclass that both overrides an iterator and runs the block on another object, under a type that says `Array` or `Hash`.
 
 ## Counterexamples tried
 
-`test/probes/write-reach/` holds 75 cases: a block handed on to `instance_exec` by each way we found, iterators that a class, a module, a refinement, or an object replaces, modules mixed in late or by a computed name, methods bound to another object, and classes under a second name. No written type fails to hold the run-time value, with Steep and with scarp.
+`test/probes/class-state/` holds 57 cases on a class's own variables, and `test/probes/write-reach/` 75: a block handed on to `instance_exec` by each way we found, iterators that a class, a module, a refinement, or an object replaces, modules mixed in late or by a computed name, methods bound to another object, and classes under a second name. No written type fails to hold the run-time value, with Steep and with scarp.
 
 ## What it types
 

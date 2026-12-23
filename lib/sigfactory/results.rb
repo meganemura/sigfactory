@@ -542,8 +542,8 @@ module Sigfactory
       # nil and false, joined with the write's own type. A variable with no
       # decided type, as one another class or a reflective write may change,
       # leaves the body untyped.
-      if !method.singleton && found.body == "untyped" && found.returns.empty? && (memo = memos[[place, method.name]])
-        kept = memo_type(variables[[method.owner, memo[0]]]&.type, memo[1])
+      if found.body == "untyped" && found.returns.empty? && (memo = memos[[place, method.name]])
+        kept = memo_type(variables[[method.owner, method.singleton ? "self.#{memo[0]}" : memo[0]]]&.type, memo[1])
         return typed(kept, "its result", " (the def at #{place}), #{left}") if kept
       end
 

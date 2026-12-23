@@ -72,6 +72,7 @@ require_relative "writer_calls"
 require_relative "accessor_callers"
 require_relative "kept_arguments"
 require_relative "memo_ends"
+require_relative "class_state"
 
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json with the
@@ -3319,6 +3320,10 @@ module Sigfactory
       shown = shown_mixers(apart.merge(texts), facts)
       held = Workspace.held_defs(facts)
       booted = ran(facts)
+      # What a class or a module holds itself: a macro whose names no text
+      # gives may make a writer of any of them.
+      class_state = ClassState.scan(facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h.merge(every_text))
+      any_writer = Redefined.definitions(every_text).any? { _1.names.nil? && Outline::WRITER_MACROS.include?(_1.label) }
       # The blocks that run with the self around them change what a write
       # reaches, and the checker's word on a call may change with a round.
       # @type var sets_of: ^(Hash[String, Set[Integer]]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
@@ -3565,6 +3570,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         variables = Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart)
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules)
+        variables = ClassState.reached(variables, assignments, reached_hosts)
+        variables = ClassState.decide(variables, assignments, class_state, sets: [sets, unshown], any_writer:)
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, away: away, selfs: ENV["SIGFACTORY_SELF_RESULTS"] == "1", in_blocks: in_blocks, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,

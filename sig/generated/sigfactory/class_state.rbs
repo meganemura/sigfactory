@@ -1,0 +1,87 @@
+# Generated from lib/sigfactory/class_state.rb with RBS::Inline
+
+module Sigfactory
+  # The instance variables that a class or a module holds itself, as
+  # `def self.root = @root ||= build` writes them, which RBS names
+  # `self.@root`. A subclass holds one of its own under the name, written by
+  # the same defs, so one type holds for all of them, with nil, since any of
+  # them may be read before a write.
+  #
+  # It is an allowlist: every write of the name in any text stands in a def
+  # that surely runs on the class or module around it, all of them on one
+  # owner, and no text spells the name in another way. Then the writes the
+  # checker typed are all there are. Pure: texts and the checker's writes in,
+  # rows out. It knows Prism and nothing of the checker, Rails, or files.
+  module ClassState
+    # What a text of the project writes: the places of each name, by whether
+    # the write stands in a def of the class itself, and the names that a
+    # symbol or a string spells, with or without the `@`.
+    class Scan < Data
+      attr_reader own(): Hash[String, Set[[ String, Integer ]]]
+
+      attr_reader other(): Set[String]
+
+      attr_reader spelled(): Set[String]
+
+      def self.new: (Hash[String, Set[[ String, Integer ]]] own, Set[String] other, Set[String] spelled) -> instance
+                  | (own: Hash[String, Set[[ String, Integer ]]], other: Set[String], spelled: Set[String]) -> instance
+
+      def self.members: () -> [ :own, :other, :spelled ]
+
+      def members: () -> [ :own, :other, :spelled ]
+    end
+
+    # Active Support keeps a module's outer name in @parent_name, and
+    # libraries mark what they keep on the app's classes with an underscore
+    # in front, as ActiveSupport::Concern does (@_included_block).
+    KEPT: Regexp
+
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Scan
+    def self.scan: (Hash[String, String]) -> Scan
+
+    # Where a child stands. A class statement starts anew wherever it is, a
+    # def in a def is a method of another object's class, and a block keeps
+    # the place of the def around it: a write on another object only adds a
+    # type to the union.
+    # @rbs node: Prism::Node
+    # @rbs child: Prism::Node
+    # @rbs place: Symbol?
+    # @rbs inside: bool
+    # : (Prism::Node, Prism::Node, Symbol?, bool) -> [Symbol?, bool]
+    def self.within: (Prism::Node, Prism::Node, Symbol?, bool) -> [ Symbol?, bool ]
+
+    # The rows of the variables that classes and modules hold themselves, in
+    # place of the rows that are untyped because a write stands outside an
+    # instance method. sets are the writes that no assignment shows
+    # (Workspace.variable_sets, Workspace.made_writers): one by a name the
+    # texts do not give, on whatever object, leaves every such variable as
+    # it was, and so does any_writer, a macro that may make a writer of any
+    # name.
+    # @rbs variables: Array[Results::Variable]
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs scan: Scan
+    # @rbs sets: Array[[Hash[String, String], String?, Hash[[String, String?], String]]]
+    # @rbs any_writer: bool
+    # : (Array[Results::Variable], Array[Results::Assignment], Scan, sets: Array[[Hash[String, String], String?, Hash[[String, String?], String]]], any_writer: bool) -> Array[Results::Variable]
+    def self.decide: (Array[Results::Variable], Array[Results::Assignment], Scan, sets: Array[[ Hash[String, String], String?, Hash[[ String, String? ], String] ]], any_writer: bool) -> Array[Results::Variable]
+
+    # A class is an object too: a method that Object, Module, or Kernel
+    # gives runs on it, and so does one of a module it extends. So a
+    # variable of such an owner, typed from the writes of instance methods,
+    # is untyped where a class or a module writes one of the name itself.
+    # @rbs variables: Array[Results::Variable]
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Array[Results::Variable], Array[Results::Assignment], Receivers::Hierarchy) -> Array[Results::Variable]
+    def self.reached: (Array[Results::Variable], Array[Results::Assignment], Receivers::Hierarchy) -> Array[Results::Variable]
+
+    # Whether an instance method of the owner may run on the class or module
+    # named, as an object.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs owner: String
+    # @rbs named: String
+    # : (Receivers::Hierarchy, String, String) -> bool
+    def self.runs_on?: (Receivers::Hierarchy, String, String) -> bool
+  end
+end
