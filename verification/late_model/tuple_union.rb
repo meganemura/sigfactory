@@ -31,6 +31,8 @@ class TupleUnion < Minitest::Test
           end
         end
       SRC
+      ivar = ENV["IVAR"] == "1"
+      source = source.gsub(/\bpair\b/, "@pair") if ivar
       path = "lib/sample.rb"
       Probe.write(root, path, source)
       scope = Module.new
@@ -42,6 +44,7 @@ class TupleUnion < Minitest::Test
       assert_equal :changed, obj.reversed(false)
       assert_equal :changed, obj.mixed(true)
       assert_equal :changed, obj.mixed(false)
+      assert_equal [:changed, ":", "b"], obj.instance_variable_get(:@pair) if ivar
       assert_equal 3, obj.stable(true)
       assert_nil obj.stable(false)
       assert_equal 0, Shop.sigfactory(root, "init").first
@@ -57,7 +60,12 @@ class TupleUnion < Minitest::Test
       end
       returns = text.scan(/def (\w+): .* -> (.*)$/).to_h
       assert_equal %w[mixed nullable reversed stable], returns.keys.sort
-      assert_equal "(::Integer | nil)", returns.fetch("stable") unless ENV["DEFAULT"]
+      if ivar
+        declaration = text.lines.find { _1.include?("@pair:") }
+        assert !declaration || declaration.match?(/untyped|::Symbol/), declaration.to_s
+      elsif !ENV["DEFAULT"]
+        assert_equal "(::Integer | nil)", returns.fetch("stable")
+      end
       %w[nullable reversed mixed].each do |name|
         type = returns.fetch(name)
         assert type == "untyped" || type.include?("::Symbol"), [name, type].inspect
