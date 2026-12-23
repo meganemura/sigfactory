@@ -100,6 +100,17 @@ class OverriddenCallsTest < Minitest::Test
     end
   end
 
+  # sigfactory writes the `tap` of a record that may not be saved, and the
+  # app may have written one of its own.
+  def test_the_tap_of_an_unsaved_record_is_rubys_where_no_text_defines_one
+    answer = ->(_, _, asked, *) { "#{asked} below" if asked == "save" }
+    row = call("tap", 2, ["::Till::_Unsaved#tap"], receiver: "lvar", type: "(::Till & ::Till::_Unsaved)")
+    ["# another tap below\n", "class Till\n  def tap = yield(1)\nend\n", "Till.define_method(:tap) { 1 }\n", "%i[go tap].each { |name| Till.define_method(name) { 1 } }\n"].zip([0, 1, 1, 1]) do |more, count|
+      texts = { "box.rb" => "class Box\n  def all(till) = till.tap(&:save)\nend\n", "till.rb" => more }
+      assert_equal count, Sigfactory::OverriddenCalls.new(texts, Set.new, answer).found([], [row]).size, more
+    end
+  end
+
   def test_a_call_that_a_family_decides_or_that_claims_nothing_is_left
     title = call("title", 5, ["::Box#title"])
     assert_empty found(title, first: ["Box", false], decided: Set["::Box#title"]).first

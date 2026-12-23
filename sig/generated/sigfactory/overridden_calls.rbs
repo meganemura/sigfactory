@@ -34,12 +34,20 @@ module Sigfactory
     # gives, so another body behind `tap(&:save)` changes no type.
     KEEPING: Array[String]
 
+    # The `tap` that sigfactory writes for a record that may not be saved. It
+    # is Ruby's where no text defines one.
+    UNSAVED_TAP: Regexp
+
+    TAPS: Regexp
+
     # What a list, a hash, or a proc holds has a type too, which another body
     # that runs on it could change.
     HOLDING: Regexp
 
     # The object whose code makes the call, as a checker prints its type.
     SELF: Regexp
+
+    @taps: bool
 
     @passed: Hash[[ String, Integer, String ], Array[String]]
 

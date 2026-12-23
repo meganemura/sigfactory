@@ -43,6 +43,11 @@ module Sigfactory
     # gives, so another body behind `tap(&:save)` changes no type.
     KEEPING = %w[::Array#each ::Array#reverse_each ::Enumerable#each_entry ::Hash#each ::Hash#each_key ::Hash#each_value ::Kernel#tap ::Object#tap ::Range#each ::Set#each].freeze #: Array[String]
 
+    # The `tap` that sigfactory writes for a record that may not be saved. It
+    # is Ruby's where no text defines one.
+    UNSAVED_TAP = /::_Unsaved#tap\z/ #: Regexp
+    TAPS = /\b(?:def|alias) +(?:\w+\.)?tap\b|:tap\b|["']tap["']|%[iIwW]\W[^\])}>|]*\btap\b/ #: Regexp
+
     # What a list, a hash, or a proc holds has a type too, which another body
     # that runs on it could change.
     HOLDING = /[\[{^"]|\buntyped\b/ #: Regexp
@@ -54,6 +59,7 @@ module Sigfactory
     # @rbs @decided: Set[String]
     # @rbs @bodies: Hash[String, Array[[Integer, Integer, String?, Integer?]]]
     # @rbs @passed: Hash[[String, Integer, String], Array[String]]
+    # @rbs @taps: bool
 
     # first gives the place of a body that may answer a method first on an
     # object of a class or module, of its instances or of itself
@@ -73,6 +79,7 @@ module Sigfactory
       @decided = decided
       @bodies = {}
       @passed = {}
+      @taps = texts.each_value.none? { _1.match?(TAPS) }
       texts.each do |path, text|
         @bodies[path] = []
         root = Prism.parse(text).value
@@ -121,7 +128,7 @@ module Sigfactory
     def keeps?(call)
       type = call.receiver_type or return false
       type = type[/\A::(?:Array|Set|Range|Hash)\[(.*)\]\z/m, 1] || type unless call.name == "tap"
-      !call.reached.empty? && call.reached.all? { KEEPING.include?(_1) } && !type.match?(HOLDING)
+      !call.reached.empty? && call.reached.all? { KEEPING.include?(_1) || (@taps && _1.match?(UNSAVED_TAP)) } && !type.match?(HOLDING)
     end
 
     # The classes and modules that the type of a call's receiver names, or
