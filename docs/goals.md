@@ -52,7 +52,7 @@ Two things never give a type:
 - running the application's tests, or watching it run in production;
 - a rule that asks the application to be written another way.
 
-How a body uses a value says what the value needs, and never which class it is. "It calls `downcase`, so it is a String" is a guess and is never written. "Every run of this body calls `downcase` on it" is a fact about the body, and sigfactory may write it as an interface on the parameter: a demand on the callers that names no class and gives no other value a type. A class that happens to have every method the body calls may be shown to a person as a question, and is never written as a type.
+How a body uses a value says what the value needs, and never which class it is. "It calls `downcase`, so it is a String" is a guess and is never written. "Every run of this body calls `downcase` on it" is a fact about the body, and sigfactory may write it as an interface on the parameter: a demand on the callers that names no class and gives no other value a type. Where every run only hands the value on, unchanged, to a place whose type is known, as `def generate!(scope:) = create!(scope: scope)` does, the demand on the callers is the type of that place. It gives no other value a type. A class that happens to have every method the body calls may be shown to a person as a question, and is never written as a type.
 
 ## The ideal
 
