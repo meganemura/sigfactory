@@ -266,6 +266,17 @@ class ParametersTest < Minitest::Test
     end
   end
 
+  # Ruby runs the block of Data.define on the class it makes, and a concern's
+  # class_methods on its module ClassMethods.
+  def test_a_block_that_is_the_body_of_a_class_opens_nothing
+    decided = ->(text, owner = "::Crate") { decide(method(owner:, callers: [owner]), [call(reached: ["#{owner}#stow"])], P.names_in(PATH, text)).fetch("item") }
+    ["Line = Data.define(:sku) do\n def self.of(x) = stow(x)\nend", "module Shop\n Line = Struct.new(:sku) do\n def go = stow(5)\n end\nend"].each { |text| assert_equal "::Integer", decided.(text), text }
+    concern = "module Kept\n extend ActiveSupport::Concern\n class_methods do\n def go = stow(5)\n end\nend"
+    assert_equal "::Integer", decided.(concern, "::Kept::ClassMethods")
+    ["Line = Data.define(:sku) { instance_eval { stow(5) } }", "Line = Data.define(*KEYS) { def go = stow(5) }", "Line = Widget.define(:sku) { def go = stow(5) }", "run { Line = Data.define(:sku) { def go = stow(5) } }",
+     "module Kept\n class_methods do\n def go = stow(5)\n end\nend"].each { |text| assert_match(/may run on another object/, decided.(text), text) }
+  end
+
   # A subclass may publish the method, and the receiver of an unresolved
   # call is unknown, so the name alone decides.
   def test_a_visibility_call_that_may_publish_the_name_opens_a_private_method

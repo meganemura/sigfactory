@@ -1036,12 +1036,22 @@ module Sigfactory
         inner = nesting + [node.constant_path.slice.delete_prefix("::")]
         above = node.is_a?(Prism::ClassNode) ? node.superclass : nil
         plain = above.nil? || above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode) || record?(above)
-        kind = node.is_a?(Prism::ModuleNode) ? "module" : (plain ? "class" : "loose")
+        kind = node.is_a?(Prism::ModuleNode) ? (concern?(node) ? "concern" : "module") : (plain ? "class" : "loose")
         node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, Frame.new(kind: kind, name: nil)) }
         return
       when Prism::SingletonClassNode
         node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, Frame.new(kind: "loose", name: nil)) }
         return
+      when Prism::ConstantWriteNode
+        # `Line = Data.define(:sku) do` runs its block on the class it
+        # makes, as the body of a class statement does (Outline).
+        value = node.value
+        if !blocked && frame.name.nil? && value.is_a?(Prism::CallNode) && record?(value) && (body = value.block).is_a?(Prism::BlockNode) &&
+           (value.arguments&.arguments || []).all?(Prism::SymbolNode)
+          value.arguments&.then { walk(_1, nesting, path, found, false, nil, frame) }
+          walk(body, nesting + [node.name.to_s], path, found, false, nil, Frame.new(kind: "class", name: nil))
+          return
+        end
       when Prism::AssocNode
         # `render inline: "<%= label(1) %>"` runs a template that no file
         # holds. The key counts in any hash, which a call may take later.
@@ -1092,6 +1102,12 @@ module Sigfactory
         taken = (blocked || []) | [ITERATORS.include?(node.name.to_s) ? node.name.to_s : ANY_CALL]
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
         (given_names(node) & ITERATORS).each { note.(_1, "defines") }
+        # Active Support runs the block of a concern's `class_methods do` on
+        # the module ClassMethods, whose methods the classes answer.
+        if node.name == :class_methods && frame.kind == "concern" && frame.name.nil? && !blocked && node.receiver.nil? && node.arguments.nil? && (body = node.block).is_a?(Prism::BlockNode)
+          walk(body, nesting + ["ClassMethods"], path, found, false, nil, Frame.new(kind: "module", name: nil))
+          return
+        end
         node.compact_child_nodes.each do |part|
           block = part.is_a?(Prism::BlockNode)
           walk(part, nesting, path, found, hushed && part.equal?(node.arguments), block ? taken : blocked, block ? block_frame(node, frame) : frame)
@@ -1251,6 +1267,16 @@ module Sigfactory
         return Frame.new(kind: "loose", name: literal)
       end
       frame.name ? frame : Frame.new(kind: record?(call) ? "class" : "loose", name: nil)
+    end
+
+    # Whether the module's body extends Active Support's Concern.
+    # @rbs node: Prism::ModuleNode
+    #: (Prism::ModuleNode) -> bool
+    def self.concern?(node)
+      body = node.body
+      body.is_a?(Prism::StatementsNode) && body.body.any? do |line|
+        line.is_a?(Prism::CallNode) && line.name == :extend && line.receiver.nil? && (line.arguments&.arguments || []).any? { _1.slice.delete_prefix("::") == "ActiveSupport::Concern" }
+      end
     end
 
     # Whether the node makes a class of Ruby's own Data or Struct. A super
