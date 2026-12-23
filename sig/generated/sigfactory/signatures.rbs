@@ -527,6 +527,18 @@ module Sigfactory
     # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> [Array[HelperSelf::Mixed], ^(String) -> bool]
     def self.mixed_helpers: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> [ Array[HelperSelf::Mixed], ^(String) -> bool ]
 
+    # What self is in the defs of each module that RBS can give no self type,
+    # by the module (ModuleSelf). With typed, each module that has one and is
+    # held by more than one class: the self type is what those classes have
+    # in common, and each of them may answer more.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs typed: bool
+    # : (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?typed: bool) -> Hash[String, String]
+    def self.module_selves: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?typed: bool) -> Hash[String, String]
+
     # What TestHelperSelf asks of the classes that hold a module of the
     # tests.
     # @rbs facts: Facts
@@ -1232,6 +1244,14 @@ module Sigfactory
 
       # : () -> Array[HelperSelf::Mixed]
       def mixed_helpers: () -> Array[HelperSelf::Mixed]
+
+      # The union of the objects that hold each module of the app with no
+      # self type: an instance of a class that includes it, and a class or
+      # module that extends itself with it. A holder below another adds
+      # nothing. A helper of the views has its own notes (HelperSelf).
+      # @rbs typed: bool
+      # : (bool) -> Hash[String, String]
+      def module_selves: (bool) -> Hash[String, String]
 
       # : () -> TestHelperSelf::Known
       def test_helpers: () -> TestHelperSelf::Known

@@ -234,6 +234,7 @@ module Sigfactory
     # @rbs @in_place: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
     # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
+    # @rbs @modules_at: Hash[String, Hash[Integer, String]]
     # @rbs @raking: bool
     # @rbs @file_owners: Hash[String, String]
     # @rbs @templates: Hash[String, Templates::Read]
@@ -351,6 +352,7 @@ module Sigfactory
       @in_place = {}
       @said_anew = {}
       @mixed_at = {}
+      @modules_at = {}
       @raking = false
       @file_owners = {}
       @templates = {}
@@ -577,6 +579,14 @@ module Sigfactory
       @mixed_at = notes
     end
 
+    # Names the lines that open a module which classes with nothing in common
+    # hold, by path, each with the type of an instance of it (ModuleSelf).
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    #: (Hash[String, Hash[Integer, String]]) -> void
+    def modules_at(notes)
+      @modules_at = notes
+    end
+
     # Hands the checker the app's templates, each read as a method body of
     # its view at a path of its own (Templates). Until then it reads none.
     # @rbs reads: Array[Templates::Read]
@@ -654,6 +664,8 @@ module Sigfactory
       text = Implements.noted(text, guarded) if guarded
       mixed = @mixed_at[path]
       text = Implements.noted(text, mixed) if mixed
+      modules = @modules_at[path]
+      text = Implements.instances(text, modules) if modules
       held = @held_at[path]
       text = Implements.held(text, held) if held
       text = Implements.annotate(text, @known, @self_of, @instance_of, path)
@@ -1212,6 +1224,7 @@ module Sigfactory
       @held_at = other.held_notes
       @guarded_at = other.guarded_notes
       @mixed_at = other.mixed_notes
+      @modules_at = other.module_notes
       @templates = other.templates
       @service = nil
       reread
@@ -1299,6 +1312,9 @@ module Sigfactory
 
     #: () -> Hash[String, Hash[Integer, String]]
     def mixed_notes = @mixed_at
+
+    #: () -> Hash[String, Hash[Integer, String]]
+    def module_notes = @modules_at
 
     private
 

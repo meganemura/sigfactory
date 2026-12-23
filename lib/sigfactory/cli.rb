@@ -11,6 +11,7 @@ require_relative "changed_reads"
 require_relative "condition_self"
 require_relative "guarded"
 require_relative "guards"
+require_relative "module_self"
 require_relative "helper_self"
 require_relative "test_helper_self"
 require_relative "init"
@@ -1114,6 +1115,8 @@ module Sigfactory
     # @rbs sources: Array[Outline::Namespace]
     #: (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
     def mixed_code(project, facts, declared, sources)
+      types = Signatures.module_selves(facts, declared, sources, @workspace.contracts)
+      project.modules_at(ruby_texts(project).transform_values { ModuleSelf.notes(_1, types) }.reject { |_, notes| notes.empty? })
       modules, known = Signatures.mixed_helpers(facts, declared, sources, @workspace.contracts)
       checked = ruby_texts(project)
       tests = checked.select { |path, _| TestHelperSelf.test?(path) }
@@ -1283,7 +1286,7 @@ module Sigfactory
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
       found = without_ranged_rand(project, in_other_forms(project, untyped, paths), paths)
-      found = without_condition_self(project, facts, without_rake_self(project, facts, found))
+      found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
         # Tests that the check leaves out run in no process of the app.
@@ -1535,6 +1538,34 @@ module Sigfactory
         again
       end
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the calls in a module that each class holding
+    # it answers, while the class they have in common does not (ModuleSelf).
+    # The checker reads those files again with the classes as self.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_module_self(project, facts, checked)
+      refused = checked.map(&:first).select { ModuleSelf.refused(_1) }.group_by(&:path)
+      return checked if refused.empty?
+
+      types = Signatures.module_selves(facts, declarations(project), outlines(project, facts), @workspace.contracts, typed: true)
+      texts = ruby_texts(project).slice(*refused.keys).filter_map do |path, text|
+        notes = ModuleSelf.notes(text, types.slice(*refused.fetch(path).filter_map { ModuleSelf.refused(_1) }))
+        [path, Implements.instances(text, notes)] unless notes.empty?
+      end.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| ModuleSelf.gone(refused.fetch(path), after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 

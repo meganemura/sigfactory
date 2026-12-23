@@ -163,6 +163,8 @@ module Sigfactory
 
     @mixed_at: Hash[String, Hash[Integer, String]]
 
+    @modules_at: Hash[String, Hash[Integer, String]]
+
     @raking: bool
 
     @file_owners: Hash[String, String]
@@ -378,6 +380,12 @@ module Sigfactory
     # @rbs notes: Hash[String, Hash[Integer, String]]
     # : (Hash[String, Hash[Integer, String]]) -> void
     def mixed_at: (Hash[String, Hash[Integer, String]]) -> void
+
+    # Names the lines that open a module which classes with nothing in common
+    # hold, by path, each with the type of an instance of it (ModuleSelf).
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    # : (Hash[String, Hash[Integer, String]]) -> void
+    def modules_at: (Hash[String, Hash[Integer, String]]) -> void
 
     # Hands the checker the app's templates, each read as a method body of
     # its view at a path of its own (Templates). Until then it reads none.
@@ -751,6 +759,9 @@ module Sigfactory
 
     # : () -> Hash[String, Hash[Integer, String]]
     def mixed_notes: () -> Hash[String, Hash[Integer, String]]
+
+    # : () -> Hash[String, Hash[Integer, String]]
+    def module_notes: () -> Hash[String, Hash[Integer, String]]
 
     private
 

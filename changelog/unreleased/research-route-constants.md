@@ -1,1 +1,3 @@
 - A constant that holds `Rails.application.routes.url_helpers` answers the route helpers, so `sigfactory check` no longer refuses `URLS.order_path(1)`.
+- `sigfactory check` reads a module on the classes that hold it where RBS can give it no self: `where` in a module that a model extends itself with, `cookies` in one that a controller and a channel include, and a method that each class including the module defines. A call that one of those classes does not answer is still refused.
+- A def written with `=` in a concern's `class_methods do`, and one in a module that a single class includes, is read on the class that runs it, as one with `end` was.
