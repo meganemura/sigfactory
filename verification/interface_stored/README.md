@@ -10,7 +10,7 @@ Three rules read on. The first two need no new kind of statement. The third does
 Open parameters that a body stores, or hands to a method that stores it, at de92b0507 with interfaces and the types of places on: CodeTriage 39, Campfire 54, Writebook 6, and Lobsters 13.
 The numbers for each rule below are from a prototype that ran on the arguments of `Workspace#interfaces`, before any caller is asked, so they are ceilings.
 
-Measured on whole apps at 7efbe151, with the switch on and off beside `SIGFACTORY_INTERFACES=1` and `SIGFACTORY_HANDED_ON=1`:
+Measured on whole apps at a581537d, with the switch on and off beside `SIGFACTORY_INTERFACES=1` and `SIGFACTORY_HANDED_ON=1`:
 
 | | A, what the body needs | B, any value | C, what the object needs | Lines of `check`, off and on |
 | --- | ---: | ---: | ---: | ---: |
