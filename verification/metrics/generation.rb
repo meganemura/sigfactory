@@ -108,7 +108,7 @@ module Dashboard
         <p>The same applications with <code>Sigfactory.infer_types = true</code>. These measurements stay separate from the defaults.</p>
         #{generation_table(samples, "body")}</details>
         <details class="trend" open><summary>Experiment · add interfaces for parameters</summary>
-        <p>The same again with <code>SIGFACTORY_INTERFACES=1</code>, which is off unless you set it. A parameter whose class no call settles gets an RBS interface: the methods its method's body calls on it.</p>
+        <p>The same again with <code>SIGFACTORY_INTERFACES=1</code>, which is off unless you set it. A parameter whose class no call settles gets an RBS interface: the methods that every run of its method's body calls on it. <a href="./learn/what-it-needs.html">A short chat</a> shows one (<a href="./learn/ja/what-it-needs.html" lang="ja">日本語</a>).</p>
         #{generation_table(samples, "interfaces")}</details>
         #{interface_note(samples)}
         #{coverage(history)}

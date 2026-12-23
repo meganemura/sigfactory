@@ -656,6 +656,12 @@ module Sigfactory
     # : (String, String, bool) -> Array[Array[String]]?
     def declared_bounds: (String, String, bool) -> Array[Array[String]]?
 
+    # Those of the names that a signature declares as a class or a module
+    # with no type parameter, so the name alone is a type.
+    # @rbs names: Array[String]
+    # : (Array[String]) -> Set[String]
+    def plain_classes: (Array[String]) -> Set[String]
+
     # For each group of method names, the classes whose objects have all of
     # them by the signatures the checker reads, the project's own before
     # those of libraries. A class below another of the list is left out.

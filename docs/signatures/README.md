@@ -6,7 +6,7 @@
 
 ### Rails routes and views
 
-On Rails 8 and later, `sigfactory templates DIR` writes the Ruby calls that the router makes as well as the compiled views. Each route keeps the line of its source file. One `resources` line can give several calls. The checker reads the calls without running a controller. Turn on `Sigfactory.check_templates` to see a missing action in `sigfactory check`.
+On Rails 8 and later, `sigfactory templates DIR` writes the Ruby calls that the router makes as well as the compiled views. Each route keeps the line of its source file. One `resources` line can give several calls. The checker reads the calls without running a controller. `sigfactory check` reads them too and reports a missing action, unless `Sigfactory.check_templates = false`.
 
 In `templates.json`, each entry in `routes` names the source path and its compiled file. The same `calls.json` holds calls from routes and views. A template lists the actions that can render it by default in `default_render`. A route without a fixed destination or a source line in the app goes in `unsettled_routes` with its reason, its location when known, and the controllers it may reach. A star means any controller. The reader never runs a Rack endpoint to find a destination.
 

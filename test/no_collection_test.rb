@@ -106,6 +106,10 @@ class NoCollectionTest < Minitest::Test
     app/probe.rb:40:27: [error] Type `(::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)` does not have method `model_nme`
   TEXT
 
+  # The shop's route to a controller it does not have. The routes are read
+  # in a folder of their own that comes before the rest of app/.
+  ROUTE = "config/routes.rb:4:0: [warning] Cannot find the declaration of constant: `OrdersController`\n"
+
   # What the shop's own code gets with the collection too: a method defined
   # in a scope's block, and a concern's private method.
   KNOWN = <<~TEXT
@@ -150,7 +154,7 @@ class NoCollectionTest < Minitest::Test
       Probe.write(dir, "app/probe.rb", PROBE)
       Probe.write(dir, "test/models/probe_test.rb", TEST)
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      lines = (MISTAKES + KNOWN + TEST_MISTAKES).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
+      lines = [ROUTE] + (MISTAKES + KNOWN + TEST_MISTAKES).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
       assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
 
       # The facts were read with those libraries declared, and name them,
@@ -289,7 +293,7 @@ class NoCollectionTest < Minitest::Test
       Probe.write(dir, "config/application.rb", application)
       INSTANCE_RUN.each { |path, ruby| Probe.write(dir, path, ruby) }
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      lines = (MISSPELLED + KNOWN).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
+      lines = [ROUTE] + (MISSPELLED + KNOWN).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
       assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
     end
   end
@@ -332,7 +336,7 @@ class NoCollectionTest < Minitest::Test
       Probe.write(dir, "Steepfile", STEEPFILE)
       REOPENED.each { |path, ruby| Probe.write(dir, path, ruby) }
       status, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      lines = (MISSPELLED_HELPERS + KNOWN).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
+      lines = [ROUTE] + (MISSPELLED_HELPERS + KNOWN).lines.sort_by { |line| [line[/\A[^:]+/], line[/:(\d+):/, 1].to_i, line[/:\d+:(\d+):/, 1].to_i] }
       assert_equal [1, lines.join, "#{lines.size} diagnostics\n"], [status, out, err]
     end
   end
