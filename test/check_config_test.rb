@@ -51,7 +51,8 @@ class CheckConfigTest < Minitest::Test
   def test_the_config_switch_checks_the_block_on_the_application
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_config = true\n", mode: "a")
+      # The routes are read with the templates, on by default.
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_config = true\nSigfactory.check_templates = false\n", mode: "a")
       path = "config/environments/parcel.rb"
       FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
       File.write(File.join(dir, path), <<~SOURCE)

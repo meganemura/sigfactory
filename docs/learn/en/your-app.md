@@ -48,13 +48,13 @@ Keep the database running if those files do not settle every table (a database v
 wrote Steepfile
 wrote config/sigfactory.rb
 wrote .sigfactory/facts.json (8 models)
-wrote 565 files in sig/sigfactory
+wrote 568 files in sig/sigfactory
 wrote .sigfactory/baseline.json
 ```
 
 **Haru**: This is what the sample shop app prints. It took about 15 seconds.
 
-**Sora**: 565 files! Do I have to read them?
+**Sora**: 568 files! Do I have to read them?
 
 **Haru**: No. sigfactory writes those files and keeps them up to date. You never edit them.
 
@@ -70,10 +70,10 @@ It writes ordinary RBS, so `steep check` can read it too. `sigfactory check` run
 ```
 Order has no column staus.
 Did you mean status?
-1 diagnostic (40 in the baseline)
+1 diagnostic (41 in the baseline)
 ```
 
-**Sora**: A diagnostic must be a finding. I will fix the typo. But what is "40 in the baseline"?
+**Sora**: A diagnostic must be a finding. I will fix the typo. But what is "41 in the baseline"?
 
 **Haru**: When you add a check to an app that already exists, it often finds many things on the first day.
 What if you had to fix all of them before you could use it?
@@ -104,12 +104,12 @@ from today on
 
 ```
 $ bundle exec sigfactory check
-0 diagnostics (38 in the baseline)
+0 diagnostics (39 in the baseline)
 ```
 
 **Haru**: +🎉
 
-**Sora**: 40 became 38.
+**Sora**: 41 became 39.
 
 **Haru**: The line you fixed looks like this.
 
@@ -155,7 +155,7 @@ run sigfactory rbs
 
 **Haru**: So commit `Steepfile`, `config/sigfactory.rb`, `.sigfactory/`, and `sig/sigfactory/`.
 
-**Sora**: All 565 files?
+**Sora**: All 568 files?
 
 **Haru**: Yes. In a large app they can add up to tens of megabytes.
 If you do not want to commit them, run `sigfactory rbs` first in CI, and make them each time.

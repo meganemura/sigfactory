@@ -20,6 +20,7 @@ It also writes a skeleton of every other class and module the app defines—exac
 ## Documentation
 
 - [Learn sigfactory in chats](https://meganemura.github.io/sigfactory/learn/) — short conversations that start from zero with RBS and Lean, and end with how far sigfactory is today
+- [sigfactory for people who use RBS](https://meganemura.github.io/sigfactory/learn/for-rbs-users.html) — how it connects to rbs, Steep, rbs_rails, TypeProf, and other tools, and what it cannot do yet
 - [Commands](docs/commands/README.md) — CLI reference (`init`, `rbs`, `check`, `baseline`, `unchecked`, `untyped`, `stats`, `facts`)
 - [Generated signatures and Rails features](docs/signatures/README.md) — skeletons, Rails features, tests, and block self types
 - [Diagnose calls and fix application RBS](docs/diagnostics/README.md) — rewritten query errors and false signature checks
@@ -95,8 +96,8 @@ The example app is in `test/fixture/shop`.
 
 ### Choosing what to check
 
-`check_db` starts on in a Rails app whose migrations sigfactory can type, and the other four start off.
-Set one at a time in `config/sigfactory.rb`, for example `Sigfactory.check_templates = true`.
+In a Rails app `check_templates` starts on, and so does `check_db` where sigfactory can type the migrations. The other three start off.
+Set one at a time in `config/sigfactory.rb`, for example `Sigfactory.check_tests = true`.
 To get types for more calls in files you already check, start with `infer_types`.
 To find problems in more files, choose the rows for those files.
 
@@ -116,6 +117,9 @@ We timed the first check on three fresh copies per setting and compared the medi
 The extra time includes refreshing the saved facts after a configuration change.
 The counts include all diagnostics.
 Some can come from missing types, such as the report that `resources` is unknown in the shop's routes.
+
+sigfactory reads the app's views and routes, each compiled to Ruby, and reports on the lines of the original files.
+To leave them out, set `Sigfactory.check_templates = false`.
 
 With `infer_types` on, a parameter of a public method still has no type, since any code may call the method.
 As an experiment, sigfactory can write what the method needs from it instead.
@@ -210,7 +214,7 @@ Run each command from the app's root. See [Commands](docs/commands/README.md) fo
 | `sigfactory unchecked [PATH ...]` | List query calls sigfactory could not check because the receiver is `untyped`, with candidate models |
 | `sigfactory untyped` | List what sigfactory leaves `untyped`, why, and how to fix it. The classes of gems that no signature declares are counted by gem; `--all` lists each |
 | `sigfactory untyped --roots` | Rank first causes by the number of calls with an untyped receiver. Each call counts once, at the first loss of type in its receiver chain. One line of code can hold back every instance variable of an app; the calls on those variables count at that line. This does not predict how many calls a signature would fix. Use `--json` for one object per row. |
-| `sigfactory untyped --lines` | List the methods where one line of RBS would settle the most calls, most first: the calls with an untyped receiver that lead back to the method's parameters, the line to start from with the types its own calls pass, whether making the method private would do, and up to three classes that have every method the code calls on a parameter, as a question. A suggested class is a guess and is never written as a type. Each count is the most a line can settle. Use `--json` for one object per row. |
+| `sigfactory untyped --lines [--passed REPORT]` | List the methods where one line of RBS would settle calls. The ones where you only have to say yes come first, then the ones with a few types to choose from, and in each group the line that would settle the most calls: the calls with an untyped receiver that lead back to the method's parameters, the line to start from with the types its own calls pass, whether making the method private would do, and up to three classes that have every method the code calls on a parameter, as a question. `--passed` takes what `sigtap report DIR --json` prints after `sigtap run --untyped --dir DIR -- COMMAND` ran your tests, and puts what they passed beside each question: the classes, how many calls, and the test line of the first. A suggested class is a guess and is never written as a type: a test shows some of the values a method takes. Each count is the most a line can settle. Use `--json` for one object per row. |
 | `sigfactory assumed [PATH ...]` | List what `check` let pass on something it took for granted, such as that a method of a model runs on a saved record, and what each shipped type takes for granted. Where one of those does not hold in the app, copy its sentence into `config/sigfactory.rb` as `Sigfactory.does_not_hold "..."`, and the types that stand on it stay untyped |
 | `sigfactory templates DIR` | Write the app's templates as Ruby, each line at its template line, and the Ruby files the checker reads with notes, with the calls the checker found in them, for a rename tool to read (`templates.json`, the compiled files, `noted/`, `calls.json`) |
 | Router calls in `DIR` | On Rails 8 and later, `routes` in `templates.json` lists the compiled files. Each action call stays on the line where Rails drew its route. `unsettled_routes` lists destinations left out and why. Each view lists its possible actions in `default_render`. Turn on `check_templates` to check the calls too. |

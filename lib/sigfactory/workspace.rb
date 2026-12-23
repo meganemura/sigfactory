@@ -371,7 +371,7 @@ module Sigfactory
     def library(facts, read)
       lock = File.join(@root, "Gemfile.lock")
       unread = facts.templates.reject(&:code).map { File.join(@root, _1.path) }.select { File.file?(_1) }
-      Assigned.library(facts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, unread.map { File.read(_1, encoding: "UTF-8").scrub }, plain? ? {} : other_texts(read + facts.templates.map(&:path)))
+      Assigned.library(facts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, unread.map { File.read(_1, encoding: "UTF-8").scrub }, left_out(read + facts.templates.map(&:path)))
     end
 
     # A file of a bundle installed inside the app, as under vendor/bundle:
@@ -413,6 +413,21 @@ module Sigfactory
       end
       taken = read.to_set
       texts.reject { |path, _| taken.include?(path) }
+    end
+
+    # The files of other_texts whose code runs with the checked files. The
+    # tests, scripts, and examples of a plain project run apart from what a
+    # user of the gem loads, and a user's own code can do the same things
+    # unseen. A file beside the checked ones, which the Steepfile ignores or
+    # no target names, is a part of the gem like them.
+    # @rbs read: Array[String]
+    #: (Array[String]) -> Hash[String, String]
+    def left_out(read)
+      texts = other_texts(read)
+      return texts unless plain?
+
+      folders = read.filter_map { |path| path.split("/").first if path.include?("/") }.to_set
+      texts.select { |path, _| path.include?("/") && folders.include?(path.split("/").first) }
     end
 
     # The secret that Rails writes for one machine and reads as a string. A
@@ -2734,7 +2749,7 @@ module Sigfactory
     #: (Project, Array[String], Facts) -> Hash[String, String]
     def unread_code(project, checked, facts)
       ruby = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
-      others = other_texts(checked + ruby.keys)
+      others = left_out(checked + ruby.keys)
       project.reads_templates? ? others : others.merge(ruby)
     end
 
@@ -2801,14 +2816,15 @@ module Sigfactory
       project.unsaved_at(unsaved_notes(checked, facts)) if ENV["SIGFACTORY_UNSAVED_BODIES"] == "1"
       writer = Signatures::Writer.new(facts, declared, outlines, @contracts, written: writes, calls:)
       sources = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
-      unread = plain? ? {} : Assigned.run(other_texts(sources.keys + facts.templates.map(&:path))).except(*sources.keys, *facts.inputs.files.keys.select { facts.inputs.autoloaded?(_1) && !facts.unloaded.include?(_1) }) #: Hash[String, String]
-      sources = Assigned.run(other_texts(sources.keys + facts.templates.map(&:path))).merge(sources) unless plain?
+      unread = Assigned.run(left_out(sources.keys + facts.templates.map(&:path))).except(*sources.keys, *facts.inputs.files.keys.select { facts.inputs.autoloaded?(_1) && !facts.unloaded.include?(_1) }) #: Hash[String, String]
+      sources = Assigned.run(left_out(sources.keys + facts.templates.map(&:path))).merge(sources)
       overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
       methods = writer.own_methods(overrides).reject { tag_element?(facts, outlines, _1) }
       takers = writer.own_parameters(templates: project.reads_templates?)
       # Research: the premise on a private method's callers (Parameters::SPELLED_CALLERS).
       fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }.merge(unread_code(project, checked, facts))) : nil
-      unread_calls = Elsewhere.new(unread_code(project, checked, facts)) unless plain?
+      unseen = unread_code(project, checked, facts)
+      unread_calls = Elsewhere.new(unseen) unless plain? && unseen.empty?
       names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
       modules = writer.own_modules
       related = writer.related_classes(overrides.loose, overrides.unread)
@@ -2899,7 +2915,7 @@ module Sigfactory
       end
       # An initializer or a Rake task can set a variable by name too. The
       # callers of a gem outside its own text are not shown at all.
-      apart = plain? ? {} : Assigned.run(other_texts(texts.keys + facts.templates.map(&:path))) #: Hash[String, String]
+      apart = Assigned.run(left_out(texts.keys + facts.templates.map(&:path))) #: Hash[String, String]
       # A `private` that the app answers itself leaves its methods public. The
       # booted app says of each method it holds what the call made of it.
       if (directive = ClosedWorld.directive(texts.merge(apart)))
@@ -2933,7 +2949,7 @@ module Sigfactory
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition. A
       # file that the check leaves out may define it again after the boot.
-      redefined = ClosedWorld.replaceable_defs(texts, among: plain? ? nil : later_definitions(texts, apart, facts))
+      redefined = ClosedWorld.replaceable_defs(texts, among: plain? ? Redefined.definitions(apart.merge(texts)) : later_definitions(texts, apart, facts))
       # Research: the static hypothesis (Redefined.places), for a plain
       # project, as a gem's derivation reads it. Every type of the run then
       # stands on it, so the signatures and the kept decisions say so.
@@ -3668,7 +3684,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # The files the check leaves out, which can write what a contract's
       # reader reads (written_variables) and call what the app's code does
       # (Assigned).
-      other_texts(checked).each { |path, text| digest << path << "\0" << text << "\0" } unless plain?
+      left_out(checked).each { |path, text| digest << path << "\0" << text << "\0" }
       own = Dir.glob("**/*.rb", base: File.dirname(__FILE__)).sort.map { File.join(File.dirname(__FILE__), _1) }
       files = [*Declarations.app_files(@root), Init::STEEPFILE, "rbs_collection.lock.yaml", RSPEC_OPTIONS, *checked].uniq
       files.each { |path| digest << path << "\0" << (File.file?(File.join(@root, path)) ? File.read(File.join(@root, path), mode: "rb") : "") << "\0" }

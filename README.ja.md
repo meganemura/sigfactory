@@ -30,6 +30,7 @@ sigfactory は、起動した Rails アプリからモデルを読み取り、�
 ## ドキュメント
 
 - [会話でわかる sigfactory](https://meganemura.github.io/sigfactory/learn/ja/): RBS と Lean をゼロから説明し、sigfactory の現在地まで話す短い会話
+- [RBS を使っている人に向けた sigfactory の紹介](https://meganemura.github.io/sigfactory/learn/ja/for-rbs-users.html): rbs、Steep、rbs_rails、TypeProf などとのつながりと、まだできないこと
 - [コマンドリファレンス](docs/commands/README.ja.md): `init`、`rbs`、`check`、`baseline`、`unchecked`、`untyped`、`stats`、`facts` の詳細
 - [生成される型定義と Rails の機能別対応](docs/signatures/README.ja.md): スケルトン、Rails の各機能、テスト、ブロックの self 型
 - [呼び出しの診断とアプリの RBS の修正](docs/diagnostics/README.ja.md): エラーメッセージの書き換えとアプリ自身の RBS の誤り検出
@@ -120,8 +121,10 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
 
 ### 検査する範囲を選ぶ
 
-sigfactory がマイグレーションに型を付けられる Rails アプリでは `check_db` が既定でオンで、ほかの 4 つの設定は既定でオフです。
-たとえば `config/sigfactory.rb` に `Sigfactory.check_templates = true` と書いて、1 つずつ試せます。
+Rails アプリでは `check_templates` が既定でオンです。
+`check_db` も、sigfactory がマイグレーションに型を付けられるアプリでは既定でオンです。
+ほかの 3 つの設定は既定でオフです。
+たとえば `config/sigfactory.rb` に `Sigfactory.check_tests = true` と書いて、1 つずつ試せます。
 今の検査範囲で型の付く呼び出しを増やすには、まず `infer_types` を試します。
 ほかのファイルも検査するには、そのファイルに対応する設定を選びます。
 
@@ -141,6 +144,9 @@ sigfactory がマイグレーションに型を付けられる Rails アプリ�
 追加の時間には設定変更後に保存済みの facts を更新する時間も含みます。
 件数は表示されたエラーと警告の総数です。
 shop のルートで `resources` が見つからないというエラーのように、型の不足で表示されるものもあります。
+
+sigfactory はアプリのビューとルートも Ruby に変換して読み、元のファイルの行に問題を表示します。
+検査から外すには `Sigfactory.check_templates = false` と書きます。
 
 `infer_types` をオンにしても、public メソッドの引数には型がつきません。
 どのコードからも呼べるので、何のクラスが渡されるか決まらないからです。
@@ -261,7 +267,7 @@ sigfactory 独自の型はまだ付きません。
 | `sigfactory unchecked [PATH ...]` | レシーバが `untyped` のため検査できないクエリ呼び出しと候補モデルを一覧表示する |
 | `sigfactory untyped` | `untyped` のまま残した箇所、理由、対処方法を一覧表示する。シグネチャのない gem のクラスは gem ごとの数で出し、`--all` で 1 つずつ出す |
 | `sigfactory untyped --roots` | レシーバーの型が最初に分からなくなった原因ごとに呼び出しを一度ずつ数え、多い順に表示します。コードの 1 行がアプリのインスタンス変数すべての型を止めているときは、その変数への呼び出しをその行に数えます。型を一つ書けば直る件数の予測ではありません。`--json` で 1 行に 1 件を出します。 |
-| `sigfactory untyped --lines` | RBS を 1 行書くと型が決まる呼び出しの多いメソッドを、多い順に表示します。型の分からないレシーバーをたどってそのメソッドの引数に行き着く呼び出しの数、呼び出し側が渡している型を入れた書き始めの 1 行、private にするだけで足りるかどうかを出します。コードが引数に対して呼ぶメソッドをすべて持つクラスが 3 つ以下なら、そのクラスではないかと問いかけます。これは推測で、型としては書きません。件数は 1 行で決まる上限です。`--json` で 1 行に 1 件を出します。 |
+| `sigfactory untyped --lines [--passed REPORT]` | RBS を 1 行書くと呼び出しの型が決まるメソッドを表示します。「はい」と答えるだけで済むものが先で、次がいくつかの型から選ぶものです。それぞれの中では、決まる呼び出しの多い順です。型の分からないレシーバーをたどってそのメソッドの引数に行き着く呼び出しの数、呼び出し側が渡している型を入れた書き始めの 1 行、private にするだけで足りるかどうかを出します。コードが引数に対して呼ぶメソッドをすべて持つクラスが 3 つ以下なら、そのクラスではないかと問いかけます。`sigtap run --untyped --dir DIR -- COMMAND` でテストを動かし、`sigtap report DIR --json` の出力を `--passed` に渡すと、テストが渡したクラス、呼び出しの数、最初のテストの行を質問に添えます。どれも推測で、型としては書きません。テストが見せるのは、メソッドが受け取る値の一部です。件数は 1 行で決まる上限です。`--json` で 1 行に 1 件を出します。 |
 | `sigfactory assumed [PATH ...]` | `check` が前提を置いて通した箇所（モデルのメソッドは保存済みのレコードで実行される、など）と、出荷する型それぞれの前提を一覧表示する。アプリで成り立たない前提があれば、その文を `config/sigfactory.rb` に `Sigfactory.does_not_hold "..."` と書き写すと、それに立つ型は untyped のままになる |
 | `sigfactory templates DIR` | アプリのテンプレートを、各行をテンプレートの同じ行に置いた Ruby として書き出す。型検査器が注釈をつけて読む Ruby ファイルも書き出し、型検査器が見つけた呼び出しを添える。リネームの道具が読む形（`templates.json`、コンパイルしたファイル、`noted/`、`calls.json`） |
 | `DIR` 内のルート | Rails 8 以降では `templates.json` の `routes` に変換先を記録し、ルートの定義行にアクションの呼び出しを置きます。`unsettled_routes` に変換できない宛先と理由を、各ビューの `default_render` に既定で表示するアクションを記録します。`check_templates` でルートも検査します。 |

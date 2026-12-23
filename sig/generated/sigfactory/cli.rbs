@@ -306,6 +306,13 @@ module Sigfactory
     # : (Project) -> Hash[String, [String, String]]
     def noted_texts: (Project) -> Hash[String, [ String, String ]]
 
+    # Hands the checker the app's templates and routes, each compiled to
+    # Ruby, unless config/sigfactory.rb turns them off.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> void
+    def read_templates: (Project, Facts) -> void
+
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
     # lines of the code that runs before a model's row is written, which
@@ -579,9 +586,12 @@ module Sigfactory
     # The methods where one line of RBS would settle the most calls, with
     # the line to start from. The tests count as callers and get no line.
     # A parameter that has a type is not where a call lost its own.
+    # passed is a file that `sigtap report --json` wrote: what the tests gave
+    # each parameter then stands beside the question.
     # @rbs json: bool
-    # : (json: bool) -> Integer
-    def lines: (json: bool) -> Integer
+    # @rbs passed: String?
+    # : (json: bool, ?passed: String?) -> Integer
+    def lines: (json: bool, ?passed: String?) -> Integer
 
     # @rbs claim: FalseSignatures::Claims::Method
     # : (FalseSignatures::Claims::Method) -> String

@@ -48,13 +48,13 @@ Rails 8.1 以上で SQLite か PostgreSQL を使うアプリなら、データ�
 wrote Steepfile
 wrote config/sigfactory.rb
 wrote .sigfactory/facts.json (8 models)
-wrote 565 files in sig/sigfactory
+wrote 568 files in sig/sigfactory
 wrote .sigfactory/baseline.json
 ```
 
 **ハル**: サンプルの Shop アプリでは、こうなる。15 秒くらいだった。
 
-**ソラ**: 565 個もファイルができてる。読まなきゃだめ?
+**ソラ**: 568 個もファイルができてる。読まなきゃだめ?
 
 **ハル**: 読まなくていい。sigfactory が書いて、sigfactory が直すファイルだから。手で直すこともない。
 
@@ -70,10 +70,10 @@ wrote .sigfactory/baseline.json
 ```
 Order has no column staus.
 Did you mean status?
-1 diagnostic (40 in the baseline)
+1 diagnostic (41 in the baseline)
 ```
 
-**ソラ**: diagnostic は「指摘」のことかな。打ち間違いは直すとして……「40 in the baseline」って何?
+**ソラ**: diagnostic は「指摘」のことかな。打ち間違いは直すとして……「41 in the baseline」って何?
 
 **ハル**: 前からあるアプリに検査を入れると、最初はたくさん出ることが多い。
 その全部を直すまで使えないとしたら?
@@ -103,12 +103,12 @@ Did you mean status?
 
 ```
 $ bundle exec sigfactory check
-0 diagnostics (38 in the baseline)
+0 diagnostics (39 in the baseline)
 ```
 
 **ハル**: +🎉
 
-**ソラ**: 40 が 38 になってる。
+**ソラ**: 41 が 39 になってる。
 
 **ハル**: 直した行は、こうなっていた。
 
@@ -154,7 +154,7 @@ run sigfactory rbs
 
 **ハル**: だから、`Steepfile`、`config/sigfactory.rb`、`.sigfactory/`、`sig/sigfactory/` はコミットしておく。
 
-**ソラ**: 565 個のファイルも?
+**ソラ**: 568 個のファイルも?
 
 **ハル**: うん。大きいアプリでは、全部で数十 MB になることもある。
 コミットしたくないときは、CI で先に `sigfactory rbs` を動かして、毎回作ってもいい。

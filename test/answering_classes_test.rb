@@ -10,6 +10,7 @@ class AnsweringClassesTest < Minitest::Test
     class DelegatingRow
       delegate_missing_to :order
       attr_reader :order
+      def note(text) = text
       def initialize(order) = @order = order
     end
     class LowerRow < DelegatingRow
@@ -43,7 +44,31 @@ class AnsweringClassesTest < Minitest::Test
       include ActiveModel::Attributes
       attribute :total
     end
+    class DirtyRow
+      include ActiveModel::Dirty
+      attr_reader :name
+      define_attribute_methods :name
+    end
     class WrappedRow < SimpleDelegator
+    end
+    class OptionRow < ActiveSupport::OrderedOptions
+    end
+    module OpenRow
+      extend self
+      def method_missing(name, *given) = 5
+    end
+    module Inner
+      module Answering
+      end
+      class ClosedRow
+        include Answering
+      end
+      class OpenRow
+        include ::Answering
+      end
+    end
+    class ShownRow
+      def total = 5
     end
     class PlainRow
     end
@@ -63,6 +88,20 @@ class AnsweringClassesTest < Minitest::Test
     "WrappedRow.new(Order.first!).total" => false,
     "(text ? WrittenRow.new : MixedRow.new).total" => false,
     "Comment.first!.total" => false,
+    "[DelegatingRow.new(Order.first!)].map(&:total)" => false,
+    "[WrittenRow.new].sum(&:total)" => false,
+    "(text ? WrittenRow.new : ShownRow.new).total" => false,
+    "(text ? WrittenRow.new : Order.first!).total" => false,
+    "OptionRow.new.total" => false,
+    "ActiveSupport::OrderedOptions.new.total" => false,
+    "(Rails.configuration.planned = 3)" => false,
+    "OpenRow.total" => false,
+    "Inner::OpenRow.new.total" => false,
+    "Inner::ClosedRow.new.total" => true,
+    "DirtyRow.new.nmae" => true,
+    "[PlainRow.new].map(&:total)" => true,
+    "[DelegatingRow.new(Order.first!)].map(&:note)" => true,
+    "[WrittenRow.new, PlainRow.new].map(&:total)" => true,
     "PlainRow.new.total" => true,
     "WrittenRow.total" => true,
     "ClassRow.new.total" => true,
