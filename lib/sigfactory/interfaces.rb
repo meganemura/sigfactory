@@ -228,7 +228,8 @@ module Sigfactory
 
     # Whether each Rollback that the texts name is raised in the block of a
     # transaction itself, where Needs reads it. Raised by a method that the
-    # block calls, it would leave the block at a call that shows nothing.
+    # block calls, or in a lambda or another block there, it would leave the
+    # transaction at a call that shows nothing.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> bool
     def self.rolls_back_in_sight?(texts)
@@ -237,14 +238,13 @@ module Sigfactory
         while (entry = queue.pop)
           node, within, raised = entry
           case node
-          when Prism::DefNode then within = false
+          when Prism::DefNode, Prism::LambdaNode then within = false
           when Prism::CallNode
-            within = true if node.name == :transaction && node.block.is_a?(Prism::BlockNode)
             raised = within && node.receiver.nil? && node.name == :raise
           when Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::StringNode, Prism::SymbolNode
             break false if !raised && node.slice.include?(Needs::ROLLBACK)
           end
-          node.compact_child_nodes.each { queue << [_1, within, raised] }
+          node.compact_child_nodes.each { |child| queue << [child, child.is_a?(Prism::BlockNode) ? node.is_a?(Prism::CallNode) && node.name == :transaction : within, raised] }
         end.nil?
       end
     end

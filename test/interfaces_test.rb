@@ -212,6 +212,10 @@ class InterfacesTest < Minitest::Test
     transaction = ->(text) { once?("transaction", "::ActiveRecord::Transactions#transaction", text) }
     assert transaction.call("def a = Order.transaction { raise ActiveRecord::Rollback if b }\n")
     ["def b = raise(ActiveRecord::Rollback)\n", "def a\n  Order.transaction { b(ActiveRecord::Rollback) }\nend\n", "STOP = ActiveRecord::Rollback\n", "x = \"ActiveRecord::Rollback\"\n"].each { refute transaction.call(_1), _1 }
+    # Another block or a lambda around it may run at a later call, and one
+    # that runs once takes no Rollback itself.
+    ["tap { ROLL }", "later = -> { ROLL }", "on(:done) { ROLL }", "super { ROLL }"].each { refute transaction.call("def a\n  Order.transaction { #{_1.sub("ROLL", "raise ActiveRecord::Rollback")} }\nend\n"), _1 }
+    assert transaction.call("def a\n  list.each { Order.transaction { b if c; raise ActiveRecord::Rollback } }\nend\n")
   end
 
   def loose(text, names, lineage = []) = Interfaces.loose({ "a.rb" => text }).then { |given| names.select { given.call(_1, lineage) } }

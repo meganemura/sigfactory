@@ -200,7 +200,8 @@ module Sigfactory
 
     # Whether each Rollback that the texts name is raised in the block of a
     # transaction itself, where Needs reads it. Raised by a method that the
-    # block calls, it would leave the block at a call that shows nothing.
+    # block calls, or in a lambda or another block there, it would leave the
+    # transaction at a call that shows nothing.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> bool
     def self.rolls_back_in_sight?: (Hash[String, String]) -> bool
