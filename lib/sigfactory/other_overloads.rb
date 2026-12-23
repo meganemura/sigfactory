@@ -41,7 +41,9 @@ module Sigfactory
 
     # The diagnostics that name a value the callee does not take, or a
     # method the receiver does not answer.
-    IDS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::UnresolvedOverloading Ruby::BlockTypeMismatch].freeze #: Array[String]
+    IDS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::UnresolvedOverloading Ruby::BlockTypeMismatch Ruby::UnexpectedPositionalArgument].freeze #: Array[String]
+
+    UNEXPECTED = "Ruby::UnexpectedPositionalArgument" #: String
 
     SCOPES = %i[def defs class module sclass].freeze #: Array[Symbol]
     CALLS = %i[send csend].freeze #: Array[Symbol]
@@ -197,6 +199,7 @@ module Sigfactory
         # The node is the `&value` of the call.
         call = @parents[node]
         reading(call) { block_taken?(call) }
+      when "Ruby::UnexpectedPositionalArgument" then list_fits?(node, diagnostic.params)
       else reading(node) { CALLS.include?(node.type) && refused_call?(node) }
       end
     end
@@ -235,6 +238,38 @@ module Sigfactory
       return false unless CALLS.include?(node.type) && node.children[0]
 
       others_of_receiver(node).any? { |other| any?(other.type) || (node.children[1] == name && fitting(other, node).any?) }
+    end
+
+    # Whether the arguments fit where a list among them is as long as the
+    # method takes. The checker refuses every splat of a list whose length
+    # it does not know, as `fetch(url, *rest)`, unless the method takes any
+    # number: it says that something is passed too much, and cannot tell. A
+    # method that takes nothing where the list stands refuses each element
+    # there is, so that refusal stays, as does one of elements of a wrong
+    # type.
+    # @rbs node: untyped
+    # @rbs params: untyped
+    #: (untyped, untyped) -> bool
+    def list_fits?(node, params)
+      call = @parents[node]
+      return false unless call && CALLS.include?(call.type) && params
+
+      arguments = call.children.drop(2).reject { %i[block_pass kwargs].include?(_1.type) }
+      splat, *others = arguments.select { _1.type == :splat }
+      return false if splat.nil? || others.any?
+
+      positional = params.positional_params
+      takes = (positional ? positional.each.to_a : []) #: Array[untyped]
+      place = arguments.index { _1.equal?(splat) }
+      room = takes.size - (arguments.size - 1)
+      return false unless room.positive?
+
+      # What stands behind the list takes the last places it can have.
+      behind = arguments.drop(place + 1).zip(takes.drop(takes.size - (arguments.size - place - 1)))
+      list = type_of(splat.children[0])
+      element = list.args.first if list.is_a?(::Steep::AST::Types::Name::Instance) && list.name.to_s == "::Array"
+      fits = (any?(list) || element) && (element.nil? || subtype?(element, takes.fetch(place).type))
+      fits && behind.all? { |argument, param| subtype?(type_of(argument), param.type) }
     end
 
     # Whether the call takes its block once its receiver has the type of

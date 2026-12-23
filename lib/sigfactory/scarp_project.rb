@@ -1505,6 +1505,7 @@ module Sigfactory
         end
 
         next true if one["code"] == UNRESOLVED && node && several_values?(file, node)
+        next true if one["code"] == OtherOverloads::UNEXPECTED && node && (parents[node]&.children || []).any? { _1.is_a?(::Parser::AST::Node) && _1.type == :splat }
 
         # A value that does not fit sits in the call that takes it.
         node = parents[node] while node && !%i[send csend].include?(node.type) && ARGUMENT_PARTS.include?(parents[node]&.type)

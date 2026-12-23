@@ -48,6 +48,8 @@ module Sigfactory
     # method the receiver does not answer.
     IDS: Array[String]
 
+    UNEXPECTED: String
+
     SCOPES: Array[Symbol]
 
     CALLS: Array[Symbol]
@@ -166,6 +168,18 @@ module Sigfactory
     # @rbs name: Symbol
     # : (untyped, Symbol) -> bool
     def unanswered?: (untyped, Symbol) -> bool
+
+    # Whether the arguments fit where a list among them is as long as the
+    # method takes. The checker refuses every splat of a list whose length
+    # it does not know, as `fetch(url, *rest)`, unless the method takes any
+    # number: it says that something is passed too much, and cannot tell. A
+    # method that takes nothing where the list stands refuses each element
+    # there is, so that refusal stays, as does one of elements of a wrong
+    # type.
+    # @rbs node: untyped
+    # @rbs params: untyped
+    # : (untyped, untyped) -> bool
+    def list_fits?: (untyped, untyped) -> bool
 
     # Whether the call takes its block once its receiver has the type of
     # another overload: `Array(ids).map(&:to_i)` with an untyped `ids` is a

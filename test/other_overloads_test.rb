@@ -64,6 +64,39 @@ class OtherOverloadsTest < Minitest::Test
     RBS
   end
 
+  # A list may be as long as the method takes, so nothing says that the call
+  # passes too much. The lines that stay: the method takes nothing there,
+  # its elements are of a wrong type, there is no place left for one, or the
+  # argument behind the list is wrong.
+  def test_a_list_that_may_fit_is_not_refused
+    rows = lines(<<~RUBY, <<~RBS)
+      def handed(url, *rest) = fetch(url, *rest)
+      def texts(url, texts) = fetch(url, *texts)
+      def before(url, texts) = fetch(*texts, 3)
+      def untyped_list(url, list) = fetch(url, *list)
+      def none(url, *rest) = alone(url, *rest)
+      def numbers(url, numbers) = fetch(url, *numbers)
+      def full(url, *rest) = fetch(url, "a", 3, *rest)
+      def behind(texts) = fetch(*texts, :b)
+      def misspelled(url, *rest) = fetchh(url, *rest)
+      def fetch(url, way = "", limit = 1) = url
+      def alone(url) = url
+    RUBY
+      def handed: (String url, *untyped rest) -> String
+      def texts: (String url, Array[String] texts) -> String
+      def before: (String url, Array[String] texts) -> String
+      def untyped_list: (String url, untyped list) -> String
+      def none: (String url, *untyped rest) -> String
+      def numbers: (String url, Array[Integer] numbers) -> String
+      def full: (String url, *untyped rest) -> String
+      def behind: (Array[String] texts) -> String
+      def misspelled: (String url, *untyped rest) -> String
+      def fetch: (String url, ?String way, ?Integer limit) -> String
+      def alone: (String url) -> String
+    RBS
+    assert_equal %w[6 7 8 9 10], rows.map { _1[/\d+/] }.uniq, rows.join("\n")
+  end
+
   # `match?` takes a String in one overload and nil in another, and join
   # has an overload for each pair.
   def test_an_argument_whose_every_value_some_overload_takes_is_not_refused
