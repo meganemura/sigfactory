@@ -36,6 +36,17 @@ class CollectionFlowTest < Minitest::Test
     assert_empty Sigfactory::CollectionFlow.typed([write.("::Array[::Integer]"), write.("::Integer")], [], []).refused
   end
 
+  # A call on a union of a String and a list reaches a method of each, and
+  # says of no String that it is a list. A class whose call reaches Array's
+  # own method is below it.
+  def test_a_string_beside_a_list_is_no_list
+    call = lambda do |receiver, *reached|
+      Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "size", kind: "typed", receiver: "lvar", receiver_type: receiver, reached: reached, arguments: [], keywords: {}, spread: nil)
+    end
+    refute_match Sigfactory::CollectionFlow.holding([call.("(::String | ::Array[::Integer])", "::String#size", "::Array#size")]), "::String"
+    assert_match Sigfactory::CollectionFlow.holding([call.("(::Ids | ::String)", "::Array#size", "::String#size")]), "::Ids"
+  end
+
   def test_elements_and_data
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))

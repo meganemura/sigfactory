@@ -21,5 +21,8 @@ CASES = [
   ["a default in an argument", "class Q\n  def go(f = false)\n    x = [1]\n    y = x\n    1.times { Array((x || [4]))[5] ||= 2.5 }\n    x.fetch(-1)\n  end\nend\n", "Q.new.go", "Q#go"],
   ["a condition as a target", "class Q\n  def go(f = false)\n    x = [1].map { _1 + 1 }\n    (f ? x.then { _1 } : x.each_with_index { 1 })[0], q = nil, 1\n    x.each_with_index.to_a.last\n  end\nend\n", "Q.new.go", "Q#go"],
   ["a variable", "class Q\n  def initialize = @x = [1]\n  def add(v) = @x << v\n  def go = @x\nend\n", "q = Q.new; q.add('a'); q.go", "Q#go"],
-  ["another variable of the def", "class Q\n  def initialize\n    @name = \"a b\"\n    @words = [\"a\"]\n  end\n  def listed\n    words = @words\n    words << 1\n    words.last\n  end\n  def go = @name\nend\n", "Q.new.go", "Q#go"]
+  ["another variable of the def", "class Q\n  def initialize\n    @name = \"a b\"\n    @words = [\"a\"]\n  end\n  def listed\n    words = @words\n    words << 1\n    words.last\n  end\n  def go = @name\nend\n", "Q.new.go", "Q#go"],
+  # Some call is made on a String or a list, and a text that a call takes and
+  # that `<<` changes is still a text.
+  ["a text beside a list", "class Q\n  def size(f = false) = (f ? \"a\" : [1]).size\n  def id = \"a\".upcase\n  def go = [\"b\", id].join(\".\") << \"@\" << \"c\"\nend\n", "Q.new.go", "Q#go"],
 ].freeze

@@ -111,6 +111,10 @@ module Sigfactory
     # A range does not change, and a relation takes records of its model alone.
     COLLECTION = /(?<=\w)(?<!::Relation|::Range)\[(?!untyped(?:, untyped)*\])|(?<!\w)(?:\[(?!\])|\{)/ #: Regexp
 
+    # The classes of one value, which are never below an Array, a Hash, or a
+    # Set, though a union of one with a list has methods of both.
+    ONE = /\A::(?:String|Symbol|Integer|Float|Rational|Complex|BigDecimal|Regexp|Date|Time|DateTime|NilClass|TrueClass|FalseClass|ActiveSupport::(?:TimeWithZone|Duration|SafeBuffer))\z/ #: Regexp
+
     # The type of a tuple or a record, alone or in a union. The checker
     # gives each place of one a type of its own, and keeps it there whatever
     # moves or takes away an element.
@@ -188,7 +192,8 @@ module Sigfactory
       below = calls.flat_map do |row|
         next [] unless row.reached.any? { _1.match?(/\A::(?:Array|Hash|Set)#/) }
 
-        Results.arms(row.receiver_type.to_s).grep(/\A::[A-Z][\w:]*\z/).reject { _1.match?(Widened::FIXED) }
+        # In a union the methods reached do not say whose each is.
+        Results.arms(row.receiver_type.to_s).grep(/\A::[A-Z][\w:]*\z/).reject { _1.match?(Widened::FIXED) || _1.match?(ONE) }
       end.uniq #: Array[String]
       below.empty? ? COLLECTION : /#{COLLECTION}|(?<![\w:])(?:#{Regexp.union(below.sort)})(?![\w:\[])/
     end

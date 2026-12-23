@@ -119,6 +119,10 @@ module Sigfactory
     # A range does not change, and a relation takes records of its model alone.
     COLLECTION: Regexp
 
+    # The classes of one value, which are never below an Array, a Hash, or a
+    # Set, though a union of one with a list has methods of both.
+    ONE: Regexp
+
     # The type of a tuple or a record, alone or in a union. The checker
     # gives each place of one a type of its own, and keeps it there whatever
     # moves or takes away an element.
