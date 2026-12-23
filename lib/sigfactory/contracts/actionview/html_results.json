@@ -69,7 +69,7 @@
       "assumed": [
         "no gem gives a view another body of one of these helpers after the app booted; what the booted app holds ahead of them, the gem reads, and it asks the checked code on each run for a body that the code gives by name",
         "a subclass of String gives a String from to_s, and a subclass of Array an Array from flatten and a String from join",
-        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -241,7 +241,7 @@
       "assumed": [
         "no gem gives a view another body of one of these helpers after the app booted; what the booted app holds ahead of them, the gem reads, and it asks the checked code on each run for a body that the code gives by name",
         "a subclass of String gives a String from to_s, and a subclass of Array an Array from flatten and a String from join",
-        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -310,7 +310,7 @@
       "assumed": [
         "no gem gives a view another body of one of these helpers after the app booted; what the booted app holds ahead of them, the gem reads, and it asks the checked code on each run for a body that the code gives by name",
         "a subclass of String gives a String from to_s, and a subclass of Array an Array from flatten and a String from join",
-        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -380,7 +380,7 @@
       "assumed": [
         "no gem gives a view another body of one of these helpers after the app booted; what the booted app holds ahead of them, the gem reads, and it asks the checked code on each run for a body that the code gives by name",
         "a subclass of String gives a String from to_s, and a subclass of Array an Array from flatten and a String from join",
-        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -477,7 +477,7 @@
       "assumed": [
         "no gem gives a view another body of one of these helpers after the app booted; what the booted app holds ahead of them, the gem reads, and it asks the checked code on each run for a body that the code gives by name",
         "a subclass of String gives a String from to_s, and a subclass of Array an Array from flatten and a String from join",
-        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -548,7 +548,7 @@
       "assumed": [
         "no gem gives a view another body of one of these helpers after the app booted; what the booted app holds ahead of them, the gem reads, and it asks the checked code on each run for a body that the code gives by name",
         "a subclass of String gives a String from to_s, and a subclass of Array an Array from flatten and a String from join",
-        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -684,7 +684,7 @@
       "assumed": [
         "no gem gives a view another body of one of these helpers after the app booted; what the booted app holds ahead of them, the gem reads, and it asks the checked code on each run for a body that the code gives by name",
         "a subclass of String gives a String from to_s, and a subclass of Array an Array from flatten and a String from join",
-        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -785,7 +785,7 @@
       "assumed": [
         "no gem gives a view another body of one of these helpers after the app booted; what the booted app holds ahead of them, the gem reads, and it asks the checked code on each run for a body that the code gives by name",
         "a subclass of String gives a String from to_s, and a subclass of Array an Array from flatten and a String from join",
-        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1132,7 +1132,7 @@
       "assumed": [
         "no gem gives a view another body of one of these helpers after the app booted; what the booted app holds ahead of them, the gem reads, and it asks the checked code on each run for a body that the code gives by name",
         "a subclass of String gives a String from to_s, and a subclass of Array an Array from flatten and a String from join",
-        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant"
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
