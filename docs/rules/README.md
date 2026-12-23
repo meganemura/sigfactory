@@ -90,7 +90,7 @@ A type is exact or `untyped`, never close. `sigfactory untyped` lists each of th
 - a JSON or serialized column, which has no declared shape;
 - an attribute type sigfactory does not know (such as an app-defined or adapter type), until `config/sigfactory.rb` declares it;
 - a model whose table does not exist: its class answers query methods untyped, and a record answers no column;
-- a `delegate_missing_to` target that is not an association to one model: the model declares none of the delegated methods, so calling one is an error until a signature file declares it;
+- a `delegate_missing_to` target that is not an association to one model: the model declares none of the delegated methods, and a call to a name that nothing declares is not reported on it;
 - a scope whose name cannot end an RBS interface name: the relation it returns answers none of its block's methods;
 - store keys and Active Storage attachments, whose methods take and return `untyped`;
 - a polymorphic association, and an association whose target model sigfactory does not read (an abstract class, a model with no table, or a gem model not declared by any signature the app reads);
