@@ -204,6 +204,7 @@ end
 def self.check_config = @check_config
 
   # Turn on only for the boot where a tool wants to read the proof.
+  # @rbs self.@record_folders: Array[String]
   # @rbs self.@trace_delegates: bool
   @trace_delegates = false
 
@@ -579,7 +580,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 98,
+        sigfactory: 101,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -3653,8 +3654,89 @@ def self.graphql_type_arguments = @graphql_type_arguments
         accessors: accessors(klass, untyped),
         unsaved: { callbacks: callbacks(klass, root), defined: defined(klass, root), copiers: copiers(klass) },
         untyped: untyped,
-        supers: supers(klass, root)
+        supers: supers(klass, root),
+        replaced: replaced(klass, dirs),
+        takers: takers(klass)
       }
+    end
+
+    # The methods Rails makes for an association, by its name, whose types
+    # the signatures give.
+    ASSOCIATION_METHODS = %w[%s %s= reload_%s reset_%s build_%s create_%s create_%s! %s_changed? %s_previously_changed?].freeze #: Array[String]
+    # The methods that hand on the attributes a caller gives a record, up to
+    # their writers, on the record and on its class.
+    TAKERS = %i[initialize assign_attributes _assign_attributes _assign_attribute].freeze #: Array[Symbol]
+    CLASS_TAKERS = %i[new create create!].freeze #: Array[Symbol]
+
+    # The methods Rails makes for the model's columns, associations, and enums
+    # that a record answers with another method: one of a module the model
+    # includes or prepends, of a class above it, or that a library puts on
+    # the model. Rails' type says nothing of it. A def of the app on the model
+    # itself is left out, since the model's namespace has it.
+    # @rbs klass: untyped
+    # @rbs dirs: Array[String]
+    #: (untyped, Array[String]) -> Hash[String, String]
+    def self.replaced(klass, dirs)
+      names = attribute_method_names(klass)
+      klass.reflect_on_all_associations.each do |association|
+        ASSOCIATION_METHODS.each { names << format(_1, association.name) }
+        names.merge(["#{association.name.to_s.singularize}_ids", "#{association.name.to_s.singularize}_ids="])
+      end
+      made = Reflect.ask(klass, :send, :_enum_methods_module) if Reflect.ask(klass, :respond_to?, :_enum_methods_module, true)
+      names.merge(Reflect.ask(made, :instance_methods, false).map(&:to_s)) if made
+      names.sort.filter_map do |name|
+        next unless Reflect.ask(klass, :method_defined?, name) || Reflect.ask(klass, :private_method_defined?, name)
+
+        method = Reflect.ask(klass, :instance_method, name)
+        next if records_own?(method) || (method.owner.equal?(klass) && !outside?(method, dirs))
+
+        [name, definer(method.owner)]
+      end.to_h
+    end
+
+    # The methods on the way of the attributes a caller gives that are not
+    # Rails' and may change them (FirstSuper).
+    # @rbs klass: untyped
+    #: (untyped) -> Hash[String, String]
+    def self.takers(klass)
+      asked = TAKERS.to_h { [_1.to_s, Reflect.ask(klass, :instance_method, _1)] } #: Hash[String, untyped]
+      CLASS_TAKERS.each { asked["self.#{_1}"] = Reflect.ask(klass, :method, _1) }
+      asked.filter_map do |name, method|
+        # Ruby's own, which has no file, ends the way: Rails may also put
+        # Class#new on the model's class itself.
+        method = method.super_method while method&.source_location && (records_own?(method) || first_super?(method))
+        [name, definer(method.owner)] if method&.source_location
+      end.to_h
+    end
+
+    # Whether Active Record's or Active Model's own files define the method.
+    # @rbs method: untyped
+    #: (untyped) -> bool
+    def self.records_own?(method)
+      file = method.source_location&.first
+      @record_folders ||= %w[activerecord activemodel].filter_map { |gem| real(Gem.loaded_specs[gem]&.full_gem_path.to_s) } #: Array[String]
+      path = file && real(file)
+      !path.nil? && @record_folders.any? { path.start_with?("#{_1}/") }
+    end
+
+    # Whether the def hands on what it was given before it does anything.
+    # @rbs method: untyped
+    #: (untyped) -> bool
+    def self.first_super?(method)
+      require_relative "first_super"
+      file, line = method.source_location
+      path = file && real(file)
+      !path.nil? && FirstSuper.first?(File.read(path, encoding: "UTF-8"), method.name.to_s, line)
+    end
+
+    # What defines a method, for a reason a person reads.
+    # @rbs owner: untyped
+    #: (untyped) -> String
+    def self.definer(owner)
+      name = Namespaces::MODULE_NAME.bind_call(owner)
+      return name if name
+
+      owner.singleton_class? ? "a class method" : "a module with no name"
     end
 
     # The instance methods the model's own class body defines in the app

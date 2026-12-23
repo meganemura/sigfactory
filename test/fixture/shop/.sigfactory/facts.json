@@ -1,5 +1,5 @@
 {
- "sigfactory": 98,
+ "sigfactory": 101,
  "read_from": "app",
  "ruby": "4.0",
  "rails": "8.1.4.1",
@@ -1263,7 +1263,9 @@
      "fix": "declare the methods Comment hands to commentable in a signature file under sig/"
     }
    ],
-   "supers": {}
+   "supers": {},
+   "replaced": {},
+   "takers": {}
   },
   {
    "name": "Coupon",
@@ -1361,7 +1363,9 @@
      "fix": "add to config/sigfactory.rb: Sigfactory.attribute_type \"UpcaseString\", reads: <class a read returns>, writes: [<classes an assignment accepts>]"
     }
    ],
-   "supers": {}
+   "supers": {},
+   "replaced": {},
+   "takers": {}
   },
   {
    "name": "Customer",
@@ -1525,7 +1529,9 @@
     {"subject":"attribute settings","reason":"a serialized column holds whatever its coder loads","fix":null},
     {"subject":"store accessor theme","reason":"the store settings declares no type for its keys","fix":null}
    ],
-   "supers": {}
+   "supers": {},
+   "replaced": {},
+   "takers": {}
   },
   {
    "name": "GiftCoupon",
@@ -1616,7 +1622,9 @@
      "fix": "add to config/sigfactory.rb: Sigfactory.attribute_type \"UpcaseString\", reads: <class a read returns>, writes: [<classes an assignment accepts>]"
     }
    ],
-   "supers": {}
+   "supers": {},
+   "replaced": {},
+   "takers": {}
   },
   {
    "name": "LineItem",
@@ -1905,7 +1913,9 @@
     }
    },
    "untyped": [],
-   "supers": {}
+   "supers": {},
+   "replaced": {},
+   "takers": {}
   },
   {
    "name": "Order",
@@ -2089,7 +2099,9 @@
     }
    },
    "untyped": [],
-   "supers": {}
+   "supers": {},
+   "replaced": {},
+   "takers": {}
   },
   {
    "name": "Tracking::Scan",
@@ -2159,7 +2171,9 @@
     }
    },
    "untyped": [],
-   "supers": {}
+   "supers": {},
+   "replaced": {},
+   "takers": {}
   },
   {
    "name": "Tracking::Shipment",
@@ -2224,7 +2238,9 @@
     }
    },
    "untyped": [],
-   "supers": {}
+   "supers": {},
+   "replaced": {},
+   "takers": {}
   }
  ],
  "tableless": [{"name":"Report","table":"reports"}],

@@ -2394,7 +2394,7 @@ module Sigfactory
 
           found[[owner, association.name]] = association.held ? "::#{target}" : "::#{target}?"
         end
-        found.reject! { |(name, method), _| name == owner && declared.answers?(model.name, :instance, method) }
+        found.reject! { |(name, method), _| name == owner && (model.replaced.key?(method) || declared.answers?(model.name, :instance, method)) }
       end
       found
     end

@@ -338,6 +338,16 @@ module Sigfactory
       end)
     end
 
+    # The names of the instance methods of a model that are not the ones Rails
+    # makes for its columns, associations, and enums: the defs of the model
+    # itself, and what the booted class answers with instead.
+    # @rbs facts: Facts
+    # @rbs model: Facts::Model
+    #: (Facts, Facts::Model) -> Set[String]
+    def self.own_names(facts, model)
+      (facts.namespace(model.name)&.defined_methods || []).reject(&:singleton).to_set(&:name).merge(model.replaced.keys)
+    end
+
     CHANGES = "code that runs after the boot may give it another type" #: String
     # What Reflect says of a model whose default scope it cannot read.
     LATE_SCOPE = Facts::Untyped.new(subject: "grouped relation", reason: "code that runs after the boot may give it another default scope", fix: nil, library: nil) #: Facts::Untyped
@@ -6025,7 +6035,7 @@ module Sigfactory
       pure = Set.new #: Set[String]
       read_only = Set.new #: Set[String]
       facts.models.each do |model|
-        own = (facts.namespace(model.name)&.defined_methods || []).reject(&:singleton).to_set(&:name)
+        own = own_names(facts, model)
         holders = ["::#{model.name}", record_interface(model.name)]
         typed = model.attributes.select { reads_nil?(_1) && (_1.reads || "untyped") != "untyped" }.map(&:name) +
                 model.associations.select { !_1.collection && !_1.held && _1.model }.map(&:name)
@@ -6080,7 +6090,7 @@ module Sigfactory
     def self.column_writes(facts)
       writes = {} #: Hash[String, Set[String]]
       facts.models.each do |model|
-        own = (facts.namespace(model.name)&.defined_methods || []).reject(&:singleton).to_set(&:name)
+        own = own_names(facts, model)
         next if own.include?("_write_attribute")
 
         holders = ["::#{model.name}", record_interface(model.name)]
@@ -6716,7 +6726,8 @@ module Sigfactory
         # parameters of its own, so a call that Rails's method refuses may be
         # right.
         late = @skeleton.late(owner == @grouped ? @relation : owner, singleton, name)
-        overloads = [LATE_CALL] if late
+        by = @model.replaced[name] if owner == @model.name && !singleton
+        overloads = [LATE_CALL] if late || by
         head = "def #{"self." if singleton}#{Signatures.method_name(name)}:"
         pad = " " * (head.size - 1)
         line = "#{head} #{overloads.first}#{overloads.drop(1).map { "\n#{pad}| #{_1}" }.join}"
@@ -6728,9 +6739,16 @@ module Sigfactory
         if late
           @skeleton.leave_on(owner, "method #{"self." if singleton}#{name}", "#{late} may give it another body after the boot, so its arguments and result stay untyped")
         end
+        @skeleton.leave_on(owner, "method #{name}", "#{by} defines it, so the type Rails gives it does not hold") if by && !late
         @written << [owner, singleton, name]
         line
       end
+
+      # Whether another method than Rails' own answers the name on a record,
+      # or may after the boot.
+      # @rbs name: String
+      #: (String) -> bool
+      def answered_otherwise?(name) = @model.replaced.key?(name) || !@skeleton.late(@model.name, false, name).nil?
 
       # @rbs owner: String
       # @rbs kind: Symbol
@@ -6771,7 +6789,7 @@ module Sigfactory
             written = define(format(pattern, attribute.name), [format(type, **types)])
             next written unless written && pattern == READER
 
-            next written if @skeleton.late(@model.name, false, attribute.name)
+            next written if answered_otherwise?(attribute.name)
 
             @unsaved[attribute.name] = Signatures.optional(reads) if held
             Signatures.reads_nil?(attribute) && reads != "untyped" ? Signatures.pure(written) : written
@@ -6790,7 +6808,7 @@ module Sigfactory
           ["", "=", "?"].filter_map do |suffix|
             next if @written.include?([@model.name, false, "#{name}#{suffix}"]) || taken?(@model.name, :instance, "#{name}#{suffix}")
 
-            next define("#{name}#{suffix}", [LATE_CALL]) if @skeleton.late(@model.name, false, "#{name}#{suffix}")
+            next define("#{name}#{suffix}", [LATE_CALL]) if answered_otherwise?("#{name}#{suffix}")
 
             @written << [@model.name, false, "#{name}#{suffix}"]
             reads = @unsaved[target]
@@ -6814,6 +6832,40 @@ module Sigfactory
           line = define(method.name, [type], singleton: method.singleton)
           line && method.visibility == "private" ? "private #{line}" : line
         end
+      end
+
+      # The columns and associations that a method of the app or of a library
+      # writes, which may take another value than the column's type.
+      #: () -> Array[String]
+      def written_otherwise
+        @model.replaced.keys.filter_map { _1.delete_suffix("=") if _1.end_with?("=") } +
+          @skeleton.namespace.defined_methods.filter_map { _1.name.delete_suffix("=") if !_1.singleton && _1.name.match?(/\A\w+=\z/) }
+      end
+
+      # The type of a call that takes attributes where a method on the way to
+      # their writers is not Rails' and may turn them into others, nil where
+      # none is: it takes what that method takes. What a class method of the
+      # app gives back is its own to say.
+      # @rbs entry: Registry::Entry
+      # @rbs returns: String
+      #: (Registry::Entry, String) -> String?
+      def taken_otherwise(entry, returns)
+        names = %w[assign_attributes _assign_attributes _assign_attribute]
+        names += %w[initialize self.new] unless entry.receivers == %i[record]
+        names << "self.create#{"!" if entry.name.end_with?("!")}" if entry.name.include?("create")
+        by = names & @model.takers.keys
+        return if by.empty?
+
+        "(*untyped) ?{ (*untyped) [self: untyped] -> untyped } -> #{by.any? { _1.start_with?("self.") } ? "untyped" : returns}"
+      end
+
+      # The types of the keywords, with untyped for each that the model writes
+      # with a method of another's than Rails.
+      # @rbs keywords: Hash[String, String]
+      #: (Hash[String, String]) -> Hash[String, String]
+      def open_keywords(keywords)
+        written_otherwise.each { keywords[_1] = "untyped" if keywords.key?(_1) }
+        keywords
       end
 
       # Every public writer of the model that is not a column's, an
@@ -6864,7 +6916,7 @@ module Sigfactory
           written = define(format(pattern, association.name), [format(type, reads: reads, target: target, unsaved: unsaved)])
           next written unless written && pattern == SINGULAR_METHODS.first.first
 
-          next written if @skeleton.late(@model.name, false, association.name)
+          next written if answered_otherwise?(association.name)
 
           @unsaved[association.name] = "#{target}?" if association.held
           association.held ? written : Signatures.pure(written)
@@ -7311,9 +7363,13 @@ module Sigfactory
           if string_id && %w[where find_by find_by!].include?(entry.name)
             conditions["id"] = "#{conditions.fetch("id")} | ::String"
           end
-          named(conditions, "conditions", entry, returns)
+          creates = entry.name.match?(/create|initialize/)
+          open = taken_otherwise(entry, returns) if creates
+          conditions = open_keywords(conditions) if creates
+          open ? [open] : named(conditions, "conditions", entry, returns)
         when :attributes
-          [*named(Signatures.assignments(@model, writers), "attributes", entry, returns), "(::Hash[::String, untyped] attributes)#{block(entry)} -> #{returns}",
+          open = taken_otherwise(entry, returns)
+          open ? [open] : [*named(open_keywords(Signatures.assignments(@model, writers)), "attributes", entry, returns), "(::Hash[::String, untyped] attributes)#{block(entry)} -> #{returns}",
            *permitted_parameters(entry, returns)]
         when :columns then column_overloads(entry, returns)
         when :calculation then ["(::Symbol | ::String operation, #{columns} | #{expression} | nil column) -> #{returns}"]
