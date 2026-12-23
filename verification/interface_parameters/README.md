@@ -30,7 +30,10 @@ A later one wrote each parameter over itself, untyped, at the head of its body, 
 
 Steep and scarp type a parameter in the body as the union of what the method's overloads take, and a call by the first overload its arguments fit.
 So `(X x) -> T | (untyped x) { (?) -> bot } -> T` leaves the body as it was before X, and holds every call to X that has no block, or one that returns.
-The checker reports nothing where a call passes a value without the methods of X and a block that never returns, such as `{ raise }`. That is a report less, and never one that is false.
+The checker reports nothing where a call passes a value without the methods of X beside a block that never returns, such as `{ raise }`, or beside one whose value is untyped, such as `{ |each| each.name }` or an untyped `&block`. That is a report less, and never one that is false.
+No type keeps such a block out, and an overload with a parameter that no call passes makes the checker refuse the def itself.
+Where the method takes no block, a call that means something passes none, and is held. Where it takes one (`&block`, `yield`, `block_given?`, or a `super` that hands it on), the parameter keeps its interface and is counted as untyped.
+The body of a method with this overload gets the same lines at its own `yield` and `block.call` as with one signature.
 A call that was refused for another reason, such as one argument too many, is refused in other words, since the checker names no argument when several overloads were tried. sigfactory cannot tell that from a new report, so it takes the interfaces of the methods of that name away.
 
 ## A flag
@@ -40,6 +43,7 @@ S is read again twice, with `d` true in each test of it and with `d` false: S(tr
 Both hold S, and each is a claim of the same kind as S about the runs where `d` is so.
 The method gets the overloads `(S(false) x, false | nil d)`, `(S(true) x, true d)` and `(S(true) and S(false) x, untyped d)`, without those that say no more than the last one.
 The last one asks for more than some of its calls need, since a type cannot leave `true` out of `bool`. So it is no claim about those calls, and the seventh condition decides: a call that it refuses has to raise surely, with the flag written as a literal or left to a literal default, or the flag is left out and S stays.
+Where S(false) is empty, the first overload takes any value. The parameter is then counted as untyped, though a call with a true flag is held.
 
 ## What a trial gave
 

@@ -52,7 +52,8 @@ module Sigfactory
     # no interface has an empty asks and the reason. body says how the body
     # reads it (BODIES). given is empty, or says what the body asks where a
     # flag is true and where it is not; asks then holds both, for a flag
-    # that a call does not settle. path and line say where the def is.
+    # that a call does not settle. block says that the method takes a block.
+    # path and line say where the def is.
     class Decision < Data
       attr_reader owner(): String
 
@@ -68,18 +69,20 @@ module Sigfactory
 
       attr_reader given(): Array[Given]
 
+      attr_reader block(): bool
+
       attr_reader path(): String
 
       attr_reader line(): Integer
 
       attr_reader reason(): String?
 
-      def self.new: (String owner, String method, String parameter, Array[String] asks, Array[String] passes, String body, Array[Given] given, String path, Integer line, String? reason) -> instance
-                  | (owner: String, method: String, parameter: String, asks: Array[String], passes: Array[String], body: String, given: Array[Given], path: String, line: Integer, reason: String?) -> instance
+      def self.new: (String owner, String method, String parameter, Array[String] asks, Array[String] passes, String body, Array[Given] given, bool block, String path, Integer line, String? reason) -> instance
+                  | (owner: String, method: String, parameter: String, asks: Array[String], passes: Array[String], body: String, given: Array[Given], block: bool, path: String, line: Integer, reason: String?) -> instance
 
-      def self.members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :given, :path, :line, :reason ]
+      def self.members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :given, :block, :path, :line, :reason ]
 
-      def members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :given, :path, :line, :reason ]
+      def members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :given, :block, :path, :line, :reason ]
     end
 
     # How a body reads its parameter: by the interface; by that and Object,
@@ -197,12 +200,20 @@ module Sigfactory
     # : (Decision, Hash[Array[String], String]) -> String?
     def self.type: (Decision, Hash[Array[String], String]) -> String?
 
-    # Whether the parameter has an interface at every call. One that is
-    # asked for something only where a flag is true takes any value at the
-    # other calls, so it is counted with the parameters that have no type.
+    # Whether a checker holds every call to an interface. A parameter that
+    # is asked for something only where a flag is true takes any value at the
+    # other calls. And the overload for the body takes any value beside a
+    # block that gives an untyped value, which means something where the
+    # method takes a block. Such a parameter has its interface, and is
+    # counted with those that have no type.
     # @rbs decision: Decision
     # : (Decision) -> bool
     def self.at_every_call?: (Decision) -> bool
+
+    # Whether the text of a def takes a block, or hands its own on.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.takes_block?: (Prism::DefNode) -> bool
 
     # @rbs asks: Array[String]
     # @rbs passes: Array[String]

@@ -9,8 +9,8 @@ require "sigfactory/parameters"
 class InterfacesTest < Minitest::Test
   Interfaces = Sigfactory::Interfaces
 
-  def decision(asks, passes: [], line: 1, body: "interface", given: [])
-    Interfaces::Decision.new(owner: "::Q", method: "m", parameter: "x", asks:, passes:, body:, given:, path: "q.rb", line:, reason: nil)
+  def decision(asks, passes: [], line: 1, body: "interface", given: [], block: false)
+    Interfaces::Decision.new(owner: "::Q", method: "m", parameter: "x", asks:, passes:, body:, given:, block:, path: "q.rb", line:, reason: nil)
   end
 
   def test_an_interface_is_named_after_its_methods
@@ -77,6 +77,18 @@ class InterfacesTest < Minitest::Test
     assert Interfaces.at_every_call?(decision(%w[author title], given: [given.("false", ["title"]), given.("true", %w[author title])]))
     refute Interfaces.at_every_call?(decision(["author"], given: [given.("false", []), given.("true", ["author"])]))
     refute Interfaces.at_every_call?(decision([]))
+    assert Interfaces.at_every_call?(decision(["name"], block: true))
+    assert Interfaces.at_every_call?(decision(["name"], body: "untyped"))
+    refute Interfaces.at_every_call?(decision(["name"], body: "untyped", block: true))
+  end
+
+  def test_a_def_that_takes_a_block
+    takes = ->(text) { Interfaces.takes_block?(Prism.parse(text).value.statements.body.fetch(0)) }
+
+    assert(%w[&block &].all? { takes.("def m(x, #{_1}) = x") })
+    assert(["yield x", "super", "super(x)", "(x if block_given?)", "x.each { yield _1 }"].all? { takes.("def m(x) = #{_1}") })
+    assert takes.("def m(x, ...) = n(...)")
+    refute(["x", "x.each { _1 }", "def n = yield", "x.block_given?"].any? { takes.("def m(x) = #{_1}") })
   end
 
   def row(asks: ["name"], first: asks, later: false, body: "interface")

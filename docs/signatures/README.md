@@ -206,14 +206,16 @@ def line: (::Sigfactory::_Needs_title book, ?full: (false | nil)) ?{ (?) -> unty
         | (untyped book, ?full: untyped) { (?) -> ::Sigfactory::for_the_body_alone } -> ::String
 ```
 
-Every run of `label` asks for `special?` and `title`, so that is what a caller has to pass. Its body also calls `author`, which the interface does not hold, and a type cannot say on which way that is. The last overload is there for this reason. A type checker reads a body with the union of what all the overloads take, so `book` is untyped there, and it holds a caller to the first overload its arguments fit. `for_the_body_alone` is another name for `bot`, the type of what never returns: a call without a block never fits that overload, and a block that returns does not either. Steep and scarp read it alike.
+Every run of `label` asks for `special?` and `title`, so that is what a caller has to pass. Its body also calls `author`, which the interface does not hold, and a type cannot say on which way that is. The last overload is there for this reason. A type checker reads a body with the union of what all the overloads take, so `book` is untyped there, and it holds a caller to the first overload its arguments fit. `for_the_body_alone` is another name for `bot`, the type of what never returns: a call without a block never fits that overload, and neither does a block that returns a value the checker knows. A block whose value is untyped fits it, so nothing is said of `book` at such a call. Steep and scarp read it alike.
 
 `line` needs the author only when `full` is true, and `full` is known at most calls. So `line(page)` takes a page with no author, and `line(page, full: true)` is refused. A parameter counts as such a flag when:
 
 - the body tests it by itself (`if full`, `full && ...`, `return unless full`), and its name never holds anything else in the method,
 - it has no interface of its own, and it is not an optional positional parameter behind another optional one.
 
-Where a call passes a flag that is neither `true` nor `false` to the checker, the value has to have what both ways need. If that refuses a call that may be right, the flag is left out and the parameter keeps what every way needs. A parameter that is asked for something only where the flag is true, as in `book.author if full`, takes any value at the other calls, so the counts of typed parameters leave it among the untyped ones.
+Where a call passes a flag that is neither `true` nor `false` to the checker, the value has to have what both ways need. If that refuses a call that may be right, the flag is left out and the parameter keeps what every way needs.
+
+Two kinds of parameter have an interface and are still counted as untyped: a parameter that is asked for something only where the flag is true, as in `book.author if full`, since it takes any value at the other calls, and one with the overload for the body in a method that takes a block.
 
 ### Tests and other non-autoloaded code
 

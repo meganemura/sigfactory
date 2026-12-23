@@ -49,7 +49,8 @@ module Sigfactory
     # no interface has an empty asks and the reason. body says how the body
     # reads it (BODIES). given is empty, or says what the body asks where a
     # flag is true and where it is not; asks then holds both, for a flag
-    # that a call does not settle. path and line say where the def is.
+    # that a call does not settle. block says that the method takes a block.
+    # path and line say where the def is.
     Decision = Data.define(
       :owner, #: String
       :method, #: String
@@ -58,6 +59,7 @@ module Sigfactory
       :passes, #: Array[String]
       :body, #: String
       :given, #: Array[Given]
+      :block, #: bool
       :path, #: String
       :line, #: Integer
       :reason #: String?
@@ -161,12 +163,31 @@ module Sigfactory
     #: (Decision, Hash[Array[String], String]) -> String?
     def self.type(decision, names) = spelled(decision.asks, decision.passes, decision.body, names)
 
-    # Whether the parameter has an interface at every call. One that is
-    # asked for something only where a flag is true takes any value at the
-    # other calls, so it is counted with the parameters that have no type.
+    # Whether a checker holds every call to an interface. A parameter that
+    # is asked for something only where a flag is true takes any value at the
+    # other calls. And the overload for the body takes any value beside a
+    # block that gives an untyped value, which means something where the
+    # method takes a block. Such a parameter has its interface, and is
+    # counted with those that have no type.
     # @rbs decision: Decision
     #: (Decision) -> bool
-    def self.at_every_call?(decision) = decision.asks.any? && decision.given.none? { _1.asks.empty? }
+    def self.at_every_call?(decision) = decision.asks.any? && decision.given.none? { _1.asks.empty? } && !(decision.block && decision.body == BODIES.last)
+
+    # Whether the text of a def takes a block, or hands its own on.
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> bool
+    def self.takes_block?(node)
+      queue = [node.parameters, node.body].compact #: Array[Prism::node]
+      while (current = queue.pop)
+        case current
+        when Prism::BlockParameterNode, Prism::ForwardingParameterNode, Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode then return true
+        when Prism::CallNode then return true if current.name == :block_given? && current.receiver.nil?
+        when Prism::DefNode then next
+        end
+        queue.concat(current.compact_child_nodes)
+      end
+      false
+    end
 
     # @rbs asks: Array[String]
     # @rbs passes: Array[String]
@@ -356,7 +377,7 @@ module Sigfactory
         Needs.places(definition.node).each do |place, parameter|
           next if known.typed.include?([owner, method, parameter.to_s])
 
-          decision = Decision.new(owner:, method:, parameter: parameter.to_s, asks: [], passes: [], body: BODIES.fetch(0), given: [], path: definition.path, line: location.start_line, reason: known.open[key])
+          decision = Decision.new(owner:, method:, parameter: parameter.to_s, asks: [], passes: [], body: BODIES.fetch(0), given: [], block: takes_block?(definition.node), path: definition.path, line: location.start_line, reason: known.open[key])
           next refused << decision if decision.reason
 
           asked = [key, *family].map { needs.of(_1, place) }
