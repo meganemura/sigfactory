@@ -1576,10 +1576,12 @@ module Sigfactory
     # text calls include, extend, prepend, or an `_eval` or `_exec`
     # method on, or `send` and its kin, since those can mix a module in.
     # A last name stands for every class of that name, which may make a
-    # plain class look mixed, never the other way.
+    # plain class look mixed, never the other way. With bases: false, a
+    # class that is only the superclass of another one is left out.
     # @rbs text: String
-    #: (String) -> Array[String]
-    def self.mixed(text)
+    # @rbs bases: bool
+    #: (String, ?bases: bool) -> Array[String]
+    def self.mixed(text, bases: true)
       result = Prism.parse(text)
       return [] unless result.success?
 
@@ -1594,7 +1596,7 @@ module Sigfactory
           name = node.constant_path.slice.split("::").last.to_s
           if (parent = node.superclass) && !%w[Object ::Object BasicObject ::BasicObject].include?(parent.slice)
             found << name
-            (named = last.(parent)) && found << named
+            bases && (named = last.(parent)) && found << named
           end
           inner = name
         when Prism::ModuleNode
@@ -1605,7 +1607,7 @@ module Sigfactory
           if (mixing || node.name.end_with?("_eval", "_exec") || %i[send public_send __send__].include?(node.name)) && (named = last.(node.receiver))
             found << named
           end
-          if node.name == :new && last.(node.receiver) == "Class" && (named = last.(node.arguments&.arguments&.first))
+          if bases && node.name == :new && last.(node.receiver) == "Class" && (named = last.(node.arguments&.arguments&.first))
             found << named
           end
         end

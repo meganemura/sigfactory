@@ -38,6 +38,8 @@ SHOP = {
     RUBY
     "app/models/postcard.rb" => letter.("Postcard", "has_rich_text :line\n\ndef whole = line\n"),
     "app/models/odd_postcard.rb" => "class OddPostcard < Postcard\n  has_one :rich_text_line, class_name: \"Customer\", foreign_key: \"id\"\nend\n",
+    "config/initializers/sieve.rb" => "require Rails.root.join(\"lib/sieve\").to_s\n",
+    "lib/sieve.rb" => "class Sieve\n  attr_reader :content\n  delegate :fragment, to: :content\nend\n",
     "app/models/scissors.rb" => <<~RUBY
       class Scissors
         def self.wrapped = ActionText::Fragment.wrap("<b>a</b>")

@@ -1364,7 +1364,8 @@ module Sigfactory
       late = [true, false].to_h { |in_sight| [in_sight, closed.empty? ? nil : ClosedWorld.late_mixins(texts, in_sight:).first] } #: Hash[bool, String?]
       inventory = [] #: Array[Redefined::Definition]
       inventory = Redefined.definitions(texts) unless closed.empty? || late.values.all?
-      lines = closed.empty? ? {} : ancestries(facts, texts) #: Hash[String, Set[String]]
+      shown = shown_classes(receivers(every.values, facts), texts, others, facts, declared) unless closed.empty? && readers.empty?
+      lines = closed.empty? || shown.nil? ? {} : ancestries(facts, texts, plain_classes(shown, every.values)) #: Hash[String, Set[String]]
       plain = facts.namespaces.select { _1.kind == "class" }.map(&:name).reject { MAKERS.include?(_1) }.to_set #: Set[String]
       closed.each do |member|
         # A made object comes from its class's new, which a text may answer
@@ -1423,7 +1424,7 @@ module Sigfactory
         found[member.method_name] ||= place if place
       end
       assigned_by_name(typed, sources).each { |name, place| found[name] ||= place }
-      hierarchy = shown_classes(receivers(every.values, facts), texts, others, facts, declared) unless readers.empty?
+      hierarchy = shown unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
       # neither inherits from the other, a library's class like the app's.
@@ -2345,16 +2346,32 @@ module Sigfactory
     # The ancestors of each class that may be aside from a closed member
     # (aside), read once for all of the members: they differ only in the
     # modules they hold. Empty where a checked file mixes one of those in.
+    # plain holds more of them (plain_classes).
     # @rbs facts: Facts
     # @rbs texts: Hash[String, String]
-    #: (Facts, Hash[String, String]) -> Hash[String, Set[String]]
-    def ancestries(facts, texts)
+    # @rbs plain: Array[String]
+    #: (Facts, Hash[String, String], ?Array[String]) -> Hash[String, Set[String]]
+    def ancestries(facts, texts, plain = [])
       mixes = /\b(?:include|prepend|extend)\b[^\n]*\b(?:ActionController|AbstractController)::/
       return {} if texts.each_value.any? { mixes.match?(_1) }
 
       named, settled = known_classes(facts)
-      named.select { |_, namespace| namespace.kind == "class" }
-           .filter_map { |name, _| (ancestors = ancestors_of(name, named, settled, Set.new)) && [name, ancestors] }.to_h
+      settled_lines = named.select { |_, namespace| namespace.kind == "class" }
+                           .filter_map { |name, _| (ancestors = ancestors_of(name, named, settled, Set.new)) && [name, ancestors] }.to_h
+      plain.to_h { [_1, Set[_1, "Object"]] }.merge(settled_lines)
+    end
+
+    # The classes with nothing between them and Object that the texts show
+    # whole and the booted app does not name with its line, as one that a
+    # required file of the app makes: a text gives each no superclass, and
+    # none mixes a module into it.
+    # @rbs shown: Receivers::Hierarchy
+    # @rbs texts: Array[String]
+    #: (Receivers::Hierarchy, Array[String]) -> Array[String]
+    def plain_classes(shown, texts)
+      bare = shown.parents.select { |name, parent| parent.nil? && shown.mixins.fetch(name, []).empty? }.keys
+      mixed = bare.empty? ? [] : texts.flat_map { Outline.mixed(_1, bases: false) } #: Array[String]
+      bare.reject { mixed.include?(_1.split("::").last) }
     end
 
     # What the facts say of each class and module: itself, and its

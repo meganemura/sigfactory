@@ -7,6 +7,8 @@ SHOP = {
   "write" => {
     "config/storage.yml" => "local:\n  service: Disk\n  root: tmp\n",
     "app/models/letter.rb" => letter.("Letter", "has_rich_text :words\n\ndef whole = words\ndef swap = association(:rich_text_words).target = Customer.new\n"),
+    "config/initializers/sieve.rb" => "ActiveSupport.on_load(:action_text_content) { require Rails.root.join(\"lib/sieve\").to_s }\n",
+    "lib/sieve.rb" => "class Sieve < ActionText::Content\n  delegate :fragment, to: :itself\nend\n",
     "app/models/scissors.rb" => <<~RUBY
       class Scissors
         def self.made = ActionText::Content.new("a").fragment
@@ -33,5 +35,6 @@ SHOP = {
 CASES = [
   ["LO1 the reader of a record put there", nil, "Instance[%w[Customer]]", "Letter#whole"],
   ["LO2 a content with no initialize", nil, "nil", "Scissors.bare"],
-  ["LO3 a content that YAML made", nil, "nil", "Scissors.revived"]
+  ["LO3 a content that YAML made", nil, "nil", "Scissors.revived"],
+  ["LO4 a fragment that a class below the content answers", nil, ":untyped", "Scissors.made"]
 ].freeze
