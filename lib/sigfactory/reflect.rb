@@ -3480,7 +3480,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       every = modules
       answering = {} #: Hash[untyped, bool]
       answering.compare_by_identity
-      [*bases, *every.select { |mod| Class === mod && bases.any? { ancestors_of(mod).include?(_1) } }].each { |klass| ancestors_of(klass).each { answering[_1] = true } }
+      [*bases, *every.select { |mod| Class === mod && bases.any? { ask(mod, :<=, _1) } }].each { |klass| ancestors_of(klass).each { answering[_1] = true } }
       found = {} #: Hash[String, Array[String]]
       every.each do |mod|
         next if made.key?(mod) || (Class === mod && !answering.key?(mod))
