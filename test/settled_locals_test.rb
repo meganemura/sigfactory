@@ -12,7 +12,7 @@ class SettledLocalsTest < Minitest::Test
     column = at - (text[0...at].rindex("\n") || -1) - 1
     message ||= plain[at..].start_with?("tip") ? "Cannot pass a value of type `nil` as an argument of type `::String`" : "Type `nil` does not have method `x`"
     row = Sigfactory::Diagnostic.new(path: "a.rb", line:, column:, severity: "error", id: "Ruby::NoMethod", message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
-    Sigfactory::SettledLocals.new { plain }.settled?(row)
+    Sigfactory::SettledLocals.new(->(name) { name == "total=" }) { plain }.settled?(row)
   end
 
   def test_a_line_above_settles_the_local
@@ -49,5 +49,20 @@ class SettledLocalsTest < Minitest::Test
      "def a\n  Process.waitpid(pid)\n  out.close\n  if $?.«success?»\n    1\n  end\nend\n"].each { assert settled?(_1, STATUS), _1 }
     ["raise unless $?.«success?»\n", "`ls` if go\n$?.«success?»\n", "Process.wait(pid, Process::WNOHANG)\n$?.«success?»\n", "box.system(1)\n$?.«success?»\n",
      "def system(*) = nil\nsystem(1)\n$?.«success?»\n", "`ls`\ndef a = $?.«success?»\n", "begin\n  `ls`\nrescue\n  $?.«success?»\nend\n"].each { refute settled?(_1, STATUS), _1 }
+  end
+
+  READER = "Type `(::String | nil)` does not have method `<<`"
+
+  def test_a_line_above_wrote_the_attribute
+    ["note.body = \"a\"\nnote.body «<<» \"b\"\n", "note.body = \"a \#{1}\" \\n  \"b\"\nif go\n  note.body «<<» \"b\"\nend\n",
+     "note.body = \"a\" + more\nnote.body «<<» \"b\"\n",
+     "if go\n  note.body = \"a\"\nelsif stay\n  note.body = \"b\"\n  note.body << \"c\" if go\nelse\n  return\nend\nnote.body «<<» \"b\"\n",
+     "note.body = \"a\"\nnote.body << \"b\"\nnote.title = \"c\"\nputs note.title\nnote.body «<<» \"b\"\n"].each { assert settled?("note = Note.new\n#{_1}", READER), _1 }
+    ["note.body «<<» \"b\"\n", "note.body = text\nnote.body «<<» \"b\"\n", "note.body = \"a\" if go\nnote.body «<<» \"b\"\n", "note.body = \"a\"\nnote.reload\nnote.body «<<» \"b\"\n",
+     "if go\n  note.body = \"a\"\nend\nnote.body «<<» \"b\"\n", "if go\n  note.body = \"a\"\nelse\n  puts 1\nend\nnote.body «<<» \"b\"\n",
+     "if go\n  note.body = \"a\"\n  clear(note)\nelse\n  return\nend\nnote.body «<<» \"b\"\n",
+     "note.body = \"a\"\nnote.title = 1\nnote.titel\nnote.body «<<» \"b\"\n", "note.body = \"a\"\nputs note.total\nnote.body «<<» \"b\"\n", "note.body = \"a\"\nclear(note)\nnote.body «<<» \"b\"\n", "note.body = \"a\"\nnote = Note.new\nnote.body «<<» \"b\"\n", "note.body = \"a\"\nnote.total = 1\nnote.body «<<» \"b\"\n",
+     "note.body = \"a\"\nnote.body = nil\nnote.body «<<» \"b\"\n", "other.body = \"a\"\nnote.body «<<» \"b\"\n", "note.title = \"a\"\nnote.body «<<» \"b\"\n",
+     "note.total = \"a\"\nnote.total «<<» \"b\"\n"].each { refute settled?("note = Note.new\nother = Note.new\n#{_1}", READER), _1 }
   end
 end

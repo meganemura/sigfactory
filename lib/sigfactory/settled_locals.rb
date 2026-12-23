@@ -2,11 +2,12 @@
 # rbs_inline: enabled
 
 require "prism"
+require "set"
 require_relative "diagnosis"
 
 module Sigfactory
   # The refusals that take a value for nil where the lines above say it is
-  # none. Two of the checker's readings give one:
+  # none. Three of the checker's readings give one:
   #
   #     tags = nil
   #     names.each do |name|
@@ -20,6 +21,11 @@ module Sigfactory
   #
   #     Process.wait(pid)
   #     raise "it failed" unless $?.success?
+  #
+  # Nor does it follow a writer to its reader:
+  #
+  #     note.body = "Your order was changed:\n"
+  #     note.body << changes
   #
   # Such a refusal is no finding where the read comes after a line that
   # settles the value, on every way to it. The lines are read outward from the
@@ -38,8 +44,13 @@ module Sigfactory
     NIL = /\A(?:Type `nil` does not have method|Cannot pass a value of type `nil` as an argument)/ #: Regexp
     STATUS = /\AType `\(::Process::Status \| nil\)` does not have method/ #: Regexp
 
+    READER = /\AType `\((?:::String \| nil|nil \| ::String)\)` does not have method/ #: Regexp
+
     # The statements that hold only where their argument is not nil.
     ASSERTS = %i[refute_nil assert_not_nil assert].freeze #: Array[Symbol]
+
+    # The statements that nothing comes after.
+    LEAVES = [Prism::ReturnNode, Prism::NextNode, Prism::BreakNode].freeze #: Array[Class]
 
     # What runs a process to its end and sets `$?`, or raises.
     RUNS = %i[system `].freeze #: Array[Symbol]
@@ -49,11 +60,15 @@ module Sigfactory
     ANSWERED = /\bdef\s+(?:self\.)?(?:system|`|wait2?|waitpid2?)(?![\w?!=])/ #: Regexp
 
     # @rbs @text: ^(String) -> String?
+    # @rbs @defines: ^(String) -> bool
     # @rbs @trees: Hash[String, Prism::ProgramNode]
 
+    # defines says whether the app may define a method of that name itself.
+    # @rbs defines: ^(String) -> bool
     # @rbs &text: (String) -> String?
-    #: () { (String) -> String? } -> void
-    def initialize(&text)
+    #: (^(String) -> bool) { (String) -> String? } -> void
+    def initialize(defines, &text)
+      @defines = defines
       @text = text
       @trees = {}
     end
@@ -61,7 +76,7 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def settled?(diagnostic)
-      return false unless NIL.match?(diagnostic.message) || STATUS.match?(diagnostic.message)
+      return false unless [NIL, STATUS, READER].any? { _1.match?(diagnostic.message) }
 
       text = @text.call(diagnostic.path) or return false
       program = @trees[diagnostic.path] ||= Prism.parse(text).value
@@ -73,6 +88,12 @@ module Sigfactory
         NIL.match?(diagnostic.message) && once?(way, read.name) && above?(way) { said(_1, read.name) }
       when Prism::GlobalVariableReadNode
         STATUS.match?(diagnostic.message) && read.name == :$? && !ANSWERED.match?(text) && above?(way) { ran(_1) }
+      when Prism::CallNode
+        local = read.receiver
+        return false unless READER.match?(diagnostic.message) && local.is_a?(Prism::LocalVariableReadNode) && read.arguments.nil? && read.block.nil?
+
+        names = [read.name.to_s, "#{read.name}="]
+        names.none? { @defines.call(_1) } && above?(way) { given(_1, local.name, read.name, attributes(way, local.name)) }
       else false
       end
     end
@@ -130,11 +151,37 @@ module Sigfactory
 
         before = around.compact_child_nodes.take_while { !_1.equal?(child) }
         before.reverse_each do |node|
-          word = around.is_a?(Prism::StatementsNode) ? yield(node) : (false if touched?(node, &block))
+          word = around.is_a?(Prism::StatementsNode) ? word(node, &block) : (false if touched?(node, &block))
           return word unless word.nil?
         end
       end
       false
+    end
+
+    # What the block says of a statement. An `if` with an `else` settles the
+    # value where each branch does or leaves.
+    # @rbs node: Prism::Node?
+    # @rbs &block: (Prism::Node) -> bool?
+    #: (Prism::Node?) { (Prism::Node) -> bool? } -> bool?
+    def word(node, &block)
+      return if node.nil?
+
+      branches = branches(node)
+      return true if branches&.all? { |body| LEAVES.include?(body.last.class) || body.reverse.lazy.map { word(_1, &block) }.find { !_1.nil? } }
+
+      yield node
+    end
+
+    # The statements of each branch of an `if` that has an `else`.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Array[Array[Prism::Node]]?
+    def branches(node)
+      case node
+      when Prism::IfNode
+        rest = branches(node.subsequent) or return
+        [node.statements&.body || [], *rest]
+      when Prism::ElseNode then [node.statements&.body || []]
+      end
     end
 
     # Whether the child runs only where a local holds a value: `tags` alone,
@@ -201,6 +248,68 @@ module Sigfactory
       else false
       end
     end
+
+    # What a statement says of an attribute of the object a local holds: true
+    # where it writes a string to it, nil where it reads the attribute, reads
+    # or writes another that the app does not define, or leaves the local
+    # alone, and false for all else, since what the object is handed to may
+    # write it.
+    # @rbs node: Prism::Node
+    # @rbs local: Symbol
+    # @rbs name: Symbol
+    # @rbs others: Set[Symbol]
+    #: (Prism::Node, Symbol, Symbol, Set[Symbol]) -> bool?
+    def given(node, local, name, others)
+      if node.is_a?(Prism::CallNode) && node.name == :"#{name}=" && of?(node.receiver, local)
+        value = node.arguments&.arguments&.first
+        return text?(value)
+      end
+      false if hands_on?(node, local, name, others)
+    end
+
+    # The attributes that the def, or the file, writes on the object a local
+    # holds, and that the app defines no method for.
+    # @rbs way: Array[Prism::Node]
+    # @rbs local: Symbol
+    #: (Array[Prism::Node], Symbol) -> Set[Symbol]
+    def attributes(way, local)
+      around = way.reverse.find { _1.is_a?(Prism::DefNode) } || way.first or return Set.new
+      found = Set.new #: Set[Symbol]
+      each(around) { |node| found << node.name.to_s.delete_suffix("=").to_sym if node.is_a?(Prism::CallNode) && node.attribute_write? && node.name != :[]= && of?(node.receiver, local) }
+      found.reject { |name| @defines.call(name.to_s) || @defines.call("#{name}=") }.to_set
+    end
+
+    # Whether the value is a string that the text writes out, or one that
+    # more is put behind.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def text?(node)
+      return true if node.is_a?(Prism::StringNode) || node.is_a?(Prism::InterpolatedStringNode)
+
+      node.is_a?(Prism::CallNode) && %i[<< +].include?(node.name) && text?(node.receiver)
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs local: Symbol
+    # @rbs name: Symbol
+    # @rbs others: Set[Symbol]
+    #: (Prism::Node, Symbol, Symbol, Set[Symbol]) -> bool
+    def hands_on?(node, local, name, others)
+      return true if of?(node, local) || writes?(node, local)
+
+      parts = node.compact_child_nodes
+      if node.is_a?(Prism::CallNode) && of?(node.receiver, local)
+        return true if node.name == :"#{name}=" || !(node.name == name || others.include?(node.name.to_s.delete_suffix("=").to_sym))
+
+        parts = parts.drop(1)
+      end
+      parts.any? { hands_on?(_1, local, name, others) }
+    end
+
+    # @rbs node: Prism::Node?
+    # @rbs local: Symbol
+    #: (Prism::Node?, Symbol) -> bool
+    def of?(node, local) = node.is_a?(Prism::LocalVariableReadNode) && node.name == local
 
     # Whether a statement ran a process: nil where it did not, since `$?`
     # keeps its value.

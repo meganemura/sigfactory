@@ -2,7 +2,7 @@
 
 module Sigfactory
   # The refusals that take a value for nil where the lines above say it is
-  # none. Two of the checker's readings give one:
+  # none. Three of the checker's readings give one:
   #
   #     tags = nil
   #     names.each do |name|
@@ -16,6 +16,11 @@ module Sigfactory
   #
   #     Process.wait(pid)
   #     raise "it failed" unless $?.success?
+  #
+  # Nor does it follow a writer to its reader:
+  #
+  #     note.body = "Your order was changed:\n"
+  #     note.body << changes
   #
   # Such a refusal is no finding where the read comes after a line that
   # settles the value, on every way to it. The lines are read outward from the
@@ -35,8 +40,13 @@ module Sigfactory
 
     STATUS: Regexp
 
+    READER: Regexp
+
     # The statements that hold only where their argument is not nil.
     ASSERTS: Array[Symbol]
+
+    # The statements that nothing comes after.
+    LEAVES: Array[Class]
 
     # What runs a process to its end and sets `$?`, or raises.
     RUNS: Array[Symbol]
@@ -48,11 +58,15 @@ module Sigfactory
 
     @trees: Hash[String, Prism::ProgramNode]
 
+    @defines: ^(String) -> bool
+
     @text: ^(String) -> String?
 
+    # defines says whether the app may define a method of that name itself.
+    # @rbs defines: ^(String) -> bool
     # @rbs &text: (String) -> String?
-    # : () { (String) -> String? } -> void
-    def initialize: () { (String) -> String? } -> void
+    # : (^(String) -> bool) { (String) -> String? } -> void
+    def initialize: (^(String) -> bool) { (String) -> String? } -> void
 
     # @rbs diagnostic: Diagnostic
     # : (Diagnostic) -> bool
@@ -88,6 +102,18 @@ module Sigfactory
     # : (Array[Prism::Node]) { (Prism::Node) -> bool? } -> bool
     def above?: (Array[Prism::Node]) { (Prism::Node) -> bool? } -> bool
 
+    # What the block says of a statement. An `if` with an `else` settles the
+    # value where each branch does or leaves.
+    # @rbs node: Prism::Node?
+    # @rbs &block: (Prism::Node) -> bool?
+    # : (Prism::Node?) { (Prism::Node) -> bool? } -> bool?
+    def word: (Prism::Node?) { (Prism::Node) -> bool? } -> bool?
+
+    # The statements of each branch of an `if` that has an `else`.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Array[Prism::Node]]?
+    def branches: (Prism::Node?) -> Array[Array[Prism::Node]]?
+
     # Whether the child runs only where a local holds a value: `tags` alone,
     # or among what `&&` joins, as the condition or in front of it.
     # @rbs around: Prism::Node
@@ -118,6 +144,43 @@ module Sigfactory
     # @rbs name: Symbol
     # : (Prism::Node, Symbol) -> bool
     def writes?: (Prism::Node, Symbol) -> bool
+
+    # What a statement says of an attribute of the object a local holds: true
+    # where it writes a string to it, nil where it reads the attribute, reads
+    # or writes another that the app does not define, or leaves the local
+    # alone, and false for all else, since what the object is handed to may
+    # write it.
+    # @rbs node: Prism::Node
+    # @rbs local: Symbol
+    # @rbs name: Symbol
+    # @rbs others: Set[Symbol]
+    # : (Prism::Node, Symbol, Symbol, Set[Symbol]) -> bool?
+    def given: (Prism::Node, Symbol, Symbol, Set[Symbol]) -> bool?
+
+    # The attributes that the def, or the file, writes on the object a local
+    # holds, and that the app defines no method for.
+    # @rbs way: Array[Prism::Node]
+    # @rbs local: Symbol
+    # : (Array[Prism::Node], Symbol) -> Set[Symbol]
+    def attributes: (Array[Prism::Node], Symbol) -> Set[Symbol]
+
+    # Whether the value is a string that the text writes out, or one that
+    # more is put behind.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def text?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs local: Symbol
+    # @rbs name: Symbol
+    # @rbs others: Set[Symbol]
+    # : (Prism::Node, Symbol, Symbol, Set[Symbol]) -> bool
+    def hands_on?: (Prism::Node, Symbol, Symbol, Set[Symbol]) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs local: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def of?: (Prism::Node?, Symbol) -> bool
 
     # Whether a statement ran a process: nil where it did not, since `$?`
     # keeps its value.

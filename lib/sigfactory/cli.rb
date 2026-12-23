@@ -1646,7 +1646,8 @@ module Sigfactory
       joined = JoinedTables.new(facts) { text_of(_1) }
       structs = OpenStructs.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
       loaded = LoadedMethods.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
-      settled = SettledLocals.new { text_of(_1) }
+      own = nil #: Array[Redefined::Definition]?
+      settled = SettledLocals.new(->(name) { (own ||= Redefined.definitions(@workspace.other_texts([]))).any? { |one| ClosedWorld.gives?(one, name) } }) { text_of(_1) }
       factories = FactoryNames.new { text_of(_1) }
       blocks = TestBlocks.new { text_of(_1) }
       gaps = LibraryGaps.new { text_of(_1) }

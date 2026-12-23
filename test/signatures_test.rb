@@ -436,6 +436,19 @@ class SignaturesTest < Minitest::Test
     refute_match(/^interface ::Order::_Unsaved\n(  .*def .*\n)*  .*def customer:/, order)
   end
 
+  # The parent of a record can be of the record's own model, and then the
+  # interface reads it unsaved. It is tested by `parent && parent.sku` all the
+  # same, so the reader stays pure there.
+  def test_an_association_to_the_same_model_stays_pure_on_the_unsaved_record
+    shop = Shop.facts
+    parented = shop.with(models: shop.models.map do |model|
+      model.name == "LineItem" ? model.with(associations: model.associations + [model.associations.find { _1.name == "order" }.with(name: "parent", model: "LineItem", held: false, ids: nil)]) : model
+    end)
+    item = Sigfactory::Signatures.of(parented, Shop.declarations, Shop.outlines).fetch("line_item.rbs")
+    assert_includes item, "  %a{pure} def parent: () -> ::LineItem?\n"
+    assert_match(/^interface ::LineItem::_Unsaved\n(  .*\n)*  %a\{pure\} def parent: \(\) -> \(::LineItem & ::LineItem::_Unsaved\)\?\n/, item)
+  end
+
   # create saves, and its block still runs before the row is written. The
   # record create! gives may be unsaved too, where an after_create raises
   # ActiveRecord::Rollback.

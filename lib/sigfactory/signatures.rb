@@ -6862,7 +6862,9 @@ module Sigfactory
       # passed through `tap`, `increment`, or a def of the app that
       # returns self would read its id as never nil. A line the model
       # declares keeps its parameters, with the model's own type read as
-      # the unsaved record: wider, as a record of either state fits it. A
+      # the unsaved record: wider, as a record of either state fits it. It
+      # keeps its annotations too, so a parent of the same model stays tested
+      # by `parent && parent.name`, as every other association is. A
       # method of an ancestor takes anything, and gives the unsaved record
       # where it always returns its receiver and untyped where it may.
       # @rbs record: Array[String]
@@ -6873,14 +6875,14 @@ module Sigfactory
         lines = [] #: Array[String]
         selfish = {} #: Hash[String, String]
         record.each do |line|
-          name, type = line.match(/\A(?:%a\{[^}]*\} )*def ([^:\s]+): (.*)\z/m)&.captures
+          marks, name, type = line.match(/\A((?:%a\{[^}]*\} )*)def ([^:\s]+): (.*)\z/m)&.captures
           next unless name && type && !name.start_with?("self.")
 
           written << name
           type = Signatures.handed_on(type, @model.name) or next
 
           selfish[name] = type
-          lines << "def #{name}: #{type}" unless @unsaved.key?(name.delete("`"))
+          lines << "#{marks}def #{name}: #{type}" unless @unsaved.key?(name.delete("`"))
         end
         record.each do |line|
           new_name, old_name = line.match(/\Aalias (`[^`]+`|\S+) (`[^`]+`|\S+)\z/)&.captures
