@@ -4,7 +4,7 @@
 # types, its associations, enums, and scopes, the shape of every class and
 # module the app's own code defines, and what the app answers about each name
 # the app's own signature files declare. It runs inside the app process (through
-# `bin/rails runner`), so it loads nothing of sigfactory but Inputs, and nothing
+# `bin/rails runner`), so it loads nothing of sigfactory but Inputs and Recorders, and nothing
 # outside the standard library. Asked about the methods a shipped contract
 # stands on, it loads Definitions too, which reads them with Prism.
 # Everything after it reads the JSON.
@@ -166,58 +166,6 @@ module Sigfactory
     KEYWORD: Regexp
 
     DECLARED: Hash[String, ^(untyped) -> Hash[Symbol, untyped]]
-
-    # The options of each enum call, by class and enum name. Rails keeps only
-    # the mapping, and the method names depend on the options.
-    # A class hashes by identity, so two classes of one name stay apart.
-    ENUM_OPTIONS: Hash[untyped, Hash[String, Hash[Symbol, untyped]]]
-
-    # The target of each delegate_missing_to call, by class. Rails keeps it
-    # only inside the method_missing it writes.
-    MISSING_TARGETS: Hash[untyped, String]
-
-    # Records the target of every delegate_missing_to call made after it is
-    # installed.
-    module MissingRecorder
-      # @rbs target: untyped
-      # @rbs options: untyped
-      # : (untyped, **untyped) -> untyped
-      def delegate_missing_to: (untyped, **untyped) -> untyped
-    end
-
-    # The module each scope's block makes, by class and scope name, nil for
-    # a scope with no block. Rails keeps it only inside the method it
-    # defines for the scope.
-    SCOPE_EXTENSIONS: Hash[untyped, Hash[String, Module?]]
-
-    # The file and line of each scope's body, by class and scope name, nil
-    # for a body that is not a block. Rails keeps the body only inside the
-    # method it defines, and the method's own place is Rails's file.
-    SCOPE_BODIES: Hash[untyped, Hash[String, [ String, Integer ]?]]
-
-    # Records the extension of every scope defined after it is installed,
-    # built from the block as Rails builds it. A scope with no block is
-    # recorded too, as it replaces a superclass's scope of the same name.
-    module ScopeRecorder
-      # @rbs name: untyped
-      # @rbs body: untyped
-      # : (untyped, untyped) ?{ (?) [self: Module] -> untyped } -> untyped
-      def scope: (untyped, untyped) ?{ (?) [self: Module] -> untyped } -> untyped
-    end
-
-    # Records the options of every enum call made after it is installed.
-    module EnumRecorder
-      # @rbs name: untyped
-      # @rbs values: untyped
-      # @rbs options: untyped
-      # : (untyped, ?untyped, **untyped) -> untyped
-      def enum: (untyped, ?untyped, **untyped) -> untyped
-    end
-
-    # The modules Reflect itself prepends to record what Rails keeps no
-    # record of. They are sigfactory's, not the app's or a library's, so no
-    # list of the facts names them, and no signature an app gets does.
-    RECORDERS: Array[Module]
 
     # Every class and module the process holds, less the ones that stand in
     # for another (stands_in?).
@@ -988,8 +936,37 @@ module Sigfactory
       # writes on the abstract adapter.
       OWNERS: Hash[Symbol, String]
 
+      # The methods between them: Rails 8.2 hands a statement over as a
+      # QueryIntent, and the versions before it do not have that class.
+      EXECUTED: Hash[Symbol, String]
+
+      # The body of exec_update and of exec_delete. A premise on them would
+      # refuse Rails 8.2, which keeps both, deprecated and called by no
+      # update or delete, so their text is held here, where the path the
+      # app has is known.
+      COUNTING: String
+
+      INTENDED: Hash[Symbol, String]
+
+      # The methods of a QueryIntent on the way, which its own class answers.
+      INTENT: String
+
+      INTENT_METHODS: Array[Symbol]
+
       # : () -> bool
       def self.sqlite?: () -> bool
+
+      # Whether a def of the running app is the one line COUNTING.
+      # @rbs method: UnboundMethod
+      # : (UnboundMethod) -> bool
+      def self.counting?: (UnboundMethod) -> bool
+
+      # The name of the module whose def answers a method on the objects of
+      # a class, nil where none does.
+      # @rbs klass: untyped
+      # @rbs name: Symbol
+      # : (untyped, Symbol) -> String?
+      def self.answerer: (untyped, Symbol) -> String?
     end
 
     # What a migration's connection is, where the booted app settles it.
@@ -2070,8 +2047,9 @@ module Sigfactory
     # @rbs kind: Symbol
     # @rbs texts: Hash[String, String?]
     # @rbs grouping: bool
-    # : ([String, Integer], String, Symbol, Hash[String, String?], ?grouping: bool) -> ScopeBodies::Reading
-    def self.read_body: ([ String, Integer ], String, Symbol, Hash[String, String?], ?grouping: bool) -> ScopeBodies::Reading
+    # @rbs seen: bool
+    # : ([String, Integer], String, Symbol, Hash[String, String?], ?grouping: bool, ?seen: bool) -> ScopeBodies::Reading
+    def self.read_body: ([ String, Integer ], String, Symbol, Hash[String, String?], ?grouping: bool, ?seen: bool) -> ScopeBodies::Reading
 
     # The reads of a relation or a proxy of the model that may be grouped.
     # A grouped relation answers minimum, maximum, count, and size with a
@@ -2803,8 +2781,7 @@ module Sigfactory
       # : (untyped) -> String?
       def name_of: (untyped) -> String?
 
-      # The names of the named modules, without the ones Reflect itself
-      # prepends to record what Rails keeps no record of.
+      # The names of the named modules.
       # @rbs modules: Array[untyped]
       # : (Array[untyped]) -> Array[String]
       def names: (Array[untyped]) -> Array[String]

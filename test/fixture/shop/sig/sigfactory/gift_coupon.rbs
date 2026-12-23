@@ -111,6 +111,7 @@ class ::GiftCoupon < ::Coupon
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::GiftCoupon
   def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::GiftCoupon
+  def destroy: () -> (::GiftCoupon | bool)?
   def destroy!: () -> (::GiftCoupon | true)
   def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> ::GiftCoupon
   def increment!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> ::GiftCoupon
@@ -118,6 +119,7 @@ class ::GiftCoupon < ::Coupon
   def save!: (**untyped) ?{ (untyped) -> untyped } -> true?
   def toggle: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> ::GiftCoupon
   def toggle!: (:id | :code | :percent | :expires_on | :type | ::String attribute) -> bool?
+  def touch: (*untyped names, ?time: untyped) -> (bool | [ nil, nil ])?
   def update: (?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation | ::Array[::Order]) -> bool?
             | ({ ?id: ::Integer, ?code: untyped, ?percent: ::Integer, ?expires_on: ::Date?, ?type: ::String?, ?orders: ::Order::ActiveRecord_Associations_CollectionProxy | ::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation | ::Array[::Order] } attributes) -> bool?
             | (::Hash[::String, untyped] attributes) -> bool?
@@ -140,6 +142,7 @@ class ::GiftCoupon < ::Coupon
   def self.any?: () -> bool | () { (::GiftCoupon) -> untyped } -> bool | (untyped pattern) -> bool
   def self.count: () { (::GiftCoupon) -> untyped } -> ::Integer | (?untyped column_name) -> ::Integer
   def self.delete_all: () -> ::Integer
+  def self.destroy_all: () -> ::Array[::GiftCoupon]
   def self.distinct: (?untyped value) -> (::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)
   def self.except: (*untyped skips) -> (::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)
   def self.excluding: (*untyped records) -> (::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)
@@ -166,6 +169,7 @@ class ::GiftCoupon < ::Coupon
   def self.unscope: (*untyped args) -> (::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)
   def self.unscoped: () -> ::GiftCoupon::ActiveRecord_Relation | [T] () { () -> T } -> T
   def self.update_all: (untyped) -> ::Integer
+  def self.with_recursive: (*untyped args) -> (::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)
   def self.without: (*untyped records) -> (::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::GiftCoupon?
   def self.or: ((::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)) -> (::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)
@@ -289,6 +293,7 @@ interface ::GiftCoupon::_Unsaved
   %a{pure} def percent: () -> ::Integer?
   def decrement: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
   def decrement!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
+  def destroy: () -> ((::GiftCoupon & ::GiftCoupon::_Unsaved) | bool)?
   def destroy!: () -> ((::GiftCoupon & ::GiftCoupon::_Unsaved) | true)
   def increment: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
   def increment!: (:id | :code | :percent | :expires_on | :type | ::String attribute, ?untyped by, ?touch: untyped) -> (::GiftCoupon & ::GiftCoupon::_Unsaved)
@@ -319,6 +324,7 @@ class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation
   def any?: () -> bool | () { (::GiftCoupon) -> untyped } -> bool | (untyped pattern) -> bool
   def count: () { (::GiftCoupon) -> untyped } -> ::Integer | (?untyped column_name) -> ::Integer
   def delete_all: () -> ::Integer
+  def destroy_all: () -> ::Array[::GiftCoupon]
   def distinct: (?untyped value) -> ::GiftCoupon::ActiveRecord_Relation
   def each: () { (::GiftCoupon) -> void } -> ::Array[::GiftCoupon] | () -> ::Enumerator[::GiftCoupon, ::Array[::GiftCoupon]]
   def empty?: () -> bool
@@ -354,6 +360,8 @@ class ::GiftCoupon::ActiveRecord_Relation < ::ActiveRecord::Relation
   def to_ary: () -> ::Array[::GiftCoupon]
   def unscope: (*untyped args) -> ::GiftCoupon::ActiveRecord_Relation
   def update_all: (untyped) -> ::Integer
+  def with: (*untyped args) -> ::GiftCoupon::ActiveRecord_Relation
+  def with_recursive: (*untyped args) -> ::GiftCoupon::ActiveRecord_Relation
   def without: (*untyped records) -> ::GiftCoupon::ActiveRecord_Relation
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::GiftCoupon?
   def or: ((::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)) -> ::GiftCoupon::ActiveRecord_Relation
@@ -488,6 +496,8 @@ class ::GiftCoupon::ActiveRecord_AssociationRelation < ::ActiveRecord::Associati
   def annotate: (*untyped args) -> ::GiftCoupon::ActiveRecord_AssociationRelation
   def any?: () -> bool | () { (::GiftCoupon) -> untyped } -> bool | (untyped pattern) -> bool
   def count: () { (::GiftCoupon) -> untyped } -> ::Integer | (?untyped column_name) -> ::Integer
+  def delete_all: () -> ::Integer
+  def destroy_all: () -> ::Array[::GiftCoupon]
   def distinct: (?untyped value) -> ::GiftCoupon::ActiveRecord_AssociationRelation
   def each: () { (::GiftCoupon) -> void } -> ::Array[::GiftCoupon] | () -> ::Enumerator[::GiftCoupon, ::Array[::GiftCoupon]]
   def empty?: () -> bool
@@ -521,10 +531,11 @@ class ::GiftCoupon::ActiveRecord_AssociationRelation < ::ActiveRecord::Associati
   def to_a: () -> ::Array[::GiftCoupon]
   def to_ary: () -> ::Array[::GiftCoupon]
   def unscope: (*untyped args) -> ::GiftCoupon::ActiveRecord_AssociationRelation
+  def update_all: (untyped) -> ::Integer
+  def with: (*untyped args) -> ::GiftCoupon::ActiveRecord_AssociationRelation
+  def with_recursive: (*untyped args) -> ::GiftCoupon::ActiveRecord_AssociationRelation
   def without: (*untyped records) -> ::GiftCoupon::ActiveRecord_AssociationRelation
-  def delete_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def update_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::GiftCoupon?
   def or: ((::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)) -> ::GiftCoupon::ActiveRecord_AssociationRelation
   def merge: (::Sigfactory::Unextended other) -> ::GiftCoupon::ActiveRecord_AssociationRelation
@@ -691,6 +702,8 @@ class ::GiftCoupon::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::
   def to_ary: () -> ::Array[::GiftCoupon]
   def unscope: (*untyped args) -> ::GiftCoupon::ActiveRecord_AssociationRelation
   def update_all: (untyped) -> ::Integer
+  def with: (*untyped args) -> ::GiftCoupon::ActiveRecord_AssociationRelation
+  def with_recursive: (*untyped args) -> ::GiftCoupon::ActiveRecord_AssociationRelation
   def without: (*untyped records) -> ::GiftCoupon::ActiveRecord_AssociationRelation
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::GiftCoupon?
   def or: ((::GiftCoupon::ActiveRecord_Relation | ::GiftCoupon::ActiveRecord_AssociationRelation)) -> ::GiftCoupon::ActiveRecord_AssociationRelation

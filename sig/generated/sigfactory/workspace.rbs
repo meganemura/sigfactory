@@ -34,6 +34,9 @@ module Sigfactory
 
     RUNNER: String
 
+    # The file that process loads before bin/rails.
+    BOOT: String
+
     # The app did not boot, or Reflect failed inside it.
     class BootFailed < StandardError
       attr_reader output: String
