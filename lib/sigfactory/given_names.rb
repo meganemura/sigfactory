@@ -12,10 +12,11 @@ module Sigfactory
   # names out, or nil where a caller the texts do not show may give another.
   #
   # Only a class method qualifies, and only of a class that no text hands on.
-  # Code outside the texts then never holds the class, so each call of the
-  # method is one the texts write. An instance travels to a library too
-  # easily (a job's perform, a Rack app's call), so an instance method's
-  # callers are never all known.
+  # Code outside the texts then holds the class only through one of its
+  # objects, by `object.class`, and the calls that the app's libraries write
+  # of the name come with the texts (LibraryCalls). An instance travels to a
+  # library too easily (a job's perform, a Rack app's call), so an instance
+  # method's callers are never all known.
   #
   # It knows Prism and nothing of Rails or files.
   class GivenNames
@@ -52,6 +53,7 @@ module Sigfactory
     #: (Symbol) -> bool
     def self.rubys?(name) = RUBYS.include?(name) || name.match?(/\A(?:to_|respond_to)|_missing\??\z|\W\z/)
 
+
     # @rbs @calls: Hash[Symbol, Array[Prism::CallNode]]
     # @rbs @above: Set[String]
     # @rbs @named: Set[String]
@@ -65,12 +67,47 @@ module Sigfactory
     # @rbs @unread: Array[String]
     # @rbs @partly: Array[Regexp]
 
+    # The class methods of the texts that call by a name a parameter holds,
+    # each as `Box.load`: the ones whose callers in the libraries this class
+    # has to know.
+    #: (Array[String]) -> Array[String]
+    def self.asked(texts)
+      by_name = ClosedWorld::SENDS + ClosedWorld::TRIES + ClosedWorld::METHOD_OBJECTS
+      written = /\b(?:#{Regexp.union(by_name.map(&:to_s)).source})\b/
+      texts.flat_map do |text|
+        next [] unless text.match?(/\bdef self\./) && text.match?(written)
+
+        found = [] #: Array[String]
+        pending = [[Prism.parse(text).value, "", nil]] #: Array[[Prism::Node, String, Prism::DefNode?]]
+        while (entry = pending.pop)
+          node, owner, method = entry
+          case node
+          when Prism::ClassNode, Prism::ModuleNode then owner = node.name.to_s
+          when Prism::DefNode then method = node
+          when Prism::CallNode
+            read = node.arguments&.arguments&.first
+            taken = method&.receiver.is_a?(Prism::SelfNode) ? method&.parameters&.requireds || [] : [] #: Array[Prism::Node]
+            if by_name.include?(node.name) && read.is_a?(Prism::LocalVariableReadNode) && taken.any? { _1.is_a?(Prism::RequiredParameterNode) && _1.name == read.name }
+              found << "#{owner}.#{method&.name}"
+            end
+          end
+          node.compact_child_nodes.each { pending << [_1, owner, method] }
+        end
+        found
+      end.uniq.sort
+    end
+
+    # @rbs @callers: Hash[String, Array[Array[String?]?]]
+
     # Unread are sources that hold Ruby no one parsed, such as a template
     # with no handler sigfactory reads. Others are the trees of files the
     # check leaves out: a script that spells `:load` for its own ends names no
-    # method of a class it never mentions.
-    #: (Array[Prism::Node], ?Array[String], ?Array[Prism::Node]) -> void
-    def initialize(trees, unread = [], others = [])
+    # method of a class it never mentions. Callers are what the calls that
+    # may reach each method from the app's libraries pass (LibraryCalls), by
+    # the method as `asked` gives it. No method that it lacks is settled.
+    #: (Array[Prism::Node], ?Array[String], ?Array[Prism::Node], ?Hash[String, Array[Array[String?]?]]) -> void
+    def initialize(trees, unread = [], others = [], callers = {})
+      @callers = callers
       @unread = unread
       @calls = {}
       @above = Set.new
@@ -111,8 +148,120 @@ module Sigfactory
       calls = @calls.fetch(method.name, []).reject { short?(_1, index) }
       return nil if calls.empty?
 
-      names = calls.map { |call| given(call, index) }
-      names.include?(nil) ? nil : names.compact.uniq
+      outside = @callers["#{owner}.#{method.name}"] or return nil
+      names = calls.map { |call| given(call, index) }.uniq
+      return nil if names.include?(nil)
+      # The readers of the texts judge a name where a text spells it, so one
+      # that only a library writes is left open.
+      return nil unless outside.select { fits?(method, _1) }.all? { |passed| passed && names.include?(passed[index]&.to_sym) }
+
+      names.compact
+    end
+
+    # The names the sends of the texts call by, where a class method reads
+    # them from a parameter that every call of it gives a symbol: by the
+    # path, the text, and in it the names by the offset of the read. The
+    # method runs nothing that could write the parameter by its name.
+    #: (Hash[String, String]) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def sent(texts)
+      found = {} #: Hash[String, [String, Hash[Integer, Array[String]]]]
+      texts.each do |path, text|
+        next unless text.match?(/\bdef self\./) && text.match?(/\b(?:#{ClosedWorld::SENDS.join("|")})\b/)
+
+        pending = [[Prism.parse(text).value, "", nil]] #: Array[[Prism::Node, String, Prism::DefNode?]]
+        while (entry = pending.pop)
+          node, owner, method = entry
+          case node
+          when Prism::ClassNode, Prism::ModuleNode then owner = node.name.to_s
+          when Prism::SingletonClassNode then owner = ""
+          when Prism::DefNode then method = node
+          when Prism::CallNode
+            read = node.arguments&.arguments&.first
+            if method && !owner.empty? && ClosedWorld::SENDS.include?(node.name) && read.is_a?(Prism::LocalVariableReadNode) && !GivenNames.rebinds?(method) && (names = of(method, owner, read.name))
+              (found[path] ||= [text, {}])[1][read.location.start_offset] = names.map(&:to_s)
+            end
+          end
+          node.compact_child_nodes.each { pending << [_1, owner, method] }
+        end
+      end
+      found
+    end
+
+    # What the whole app shows to a reader of a part of its texts: the names
+    # its sends call by (sent), and the modules a library holds, which a
+    # text of the app only opens again.
+    Known = Data.define(
+      :sent, #: Hash[String, [String, Hash[Integer, Array[String]]]]
+      :libraries #: Set[String]
+    )
+
+    NONE = Known.new(sent: Hash.new.freeze, libraries: Set.new.freeze) #: Known
+
+    # Runs the block with what the whole app shows.
+    # @rbs [T] (Known) { () -> T } -> T
+    def self.knowing(known)
+      before = @known
+      begin
+        @known = known
+        yield
+      ensure
+        @known = before
+      end
+    end
+
+    # @rbs self.@known: Known?
+
+    #: () -> Known
+    def self.known = @known || NONE
+
+    # Whether the block of knowing runs. Outside it no one says which
+    # modules a library holds, so a reader takes a name for no more than the
+    # text around it settles.
+    #: () -> bool
+    def self.whole? = !@known.nil?
+
+    #: (String) -> bool
+    def self.library?(name) = known.libraries.include?(name.delete_prefix("::"))
+
+    # The names by the offset of each read, for this text at the path.
+    #: (String, String) -> Hash[Integer, Array[String]]
+    def self.names_in(path, text)
+      kept = known.sent[path]
+      kept && kept[0] == text ? kept[1] : {}
+    end
+
+    # The same by the read's node in the text's tree.
+    #: (String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]
+    def self.reads(path, text, tree)
+      names = names_in(path, text)
+      return {} if names.empty?
+
+      found = {} #: Hash[Prism::Node, Array[String]]
+      pending = [tree] #: Array[Prism::Node]
+      while (node = pending.pop)
+        found[node] = names.fetch(node.location.start_offset) if node.is_a?(Prism::LocalVariableReadNode) && names.key?(node.location.start_offset)
+        pending.concat(node.compact_child_nodes)
+      end
+      found
+    end
+
+    # Whether a def may write one of its locals by name: it holds a block,
+    # whose binding reaches them, or asks for its own binding, or runs text.
+    # A default runs before the body and may write any of them.
+    # @rbs method: Prism::DefNode
+    #: (Prism::DefNode) -> bool
+    def self.rebinds?(method)
+      pending = [method.parameters, method.body].compact #: Array[Prism::Node]
+      while (node = pending.pop)
+        case node
+        when Prism::BlockNode, Prism::LambdaNode, Prism::DefNode then return true
+        when Prism::CallNode
+          return true if node.name == :binding || ClosedWorld::STRING_EVALS.include?(node.name) || ClosedWorld::METHOD_OBJECTS.include?(node.name)
+          return true if ClosedWorld::SENDS.include?(node.name) && !(node.arguments&.arguments&.first.is_a?(Prism::LocalVariableReadNode) && node.receiver && !node.receiver.is_a?(Prism::SelfNode))
+        end
+        pending.concat(node.compact_child_nodes)
+      end
+      false
     end
 
     # How often a tree binds a local of the name: as a parameter, or by any
@@ -158,6 +307,16 @@ module Sigfactory
 
       parents = @parents[owner] or return false
       parents.all? { _1.nil? || CORE.include?(_1) } && @parents.none? { |_, above| above.include?(owner) }
+    end
+
+    # Whether a call from a library runs the method: Ruby raises on one that
+    # passes more or fewer arguments than it takes.
+    #: (Prism::DefNode, Array[String?]?) -> bool
+    def fits?(method, passed)
+      return true if passed.nil? || (taken = method.parameters).nil?
+
+      least = taken.requireds.size + taken.posts.size
+      passed.size >= least && (!taken.rest.nil? || passed.size <= least + taken.optionals.size)
     end
 
     # A call that passes too few arguments to give the parameter one never

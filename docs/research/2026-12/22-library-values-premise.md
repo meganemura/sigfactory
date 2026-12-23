@@ -8,7 +8,7 @@ Taking every type away wherever such a form stands would have cost Lobsters 286 
 
 **Decision.** These types stay, under one premise with a name, `library values`:
 
-> no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code put together at run time, or a class reached without its constant
+> no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant
 
 - It covers a value that a library holds, and nothing of the app's own. A type of the app's own class, constant, or variable still has to show every write.
 - It covers a hidden name alone. A replacement that spells the name and still leaves the type in place is a defect of the check, as before.
@@ -32,7 +32,8 @@ Calls whose result has a type, with the premise and without it, on the same code
 | CodeTriage | 1,320 to 1,282 (38) | 1,403 to 1,365 (38) |
 | Writebook | 2,251 to 2,251 (0) | 2,322 to 2,322 (0) |
 
-Writebook gets none of these types today: one `instance_variable_set` with a name from a variable already takes them away there.
+Writebook got none of these types then: one `instance_variable_set` with a name from a variable took them away there.
+[Which computed names take a library's type away](22-names-in-sight.md) gave them back.
 
 Of the types taken from method bodies, 35 of 384 method results of Lobsters go without the premise, and 5 of 92 and 2 of 41 instance variables of CodeTriage. Campfire loses none.
 

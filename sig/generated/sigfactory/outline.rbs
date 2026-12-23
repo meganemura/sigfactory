@@ -358,9 +358,13 @@ module Sigfactory
     # library.
     # @rbs text: String
     # @rbs names: Array[String]
-    # At an application boundary an escaped writer can reach any slot,
-    # even when another file supplies its name. A library source audit
-    # still needs positive evidence that a particular slot is written.
+    # possible asks for an app's text what may write a library's variable,
+    # so a symbol or a string of the variable's name counts wherever it
+    # stands, but for a read, and a write under a name that the text
+    # computes counts for the variables that the text spells
+    # (spelled_names). A write that shows no name of the library's is
+    # what its types take for granted that no code does. A library source
+    # audit still needs positive evidence that a slot is written.
     # @rbs possible: bool
     # A template runs on an object of its view class, which view names, so
     # a write on self there is on that object, whatever its name.
@@ -368,13 +372,32 @@ module Sigfactory
     # : (String, Array[String], ?possible: bool, ?view: String?) -> Array[[String, String?]]
     def self.writes_on: (String, Array[String], ?possible: bool, ?view: String?) -> Array[[ String, String? ]]
 
+    # Which names of a library's variables or methods a text spells, for a
+    # write or a definition there under a name that it computes: by a symbol
+    # or a string of the name, with its @ or without
+    # (`%i[request].each { set("@#{_1}") }`), or by an interpolation whose
+    # written part says more than the @ and fits (`"@_req#{rest}"`).
+    # @rbs root: Prism::Node
+    # @rbs names: Array[String]
+    # : (Prism::Node, Array[String]) -> Array[String]
+    def self.spelled_names: (Prism::Node, Array[String]) -> Array[String]
+
+    # What a name must match to be one that holds a given value (GIVEN), or
+    # nothing where no more than the @ is written, or where a written part is
+    # of bytes that are not UTF-8, which no name of a library's holds.
+    # @rbs name: String
+    # : (String) -> Array[Regexp]
+    def self.fitting: (String) -> Array[Regexp]
+
     # The variables a string writes where it is run as Ruby, as
     # `instance_eval("@request = nil")` does. A value it interpolates reads
-    # as a name, so a variable named with one may be any that fits.
+    # as a name, so a variable named with one may be any that fits, or any
+    # that the text around the string spells.
     # @rbs node: Prism::StringNode | Prism::InterpolatedStringNode
     # @rbs names: Array[String]
-    # : (Prism::StringNode | Prism::InterpolatedStringNode, Array[String]) -> Array[String]
-    def self.coded_writes: (Prism::StringNode | Prism::InterpolatedStringNode, Array[String]) -> Array[String]
+    # @rbs root: Prism::Node
+    # : (Prism::StringNode | Prism::InterpolatedStringNode, Array[String], Prism::Node) -> Array[String]
+    def self.coded_writes: (Prism::StringNode | Prism::InterpolatedStringNode, Array[String], Prism::Node) -> Array[String]
 
     # What stands for a value that a string of code interpolates.
     GIVEN: String

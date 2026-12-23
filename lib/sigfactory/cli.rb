@@ -23,6 +23,7 @@ require_relative "undefined_claims"
 require_relative "open_structs"
 require_relative "past_columns"
 require_relative "needed"
+require_relative "or_raise"
 require_relative "ranged_rand"
 require_relative "required_constants"
 require_relative "scarp_project"
@@ -57,6 +58,7 @@ module Sigfactory
     # @rbs @pure_results: Array[String]?
     # @rbs @decisions: Results::Decisions?
     # @rbs @unanswered: Hash[String, String]
+    # @rbs @said_anew: Hash[String, String]
 
     # A signature file sigfactory writes: what reads? and libraries ask about.
     SIGNATURE = File.join(Workspace::SIGNATURES, "x.rbs") #: String
@@ -71,6 +73,7 @@ module Sigfactory
       @workspace = Workspace.new(root, contracts: contracts)
       # The files a project that answered for another one raised on.
       @unanswered = {}
+      @said_anew = {}
       @project = nil
     end
 
@@ -229,7 +232,7 @@ module Sigfactory
     def write_signatures(project, facts, declared, sources)
       unless facts.infer_types
         @workspace.forget_decisions
-        return [@workspace.write_signatures(facts, declared, sources, written: written(project, facts), calls: @workspace.module_calls(project.checked_files)), Results::NONE, []]
+        return [@workspace.write_signatures(facts, declared, sources, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files)), Results::NONE, []]
       end
 
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
@@ -251,14 +254,16 @@ module Sigfactory
       end
       said = [] #: Array[String]
       unless done.rounds.zero?
-        # `void` names no class, so it is counted apart.
+        # `void` and `bot` name no class, so they are counted apart.
         unread = done.decisions.methods.count { _1.type == "void" }
-        methods = done.decisions.methods.count(&:type) - unread
+        stops = done.decisions.methods.count { _1.type == "bot" }
+        methods = done.decisions.methods.count(&:type) - unread - stops
         variables = done.decisions.variables.count(&:type)
         parameters = done.decisions.parameters.count(&:type)
         said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies, " \
                 "and #{count(parameters, "parameter")} from their calls, in #{count(done.rounds, "round")}"
-        said << "wrote void for #{count(unread, "method")} whose value no code reads" unless unread.zero?
+        said << "wrote void for #{count(unread, "method")} whose value no call by name reads" unless unread.zero?
+        said << "wrote bot for #{count(stops, "method")} that always #{stops == 1 ? "raises" : "raise"}" unless stops.zero?
         said << "the types still changed after #{Workspace::ROUNDS} rounds; the ones that changed in the last round stay untyped" if done.bounded
       end
       answering.failed.sort.each { |path, raised| said << unanswered(path, raised) }
@@ -378,8 +383,9 @@ module Sigfactory
     # variables of a method a library made for one of the app's values.
     # @rbs project: Project
     # @rbs facts: Facts
-    #: (Project, Facts) -> Hash[String, String]
-    def written(project, facts) = @workspace.written_variables(project.checked_files, facts)
+    # @rbs declared: Declarations
+    #: (Project, Facts, Declarations) -> Hash[String, String]
+    def written(project, facts, declared) = @workspace.written_variables(project.checked_files, facts, declared)
 
     # The files that the paths a command was given name, from the root: a
     # file as it is, and a folder as every file in it that the check reads,
@@ -635,10 +641,15 @@ module Sigfactory
       true
     end
 
-    # The text of a file of the app's, nil when there is none.
+    # The text of a file of the app's, nil when there is none, or the one the
+    # checker reads in its place (past_raises), so what is asked of the text
+    # and what the checker says of it speak of one text.
     # @rbs path: String
     #: (String) -> String?
     def text_of(path)
+      anew = @said_anew[path]
+      return anew if anew
+
       full = File.join(@workspace.root, path)
       File.file?(full) ? File.read(full, encoding: "UTF-8") : nil
     end
@@ -681,7 +692,7 @@ module Sigfactory
       prepared = prepare(frozen: false) or return 2
       project, facts, _, unsaved, declared, sources = prepared
       wanted = scope(paths, project, facts) or return 2
-      contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts))
+      contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
       built_with_new(ruby_texts(project), facts, json:) if facts.infer_types
       unless facts.held_constants.empty?
@@ -911,7 +922,7 @@ module Sigfactory
           @err.puts "sigfactory: #{Workspace::RESULTS} does not match the checked code; run sigfactory rbs"
           return nil
         end
-        if (stale = @workspace.stale_signature(facts, declared, sources, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files)))
+        if (stale = @workspace.stale_signature(facts, declared, sources, decisions, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files)))
           @err.puts "sigfactory: #{stale} does not match #{Workspace::FACTS}; run sigfactory rbs"
           return nil
         end
@@ -1036,7 +1047,7 @@ module Sigfactory
     # @rbs unsaved: Array[Unsaved::Note]
     #: (Project, Facts, Declarations, Array[Outline::Namespace], Array[Unsaved::Note], ?reads: Array[Guards::Refusal]) -> [Array[Guards::Note], Array[Guards::Refusal]]
     def guarded_code(project, facts, declared, sources, unsaved, reads: [])
-      guards = Signatures.guards(facts, declared, sources, @workspace.contracts, written: written(project, facts))
+      guards = Signatures.guards(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
       @guards = guards
       return [[], []] if guards.empty?
 
@@ -1201,7 +1212,7 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
-      found = without_ranged_rand(project, project.diagnostics(paths, untyped: untyped), paths)
+      found = without_ranged_rand(project, past_raises(project, untyped, paths), paths)
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
         # Tests that the check leaves out run in no process of the app.
         files = ruby_texts(project)
@@ -1243,6 +1254,44 @@ module Sigfactory
         end
       end.to_set
       found.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics with those of each file that holds
+    # `note ||= raise("no note")`, where the checker refused a `bot`, as it
+    # gives them for the text that says the same with `or` (OrRaise). Each
+    # later pass reads that text too, for in the file's own the local is a
+    # `bot`, on which it would find no refusal left.
+    # @rbs project: Project
+    # @rbs untyped: bool
+    # @rbs paths: Array[String]
+    #: (Project, bool, Array[String]) -> Array[[Diagnostic, (Call | Read)?]]
+    def past_raises(project, untyped, paths)
+      project.saying_anew(@said_anew = {}) if @said_anew.any?
+      checked = project.diagnostics(paths, untyped: untyped)
+      refused = checked.map(&:first).select { OrRaise.refused?(_1) }.map(&:path).uniq
+      return checked if refused.empty?
+
+      held = refused.select { _1.end_with?(".rb") }.to_h { [_1, text_of(_1) || ""] }.select { |_, text| OrRaise.may?(text) }
+      return checked if held.empty?
+
+      code = @workspace.other_texts([])
+      own = code.each_value.flat_map { OrRaise.defined_in(_1) }
+      own |= OrRaise::NAMES.select { |name| held.each_value.any? { _1.include?(name.to_s) } && ClosedWorld.may_replace?(code, name.to_s) }
+      calls = project.calls(held.keys).group_by(&:path)
+      texts = held.to_h { |path, text| [path, OrRaise.rewrite(text, calls.fetch(path, []), own)] }.reject { |path, text| text == held.fetch(path) }
+      return checked if texts.empty?
+
+      project.saying_anew(texts)
+      after = project.diagnostics(texts.keys, untyped: untyped)
+      # A file the checker fails on says nothing of the new text.
+      failed = project.failed.keys & texts.keys
+      unless failed.empty?
+        texts = texts.except(*failed)
+        project.saying_anew(texts)
+      end
+      @said_anew = texts
+      rows = checked.reject { |row, _| texts.key?(row.path) } + after.select { |row, _| texts.key?(row.path) }
+      rows.each_with_index.sort_by { |row, at| [row.first.path, at] }.map(&:first)
     end
 
     # The diagnostics without the refusals of a nil that `rand` of a range
@@ -1604,7 +1653,7 @@ module Sigfactory
         owner, _, name = read.callback.partition("#")
         guarding << [owner.delete_prefix("::"), Facts::Untyped.new(subject: "method #{name} (#{read.path}:#{read.line})", reason: read.reason, fix: nil, library: nil)]
       end
-      entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts), calls: @workspace.module_calls(project.checked_files))
+      entries = owned + unread + tests + raking + running + groups + guarding + unsettled(project, facts) + Signatures.untyped(facts, declared, sources, @workspace.contracts, decisions, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files))
       sorted = entries.each_with_index.sort_by { |(owner, _), index| [owner, index] }.map(&:first)
       if json
         sorted.each { |owner, entry| @out.puts JSON.generate({ owner: owner, subject: entry.subject, reason: entry.reason, fix: entry.fix, library: entry.library }) }

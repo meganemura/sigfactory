@@ -35,7 +35,7 @@ module Sigfactory
 
     @generic_tails: bool
 
-    @raise_ends: bool
+    @raise_ends: Set[[ String, Integer, Integer ]]
 
     @steepfile: String
 
@@ -68,6 +68,8 @@ module Sigfactory
     @told_at: Hash[String, Array[ReaderTests::Place]]
 
     @in_place: Hash[String, String]
+
+    @said_anew: Hash[String, String]
 
     @mixed_at: Hash[String, Hash[Integer, String]]
 
@@ -260,6 +262,14 @@ module Sigfactory
     # : (Hash[String, Hash[Integer, String]]) -> void
     def guarded_at: (Hash[String, Hash[Integer, String]]) -> void
 
+    # Has the checker read each named file as the text given, which says the
+    # same as the file does in a form the checker follows, with every line and
+    # column kept (OrRaise). It stands until the next call, so all that reads
+    # the file again reads that text.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def saying_anew: (Hash[String, String]) -> void
+
     # Yields while the checker reads each named file with an expression in
     # front of each of its places (ReaderTests), or a text in place of its
     # own (RangedRand), and gives what the block gave. What it said of the files as they are does not stay with Steep,
@@ -306,6 +316,11 @@ module Sigfactory
     # running names their object, each with the reason.
     # : () -> Hash[String, String]
     def library_files_unwrapped: () -> Hash[String, String]
+
+    # A file's text, or the one said in its place (saying_anew).
+    # @rbs path: String
+    # : (String) -> String
+    def own_text: (String) -> String
 
     # The text the checker reads for a Ruby file, a path from the root.
     # The notes about unsaved records go in first: Implements leaves a
@@ -581,11 +596,12 @@ module Sigfactory
     # : (bool) -> void
     def generic_tails: (bool) -> void
 
-    # Whether an exit the checker reached as Kernel#raise or fail gives no
-    # value (Workspace#raise_ends?). It changes what the results say, not
-    # what the checker reads.
-    # : (bool) -> void
-    def raise_ends: (bool) -> void
+    # The calls of raise and fail, by the place of their names, that give
+    # their exit no value where the checker reached Kernel's
+    # (Workspace#raise_ends). They change what the results say, not what
+    # the checker reads.
+    # : (Set[[String, Integer, Integer]]) -> void
+    def raise_ends: (Set[[ String, Integer, Integer ]]) -> void
 
     # : () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
     def implemented: () -> [ ^(String) -> bool, ^(String) -> String?, ^(String) -> String? ]
@@ -1161,6 +1177,11 @@ module Sigfactory
     # @rbs typing: untyped
     # : (untyped, untyped) -> bool
     def raising?: (untyped, untyped) -> bool
+
+    # Whether the call is one of raise_ends, by the place of its name.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def raise_ends?: (untyped) -> bool
 
     # Start at each exit and follow only local reads supplying its value.
     # Pool writes across branches and shadowing. Rebinding can cost precision,

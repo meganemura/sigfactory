@@ -7,10 +7,11 @@ module Sigfactory
   # names out, or nil where a caller the texts do not show may give another.
   #
   # Only a class method qualifies, and only of a class that no text hands on.
-  # Code outside the texts then never holds the class, so each call of the
-  # method is one the texts write. An instance travels to a library too
-  # easily (a job's perform, a Rack app's call), so an instance method's
-  # callers are never all known.
+  # Code outside the texts then holds the class only through one of its
+  # objects, by `object.class`, and the calls that the app's libraries write
+  # of the name come with the texts (LibraryCalls). An instance travels to a
+  # library too easily (a job's perform, a Rack app's call), so an instance
+  # method's callers are never all known.
   #
   # It knows Prism and nothing of Rails or files.
   class GivenNames
@@ -44,42 +45,110 @@ module Sigfactory
     # : (Symbol) -> bool
     def self.rubys?: (Symbol) -> bool
 
-    @calls: Hash[Symbol, Array[Prism::CallNode]]
-
-    @above: Set[String]
-
-    @named: Set[String]
-
-    @apart: Array[[ Set[String], Set[String] ]]
-
-    @spelled: Set[String]
-
-    @handed: Set[String]
-
-    @renamed: Set[String]
-
-    @supers: Set[Symbol]
-
-    @parents: Hash[String, Array[String?]]
+    @unread: Array[String]
 
     @looked_up: bool
 
-    @unread: Array[String]
+    @parents: Hash[String, Array[String?]]
+
+    @supers: Set[Symbol]
+
+    @renamed: Set[String]
+
+    @handed: Set[String]
+
+    @spelled: Set[String]
+
+    @apart: Array[[ Set[String], Set[String] ]]
+
+    @named: Set[String]
+
+    @above: Set[String]
+
+    @calls: Hash[Symbol, Array[Prism::CallNode]]
 
     @partly: Array[Regexp]
+
+    # The class methods of the texts that call by a name a parameter holds,
+    # each as `Box.load`: the ones whose callers in the libraries this class
+    # has to know.
+    # : (Array[String]) -> Array[String]
+    def self.asked: (Array[String]) -> Array[String]
+
+    @callers: Hash[String, Array[Array[String?]?]]
 
     # Unread are sources that hold Ruby no one parsed, such as a template
     # with no handler sigfactory reads. Others are the trees of files the
     # check leaves out: a script that spells `:load` for its own ends names no
-    # method of a class it never mentions.
-    # : (Array[Prism::Node], ?Array[String], ?Array[Prism::Node]) -> void
-    def initialize: (Array[Prism::Node], ?Array[String], ?Array[Prism::Node]) -> void
+    # method of a class it never mentions. Callers are what the calls that
+    # may reach each method from the app's libraries pass (LibraryCalls), by
+    # the method as `asked` gives it. No method that it lacks is settled.
+    # : (Array[Prism::Node], ?Array[String], ?Array[Prism::Node], ?Hash[String, Array[Array[String?]?]]) -> void
+    def initialize: (Array[Prism::Node], ?Array[String], ?Array[Prism::Node], ?Hash[String, Array[Array[String?]?]]) -> void
 
     # The names a local of the def can hold where the text reads it, nil
     # where that is not settled. Owner is the last name of the class whose
     # body holds the def.
     # : (Prism::DefNode, String, Symbol) -> Array[Symbol]?
     def of: (Prism::DefNode, String, Symbol) -> Array[Symbol]?
+
+    # The names the sends of the texts call by, where a class method reads
+    # them from a parameter that every call of it gives a symbol: by the
+    # path, the text, and in it the names by the offset of the read. The
+    # method runs nothing that could write the parameter by its name.
+    # : (Hash[String, String]) -> Hash[String, [String, Hash[Integer, Array[String]]]]
+    def sent: (Hash[String, String]) -> Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
+    # What the whole app shows to a reader of a part of its texts: the names
+    # its sends call by (sent), and the modules a library holds, which a
+    # text of the app only opens again.
+    class Known < Data
+      attr_reader sent(): Hash[String, [ String, Hash[Integer, Array[String]] ]]
+
+      attr_reader libraries(): Set[String]
+
+      def self.new: (Hash[String, [ String, Hash[Integer, Array[String]] ]] sent, Set[String] libraries) -> instance
+                  | (sent: Hash[String, [ String, Hash[Integer, Array[String]] ]], libraries: Set[String]) -> instance
+
+      def self.members: () -> [ :sent, :libraries ]
+
+      def members: () -> [ :sent, :libraries ]
+    end
+
+    NONE: Known
+
+    # Runs the block with what the whole app shows.
+    # @rbs [T] (Known) { () -> T } -> T
+    def self.knowing: [T] (Known) { () -> T } -> T
+
+    self.@known: Known?
+
+    # : () -> Known
+    def self.known: () -> Known
+
+    # Whether the block of knowing runs. Outside it no one says which
+    # modules a library holds, so a reader takes a name for no more than the
+    # text around it settles.
+    # : () -> bool
+    def self.whole?: () -> bool
+
+    # : (String) -> bool
+    def self.library?: (String) -> bool
+
+    # The names by the offset of each read, for this text at the path.
+    # : (String, String) -> Hash[Integer, Array[String]]
+    def self.names_in: (String, String) -> Hash[Integer, Array[String]]
+
+    # The same by the read's node in the text's tree.
+    # : (String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]
+    def self.reads: (String, String, Prism::Node) -> Hash[Prism::Node, Array[String]]
+
+    # Whether a def may write one of its locals by name: it holds a block,
+    # whose binding reaches them, or asks for its own binding, or runs text.
+    # A default runs before the body and may write any of them.
+    # @rbs method: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.rebinds?: (Prism::DefNode) -> bool
 
     # How often a tree binds a local of the name: as a parameter, or by any
     # write or target.
@@ -100,6 +169,11 @@ module Sigfactory
     # above it is a library's, whose inherited hook would hold it.
     # : (String) -> bool
     def closed?: (String) -> bool
+
+    # Whether a call from a library runs the method: Ruby raises on one that
+    # passes more or fewer arguments than it takes.
+    # : (Prism::DefNode, Array[String?]?) -> bool
+    def fits?: (Prism::DefNode, Array[String?]?) -> bool
 
     # A call that passes too few arguments to give the parameter one never
     # runs the method: Ruby raises on it.

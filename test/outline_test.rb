@@ -669,9 +669,11 @@ class OutlineTest < Minitest::Test
     ["attr_reader :_seal", "attr_writer :seal", "attr_internal_reader :seal", "def _seal = 1"].each { |line| assert_empty writes.(line), line }
   end
 
-  def test_escaped_reflective_writer_can_take_the_name_from_another_file
+  # A write under a name that the text computes counts for the variables
+  # that the text spells, and for no other.
+  def test_a_reflective_writer_takes_each_variable_that_its_text_spells
     slots = %w[@_request @cache @routes]
-    possible = ->(text) { Sigfactory::Outline.writes_on(text, slots, possible: true) }
+    possible = ->(text) { Sigfactory::Outline.writes_on(text, slots, possible: true).uniq }
     [
       "obj.method(:instance_variable_set).call(slot, 7)",
       'obj.method("instance_variable_set").call(slot, 7)',
@@ -680,20 +682,23 @@ class OutlineTest < Minitest::Test
       "alias write_slot instance_variable_set",
       'method("instance_" "variable_set").call(slot, 7)',
       'self.method("in" "stance_" "variable_set").call(slot, 7)',
-      'obj.method("instance_" "variable_set").call(slot, 7)',
-      'alias_method(:put, "instance_" "variable_set")',
       'obj.method("instance_variable_\\x73et")',
       "obj.instance_variable_set(slot, 7)",
       "obj.public_send(:instance_variable_set, slot, 7)",
       "obj.send(:instance_variable_set, *args)"
     ].each do |source|
-      assert_equal slots.map { [_1, nil] }, possible.call(source), source
+      assert_empty possible.call(source), source
+      ["%w[cache]", ":cache", "\"@ca\#{rest}\"", "\"@cac\" \"he\""].each { |given| assert_equal [["@cache", nil]], possible.call("slot = #{given}\n#{source}"), "#{given} #{source}" }
+      assert_equal [["@_request", nil]], possible.call("slot = :request\n#{source}"), source
     end
     assert_equal [["@cache", nil]], possible.call("obj.public_send(:instance_variable_set, :@cache, 7)")
+    # The whole name counts wherever it stands, but for a read.
+    assert_equal [["@cache", nil]], possible.call("SLOTS = %w[@cache].freeze")
+    assert_empty possible.call("obj.instance_variable_get(:@cache)")
     assert_empty possible.call("obj.instance_variable_set(:@other, 7)")
     assert_empty possible.call("obj.instance_variable_get(slot)")
     assert_empty possible.call("# instance_variable_set")
-    assert_empty Sigfactory::Outline.writes_on("obj.instance_variable_set(slot, 7)", slots)
+    assert_empty Sigfactory::Outline.writes_on("slot = :cache\nobj.instance_variable_set(slot, 7)", slots)
   end
 
   # A string that is run as Ruby writes what its code writes, on any
@@ -704,7 +709,8 @@ class OutlineTest < Minitest::Test
     ["obj.instance_eval('@_seal = 7')", "obj.instance_eval(\"@_seal = \#{name}\")", "obj.instance_eval(\"@_\#{name}al = 7\")", "eval('self.then { @_seal = 7 }')",
      "obj.class.class_eval(\"def \#{name} = @_seal = 7\")", "obj.class.define_method(:go) { @_seal = 7 }", "obj.each { @_seal = 7 }",
      "on(obj) { @_seal = 7 }"].each { |line| assert_equal [["@_seal", nil]], possible.(line), line }
-    assert_equal [["@_ink", nil], ["@_seal", nil]], possible.("obj.instance_eval(\"@\#{name} = 7\")")
+    assert_equal [["@_ink", nil]], possible.("%i[_ink].each { |name| obj.instance_eval(\"@\#{name} = 7\") }")
+    assert_empty possible.("obj.instance_eval(\"@\#{name} = 7\")")
     assert_equal [["@_seal", "Desk"]], possible.("[1].each { @_seal = 7 }")
     ["'@_seal is dry'", "\"see @_seal\"", "\"\#{name}@example.com\"", "obj.instance_eval(\"@_\#{name}x = 7\")"].each { assert_empty possible.(_1), _1 }
   end

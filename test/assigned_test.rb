@@ -544,7 +544,7 @@ end
   def test_a_computed_name_counts_however_it_is_called
     files = { "crate.rb" => "class Crate; def initialize; @x = 1; end; def v = @x; end",
               "loader.rb" => "class Loader; def self.load(records, direction) = records.public_send(direction); def first = Loader.load(Crate, :new); end" }
-    settled = ->(use) { Sigfactory::Assigned.variables(files.merge("use.rb" => use), [], library: Sigfactory::Assigned::UNREAD.with(plain: false)).find { _1.owner == "::Crate" }.settled? }
+    settled = ->(use) { booted(files.merge("use.rb" => use)).find { _1.owner == "::Crate" }.settled? }
     ["[Crate].map(&name)", "[Crate].map(&(\"allo\" + \"cate\").to_sym)", "[Crate].map(&@block)", "[Crate].map(&:send)", "def go(list, name) = list.map(&name)", "def go(list, &block); block = name; list.map(&block); end",
      "fold = name; [Crate].map(&fold)", "MAKE = name.to_sym; [Crate].map(&MAKE)", "MAKE = proc { 1 }; MAKE = :allocate; [Crate].map(&MAKE)", "Object.const_set(name, x); [Crate].map(&MAKE)",
      "def proc(name) = name.to_sym; [Crate].map(&proc(\"allo\" + \"cate\"))", "name.to_sym.to_proc.call(Crate)", "[Loader, Crate].inject(name)", "list.reduce(1, name)", "list.reduce(1, name) { nil }", "[Loader, Crate].inject(name, &nil)", "Loader.new.class.to_enum(name, Crate, how).first",
@@ -640,13 +640,20 @@ end
 
   LINK = "class Link; def self.go(on, name, size) = on.public_send(name, size); end; "
 
+  # The variables in a booted app of which no library calls a method that these
+  # texts give a name to.
+  def booted(files, **)
+    callers = Sigfactory::GivenNames.asked(files.values).to_h { [_1, []] }
+    Sigfactory::Assigned.variables(files, [], library: Sigfactory::Assigned::UNREAD.with(plain: false, callers:, **))
+  end
+
   # What a booted app says of its libraries settles a load hook's class and
   # a load of YAML. Its own texts are then all of its code, so a class
   # method's callers give every name a parameter of it holds, as long as no
   # text hands the class on.
   def test_a_booted_app_shows_more_of_its_objects_built_with_new
     src = "class Box; def initialize; @x = 1; end; def v = @x; end"
-    library = Sigfactory::Assigned::Library.new(hooks: { "active_record" => "ActiveRecord::Base", "own" => "Box" }, safe_yaml: true, plain: false, unread: ["<%= link_to box.name %>"], others: {})
+    library = Sigfactory::Assigned::Library.new(hooks: { "active_record" => "ActiveRecord::Base", "own" => "Box" }, safe_yaml: true, plain: false, unread: ["<%= link_to box.name %>"], others: {}, callers: { "Link.go" => [] })
     settled = ->(line, library) { Sigfactory::Assigned.variables({ "box.rb" => src, "use.rb" => line }, [], library:).find { _1.owner == "::Box" }.settled? }
     ["ActiveSupport.on_load(:active_record) { prepend Mod }", "YAML.load_file(path)", "#{LINK}Link.go(rows, :first, 1); Link.go(rows, :last, 2)",
      "class Link; class << self; def w = 1; end; end; #{LINK}Link.go(rows, :first, 1)", "#{LINK}Link.go(rows, :first, 1); Link.go(rows)"].each do |line|
@@ -675,7 +682,7 @@ end
   # method too, hand its class on, or ask an error for the object.
   def test_a_file_the_check_leaves_out_is_read_for_its_callers
     box = "class Box; def initialize; @x = 1; end; def v = @x; end"
-    settled = ->(use, others) { Sigfactory::Assigned.variables({ "box.rb" => box, "use.rb" => use }, [], library: Sigfactory::Assigned::UNREAD.with(plain: false, others:)).fetch(0).settled? }
+    settled = ->(use, others) { booted({ "box.rb" => box, "use.rb" => use }, others:).fetch(0).settled? }
     named = "#{LINK}Link.go(rows, :first, 1)"
     ["Link.go(rows, :last, 1)", "load path", "Base.descendants.each(&:reset); hand(Base)", "execute :docker, :go", "x = 1"].each { assert settled.call(named, { "lib/tasks/a.rake" => _1 }), _1 }
     ["task(:a) { Link.go(Box, %w[al locate].join, 1) }", "hand(Link)", "Link.send(how, Box)", "Object.descendants.each { it.go(Box, name, 1) }",
@@ -710,7 +717,7 @@ end
   # conversion or an answer by itself. It calls load for no one.
   def test_a_method_ruby_calls_by_itself_gives_no_names
     box = "class Box; def initialize; @x = 1; end; def v = @x; end"
-    settled = ->(name) { Sigfactory::Assigned.variables({ "box.rb" => box, "use.rb" => "class Link; def self.#{name}(name) = Box.public_send(name); end; Link.#{name}(:new)" }, [], library: Sigfactory::Assigned::UNREAD.with(plain: false)).fetch(0).settled? }
+    settled = ->(name) { booted({ "box.rb" => box, "use.rb" => "class Link; def self.#{name}(name) = Box.public_send(name); end; Link.#{name}(:new)" }).fetch(0).settled? }
     %w[load fetch_by build].each { assert settled.call(_1), _1 }
     %w[method_added singleton_method_added method_removed method_undefined singleton_method_removed singleton_method_undefined inherited included extended prepended append_features
        const_added const_missing method_missing respond_to_missing? respond_to? coerce to_proc to_str inspect new name hash exception call _load require].each { refute settled.call(_1), _1 }
@@ -719,7 +726,7 @@ end
   # A template sigfactory reads no Ruby of can call the method too.
   def test_a_template_with_no_ruby_read_keeps_a_name_open_where_it_may_call_the_method
     files = { "box.rb" => "class Box; def initialize; @x = 1; end; def v = @x; end", "use.rb" => "#{LINK}Link.go(rows, :first, 1)" }
-    settled = ->(text) { Sigfactory::Assigned.variables(files, [], library: Sigfactory::Assigned::UNREAD.with(plain: false, unread: [text])).fetch(0).settled? }
+    settled = ->(text) { booted(files, unread: [text]).fetch(0).settled? }
     assert settled.call("<%= link_to 'x', path, class: 'going' %>")
     ["<%= Link.go(@rows, params[:by], 1) %>", "<%= params[:kind].constantize.new %>", "<%= @link.class.go(1) %>"].each { refute settled.call(_1), _1 }
   end
