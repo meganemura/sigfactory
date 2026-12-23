@@ -118,9 +118,6 @@ module Sigfactory
     # What gives the class itself, so that code may keep it.
     ITSELF = %i[tap then yield_self itself dup clone].to_set.freeze #: Set[Symbol]
 
-    # The calls that may run a file or a block of the boot again.
-    RERUNS = %w[load reload! run_load_hooks].freeze #: Array[String]
-
     # The namespaces, whose parts a class that includes one names by the last
     # part alone.
     NAMESPACES = %w[ActiveJob ActionMailer AbstractController GlobalID].freeze #: Array[String]
@@ -229,7 +226,8 @@ module Sigfactory
       :passed, #: Set[[Integer, Symbol]] -- the locals that are more than a receiver somewhere
       :valued, #: Array[String] -- the last name of a module that is more than mixed in where it is named
       :made, #: Array[[String, String?]] -- an instance variable, with the constant whose new it is written from
-      :defines #: Set[Symbol]
+      :defines, #: Set[Symbol]
+      :reruns #: Array[String?] -- the file that a later call may run again, nil for any
     )
 
     # @rbs @jobs: Array[Parameters::Method]
@@ -299,9 +297,16 @@ module Sigfactory
       pages = unread.reject { |_, text| Prism.parse_success?(text) }
       unread = unread.except(*pages.keys)
       spoken = spoken.merge(pages)
-      @booted = booted(texts.merge(unread)) - run_again(texts.merge(unread)) #: Set[String]
-      @texts = texts.to_h { |path, text| [path, scan(path, text)] }
-      @others = unread.to_h { |path, text| [path, scan(path, text)] } #: Hash[String, Text]
+      @booted = booted(texts.merge(unread)) #: Set[String]
+      loop do
+        @texts = texts.to_h { |path, text| [path, scan(path, text)] }
+        @others = unread.to_h { |path, text| [path, scan(path, text)] } #: Hash[String, Text]
+        # A file that runs again is no longer one of the boot alone.
+        again = run_again([*@texts.values, *@others.values])
+        break if again.empty?
+
+        @booted -= again
+      end
       every = @texts.merge(@others)
       @opened = every.flat_map { |path, text| text.opened.map { |name, line| [name, "#{path}:#{line}"] } }.reverse.to_h #: Hash[String, String]
       # A class that another constant holds is changed through that one too.
@@ -946,11 +951,7 @@ module Sigfactory
     # @rbs text: String
     #: (String, String) -> Text
     def scan(path, text)
-      found = Text.new(sites: {}, handed: [], uses: [], quiet: [], helped: [], stubbed: [], strings: [], codes: [], performs: [], opened: [], held: [], mixed: [], added: [], module_defs: [], loose: [], aimed: [], lent: [], built: Set.new, kept: [], passed: Set.new, valued: [], made: [], defines: Set.new)
-      # A text with none of these words says nothing here.
-      return found unless text.match?(/perform|\b[A-Z]\w*\s*(?:\|\|)?=(?![=~>])|arguments|new\b|enqueue|receive|stubs|expects|Active|GlobalID|delivery_job|instance_values|include|extend|prepend|define_|alias_method|singleton|class_e|module_e|instance_e|with\b|def \(|def (?:::)?[A-Za-z_]\w*\./) || SOURCES.any? { text.include?(_1.to_s) } ||
-                          @last.keys.any? { text.include?(_1) } || @mixed_names.any? { text.include?(_1) } || @mailers.any? { text.include?(_1.name) }
-
+      found = Text.new(sites: {}, handed: [], uses: [], quiet: [], helped: [], stubbed: [], strings: [], codes: [], performs: [], opened: [], held: [], mixed: [], added: [], module_defs: [], loose: [], aimed: [], lent: [], built: Set.new, kept: [], passed: Set.new, valued: [], made: [], defines: Set.new, reruns: [])
       walk(Prism.parse(text).value, nil, Frame.new(nesting: [], kind: "top", me: false, body: true, block: false, own: false, late: false, fresh: false, setup: nil, jobs: [], call: nil, to: nil, scopes: []), path, text.include?("and_wrap_original"), found)
       found.kept.each { |local, line| found.loose << line if found.passed.include?(local) }
       found
@@ -1283,34 +1284,17 @@ module Sigfactory
       end
     end
 
-    # The files that a call may run again after the boot, as `load` does: the
-    # one of the name that its text ends with, or every one where it ends
-    # with no literal.
-    # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Set[String]
+    # The files among them that a call after the boot may run again, as `load`
+    # does: the ones of the name that its text ends with, or every one where
+    # it ends with no literal.
+    # @rbs texts: Array[Text]
+    #: (Array[Text]) -> Set[String]
     def run_again(texts)
-      found = Set.new #: Set[String]
-      texts.each do |path, text|
-        # The scripts of a browser read as Ruby too.
-        next if path.match?(/\.[mc]?[jt]sx?\z/) || !text.scrub.match?(/\b(?:#{RERUNS.join("|")})/)
-
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
-        nodes.each do |node|
-          nodes.concat(node.compact_child_nodes)
-          next unless node.is_a?(Prism::CallNode)
-
-          given = node.arguments&.arguments.to_a
-          word = given.first
-          sent = word.unescaped if Parameters::BY_NAME.include?(node.name.to_s) && (word.is_a?(Prism::SymbolNode) || word.is_a?(Prism::StringNode))
-          next unless reruns?(node, sent || node.name.to_s, sent ? given.drop(1) : given)
-
-          named = file_of(sent ? given[1] : given.first) or return texts.keys.to_set
-          found.merge(texts.keys.select { File.basename(_1) == named })
-        end
-      end
-      found
+      named = texts.flat_map(&:reruns)
+      named.include?(nil) ? @booted : @booted.select { named.include?(File.basename(_1)) }.to_set
     end
 
+    # Whether a call may run a file or a block of the boot.
     # @rbs node: Prism::CallNode
     # @rbs name: String
     # @rbs given: Array[Prism::Node]
@@ -1524,6 +1508,9 @@ module Sigfactory
         unknown = !constant?(node.receiver) && ON_CLASS.include?(run) && run != :singleton_class && gives?(node, (sent ? rest : given).to_a)
         found.added << ["other", [], line] if unknown || %i[const_set remove_const].include?(run)
       end
+      again = (sent ? rest : given).to_a
+      # The scripts of a browser read as Ruby too.
+      found.reruns << file_of(again.first) if !boot?(path, frame) && reruns?(node, run.to_s, again) && !path.match?(/\.[mc]?[jt]sx?\z/)
       # A class below one of the app's that no name shows may hand on another
       # value with super.
       if run == :new && node.receiver&.slice.to_s.delete_prefix("::") == "Class" && (above = (sent ? rest : given).to_a.first)

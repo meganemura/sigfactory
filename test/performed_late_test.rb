@@ -194,6 +194,21 @@ class PerformedLateTest < Minitest::Test
     end
   end
 
+  def test_a_file_that_the_boot_itself_loads
+    sender = { "app/models/sender.rb" => format(SENDER, ""), "config/initializers/odd.rb" => "ActiveJob::Base.include(Wide)\n" }
+    load = "Dir[\"app/overrides/*.rb\"].each { load _1 }"
+    assert_equal TYPED, types(sender.merge("config/application.rb" => "Rails.application.config.to_prepare do\n  #{load}\nend\n"))
+    assert_empty types(sender.merge("config/application.rb" => "Bus.on do\n  #{load}\nend\n")).compact
+  end
+
+  # A change counts whatever else its file says.
+  def test_a_file_that_holds_the_change_alone
+    sender = { "app/models/sender.rb" => format(SENDER, "any.extend(Low)") }
+    assert_empty types(sender.merge("app/models/low.rb" => "module Low\n  def find(*) = 1\nend\n")).compact
+    assert_empty types(sender.merge("app/models/low.rb" => "module Low\n  def weigh = 1\nend\n", "lib/odd.rb" => "any.undef_method(:find)\n")).compact
+    assert_equal TYPED, types(sender.merge("app/models/low.rb" => "module Low\n  def weigh = 1\nend\n"))
+  end
+
   # A bare call in what every class answers may run on the class of a job.
   def test_a_bare_call_in_what_every_class_answers_counts_for_every_job
     sender = { "app/models/sender.rb" => format(SENDER, "") }

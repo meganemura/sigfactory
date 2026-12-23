@@ -104,9 +104,6 @@ module Sigfactory
     # What gives the class itself, so that code may keep it.
     ITSELF: Set[Symbol]
 
-    # The calls that may run a file or a block of the boot again.
-    RERUNS: Array[String]
-
     # The namespaces, whose parts a class that includes one names by the last
     # part alone.
     NAMESPACES: Array[String]
@@ -266,12 +263,14 @@ module Sigfactory
 
       attr_reader defines(): Set[Symbol]
 
-      def self.new: (Hash[[ Integer, String ], Array[Site]] sites, Array[[ String, Integer ]] handed, Array[Use] uses, Array[[ Integer, String ]] quiet, Array[[ String, Integer, Symbol ]] helped, Array[[ Integer, String, Symbol ]] stubbed, Array[[ String, Integer ]] strings, Array[[ String, Integer ]] codes, Array[Integer] performs, Array[[ String, Integer ]] opened, Array[[ String, String ]] held, Array[[ Array[String], Array[String]? ]] mixed, Array[[ String, Array[String], Integer ]] added, Array[[ String, String ]] module_defs, Array[Integer] loose, Array[[ String, Integer, String, String ]] aimed, Array[[ String, Integer ]] lent, Set[String] built, Array[[ [ Integer, Symbol ], Integer ]] kept, Set[[ Integer, Symbol ]] passed, Array[String] valued, Array[[ String, String? ]] made, Set[Symbol] defines) -> instance
-                  | (sites: Hash[[ Integer, String ], Array[Site]], handed: Array[[ String, Integer ]], uses: Array[Use], quiet: Array[[ Integer, String ]], helped: Array[[ String, Integer, Symbol ]], stubbed: Array[[ Integer, String, Symbol ]], strings: Array[[ String, Integer ]], codes: Array[[ String, Integer ]], performs: Array[Integer], opened: Array[[ String, Integer ]], held: Array[[ String, String ]], mixed: Array[[ Array[String], Array[String]? ]], added: Array[[ String, Array[String], Integer ]], module_defs: Array[[ String, String ]], loose: Array[Integer], aimed: Array[[ String, Integer, String, String ]], lent: Array[[ String, Integer ]], built: Set[String], kept: Array[[ [ Integer, Symbol ], Integer ]], passed: Set[[ Integer, Symbol ]], valued: Array[String], made: Array[[ String, String? ]], defines: Set[Symbol]) -> instance
+      attr_reader reruns(): Array[String?]
 
-      def self.members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :opened, :held, :mixed, :added, :module_defs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines ]
+      def self.new: (Hash[[ Integer, String ], Array[Site]] sites, Array[[ String, Integer ]] handed, Array[Use] uses, Array[[ Integer, String ]] quiet, Array[[ String, Integer, Symbol ]] helped, Array[[ Integer, String, Symbol ]] stubbed, Array[[ String, Integer ]] strings, Array[[ String, Integer ]] codes, Array[Integer] performs, Array[[ String, Integer ]] opened, Array[[ String, String ]] held, Array[[ Array[String], Array[String]? ]] mixed, Array[[ String, Array[String], Integer ]] added, Array[[ String, String ]] module_defs, Array[Integer] loose, Array[[ String, Integer, String, String ]] aimed, Array[[ String, Integer ]] lent, Set[String] built, Array[[ [ Integer, Symbol ], Integer ]] kept, Set[[ Integer, Symbol ]] passed, Array[String] valued, Array[[ String, String? ]] made, Set[Symbol] defines, Array[String?] reruns) -> instance
+                  | (sites: Hash[[ Integer, String ], Array[Site]], handed: Array[[ String, Integer ]], uses: Array[Use], quiet: Array[[ Integer, String ]], helped: Array[[ String, Integer, Symbol ]], stubbed: Array[[ Integer, String, Symbol ]], strings: Array[[ String, Integer ]], codes: Array[[ String, Integer ]], performs: Array[Integer], opened: Array[[ String, Integer ]], held: Array[[ String, String ]], mixed: Array[[ Array[String], Array[String]? ]], added: Array[[ String, Array[String], Integer ]], module_defs: Array[[ String, String ]], loose: Array[Integer], aimed: Array[[ String, Integer, String, String ]], lent: Array[[ String, Integer ]], built: Set[String], kept: Array[[ [ Integer, Symbol ], Integer ]], passed: Set[[ Integer, Symbol ]], valued: Array[String], made: Array[[ String, String? ]], defines: Set[Symbol], reruns: Array[String?]) -> instance
 
-      def members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :opened, :held, :mixed, :added, :module_defs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines ]
+      def self.members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :opened, :held, :mixed, :added, :module_defs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines, :reruns ]
+
+      def members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :opened, :held, :mixed, :added, :module_defs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines, :reruns ]
     end
 
     @actions: Set[String]
@@ -730,13 +729,14 @@ module Sigfactory
     # : (Prism::Node?) -> Array[[Symbol, String]]
     def required: (Prism::Node?) -> Array[[ Symbol, String ]]
 
-    # The files that a call may run again after the boot, as `load` does: the
-    # one of the name that its text ends with, or every one where it ends
-    # with no literal.
-    # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Set[String]
-    def run_again: (Hash[String, String]) -> Set[String]
+    # The files among them that a call after the boot may run again, as `load`
+    # does: the ones of the name that its text ends with, or every one where
+    # it ends with no literal.
+    # @rbs texts: Array[Text]
+    # : (Array[Text]) -> Set[String]
+    def run_again: (Array[Text]) -> Set[String]
 
+    # Whether a call may run a file or a block of the boot.
     # @rbs node: Prism::CallNode
     # @rbs name: String
     # @rbs given: Array[Prism::Node]
