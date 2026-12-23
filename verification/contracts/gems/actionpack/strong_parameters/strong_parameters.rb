@@ -61,18 +61,26 @@ module Contracts
       "ActionController::Parameters#permit_value: elsif explicit_arrays # Declaration { user: { address: ... } } or { user: [:name, ...] } (only allows hash value)",
       "ActionController::Parameters#permit_hash: return unless value.is_a?(Parameters)"
     ]
-    # merge and reverse_merge build a new Parameters of their own class from
-    # the merged hash, as permit does, so a shape may end in either.
+    # merge, reverse_merge, compact, slice, and except build a new Parameters
+    # of their own class from the changed hash, as permit does, so a shape may
+    # end in any of them. merge of Rails 8.2 takes several hashes.
     stands_on "actionpack", "lib/action_controller/metal/strong_parameters.rb" => [
-      "ActionController::Parameters#merge: @parameters.merge(other_hash.to_h)",
+      ["ActionController::Parameters#merge: @parameters.merge(other_hash.to_h)", "ActionController::Parameters#merge: @parameters.merge(*other_hashes.map!(&:to_h), &block)"],
+      "ActionController::Parameters#compact: new_instance_with_inherited_permitted_status(@parameters.compact)",
+      "ActionController::Parameters#slice: new_instance_with_inherited_permitted_status(@parameters.slice(*keys))",
+      "ActionController::Parameters#except: new_instance_with_inherited_permitted_status(@parameters.except(*keys))",
       "ActionController::Parameters#reverse_merge: other_hash.to_h.merge(@parameters)",
       "ActionController::Parameters#new_instance_with_inherited_permitted_status: self.class.new(hash, @logging_context).tap do |new_instance|"
     ]
     MERGE = "(untyped) -> ::ActionController::Parameters"
-    gives "ActionController::Parameters#merge", MERGE,
+    gives "ActionController::Parameters#merge", "(*untyped) ?{ (untyped, untyped, untyped) -> untyped } -> ::ActionController::Parameters",
       by: %w[merge new_instance_with_inherited_permitted_status].map { "ActionController::Parameters##{_1}" }
     gives "ActionController::Parameters#reverse_merge", MERGE,
       by: %w[reverse_merge new_instance_with_inherited_permitted_status].map { "ActionController::Parameters##{_1}" }
+    { "compact" => "()", "slice" => "(*untyped)", "except" => "(*untyped)" }.each do |name, takes|
+      gives "ActionController::Parameters##{name}", "#{takes} -> ::ActionController::Parameters",
+        by: [name, "new_instance_with_inherited_permitted_status"].map { "ActionController::Parameters##{_1}" }
+    end
     PERMIT = "(*untyped) -> ::ActionController::Parameters"
     # The type itself reads permit, permit_filters, and permit!. The call
     # shapes stand on this member, so it also names the methods they read:
@@ -102,6 +110,7 @@ module Contracts
       probe.accepts "v.presence", v: "::String", as: "::String?"
       probe.accepts "p.permit(:note, :status)", p: PARAMETERS, as: PARAMETERS
       probe.accepts "p.merge(note: 1)", p: PARAMETERS, as: PARAMETERS
+      probe.accepts "p.compact.slice(:note).except(:status)", p: PARAMETERS, as: PARAMETERS
       probe.refuses "p.expect(:value)", p: PARAMETERS, as: "::String"
       probe.refuses "p[:value]", p: PARAMETERS, as: "::ActionController::scalar_parameter"
       probe.refuses "v.presence", v: "::String", as: "::String"

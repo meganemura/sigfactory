@@ -5454,22 +5454,27 @@ module Sigfactory
     SHAPED_TYPE = "::ActionController::Parameters"
 
     # The defs of the checked files whose one exit is a call shape, keyed by
-    # path and line, unless SIGFACTORY_CALL_SHAPES=0 and where a shipped
-    # contract that types permit stands in the app.
+    # path and line, unless SIGFACTORY_CALL_SHAPES=0 and where the shipped
+    # contracts that type permit, and each call after the shape, stand in the
+    # app.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     #: (Hash[String, String], Facts) -> Hash[[String, Integer], CallShapes::Found]
     def call_shapes(texts, facts)
       return {} if ENV["SIGFACTORY_CALL_SHAPES"] == "0"
 
-      typing = @contracts.select { |contract| contract.typed.any? { [_1.owner, _1.name] == SHAPED_MEMBER } }
-      return {} unless Contracts.standing(typing, facts.bodies).any?(&:stands?)
+      owner, permit = SHAPED_MEMBER
+      stands = Hash.new do |known, name|
+        typing = @contracts.select { |contract| contract.typed.any? { _1.owner == owner && _1.name == name } }
+        known[name] = Contracts.standing(typing, facts.bodies).any?(&:stands?)
+      end #: Hash[String, bool]
+      return {} unless stands[permit]
 
       found = {} #: Hash[[String, Integer], CallShapes::Found]
       texts.each do |path, text|
         next unless path.end_with?(".rb")
 
-        CallShapes.scan(text).each { found[[path, _1.line]] = _1 }
+        CallShapes.scan(text).each { |each| found[[path, each.line]] = each if each.through.all? { stands[_1] } }
       end
       found
     end
