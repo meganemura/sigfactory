@@ -2241,6 +2241,14 @@ module Sigfactory
       # : (String, String) -> bool
       def shipped_contract_name?: (String, String) -> bool
 
+      # The place of code that runs after the boot and may give the method
+      # of a class another body, or nil. The callers say what it may change.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # : (String, bool, String) -> String?
+      def changed_at: (String, bool, String) -> String?
+
       # Why the method of a class that Rails fills may have another body, or
       # nil: code that runs after the boot may give it one
       # (Workspace#replaced_readers), or a model below has its own

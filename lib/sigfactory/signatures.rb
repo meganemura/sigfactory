@@ -2463,9 +2463,9 @@ module Sigfactory
       def form_attributes
         broken = forms_unread unless @form_attributes
         @form_attributes ||= (@facts.forms || []).flat_map do |form|
-          between = %w[attribute _write_attribute].filter_map { late(form.name, false, _1) }.first
+          between = %w[attribute _write_attribute].filter_map { changed_at(form.name, false, _1) }.first
           form.attributes.filter_map do |attribute|
-            place = between || late(form.name, false, attribute.name)
+            place = between || changed_at(form.name, false, attribute.name)
             names = attribute.reads.to_s.scan(/::([A-Z]\w*)/).flatten
             unknown = names.find { !known?(_1) }
             reason = attribute.reason || broken #: String?
@@ -2502,7 +2502,7 @@ module Sigfactory
       # sits on a method of the name, nil where none does.
       # @rbs name: String
       #: (String) -> String?
-      def graphql_late(name) = (@facts.graphql&.family || []).lazy.filter_map { |owner| late(owner, false, name) || late(owner, true, name) }.first
+      def graphql_late(name) = (@facts.graphql&.family || []).lazy.filter_map { |owner| changed_at(owner, false, name) || changed_at(owner, true, name) }.first
 
       # The type of each argument, by the class or module and the method
       # that takes it: `resolve`, or the reader's own name.
@@ -2553,7 +2553,7 @@ module Sigfactory
         if reader
           return "#{found.(GraphqlUses::INPUTS)} may make or write an input object itself" if found.(GraphqlUses::INPUTS)
 
-          place = [row.name, "[]", "initialize"].filter_map { late(row.owner, false, _1) }.first
+          place = [row.name, "[]", "initialize"].filter_map { changed_at(row.owner, false, _1) }.first
           return place && "#{place} may give the argument another reader after the boot"
         end
         if (place = found.("#{GraphqlUses::RESOLVE} #{row.name}") || found.("#{GraphqlUses::RESOLVE} #{GraphqlUses::ANY}"))
@@ -3945,6 +3945,14 @@ module Sigfactory
         names.include?([owner, name])
       end
 
+      # The place of code that runs after the boot and may give the method
+      # of a class another body, or nil. The callers say what it may change.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      #: (String, bool, String) -> String?
+      def changed_at(owner, singleton, name) = @late["#{owner}#{SINGLETON if singleton}"]&.find { _1.first.match?(name) }&.last
+
       # Why the method of a class that Rails fills may have another body, or
       # nil: code that runs after the boot may give it one
       # (Workspace#replaced_readers), or a model below has its own
@@ -3954,7 +3962,7 @@ module Sigfactory
       # @rbs name: String
       #: (String, bool, String) -> String?
       def late(owner, singleton, name)
-        place = @late["#{owner}#{SINGLETON if singleton}"]&.find { _1.first.match?(name) }&.last
+        place = changed_at(owner, singleton, name)
         return "#{place} may give it another body after the boot" if place
 
         names = @below[[owner, singleton]] or return
