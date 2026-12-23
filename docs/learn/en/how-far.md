@@ -109,9 +109,9 @@ There are also findings that ask you to write a type somewhere: 34 on CodeTriage
 ::: pin
 | | CodeTriage | Lobsters | Writebook |
 | --- | ---: | ---: | ---: |
-| A class or the like | 147 | 358 | 158 |
-| Only an `interface` | 43 | 169 | 59 |
-| Still `untyped` | 485 | 1,096 | 647 |
+| A class or the like | 149 | 368 | 168 |
+| Only an `interface` | 43 | 173 | 59 |
+| Still `untyped` | 483 | 1,082 | 637 |
 :::
 
 **Sora**: About 7 in 10 are still `untyped`.
@@ -121,7 +121,7 @@ There are also findings that ask you to write a type somewhere: 34 on CodeTriage
 **Haru**: This goal has no number to reach yet. Types written only to raise the count would mean nothing.
 
 ::: note
-This table was measured on 23 December 2026, at sigfactory's commit [f67d29e](https://github.com/meganemura/sigfactory/commit/f67d29e5169b62dddbfa8f40e148fbec7f5370b6), with `infer_types` and the experiment of chat 9 on. Methods that Rails makes, such as the ones for columns, are not in it.
+This table was measured on 23 December 2026, at sigfactory's commit [74c7dff](https://github.com/meganemura/sigfactory/commit/74c7dff2590c0eef37e51995ef9bc477c3650f73), with `infer_types` and the experiment of chat 9 on. Methods that Rails makes, such as the ones for columns, are not in it.
 :::
 
 ::: unpin
