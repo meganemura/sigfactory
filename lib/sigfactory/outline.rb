@@ -497,6 +497,24 @@ module Sigfactory
       end
     end
 
+    # Whether a text may give a name that a search of it does not find, by
+    # an escape (`"to_\x69"`) or in parts. A reader that looks for a word
+    # before it parses a text parses this one too.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.hides_name?(text) = text.include?("\\") || text.match?(SPLIT_LITERAL)
+
+    # The text of a string that may be code, with a call of no known method
+    # for each part that the code computes. nil for any other node.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String?
+    def self.code(node)
+      return node.unescaped.scrub if node.is_a?(Prism::StringNode) || node.is_a?(Prism::XStringNode)
+      return unless node.is_a?(Prism::InterpolatedStringNode)
+
+      node.parts.map { |part| spelled(part)&.scrub || code(part) || "__computed" }.join
+    end
+
     # The calls that take a method by its name, besides those that call it.
     METHOD_NAMERS = %i[alias_method instance_method public_instance_method public_method].freeze #: Array[Symbol]
 

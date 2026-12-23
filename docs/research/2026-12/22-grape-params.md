@@ -61,12 +61,14 @@ A block of the app's text is an endpoint's block when a booted endpoint gives it
 
 - **W1.** In the block, in each `after_validation` filter, and in each helper method the endpoint answers, a gem's included, `params` is only the receiver of a method on a list of reads, or the argument of `declared` or of a class that copies it. Each read on the list gives a value or a new object. Any other use, such as `Service.new(params)`, `other = params`, `params.itself`, or `params.each`, takes the types of that endpoint away. A write that names its key, such as `params[:k] = 1`, takes away the type of `k` alone.
 - **W2.** The same holds in the `before` and `before_validation` filters, but a write that names its key does no harm there, since the check comes after it.
-- **W3.** Elsewhere in `app/`, `lib/`, and `config/`, no code uses `x.params` in any other way than those reads. An entity, a subscriber, or a service that is handed the endpoint, its `request`, or its `env` would reach the params so.
-- **W4.** No text hands on the name, as `delegate :params`, `send(:params)`, and `method("params")` do. A call that takes the name for a key, a param, or a column is on a list.
-- **W5.** In a file outside `app/controllers/` that defines no API, a `params` with no receiver may be an endpoint's too, unless the class around it defines `params` itself. In a block that `instance_eval` runs, it may be so in every file.
+- **W3.** In every other text of the app, wherever it lies, no code uses `x.params` in any other way than those reads. An entity, a subscriber, or a service that is handed the endpoint, its `request`, or its `env` would reach the params so.
+- **W4.** No text hands on the name, as `delegate :params`, `send(:params)`, `send("params".to_sym)`, and `method("params")` do. A call that takes the name for a key, a param, or a column is on a list.
+- **W5.** In a file that is no controller, template, or test and defines no API, a `params` with no receiver may be an endpoint's too, unless the class around it defines `params` itself. In a block that `instance_eval` runs, it may be so in every file.
 - **W6.** Each method that something other than Grape puts on `Grape::Endpoint` is read as a helper, and `@params` as `params`.
+- **W7.** The code of W1 does not reach the endpoint in a way that names no params. It runs no string as code, sends no computed name to the endpoint, reads no variable of it by a computed name, hands on no `binding`, and neither defines `params` nor extends the endpoint.
+- **W8.** In every other text, no string of code holds `params` or is one the text does not give, no variable of another object is read by a computed name, and no `x.send(name)` is written in place. No code gives one object another `params`, with a def on it or with a module that defines one.
 
-A library's value that is replaced under a hidden name, such as `send(name)` with a computed name, is outside the rule, as for the other values a library holds. So is a write in the code of a gem that is no helper of the endpoint.
+A write that no text shows is outside the rule: another object that sends a computed name to an endpoint and writes what it got later. So is a write in the code of a gem that is no helper of the endpoint.
 
 **When nil goes.** The type loses its nil in three cases:
 
@@ -91,6 +93,11 @@ A library's value that is replaced under a hidden name, such as `send(name)` wit
 Writing the code showed one more: a `before` filter that keeps the object (`@kept = params`) lets the block write through it later. W2 covers it.
 
 A second attack ran on the code and found seven forms that kept the type of a written key. A service with `delegate :params, to: :@api` was the ordinary one: the rule had looked only for the text `x.params`. W4, W5, and W6 came from it, and none of the seven has a type now.
+
+A review after the merge ran 28 blocks as real requests, nearly all with a write, and eleven of them kept the type of a key that then held a text.
+The code of the other files was found by a list of folders, so a service in `extras/` or a Rake file was not read. The block itself could run a string, build the name `params`, define `params` on the endpoint, or extend it.
+W7 and W8 came from it, and W3 now reads the list of the app's texts that every other rule reads, on each run and not only when the app boots. None of the eleven keeps a type.
+On doubtfire-api, all 485 types stay.
 
 ## How it was checked
 

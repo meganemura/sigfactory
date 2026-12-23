@@ -7,6 +7,8 @@ Types, RBS, proofs, and Lean are all explained from zero.
 Chats 1 to 3 are about RBS, 4 and 5 about using sigfactory, 6 to 8 about how it works, 9 to 11 about Lean, and 12 and 13 about today and the road ahead.
 If you want to try it now, read chat 1 and go on to chat 4.
 
+The five extra chats at the end say more about RBS, such as what `bot` is short for. Read them at any time after chat 5.
+
 Each chat takes about five minutes.
 
 [日本語](ja/) · [sigfactory's numbers today](../) · [GitHub](https://github.com/meganemura/sigfactory)
