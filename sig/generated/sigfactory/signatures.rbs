@@ -1854,12 +1854,16 @@ module Sigfactory
       def library_ahead: (String, bool, String) -> String?
 
       # A method of the name in a module that a text mixes into a value: the
-      # value may be a class below the owner, or an object of it.
+      # value may be a class below the owner, or an object of it. A value that
+      # stands apart from the classes (Overrides#apart) is none of the two where
+      # the method is a class's own. An example group is a class that RSpec
+      # mixes into, and what is above the owner is not its own.
       # @rbs owner: String
       # @rbs name: String
       # @rbs overrides: Overrides
-      # : (String, String, Overrides) -> String?
-      def spread_ahead: (String, String, Overrides) -> String?
+      # @rbs above: bool
+      # : (String, String, Overrides, ?above: bool) -> String?
+      def spread_ahead: (String, String, Overrides, ?above: bool) -> String?
 
       # What the texts mix into the class or module where no outline holds it.
       # @rbs name: String

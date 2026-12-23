@@ -3242,17 +3242,24 @@ module Sigfactory
       end
 
       # A method of the name in a module that a text mixes into a value: the
-      # value may be a class below the owner, or an object of it.
+      # value may be a class below the owner, or an object of it. A value that
+      # stands apart from the classes (Overrides#apart) is none of the two where
+      # the method is a class's own. An example group is a class that RSpec
+      # mixes into, and what is above the owner is not its own.
       # @rbs owner: String
       # @rbs name: String
       # @rbs overrides: Overrides
-      #: (String, String, Overrides) -> String?
-      def spread_ahead(owner, name, overrides)
-        return if overrides.spread.empty?
+      # @rbs above: bool
+      #: (String, String, Overrides, ?above: bool) -> String?
+      def spread_ahead(owner, name, overrides, above: false)
+        group = [owner, *superclasses(owner)].any?(/\A(?:#{Specs::NAMESPACE.delete_prefix("::")}|RSpec)::/)
+        apart = !above && !group && namespace_named(owner)&.kind == "class" && owner != "BasicObject"
+        spread = apart ? overrides.spread : overrides.apart.merge(overrides.spread)
+        return if spread.empty?
 
         own = [owner, *ancestors_of(owner, false).map(&:first)].to_set { last_name(_1) }
-        any = overrides.spread.fetch(nil, nil)
-        found = overrides.spread.find do |mixed, _|
+        any = spread.fetch(nil, nil)
+        found = spread.find do |mixed, _|
           next if mixed.nil? || own.include?(mixed)
 
           places = namespaces_by_last.fetch(mixed, [mixed])
@@ -3290,7 +3297,7 @@ module Sigfactory
         open = line.find { |held, _| loose.include?(held) }
         return "what #{open[0]} mixes in or inherits" if open
 
-        handed = spread_ahead(owner, name, overrides)
+        handed = spread_ahead(owner, name, overrides, above: true)
         return handed.delete_suffix(",") if handed
 
         late = line.find { |held, kind| late_mixins(held).any? { (_1.how == :extend) == (kind == :singleton) } }

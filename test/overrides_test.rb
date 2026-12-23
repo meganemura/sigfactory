@@ -83,6 +83,23 @@ class OverridesTest < Minitest::Test
     ["class Late\n  include Loud\nend", "class Late\n  include Loud if big\nend", "Late.include(Loud)"].each { assert_empty spread.(_1), _1 }
   end
 
+  # No class of the texts but Object stands above main, a new class with no
+  # superclass, or the example groups of RSpec.
+  def test_the_modules_that_a_text_mixes_into_a_value_apart_from_the_classes
+    found = ->(code) { overrides(code).then { [_1.spread.keys, _1.apart.keys] } }
+    ["include Loud", "self.include Loud if big", "Class.new.include(Loud).new", "RSpec.configure do |config|\n  config.include Loud, type: :model\nend", "RSpec.configure { |c| [1].each { c.include Loud } }"].each do |code|
+      assert_equal [[], ["Loud"]], found.(code), code
+      ["class Class\n  def new = Late\nend", "def include(mod) = Late.prepend(mod)", "RSpec.define_singleton_method(:configure) { |&block| block.call(Late) }"].each do |other|
+        word = other[/new|include|configure/]
+        assert_equal code.include?(word) ? [["Loud"], []] : [[], ["Loud"]], found.("#{code}\n#{other}"), "#{code}\n#{other}"
+      end
+    end
+    assert_equal [["Loud"], []], found.("RSpec = Late\nRSpec.configure { |config| config.include Loud }")
+    ["def go = include(Loud)", "[1].each { include Loud }", "extend Loud", "prepend Loud", "Class.new(Late).include(Loud)", "Class.new { nil }.include(Loud)", "Module.new.include(Loud)", "Setup.configure { |config| config.include Loud }",
+     "RSpec.configure do |config|\n  config = Late\n  config.include Loud\nend", "RSpec.configure do |config|\n  Late.tap { |config| config.include Loud }\nend", "RSpec.configure { |config| config.prepend Loud }",
+     "RSpec.configure { |config| nil }\nconfig = Late.new\nconfig.include Loud"].each { assert_equal [["Loud"], []], found.(_1), _1 }
+  end
+
   # A class that a block opens stands in no outline either.
   def test_a_class_that_a_block_opens_is_an_unread_one
     space = overrides("[1].each do\n  class Late < Box\n    include Loud\n    def title = 1\n    def self.size = 1\n  end\nend").unread.fetch(0)

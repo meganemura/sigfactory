@@ -106,6 +106,12 @@ module Sigfactory
     # binds a method of a module to an object of any class.
     DEFINES = %i[define_method define_singleton_method].freeze #: Array[Symbol]
 
+    # The classes and modules whose methods make a class and mix a module in,
+    # and the names of the methods that `apart` reads. A method of the texts by
+    # such a name may do something else.
+    MADE_BY = %w[BasicObject Class Kernel Module Object].freeze #: Array[String]
+    APART = %w[configure include new].freeze #: Array[String]
+
     # The names of those calls where a text spells one apart from a call.
     HANDED = %w[instance_method public_instance_method unbind].to_set.freeze #: Set[String]
 
@@ -129,6 +135,8 @@ module Sigfactory
     # @rbs @taken: Hash[String, String]
     # @rbs @taken_any: String?
     # @rbs @spread: Hash[String?, String]
+    # @rbs @apart: Hash[String?, String]
+    # @rbs @replaced: Set[String]
 
     # The classes and modules of the unread texts.
     attr_reader :unread #: Array[Space]
@@ -142,6 +150,13 @@ module Sigfactory
     # name, each with the place. That class or object may be any. The key is
     # nil for a module that no constant names either.
     attr_reader :spread #: Hash[String?, String]
+
+    # The same for a value that no class of the project's own but Object stands
+    # above: main at the top of a file, a `Class.new` with no superclass, and
+    # the example groups that `RSpec.configure` gives a module to. What such a
+    # value gets answers ahead of a module's methods, and of what `super` in a
+    # class reaches, but never ahead of a class's own.
+    attr_reader :apart #: Hash[String?, String]
 
     # The variables that an unread text writes, each with the place: by the
     # class and the name where the write is on self in a class statement, and
@@ -179,7 +194,11 @@ module Sigfactory
         settled.include?(each.host) || (!each.host.include?("::") && !held.include?(each.host) && known.include?(each.host)) || told.dig(each.host, each.how)&.include?(each.mixed)
       end
       @spread = {}
-      trees.each { |path, tree| spread_in(path, tree, nil, false) }
+      @apart = {}
+      makers = @definitions.select { |each| each.owners.nil? ? each.names : each.owners.intersect?(MADE_BY) || each.owners.any?(/\ARSpec\b/) }
+      @replaced = APART.to_set if written.intersect?(%w[Class RSpec].to_set)
+      @replaced ||= APART.select { |name| makers.any? { |each| each.names.nil? || each.names.any? { _1 === name } } }.to_set
+      trees.each { |path, tree| spread_in(path, tree, nil, false, []) }
       # The constant may hold any module.
       aliased = @mixins.select { written.include?(_1.mixed) }.to_set { last(_1.host) } #: Set[String]
       @loose.merge(outlines.map(&:name).select { aliased.include?(last(_1)) && !settled.include?(_1) })
@@ -545,12 +564,15 @@ module Sigfactory
     # that a def or a block stands between the call and its body. In the block
     # of a hook that runs for each class that includes the module, such as
     # `included do`, self stands below the module as any other host does.
+    # groups holds the names of the block parameters around that RSpec gives
+    # its configuration to.
     # @rbs path: String
     # @rbs node: Prism::Node
     # @rbs home: String?
     # @rbs moved: bool
-    #: (String, Prism::Node, String?, bool) -> void
-    def spread_in(path, node, home, moved)
+    # @rbs groups: Array[Symbol]
+    #: (String, Prism::Node, String?, bool, Array[Symbol]) -> void
+    def spread_in(path, node, home, moved, groups)
       case node
       when Prism::ClassNode, Prism::ModuleNode
         home = last(node.constant_path.slice)
@@ -563,13 +585,52 @@ module Sigfactory
         sent = Redefined::SENDS.include?(node.name) && (first = given.first).is_a?(Prism::SymbolNode) && Outline::MIXERS.include?(first.unescaped.to_sym)
         own = receiver.nil? || receiver.is_a?(Prism::SelfNode)
         if sent || (Outline::MIXERS.include?(node.name) && (own ? moved || home.nil? : !CONSTANT.match?(receiver&.slice.to_s)))
+          found = !sent && apart?(node, !moved && home.nil?, groups) ? @apart : @spread
           (sent ? given.drop(1) : given).each do |each|
+            # RSpec takes what says which groups get the module there.
+            next if each.is_a?(Prism::KeywordHashNode) || each.is_a?(Prism::SymbolNode)
+
             named = each.is_a?(Prism::SelfNode) ? home : (last(each.slice) if CONSTANT.match?(each.slice))
-            @spread[named] ||= "#{path}:#{node.location.start_line}"
+            found[named] ||= "#{path}:#{node.location.start_line}"
           end
         end
+        groups += [configuration(node)].compact
       end
-      node.compact_child_nodes.each { spread_in(path, _1, home, moved) }
+      node.compact_child_nodes.each { spread_in(path, _1, home, moved, groups) }
+    end
+
+    # Whether the call mixes a module into a value that `apart` speaks of. main
+    # says that self is main where the call stands. A text that has a method of
+    # its own in place of one of these calls settles nothing.
+    # @rbs call: Prism::CallNode
+    # @rbs main: bool
+    # @rbs groups: Array[Symbol]
+    #: (Prism::CallNode, bool, Array[Symbol]) -> bool
+    def apart?(call, main, groups)
+      return false unless call.name == :include && !@replaced.include?("include")
+
+      case receiver = call.receiver
+      when nil, Prism::SelfNode then main
+      when Prism::LocalVariableReadNode then groups.include?(receiver.name)
+      else !@replaced.include?("new") && receiver.slice.match?(/\A(?:::)?Class\.new\z/)
+      end
+    end
+
+    # The name of the parameter that a block of `RSpec.configure` takes the
+    # configuration in, where nothing in the block writes the name again.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Symbol?
+    def configuration(call)
+      return unless call.name == :configure && call.receiver&.slice&.match?(/\A(?:::)?RSpec\z/) && !@replaced.include?("configure")
+
+      block = call.block
+      parameters = block.is_a?(Prism::BlockNode) && block.parameters
+      parameter = parameters.is_a?(Prism::BlockParametersNode) && parameters.parameters&.requireds&.first
+      return unless block && parameter.is_a?(Prism::RequiredParameterNode)
+
+      nodes = [block] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      parameter.name if nodes.one? { !_1.is_a?(Prism::LocalVariableReadNode) && _1.deconstruct_keys([:name])[:name] == parameter.name }
     end
 
     # The classes whose superclass is a struct made where they are opened, each
