@@ -4037,8 +4037,8 @@ module Sigfactory
       # its instances or of its own object (`Owner::<<self`), one a
       # library made on a model of the app, or one a library defines on a
       # class of Ruby's own or of another library, as Active Support
-      # defines present? on NilClass. A private def counts where the
-      # contract names it, as a controller's cookies: a class of the app that
+      # defines present? on NilClass. A private or a protected def counts
+      # where the contract names it, as a controller's cookies: a class of the app that
       # answers the name, private or public, is ahead of it in the facts.
       # @rbs owner: String
       # @rbs name: String
@@ -4052,7 +4052,7 @@ module Sigfactory
                   end
         return unless methods
 
-        methods.find { _1.singleton == singleton && _1.name == name && _1.visibility != "protected" }
+        methods.find { _1.singleton == singleton && _1.name == name }
       end
 
       # Why a def whose type names a class the booted app decides stays
