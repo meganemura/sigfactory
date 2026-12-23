@@ -218,7 +218,8 @@ module Sigfactory
     # Whether the code does nothing but call the locals named and what their
     # calls give, with literals. It writes no local, leaves no block early,
     # and calls nothing on self, as `binding` is, or on a name from outside,
-    # which may be the list that is walked.
+    # which may be the list that is walked, but for a reader that no list
+    # has, as `room.id`.
     # @rbs node: Prism::Node?
     # @rbs locals: Array[Symbol]
     #: (Prism::Node?, Array[Symbol]) -> bool
@@ -226,9 +227,17 @@ module Sigfactory
       case node
       when nil, Prism::ItLocalVariableReadNode then true
       when Prism::LocalVariableReadNode then locals.include?(node.name) || node.name.match?(/\A_[1-9]\z/)
-      when Prism::CallNode then !node.receiver.nil? && !node.attribute_write? && (node.block.nil? || plain?(node.block)) && [node.receiver, node.arguments].all? { quiet?(_1, locals) }
+      when Prism::CallNode then asks?(node) || !node.receiver.nil? && !node.attribute_write? && (node.block.nil? || plain?(node.block)) && [node.receiver, node.arguments].all? { quiet?(_1, locals) }
       else QUIET.include?(node.class) && node.compact_child_nodes.all? { quiet?(_1, locals) }
       end
+    end
+
+    # Whether the call only asks a local for something that no list answers:
+    # with no argument, no block, and a name that says no change.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def asks?(node)
+      node.receiver.is_a?(Prism::LocalVariableReadNode) && node.arguments.nil? && node.block.nil? && node.name.match?(/\A[a-z]\w*\??\z/) && !Array.method_defined?(node.name)
     end
 
     # Whether the block is a name alone, `&:name`.
