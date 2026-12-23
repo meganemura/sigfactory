@@ -3011,13 +3011,17 @@ module Sigfactory
     IN_EVERY_OBJECT = %w[Object BasicObject Kernel].freeze #: Array[String]
 
     # The classes and modules whose methods run on an object of any class:
-    # those three, and what the texts or the boot mix into one.
+    # those three, and what the texts or the boot mix into one. library says
+    # of a name whether the signatures of a library declare it: no text shows
+    # where a library mixes in a module of its own, as Ruby's pp gives
+    # PP::ObjectMixin to Object, so one that the texts open counts too.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs facts: Facts
-    #: (Receivers::Hierarchy, Facts) -> Set[String]
-    def self.on_every_object(hierarchy, facts)
+    # @rbs library: ^(String) -> bool
+    #: (Receivers::Hierarchy, Facts, ^(String) -> bool) -> Set[String]
+    def self.on_every_object(hierarchy, facts, library)
       booted = facts.patches.select { IN_EVERY_OBJECT.include?(_1.name.delete_prefix("::")) }.flat_map(&:ancestors)
-      found = IN_EVERY_OBJECT + booted.map { _1.delete_prefix("::") }
+      found = IN_EVERY_OBJECT + booted.map { _1.delete_prefix("::") } + hierarchy.modules.select(&library)
       found.each { |name| found.concat(hierarchy.mixins.fetch(name, []).map { _1.delete_prefix("::") } - found) }
       found.to_set { "::#{_1}" }
     end
@@ -3463,7 +3467,7 @@ module Sigfactory
         redefined = static
       end
       sets = Workspace.variable_sets(apart.merge(texts), responders: responders(texts, facts))
-      everywhere = Workspace.on_every_object(hierarchy, facts)
+      everywhere = Workspace.on_every_object(hierarchy, facts, ->(name) { declared.library?(name) })
       unshown = Workspace.with_every(Workspace.made_writers(every_text, shown_writers, facts, at_boot), everywhere)
       sets[0].merge!(overrides.written_anywhere) { |_, first, _| first }
       overrides.written_on.each { |(owner, name), place| sets[2][["::#{owner}", name]] ||= place }
