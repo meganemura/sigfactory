@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "captured_self"
 require_relative "contracts"
 require_relative "declarations"
 require_relative "extended_relations"
@@ -7257,6 +7258,8 @@ module Sigfactory
         methods.reject { written.include?(_1.name) || _1.name.include?("`") }.map do |method|
           owner = @model.class_method_owners[method.name]
           result = (owner && @skeleton.class_method_type(owner, method)) || "untyped"
+          # The class runs it, and `self` on the copy would be the relation.
+          result = CapturedSelf.copied(result, "singleton(::#{@model.name})") || "untyped"
           # A class-attribute writer returns the argument it stores. The
           # copy on the relation returns that same argument.
           signature = result == "Value" ? "[Value] (Value) #{BLOCK} -> Value" : "#{Signatures.parameters(method.parameters)} #{BLOCK} -> #{result}"

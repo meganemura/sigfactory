@@ -59,6 +59,7 @@ require_relative "record_ends"
 require_relative "tuple_ends"
 require_relative "literal_ends"
 require_relative "new_lines"
+require_relative "captured_self"
 require_relative "view_variables"
 require_relative "bot_results"
 require_relative "void_results"
@@ -3020,6 +3021,11 @@ module Sigfactory
         keyed.defs.each { |line, why| early[[path, line]] ||= why }
         keyed.lines.each { early_lines << [path, _1] }
       end
+      # Where the checkers read `self` as another object than it was said of.
+      changers = CapturedSelf::CHANGES | self_changers(project, writer)
+      turned = texts.transform_values { CapturedSelf.scan(_1, changers) }
+      away = turned.flat_map { |path, found| found.returns.map { "#{path}:#{_1}" } }
+      capturing = turned.reject { |_, found| found.captures.empty? }
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
                                     booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_set(&:name) } unless plain?))
@@ -3153,15 +3159,17 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           collections.defs.include?([row.path, row.line]) ? row.with(body: "untyped", input: "mutable array") : row
         end
         unfollowed, unfollowed_lines, loose = unfollowed_locals(project, reassigned, typed, literal_exits)
+        captured, captured_lines = captured_selves(project, capturing)
         # The holds of every rule but the collections': a write that stands
         # apart from its def's collections still answers to them
         # (SIGFACTORY_COLLECTION_WRITES=1).
-        other_lines = unfollowed_lines | early_lines | repeat_lines
+        other_lines = unfollowed_lines | early_lines | repeat_lines | captured_lines
         unfollowed_lines.merge(collections.lines)
         unfollowed_lines.merge(early_lines)
         unfollowed_lines.merge(repeat_lines)
+        unfollowed_lines.merge(captured_lines)
         results = shaped(results, shapes, observed) unless shapes.empty?
-        reasons = named.merge(repeats.transform_values(&:why), early, redefined)
+        reasons = named.merge(captured, repeats.transform_values(&:why), early, redefined)
         unless lets.empty?
           rows, refused = let_results(project, lets)
           results += rows
@@ -3255,7 +3263,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         variables = Workspace.set_writes(variables, sets, related)
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules)
         found = Results::Decisions.new(
-          methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
+          methods: Results.decide(methods, results, away: away, selfs: ENV["SIGFACTORY_SELF_RESULTS"] == "1", in_blocks: in_blocks, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
                                    mattr_writers: ENV["SIGFACTORY_MATTR_WRITER"] == "1" ? MattrWriters.decide(texts) : Set.new) +
@@ -3854,6 +3862,40 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       [defs.uniq, lines, (loose - checked.to_a).uniq & defs]
     end
 
+    # The defs with a local whose type says self, read in a block that runs
+    # on another self (CapturedSelf), each with why, and the lines of the
+    # calls and writes around such a read.
+    # @rbs project: Project | ScarpProject
+    # @rbs capturing: Hash[String, CapturedSelf::Found]
+    #: (Project | ScarpProject, Hash[String, CapturedSelf::Found]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def captured_selves(project, capturing)
+      defs = {} #: Hash[[String, Integer], String]
+      lines = Set.new #: Set[[String, Integer]]
+      return [defs, lines] if capturing.empty?
+
+      types = {} #: Hash[String, Hash[[Integer, Integer], String]]
+      project.local_writes(capturing.keys).each { (types[_1.path] ||= {})[[_1.line, _1.column]] = _1.type }
+      capturing.each do |path, found|
+        known = types.fetch(path) { {} } #: Hash[[Integer, Integer], String]
+        found.captures.select { CapturedSelf.held?(_1, known) }.each do |capture|
+          defs[[path, capture.line]] = "a block that runs on another self reads a local that may hold this object, whose type the checker takes for that self's"
+          capture.lines.each { lines << [path, _1] }
+        end
+      end
+      [defs, lines]
+    end
+
+    # The methods whose signature gives their block another self, as a
+    # declaration of the app's, sigfactory's, or a library's says it.
+    # @rbs project: Project | ScarpProject
+    # @rbs writer: Signatures::Writer
+    #: (Project | ScarpProject, Signatures::Writer) -> Set[Symbol]
+    def self_changers(project, writer)
+      own = Declarations.app_files(@root).map { File.read(File.join(@root, _1), encoding: "UTF-8") }
+      libraries = Declarations.library_files(project.libraries(File.join(SIGNATURES, "x.rbs"))).map(&:last)
+      [*own, *writer.files.values, *libraries].select { _1.include?("[self:") }.reduce(Set.new) { |names, text| names | CapturedSelf.changers(text) } #: Set[Symbol]
+    end
+
     # Whether every exit of the def at place leaves unread each local this
     # cause would otherwise refuse the def for.
     # @rbs place: String
@@ -3998,7 +4040,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_LITERAL_RESULTS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_LITERAL_RESULTS SIGFACTORY_SELF_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.
