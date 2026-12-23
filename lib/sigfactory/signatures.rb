@@ -3134,7 +3134,8 @@ module Sigfactory
       # of `map(&:to_s)`, and then looks for the first method itself. given
       # holds the last names of the modules that code gives to objects of
       # classes that no fact names, or nil for any (ReplacedCalls#given): the
-      # class of such an object may answer any name first. The last argument of
+      # class of such an object may answer any name first. A module's own object
+      # is none of them. The last argument of
       # the answer says that the object may be of any class.
       # @rbs overrides: Overrides
       # @rbs ran: ^(Redefined::Definition) -> bool
@@ -3161,7 +3162,7 @@ module Sigfactory
                 "#{first[0]}#{first[1] ? "." : "#"}#{name}"
               else
                 found = seen || Set.new #: Set[[String, bool]]
-                open = loose.include?(own) || holders.fetch(own, Set.new).intersect?(loose) || (namespace_named(owner)&.kind == "module" && (given.nil? || given.include?(last_name(owner))))
+                open = loose.include?(own) || holders.fetch(own, Set.new).intersect?(loose) || (!singleton && namespace_named(owner)&.kind == "module" && (given.nil? || given.include?(last_name(owner))))
                 overrides.unlisted(name, above | beside, ->(one, side) { listed.(one, side, name) || found.include?([one, side]) }, ran, of_class: !any && (singleton || other_class?(owner))) || (overrides.anywhere(name) if open)
               end
           end
@@ -3302,17 +3303,20 @@ module Sigfactory
       end
 
       # A method of the name in a module that a text mixes into a value: the
-      # value may be a class below the owner, or an object of it.
+      # value may be a class below the owner, or an object of it. A class that
+      # the text has just made is below no other class than Object.
       # @rbs owner: String
       # @rbs name: String
       # @rbs overrides: Overrides
       #: (String, String, Overrides) -> String?
       def spread_ahead(owner, name, overrides)
-        return if overrides.spread.empty?
+        spread = overrides.spread
+        spread = overrides.fresh.merge(spread) if OBJECT_ANCESTORS.include?(owner) || namespace_named(owner)&.kind != "class"
+        return if spread.empty?
 
         own = [owner, *ancestors_of(owner, false).map(&:first)].to_set { last_name(_1) }
-        any = overrides.spread.fetch(nil, nil)
-        found = overrides.spread.find do |mixed, _|
+        any = spread.fetch(nil, nil)
+        found = spread.find do |mixed, _|
           next if mixed.nil? || own.include?(mixed)
 
           places = namespaces_by_last.fetch(mixed, [mixed])

@@ -57,6 +57,9 @@ module Sigfactory
     # A name that a text writes for a class or a module.
     CONSTANT = /\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/ #: Regexp
 
+    # A class made in place with nothing above it.
+    FRESH = /\A(?:::)?Class\.new(?:\(\))?\z/ #: Regexp
+
     # A class or module that an unread text states: the last names of what it
     # stands below and of what it mixes in, and its methods with the side of
     # each.
@@ -129,6 +132,8 @@ module Sigfactory
     # @rbs @taken: Hash[String, String]
     # @rbs @taken_any: String?
     # @rbs @spread: Hash[String?, String]
+    # @rbs @fresh: Hash[String, String]
+    # @rbs @class_known: bool
 
     # The classes and modules of the unread texts.
     attr_reader :unread #: Array[Space]
@@ -142,6 +147,11 @@ module Sigfactory
     # name, each with the place. That class or object may be any. The key is
     # nil for a module that no constant names either.
     attr_reader :spread #: Hash[String?, String]
+
+    # The one module that a text mixes into a class it has just made with
+    # nothing above it, as `Class.new.include(Loud)` does, by the last name,
+    # each with the place. No other class stands above that one but Object.
+    attr_reader :fresh #: Hash[String, String]
 
     # The variables that an unread text writes, each with the place: by the
     # class and the name where the write is on self in a class statement, and
@@ -179,6 +189,8 @@ module Sigfactory
         settled.include?(each.host) || (!each.host.include?("::") && !held.include?(each.host) && known.include?(each.host)) || told.dig(each.host, each.how)&.include?(each.mixed)
       end
       @spread = {}
+      @fresh = {}
+      @class_known = !held.include?("Class")
       trees.each { |path, tree| spread_in(path, tree, nil, false) }
       # The constant may hold any module.
       aliased = @mixins.select { written.include?(_1.mixed) }.to_set { last(_1.host) } #: Set[String]
@@ -561,7 +573,8 @@ module Sigfactory
         if sent || (Outline::MIXERS.include?(node.name) && (own ? moved || home.nil? : !CONSTANT.match?(receiver&.slice.to_s)))
           (sent ? given.drop(1) : given).each do |each|
             named = each.is_a?(Prism::SelfNode) ? home : (last(each.slice) if CONSTANT.match?(each.slice))
-            @spread[named] ||= "#{path}:#{node.location.start_line}"
+            into = named && !sent && given.one? && @class_known && FRESH.match?(receiver&.slice.to_s) ? @fresh : @spread #: Hash[untyped, String]
+            into[named] ||= "#{path}:#{node.location.start_line}"
           end
         end
       end

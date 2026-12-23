@@ -1841,7 +1841,8 @@ module Sigfactory
       # of `map(&:to_s)`, and then looks for the first method itself. given
       # holds the last names of the modules that code gives to objects of
       # classes that no fact names, or nil for any (ReplacedCalls#given): the
-      # class of such an object may answer any name first. The last argument of
+      # class of such an object may answer any name first. A module's own object
+      # is none of them. The last argument of
       # the answer says that the object may be of any class.
       # @rbs overrides: Overrides
       # @rbs ran: ^(Redefined::Definition) -> bool
@@ -1898,7 +1899,8 @@ module Sigfactory
       def library_ahead: (String, bool, String) -> String?
 
       # A method of the name in a module that a text mixes into a value: the
-      # value may be a class below the owner, or an object of it.
+      # value may be a class below the owner, or an object of it. A class that
+      # the text has just made is below no other class than Object.
       # @rbs owner: String
       # @rbs name: String
       # @rbs overrides: Overrides
