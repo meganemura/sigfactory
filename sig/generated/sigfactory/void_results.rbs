@@ -203,6 +203,10 @@ module Sigfactory
 
     @remade: Hash[String, bool]
 
+    @given: Hash[String, bool]
+
+    @spelled: Set[String]?
+
     @texts: Hash[String, String]
 
     @holds: ^(String, String) -> bool
@@ -332,6 +336,17 @@ module Sigfactory
     # @rbs name: String
     # : (String) -> bool
     def remade?: (String) -> bool
+
+    # Whether the app may give a method that takes a block a body by another
+    # way than a def. A name that a text computes may be spelled in any file,
+    # as in a list that a constant holds.
+    # @rbs name: String
+    # : (String) -> bool
+    def given?: (String) -> bool
+
+    # The names of the calls with a block that some text spells.
+    # : () -> Set[String]
+    def spelled: () -> Set[String]
 
     # Whether an around callback of the app drops what the action gives it,
     # or gives it back to Rails, which drops it.

@@ -69,6 +69,9 @@ module Sigfactory
 
     HERE_TOO: Regexp
 
+    # The nodes that read a local or write it.
+    LOCALS: Array[singleton(Prism::Node)]
+
     # Where nothing says which class or module is written around a text.
     UNKNOWN: String
 
@@ -159,7 +162,7 @@ module Sigfactory
 
     @hooked: bool
 
-    @made: Set[String]
+    @made: ^(String) -> bool
 
     @matchers: Set[Prism::CallNode]
 
@@ -174,8 +177,9 @@ module Sigfactory
     # @rbs relations: Set[String]
     # @rbs held: (^(String) -> String?)?
     # @rbs mixed: ^(String, String) -> bool
-    # : (Hash[String, String], Array[String], ?relations: Set[String], ?held: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool) -> void
-    def initialize: (Hash[String, String], Array[String], ?relations: Set[String], ?held: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool) -> void
+    # @rbs made: ^(String) -> bool -- whether a call of the texts, such as alias_method or delegate, may give the name a body
+    # : (Hash[String, String], Array[String], ?relations: Set[String], ?held: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool, ?made: ^(String) -> bool) -> void
+    def initialize: (Hash[String, String], Array[String], ?relations: Set[String], ?held: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool, ?made: ^(String) -> bool) -> void
 
     # The classes and modules whose code hands self on, ANY where the text
     # does not say whose object it is.

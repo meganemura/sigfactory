@@ -147,6 +147,8 @@ module Sigfactory
     # @rbs @defined: Set[String]
     # @rbs @definitions: Array[Redefined::Definition]
     # @rbs @remade: Hash[String, bool]
+    # @rbs @given: Hash[String, bool]
+    # @rbs @spelled: Set[String]?
     # @rbs @texts: Hash[String, String]
     # @rbs @holds: ^(String, String) -> bool
     # @rbs @types: Hash[[String, Integer, String], Array[String]]
@@ -199,11 +201,12 @@ module Sigfactory
       @yields = {}
       @above = {}
       @page = false
-      @reach = ControllerReach.new(texts.merge(pages), code, relations: relations, held: owned, mixed: mixed)
-      trees = texts.transform_values { Prism.parse(_1).value }
-      @defined = Set.new
       @definitions = definitions.reject { _1.def || _1.label.start_with?("prepend") }
       @remade = {}
+      @given = {}
+      @reach = ControllerReach.new(texts.merge(pages), code, relations: relations, held: owned, mixed: mixed, made: ->(name) { given?(name) })
+      trees = texts.transform_values { Prism.parse(_1).value }
+      @defined = Set.new
       trees.each do |path, tree|
         defined_in(path, tree)
         computed_in(path, tree, nil, false, nil)
@@ -364,6 +367,28 @@ module Sigfactory
     def remade?(name)
       @remade.fetch(name) do
         @remade[name] = @definitions.any? { |one| ClosedWorld.gives_in_sight?(one, name) { Outline.spelled_names(Prism.parse(@texts.fetch(one.path)).value, [name]).to_set } }
+      end
+    end
+
+    # Whether the app may give a method that takes a block a body by another
+    # way than a def. A name that a text computes may be spelled in any file,
+    # as in a list that a constant holds.
+    # @rbs name: String
+    #: (String) -> bool
+    def given?(name) = @given.fetch(name) { @given[name] = @definitions.any? { |one| ClosedWorld.gives_in_sight?(one, name) { spelled } } }
+
+    # The names of the calls with a block that some text spells.
+    #: () -> Set[String]
+    def spelled
+      @spelled ||= begin
+        trees = @texts.values.map { Prism.parse(_1).value } #: Array[Prism::Node]
+        nodes = trees.dup
+        names = Set.new #: Set[String]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          names << node.name.to_s if node.is_a?(Prism::CallNode) && node.block
+        end
+        trees.flat_map { Outline.spelled_names(_1, names.to_a) }.to_set
       end
     end
 

@@ -63,6 +63,10 @@ module Sigfactory
               authenticate_or_request_with_http_basic authenticate_with_http_basic authenticate_or_request_with_http_token authenticate_with_http_token
               test setup teardown travel_to freeze_time travel perform_enqueued_jobs].freeze #: Array[String]
     HERE_TOO = /\A(?:before|after|around|assert|refute)_\w+\z/ #: Regexp
+    # The nodes that read a local or write it.
+    LOCALS = [
+      Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode
+    ].freeze #: Array[singleton(Prism::Node)]
     # Where nothing says which class or module is written around a text.
     UNKNOWN = "?" #: String
     # What `ActiveSupport.on_load(:active_record) { ... }` runs its block on:
@@ -78,7 +82,7 @@ module Sigfactory
                    find_index take_while drop_while to_h inject reduce zip cycle].freeze #: Array[String]
     # The calls of Ruby and Rails, in a def, that run their block where it is
     # written, so its self is the def's.
-    IN_PLACE = (ITERATORS + %w[transaction with_lock synchronize find_each find_in_batches in_batches each_line open create create! new build find_or_create_by find_or_create_by!
+    IN_PLACE = (ITERATORS + %w[transaction with_lock synchronize find_each find_in_batches in_batches each_line open create create! build find_or_create_by find_or_create_by!
                                find_or_initialize_by create_or_find_by create_or_find_by! first_or_create first_or_create! first_or_initialize create_with fetch
                                tap then yield_self index_by index_with sort uniq loop catch silence benchmark instrument with_index with_object gsub sub scan delete_if keep_if
                                select! filter! reject! map! collect! sort_by! uniq! define_method respond_to format html json delete measure timeout]).freeze #: Array[String]
@@ -125,7 +129,7 @@ module Sigfactory
     # @rbs @named: Set[String]
     # @rbs @loose: Set[String]
     # @rbs @hooked: bool
-    # @rbs @made: Set[String]
+    # @rbs @made: ^(String) -> bool
     # @rbs @matchers: Set[Prism::CallNode]
 
     # texts are read as Ruby, the templates' among them; words are not.
@@ -139,8 +143,9 @@ module Sigfactory
     # @rbs relations: Set[String]
     # @rbs held: (^(String) -> String?)?
     # @rbs mixed: ^(String, String) -> bool
-    #: (Hash[String, String], Array[String], ?relations: Set[String], ?held: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool) -> void
-    def initialize(texts, words, relations: Set.new, held: nil, mixed: ->(_, _) { true })
+    # @rbs made: ^(String) -> bool -- whether a call of the texts, such as alias_method or delegate, may give the name a body
+    #: (Hash[String, String], Array[String], ?relations: Set[String], ?held: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool, ?made: ^(String) -> bool) -> void
+    def initialize(texts, words, relations: Set.new, held: nil, mixed: ->(_, _) { true }, made: ->(_) { false })
       @texts = texts
       @leaks = Set.new
       @foreign = {}
@@ -162,7 +167,7 @@ module Sigfactory
       @named = @nodes.filter_map { |node| node.name.to_s if node.is_a?(Prism::ConstantWriteNode) || node.is_a?(Prism::ConstantOrWriteNode) || node.is_a?(Prism::ConstantTargetNode) }.to_set |
                @nodes.filter_map { |node| last(node.target) if node.is_a?(Prism::ConstantPathWriteNode) || node.is_a?(Prism::ConstantPathOrWriteNode) } | @calls.fetch("const_set", []).flat_map { |call| call.arguments&.arguments || [] }.filter_map { |each| each.unescaped if each.is_a?(Prism::SymbolNode) || each.is_a?(Prism::StringNode) }
       @loose = Set.new
-      @made = [*@calls["define_method"], *@calls["define_singleton_method"]].filter_map { |call| spelled(call.arguments&.arguments&.first) }.to_set
+      @made = made
       # An app that runs or writes the hooks itself may give them any object.
       @hooked = @defs.key?("on_load") || @spelled.include?("run_load_hooks") || @calls.fetch("run_load_hooks", []).any? { |call| (name = call.arguments&.arguments&.first).is_a?(Prism::SymbolNode) ? LOADED.key?(name.unescaped) : true }
       @matchers = @defs.key?("expect") || @spelled.include?("expect") ? Set.new : (@calls.fetch("to", []) + @calls.fetch("not_to", []) + @calls.fetch("to_not", [])).flat_map { matchers(_1) }.to_set.compare_by_identity
@@ -447,7 +452,7 @@ module Sigfactory
     # @rbs own: bool
     #: (String, bool) -> bool
     def here?(name, own)
-      return false if @made.include?(name)
+      return false if @made.call(name)
 
       defs = @defs[name]
       return defs.all? { yields?(_1, Set[name]) } if defs
@@ -464,17 +469,20 @@ module Sigfactory
       return false if node.parameters&.keyword_rest.is_a?(Prism::ForwardingParameterNode)
 
       nodes = all(node)
-      return false if nodes.any? { |each| each.is_a?(Prism::ForwardingSuperNode) || each.is_a?(Prism::SuperNode) || (each.is_a?(Prism::CallNode) && (%i[proc lambda binding].include?(each.name) || (each.name == :new && each.block.nil? && last(each.receiver || each) == "Proc"))) }
+      return false if nodes.any? { |each| each.is_a?(Prism::ForwardingSuperNode) || each.is_a?(Prism::SuperNode) || (each.is_a?(Prism::CallNode) && (EVALS.include?(each.name.to_s) || %i[proc lambda binding].include?(each.name) || (each.name == :new && each.block.nil? && last(each.receiver || each) == "Proc"))) }
       return true unless (block = node.parameters&.block)
 
+      # Each use of the block is one that gives it to nothing else, and no write makes the name another value.
       calls = calls_of(nodes)
       handed = calls.select { |call| (given = call.block).is_a?(Prism::BlockArgumentNode) && (block.name.nil? ? given.expression.nil? : read?(given.expression, block.name)) }
+      asked = nodes.count { |each| (each.is_a?(Prism::IfNode) || each.is_a?(Prism::UnlessNode)) && read?(each.predicate, block.name) }
       run = calls.count { |call| call.name == :call && read?(call.receiver, block.name) }
-      return false if nodes.count { read?(_1, block.name) } != run + (block.name.nil? ? 0 : handed.size)
+      named = nodes.count { |each| LOCALS.any? { |kind| each.is_a?(kind) } && each.slice.match?(/\A#{block.name}\b/) }
+      return false if named != run + asked + (block.name.nil? ? 0 : handed.size)
 
       handed.all? do |call|
         name = call.name.to_s
-        next false if @made.include?(name) || seen.include?(name)
+        next false if @made.call(name) || seen.include?(name)
 
         @defs.key?(name) ? @defs.fetch(name).all? { yields?(_1, seen | [name]) } : KEEPS_SELF.include?(name)
       end
