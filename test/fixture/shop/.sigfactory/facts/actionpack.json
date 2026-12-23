@@ -4350,6 +4350,41 @@
    "detail": null
   },
   {
+   "path": "lib/action_controller/test_case.rb",
+   "key": "ActionController::TestCase::Behavior#setup_controller_request_and_response@0",
+   "digest": "c5f15059ffdd410a8ca95a968eae51afdce8023bc81795cd52e349764a208fae",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/test_case.rb",
+   "key": "ActionController::TestCase::Behavior::ClassMethods#controller_class=@0",
+   "digest": "dc6be0d8069841da484e151bb765b7722342a1acd06a9c63b2e24ca26c6fa86e",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/test_case.rb",
+   "key": "ActionController::TestCase::Behavior::ClassMethods#controller_class@0",
+   "digest": "9bd4c84c66b4e056be5e0af050f2feea0209b8e2ccb82e42e64f2577df4ac36c",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/test_case.rb",
+   "key": "ActionController::TestCase::Behavior::ClassMethods#determine_default_controller_class@0",
+   "digest": "5309c7534d5ae1f12960c4f0b3dcf6ab10de4b4921d3d121be2b990ff041fc6b",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_controller/test_case.rb",
+   "key": "ActionController::TestCase::Behavior::ClassMethods#tests@0",
+   "digest": "658c80ca537a5fb956b6d9c8922128b806190984099e0de3ed38d5433e412046",
+   "state": "active",
+   "detail": null
+  },
+  {
    "path": "lib/action_dispatch/http/request.rb",
    "key": "ActionDispatch::Request#default_session@0",
    "digest": "8fb31bada2cc291e3b39b3b8f0e32bab7f8de7f3a7e2e278420dcdccb4cee680",
@@ -4383,6 +4418,13 @@
    "digest": "2d42e2d040cfc8df0d53a8d20061bf83b09f24883efdeea5f957b2f9772b71c1",
    "state": "unloaded",
    "detail": "the app cannot load ActionDispatch::SystemTestCase"
+  },
+  {
+   "path": "lib/action_dispatch/testing/assertions/routing.rb",
+   "key": "ActionDispatch::Assertions::RoutingAssertions#method_missing@0",
+   "digest": "74a0a409b3cbab7128618d5252624749f2c6f729782cdcc374055942103faab5",
+   "state": "active",
+   "detail": null
   },
   {
    "path": "lib/action_dispatch/testing/integration.rb",

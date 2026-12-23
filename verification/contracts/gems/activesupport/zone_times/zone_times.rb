@@ -35,13 +35,13 @@ module Contracts
         "ActiveSupport::TimeZone#time_now: Time.now"
       ]
     at_run_time "the default time zone", guarded: "the booted app says whether Time.zone_default holds an ActiveSupport::TimeZone (the default_time_zone " \
-      "gate); where it holds none, as with config.time_zone set to nil, each reader keeps the skeleton's type. A call of zone_default= in the checked code " \
-      "takes the types away"
+      "gate, and the current_time gate for Time.current); where it holds none, as with config.time_zone set to nil, each reader keeps the skeleton's type. A call " \
+      "of zone_default= in the checked code takes the types away"
     at_run_time "the zone of a request", free: "Time.zone= writes what find_zone! gives: a time zone, or the nil or the false it was handed, and Time.zone " \
       "then gives the default"
     at_run_time "the zones of ActiveSupport::TimeZone.all", free: "each is made by create, which is new"
     at_run_time "the writes of the zone", guarded: "the booted app gives no type where a text of the app names " \
-      "ActiveSupport::IsolatedExecutionState (the default_time_zone gate), and a call of zone_default= in the checked code takes the types away"
+      "ActiveSupport::IsolatedExecutionState (both gates), and a call of zone_default= in the checked code takes the types away"
     observed_by "zone_times_conformance"
 
     ZONE = "() -> ::ActiveSupport::TimeZone"
@@ -56,14 +56,16 @@ module Contracts
     DEFAULT = "Time::<<self#zone_default"
     gives DEFAULT, ZONE, by: FOUND, reads: "@zone_default", writers: ["zone_default="], expands: "default_time_zone"
     gives "Time::<<self#zone", ZONE, by: [*READ, *FOUND], through: DEFAULT, expands: "default_time_zone"
-    gives "Time::<<self#current", TIME, by: ["Time::<<self#current", *READ, *NOW], through: DEFAULT, expands: "default_time_zone"
+    # Time.current names ::Time and reads no self, so a class below Time
+    # changes nothing unless it answers the name itself.
+    gives "Time::<<self#current", TIME, by: ["Time::<<self#current", *READ, *NOW], through: DEFAULT, expands: "current_time"
     # Time.zone gives whatever zone the request set, which may be an object
     # of a subclass of TimeZone or hold a method of its own, so the readers
     # of a zone hold only where the checked code can give none of these
     # names another body. Time.current reads through now, and falls with it.
-    gives "ActiveSupport::TimeZone#now", TIME, by: NOW, closed: true,
+    gives "ActiveSupport::TimeZone#now", TIME, by: NOW, closed: true, library_value: true,
       calls: ["ActiveSupport::TimeZone#time_now", "DateAndTime::Zones#in_time_zone", "DateAndTime::Zones#time_with_zone"]
-    gives "ActiveSupport::TimeZone#at", "(*untyped) -> ::ActiveSupport::TimeWithZone", by: ["ActiveSupport::TimeZone#at", *MADE], closed: true,
+    gives "ActiveSupport::TimeZone#at", "(*untyped) -> ::ActiveSupport::TimeWithZone", by: ["ActiveSupport::TimeZone#at", *MADE], closed: true, library_value: true,
       calls: ["DateAndTime::Zones#in_time_zone", "DateAndTime::Zones#time_with_zone"]
 
     # The class each call of the conformance gave: with the default alone,
