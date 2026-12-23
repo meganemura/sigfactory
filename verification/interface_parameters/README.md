@@ -58,6 +58,26 @@ A parameter that every run only hands on takes the type of the place it goes to 
 A value may also hold others. `def m(names)` may hand `names` to a method that runs `names.map!(&:to_s)`, and then to `where(name: names)`, which takes `::Array[::String]`: a caller that passes `[1]` runs well, so `names: ::Array[::String]` would refuse a call that is right. A frozen string aside, a string may change in the same way.
 No code gives an object another class, so the class is sure in every body. What a list, a hash, or a string holds is as the caller gave it only where nothing runs ahead of the place, in this body and in each one on the way there. Then the type of the place is written whole, and else with its parts open: `::Array[untyped]`, `::String` for `"paid"`. A range never changes.
 
+## The values of a rest
+
+`*list` and `**options` hold any number of values, and RBS writes the type of each: `*::String names`.
+Ruby makes the list anew for each call, so it holds what the call passed until something changes it. `lib/sigfactory/rests.rb` therefore asks every read of it to be one of these, and follows no value where one is not:
+
+- a loop that runs its block once for each value and changes nothing (`each`, `map`, `select`, and the others of `Rests::EACH`, which a test holds to Ruby's own), with a block that takes one plain parameter, or with `&:name`;
+- a splat into a call, for which Ruby makes a new list;
+- a question about the size.
+
+What `each` gives back is the list, so its value may only be dropped, or go to the caller where no block or lambda of the def reads the list later. `uniq` is no such loop: Ruby skips its block for a list of one. A write of the name, a bare `super`, a `binding`, and an `eval` end it too.
+
+With every read followed:
+
+1. A rest that nothing reads takes any value, an unnamed `*` among them: `*top`.
+2. What every way through the block of a loop asks of its parameter is asked of each value, since a run that ends has run the block for each. The block may not `break`, `return`, `throw`, `redo`, or `retry`.
+3. `f(a, *list)` hands each value to the rest of `f`, where that starts no later than the splat and no required parameter follows it. `f(**options)` may put a value under any keyword that `f` names, or in its own `**`, so only what all of these ask is asked. `f(**options, size: 1)` puts its own value in place of one under `size`, so nothing is sure there.
+4. The callers give a rest the union of what they pass, under the rules that the other parameters of the method have. No value there may hold a list or a hash, which the body could change under the name that a block gives it. Where no call passes a value, the rest stays `untyped`.
+
+A `delegate` line has no body to read. It hands its arguments on as they came, so the method has the parameters of the one it calls, where the booted app shows which one that is: a reader of a column or an association takes none, and a method of the app has its own. A call with other arguments raises in the target. Four things keep `(*untyped, **untyped)`: a target of several classes, a class below the target's that answers with its own method, a definition elsewhere in the texts that may take the place of one of the methods on the way, and `allow_nil: true`, where a nil target gives nil whatever the arguments are.
+
 ## The overload for the body
 
 Steep and scarp type a parameter in the body as the union of what the method's overloads take, and a call by the first overload its arguments fit.
