@@ -158,4 +158,12 @@ class ElsewhereTest < Minitest::Test
     refute_nil reason.("", "stub_const(Late, name, 1) { Late.new(1) }")
     ["Late = [1].freeze", "Late = 1", "Other = Page", "class Late\nend"].each { |checked| assert_nil reason.(checked, "Late.new(1)"), checked }
   end
+  # What can make a private method public lets a call on any object count.
+  def test_a_file_that_may_publish_a_method
+    ["Shop.send(:public, *names)", "class Module\n  def private(*) = nil\nend", "alias private puts", "Module.define_method(:private) { nil }"].each { |text| refute_nil found_in("#{text}\nshop.held(1)\n"), text }
+    ["Shop.send(:public, :other)", "class Module\n  def privates(*) = nil\nend", "alias other puts"].each { |text| assert_nil found_in("#{text}\nshop.held(1)\n"), text }
+    refute_nil found_in("`bin/rails runner 'Shop.new.send(:held, 1)'`")
+  end
+
+  def found_in(text) = Sigfactory::Elsewhere.new({ "a.rake" => text }).reason("held", ["::Shop"], built: false)
 end

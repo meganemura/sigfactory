@@ -86,9 +86,8 @@ module Sigfactory
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
     # whose self may be any object. A "run" name is a word of a string that
-    # is run as code, nil where the text does not give the string. A "page"
-    # name is one of a string given to ERB, which may run it apart from the
-    # object around it, so it calls the public methods alone. A "partly" name
+    # is run as code, or of one given to ERB, nil where the text does not
+    # give the string. A "partly" name
     # is one of which the text gives the start and the end, with a null
     # character where the rest stands.
     #
@@ -462,7 +461,7 @@ module Sigfactory
       end
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} names its method at run time, #{left}" if sent
 
-      ran = in_a_string(method, names, %w[run page]) || in_part(method, names)
+      ran = in_a_string(method, names) || in_part(method, names)
       return "#{ran}, #{left}" if ran
 
       "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty? && loose(method, by_name).empty?
@@ -723,12 +722,11 @@ module Sigfactory
     # Why code in a string may call the method: the checker reads no string.
     # @rbs method: Method
     # @rbs names: Array[Name]
-    # @rbs hows: Array[String]
-    #: (Method, Array[Name], ?Array[String]) -> String?
-    def self.in_a_string(method, names, hows = ["run"])
+    #: (Method, Array[Name]) -> String?
+    def self.in_a_string(method, names)
       # A class that the string makes may call an initialize through super.
       asked = [called_as(method), method.name]
-      name = names.find { hows.include?(_1.how) && (_1.name.nil? || asked.include?(_1.name)) } or return
+      name = names.find { _1.how == "run" && (_1.name.nil? || asked.include?(_1.name)) } or return
       "the string run as code at #{name.path}:#{name.line} may call it"
     end
 
@@ -1013,6 +1011,9 @@ module Sigfactory
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "symbol", passes: nil) unless quiet
       when Prism::StringNode
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "string", passes: nil) unless quiet
+        command_words(node).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "string", passes: nil) }
+      when Prism::XStringNode
+        command_words(node).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "string", passes: nil) }
       when Prism::CallNode
         # public_send(:send, name, value) can reach a private method
         # with one argument. The checker reports a literal first selector
@@ -1035,11 +1036,14 @@ module Sigfactory
           end
         end
         own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+        # An enumerator, a second name, and a handler run the method that a
+        # later argument names, with what the text does not say.
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "dynamic", passes: nil) if own && names_later?(node)
         note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil) }
         note.(node.name.to_s, blocked) if blocked && own
         publishes(node).each { note.(_1, "published") }
         run_words(node).each { note.(_1, "run") }
-        page_words(node).each { note.(_1, "page") }
+        page_words(node).each { note.(_1, "run") }
         taken = blocked == "block" || !ITERATORS.include?(node.name.to_s) ? "block" : "iterated"
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
         node.compact_child_nodes.each do |part|
@@ -1064,12 +1068,42 @@ module Sigfactory
       if (node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)) && frame.kind != "class"
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: frame.name, how: "super", passes: nil)
       end
+      # A `private` of the app's own may leave a method public.
+      if node.is_a?(Prism::DefNode) && VISIBILITY.include?(node.name.to_s)
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "published", passes: nil)
+      end
       if node.is_a?(Prism::DefNode)
         frame = Frame.new(kind: node.receiver || frame.name ? "loose" : frame.kind, name: node.name.to_s)
       end
       # super hands its block to a method the text does not name.
       blocked = "block" if node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
       node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame) }
+    end
+
+    # The words of a command line that may run Ruby of the app.
+    # @rbs node: Prism::StringNode | Prism::XStringNode
+    #: (Prism::StringNode | Prism::XStringNode) -> Array[String]
+    def self.command_words(node)
+      text = node.unescaped.scrub
+      return [] unless text.match?(/\b(?:runner|ruby|rake|rails)\b/)
+
+      text.scan(Elsewhere::WORD).map(&:to_s)
+    end
+
+    # Whether the call runs, now or later, a method whose name it takes from
+    # a value, in another place than a send does.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.names_later?(node)
+      given = node.arguments&.arguments || [] #: Array[Prism::Node]
+      plain = ->(part) { part.is_a?(Prism::SymbolNode) || part.is_a?(Prism::StringNode) } #: ^(Prism::Node?) -> bool
+      return given.any? && !plain.(given.first) if ComputedNames::ENUMERATORS.include?(node.name)
+      return given.any? && !plain.(given[1]) if node.name == :alias_method
+      return false unless node.name == :rescue_from
+
+      last = given.last
+      handler = last.elements.find { _1.is_a?(Prism::AssocNode) && _1.key.slice == "with:" } if last.is_a?(Prism::KeywordHashNode)
+      handler.is_a?(Prism::AssocNode) && !plain.(handler.value) && !handler.value.is_a?(Prism::LambdaNode)
     end
 
     # The names of the methods that a write through a reader calls.
@@ -1197,9 +1231,10 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> Array[String?]
     def self.publishes(node)
-      return [] unless PUBLISHING.include?(node.name.to_s)
+      # `send(:public, *names)` publishes as `public(*names)` does.
+      called, given = Redefined.sent(node)
+      return [] unless PUBLISHING.include?(called.to_s)
 
-      given = node.arguments&.arguments.to_a
       given = given.flat_map { |part| part.is_a?(Prism::ArrayNode) ? part.elements : [part] }
       given.filter_map do |part|
         case part

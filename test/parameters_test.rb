@@ -223,17 +223,26 @@ class ParametersTest < Minitest::Test
     end
 
   # A template that no file holds is a string run as code too. ERB may run
-  # one apart from the object around it, so it opens a public method alone.
+  # one apart from the object around it, but a tag can still enter the object
+  # (`<% box.instance_eval { stow(5) } %>`).
   def test_a_template_in_a_string_that_may_name_it_opens_it
     reason = { "item" => "the string run as code at app/models/crate.rb:1 may call it, so sigfactory leaves its parameters untyped" }
     pages = ['render(inline: "<%= stow(5) %>")', 'page = { "inline" => "<%= stow(5) %>" }', "render(inline: page)", 'render inline: "<%= #{name} %>"']
     strings = ['ERB.new("<%= stow(5) %>").result', "::ERB.new(page)"]
     plain = ['render(inline: "<%= size %>")', "serve(inline: true)", 'ERB.new(File.read("stow.erb")).result', 'ERB.new("<%= size %>")', 'Page.new("stow(5)")']
     typed = { "item" => "::Integer" }
-    pages.each { |text| assert_equal [reason, reason], [decide(method, [call], P.names_in(PATH, text)), public_decide(method, [call], P.names_in(PATH, text))], text }
-    strings.each { |text| assert_equal [typed, reason], [decide(method, [call], P.names_in(PATH, text)), public_decide(method, [call], P.names_in(PATH, text))], text }
+    (pages + strings).each { |text| assert_equal [reason, reason], [decide(method, [call], P.names_in(PATH, text)), public_decide(method, [call], P.names_in(PATH, text))], text }
     plain.each { |text| assert_equal [typed, typed], [decide(method, [call], P.names_in(PATH, text)), public_decide(method, [call], P.names_in(PATH, text))], text }
     assert_equal reason, public_decide(method, [call], P.names_in(PATH, 'c.instance_eval("x = stow(5)")'))
+  end
+
+  # The ways to run or publish a method by a name that no send takes.
+  def test_a_name_that_comes_in_another_place_opens_it
+    inside = ->(text) { decide(method, [call], P.names_in(PATH, "class Crate\n  #{text}\nend")) }
+    typed = { "item" => "::Integer" }
+    ["def a(name) = to_enum(name, 5).each { 1 }", "alias_method :twin, NAME", "rescue_from Lost, with: NAME", "send(:public, *NAMES)", "def self.private(*) = nil",
+     "def a = `bin/rails runner 'Crate.new.send(:stow, 5)'`", "def a = system(\"bin/rails runner 'Crate.new.send(:stow, 5)'\")"].each { |text| refute_equal typed, inside.(text), text }
+    ["def a = to_enum(:each, 5)", "alias_method :twin, :size", "rescue_from Lost, with: :lost", "send(:public, :size)", "def a = `ls stow`", "def a = \"stow it\""].each { |text| assert_equal typed, inside.(text), text }
   end
 
   # An iterator of the checked code's own may run its block on any object.

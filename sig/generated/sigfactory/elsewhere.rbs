@@ -35,6 +35,12 @@ module Sigfactory
     # handed on as a name takes its own name from the arguments after it.
     HANDED: Set[Symbol]
 
+    # The methods that take a name, code, or a block to run, or that make an
+    # object, so that what they run shows in no name alone: the ones above,
+    # and each that Ruby defines for a class or for every object. A question
+    # runs nothing, and neither do the ones that only read the object.
+    TAKES: Set[Symbol]
+
     # Code in a template, and the forms above in a text that Prism does not
     # parse: a call that takes a name or a string as code, with an argument
     # that is no literal alone, one of these calls handed on as a name, and
@@ -215,11 +221,15 @@ module Sigfactory
     # : (Prism::Node?) -> bool
     def own?: (Prism::Node?) -> bool
 
-    # Whether the call may make a method public whose name the text does not
-    # give. Any call of that name can then reach it.
-    # @rbs node: Prism::CallNode
-    # : (Prism::CallNode) -> bool
-    def publishes?: (Prism::CallNode) -> bool
+    # The calls that say who may call a method.
+    VISIBILITY: Array[Symbol]
+
+    # Whether the node may make a method public whose name the text does not
+    # give: a `public` of a value, or a `private` of the app's own, which may
+    # do nothing. Any call of that name can then reach it.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def publishes?: (Prism::Node) -> bool
 
     # Which methods the call may reach by a name, or code, that it takes
     # from a value the text does not spell: any one, a public one alone, or

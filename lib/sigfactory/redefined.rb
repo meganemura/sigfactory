@@ -1229,8 +1229,9 @@ module Sigfactory
       last = arguments.last
       return unless last.is_a?(Prism::KeywordHashNode)
 
-      pair = last.elements.find { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == name.to_s }
-      pair.value if pair.is_a?(Prism::AssocNode)
+      # Ruby takes the last of two, and a reader of the text may miss one.
+      pair, twice = last.elements.select { _1.is_a?(Prism::AssocNode) && _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == name.to_s }
+      pair.value if pair.is_a?(Prism::AssocNode) && twice.nil?
     end
 
     # @rbs node: Prism::Node
@@ -1316,7 +1317,7 @@ module Sigfactory
             arities[node.name] = arity(node)
           when Prism::SymbolNode
             named << node.unescaped
-          when Prism::StringNode
+          when Prism::StringNode, Prism::XStringNode
             # A string may be code an eval runs (`eval("C.mk(:x)")`,
             # `class_eval("mk(:x)")`), whose calls of the macro no tree
             # shows: a name a string holds as a word counts as named.

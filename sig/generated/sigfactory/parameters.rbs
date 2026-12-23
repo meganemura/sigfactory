@@ -84,9 +84,8 @@ module Sigfactory
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
     # whose self may be any object. A "run" name is a word of a string that
-    # is run as code, nil where the text does not give the string. A "page"
-    # name is one of a string given to ERB, which may run it apart from the
-    # object around it, so it calls the public methods alone. A "partly" name
+    # is run as code, or of one given to ERB, nil where the text does not
+    # give the string. A "partly" name
     # is one of which the text gives the start and the end, with a null
     # character where the rest stands.
     #
@@ -502,9 +501,8 @@ module Sigfactory
     # Why code in a string may call the method: the checker reads no string.
     # @rbs method: Method
     # @rbs names: Array[Name]
-    # @rbs hows: Array[String]
-    # : (Method, Array[Name], ?Array[String]) -> String?
-    def self.in_a_string: (Method, Array[Name], ?Array[String]) -> String?
+    # : (Method, Array[Name]) -> String?
+    def self.in_a_string: (Method, Array[Name]) -> String?
 
     # Whether an unresolved call of new is written on a constant whose type
     # the checker still knows as one class that is none of the callers. Such
@@ -599,6 +597,17 @@ module Sigfactory
     # @rbs frame: Frame
     # : (Prism::Node, Array[String], String, Array[Name], bool, String?, Frame) -> void
     def self.walk: (Prism::Node, Array[String], String, Array[Name], bool, String?, Frame) -> void
+
+    # The words of a command line that may run Ruby of the app.
+    # @rbs node: Prism::StringNode | Prism::XStringNode
+    # : (Prism::StringNode | Prism::XStringNode) -> Array[String]
+    def self.command_words: (Prism::StringNode | Prism::XStringNode) -> Array[String]
+
+    # Whether the call runs, now or later, a method whose name it takes from
+    # a value, in another place than a send does.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.names_later?: (Prism::CallNode) -> bool
 
     # The names of the methods that a write through a reader calls.
     # @rbs node: Prism::Node
