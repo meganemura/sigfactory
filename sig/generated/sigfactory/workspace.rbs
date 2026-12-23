@@ -764,6 +764,14 @@ module Sigfactory
     # : (Project, Array[String], Facts, Declarations) -> Array[[String, Integer]]
     def named_sends: (Project, Array[String], Facts, Declarations) -> Array[[ String, Integer ]]
 
+    # What SettledSends finds in the app, for a caller that holds no rounds.
+    # @rbs project: Project
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # : (Project, Array[String], Facts, Declarations) -> SettledSends::Found
+    def sends_of: (Project, Array[String], Facts, Declarations) -> SettledSends::Found
+
     # What SettledSends finds in the app, by itself: the rounds hold the
     # texts already (settle).
     # @rbs project: Project

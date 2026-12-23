@@ -253,7 +253,9 @@ module Sigfactory
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
       unsaved_code(project, facts)
-      settled = Assigned.variables(ruby_texts(project, every: true), facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, ruby_texts(project, every: true).keys)).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
+      texts = ruby_texts(project, every: true)
+      sends = @workspace.sends_of(project, texts.keys, facts, declared).reads
+      settled = Assigned.variables(texts, facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, texts.keys), sends:).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
       answering = project.answering_results
       # The interfaces of parameters are asked for by the lines that a check
       # gives, so the project reads the code as one does.

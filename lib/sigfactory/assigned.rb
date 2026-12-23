@@ -132,9 +132,10 @@ module Sigfactory
     # @rbs models: Array[String]
     # @rbs templates: Array[Facts::Template]
     # @rbs library: Library
-    #: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Array[Variable]
-    def self.variables(files, controllers, plain: false, models: [], templates: [], library: UNREAD)
-      code = Code.new(files, templates, library:)
+    # @rbs sends: Hash[String, Hash[Integer, Array[String]]]
+    #: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> Array[Variable]
+    def self.variables(files, controllers, plain: false, models: [], templates: [], library: UNREAD, sends: {})
+      code = Code.new(files, templates, library:, sends:)
       code.classes.keys.sort.flat_map do |owner|
         code.written(owner).sort.map { |name| Verdict.new(code, controllers, owner, name).variable(plain, models.to_set) }
       end
@@ -248,6 +249,7 @@ module Sigfactory
       # @rbs @hooked: Set[String]
       # @rbs @library: Library
       # @rbs @given: GivenNames
+      # @rbs @sends: Hash[String, Hash[Integer, Array[String]]]
       # @rbs @timed: Hash[Prism::Node, Symbol]
       # @rbs @runs_hooks: bool
       # @rbs @changes_array: bool
@@ -264,9 +266,11 @@ module Sigfactory
       # @rbs templates: Array[Facts::Template]
       # @rbs library: Library
       # @rbs replaced: Set[Symbol]?
-      #: (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?) -> void
-      def initialize(files, templates = [], library: UNREAD, replaced: nil)
+      # @rbs sends: Hash[String, Hash[Integer, Array[String]]]
+      #: (Hash[String, String], ?Array[Facts::Template], ?library: Library, ?replaced: Set[Symbol]?, ?sends: Hash[String, Hash[Integer, Array[String]]]) -> void
+      def initialize(files, templates = [], library: UNREAD, replaced: nil, sends: {})
         @library = library
+        @sends = sends
         @replaced = replaced
         @classes = {}
         @modules = {}
@@ -794,11 +798,16 @@ module Sigfactory
       end
 
       # The names a parameter of the def around can hold, nil where the
-      # texts do not show each caller. Code outside a plain project calls
+      # texts do not show each caller. SettledSends has them for the methods
+      # of an object, by the place of the read, and GivenNames for a class's. Code outside a plain project calls
       # its methods too.
       #: (Prism::Node?, Around) -> Array[Symbol]?
       def given(node, at)
-        return nil unless node.is_a?(Prism::LocalVariableReadNode) && (method = at.method) && !@library.plain
+        return nil if !node.is_a?(Prism::LocalVariableReadNode) || @library.plain
+
+        settled = @sends.dig(@at, node.location.start_offset)
+        return settled.map(&:to_sym) if settled
+        return nil unless (method = at.method)
 
         written, owner = method
         @given.of(written, owner, node.name)

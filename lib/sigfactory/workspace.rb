@@ -1810,10 +1810,21 @@ module Sigfactory
     # @rbs declared: Declarations
     #: (Project, Array[String], Facts, Declarations) -> Array[[String, Integer]]
     def named_sends(project, checked, facts, declared)
-      sent, seen = knowing(checked, facts, declared) { [GivenNames.known.sent, seen_sends(project, checked, facts)] }
+      sent = knowing(checked, facts, declared) { GivenNames.known.sent }
+      seen = sends_of(project, checked, facts, declared)
       # A name that the text gives in part stands on no caller.
       found = seen.names.reject { |_, names| names.empty? }.keys + seen.code.keys
       (found + sent.flat_map { |path, (text, names)| names.keys.map { |offset| [path, text.byteslice(0, offset).to_s.count("\n") + 1] } }).uniq.sort #: Array[[String, Integer]]
+    end
+
+    # What SettledSends finds in the app, for a caller that holds no rounds.
+    # @rbs project: Project
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    #: (Project, Array[String], Facts, Declarations) -> SettledSends::Found
+    def sends_of(project, checked, facts, declared)
+      knowing(checked, facts, declared) { seen_sends(project, checked, facts) }
     end
 
     # What SettledSends finds in the app, by itself: the rounds hold the
@@ -3637,7 +3648,7 @@ module Sigfactory
           overridden: OverriddenCalls.new(page_texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot)))
       end
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
-      code = Assigned::Code.new(texts, facts.templates, library: outside, replaced: replaced_halts(texts, facts))
+      code = Assigned::Code.new(texts, facts.templates, library: outside, replaced: replaced_halts(texts, facts), sends: seen_sends.reads)
       handing = undelegated ? {} : delegate_takes(delegations, methods, writer, facts, apart.merge(texts)) #: Hash[[String, String], String]
       bodies = Needs.new(texts, ->(_, _) { [] }, others: apart.values)
       takers = Workspace.following(bodies, takers)
