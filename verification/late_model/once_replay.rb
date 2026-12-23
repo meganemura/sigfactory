@@ -7,6 +7,7 @@ class OnceReplay < Minitest::Test
       File.open(File.join(root,"config/sigfactory.rb"),"a") { _1.puts "\nSigfactory.infer_types = true" }
       forms = {
         plain: "x.title",
+        lambda_abort: "Order.transaction { -> { raise ActiveRecord::Rollback }.call; x.title }",
         tap_abort: "Order.transaction { self.tap { raise ActiveRecord::Rollback }; x.title }",
         mutex_abort: "Order.transaction { Mutex.new.synchronize { raise ActiveRecord::Rollback }; x.title }",
         direct_abort: "Order.transaction { raise ActiveRecord::Rollback; x.title }",
@@ -61,7 +62,12 @@ class OnceReplay < Minitest::Test
       puts text.lines.grep(/Needs/)
       if ENV["EXTERNAL"] == "1"
         required = text.scan(/def (\w+): \(::Sigfactory::_Needs_title x\)/).flatten
-        assert_equal actual.sort, required.sort
+        p missed: actual - required, overrequired: required - actual
+        assert_empty required - actual
+        assert_includes required, "plain" if actual.include?("plain")
+        if ENV["SOUND_ONLY"] != "1"
+          assert_equal actual.sort, required.sort
+        end
         return
       end
       code,msg,err = Shop.sigfactory(root,"check","--no-baseline",path)
