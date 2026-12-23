@@ -1012,6 +1012,8 @@ module Sigfactory
 
       @mixed_into: Hash[String, Array[Array[String]]]
 
+      @endings: Hash[String, Array[String]]
+
       @defined: Set[String]
 
       @depth: Integer
@@ -1062,6 +1064,13 @@ module Sigfactory
 
       # The constants that may stand for a class or module of another name.
       attr_reader held: HeldConstants
+
+      # The classes and modules the texts define whose own name is the last
+      # one of the path. A path of one name from the top, `::Box`, is found
+      # nowhere else.
+      # @rbs path: String
+      # : (String) -> Array[String]
+      def ending: (String) -> Array[String]
 
       # @rbs trees: Array[Prism::Node]
       # @rbs handed: Hash[Prism::Node, Array[String]]

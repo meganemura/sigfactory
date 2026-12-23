@@ -2060,6 +2060,8 @@ end
       # @rbs @pending: Array[[Symbol, Array[String], Array[String]]]
       # @rbs @depth: Integer
       # @rbs @defined: Set[String]
+      # The same by the last name of each.
+      # @rbs @endings: Hash[String, Array[String]]
       # @rbs @mixed_into: Hash[String, Array[Array[String]]]
       # @rbs @unknown_into: Set[String]
       # @rbs @mixing_any: bool
@@ -2090,6 +2092,17 @@ end
 
       # The constants that may stand for a class or module of another name.
       attr_reader :held #: HeldConstants
+
+      # The classes and modules the texts define whose own name is the last
+      # one of the path. A path of one name from the top, `::Box`, is found
+      # nowhere else.
+      # @rbs path: String
+      #: (String) -> Array[String]
+      def ending(path)
+        return [] if path.match?(/\A::\w+\z/)
+
+        (@endings ||= (@defined | @classes).group_by { _1.split("::").last.to_s }).fetch(path.split("::").last.to_s, [])
+      end
 
       # @rbs trees: Array[Prism::Node]
       # @rbs handed: Hash[Prism::Node, Array[String]]
@@ -3801,11 +3814,15 @@ end
         # A constant some text writes with `=` may hold any class, as
         # `Target = flag ? Box : Crate` does.
         return nil if @assigned.include?(name.split("::").last.to_s.to_sym) || @hierarchy.held.held?(name)
-        return [name.delete_prefix("::")] if name.start_with?("::")
+        # Ruby finds a constant through what the class around it inherits and
+        # mixes in too, and one of the top through Object: after
+        # `class Sub < Base`, `Sub::Inner` names Base::Inner.
+        others = @hierarchy.ending(name)
+        return [name.delete_prefix("::"), *others] if name.start_with?("::")
         # The scopes around it may have other names than the text gives.
         return nil if scope.held
 
-        ([""] + nesting.reject { Redefined::MARKS.include?(_1) || _1.include?("|") }).map { _1.empty? ? name : "#{_1}::#{name}" }
+        ([""] + nesting.reject { Redefined::MARKS.include?(_1) || _1.include?("|") }).map { _1.empty? ? name : "#{_1}::#{name}" } | others
       end
 
       # The owners and the side a body or a string runs on. instance_eval
