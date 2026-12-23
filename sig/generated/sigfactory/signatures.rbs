@@ -241,6 +241,14 @@ module Sigfactory
     # : (Facts, Hash[String, String]) -> Facts
     def self.unsettled: (Facts, Hash[String, String]) -> Facts
 
+    # The names of the instance methods of a model that are not the ones Rails
+    # makes for its columns, associations, and enums: the defs of the model
+    # itself, and what the booted class answers with instead.
+    # @rbs facts: Facts
+    # @rbs model: Facts::Model
+    # : (Facts, Facts::Model) -> Set[String]
+    def self.own_names: (Facts, Facts::Model) -> Set[String]
+
     CHANGES: String
 
     # What Reflect says of a model whose default scope it cannot read.
@@ -3579,6 +3587,12 @@ module Sigfactory
       # : (String, Array[String], ?singleton: bool, ?owner: String) -> String?
       def define: (String, Array[String], ?singleton: bool, ?owner: String) -> String?
 
+      # Whether another method than Rails' own answers the name on a record,
+      # or may after the boot.
+      # @rbs name: String
+      # : (String) -> bool
+      def answered_otherwise?: (String) -> bool
+
       # @rbs owner: String
       # @rbs kind: Symbol
       # @rbs name: String
@@ -3597,6 +3611,26 @@ module Sigfactory
       # has_secure_password's methods: exact in shape, untyped.
       # : () -> Array[String?]
       def generated_methods: () -> Array[String?]
+
+      # The columns and associations that a method of the app or of a library
+      # writes, which may take another value than the column's type.
+      # : () -> Array[String]
+      def written_otherwise: () -> Array[String]
+
+      # The type of a call that takes attributes where a method on the way to
+      # their writers is not Rails' and may turn them into others, nil where
+      # none is: it takes what that method takes. What a class method of the
+      # app gives back is its own to say.
+      # @rbs entry: Registry::Entry
+      # @rbs returns: String
+      # : (Registry::Entry, String) -> String?
+      def taken_otherwise: (Registry::Entry, String) -> String?
+
+      # The types of the keywords, with untyped for each that the model writes
+      # with a method of another's than Rails.
+      # @rbs keywords: Hash[String, String]
+      # : (Hash[String, String]) -> Hash[String, String]
+      def open_keywords: (Hash[String, String]) -> Hash[String, String]
 
       # Every public writer of the model that is not a column's, an
       # attribute's, or an association's, by the keyword an assignment of

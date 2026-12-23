@@ -74,7 +74,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 100 #: Integer
+    FORMAT = 101 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -1024,7 +1024,9 @@ end
       :accessors, #: Array[String]
       :unsaved, #: Unsaved
       :untyped, #: Array[Untyped]
-      :supers #: Hash[String, String]
+      :supers, #: Hash[String, String]
+      :replaced, #: Hash[String, String]
+      :takers #: Hash[String, String]
     )
 
     class Model
@@ -1032,9 +1034,15 @@ end
       # generates for a column ("attribute") or an association
       # ("association"), by name, as the booted class's lookup says. A
       # model built without it, as a test's is, holds none.
-      #: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String]) -> void
+      # replaced: each method Rails makes for a column, an association, or
+      # an enum that the booted class answers with another one, which is not
+      # a def of the model itself, by name, with what defines that one.
+      # takers: each method between the attributes a caller gives and their
+      # writers that is not Rails' and may give the writers something else,
+      # by name (`self.` before a class method), with what defines it.
+      #: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String], ?replaced: Hash[String, String], ?takers: Hash[String, String]) -> void
       def initialize(name:, superclass:, table:, primary_key:, path:, attributes:, virtual_attributes:, aliases:, associations:, enums:, scopes:, scope_extensions:, relation_methods:, proxy_methods:,
-                     class_method_owners:, generated_methods:, accessors:, unsaved:, untyped:, supers: {})
+                     class_method_owners:, generated_methods:, accessors:, unsaved:, untyped:, supers: {}, replaced: {}, takers: {})
         super
       end
 
@@ -1527,7 +1535,9 @@ end
           accessors: each("accessors") { _1.as(String) },
           unsaved: self["unsaved"].unsaved,
           untyped: each("untyped") { Untyped.new(subject: _1.fetch("subject", String), reason: _1.fetch("reason", String), fix: _1.optional("fix", String), library: nil) },
-          supers: fetch("supers", Hash).to_h { |name, kind| [name, Reader.new(kind, "#{@at}.supers.#{name}").as(String)] }
+          supers: fetch("supers", Hash).to_h { |name, kind| [name, Reader.new(kind, "#{@at}.supers.#{name}").as(String)] },
+          replaced: fetch("replaced", Hash).to_h { |name, by| [name, Reader.new(by, "#{@at}.replaced.#{name}").as(String)] },
+          takers: fetch("takers", Hash).to_h { |name, by| [name, Reader.new(by, "#{@at}.takers.#{name}").as(String)] }
         )
       end
 
