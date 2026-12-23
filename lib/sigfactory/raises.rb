@@ -79,8 +79,9 @@ module Sigfactory
     private_class_method :spelled?
 
     # Whether a literal gives the name. One that code computes a part of
-    # gives it where what the text says of the rest fits the name; one with
-    # no such rest is a value like any variable's.
+    # gives it where what the text says of the rest fits the name. The rest
+    # has to hold a letter, as Conversions asks too: `"#{word}_#{i}"` fits
+    # every name with an underscore, and says as little as a variable does.
     # @rbs node: Prism::Node
     # @rbs name: String
     #: (Prism::Node, String) -> bool
@@ -89,7 +90,7 @@ module Sigfactory
       when Prism::SymbolNode, Prism::StringNode then node.unescaped.scrub == name
       when Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode
         said = node.parts.map { Outline.spelled(_1)&.scrub }
-        said.any? { !_1.to_s.empty? } && name.match?(/\A#{said.map { |part| part ? Regexp.escape(part) : ".*" }.join}\z/)
+        said.any? { _1.to_s.match?(/[a-z]/i) } && name.match?(/\A#{said.map { |part| part ? Regexp.escape(part) : ".*" }.join}\z/)
       else false
       end
     end

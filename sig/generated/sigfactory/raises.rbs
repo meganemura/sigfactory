@@ -64,8 +64,9 @@ module Sigfactory
     def self.spelled?: (Prism::ProgramNode, String, Array[[ Symbol, Symbol ]]) -> bool
 
     # Whether a literal gives the name. One that code computes a part of
-    # gives it where what the text says of the rest fits the name; one with
-    # no such rest is a value like any variable's.
+    # gives it where what the text says of the rest fits the name. The rest
+    # has to hold a letter, as Conversions asks too: `"#{word}_#{i}"` fits
+    # every name with an underscore, and says as little as a variable does.
     # @rbs node: Prism::Node
     # @rbs name: String
     # : (Prism::Node, String) -> bool

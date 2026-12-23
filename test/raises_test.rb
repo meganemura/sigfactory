@@ -61,6 +61,7 @@ class RaisesTest < Minitest::Test
       "Quiet.reader = :raise" => %w[fail],
       "config_accessor(Struct.new(:x).new.x = :raise)" => %w[fail],
       "config_accessor :raise" => %w[fail],
+      "Rails.application.configure do\n  config.active_support.disallowed_deprecation = :raise\nend\nTag.create!(tag: \"\#{word}_\#{i}\")" => %w[raise fail],
       "config_accessor :\"ra\\x69se\"" => %w[fail],
       "config_accessor \"ra\" \"ise\"" => %w[fail],
       "config_accessor \"\#{\"ra\"}ise\"" => %w[fail],
@@ -94,5 +95,7 @@ class RaisesTest < Minitest::Test
       assert Sigfactory::Raises.lines("a.rb" => text).open, text
     end
     refute Sigfactory::Raises.lines("a.rb" => "Object.const_get(:Late)").open
+    refute Sigfactory::Raises.lines("a.rb" => "Tag.create!(tag: \"\#{word}_\#{i}\")").open
+    assert Sigfactory::Raises.lines("a.rb" => "Object.send(\"const_\#{verb}\", :Q, Thread)").open
   end
 end
