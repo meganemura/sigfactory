@@ -147,6 +147,21 @@ shop のルートで `resources` が見つからないというエラーのよ�
 sigfactory はアプリのビューとルートも Ruby に変換して読み、元のファイルの行に問題を表示します。
 検査から外すには `Sigfactory.check_templates = false` と書きます。
 
+`infer_types` をオンにしても、public メソッドの引数には型がつきません。
+どのコードからも呼べるので、何のクラスが渡されるか決まらないからです。
+そのかわりに、メソッドが引数に何を必要とするかを書く、実験中の機能があります。
+コマンドごとに環境変数 `SIGFACTORY_INTERFACES=1` を指定すると、本体が必ず `name` を呼ぶ引数に、`name` を持つ RBS の interface がつきます。
+
+```rbs
+def greeting: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> ::String
+```
+
+すると `check` は、`name` のない `Order` を渡すような、必ず失敗するとわかる呼び出しをエラーにします。
+`nil` かもしれないレコードや、ただの数値を渡す呼び出しのように、必ず失敗するとは言い切れないものがあると、引数は `untyped` のままで、どの呼び出しもエラーになりません。
+interface は、値が何のクラスかを述べません。
+そのため `sigfactory stats` は、その値への呼び出しを型のついた呼び出しに入れず、`interface only` の行に分けて数えます。
+詳しくは [本体が必要とするメソッドの interface を引数につける](docs/signatures/README.ja.md#本体が必要とするメソッドの-interface-を引数につける) を見てください。
+
 Steepfile を変えずにアプリのテストも検査するには、`config/sigfactory.rb` に `Sigfactory.check_tests = true` を書きます。
 すると型検査器は、`app/` を検査するターゲットで `test/` と `spec/` も読みます。
 これは Steepfile のテキストを読み替えるだけで、ファイルそのものは変えません。

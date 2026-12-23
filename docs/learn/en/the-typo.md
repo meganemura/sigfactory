@@ -111,13 +111,13 @@ flowchart TB
 | --- | --- |
 | 2 and 3 | RBS from zero |
 | 4 and 5 | Use it on your own app |
-| 6 to 8 | How sigfactory works |
-| 9 to 11 | Lean from zero, and what sigfactory proves with it |
-| 12 and 13 | How far it is today, and where it goes next |
+| 6 to 9 | How sigfactory works |
+| 10 to 12 | Lean from zero, and what sigfactory proves with it |
+| 13 and 14 | How far it is today, and where it goes next |
 | Extras 1 to 5 | More of RBS, for when you want it |
 
 **Haru**: If you know RBS, or want to try it now, you can jump to [chat 4](your-app.md).
-If you want to decide whether to use it, read [chat 12](how-far.md) and [chat 13](the-road.md) after chat 4.
+If you want to decide whether to use it, read [chat 13](how-far.md) and [chat 14](the-road.md) after chat 4.
 
 ::: summary What Sora learned
 - A typo in `where` gives no error until you use the result.

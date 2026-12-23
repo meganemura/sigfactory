@@ -1,5 +1,5 @@
 ---
-title: "Lean 第9話: テストと証明の違い"
+title: "Lean 第10話: テストと証明の違い"
 ---
 
 ::: summary この話の内容
@@ -164,7 +164,7 @@ theorem never_higher (price off : Nat) :
 だれが書いた証明でも、合っているかどうかは Lean が確かめてくれる。
 
 ::: note
-第9話から第11話の Lean のコードのうち、Lean が受けつけるものは、[ブラウザの中で動かせる](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fchats.lean)。何も入れなくていい。
+第10話から第12話の Lean のコードのうち、Lean が受けつけるものは、[ブラウザの中で動かせる](https://live.lean-lang.org/#url=https%3A%2F%2Fraw.githubusercontent.com%2Fmeganemura%2Fsigfactory%2Fmain%2Fdocs%2Flearn%2Fexamples%2Fchats.lean)。何も入れなくていい。
 :::
 
 ::: summary ソラのまとめ
@@ -179,5 +179,5 @@ theorem never_higher (price off : Nat) :
 
 **ソラ**: 違う答え!?
 
-**ハル**: そこには大事な話がある。第11話でするね。
+**ハル**: そこには大事な話がある。第12話でするね。
 その前に [次の話](reading-lean.md) で、定理をもう少し読んでみよう。
