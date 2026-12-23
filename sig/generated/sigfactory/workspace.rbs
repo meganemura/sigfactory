@@ -1614,9 +1614,10 @@ module Sigfactory
     # @rbs moved: Set[[String, Integer]] -- see Interfaces.targets
     # @rbs replaceable: Hash[[String, Integer], String]
     # @rbs keeping: Keeping?
+    # @rbs silent: Set[String] -- the files that no check reads (Project#only_read), where an interface asks nobody for anything
     # @rbs &check: (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]]
-    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String], Keeping?) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
-    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Set[[ String, Integer ]], Hash[[ String, Integer ], String], Keeping?) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
+    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String], Keeping?, Set[String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
+    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Set[[ String, Integer ]], Hash[[ String, Integer ], String], Keeping?, Set[String]) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
 
     # The overloads of each method in signatures, by its name as the checker
     # spells it.
