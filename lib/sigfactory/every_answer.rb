@@ -84,6 +84,13 @@ module Sigfactory
       "UserAgent::Version#nil?" => %w[cc7b007d42dbdad0aaf21b52ec6e34dcb9ec48a536b0c81ea1c149d86d5a388c],
       # Array#empty? or String#empty? of a stripped word.
       "Launchy::Argv#blank?" => %w[6b0098112013ee702eb4f4e9ea8ed45cd036ae321219f1af43bedfe7a2d0675e],
+      # String#== of names and paths, BasicObject#equal?, String#empty?,
+      # Array#any? with a block, and an `||` that ends in false.
+      "YARD::CodeObjects::Base#equal?" => %w[18439bc77553b1882cb0d1a9a0fe8ce7ddbcb8bfbb79896f354ad778cd319a5e],
+      "YARD::CodeObjects::ExtraFileObject#==" => %w[dd5b6cb944f22fa700cab9cc4d6ddf9d2e4268a89ab565b663a75f8034a866f4],
+      "YARD::Server::LibraryVersion#eql?" => %w[fa76be9859336d287c288f74faeec2a0e35f96af11843d12faa83af425092e81],
+      "YARD::Tags::OverloadTag#is_a?" => %w[83f50584843c343e8931097de045edd38927ab08314ee49ea6dfab418a8c5bdc],
+      "YARD::Docstring#blank?" => %w[8e6416803c9f9a3cf9ee36bcac4b9531ce26eeb455d0d57f3ee8974e4d12f421],
       # It gives nil only while its value stands for one that is not known
       # yet, in the statement that Active Record keeps for itself.
       "ActiveRecord::Relation::QueryAttribute#nil?" => %w[1f9638d9f7e59d93eaaf8c30276aab52ed70fe911879f5e3b022d83af74ade3c 0b35c9ff3469a5896f0b8eee94ff6650227054fee265aade333fd0ad717883b7]
@@ -99,7 +106,9 @@ module Sigfactory
       "ActiveRecord::Transaction" => /\AActiveRecord::Transaction\b/,
       # What `allow_any_instance_of(...).to receive(...)` gives.
       "RSpec::Mocks" => /\ARSpec::Mocks::AnyInstance::FluentInterfaceProxy\b/,
-      "YARD" => /\AYARD::/,
+      # `is_a?` of an object that YARD has not resolved gives what Module#<=
+      # gives, which may be nil.
+      "YARD" => /\AYARD::CodeObjects::Proxy\b/,
       "Jbuilder" => /\AJbuilder/,
       "Builder" => /\A(?:Builder::|BlankSlate\z)/,
       "FactoryBot" => /\AFactoryBot::(?:DefinitionProxy|NullObject|Decorator)\b/,

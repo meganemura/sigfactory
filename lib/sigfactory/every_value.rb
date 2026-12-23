@@ -158,6 +158,8 @@ module Sigfactory
       nodes.each do |node|
         case node
         when Prism::BlockArgumentNode then called << node.expression&.object_id
+        # The text between the values of a string with values in it.
+        when Prism::InterpolatedStringNode then called.merge(node.parts.map(&:object_id))
         when Prism::CallNode
           place = CALLERS.fetch(node.name, nil)
           called << node.arguments&.arguments&.at(place)&.object_id if place
@@ -257,7 +259,7 @@ module Sigfactory
     end
 
     # A text without the parts that hand no object on: the comments, what a
-    # require loads, and a class that gets a module of the app's which does
+    # require or a line of the Gemfile loads, and a class that gets a module of the app's which does
     # not speak of self, where self is an object of the class.
     # @rbs path: String
     #: (String) -> String
@@ -271,7 +273,7 @@ module Sigfactory
         next unless node.is_a?(Prism::CallNode)
 
         given = node.arguments&.arguments || []
-        gone.concat(given.map(&:location)) if node.receiver.nil? && %i[require require_relative].include?(node.name)
+        gone.concat(given.map(&:location)) if node.receiver.nil? && %i[gem require require_relative].include?(node.name)
         receiver = node.receiver or next
         gone << receiver.location if %i[prepend include].include?(node.name) && EveryValue.constant(receiver) && given.any? && given.all? { selfless?(EveryValue.constant(_1)) }
       end
@@ -397,7 +399,8 @@ module Sigfactory
       name = call.name.to_s
       return [] if local == :json && call.arguments && (!name.end_with?("!") || name == "array!")
 
-      nodes(block).filter_map { |node| node.name if node.is_a?(Prism::RequiredParameterNode) || node.is_a?(Prism::OptionalParameterNode) || node.is_a?(Prism::RestParameterNode) }.compact + %i[it _1]
+      parameters = block.parameters
+      (parameters ? nodes(parameters) : []).filter_map { |node| node.name if node.is_a?(Prism::RequiredParameterNode) || node.is_a?(Prism::OptionalParameterNode) || node.is_a?(Prism::RestParameterNode) }.compact + %i[it _1]
     end
 
     # Whether the value is a builder that the handler makes for the template.

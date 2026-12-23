@@ -40,6 +40,7 @@ class EveryValueTest < Minitest::Test
     "another def" => "class Order\n  def none? = 1\nend\n",
     "a prepend" => "Order.singleton_class.prepend Named\nOrder.prepend(PARTS.fetch(0))\n",
     "a mock of another name" => "Minitest::Mock.new.expect(:size, 1)\n",
+    "a value in a string" => "\"\#{x}nil?\#{y}\"\n",
     "another string" => "\"nil? is a method\"\n",
     "a factory" => "FactoryBot.define do\n  factory :order do\n    number { nil }\n    sequence(:name) { |n| n }\n    after(:create) { |order, held| order.save if held.nil? }\n    trait(:paid) { paid { true } }\n  end\nend\n"
   }.freeze
@@ -79,7 +80,7 @@ class EveryValueTest < Minitest::Test
     "RSpec::Mocks" => ["it \"a\" do\n  allow_any_instance_of(Order).to receive(:a)\n  allow_any_instance_of(Order).to receive(:a).and_return(1)\nend\n"],
     "ActiveRecord::Transaction" => ["Order.transaction { save }\nOrder.current_transaction.after_commit { save }\n", "class Transaction\nend\nTransaction.new\n"],
     "Vips" => [
-      "ActiveStorage::Transformers::Vips\nVips.block_untrusted(true)\n", "keep(Vips::Image.new_from_file(path).webpsave_buffer)\n", "image = Vips::Image.new_from_file(path)\nimage = image.resize(2) if image.bands > 3\nkeep(image.width)\n",
+      "gem \"image_processing\"\n", "ActiveStorage::Transformers::Vips\nVips.block_untrusted(true)\n", "keep(Vips::Image.new_from_file(path).webpsave_buffer)\n", "image = Vips::Image.new_from_file(path)\nimage = image.resize(2) if image.bands > 3\nkeep(image.width)\n",
       "assert_raises(Vips::Error) { Vips::Image.public_send(name, path) }\n", "rescue_from(Vips::Error)\n"
     ]
   }.freeze
@@ -102,6 +103,7 @@ class EveryValueTest < Minitest::Test
     ["jbuilder", "json = @other\njson.a 1"] => false,
     ["jbuilder", "[json].each { |x| keep(x) }"] => false,
     ["builder", "xml.a 1\nxml.b(1) { |b| b.c }\nxml << render(@order)"] => true,
+    ["builder", "xml.b do\n  @list.each { |one| xml.c one.name }\nend"] => true,
     ["builder", "xml.b(1) { |b| keep(b) }"] => false,
     ["builder", "keep(xml)"] => false
   }.freeze

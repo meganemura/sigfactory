@@ -17,8 +17,10 @@ module Sigfactory
   # the templates in, names out. It knows Prism and nothing of Steep, files,
   # or the database.
   #
-  # It takes one thing for granted: no library puts another body of one of
-  # these names in the app's process after the app has booted.
+  # EveryAnswer reads the libraries' files that the process has not loaded
+  # too, so what is left out of sight is a body that a library makes after the
+  # boot under a name that no text spells: by a computed name, from a string,
+  # or in a compiled file.
   class EveryValue
     @reasons: Hash[String, String?]?
 
@@ -140,7 +142,7 @@ module Sigfactory
     def image?: (String) -> bool
 
     # A text without the parts that hand no object on: the comments, what a
-    # require loads, and a class that gets a module of the app's which does
+    # require or a line of the Gemfile loads, and a class that gets a module of the app's which does
     # not speak of self, where self is an object of the class.
     # @rbs path: String
     # : (String) -> String
