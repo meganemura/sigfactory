@@ -626,6 +626,10 @@ module Sigfactory
     # : (Prism::DefNode) -> bool
     def self.keeps_self?: (Prism::DefNode) -> bool
 
+    # A command line that holds Ruby: `rails runner '...'`, `ruby -e '...'`.
+    # The text of a page may speak of rails and ruby too.
+    COMMAND: Regexp
+
     # The words of a command line that may run Ruby of the app.
     # @rbs node: Prism::StringNode | Prism::XStringNode
     # : (Prism::StringNode | Prism::XStringNode) -> Array[String]

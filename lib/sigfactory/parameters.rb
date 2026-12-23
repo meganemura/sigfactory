@@ -1157,12 +1157,16 @@ module Sigfactory
       true
     end
 
+    # A command line that holds Ruby: `rails runner '...'`, `ruby -e '...'`.
+    # The text of a page may speak of rails and ruby too.
+    COMMAND = /\b(?:runner|rails\s+r)\b[^\n]*['"\\]|\bruby\b[^\n]*\s-\w*e\b/ #: Regexp
+
     # The words of a command line that may run Ruby of the app.
     # @rbs node: Prism::StringNode | Prism::XStringNode
     #: (Prism::StringNode | Prism::XStringNode) -> Array[String]
     def self.command_words(node)
       text = node.unescaped.scrub
-      return [] unless text.match?(/\b(?:runner|ruby|rake|rails)\b/)
+      return [] unless node.is_a?(Prism::XStringNode) || text.match?(COMMAND)
 
       text.scan(Elsewhere::WORD).map(&:to_s)
     end
