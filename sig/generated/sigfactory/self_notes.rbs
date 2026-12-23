@@ -1,4 +1,4 @@
-# Generated from lib/sigfactory/captured_self.rb with RBS::Inline
+# Generated from lib/sigfactory/self_notes.rb with RBS::Inline
 
 module Sigfactory
   # Pure: a Ruby text in, the text the checker reads out, with a note that
@@ -25,7 +25,7 @@ module Sigfactory
   # no comment, so no line and no column moves.
   #
   # It knows Prism and nothing of Steep, Rails, or files.
-  module CapturedSelf
+  module SelfNotes
     # The calls whose block runs on another object, on any receiver, and the
     # ones that make a class, by the constant they are called on.
     ELSEWHERE: Array[Symbol]

@@ -29,7 +29,7 @@ module Sigfactory
   # no comment, so no line and no column moves.
   #
   # It knows Prism and nothing of Steep, Rails, or files.
-  module CapturedSelf
+  module SelfNotes
     # The calls whose block runs on another object, on any receiver, and the
     # ones that make a class, by the constant they are called on.
     ELSEWHERE = %i[instance_eval instance_exec class_eval class_exec module_eval module_exec define_method define_singleton_method].freeze #: Array[Symbol]

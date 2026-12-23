@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sigfactory/captured_self"
+require "sigfactory/self_notes"
 
 # A local that holds `self` keeps its class in a block that runs on another
 # object.
-class CapturedSelfTest < Minitest::Test
+class SelfNotesTest < Minitest::Test
   # Bodies of a def of Slip, each with whether Ruby runs it. `zed` is a
   # method of Slip, and `pred` one that nothing here has.
   BODIES = {
@@ -72,7 +72,7 @@ class CapturedSelfTest < Minitest::Test
       assert Prism.parse_success?(text), text
       expected = text.lines.each_with_index.map { |each, at| at + 1 == line ? "#{each.chomp} # @type var #{note}\n" : each }.join
       asked = [] #: Array[String]
-      given = Sigfactory::CapturedSelf.noted(text, ->(name) { asked << name; "::#{name[/<self:(.+)>/, 1]}" unless name.include?("Unsaid") })
+      given = Sigfactory::SelfNotes.noted(text, ->(name) { asked << name; "::#{name[/<self:(.+)>/, 1]}" unless name.include?("Unsaid") })
       assert_equal expected, given
       assert_empty asked.grep(/unnamed|module/)
     end
@@ -83,8 +83,8 @@ class CapturedSelfTest < Minitest::Test
   def test_a_def_with_no_signature_takes_the_note_for_its_last_statement
     text = "class Slip\n  def self.go\n    me = self\n    return me.zed if odd\n    run { me.zed }\n  end\nend\n"
     noted = text.sub("= self\n", "= self # @type var me: singleton(::Slip)\n")
-    assert_equal noted, Sigfactory::CapturedSelf.noted(text, { "<self:Slip>" => "::Slip" }.to_proc)
-    assert_equal text, Sigfactory::CapturedSelf.noted(text, { "<self:Slip>" => "::Slip", "<signed:Slip.go>" => "Slip" }.to_proc)
+    assert_equal noted, Sigfactory::SelfNotes.noted(text, { "<self:Slip>" => "::Slip" }.to_proc)
+    assert_equal text, Sigfactory::SelfNotes.noted(text, { "<self:Slip>" => "::Slip", "<signed:Slip.go>" => "Slip" }.to_proc)
   end
 
   private
