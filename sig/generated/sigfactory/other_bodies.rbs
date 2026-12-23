@@ -1,0 +1,56 @@
+# Generated from lib/sigfactory/other_bodies.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the texts of a project and the definitions in them (Redefined) in,
+  # the defs that a method of another body may answer for out, each with the
+  # reason, where the text that brings the two together names neither class:
+  #
+  # - A module that code mixes in while it runs, as `kind.include(Extra)` in
+  #   a def does. Its methods stand ahead of those that the class inherits,
+  #   and any class may be in `kind`. The caller says which modules
+  #   (ReplacedCalls#mixed).
+  # - A class or module opened again under another constant: after
+  #   `Other = M`, a def in `module Other` is one of M. A def there counts
+  #   for the class that the constant was given, and for any where the text
+  #   does not say which one. A const_set under a computed name may give a
+  #   class the name of any header.
+  #
+  # The name of the method decides, on either side of a class. It knows Prism
+  # and nothing of Steep, files, or Rails.
+  module OtherBodies
+    # The calls that make a class of their own, which no other def is on.
+    NEW: Regexp
+
+    ANY: String
+
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs mixed: Set[String]? -- the last names of the modules mixed in late, nil for any
+    # @rbs modules: Set[String] -- the full names of the modules
+    # : (Hash[String, String], Array[Redefined::Definition], Set[String]?, Set[String]) -> Hash[[String, Integer], String]
+    def self.reasons: (Hash[String, String], Array[Redefined::Definition], Set[String]?, Set[String]) -> Hash[[ String, Integer ], String]
+
+    # The last names of the constants that a text gives a class, each with
+    # the last names of what it may be given, or ANY, and what a const_set under a computed name gives
+    # one: nil where no text holds such a call.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> [Hash[String, Set[String]], Set[String]?]
+    def self.given: (Hash[String, String]) -> [ Hash[String, Set[String]], Set[String]? ]
+
+    # @rbs found: Hash[String, Set[String]]
+    # @rbs name: String
+    # @rbs value: Prism::Node
+    # : (Hash[String, Set[String]], String, Prism::Node) -> void
+    def self.give: (Hash[String, Set[String]], String, Prism::Node) -> void
+
+    # The last name of the constant that a value names, ANY for a value
+    # that may be any class, and nil for one that is none of the project's.
+    # @rbs value: Prism::Node
+    # : (Prism::Node) -> Set[String]?
+    def self.held: (Prism::Node) -> Set[String]?
+
+    # @rbs name: String
+    # : (String) -> String
+    def self.last: (String) -> String
+  end
+end

@@ -31,6 +31,7 @@ require_relative "rest_keys"
 require_relative "repeated_reads"
 require_relative "overrides"
 require_relative "nil_calls"
+require_relative "other_bodies"
 require_relative "parameters"
 require_relative "passed_on"
 require_relative "plain"
@@ -3260,6 +3261,8 @@ module Sigfactory
         static = ClosedWorld.replaceable_defs(texts, static: true)
         @hypotheses = [STATIC_HYPOTHESIS] if static.size < redefined.size
         redefined = static
+      else
+        redefined = OtherBodies.reasons(every_text, late, elsewhere.mixed, hierarchy.modules).merge(redefined)
       end
       sets = Workspace.variable_sets(apart.merge(texts), responders: responders(texts, facts))
       unshown = Workspace.made_writers(every_text, shown_writers, facts, at_boot)
