@@ -819,15 +819,11 @@ module Sigfactory
     # library makes, and a text that names the class may make one. Both
     # its keys and the application's generators lie in a table that a
     # variable holds, so a text that names the variable may fill it.
-    #
-    # A controller's cookies are the jar that the request's header holds,
-    # which its cookie_jar reads. A text that spells the header, calls the
-    # request's writer of it, defines a cookie_jar, or hands that name on
-    # may put any object there. Neither is a variable or a method that the
-    # type's own def reads by a name, so the words say it.
-    JAR_WRITES: Regexp
-
     SPELLED: Hash[String, Regexp]
+
+    # The readers of a request's cookie jar, which lies in the request and
+    # not in a variable that their own defs read (JarWrites).
+    JAR_READERS: Array[String]
 
     # The writers that Ruby cannot run without an argument, as a mailer's
     # `process(method_name, *args)`: the def of each type's owner, as the

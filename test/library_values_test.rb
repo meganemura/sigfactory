@@ -78,10 +78,13 @@ class LibraryValuesTest < Minitest::Test
   def test_the_private_cookies_of_a_controller
     assert_equal "() -> ::ActionDispatch::Cookies::CookieJar", MEMBERS.find { _1.method_name == JAR }&.type
     assert_match(/private def cookies: \(\) -> ::ActionDispatch::Cookies::CookieJar$/, File.read(File.join(Shop::DIR, "sig/sigfactory/action_controller/cookies.rbs")))
-    assert_kept(JAR, "def label(jar) = jar.cookies")
+    assert_kept(JAR, "def label(jar) = jar.cookies", "def keep(request) = request.cookie_jar ||= {}", "def label(cookies) = cookies[:cookie_jar_name] = \"a\"")
     assert_withheld(JAR,
                     "def swap(request) = request.cookie_jar = {}", "def swap(request) = request.set_header(\"action_dispatch.cookies\", {})",
                     "def swap(request) = request.method(:cookie_jar=).call({})", "def swap(request) = request.env[\"action_dispatch.cookies\"] = {}",
+                    "def swap(request, pair) = (request.cookie_jar, other = pair)", "def swap(request) = request.cookie_jar &&= {}",
+                    "def swap(request) = request.env[\"action_dispatch\" \".cookies\"] = {}", "def swap(request) = request.env[\"action_dispatch\\x2ecookies\"] = {}",
+                    "def swap(request) = allow(request).to(receive_messages(cookie_jar: {}))",
                     "def swap(controller) = controller.define_singleton_method(:cookies) { {} }",
                     "def swap(controller) = controller.singleton_class.send(:define_method, :cookies) { {} }",
                     { "app/models/loud.rb" => "module Loud\n  def cookies = {}\nend", "app/models/late.rb" => "def swap(controller) = controller.extend(Loud)" })
