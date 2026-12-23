@@ -60,6 +60,10 @@ module Sigfactory
     # The blocks that run where they are written, on the self around them.
     PLAIN_BLOCKS: Set[Symbol]
 
+    # The classes whose callbacks run around a job of the app and around
+    # Action Mailer's delivery.
+    DELIVERS: Array[String]
+
     # The words by which a page may run a job that it does not name.
     PAGE_RUNS: Regexp
 
@@ -164,6 +168,8 @@ module Sigfactory
 
       attr_reader lent(): Array[[ String, Integer ]]
 
+      attr_reader built(): Set[String]
+
       attr_reader kept(): Array[[ [ Integer, Symbol ], Integer ]]
 
       attr_reader passed(): Set[[ Integer, Symbol ]]
@@ -174,19 +180,19 @@ module Sigfactory
 
       attr_reader defines(): Set[Symbol]
 
-      def self.new: (Hash[[ Integer, String ], Array[Site]] sites, Array[[ String, Integer ]] handed, Array[Use] uses, Array[[ Integer, String ]] quiet, Array[[ String, Integer, Symbol ]] helped, Array[[ Integer, String, Symbol ]] stubbed, Array[[ String, Integer ]] strings, Array[Integer] loose, Array[[ String, Integer, String, String ]] aimed, Array[[ String, Integer ]] lent, Array[[ [ Integer, Symbol ], Integer ]] kept, Set[[ Integer, Symbol ]] passed, Array[String] valued, Array[[ String, String? ]] made, Set[Symbol] defines) -> instance
-                  | (sites: Hash[[ Integer, String ], Array[Site]], handed: Array[[ String, Integer ]], uses: Array[Use], quiet: Array[[ Integer, String ]], helped: Array[[ String, Integer, Symbol ]], stubbed: Array[[ Integer, String, Symbol ]], strings: Array[[ String, Integer ]], loose: Array[Integer], aimed: Array[[ String, Integer, String, String ]], lent: Array[[ String, Integer ]], kept: Array[[ [ Integer, Symbol ], Integer ]], passed: Set[[ Integer, Symbol ]], valued: Array[String], made: Array[[ String, String? ]], defines: Set[Symbol]) -> instance
+      def self.new: (Hash[[ Integer, String ], Array[Site]] sites, Array[[ String, Integer ]] handed, Array[Use] uses, Array[[ Integer, String ]] quiet, Array[[ String, Integer, Symbol ]] helped, Array[[ Integer, String, Symbol ]] stubbed, Array[[ String, Integer ]] strings, Array[Integer] loose, Array[[ String, Integer, String, String ]] aimed, Array[[ String, Integer ]] lent, Set[String] built, Array[[ [ Integer, Symbol ], Integer ]] kept, Set[[ Integer, Symbol ]] passed, Array[String] valued, Array[[ String, String? ]] made, Set[Symbol] defines) -> instance
+                  | (sites: Hash[[ Integer, String ], Array[Site]], handed: Array[[ String, Integer ]], uses: Array[Use], quiet: Array[[ Integer, String ]], helped: Array[[ String, Integer, Symbol ]], stubbed: Array[[ Integer, String, Symbol ]], strings: Array[[ String, Integer ]], loose: Array[Integer], aimed: Array[[ String, Integer, String, String ]], lent: Array[[ String, Integer ]], built: Set[String], kept: Array[[ [ Integer, Symbol ], Integer ]], passed: Set[[ Integer, Symbol ]], valued: Array[String], made: Array[[ String, String? ]], defines: Set[Symbol]) -> instance
 
-      def self.members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :loose, :aimed, :lent, :kept, :passed, :valued, :made, :defines ]
+      def self.members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines ]
 
-      def members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :loose, :aimed, :lent, :kept, :passed, :valued, :made, :defines ]
+      def members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines ]
     end
-
-    @actions: Set[String]
 
     @free: Set[Parameters::Method]
 
     @lent_job: String?
+
+    @run: String?
 
     @loose: String?
 
@@ -205,6 +211,8 @@ module Sigfactory
     @mailers: Array[Parameters::Method]
 
     @jobs: Array[Parameters::Method]
+
+    @actions: Set[String]
 
     @records: Set[String]
 
@@ -385,6 +393,17 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # : (Array[Parameters::Call]) -> Hash[[String, String?], String]
     def changed: (Array[Parameters::Call]) -> Hash[[ String, String? ], String]
+
+    # Where the texts may change what Action Mailer's delivery job hands on,
+    # or make such a job themselves.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> String?
+    def remade: (Array[Parameters::Call]) -> String?
+
+    # Whether a job on which one of the calls is made may be a delivery.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> bool
+    def delivers?: (Array[Parameters::Call]) -> bool
 
     # The classes of the jobs that a call of `deserialize` or `execute` may
     # make the arguments of. Much else answers `execute`, so on an unknown

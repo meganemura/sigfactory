@@ -69,6 +69,10 @@ module Sigfactory
     # The blocks that run where they are written, on the self around them.
     PLAIN_BLOCKS = [*Parameters::ITERATORS.map(&:to_sym), :transaction, :with_lock].to_set.freeze #: Set[Symbol]
 
+    # The classes whose callbacks run around a job of the app and around
+    # Action Mailer's delivery.
+    DELIVERS = %w[::ActiveJob::Base ::ActionMailer::MailDeliveryJob].freeze #: Array[String]
+
     # The words by which a page may run a job that it does not name.
     PAGE_RUNS = /\b(?:perform_later|perform_now|serialized_arguments)\b|\barguments\s*(?:=|<<|\[|\.)/ #: Regexp
 
@@ -133,6 +137,7 @@ module Sigfactory
       :loose, #: Array[Integer] -- the lines where the class of any job or mailer may be a value
       :aimed, #: Array[[String, Integer, String, String]] -- a name's kind, line, and word, with the last name of the class it is said to
       :lent, #: Array[[String, Integer]] -- a class whose own object goes to other code
+      :built, #: Set[String] -- the last name of a class that the text makes an object of
       :kept, #: Array[[[Integer, Symbol], Integer]] -- a local that holds the class of something, by where its scope starts and its name, with the line
       :passed, #: Set[[Integer, Symbol]] -- the locals that are more than a receiver somewhere
       :valued, #: Array[String] -- the last name of a module that is more than mixed in where it is named
@@ -149,6 +154,7 @@ module Sigfactory
     # @rbs @others: Hash[String, Text]
     # @rbs @defines: Set[Symbol]
     # @rbs @loose: String?
+    # @rbs @run: String?
     # @rbs @lent_job: String?
     # @rbs @free: Set[Parameters::Method]
     # @rbs @actions: Set[String]
@@ -218,6 +224,7 @@ module Sigfactory
       @closed = {} #: Hash[String, String]
       run, = pages.find { |_, text| text.scrub.match?(PAGE_RUNS) }
       run &&= "#{run} may run a job or change its arguments, and the check does not read that file"
+      @run = run #: String?
       jobs.each { |job| (why = handed(job, spoken) || unread_run(job) || run) && @closed[job.owner] = why }
       @free = mailers.reject { handed(_1, spoken) || lent?(_1) }.to_set #: Set[Parameters::Method]
     end
@@ -239,11 +246,12 @@ module Sigfactory
         job.with(open: why, callers: job.callers.flat_map { [_1, "singleton(#{_1})"] })
       end
       read = calls.find { _1.name == "args" && _1.receiver && _1.arguments.empty? && delivery?(_1) }
+      rewritten = remade(calls)
       runs = performed(calls, lost)
       sent = mailed(calls, lost)
       decided = jobs.flat_map { |job| Parameters.decide_public([job], on_job(job, runs), aimed_at(job, names), {}, defaults: defaults) }
       decided += @mailers.flat_map do |mailer|
-        why = "the call at #{read.path}:#{read.line} takes the arguments of a delivery, which code may change" if read
+        why = read ? "the call at #{read.path}:#{read.line} takes the arguments of a delivery, which code may change" : rewritten
         if @free.include?(mailer) && !given_out(mailer, calls)
           mailer = mailer.with(open: mailer.open || why || unread_run(mailer))
           Parameters.decide_public([mailer], on_class(mailer, sent), aimed_at(mailer, names), unchecked, defaults: defaults)
@@ -450,7 +458,8 @@ module Sigfactory
     #: (Parameters::Method) -> bool
     def lent?(method)
       above = around(classes_of(method))
-      @texts.each_value.any? { |text| text.lent.any? { above.include?(_1.first) } }
+      names = classes_of(method).to_set { last(_1) }
+      [@texts, @others].any? { |texts| texts.each_value.any? { |text| text.built.intersect?(names) || text.lent.any? { above.include?(_1.first) } } }
     end
 
     # Why a file that the checker does not read may run the method, nil where
@@ -567,7 +576,8 @@ module Sigfactory
       found = {} #: Hash[[String, String?], String]
       @texts.each_value do |text|
         text.uses.each do |use|
-          classes = use.owner ? @below.fetch(use.owner.to_s, []) : held(use, types.fetch([use.path, use.line], []))
+          classes = @below.keys if use.owner == DELIVERS.first
+          classes ||= use.owner ? @below.fetch(use.owner.to_s, []) : held(use, types.fetch([use.path, use.line], []))
           classes.filter_map { @performs[_1] }.uniq.each do |job|
             leading = job.parameters.take_while { _1.kind == "req" }
             parameter = use.at && leading[use.at]&.name
@@ -581,6 +591,39 @@ module Sigfactory
         revived(call).filter_map { @performs[_1] }.uniq.each { |job| found[[job.owner, nil]] ||= "#{call.path}:#{call.line} may make the arguments of the job from data" }
       end
       found
+    end
+
+    # Where the texts may change what Action Mailer's delivery job hands on,
+    # or make such a job themselves.
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> String?
+    def remade(calls)
+      types = calls.select { _1.name.start_with?("arguments") }.group_by { [_1.path, _1.line] }
+      @texts.each do |path, text|
+        use = text.uses.find { |use| use.owner ? DELIVERS.include?(use.owner) : delivers?(types.fetch([path, use.line], [])) }
+        return "#{path}:#{use.line} #{use.kind} the arguments of a job, which may be a delivery" if use
+      end
+      @others.each { |path, text| return "#{path} may change the arguments of a delivery, and the check does not read that file" unless text.uses.empty? }
+      [@texts, @others].each do |texts|
+        texts.each do |path, text|
+          text.sites.each do |(line, name), sites|
+            made = sites.any? { |site| ((ROAD + REVIVES).include?(name) && last(site.job.to_s) == "MailDeliveryJob") || (REVIVES.include?(name) && site.job.to_s.end_with?("ActiveJob::Base")) }
+            return "#{path}:#{line} may make a delivery with arguments of its own" if made
+          end
+        end
+      end
+      @run
+    end
+
+    # Whether a job on which one of the calls is made may be a delivery.
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> bool
+    def delivers?(calls)
+      calls.empty? || calls.any? do |call|
+        Results.arms(call.receiver_type || "untyped").any? do |arm|
+          DELIVERS.include?(arm) || UNKNOWN.include?(arm) || arm.start_with?("::ActiveJob") || !(arm == "nil" || arm.match?(/\A::[A-Z][\w:]*(?:\[.*\])?\z/))
+        end
+      end
     end
 
     # The classes of the jobs that a call of `deserialize` or `execute` may
@@ -687,7 +730,7 @@ module Sigfactory
     # @rbs text: String
     #: (String, String) -> Text
     def scan(path, text)
-      found = Text.new(sites: {}, handed: [], uses: [], quiet: [], helped: [], stubbed: [], strings: [], loose: [], aimed: [], lent: [], kept: [], passed: Set.new, valued: [], made: [], defines: Set.new)
+      found = Text.new(sites: {}, handed: [], uses: [], quiet: [], helped: [], stubbed: [], strings: [], loose: [], aimed: [], lent: [], built: Set.new, kept: [], passed: Set.new, valued: [], made: [], defines: Set.new)
       # A text with none of these words says nothing here.
       return found unless text.match?(/perform|arguments|new\b|enqueue|receive|stubs|expects/) || SOURCES.any? { text.include?(_1.to_s) } ||
                           @last.keys.any? { text.include?(_1) } || @mixed_names.any? { text.include?(_1) } || @mailers.any? { text.include?(_1.name) }
@@ -857,6 +900,12 @@ module Sigfactory
         found.uses << use(path, line, own ? frame : frame.with(kind: "other"), "may change", at) unless read
       elsif %w[arguments= serialized_arguments=].include?(name)
         found.uses << use(path, line, job?(node.receiver, frame) ? frame : frame.with(kind: "other"), "changes", nil)
+      end
+      # Any method runs on a mailer that is made by hand, by any name.
+      if %w[new allocate].include?(name)
+        if constant?(node.receiver) then found.built << last(node.receiver&.slice.to_s)
+        elsif node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) then found.lent << [last(frame.nesting.last.to_s), line]
+        end
       end
       return unless ROAD.include?(name) || REVIVES.include?(name) || name == "perform" || mailer?(name)
 
