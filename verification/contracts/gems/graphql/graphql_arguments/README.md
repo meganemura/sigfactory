@@ -20,7 +20,7 @@ A list is not here, since a variable inside it can bring a nil that no declarati
 
 ## What the gem ships
 
-The contract writes no signature. It ships as `forwards "GraphQL::Schema::Resolver#call_resolve"`: that method hands the arguments to `resolve`. The gem types the keywords and the readers only where the app holds the reviewed bodies of every method of `by:`, and only where the app turns the types on (`Sigfactory.graphql_type_arguments`). Elsewhere `sigfactory untyped` gives the reason for each argument.
+The contract writes no signature. It ships as `forwards "GraphQL::Schema::Resolver#call_resolve"`: that method hands the arguments to `resolve`. The gem types the keywords and the readers only where the app holds the reviewed bodies of every method of `by:`, and only where the app turns the types on (`Sigfactory.infer_types`). Elsewhere `sigfactory untyped` gives the reason for each argument.
 
 ## What it stands on
 
