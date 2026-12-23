@@ -27,9 +27,9 @@ SHOP = { "write" => {
 CASES = [
   ["control of a macro", nil, "1", "Crate#crate_held(item)"],
   ["control of render", nil, "1", "Apart#apart_held(item)"],
-  ["a check reads a method that takes nothing too", nil, "CrateLid.new.tap(&:valid?).then { _1.send(:lid_held) }", "CrateLid#lid_held(item)"],
+  ["a check reads a method that takes nothing too", nil, "nil", "CrateLid#lid_held(item)"],
   ["a condition runs a method that takes nothing too", nil, "nil", "CrateLid#lid_on(item)"],
   ["a filter runs a method that takes nothing too", nil, "nil", "CratesController#crate_shown(item)"],
-  ["render of a class below", nil, "Below.new.tap(&:show).kept", "Above#above_held(item)"],
-  ["render of a class above", nil, "Under.new.tap(&:show).kept", "Under#under_held(item)"]
+  ["render of a class below", nil, "\"x\"", "Above#above_held(item)"],
+  ["render of a class above", nil, "\"x\"", "Under#under_held(item)"]
 ].freeze

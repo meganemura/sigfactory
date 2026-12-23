@@ -830,5 +830,18 @@ end
     affix = P.names_in("config/initializers/held.rb", "class Crate\n  attribute_method_prefix \"held_\"\nend\n")
     assert_equal "Rails makes a name of what the macro at config/initializers/held.rb:2 takes, and may call it by that, so sigfactory leaves its parameters untyped", typed.("held_attribute", affix)
     assert_equal "::Integer", typed.("stow", affix)
+    assert_match(/\ADevise may run authenticate_admin! with options/, typed.("authenticate_admin!"))
+  end
+
+  # Rails calls these on any receiver, so a private one keeps its type.
+  def test_a_name_that_a_library_joins_for_a_public_method_opens_it
+    typed = ->(name, names = []) { P.public_opening(method(name), { name => [call(name, reached: ["::Crate##{name}"])] }, [], names) }
+    assert_match(/\ARails may run crate_path for a link to a record/, typed.("crate_path"))
+    nested = P.names_in("app/models/nest.rb", "class Nest\n  accepts_nested_attributes_for :keeper\nend\n")
+    assert_match(%r{\Aaccepts_nested_attributes_for at app/models/nest.rb:2 may run build_keeper}, typed.("build_keeper", nested))
+    secret = P.names_in("app/models/locker.rb", "Locker.authenticate_by(pin: pin)\n")
+    assert_match(/\Aauthenticate_by at .* may run authenticate_pin/, typed.("authenticate_pin", secret))
+    [["build_keeper", secret], ["authenticate_pin", nested], ["pack", nested]].each { |name, names| assert_nil typed.(name, names), name }
+    ["crate_path", "build_keeper"].each { assert_equal({ "item" => "::Integer" }, decide(method(_1), [call(_1, reached: ["::Crate##{_1}"])], nested)) }
   end
 end
