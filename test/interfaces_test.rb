@@ -121,6 +121,28 @@ class InterfacesTest < Minitest::Test
     assert_equal "the checker reads q.rb:1 in another way with it", refuted(path: "q.rb", line: 1, message: other)
   end
 
+  # The checker counts a column in characters, and Prism in bytes.
+  def test_the_guard_of_a_call_is_found_by_its_character
+    text = "def one = (\"あああ\"; m(7); (m(8) rescue 1))\n"
+    [["m(7)", false], ["m(8)", true]].each do |call, guarded|
+      assert_equal [[1], guarded], Interfaces.around(text, 1, text.index(call) + 2, []), call
+    end
+  end
+
+  def test_an_ensure_that_may_leave_is_a_guard
+    { "x = 1" => false, "log" => true, "Kernel.throw :done" => true, "return 1" => true, "yield" => true }.each do |last, guarded|
+      assert_equal [[2], guarded], Interfaces.around("def one\n  m(7)\nensure\n  #{last}\nend\n", 2, 4, []), last
+    end
+  end
+
+  def test_a_new_that_the_class_writes_itself_makes_no_object
+    calls = [call(2).with(name: "new", reached: ["::A.new"]), call(4).with(name: "new", reached: ["::B.new"])]
+    known = Interfaces::Known.new(open: {}, families: {}, typed: Set.new, everyone: nil, null: nil, falsy: nil, later: Set.new, makes: Set["::A"])
+    found = Interfaces.targets(calls, Set.new, known)
+    reached = Prism.parse("\nA.new(x)\n\nB.new(x)\n").value.statements.body.map { found.call("c.rb", _1) }
+    assert_equal [["::A#initialize"], ["::B.new"]], reached
+  end
+
   def test_a_call_on_an_interface_reaches_nothing_the_app_defines
     asked = call(2).with(receiver: "lvar", receiver_type: "::Sigfactory::_Needs_name", reached: ["::Sigfactory::_Needs_name#name"])
     handed = call(4).with(arguments: [["lvar", "(::Sigfactory::_Needs_name | nil)"], ["int", "::Integer"]], keywords: { "to" => "::Sigfactory::_Needs_name", "of" => "::String" })

@@ -173,7 +173,14 @@ The interface is a demand on the callers: a value that has no `name` makes `head
 - A method that every object answers, such as `to_s`, is left out. A parameter that is left with no method stays `untyped`: `top` would hold for it and say nothing.
 - The method must be one whose text settles what runs. Where something may define another method of its name, its parameters stay `untyped`, and where a method above or below it may answer, the interface holds only what all of them need.
 
-The callers have the last word. sigfactory checks the code without the interfaces and with them, and each line that is new has to be a call that surely raises: the value passed has none of the types that could answer a method the body calls before anything else. A value that may be `nil`, a class of a library, a call inside a `rescue`, and a mail or a job that runs later are not sure, and there the interface goes and the parameter is `untyped` again. So a run of `sigfactory check` with the switch on reports such calls and nothing else that is new.
+The callers have the last word. sigfactory checks the code without the interfaces and with them, and each line that is new has to be a call that surely raises when it runs. That takes all of these:
+
+- The value is `nil`, `true`, or `false`, or its class is the app's own, with no class below it and none of a library above it but `ActiveRecord::Base`. One that may be `nil` and may be an object is not sure.
+- Nothing in the code may give the value a method that the body asks for in a way the signatures do not show, such as `def row.name`, an `extend` while the code runs, or a `method_missing`.
+- The body calls the method before anything else, so nothing ends the run ahead of it.
+- The call is not in a test, under a `rescue` or an `ensure` that calls something, in a block of anything but Ruby's own iterators, or of a mail or a job, which run later.
+
+Where one of these is missing, the interface goes and the parameter is `untyped` again. So a run of `sigfactory check` with the switch on reports such calls and nothing else that is new.
 
 `.sigfactory/results.json` lists each parameter under `interfaces`, with the methods it needs or the reason it has none. `sigfactory untyped` and `sigfactory stats` still count these parameters with no class.
 

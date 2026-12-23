@@ -31,9 +31,26 @@ class InterfacesShopTest < Minitest::Test
         "nobody"
       end
 
+      def card(person) = GreetingCard.new(person)
+
+      def note(person) = GreetingNote.new(person)
+
       def words(text)
         text.upcase + text.strip
       end
+    end
+  RUBY
+  # A card never runs its initialize, and a note does.
+  CARD = <<~RUBY
+    class GreetingCard
+      def self.new(person) = allocate
+
+      def initialize(person) = person.name
+    end
+  RUBY
+  NOTE = <<~RUBY
+    class GreetingNote
+      def initialize(person) = person.name
     end
   RUBY
   STARTER = <<~RUBY
@@ -59,6 +76,8 @@ class InterfacesShopTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       Probe.write(dir, "app/models/greeting.rb", GREETING)
+      Probe.write(dir, "app/models/greeting_card.rb", CARD)
+      Probe.write(dir, "app/models/greeting_note.rb", NOTE)
       Probe.write(dir, "app/models/greeting_start.rb", STARTER)
       File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
       yield dir
@@ -93,9 +112,10 @@ class InterfacesShopTest < Minitest::Test
         # A value that has no name surely ends heading and closing, nil goes
         # through opening, and nothing is said of guess, whose caller may
         # pass nil, of some, which asks only on one way, and of saved, which
-        # takes the exception.
-        assert_equal({ "closing" => "::Sigfactory::_Needs_name person", "guess" => "untyped person", "heading" => "::Sigfactory::_Needs_name person",
-                       "opening" => "::Sigfactory::_Needs_name? person", "saved" => "untyped person", "some" => "untyped person, untyped short",
+        # takes the exception. note hands its value to an initialize, and
+        # card to a new that never runs one.
+        assert_equal({ "card" => "untyped person", "closing" => "::Sigfactory::_Needs_name person", "guess" => "untyped person", "heading" => "::Sigfactory::_Needs_name person",
+                       "note" => "::Sigfactory::_Needs_name person", "opening" => "::Sigfactory::_Needs_name? person", "saved" => "untyped person", "some" => "untyped person, untyped short",
                        "words" => "::Sigfactory::_Needs_strip_and_upcase text" }, greeting(dir))
         needs = File.read(File.join(dir, "sig/sigfactory/_needs.rbs"))
         assert_includes needs, "  interface _Needs_strip_and_upcase\n    def strip: (?) -> untyped\n    def upcase: (?) -> untyped\n  end\n"

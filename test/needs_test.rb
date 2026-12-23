@@ -130,6 +130,14 @@ class NeedsTest < Minitest::Test
     assert_equal({ "title" => true }, needs("return x.title if x.title\nraise \"no\""))
   end
 
+  # A throw in an ensure takes the place of the exception, and a call there
+  # may hold one.
+  def test_an_ensure_that_may_leave_takes_the_first_place
+    ["finish", "log.close", "yield"].each { assert_equal({ "title" => false }, needs("x.title\nensure\n  #{_1}"), _1) }
+    ["throw :done", "Kernel.throw :done, 1", "return 1"].each { assert_empty needs("x.title\nensure\n  #{_1}"), _1 }
+    ["throw :done unless other\nx.title", "Kernel.throw :done unless other\nx.title"].each { assert_empty needs(_1), _1 }
+  end
+
   def test_a_method_reached_by_two_defs_asks_what_both_ask
     text = "class Q\n  def m(x) = pick(x)\nend\nclass A\n  def pick(x)\n    x.title\n    x.size\n  end\nend\nclass B\n  def pick(x) = x.size\nend\n"
     needs = Needs.new({ "q.rb" => text }, ->(_, _) { ["::A#pick", "::B#pick"] })
