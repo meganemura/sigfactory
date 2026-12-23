@@ -65,6 +65,21 @@ class OverridesTest < Minitest::Test
     assert_nil overrides("Tag = Struct.new(:title)").place("title", true, ->(_) { false }, ->(_) { true })
   end
 
+  # In a spec, `include` in an example is RSpec's matcher, and a description
+  # names no member.
+  def test_a_block_of_rspec_makes_no_class_with_a_member
+    member = lambda do |code, path = "spec/late_spec.rb"|
+      texts = { "lib/box.rb" => BASE, path => code }
+      Sigfactory::Overrides.new(texts, texts.each_value.flat_map { Sigfactory::Outline.of(_1) }, Set.new).place("title", false, ->(owner) { owner == "Box" }, ->(_) { true })
+    end
+    example = "RULES.each { |rule| it(\"\#{rule}\") { expect(found).not_to include(Rule.new(rule)) } }"
+    [example, "RSpec.describe('title') { include Lab }", "before(:title) { expect(1).to include(x) }"].each { assert_nil member.(_1), _1 }
+    assert_equal "the member title of the class made at lib/late.rb:1", member.(example, "lib/late.rb")
+    ["it(\"\#{rule}\") { Struct.new(*names) { include Lab } }", "def it(name, &) = Struct.new(name, &)\nit(:title) { include Lab }", "let(:title) { include Lab }", "module Macros\n  def example(name, &) = Struct.new(name, &)\nend\nexample(:title) { include Lab }"].each do |code|
+      assert_match(/\Athe member title of the class made at spec/, member.(code), code)
+    end
+  end
+
   # A method taken as an object may run on an object without its module.
   def test_a_method_taken_as_an_object_has_a_place
     ["Lab.instance_method(:title).bind_call(box)", "Lab.public_instance_method('title')"].each do |code|

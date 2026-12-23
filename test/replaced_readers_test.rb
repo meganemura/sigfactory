@@ -275,6 +275,21 @@ class ReplacedReadersTest < Minitest::Test
     end
   end
 
+  # A file of the app that such a load runs is among the texts, so the load
+  # takes no name away in a test or a setting, whether a switch has the file
+  # checked or not. In the app's own code it may run what the app writes.
+  def test_a_load_of_a_computed_path_reads_the_same_in_a_checked_test
+    load = "def go(path, box)\n  load(path)\n  box.extend(Loud)\n  Order.define_method(:code) { 2 }\nend"
+    labels = lambda do |checked, others|
+      Sigfactory::Workspace.new("/nowhere").send(:later_definitions, checked, others, Shop.facts).map(&:label) - ["def"]
+    end
+    %w[config/application.rb test/late_test.rb spec/late_spec.rb db/seeds.rb lib/tasks/late.rake Rakefile script/late.rb].each do |path|
+      assert_equal ["define_method"], labels.({ path => load }, {}), path
+      assert_equal ["define_method"], labels.({}, { path => load }), path
+    end
+    assert_equal ["define_method", Sigfactory::Redefined::COMPUTED_LOAD, Sigfactory::Redefined::EXTENDED].sort, labels.({ "app/models/late.rb" => load }, {}).sort
+  end
+
   # A macro that the boot ran is in the facts. One in a method, in a file
   # that the boot left out, or in a template changes the column later.
   def test_a_column_that_later_code_changes_counts

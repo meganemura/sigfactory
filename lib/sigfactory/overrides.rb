@@ -23,6 +23,8 @@ module Sigfactory
   # still run later and make a class below one of the app's. No namespace
   # lists that class, so it is one of the unread here.
   class Overrides
+    # RSpec's calls that define a method of the name they take.
+    SPEC_DEFINERS = %i[let let! subject].freeze #: Array[Symbol]
     # A text without one of these words makes no such class and takes no method.
     HANDS = /\b(?:Struct|Data|include|extend|prepend|unbind|(?:public_)?instance_method)\b/ #: Regexp
 
@@ -69,6 +71,7 @@ module Sigfactory
     # @rbs @named: Hash[String, Array[Redefined::Definition]]
     # @rbs @open: Array[Redefined::Definition]
     # @rbs @made: Array[Made]
+    # @rbs @spec_words: Set[String]
     # @rbs @taken: Hash[String, String]
     # @rbs @taken_any: String?
 
@@ -107,6 +110,9 @@ module Sigfactory
       unread.each { |path, text| variables(path, Prism.parse(text).value, [], true) }
       mix(texts)
       @made = []
+      # RSpec's words that a text defines itself, as a macro that makes a class.
+      macros = outlines.select { |outline| outline.kind == "module" || outline.name == "Object" }
+      @spec_words = (macros.flat_map { |outline| outline.defined_methods.map(&:name) } + @named.keys).to_set
       @taken = {}
       @taken_any = nil
       texts.each do |path, text|
@@ -197,6 +203,11 @@ module Sigfactory
     # @rbs handed: bool
     #: (String, Prism::CallNode, String?, bool) -> void
     def note(path, call, owner, handed)
+      # RSpec's `it "..." do` takes a description, and makes no class: an
+      # include in it is a matcher. The class of a group has no member that
+      # its description names. `let(:title)` does give the group a method.
+      return if ClosedWorld.spec?(path) && ClosedWorld.spec_self?(call) && !SPEC_DEFINERS.include?(call.name) && !@spec_words.include?(call.name.to_s)
+
       block = call.block
       mixes = block.is_a?(Prism::BlockNode) && mixes?(block)
       return unless makes?(call) || mixes

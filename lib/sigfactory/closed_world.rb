@@ -673,7 +673,6 @@ module Sigfactory
 
     #: (String) -> bool
     def self.spec?(path) = path.start_with?("spec/") || path.include?("/spec/") || path.end_with?("_spec.rb")
-    private_class_method :spec?
 
     # The first place ("path:line") where a text spells the name of a
     # library's constant or method for a call to write: a symbol or a string
@@ -739,7 +738,6 @@ module Sigfactory
 
       SPEC_GROUPS.include?(node.name) || (receiver.nil? && SPEC_EXAMPLES.include?(node.name))
     end
-    private_class_method :spec_self?
 
     # Literals that are never a module, so a mixer handed only those raises
     # and mixes in nothing.

@@ -1493,6 +1493,10 @@ module Sigfactory
       end
     end
 
+    # The files beside the app's own code: its tests, its settings, and what
+    # a person or a tool runs.
+    BESIDE = %r{\A(?:test|spec|features|db|config|bin|script)/|\.(?:rake|ru)\z|(?:\A|/)Rakefile\z} #: Regexp
+
     # The definitions that may take the place of a def of the checked files:
     # each one there, and each one of the other files that the boot did not
     # run. What the boot ran is in the facts, which the family of a method
@@ -1500,6 +1504,8 @@ module Sigfactory
     # file of the app, and each of those is among the texts. An extend of an
     # object there, as `config.extend(Macros)` of a spec's helper, gives any
     # name here, while ReplacedCalls reads the names that the module has.
+    # Both hold of the tests and the scripts too where a switch has them
+    # checked, since a check changes nothing of what they do.
     # @rbs checked: Hash[String, String]
     # @rbs others: Hash[String, String]
     # @rbs facts: Facts
@@ -1508,7 +1514,10 @@ module Sigfactory
       every = others.merge(checked)
       definitions = Redefined.definitions(every)
       ran = at_boot(every, ClosedWorld.boot(every, facts.load_hooks.to_set(&:name), definitions), ran(facts))
-      definitions.reject { !checked.key?(_1.path) && (Redefined::READ_APART.include?(_1.label) || ran.(_1)) }
+      definitions.reject do |definition|
+        beside = !checked.key?(definition.path)
+        (beside || BESIDE.match?(definition.path)) && Redefined::READ_APART.include?(definition.label) || beside && ran.(definition)
+      end
     end
 
     # What the changes take away of each model: the methods that Rails makes
