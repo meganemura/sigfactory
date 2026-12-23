@@ -3961,7 +3961,7 @@ module Sigfactory
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
       # A def that reads a changed collection keeps its types where the
       # checker can be told that the elements are in doubt.
-      widened = Widened.new if ENV["SIGFACTORY_WIDENED_COLLECTIONS"] == "1"
+      widened = Widened.new
       apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
       shapes = call_shapes(texts, facts)
@@ -4036,7 +4036,7 @@ module Sigfactory
         # A pure reader keeps what a test of it said past a change that the
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
-        project.widened_at(widened.lines) if widened
+        project.widened_at(widened.lines)
         project.reread_signatures(write_wanted(read.call(rounds.zero? ? writer.files : writer.files_for(decisions, hypotheses: @hypotheses))))
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits, replaced: displaced) : project.results(typed)
@@ -4057,34 +4057,28 @@ module Sigfactory
         # Which names hold a collection is the checker's to say, and each
         # round may type more of them.
         assigned = project.assignments(typed)
-        grown = CollectionFlow.typed(project.local_writes(typed), assigned, observed)
-        now = grown
+        now = CollectionFlow.typed(project.local_writes(typed), assigned, observed)
         # A note takes the elements' types away, so what an earlier round
         # called a collection stays one.
-        grown = made.with_more(now) if widened
+        grown = made.with_more(now)
         if grown != made
           made = grown
           collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1", typed: grown)
           filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
         end
-        doubts = collections.lines
-        changed_defs = collections.defs
-        again = false
-        if widened
-          bases = collections.doubtful.keys.map(&:first).uniq.to_h { [_1, project.noted_text(_1)] } #: Hash[String, String]
-          given = decisions.parameters.group_by { [_1.method, _1.parameter] }.transform_values { |rows| rows.map { _1.type || "untyped" } } #: Hash[[String, String], Array[String]]
-          again = widened.read(collections.doubtful, bases, project.local_writes(typed), observed, given, ->(call) { now.changes?(call) })
-          changed_defs, doubts = collections.without { widened.stands?(_1) }
-          released = collections.lines - doubts #: Set[[String, Integer]]
-          wide = ->(type) { type.nil? ? nil : widened.type(type) || "untyped" } #: ^(String?) -> String?
-          results = results.map { |row| released.include?([row.path, row.line]) ? row.with(body: wide.(row.body).to_s, returns: row.returns.map { wide.(_1).to_s }) : row }
-          assigned = assigned.map { |row| released.include?([row.path, row.line]) ? row.with(type: wide.(row.type).to_s) : row }
-          observed = observed.map do |row|
-            if released.include?([row.path, row.line])
-              row.with(arguments: row.arguments.map { [_1[0], wide.(_1[1]).to_s] }, keywords: row.keywords.transform_values { wide.(_1).to_s }, spread: wide.(row.spread))
-            else
-              row
-            end
+        bases = collections.doubtful.keys.map(&:first).uniq.to_h { [_1, project.noted_text(_1)] } #: Hash[String, String]
+        given = decisions.parameters.group_by { [_1.method, _1.parameter] }.transform_values { |rows| rows.map { _1.type || "untyped" } } #: Hash[[String, String], Array[String]]
+        again = widened.read(collections.doubtful, bases, project.local_writes(typed), observed, given, ->(call) { now.changes?(call) })
+        changed_defs, doubts = collections.without { widened.stands?(_1) }
+        released = collections.lines - doubts #: Set[[String, Integer]]
+        wide = ->(type) { type.nil? ? nil : widened.type(type) || "untyped" } #: ^(String?) -> String?
+        results = results.map { |row| released.include?([row.path, row.line]) ? row.with(body: wide.(row.body).to_s, returns: row.returns.map { wide.(_1).to_s }) : row }
+        assigned = assigned.map { |row| released.include?([row.path, row.line]) ? row.with(type: wide.(row.type).to_s) : row }
+        observed = observed.map do |row|
+          if released.include?([row.path, row.line])
+            row.with(arguments: row.arguments.map { [_1[0], wide.(_1[1]).to_s] }, keywords: row.keywords.transform_values { wide.(_1).to_s }, spread: wide.(row.spread))
+          else
+            row
           end
         end
         results = results.map do |row|
@@ -5318,7 +5312,7 @@ module Sigfactory
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_ACCESSOR_CALLERS
       SIGFACTORY_UNSAVED_BODIES SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_WIDENED_COLLECTIONS SIGFACTORY_LITERAL_RESULTS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.
