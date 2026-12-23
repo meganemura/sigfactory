@@ -74,3 +74,8 @@ A block's parameter with a default, past the places of the element, is typed `ni
 
 Both run, so the refusal is false with inference off, and with inference on the method's result is written `nil` where it is `:b`.
 The type of such a parameter is the element's joined with the default's.
+
+## The second version, at dd4a70586
+
+`escape_cases.rb`: 51 texts in which the list gets a second name by a way that no write of a local and no call row shows, and is changed by it. One cause is left, on both checkers: `case got; when turn` asks `turn === got`, and a method object, a symbol's `to_proc`, or a proc in a local, a parameter, or an instance variable then holds the list. A test by `case` is a read only where each `when` is a literal, a constant that names a class or a module, or a range or list of them. A constant that holds a lambda, a lambda written there, and a class with a `===` of its own are held already.
+The other ways are held: multiple writes, `for`, patterns, defaults, parameters of blocks, a lambda that outlives the method, a receiver with no type, `each` that gives the list back, constants, class variables, `binding`, `eval`.
