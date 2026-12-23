@@ -200,17 +200,18 @@ class CLITest < Minitest::Test
     in_copy do |dir|
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
-      assert_equal 82, out.lines.count { !_1.start_with?("  ") }
+      assert_equal 83, out.lines.count { !_1.start_with?("  ") }
       refute_includes out, "ActiveRecord::Base methods:"
       assert_includes out, "Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so sigfactory writes its methods untyped, as the booted app reports them\n  fix: declare it in a signature file under sig/\n"
       assert out.end_with?(<<~TEXT), out
         activesupport: 63 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         factory_bot: 10 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         globalid: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        loofah: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         mail: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         rack: 7 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         rack-session: 3 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
-        rails-html-sanitizer: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        rails-html-sanitizer: 4 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         railties: 11 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         sqlite3: 3 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
           sigfactory has no type of its own for them yet; sigfactory untyped --all lists each
