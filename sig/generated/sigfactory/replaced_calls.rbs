@@ -13,33 +13,39 @@ module Sigfactory
   # lands on is often a local or a constant that no text gives a class, and
   # a rule that asks for the receiver would have to know every such object.
   class ReplacedCalls
-    @bare: bool
-
-    @modules: Hash[String, Array[[ Integer, Integer ]]]
-
-    @around: Set[String]?
-
-    @made: Array[Redefined::Definition]
-
-    @by_name: bool
-
-    @unwritten: Array[[ String, Integer, String ]]
-
-    @lengths: Hash[String, Integer]
-
-    @spans: Hash[String, Array[[ Integer, Integer ]]]
-
-    @places: Hash[[ Symbol, String ], Array[Redefined::Definition]]
-
-    @definitions: Array[Redefined::Definition]
-
-    @mixed: Array[Redefined::Definition]
-
-    @giving: Array[Redefined::Definition]
+    @library: ^(String) -> bool
 
     @later: Set[String]?
 
-    @library: ^(String) -> bool
+    @giving: Array[Redefined::Definition]
+
+    @mixed: Array[Redefined::Definition]
+
+    @definitions: Array[Redefined::Definition]
+
+    @places: Hash[[ Symbol, String ], Array[Redefined::Definition]]
+
+    @spans: Hash[String, Array[[ Integer, Integer ]]]
+
+    @lengths: Hash[String, Integer]
+
+    @unwritten: Array[[ String, Integer, String ]]
+
+    @by_name: bool
+
+    @made: Array[Redefined::Definition]
+
+    @around: Set[String]?
+
+    @modules: Hash[String, Array[[ Integer, Integer ]]]
+
+    @bare: bool
+
+    @confined: Hash[String, ConfinedCalls]
+
+    @stops: Set[Symbol]
+
+    @readers: Set[String]
 
     # What a call that the checker does not list reaches: a method of an
     # owner it does not name, which counts as a library's.
@@ -63,14 +69,19 @@ module Sigfactory
     # checker answers. library says of the name of a class or module
     # whether the signatures of a library declare it. booted is what the
     # booted app says, nil for a project that nothing boots: the files it
-    # ran, the last names of its classes, and the load hooks it ran.
+    # ran, the last names of its classes, and the load hooks it ran. stops
+    # holds the names that some signature says never return, and readers the
+    # methods that one says change nothing, as the checkers name them: a call
+    # of either tells the checker more than its value.
     # @rbs texts: Hash[String, String]
     # @rbs checked: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs library: ^(String) -> bool
     # @rbs booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?
-    # : (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?) -> void
-    def initialize: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?) -> void
+    # @rbs stops: Set[Symbol]
+    # @rbs readers: Set[String]
+    # : (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?, ?stops: Set[Symbol], ?readers: Set[String]) -> void
+    def initialize: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?, ?stops: Set[Symbol], ?readers: Set[String]) -> void
 
     # The last names of the modules that code mixes in while the app runs,
     # nil for any module.
@@ -85,6 +96,7 @@ module Sigfactory
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
     # call may go on in a local. Outside every def, the rest of the file is.
+    # Where the value goes nowhere (ConfinedCalls), the statement alone is.
     # below gives the calls that a class below their receiver's answers, each
     # with the place (OverriddenCalls), and wrong the calls whose signature is
     # not what Ruby gives, each with the reason (RubySignatures).
@@ -95,6 +107,34 @@ module Sigfactory
     def affected: (Array[Parameters::Call], ?below: Array[[ String, Integer, String, String ]], ?wrong: Array[[ String, Integer, String ]]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
 
     private
+
+    # The statements that keep what the call gives (ConfinedCalls), or nil
+    # where the other body may change a type on another line all the same: one
+    # that the checker takes to change nothing, and one that is handed a list,
+    # or anything else that holds values of a type, and may put another in.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs name: String
+    # @rbs listed: Hash[[String, Integer, String], Array[Parameters::Call]]
+    # : (String, Integer, String, Hash[[String, Integer, String], Array[Parameters::Call]]) -> Array[ConfinedCalls::Statement]?
+    def alone: (String, Integer, String, Hash[[ String, Integer, String ], Array[Parameters::Call]]) -> Array[ConfinedCalls::Statement]?
+
+    # Whether the checker may take more from a call than its value: that the
+    # call changes nothing, which a signature says, or which sigfactory says
+    # of a reader of the project's own.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def telling?: (Parameters::Call) -> bool
+
+    # A type with other types in it, as `::Array[::Integer]`, a tuple, a
+    # record, or a proc, and one that a value of its own text stands for.
+    HOLDING: Regexp
+
+    # Whether a call is handed an object that holds values of a type that the
+    # checker knows, or runs on one.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def holds_values?: (Parameters::Call) -> bool
 
     # The methods that a method of Ruby's own calls for the values it gives:
     # every one of Enumerable goes through `each`, and so do those of a Set.

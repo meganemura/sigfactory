@@ -99,6 +99,16 @@ class OverridesTest < Minitest::Test
     assert_nil place.("Row = Struct.new(:id)", owners: Set[["Row", false]])
   end
 
+  # An object of a struct that no constant names is of no class of the texts.
+  def test_a_struct_made_in_place_is_of_no_other_class
+    place = ->(code, of_class: true) { overrides(code).unlisted("title", Set[["Crate", false]], ->(_, _) { false }, ->(_) { false }, of_class:) }
+    ["row = Struct.new(:title).new(1)", "row = Data.define(:title).new(title: 1)"].each do |code|
+      assert_nil place.(code), code
+      refute_nil place.(code, of_class: false), code
+    end
+    ["row = Struct.new(:title) { include Lab }.new(1)", "Crate = Struct.new(:title)", "row = build(:title) { include Lab }"].each { refute_nil place.(_1), _1 }
+  end
+
   # What may stand above a class whose ancestry no text settles.
   def test_any_body_of_the_name_may_stand_above_a_loose_class
     assert_equal "def at lib/late.rb:2", overrides("class Late\n  def size = 1\nend").anywhere("size")

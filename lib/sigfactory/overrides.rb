@@ -78,7 +78,10 @@ module Sigfactory
       :place, #: String
       # Whether the constant names a class below the one made. What that class
       # mixes in answers ahead of these names, and its calls still reach them.
-      :above #: bool
+      :above, #: bool
+      # Whether no constant names the class and no block of the call mixes a
+      # module in: its objects are of Struct or Data, and of no other class.
+      :alone #: bool
     )
 
     # A module that a text mixes into a class or module where the outline does
@@ -211,13 +214,16 @@ module Sigfactory
     # on an object that runs the methods of the owners, each with whether its
     # class methods are meant. listed says whether a namespace lists the name
     # of an owner on a side, and ran whether the boot ran a definition, so that
-    # the namespaces list what it made.
+    # the namespaces list what it made. of_class says that the object is of a
+    # class that is neither Struct nor Data nor one above them, or is a class
+    # or a module itself.
     # @rbs name: String
     # @rbs owners: Set[[String, bool]]
     # @rbs listed: ^(String, bool) -> bool
     # @rbs ran: ^(Redefined::Definition) -> bool
-    #: (String, Set[[String, bool]], ^(String, bool) -> bool, ^(Redefined::Definition) -> bool) -> String?
-    def unlisted(name, owners, listed, ran)
+    # @rbs of_class: bool
+    #: (String, Set[[String, bool]], ^(String, bool) -> bool, ^(Redefined::Definition) -> bool, ?of_class: bool) -> String?
+    def unlisted(name, owners, listed, ran, of_class: false)
       found = [*@named[name], *@open].find do |each|
         next unless each.names.nil? || ClosedWorld.gives?(each, name)
         next if each.names.nil? && (ran.(each) || (each.label.match?(PREPENDED) && !anywhere(name)))
@@ -230,7 +236,7 @@ module Sigfactory
       of = @unspelled.find { |owner, _| owners.include?([owner, false]) }
       return "a member of #{of.last}, the superclass of #{of.first}," if of
 
-      made = @made.find { |each| (each.names.nil? || each.names.include?(name)) && (each.owner.nil? || (owners.include?([each.owner, false]) && !listed.(each.owner, false))) }
+      made = @made.find { |each| (each.names.nil? || each.names.include?(name)) && !(each.alone && of_class) && (each.owner.nil? || (owners.include?([each.owner, false]) && !listed.(each.owner, false))) }
       made && "a member of the class made at #{made.place}"
     end
 
@@ -351,7 +357,7 @@ module Sigfactory
       # One that no constant names stands below nothing the text does not mix.
       return if owner.nil? && unknown && !mixes && !handed
 
-      @made << Made.new(owner: owner, names: unknown ? nil : names.to_set, place: "#{path}:#{call.location.start_line}", above: above)
+      @made << Made.new(owner: owner, names: unknown ? nil : names.to_set, place: "#{path}:#{call.location.start_line}", above: above, alone: owner.nil? && !mixes && Overrides.makes?(call))
     end
 
     # @rbs node: Prism::Node

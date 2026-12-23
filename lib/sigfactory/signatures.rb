@@ -2942,19 +2942,20 @@ module Sigfactory
       # of `map(&:to_s)`, and then looks for the first method itself. given
       # holds the last names of the modules that code gives to objects of
       # classes that no fact names, or nil for any (ReplacedCalls#given): the
-      # class of such an object may answer any name first.
+      # class of such an object may answer any name first. The last argument of
+      # the answer says that the object may be of any class.
       # @rbs overrides: Overrides
       # @rbs ran: ^(Redefined::Definition) -> bool
       # @rbs given: Set[String]?
-      #: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[String, bool]]?) -> String?
+      #: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
       def answering_first(overrides, ran, given: Set.new)
         loose = held_by(overrides.loose) #: Set[[String, Symbol]]
         %i[instance singleton].each { |side| overrides.loose.each { loose << [_1, side] } }
         listed = ->(owner, singleton, name) { (namespace_named(owner)&.defined_methods || []).any? { _1.name == name && _1.singleton == singleton } } #: ^(String, bool, String) -> bool
         around = {} #: Hash[[String, bool], [Set[[String, bool]], Set[[String, bool]]]]
-        answers = {} #: Hash[[String, bool, String, Set[[String, bool]]?], String?]
-        lambda do |owner, singleton, name, seen|
-          asked = [owner, singleton, name, seen] #: [String, bool, String, Set[[String, bool]]?]
+        answers = {} #: Hash[[String, bool, String, Set[[String, bool]]?, bool], String?]
+        lambda do |owner, singleton, name, seen, any = true|
+          asked = [owner, singleton, name, seen, any] #: [String, bool, String, Set[[String, bool]]?, bool]
           answers.fetch(asked) do
             own = [owner, singleton ? :singleton : :instance] #: [String, Symbol]
             above, beside = around[[owner, singleton]] ||= surroundings(own)
@@ -2969,10 +2970,23 @@ module Sigfactory
               else
                 found = seen || Set.new #: Set[[String, bool]]
                 open = loose.include?(own) || holders.fetch(own, Set.new).intersect?(loose) || (namespace_named(owner)&.kind == "module" && (given.nil? || given.include?(last_name(owner))))
-                overrides.unlisted(name, above | beside, ->(one, side) { listed.(one, side, name) || found.include?([one, side]) }, ran) || (overrides.anywhere(name) if open)
+                overrides.unlisted(name, above | beside, ->(one, side) { listed.(one, side, name) || found.include?([one, side]) }, ran, of_class: !any && (singleton || other_class?(owner))) || (overrides.anywhere(name) if open)
               end
           end
         end
+      end
+
+      # The classes that an object of a struct is of.
+      OF_STRUCTS = [*OBJECT_ANCESTORS, "BasicObject", "Struct", "Data"].freeze #: Array[String]
+
+      # Whether the name is one of a class that no struct made in place is of.
+      # @rbs name: String
+      #: (String) -> bool
+      def other_class?(name)
+        return false if OF_STRUCTS.include?(name)
+
+        kind = namespace_named(name)&.kind
+        kind ? kind == "class" : @declared.declared?(name) && !@declared.module?(name)
       end
 
       # The classes and modules where Ruby looks for a method from a class or

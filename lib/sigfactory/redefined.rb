@@ -3343,19 +3343,22 @@ end
         # class or module body as the text loads, and one on a constant.
         # Any other may reach any class, and its module any name.
         on_self = (receiver.nil? || receiver.is_a?(Prism::SelfNode)) && (scope.settled || @body)
-        on_constant = receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+        constant = ->(each) { each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode) } #: ^(Prism::Node?) -> bool
+        on_constant = constant.(receiver)
+        # `Box.singleton_class.prepend(M)` names both, as `class << Box` does.
+        on_singleton = singleton_class && (of.nil? || of.is_a?(Prism::SelfNode) ? scope.settled || @body : constant.(of))
         # A constant some text assigns may hold another class or module, a
         # path through Object names the constant under another name, and a
         # header written as a path hides the lexical scopes.
         hidden = ->(each) { each.match?(/\A(::)?Object::/) || @hierarchy.assigned?(each.split("::").last.to_s) || @hierarchy.held.held?(each) }
-        named = [receiver && Outline.written(receiver), *given.map { Outline.written(_1) }, *nesting].compact
+        named = [receiver && Outline.written(receiver), of && Outline.written(of), *given.map { Outline.written(_1) }, *nesting].compact
         if scope.held || named.any?(&hidden)
-          on_self = on_constant = false
+          on_self = on_constant = on_singleton = false
         end
         # Under a header written as a path, self is still the class the
         # header opens, as for its defs, but a constant is not looked up
         # through the scopes the path names.
-        on_constant = false if @pathed.positive?
+        on_constant = on_singleton = false if @pathed.positive?
         owners = nil unless on_self || on_constant || singleton_class
         # A receiver the text does not settle may be a singleton class, so
         # the prepend may reach either side.
@@ -3379,8 +3382,8 @@ end
           end
           written = Outline.written(argument)
           open = false
-          modules = if written.nil? || singleton_class then nil
-                    elsif on_self || on_constant
+          modules = if written.nil? || (singleton_class && !on_singleton) then nil
+                    elsif on_self || on_constant || on_singleton
                       written.start_with?("::") ? [written.delete_prefix("::")] : ([""] + nesting.reject { Redefined::MARKS.include?(_1) || _1.include?("|") }).map { _1.empty? ? written : "#{_1}::#{written}" }
                     elsif GivenNames.whole? && !hidden.(written) && ((@scopes.zero? && @at.nil?) || written.start_with?("::"))
                       # Outside every class and module, a constant is

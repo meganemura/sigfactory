@@ -19,32 +19,42 @@ module Sigfactory
     # `::Order::_Record#note`: what it names is the class's.
     INTERFACE: Regexp
 
+    # An interface or an alias in a type, which NAMED reads as what it stands in.
+    INTERFACE_TYPE: Regexp
+
     # An interface of what the view of a helper answers, as
     # `::RoomsHelper::_View#drop_actions`. sigfactory writes each of its
     # methods with an untyped result, so no type stands on such a call.
     VIEW: Regexp
 
+    # A text without one of these words opens no example group.
+    GROUPS: Regexp
+
     # The object whose code makes the call, as a checker prints its type.
     SELF: Regexp
 
-    @first: ^(String, bool, String, Set[[ String, bool ]]?) -> String?
-
-    @decided: Set[String]
+    @passed: Hash[[ String, Integer, String ], Array[String]]
 
     @bodies: Hash[String, Array[[ Integer, Integer, String?, Integer? ]]]
 
-    @passed: Hash[[ String, Integer, String ], Array[String]]
+    @decided: Set[String]
+
+    @first: ^(String, bool, String, Set[[ String, bool ]]?, bool) -> String?
 
     # first gives the place of a body that may answer a method first on an
     # object of a class or module, of its instances or of itself
     # (Signatures::Writer#answering_first), told the owners of the methods that
-    # the checker found, or nil where it names none. decided holds the methods
-    # that a family decides, as the checkers name what a call reached.
+    # the checker found, or nil where it names none, and whether the object may
+    # be of any class that answers, as one that an interface types. decided
+    # holds the methods that a family decides, as the checkers name what a call
+    # reached. groups holds the names of the example groups that have a class
+    # (Specs), whose blocks run on it and on its instances.
     # @rbs texts: Hash[String, String]
+    # @rbs groups: Set[String]
     # @rbs decided: Set[String]
-    # @rbs first: ^(String, bool, String, Set[[String, bool]]?) -> String?
-    # : (Hash[String, String], Set[String], ^(String, bool, String, Set[[String, bool]]?) -> String?) -> void
-    def initialize: (Hash[String, String], Set[String], ^(String, bool, String, Set[[ String, bool ]]?) -> String?) -> void
+    # @rbs first: ^(String, bool, String, Set[[String, bool]]?, bool) -> String?
+    # : (Hash[String, String], Set[String], ^(String, bool, String, Set[[String, bool]]?, bool) -> String?, ?groups: Set[String]) -> void
+    def initialize: (Hash[String, String], Set[String], ^(String, bool, String, Set[[ String, bool ]]?, bool) -> String?, ?groups: Set[String]) -> void
 
     # The calls that another body may answer, each with the place of it. rows
     # say whose method each def is.
@@ -56,14 +66,16 @@ module Sigfactory
     private
 
     # The classes and modules that the type of a call's receiver names, or
-    # those whose code makes a call on self.
+    # those whose code makes a call on self. The last of each says whether an
+    # interface alone types the object, so that it may be of any class.
     # @rbs call: Parameters::Call
     # @rbs owners: Hash[[String, Integer], [String, bool]]
-    # : (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool]]
-    def receivers: (Parameters::Call, Hash[[ String, Integer ], [ String, bool ]]) -> Array[[ String, bool ]]
+    # : (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool, bool]]
+    def receivers: (Parameters::Call, Hash[[ String, Integer ], [ String, bool ]]) -> Array[[ String, bool, bool ]]
 
-    # Self in a def is an object of the def's owner. In the body of a class
-    # the text does not say whether a block runs on the class or an object.
+    # Self in a def is an object of the def's owner. In the body of a class or
+    # an example group the text does not say whether a block runs on the class
+    # or an object.
     # @rbs call: Parameters::Call
     # @rbs owners: Hash[[String, Integer], [String, bool]]
     # : (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool]]

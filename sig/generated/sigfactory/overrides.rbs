@@ -86,12 +86,14 @@ module Sigfactory
 
       attr_reader above(): bool
 
-      def self.new: (String? owner, Set[String]? names, String place, bool above) -> instance
-                  | (owner: String?, names: Set[String]?, place: String, above: bool) -> instance
+      attr_reader alone(): bool
 
-      def self.members: () -> [ :owner, :names, :place, :above ]
+      def self.new: (String? owner, Set[String]? names, String place, bool above, bool alone) -> instance
+                  | (owner: String?, names: Set[String]?, place: String, above: bool, alone: bool) -> instance
 
-      def members: () -> [ :owner, :names, :place, :above ]
+      def self.members: () -> [ :owner, :names, :place, :above, :alone ]
+
+      def members: () -> [ :owner, :names, :place, :above, :alone ]
     end
 
     # A module that a text mixes into a class or module where the outline does
@@ -192,13 +194,16 @@ module Sigfactory
     # on an object that runs the methods of the owners, each with whether its
     # class methods are meant. listed says whether a namespace lists the name
     # of an owner on a side, and ran whether the boot ran a definition, so that
-    # the namespaces list what it made.
+    # the namespaces list what it made. of_class says that the object is of a
+    # class that is neither Struct nor Data nor one above them, or is a class
+    # or a module itself.
     # @rbs name: String
     # @rbs owners: Set[[String, bool]]
     # @rbs listed: ^(String, bool) -> bool
     # @rbs ran: ^(Redefined::Definition) -> bool
-    # : (String, Set[[String, bool]], ^(String, bool) -> bool, ^(Redefined::Definition) -> bool) -> String?
-    def unlisted: (String, Set[[ String, bool ]], ^(String, bool) -> bool, ^(Redefined::Definition) -> bool) -> String?
+    # @rbs of_class: bool
+    # : (String, Set[[String, bool]], ^(String, bool) -> bool, ^(Redefined::Definition) -> bool, ?of_class: bool) -> String?
+    def unlisted: (String, Set[[ String, bool ]], ^(String, bool) -> bool, ^(Redefined::Definition) -> bool, ?of_class: bool) -> String?
 
     # The place of any body of the texts that has the name, or of a definition
     # whose name no text says: what may stand above a loose class.

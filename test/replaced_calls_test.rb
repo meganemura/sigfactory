@@ -35,6 +35,25 @@ class ReplacedCallsTest < Minitest::Test
     assert_equal [2, 3, 4, 5], lines.map(&:last).sort
   end
 
+  # What nothing reads holds the lines of its own statement alone.
+  def test_a_call_whose_value_goes_nowhere_holds_its_statement
+    source = "class Box\n  def go\n    7.count(\n      2\n    )\n    n = 1\n    n\n  end\nend\nclass Integer\n  def count = 7\nend\n"
+    count = call("count", 3, ["::Integer#count"]).with(receiver_type: "::Integer", arguments: [["2", "::Integer"]])
+    assert_equal [{}, Set[["a.rb", 3], ["a.rb", 4], ["a.rb", 5]]], affected(source, count)
+    assert_equal [["a.rb", 2]], affected(source.sub("7.count(", "x = 7.count("), count).first.keys
+    hold = ->(call, **more) { Sigfactory::ReplacedCalls.new({ "a.rb" => source }, { "a.rb" => source }, Sigfactory::Receivers.hierarchy(parents: {}, modules: Set.new, mixins: {}), ->(name) { LIBRARY.include?(name) }, **more).affected([call]).first.keys }
+    assert_empty hold.(count)
+    # A signature may say more of the call than what it gives.
+    assert_equal [["a.rb", 2]], hold.(count, readers: Set["::Integer#count"])
+    assert_equal [["a.rb", 2]], hold.(count, stops: Set[:count])
+    # The other body may put a value in what it is handed, or in its own list.
+    [{ receiver_type: "::Array[::Integer]" }, { arguments: [["2", "::Integer"], ["xs", "[::Integer]"]] }, { keywords: { "of" => "{ a: ::Integer }" } }, { spread: "a splat" },
+     { receiver: nil, receiver_type: nil, reached: ["::Array#count"] }].each { |held| assert_equal [["a.rb", 2]], hold.(count.with(**held)), held.inspect }
+    # A reader of the project's own changes nothing, as sigfactory says.
+    reader = ["::Kit#count"]
+    assert_equal [["a.rb", 2]], hold.(count.with(reached: ["::Integer#count", *reader], arguments: []))
+  end
+
   # A body of a class below the type holds the def the same way, whatever
   # the texts define on the library's own classes.
   def test_a_call_that_a_class_below_answers_holds_its_def
