@@ -130,6 +130,7 @@ def greeting: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> ::String
 ```
 
 `check` then refuses a call where sigfactory is sure that it fails, such as one that passes an `Order`, which has no `name`.
+If the body calls `name` only when another argument is true, sigfactory writes an overload for each value of that argument.
 Where it is not sure, as with a record that may be `nil` or a plain number, the parameter stays `untyped` and no call is refused.
 The interface does not say which class the value is, so `sigfactory stats` counts the calls on it on a line of their own, `interface only`, and not as typed.
 See [Parameters with an interface of what the body asks](docs/signatures/README.md#parameters-with-an-interface-of-what-the-body-asks).
