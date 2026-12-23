@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# Makes an integration test, a test of a controller, and a system test
-# where Capybara is there, of a route set of its own, and hands the contract the path each gives
-# for a named route it does not define.
+# Makes an integration test, a test of a controller, and a system test where
+# Capybara is there, of a route set of its own, and hands the contract the
+# path each gives for a named route it does not define.
 #
 # It runs on the archives: the form installs the locked actionpack, and
 # its locked dependencies, for a child Ruby, and holds the files to the
