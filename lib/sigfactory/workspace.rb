@@ -4090,8 +4090,8 @@ module Sigfactory
         unfollowed, unfollowed_lines, loose = unfollowed_locals(project, reassigned, typed, literal_exits, local_notes)
         captured, captured_lines = captured_selves(project, capturing, observed)
         # The holds of every rule but the collections': a write that stands
-        # apart from its def's collections still answers to them
-        # (SIGFACTORY_COLLECTION_WRITES=1).
+        # apart from its def's collections, a new literal or, with
+        # SIGFACTORY_COLLECTION_WRITES=1, a parameter, still answers to them.
         other_lines = unfollowed_lines | early_lines | repeat_lines | captured_lines
         unfollowed_lines.merge(doubts)
         unfollowed_lines.merge(early_lines)
@@ -4148,7 +4148,9 @@ module Sigfactory
         end
         assignments = Replaced.applied(assigned, replaced).map do |write|
           place = [write.path, write.line] #: [String, Integer]
-          keeps_type = apart_writes && !other_lines.include?(place) && collections.apart?(write.path, write.line, write.name)
+          keeps_type = !other_lines.include?(place) &&
+                       ((apart_writes && collections.apart?(write.path, write.line, write.name)) ||
+                        (collections.fresh?(write.path, write.line, write.name) && widened.wide?(write.type)))
           unfollowed_lines.include?(place) && !keeps_type ? write.with(type: "untyped") : write
         end
         if filled

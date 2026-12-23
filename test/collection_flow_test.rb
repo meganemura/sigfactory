@@ -596,6 +596,38 @@ end
     end
   end
 
+  # A block parameter that takes the changed list apart holds the whole def,
+  # but a new literal says nothing of that list.
+  def test_a_new_literal_keeps_its_type_in_a_def_that_is_held
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "lib"))
+      File.write(File.join(root, "sample.gemspec"), "Gem::Specification.new { |s| s.name = 'sample' }")
+      File.write(File.join(root, "lib/sample.rb"), <<~'APP')
+        class Cart
+          def initialize
+            @open = false
+            @rows = {}
+            @names = Hash.new { raise }
+            @both = 1; @both = [2].first
+            @given = Hash.new([1])
+            kept = [1]
+            kept << nil
+            [kept].each { |(k)| @last = k }
+          end
+        end
+      APP
+      status, _, err = Shop.sigfactory(root, "init")
+      assert_equal 0, status, err
+      File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      variables = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("variables").to_h { [_1["name"], _1["type"]] }
+
+      assert_equal({ "@open" => "bool", "@rows" => "::Hash[untyped, untyped]", "@names" => "::Hash[untyped, untyped]", "@both" => nil, "@given" => nil, "@last" => nil },
+                   variables.slice("@open", "@rows", "@names", "@both", "@given", "@last"))
+    end
+  end
+
   # SIGFACTORY_COLLECTION_WRITES: a def that changes a collection no longer
   # holds the variables it writes from values the collection cannot reach.
   def test_a_write_apart_from_the_collection_keeps_its_type_with_the_switch
