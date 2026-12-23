@@ -83,7 +83,7 @@ Four applications, with inference and interfaces on, checked with scarp. The cou
 
 | Application | Before | After | All |
 |---|---:|---:|---:|
-| Lobsters, without the one file that reads YAML | 49 | 74 | 231 |
+| Lobsters, without the one file that reads YAML | 49 | 73 | 231 |
 | Campfire | 25 | 30 | 156 |
 | CodeTriage | 28 | 28 | 120 |
 | Writebook | 0 | 0 | 67 |
