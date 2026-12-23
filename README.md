@@ -211,7 +211,6 @@ Run each command from the app's root. See [Commands](docs/commands/README.md) fo
 | `sigfactory templates DIR` | Write the app's templates as Ruby, each line at its template line, and the Ruby files the checker reads with notes, with the calls the checker found in them, for a rename tool to read (`templates.json`, the compiled files, `noted/`, `calls.json`) |
 | Router calls in `DIR` | On Rails 8 and later, `routes` in `templates.json` lists the compiled files. Each action call stays on the line where Rails drew its route. `unsettled_routes` lists destinations left out and why. Each view lists its possible actions in `default_render`. Turn on `check_templates` to check the calls too. |
 | `sigfactory checked [--frozen] DIR` | The same texts (with `--frozen`, hold the committed signatures to the app as `check --frozen` does), with the templates only where `check_templates` is on: what `check` reads in place of the files. Its Steepfile is the effective one with every Ruby file of the app checked (the tests, `db/`, `config/`, Rake tasks, and scripts), so a rename tool sees every call |
-
 | `sigfactory facts [--json]` | Boot the app, read its models, and write `.sigfactory/facts.json` and `.sigfactory/facts/` |
 
 ## Checking with scarp
