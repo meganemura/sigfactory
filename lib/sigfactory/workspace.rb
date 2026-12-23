@@ -73,6 +73,7 @@ require_relative "writer_calls"
 require_relative "accessor_callers"
 require_relative "kept_arguments"
 require_relative "memo_ends"
+require_relative "yielded_values"
 
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json with the
@@ -3173,6 +3174,8 @@ module Sigfactory
       turned = texts.transform_values { CapturedSelf.scan(_1, changers) }
       away = turned.flat_map { |path, found| found.returns.map { "#{path}:#{_1}" } }
       capturing = turned.reject { |_, found| found.captures.empty? && found.copies.empty? }
+      # Files that may hold an enumerator of two values (YieldedValues).
+      paired = texts.select { |_, text| text.match?(YieldedValues::MAY) }
       with_types = nil #: Set[String]?
       blocks = BlockSelves.new(texts, apart, ->(method) { (with_types ||= typed_blocks(writer, declared)).include?(method) }, changers)
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
@@ -3346,6 +3349,14 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
         turned_calls, turned_lines = blocks.affected(observed)
+        unless paired.empty?
+          by_path = observed.group_by(&:path)
+          paired.each do |path, text|
+            defs, on = YieldedValues.new(text, by_path.fetch(path, [])).misread
+            defs.each { |line, why| turned_calls[[path, line]] ||= why }
+            on.each { turned_lines << [path, _1] }
+          end
+        end
         unless turned_lines.empty? && turned_calls.empty?
           reasons = reasons.merge(turned_calls) { |_, held, _| held }
           unfollowed_lines.merge(turned_lines)
