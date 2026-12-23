@@ -18,8 +18,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -84,8 +83,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -111,8 +109,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -132,8 +129,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -156,8 +152,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -186,8 +181,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -214,8 +208,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -235,8 +228,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -260,8 +252,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -321,8 +312,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -346,8 +336,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -377,8 +366,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -407,8 +395,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -428,8 +415,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -454,8 +440,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -475,8 +460,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -517,8 +501,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -545,8 +528,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -566,8 +548,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -587,8 +568,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -638,8 +618,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -664,8 +643,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -685,8 +663,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -711,8 +688,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -732,8 +708,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -807,8 +782,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -834,8 +808,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -858,8 +831,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -882,8 +854,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -909,8 +880,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1003,8 +973,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1094,8 +1063,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": ["ActiveSupport::Testing::SetupAndTeardown","ActiveSupport::Testing::TestsWithoutAssertions"],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1115,8 +1083,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1152,8 +1119,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1173,8 +1139,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1194,8 +1159,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1219,8 +1183,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1244,8 +1207,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1270,8 +1232,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1291,8 +1252,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1317,8 +1277,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1342,8 +1301,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1366,8 +1324,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1391,8 +1348,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1422,8 +1378,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1535,8 +1490,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1599,8 +1553,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1620,8 +1573,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1644,8 +1596,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1665,8 +1616,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1750,8 +1700,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1775,8 +1724,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1799,8 +1747,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -1823,8 +1770,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   }

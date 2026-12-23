@@ -3,7 +3,6 @@
 # Code that writes the set of values around the cast, by a name that it
 # makes, so any attribute of any form may read as anything.
 SHOP = {
-  "config" => ["Sigfactory.active_model_type_attributes = true"],
   "write" => {
     "app/forms/parcel_form.rb" => "class ParcelForm\n  include ActiveModel::Model\n  include ActiveModel::Attributes\n\n  attribute :count, :integer\n  def shown = count\nend\n",
     "app/services/copier.rb" => <<~RUBY

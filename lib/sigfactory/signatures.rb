@@ -1013,7 +1013,7 @@ module Sigfactory
         name: outline.name, kind: outline.kind, superclass: superclass,
         includes: includes, extends: outline.extends.map { resolve(_1, known) }.uniq,
         self_type: nil, constants: (outline.constants | outline.private_constants).sort, defined_methods: outline.defined_methods, record: record,
-        url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], delivered_later: nil
+        url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: []
       )
     end
 
@@ -1252,7 +1252,6 @@ module Sigfactory
       # @rbs @mixed_helper_holders: Hash[String, Array[String]]?
       # @rbs @tested: Hash[String, String]
       # @rbs @mailer_forwards: bool
-      # @rbs @mailer_redelivers: bool
       # @rbs @delegates: bool
       # @rbs @string_ids: bool
       # @rbs @relation_forwards: bool
@@ -1317,7 +1316,6 @@ module Sigfactory
         held = Contracts.standing(group_rules, libraries.flat_map(&:group_bodies)).select(&:stands?).map(&:contract)
         untested = Contracts.untested(contracts, facts.bodies, VIEW_TEST_CASE)
         @mailer_forwards = Contracts.unforwarded(contracts, facts.bodies, "ActionMailer::Base::<<self#method_missing").nil?
-        @mailer_redelivers = Contracts.unforwarded(contracts, facts.bodies, "ActionMailer::MailDeliveryJob#perform").nil?
         @delegates = Contracts.unforwarded(contracts, facts.bodies, "Module#delegate").nil?
         @string_ids = Contracts.standing(contracts.select(&:string_ids), facts.bodies).any?(&:stands?)
         @form_break = Contracts.unforwarded(contracts, facts.bodies, FORM_READER)
@@ -2005,7 +2003,7 @@ module Sigfactory
       def namespace_of(name)
         namespace_named(name) || Facts::Namespace.new(
           name: name, kind: "class", superclass: @facts.model(name)&.superclass, includes: [], extends: [], self_type: nil,
-          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], delivered_later: nil
+          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: []
         )
       end
 
@@ -2108,7 +2106,7 @@ module Sigfactory
       # @rbs owner: String
       #: (String) -> bool
       def configured_application?(owner)
-        @facts.check_config && !!@facts.expansions&.fetch("configured_application", nil)&.any? { _1["application"] == owner }
+        @facts.check_scripts && !!@facts.expansions&.fetch("configured_application", nil)&.any? { _1["application"] == owner }
       end
 
       # Whether the contract's type of the method is written pure: the
@@ -2146,31 +2144,6 @@ module Sigfactory
         return "" if @hypotheses.empty? || result_type(owner, method).nil?
 
         @hypotheses.map { "%a{hypothesis: #{_1}} " }.join
-      end
-
-      # Record only the first hop. A proxy may have a separate proof
-      # that its method forwards to a class method.
-      # @rbs owner: String
-      # @rbs method: Facts::Method
-      #: (String, Facts::Method) -> String
-      def delegate_link(owner, method)
-        return "" unless @delegates && !method.singleton && method.visibility == "public"
-
-        link = @facts.delegate_links["#{owner}##{method.name}"] or return ""
-        to, _, name = link.partition("#")
-        return "" unless name.match?(/\A[a-z_]\w*[!?]?\z/) && !@declared.answers?(owner, :instance, to)
-
-        model = @facts.model(owner) or return ""
-        associations = model.associations.select { _1.name == to }
-        reader = associations.first
-        return "" unless associations.size == 1 && reader && reader.collection && reader.extensions.empty?
-
-        target = reader.model or return ""
-        record = @facts.model(target) or return ""
-        return "" unless record.proxy_methods.any? { _1.name == name }
-        return "" if @declared.answers?("#{target}::ActiveRecord_Associations_CollectionProxy", :instance, name)
-
-        "%a{delegates_to: ::#{target}::ActiveRecord_Associations_CollectionProxy##{name}} "
       end
 
       # The attributes of each subclass of ActiveSupport::CurrentAttributes
@@ -3857,7 +3830,7 @@ module Sigfactory
           next if source.nil? || member.generator || !(expansions&.fetch(source, nil) || []).empty?
           # A replaced receiver leaves no owner to fill the template.
           if source == "configured_application"
-            leave("Rails", "application.configure", UNFILLED.fetch(source)) if @facts.check_config
+            leave("Rails", "application.configure", UNFILLED.fetch(source)) if @facts.check_scripts
             next
           end
 
@@ -5642,7 +5615,7 @@ module Sigfactory
           shapes = ["#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block}"] if shapes.empty?
           written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"
           written = Signatures.pure(written) if visibility.empty? && @writer.pure_result?(@name, method)
-          own ? "#{@writer.delegate_link(@name, method)}#{@writer.hypotheses_of(@name, method)}#{written}" : written
+          own ? "#{@writer.hypotheses_of(@name, method)}#{written}" : written
         end
       end
 
@@ -7398,7 +7371,6 @@ module Sigfactory
         end
 
         methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + withheld + ["in_batches"]) + before_enumerable(receiver)
-
       end
 
       # Whether a module that extends the relation may answer the query

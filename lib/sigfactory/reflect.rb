@@ -147,10 +147,8 @@ end
 def self.check_db = @check_db
 
 # @rbs!
-#   self.@check_tasks: bool
 #   self.@check_scripts: bool
 
-@check_tasks = false
 @check_scripts = false
 
 # Whether the checker reads the app's other Ruby too: config/ (the routes
@@ -173,91 +171,6 @@ end
 #: () -> bool
 def self.check_scripts = @check_scripts
 
-# A shop can check its tasks without reading boot scripts.
-# @rbs on: bool
-#: (bool) -> void
-def self.check_tasks=(on)
-  raise ArgumentError, "config/sigfactory.rb: check_tasks takes true or false, not #{on.inspect}" unless on == true || on == false
-
-  @check_tasks = on
-end
-
-#: () -> bool
-def self.check_tasks = @check_tasks
-
-# @rbs!
-#   self.@check_config: bool
-
-@check_config = false
-
-# The routes have their own DSL. The rest of config can be checked
-# without also asking the checker to read every script.
-# @rbs on: bool
-#: (bool) -> void
-def self.check_config=(on)
-  raise ArgumentError, "config/sigfactory.rb: check_config takes true or false, not #{on.inspect}" unless on == true || on == false
-
-  @check_config = on
-end
-
-#: () -> bool
-def self.check_config = @check_config
-
-  # Turn on only for the boot where a tool wants to read the proof.
-  # @rbs self.@trace_delegates: bool
-  @trace_delegates = false
-
-  # @rbs on: bool
-  #: (bool) -> void
-  def self.trace_delegates=(on)
-    raise ArgumentError, "Sigfactory.trace_delegates takes true or false" unless on == true || on == false
-
-    @trace_delegates = on
-  end
-
-  #: () -> bool
-  def self.trace_delegates = @trace_delegates
-
-# @rbs!
-#   self.@spec_constants: bool
-
-@spec_constants = false
-
-# A checked spec may declare a root value for its own use. This
-# switch never loads the spec or guesses the type of that value.
-# @rbs on: bool
-#: (bool) -> void
-def self.spec_constants=(on)
-  raise ArgumentError, "config/sigfactory.rb: spec_constants takes true or false, not #{on.inspect}" unless on == true || on == false
-
-  @spec_constants = on
-end
-
-#: () -> bool
-def self.spec_constants = @spec_constants
-
-# @rbs!
-#   self.@grape_type_inputs: bool
-
-@grape_type_inputs = false
-
-# Whether `params[:key]` in the block of a Grape endpoint has the type that
-# the `params do` block declares, where sigfactory sees that no code writes
-# the key after Grape converted it. config/sigfactory.rb turns it on:
-#
-#   Sigfactory.grape_type_inputs = true
-#
-# @rbs on: bool
-#: (bool) -> void
-def self.grape_type_inputs=(on)
-  raise ArgumentError, "config/sigfactory.rb: grape_type_inputs takes true or false, not #{on.inspect}" unless on == true || on == false
-
-  @grape_type_inputs = on
-end
-
-#: () -> bool
-def self.grape_type_inputs = @grape_type_inputs
-
 # @rbs!
 #   self.@grape_check_entities: bool
 
@@ -277,51 +190,6 @@ end
 
 #: () -> bool
 def self.grape_check_entities = @grape_check_entities
-
-# @rbs!
-#   self.@active_model_type_attributes: bool
-
-@active_model_type_attributes = false
-
-# Whether the reader of an attribute that a class declares with
-# ActiveModel::Attributes, as a form object does, has the type that the
-# attribute casts to, and its writer the values that the cast reads.
-# config/sigfactory.rb turns it on:
-#
-#   Sigfactory.active_model_type_attributes = true
-#
-# @rbs on: bool
-#: (bool) -> void
-def self.active_model_type_attributes=(on)
-  raise ArgumentError, "config/sigfactory.rb: active_model_type_attributes takes true or false, not #{on.inspect}" unless on == true || on == false
-
-  @active_model_type_attributes = on
-end
-
-#: () -> bool
-def self.active_model_type_attributes = @active_model_type_attributes
-
-# @rbs!
-#   self.@graphql_type_arguments: bool
-
-@graphql_type_arguments = false
-
-# Whether a keyword of a GraphQL mutation's or resolver's `resolve`, and a
-# reader of an input object, has the type that graphql-ruby hands it for
-# the argument the app declares. config/sigfactory.rb turns it on:
-#
-#   Sigfactory.graphql_type_arguments = true
-#
-# @rbs on: bool
-#: (bool) -> void
-def self.graphql_type_arguments=(on)
-  raise ArgumentError, "config/sigfactory.rb: graphql_type_arguments takes true or false, not #{on.inspect}" unless on == true || on == false
-
-  @graphql_type_arguments = on
-end
-
-#: () -> bool
-def self.graphql_type_arguments = @graphql_type_arguments
 
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
@@ -504,17 +372,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       Module.prepend(MissingRecorder)
       config = File.join(root, "config/sigfactory.rb")
       load config if File.file?(config)
-      evidence = nil #: DelegateEvidence?
-      if Sigfactory.trace_delegates
-        require_relative "delegate_evidence"
-        evidence = DelegateEvidence.new
-      end
-      begin
-        evidence&.start
-        eager_load(root, roots)
-      ensure
-        evidence&.stop
-      end
+      eager_load(root, roots)
 
       asked = JSON.parse(File.read(request, encoding: "UTF-8"))
       # Before anything below looks a constant up: a lookup can load a
@@ -580,7 +438,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       graphql = graphql()
       helpers_of_routes = route_helpers
       facts = {
-        sigfactory: 101,
+        sigfactory: 102,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -603,7 +461,6 @@ def self.graphql_type_arguments = @graphql_type_arguments
                                                                     value_classes([{ attributes: (forms || []).flat_map { _1.fetch(:attributes) }, virtual_attributes: [] }]) + graphql_values(graphql) + graphql_definitions),
         referenced: referenced,
         indexed: indexed(reader, referenced || []),
-        delegate_links: evidence&.links(models) || {},
         installations: installations(root, inputs),
         libraries: libraries,
         bodies: nil,
@@ -621,10 +478,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
         check_templates: Sigfactory.check_templates,
         check_tests: Sigfactory.check_tests,
         check_db: Sigfactory.check_db.nil? ? migrations_typed?(declared, expansions) : Sigfactory.check_db,
-        check_tasks: Sigfactory.check_tasks,
         check_scripts: Sigfactory.check_scripts,
-        check_config: Sigfactory.check_config,
-        spec_constants: Sigfactory.spec_constants,
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns(root, inputs),
         application_object: object,
@@ -701,7 +555,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
     # @rbs root: String
     #: (String) -> Array[Hash[Symbol, untyped]]?
     def self.forms(root)
-      return nil unless Sigfactory.active_model_type_attributes
+      return nil unless Sigfactory.infer_types
 
       require_relative "forms"
       Forms.read(root)
@@ -712,7 +566,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
     # has no schema.
     #: () -> Hash[Symbol, untyped]?
     def self.graphql
-      return nil unless Sigfactory.graphql_type_arguments
+      return nil unless Sigfactory.infer_types
 
       require_relative "graphql_arguments"
       GraphqlArguments.read
@@ -743,7 +597,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       require_relative "entities"
       found = Endpoints.read(root, ->(name, method) { method_fact(name, false, "public", method) })
       none = [] #: Array[Hash[Symbol, untyped]]
-      found&.merge(inputs: Sigfactory.grape_type_inputs ? Endpoints.inputs(root) : none, **(Sigfactory.grape_check_entities ? { entities: Entities.read || none, answering: Entities.answering } : { entities: none, answering: none }))
+      found&.merge(inputs: Sigfactory.infer_types ? Endpoints.inputs(root) : none, **(Sigfactory.grape_check_entities ? { entities: Entities.read || none, answering: Entities.answering } : { entities: none, answering: none }))
     end
 
     # The classes and modules that code run on an endpoint names or calls
@@ -1442,7 +1296,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # The block runs on the actual receiver. A replacement of either
       # call, even on just the one object, can change that receiver.
       "configured_application" => lambda do
-        next [] unless Sigfactory.check_config && defined?(Rails::Railtie)
+        next [] unless Sigfactory.check_scripts && defined?(Rails::Railtie)
 
         app = Rails.application
         next [] unless app
@@ -3604,15 +3458,6 @@ def self.graphql_type_arguments = @graphql_type_arguments
       resolved[path] ||= File.realpath(path)
     rescue SystemCallError
       nil
-    end
-
-    # The name a sentence gives a module, or what it is when it has none.
-    # @rbs value: untyped
-    #: (untyped) -> String
-    def self.module_text(value)
-      return value.class.to_s unless value.is_a?(Module)
-
-      Namespaces::MODULE_NAME.bind_call(value) || "a module with no name"
     end
 
     # A class the app defines in its own files: under app/models, or
@@ -6277,7 +6122,6 @@ def self.graphql_type_arguments = @graphql_type_arguments
           generated_methods: outside ? [] : generated(mod),
           mailer_actions: outside ? [] : mailer_actions(mod),
           mailer_prefixes: outside ? [] : mailer_prefixes(mod),
-          delivered_later: outside ? nil : delivered_later(mod),
           prepends: direct(prepended(mod))
         }
       end
@@ -6381,41 +6225,6 @@ def self.graphql_type_arguments = @graphql_type_arguments
 
           Reflect.method_fact(name, true, "public", Reflect.ask(mod, :instance_method, name))
         end
-      end
-
-      # deliver_later hands an action's arguments to the mailer's delivery
-      # job through Active Job's serializers, and the job calls the class
-      # method again with what they give back. That is the same class for a
-      # plain value, and the record the default Global ID locator finds for
-      # a record, only where the job is Action Mailer's own, the app
-      # registers no locator, and every serializer is Active Job's own,
-      # since a serializer of the app may claim a subclass of String.
-      # "exact" then, else why not; nil for a class that is not a mailer.
-      # @rbs mod: untyped
-      #: (untyped) -> String?
-      def delivered_later(mod)
-        return nil unless defined?(ActionMailer::Base) && Reflect.ask(mod, :<, ActionMailer::Base)
-        return "Action Mailer's delivery job is not loaded" unless defined?(ActionMailer::MailDeliveryJob)
-
-        job = mod.delivery_job #: untyped
-        return "its delivery_job is #{Reflect.module_text(job)}" unless job.equal?(ActionMailer::MailDeliveryJob)
-
-        owner = Reflect.ask(job, :instance_method, :perform).owner
-        return "#{Reflect.module_text(owner)} defines the delivery job's perform" unless owner.equal?(ActionMailer::MailDeliveryJob)
-        return "Global ID is not loaded" unless defined?(GlobalID::Locator)
-
-        locators = GlobalID::Locator.instance_variable_get(:@locators)
-        return "the app registers a Global ID locator" unless locators.is_a?(Hash) && locators.empty?
-
-        spec = Gem.loaded_specs["activejob"] or return "Active Job is not a gem of the bundle"
-        root = Reflect.real(spec.full_gem_path) or return "Active Job's folder is not there"
-        own = "#{root}/"
-        foreign = ActiveJob::Serializers.serializers.find do |serializer|
-          name = MODULE_NAME.bind_call(serializer.is_a?(Module) ? serializer : serializer.class)
-          file = name && Object.const_source_location(name)&.first
-          !(file && Reflect.real(file)&.start_with?(own))
-        end
-        foreign ? "the app registers the Active Job serializer #{Reflect.module_text(foreign.is_a?(Module) ? foreign : foreign.class)}" : "exact"
       end
 
       # Only Rails knows the lookup order, including inherited views.

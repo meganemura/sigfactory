@@ -135,10 +135,6 @@ module Sigfactory
 
     @db: bool
 
-    @tasks: bool
-
-    @config_files: bool
-
     @scripts: bool
 
     @known: ^(String) -> bool
@@ -287,10 +283,8 @@ module Sigfactory
     # as the tests, as config/sigfactory.rb's check_scripts says. Whether it
     # changed what the checker reads.
     # @rbs on: bool
-    # @rbs config: bool
-    # @rbs tasks: bool
-    # : (bool, ?tasks: bool, ?config: bool) -> bool
-    def checking_scripts: (bool, ?tasks: bool, ?config: bool) -> bool
+    # : (bool) -> bool
+    def checking_scripts: (bool) -> bool
 
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
     # target, or as the app wrote it again. The rounds of types from bodies

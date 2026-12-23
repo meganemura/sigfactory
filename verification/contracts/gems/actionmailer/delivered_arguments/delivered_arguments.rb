@@ -40,7 +40,7 @@ module Contracts
       "GlobalID::Locator::BaseLocator#locate: model_class.find gid.model_id"
     ]
     at_run_time "each mailer's delivery job, the Global ID locators, and the Active Job serializers",
-      free: "Reflect reads them from the booted app for each mailer (delivered_later)"
+      free: "No type stands on this contract today; a rule that uses it reads them from the booted app for each mailer"
     observed_by "delivered_arguments_conformance"
     assumes "A model's find, where the app does not define it, gives a record of the model's class",
       "The record's primary key has the shape it had when deliver_later was called"

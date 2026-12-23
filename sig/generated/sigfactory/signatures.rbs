@@ -762,135 +762,133 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @relation_names: Array[String]?
-
-      @models: Hash[String, Model]
-
-      @shared: Hash[String, Array[String]]
-
-      @model_class_methods: Array[[ String, String ]]?
-
-      @before_enumerable: Hash[String, Array[[ String, String ]]]
-
-      @asked: Hash[String, Array[String]]
-
-      @contracted: Hash[[ String, String ], String]
-
-      @answered: Hash[String, Array[String]]
-
-      @registered: Hash[[ String, String ], String]
-
-      @answered_names: Hash[String, Array[[ String, String ]]]
-
-      @guard_types: Hash[String, String]
-
-      @needs: Hash[Array[String], String]
-
-      @overloads: Hash[[ String, String ], Array[Interfaces::Overload]]
-
-      @written: Hash[String, String]
+      @routed: Set[String]
 
       @ahead: Hash[String, Array[[ Regexp, String ]]]
 
-      @routed: Set[String]
+      @written: Hash[String, String]
 
-      @controller_tests: Set[String]
+      @overloads: Hash[[ String, String ], Array[Interfaces::Overload]]
 
-      @graphql_names: Array[String]?
+      @needs: Hash[Array[String], String]
 
-      @endpoint_names: Array[String]?
+      @guard_types: Hash[String, String]
 
-      @settled_inputs: Array[Facts::EndpointInput]?
+      @answered_names: Hash[String, Array[[ String, String ]]]
 
-      @form_break: String?
+      @registered: Hash[[ String, String ], String]
 
-      @form_rules: Array[Contracts::Contract]
+      @answered: Hash[String, Array[String]]
 
-      @form_attributes: Hash[[ String, String ], Facts::FormAttribute]?
+      @contracted: Hash[[ String, String ], String]
 
-      @graphql_break: String?
+      @asked: Hash[String, Array[String]]
 
-      @graphql_rules: Array[Contracts::Contract]
+      @before_enumerable: Hash[String, Array[[ String, String ]]]
 
-      @graphql_types: Hash[[ String, String ], Hash[String, String]]?
+      @model_class_methods: Array[[ String, String ]]?
 
-      @entity_reads: Hash[String, Array[Facts::EntityRead]]?
+      @shared: Hash[String, Array[String]]
 
-      @own_json: Array[String]?
-
-      @unextended: bool?
-
-      @standard: Array[Facts::Outside]
-
-      @outside: Set[String]
-
-      @library: Hash[String, Facts::Outside]
+      @models: Hash[String, Model]
 
       @facts: Facts
 
-      @view_helpers: Hash[Array[String], Set[String]]
+      @library: Hash[String, Facts::Outside]
 
-      @base_helpers: Array[String]
+      @outside: Set[String]
 
-      @mixed_helper_holders: Hash[String, Array[String]]?
+      @standard: Array[Facts::Outside]
 
-      @tested: Hash[String, String]
+      @unextended: bool?
 
-      @mailer_forwards: bool
+      @own_json: Array[String]?
 
-      @mailer_redelivers: bool
+      @entity_reads: Hash[String, Array[Facts::EntityRead]]?
 
-      @delegates: bool
+      @graphql_types: Hash[[ String, String ], Hash[String, String]]?
 
-      @string_ids: bool
+      @graphql_rules: Array[Contracts::Contract]
 
-      @relation_forwards: bool
+      @graphql_break: String?
 
-      @namespaces_by_name: Hash[String, Facts::Namespace]?
+      @form_attributes: Hash[[ String, String ], Facts::FormAttribute]?
 
-      @namespaces_by_last: Hash[String, Array[String]]?
+      @form_rules: Array[Contracts::Contract]
 
-      @patches_by_name: Hash[String, Facts::Patch]?
+      @form_break: String?
 
-      @answer_index: Hash[[ String?, String? ], Facts::TypedMethod]?
+      @settled_inputs: Array[Facts::EndpointInput]?
 
-      @indexed_answers: Array[Facts::TypedMethod]?
+      @endpoint_names: Array[String]?
 
-      @shipped_contract_names: Set[[ String, String ]]?
+      @graphql_names: Array[String]?
+
+      @relation_names: Array[String]?
 
       @resting: Array[[ String, Contracts::Contract ]]
 
-      @tested_routes: Array[String]?
+      @shipped_contract_names: Set[[ String, String ]]?
 
-      @booted: Set[String]
+      @indexed_answers: Array[Facts::TypedMethod]?
 
-      @test_lines: Raises::Lines?
+      @answer_index: Hash[[ String?, String? ], Facts::TypedMethod]?
 
-      @ahead_answers: Hash[[ Array[String], String ], String?]
+      @patches_by_name: Hash[String, Facts::Patch]?
 
-      @late: Hash[String, Array[[ Regexp, String ]]]
+      @namespaces_by_last: Hash[String, Array[String]]?
 
-      @module_calls: Hash[String, Array[String]?]?
+      @namespaces_by_name: Hash[String, Facts::Namespace]?
 
-      @hypotheses: Array[String]
+      @relation_forwards: bool
 
-      @results: Hash[[ String, bool, String ], Results::Decision]
+      @string_ids: bool
 
-      @variables: Hash[String, Array[Results::Variable]]
+      @delegates: bool
 
-      @from_body: Hash[[ String, bool, String ], Facts::Method]?
+      @mailer_forwards: bool
 
-      @holders: Hash[[ String, Symbol ], Set[[ String, Symbol ]]]?
+      @tested: Hash[String, String]
 
-      @from_calls: Hash[[ String, String ], Facts::Method]?
+      @mixed_helper_holders: Hash[String, Array[String]]?
 
-      @parameters: Hash[[ String, String ], Hash[String, String]]
+      @base_helpers: Array[String]
 
-      @writer_chains: Array[[ Array[String], Array[String] ]]?
+      @view_helpers: Hash[Array[String], Set[String]]
+
+      @column_tags: Hash[bool, Hash[String, Integer]]
 
       @record_hosts: Set[String]?
 
-      @column_tags: Hash[bool, Hash[String, Integer]]
+      @writer_chains: Array[[ Array[String], Array[String] ]]?
+
+      @parameters: Hash[[ String, String ], Hash[String, String]]
+
+      @from_calls: Hash[[ String, String ], Facts::Method]?
+
+      @holders: Hash[[ String, Symbol ], Set[[ String, Symbol ]]]?
+
+      @from_body: Hash[[ String, bool, String ], Facts::Method]?
+
+      @variables: Hash[String, Array[Results::Variable]]
+
+      @results: Hash[[ String, bool, String ], Results::Decision]
+
+      @hypotheses: Array[String]
+
+      @module_calls: Hash[String, Array[String]?]?
+
+      @late: Hash[String, Array[[ Regexp, String ]]]
+
+      @ahead_answers: Hash[[ Array[String], String ], String?]
+
+      @test_lines: Raises::Lines?
+
+      @booted: Set[String]
+
+      @tested_routes: Array[String]?
+
+      @controller_tests: Set[String]
 
       attr_reader files: Hash[String, String]
 
@@ -1347,13 +1345,6 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String
       def hypotheses_of: (String, Facts::Method) -> String
-
-      # Record only the first hop. A proxy may have a separate proof
-      # that its method forwards to a class method.
-      # @rbs owner: String
-      # @rbs method: Facts::Method
-      # : (String, Facts::Method) -> String
-      def delegate_link: (String, Facts::Method) -> String
 
       # The attributes of each subclass of ActiveSupport::CurrentAttributes
       # of the app's: a reader and a writer that Active Support generates on

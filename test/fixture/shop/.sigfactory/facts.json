@@ -1,5 +1,5 @@
 {
- "sigfactory": 101,
+ "sigfactory": 102,
  "read_from": "app",
  "ruby": "4.0",
  "rails": "8.1.4.1",
@@ -136,8 +136,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "ApplicationCable",
@@ -154,8 +153,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "ApplicationCable::Channel",
@@ -172,8 +170,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "ApplicationCable::Connection",
@@ -193,8 +190,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "ApplicationRecord",
@@ -211,8 +207,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "BlankErrors",
@@ -229,8 +224,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Checkout",
@@ -253,8 +247,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Comment",
@@ -271,8 +264,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Coupon",
@@ -289,8 +281,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Coupon::OrdersAssociationExtension",
@@ -307,8 +298,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Current",
@@ -331,8 +321,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Customer",
@@ -349,8 +338,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Customer::Id",
@@ -367,8 +355,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "DeliveryStatus",
@@ -390,8 +377,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Dimensions",
@@ -408,8 +394,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "DistinctMessages",
@@ -426,8 +411,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "ErrorSummary",
@@ -444,8 +428,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "GiftCoupon",
@@ -462,8 +445,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Labelled",
@@ -480,8 +462,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Labelled::ClassMethods",
@@ -498,8 +479,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "LineItem",
@@ -519,8 +499,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "ListSentence",
@@ -537,8 +516,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Money",
@@ -560,8 +538,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Money::Type",
@@ -583,8 +560,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "MoneyHelper",
@@ -601,8 +577,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Order",
@@ -622,8 +597,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Order::Id",
@@ -640,8 +614,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Order::Printable",
@@ -658,8 +631,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Order::Printable::ClassMethods",
@@ -676,8 +648,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "OrderChannel",
@@ -694,8 +665,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "OrderListing",
@@ -712,8 +682,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "OrderMention",
@@ -730,8 +699,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Parcel",
@@ -751,8 +719,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "ParcelLabel",
@@ -776,8 +743,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Payments",
@@ -794,8 +760,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Payments::CardCharge",
@@ -815,8 +780,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Payments::Declined",
@@ -833,8 +797,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "ReceiptFooter",
@@ -851,8 +814,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "ReceiptLink",
@@ -881,8 +843,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "ReceiptMailer",
@@ -905,8 +866,7 @@
    ],
    "mailer_prefixes": ["receipt_mailer"],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": "exact"
+   "gem_methods": []
   },
   {
    "name": "ReceiptMailer::HelperMethods",
@@ -923,8 +883,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "ReceiptStamp",
@@ -941,8 +900,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "ReceiptsHelper",
@@ -963,8 +921,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Report",
@@ -981,8 +938,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Restock",
@@ -1004,8 +960,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "RoundedPrice",
@@ -1022,8 +977,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "ShippingQuote",
@@ -1051,8 +1005,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": ["RoundedPrice"],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "SupportNote",
@@ -1069,8 +1022,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "Tracking",
@@ -1087,8 +1039,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": ["tracking_number"],
-   "delivered_later": null
+   "gem_methods": ["tracking_number"]
   },
   {
    "name": "Tracking::Route",
@@ -1108,8 +1059,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "TypedId",
@@ -1135,8 +1085,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "TypedId::Type",
@@ -1160,8 +1109,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   },
   {
    "name": "UpcaseString",
@@ -1178,8 +1126,7 @@
    "mailer_actions": [],
    "mailer_prefixes": [],
    "prepends": [],
-   "gem_methods": [],
-   "delivered_later": null
+   "gem_methods": []
   }
  ],
  "constants": [],
@@ -2270,8 +2217,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -2292,8 +2238,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -2314,8 +2259,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -2336,8 +2280,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -2358,8 +2301,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -2380,8 +2322,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -2406,8 +2347,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -2428,8 +2368,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -2450,8 +2389,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -2472,8 +2410,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -2494,8 +2431,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -2521,8 +2457,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -2556,8 +2491,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -2595,8 +2529,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   },
@@ -2617,8 +2550,7 @@
     "mailer_actions": [],
     "mailer_prefixes": [],
     "prepends": [],
-    "gem_methods": [],
-    "delivered_later": null
+    "gem_methods": []
    },
    "app_methods": []
   }
@@ -2781,7 +2713,6 @@
   {"path":"WORD","nesting":["ReceiptStamp"]}
  ],
  "indexed": {},
- "delegate_links": {},
  "installations": {},
  "libraries": {
   "asked": [
@@ -6535,10 +6466,7 @@
  "check_templates": true,
  "check_tests": false,
  "check_db": true,
- "check_tasks": false,
  "check_scripts": false,
- "check_config": false,
- "spec_constants": false,
  "untyped_constants": [],
  "anonymous_concerns": [],
  "application_object": null,

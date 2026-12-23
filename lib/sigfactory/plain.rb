@@ -12,7 +12,7 @@ module Sigfactory
     # The switches config/sigfactory.rb can set for such a project, each
     # off by default. Reflect turns check_db on for a booted app, which says
     # what a migration stands on; a text alone does not say it.
-    SWITCHES = %w[infer_types check_templates check_tests check_db check_tasks check_scripts check_config spec_constants].freeze #: Array[String]
+    SWITCHES = %w[infer_types check_templates check_tests check_db check_scripts].freeze #: Array[String]
 
     # The switches that sigfactory once named otherwise, which still work
     # under the old name, each with the name it has now.

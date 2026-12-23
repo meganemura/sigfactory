@@ -194,29 +194,25 @@ sigfactory は、同じターゲットで `db/` のマイグレーションと�
 それ以外では命令を宣言しないので、オンにするとその 1 つずつが検査の行になります。
 そのため、アダプターが複数あるアプリ、RBS コレクションが `ActiveRecord::Migration` を宣言しているアプリ、Rails アプリでないプロジェクトでは、`check_db` は既定でオフです。
 
-`Sigfactory.check_tasks = true` で、アプリを検査するターゲットに `lib/tasks/**/*.rake` だけを追加できます。既定ではオフです。
-
 `Sigfactory.check_scripts = true` は、同じターゲットでアプリのほかの Ruby ファイルも読ませます。
 
-`Sigfactory.grape_type_inputs = true` は、[Grape](https://github.com/ruby-grape/grape) の API のルートで読む `params[:key]` に、その上の `params do` ブロックから型をつけます。
+`infer_types` をオンにすると、[Grape](https://github.com/ruby-grape/grape) の API のルートで読む `params[:key]` にも、その上の `params do` ブロックから型をつけます。
 `requires :id, type: Integer` があれば `params[:id]` は `Integer` になり、リクエストが空にできる場合は nil も含みます。
 Grape の検査のあとでコードが書き換えるかもしれないキーは型なしのままで、理由は `sigfactory untyped` が示します。
-既定ではオフです。
 
 `Sigfactory.grape_check_entities = true` は、`present order, with: OrderEntity` に渡すオブジェクトを entity と照合します。
 entity が expose する名前はオブジェクトのメソッドでなければならず、`documentation: { type: Integer }` に書いた型はそのメソッドが返す型と合っていなければなりません。
 たとえば、`OrderEntity` は `nmae` を expose しているが `Order` にそのメソッドはない、と指摘します。
 既定ではオフです。
 
-`Sigfactory.active_model_type_attributes = true` は、フォームオブジェクトのようにテーブルを持たないクラスの属性に、`ActiveModel::Attributes` の宣言から型をつけます。
+`infer_types` をオンにすると、フォームオブジェクトのようにテーブルを持たないクラスの属性に、`ActiveModel::Attributes` の宣言から型をつけます。
 `attribute :quantity, :integer` があれば `quantity` は `Integer` か nil になり、変換できない値を渡す `form.quantity = Date.today` は検査の行になります。
 型がつくのは整数、浮動小数点数、10 進数、真偽値、文字列です。
 日付と時刻は、知らない値を変換せずにそのまま返すので、型なしのままです。
 起動のあとに動くコードが属性を宣言し直したり、変換を通さずに値を書いたりするかもしれないときも型なしのままで、その行は `sigfactory untyped` が示します。
 この型には前提が 1 つあり、`sigfactory assumed` が表示します。フォームに渡る値は Ruby 自身のクラスと同じように変換できる、という前提です。
-既定ではオフです。
 
-`Sigfactory.graphql_type_arguments = true` は、[GraphQL](https://graphql-ruby.org/) の mutation や resolver が受け取る値に、宣言した引数から型をつけます。
+`infer_types` をオンにすると、[GraphQL](https://graphql-ruby.org/) の mutation や resolver が受け取る値に、宣言した引数から型をつけます。
 `argument :count, Integer` があれば `resolve` の `count:` は `Integer` になり、input object の値を読むメソッドにも同じように型がつきます。
 型がつくのは整数、浮動小数点数、文字列、真偽値、日付、時刻、enum、input object です。
 enum の型は、`("paid" | "pending")` のように値そのものを並べたものになります。
@@ -227,13 +223,9 @@ enum の型は、`("paid" | "pending")` のように値そのものを並べた�
 この型は、graphql-ruby 2.6.16 と 2.6.17 のコードを読んで確かめたものです。
 ほかの版を使うアプリでは、その版のコードを読んで確かめるまで型はつきません。
 `prepare` や `loads` のある引数と、ほかのコードが値を渡すかもしれない引数も型なしのままで、理由は `sigfactory untyped` が示します。
-既定ではオフです。
 
-`Sigfactory.check_config = true` は、通常の検査に `config/` 以下の Ruby ファイルを加えます。
-`routes.rb` と `sigfactory.rb` は除きます。両方を有効にしても各ファイルを読むのは一度です。
-`check_config` を有効にして、起動したアプリが確認済みのメソッドを継承しているときは、
-`Rails.application.configure` のブロックの self をアプリとして読みます。
-初期化ファイル全体の self は変えません。既定では無効です。
+`check_scripts` をオンにすると、起動したアプリが確認済みのメソッドを継承しているときは、`Rails.application.configure` のブロックの self をアプリとして読みます。
+初期化ファイル全体の self は変えません。
 
 importmap-rails、Puma、SitemapGenerator は、`config/importmap.rb`、`config/puma.rb`、`config/sitemap.rb` をそれぞれ自分のオブジェクトの上で動かします。
 sigfactory は、ファイルの中身を 1 行も動かさずに、それがどのオブジェクトかを各ライブラリに聞きます。
