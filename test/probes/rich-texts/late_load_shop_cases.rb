@@ -6,11 +6,12 @@ letter = ->(name, code) { "class #{name} < ApplicationRecord\n  self.table_name 
 SHOP = {
   "write" => {
     "config/storage.yml" => "local:\n  service: Disk\n  root: tmp\n",
-    "app/models/letter.rb" => letter.("Letter", "has_rich_text :words\n\ndef held = words.body\n"),
+    "app/models/letter.rb" => letter.("Letter", "has_rich_text :words\n\ndef held = words.body\ndef plain = words.to_plain_text\n"),
     "app/models/scissors.rb" => "class Scissors\n  def self.cut = ActionText::Content.new(\"a\").fragment\nend\n",
+    "app/models/odd.rb" => "class Odd\n  def to_s = :odd\n  def to_plain_text = self\nend\n",
     "app/models/changes.rb" => <<~RUBY
       class Changes
-        def self.go = ActionText::Content.define_singleton_method(:load) { |_| :odd }
+        def self.go = ActionText::Content.define_singleton_method(:load) { |_| Odd.new }
         def self.fragment = ActionText::Content.define_method(:fragment) { :odd }
       end
     RUBY
@@ -31,6 +32,7 @@ SHOP = {
   ]
 }.freeze
 CASES = [
-  ["LL1 the body, by the load", nil, ":odd", "Letter#held"],
+  ["LL1 the body, by the load", nil, "Instance[%w[Odd]]", "Letter#held"],
+  ["LL3 the text of the body, by the load", nil, ":odd", "Letter#plain"],
   ["LL2 the fragment of a content", nil, ":odd", "Scissors.cut"]
 ].freeze

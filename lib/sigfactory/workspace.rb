@@ -2491,14 +2491,17 @@ module Sigfactory
     # The classes with nothing between them and Object that the texts show
     # whole and the booted app does not name with its line, as one that a
     # required file of the app makes: a text gives each no superclass, and
-    # none mixes a module into it.
+    # none mixes a module into it. A name that a text gives another way, by an
+    # assignment or a const_set, may be a second name of a class that the app
+    # holds, so none of those is one.
     # @rbs shown: Receivers::Hierarchy
     # @rbs texts: Array[String]
     #: (Receivers::Hierarchy, Array[String]) -> Array[String]
     def plain_classes(shown, texts)
       bare = shown.parents.select { |name, parent| parent.nil? && shown.mixins.fetch(name, []).empty? }.keys
       mixed = bare.empty? ? [] : texts.flat_map { Outline.mixed(_1, bases: false) } #: Array[String]
-      bare.reject { mixed.include?(_1.split("::").last) }
+      given = ClosedWorld.constants_given(texts, bare.map { _1.split("::").last.to_s }.uniq) unless bare.empty?
+      bare.reject { |name| [*mixed, *given].include?(name.split("::").last) }
     end
 
     # What the facts say of each class and module: itself, and its

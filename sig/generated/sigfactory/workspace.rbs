@@ -1077,7 +1077,9 @@ module Sigfactory
     # The classes with nothing between them and Object that the texts show
     # whole and the booted app does not name with its line, as one that a
     # required file of the app makes: a text gives each no superclass, and
-    # none mixes a module into it.
+    # none mixes a module into it. A name that a text gives another way, by an
+    # assignment or a const_set, may be a second name of a class that the app
+    # holds, so none of those is one.
     # @rbs shown: Receivers::Hierarchy
     # @rbs texts: Array[String]
     # : (Receivers::Hierarchy, Array[String]) -> Array[String]

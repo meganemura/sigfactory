@@ -813,6 +813,40 @@ module Sigfactory
       nil
     end
 
+    # Which of the constants, each by its last name, a text may give a value
+    # in another way than a class or module statement does: an assignment, or
+    # a symbol or a string that a call such as const_set may take. A
+    # const_set of a name that the text does not spell may give each.
+    # @rbs texts: Array[String]
+    # @rbs names: Array[String]
+    #: (Array[String], Array[String]) -> Array[String]
+    def self.constants_given(texts, names)
+      word = /\b(?:const_set|#{Regexp.union(names)})\b/
+      found = Set.new #: Set[String]
+      texts.each do |text|
+        next unless text.match?(word)
+
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          case node
+          when Prism::SymbolNode, Prism::StringNode
+            found << node.unescaped.scrub.split("::").last.to_s
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
+            found << node.name.to_s
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathAndWriteNode
+            found << node.target.name.to_s
+          when Prism::ConstantPathTargetNode
+            found << node.name.to_s
+          when Prism::CallNode
+            name = node.arguments&.arguments&.first
+            return names if node.name == :const_set && !name.is_a?(Prism::SymbolNode) && !name.is_a?(Prism::StringNode)
+          end
+          nodes.concat(node.compact_child_nodes)
+        end
+      end
+      names.select { found.include?(_1) }
+    end
+
     # Whether a text may give classes a `delegate` of the app's own: it
     # defines one, or it spells the name where a call may write it. The name
     # of Ruby's library, which `require` or a Steepfile's `library` takes,

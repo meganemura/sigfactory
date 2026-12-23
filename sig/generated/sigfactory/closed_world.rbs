@@ -438,6 +438,15 @@ module Sigfactory
     # : (Hash[String, String], String, ?held: Set[String]) -> String?
     def self.spelled: (Hash[String, String], String, ?held: Set[String]) -> String?
 
+    # Which of the constants, each by its last name, a text may give a value
+    # in another way than a class or module statement does: an assignment, or
+    # a symbol or a string that a call such as const_set may take. A
+    # const_set of a name that the text does not spell may give each.
+    # @rbs texts: Array[String]
+    # @rbs names: Array[String]
+    # : (Array[String], Array[String]) -> Array[String]
+    def self.constants_given: (Array[String], Array[String]) -> Array[String]
+
     # Whether a text may give classes a `delegate` of the app's own: it
     # defines one, or it spells the name where a call may write it. The name
     # of Ruby's library, which `require` or a Steepfile's `library` takes,

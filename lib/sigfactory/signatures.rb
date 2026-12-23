@@ -5049,6 +5049,19 @@ module Sigfactory
           return ["#{member.gem}'s #{member.name} has a type only where the app defines no #{kept}, whose value it gives, and #{@written.fetch("def #{kept}")} may, so it stays untyped",
                   "give that method another name, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
+        # The text of a rich text is the one of the content that its column
+        # loads.
+        if member.expands == "library_rich_text" && @written.key?(CONTENT_LOADER)
+          return ["#{member.gem}'s #{member.name} has a type only while Action Text's own code loads the body, and #{@written.fetch(CONTENT_LOADER)} may replace a method that does, so it stays untyped",
+                  "leave the loading of a body to Action Text, or declare #{member.name} on #{member.owner} in the app's own signature files if you know its type there"]
+        end
+        # An association may stand under a name that a method gives on: Rails
+        # makes it, so another one is no def, and changes the model alone.
+        member.kept_names.each do |name|
+          later = late(member.owner, false, name) or next
+          return ["#{member.gem}'s #{member.name} has a type only while #{name}, whose value it gives, is the one the app booted with, and #{later}, so it stays untyped",
+                  "declare #{name} in the body of the model alone, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
+        end
         member.makes.each do |made|
           maker = made_elsewhere(made, answers)
           next unless maker
