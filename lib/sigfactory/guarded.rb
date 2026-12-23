@@ -167,7 +167,8 @@ module Sigfactory
       # an away module that holds one is read whole, as the rest of the file.
       alone = apart.flat_map { AwayModules.nodes(_1, away) } #: Array[[Prism::Node, String]]
       apart.each { called_on_self(_1, nil, found, without: alone.map(&:first)) }
-      [*trees.map { [_1, ""] }, *alone].each do |tree, outside|
+      roots = trees.map { [_1, ""] } #: Array[[Prism::Node, String]]
+      roots.concat(alone).each do |tree, outside|
         pending = [[tree, false, outside, false]] #: Array[[Prism::Node, bool, String, bool]]
         until pending.empty?
           pair = pending.pop or break
