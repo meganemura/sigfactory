@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-# Run with --env SIGFACTORY_WIDENED_COLLECTIONS=1 and without: a def changes a
-# list under a name that it got through a wrap, a block, or an exit, and reads
+# A def changes a list under a name that it got through a wrap, a block, or an exit, and reads
 # the list again from the object that holds it.
 FILES = { "src.rb" => "class Src\n  def initialize = @l = [1]\n  def items = @l\nend\n", "sig/src.rbs" => "class Src\n  def items: () -> ::Array[::Integer]\nend\n" }.freeze
 CHANGES = [
