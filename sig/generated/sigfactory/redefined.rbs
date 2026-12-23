@@ -179,6 +179,12 @@ module Sigfactory
     # : (Prism::Node, ?String?, ?[Set[String], Set[String]]) -> [Set[String], Set[String]]
     def self.modules_in: (Prism::Node, ?String?, ?[ Set[String], Set[String] ]) -> [ Set[String], Set[String] ]
 
+    # The full names of the classes that the texts open and whose objects are
+    # neither classes nor modules.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Set[String]
+    def self.plain_classes: (Array[Prism::Node]) -> Set[String]
+
     # The byte ranges of a text whose code a call may run on another self
     # than the text around it says: a block or a lambda, as a callback's.
     # @rbs node: Prism::Node
@@ -653,10 +659,12 @@ module Sigfactory
     # name the text does not give passes a count of arguments the method
     # takes (Ruby refuses any other count before the body runs), and Ruby
     # does not call the name by itself (RubyCalls). A method
-    # missing from the table may be reached some other way.
+    # missing from the table may be reached some other way. handed has the
+    # names that a read a send calls by can give (GivenNames.reads).
     # @rbs trees: Array[[String, Prism::Node]]
-    # : (Array[[String, Prism::Node]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
-    def self.macro_calls: (Array[[ String, Prism::Node ]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    # @rbs handed: Hash[Prism::Node, Array[String]]
+    # : (Array[[String, Prism::Node]], ?Hash[Prism::Node, Array[String]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    def self.macro_calls: (Array[[ String, Prism::Node ]], ?Hash[Prism::Node, Array[String]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
 
     # The method a call comes to and the arguments it gets there, through
     # each send of a name that the text gives.
@@ -854,6 +862,10 @@ module Sigfactory
     # The definitions of any name that a caller which holds every text of
     # the app reads in another way.
     READ_APART: Array[String]
+
+    # The files beside the app's own code: its tests, its settings, and what
+    # a person or a tool runs.
+    BESIDE: Regexp
 
     # What a call of name runs, by the aliases: a runner, WILD, or nil.
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]

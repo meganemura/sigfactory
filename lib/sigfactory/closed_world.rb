@@ -101,16 +101,23 @@ module Sigfactory
     # The place that may give one of DIRECTIVES a body of the app's own, as
     # "path:line", or nil where every private method of the texts is private.
     # A prepend is no such place: a module brings a name only where a text
-    # defines the name in it, which is a definition of its own here. No class
-    # is told apart, since a module or a superclass brings the name as well.
+    # defines the name in it, which is a definition of its own here. Neither
+    # is a load of a path that the text does not say, as for `may_replace?`.
+    # A class body asks the class, which an instance method of a class does
+    # not answer for. No other owner is told apart, since a module or a
+    # superclass brings the name as well.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> String?
     def self.directive(texts)
-      place = Redefined.definitions(texts).find do |definition|
-        next !definition.label.start_with?("prepend") if definition.names.nil?
+      places = Redefined.definitions(texts).select do |definition|
+        next !definition.label.start_with?("prepend", Redefined::COMPUTED_LOAD) if definition.names.nil?
 
         DIRECTIVES.any? { gives?(definition, _1) }
       end
+      return if places.empty?
+
+      plain = Redefined.plain_classes(texts.values.map { Prism.parse(_1) }.select(&:success?).map(&:value))
+      place = places.find { |each| each.singleton != false || each.owners.nil? || each.owners.empty? || each.owners.any? { !plain.include?(_1.delete_prefix("::")) } }
       place && "#{place.path}:#{place.line}"
     end
 

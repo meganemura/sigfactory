@@ -291,7 +291,7 @@ module Sigfactory
           { owner: member.owner, name: member.name, bodies: Contracts.asked([contract]).map(&:to_h) }
         end
         expanded = Contracts.expanded(@contracts)
-        sent = sent_by_parameter(checked)
+        sent = sent_by_parameter
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             named_classes: Contracts.named_classes(@contracts),
@@ -619,7 +619,7 @@ module Sigfactory
       requires = own_requires(checked)
       unbrought = libraries && current && !(requires - current.required_constants.keys).empty?
       # And of the calls of the libraries that may reach a method of theirs.
-      sent = libraries && current ? sent_by_parameter(checked) : [] #: Array[String]
+      sent = libraries && current ? sent_by_parameter : [] #: Array[String]
       uncalled = current && (!(sent - current.library_calls.keys).empty? || (!sent.empty? && !(outside_requires - current.inputs.files.keys).empty?))
       # And of each file a library runs, which object it runs on.
       unrun = libraries && LibraryFiles.among(checked) != (current&.library_files&.files || []).map(&:path)
@@ -763,13 +763,12 @@ module Sigfactory
       checked.select { _1.end_with?(".rb") }.flat_map { RequiredConstants.requires(File.read(File.join(@root, _1), encoding: "UTF-8")).keys }.uniq.sort
     end
 
-    # The class methods of the checked files that call by a name a parameter
-    # holds: the libraries may call one through an object of its class.
-    # @rbs checked: Array[String]
-    #: (Array[String]) -> Array[String]
-    def sent_by_parameter(checked)
-      GivenNames.asked(checked.select { _1.end_with?(".rb") && File.file?(File.join(@root, _1)) }.map { File.read(File.join(@root, _1), encoding: "UTF-8") })
-    end
+    # The class methods and the private methods of the app's files that call
+    # by a name a parameter holds: the libraries may call one through an
+    # object of its class. A file that the check leaves out counts too, since
+    # the readers of the whole app read its calls.
+    #: () -> Array[String]
+    def sent_by_parameter = GivenNames.asked(other_texts([]).filter_map { |path, text| text if path.end_with?(".rb") })
 
     # The files outside the app that one of its files requires by a path it
     # writes, as seen from the root. The calls in them are a library's, which
@@ -1571,9 +1570,6 @@ module Sigfactory
       end
     end
 
-    # The files beside the app's own code: its tests, its settings, and what
-    # a person or a tool runs.
-    BESIDE = %r{\A(?:test|spec|features|db|config|bin|script)/|\.(?:rake|ru)\z|(?:\A|/)Rakefile\z} #: Regexp
 
     # The definitions that may take the place of a def of the checked files:
     # each one there, and each one of the other files that the boot did not
@@ -1594,7 +1590,7 @@ module Sigfactory
       ran = at_boot(every, ClosedWorld.boot(every, facts.load_hooks.to_set(&:name), definitions), ran(facts))
       definitions.reject do |definition|
         beside = !checked.key?(definition.path)
-        (beside || BESIDE.match?(definition.path)) && Redefined::READ_APART.include?(definition.label) || beside && ran.(definition)
+        (beside || Redefined::BESIDE.match?(definition.path)) && Redefined::READ_APART.include?(definition.label) || beside && ran.(definition)
       end
     end
 
@@ -1649,7 +1645,29 @@ module Sigfactory
       libraries = library_names(facts) | facts.patches.map(&:name)
       opened = trees.flatten.flat_map { Redefined.modules_in(_1).first.to_a }
       libraries |= opened.select { declared.library?("::#{_1}") } if declared
-      GivenNames::Known.new(sent: names.sent(others.merge(texts)), libraries: libraries.to_set { _1.delete_prefix("::") })
+      every = others.merge(texts)
+      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") })
+      certain = names.sent(every, blocks: false)
+      return known if known.sent == certain
+
+      # A block's Binding can write the parameter before the send reads it.
+      # The first such write goes through a call these names do not cover.
+      codes = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
+      unread = broken + outside.others.except(*others.keys).values
+      GivenNames.knowing(known) { binding_writer(codes.merge(every), unread, facts) } ? known.with(sent: certain) : known
+    end
+
+    # The first place where some text of the app, or a library, may write
+    # the locals of any frame by their names, nil where there is none.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Array[String], Facts) -> String?
+    def binding_writer(texts, unread, facts)
+      # Only an assertion that puts an id into its code asks this, and most
+      # apps write none.
+      numbers = texts.any? { |_, text| FrameWrites.puts_id?(text) } && FrameWrites.numbers?(texts, facts.models, Redefined.definitions(texts), unread)
+      FrameWrites.anywhere(texts, unread, numbers:) || facts.binding_writer
     end
 
     # What the changes take away of each model: the methods that Rails makes
@@ -2976,13 +2994,10 @@ module Sigfactory
       rendered = facts.templates.filter_map { |template| (source = template.code) && [template.path, source] }.to_h
       every = rendered.merge(apart, texts)
       unread = outside.unread + (outside.others.keys - apart.keys).reject { _1.start_with?("test/", "spec/") }.map { outside.others.fetch(_1) }
-      # Only an assertion that puts an id into its code asks this, and most
-      # apps write none.
-      numbers = every.any? { |_, text| FrameWrites.puts_id?(text) } && FrameWrites.numbers?(every, facts.models, Redefined.definitions(every), unread)
-      by_name = FrameWrites.anywhere(every, unread, numbers:) || facts.binding_writer
+      by_name = binding_writer(every, unread, facts)
       named = {} #: Hash[[String, Integer], String]
       texts.each do |path, text|
-        found = FrameWrites.scan(text, by_name)
+        found = FrameWrites.scan(text, by_name, GivenNames.names_in(path, text))
         found.defs.each { |line, why| named[[path, line]] = why }
         found.lines.each { early_lines << [path, _1] }
       end

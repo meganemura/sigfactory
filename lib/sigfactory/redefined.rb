@@ -335,6 +335,25 @@ module Sigfactory
       found
     end
 
+    # The full names of the classes that the texts open and whose objects are
+    # neither classes nor modules.
+    # @rbs trees: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Set[String]
+    def self.plain_classes(trees)
+      found = Set.new #: Set[String]
+      pending = trees.map { [_1, nil] } #: Array[[Prism::Node, String?]]
+      while (entry = pending.pop)
+        node, nesting = entry
+        if node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::ClassNode)
+          nesting = nested_name(node, nesting)
+          found << nesting if node.is_a?(Prism::ClassNode)
+        end
+        node.compact_child_nodes.each { pending << [_1, nesting] }
+      end
+      hierarchy = Hierarchy.new(trees)
+      found.reject { hierarchy.module_like?(_1) }.to_set
+    end
+
     # The byte ranges of a text whose code a call may run on another self
     # than the text around it says: a block or a lambda, as a callback's.
     # @rbs node: Prism::Node
@@ -464,21 +483,21 @@ module Sigfactory
       # runners: an alias or a method object of one runs code too.
       templates = templates(trees)
       code = CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
+      handed = {} #: Hash[Prism::Node, Array[String]]
+      trees.each { |path, tree| handed.merge!(GivenNames.reads(path, texts.fetch(path), tree)) }
       # Unless SIGFACTORY_STRING_MACROS=0 turns it off, the literal arguments of each
       # method a string macro may be.
-      macros = ENV["SIGFACTORY_STRING_MACROS"] != "0" ? macro_calls(trees) : nil
+      macros = ENV["SIGFACTORY_STRING_MACROS"] != "0" ? macro_calls(trees, handed) : nil
       # The interpolated strings read only for the methods macro_calls
       # allows: the same refusals as a string macro (a computed proc, a
       # method object or send of a name the texts do not give, a second
       # def, a name the texts mention).
       interpolated = if interpolated_eval?
-                       allowed = macro_calls(trees).keys.map(&:to_s)
+                       allowed = macro_calls(trees, handed).keys.map(&:to_s)
                        interpolated_calls(trees.map(&:last)).slice(*allowed)
                      else
                        {}
                      end #: Hash[String, Hash[Symbol, Array[String]?]]
-      handed = {} #: Hash[Prism::Node, Array[String]]
-      trees.each { |path, tree| handed.merge!(GivenNames.reads(path, texts.fetch(path), tree)) }
       # A walk reads the aliases of runners the walk before it found, until
       # a walk finds no new one.
       aliases = {} #: Hash[Symbol | Regexp, Symbol]
@@ -1259,10 +1278,12 @@ module Sigfactory
     # name the text does not give passes a count of arguments the method
     # takes (Ruby refuses any other count before the body runs), and Ruby
     # does not call the name by itself (RubyCalls). A method
-    # missing from the table may be reached some other way.
+    # missing from the table may be reached some other way. handed has the
+    # names that a read a send calls by can give (GivenNames.reads).
     # @rbs trees: Array[[String, Prism::Node]]
-    #: (Array[[String, Prism::Node]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
-    def self.macro_calls(trees)
+    # @rbs handed: Hash[Prism::Node, Array[String]]
+    #: (Array[[String, Prism::Node]], ?Hash[Prism::Node, Array[String]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    def self.macro_calls(trees, handed = {})
       defs = Hash.new(0) #: Hash[Symbol, Integer]
       arities = {} #: Hash[Symbol, [Integer, Integer?]]
       # The counts each send of a computed name may pass: nil for any.
@@ -1301,7 +1322,12 @@ module Sigfactory
             arguments = node.arguments&.arguments || []
             called, given = sent(node)
             first = given.first
-            computed = !(first.nil? || first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
+            # A send by a name that its callers write is a call of each, but
+            # one that takes the name of what it runs next is read as open.
+            known = handed[first] unless first.nil?
+            known = nil if known&.any? { |name| GivenNames::BY_NAME.any? { _1.name == name } || DEFINES.any? { _1.name == name } || %w[inject reduce to_proc alias_method].include?(name) }
+            known&.each { named << _1 }
+            computed = !(first.nil? || known || first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode))
             # A method object of a name the text does not give may be
             # called with anything.
             return {} if computed && ClosedWorld::METHOD_OBJECTS.include?(called)
@@ -1717,6 +1743,10 @@ module Sigfactory
     # the app reads in another way.
     READ_APART = [COMPUTED_LOAD, EXTENDED].freeze #: Array[String]
 
+    # The files beside the app's own code: its tests, its settings, and what
+    # a person or a tool runs.
+    BESIDE = %r{\A(?:test|spec|features|db|config|bin|script)/|\.(?:rake|ru)\z|(?:\A|/)Rakefile\z} #: Regexp
+
     # What a call of name runs, by the aliases: a runner, WILD, or nil.
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]
     # @rbs name: Symbol
@@ -2091,6 +2121,10 @@ end
         # that its object derives from are ahead of that one. A module that
         # the texts define may extend them.
         found.none? do |each|
+          # A load in a test or a script runs a file of the app, whose text
+          # says for itself what it defines.
+          next false if GivenNames.whole? && each.label == COMPUTED_LOAD && BESIDE.match?(each.path)
+
           (each.names.nil? || each.names.any? { _1 === "new" }) && (each.owners.nil? || each.owners.any? do |owner|
             name = owner.delete_prefix("::")
             name == "Class" || (each.singleton != false && FACTORY.include?(name)) || (each.singleton != true && module_named?(name))

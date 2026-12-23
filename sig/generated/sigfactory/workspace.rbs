@@ -381,11 +381,12 @@ module Sigfactory
     # : (Array[String]) -> Array[String]
     def own_requires: (Array[String]) -> Array[String]
 
-    # The class methods of the checked files that call by a name a parameter
-    # holds: the libraries may call one through an object of its class.
-    # @rbs checked: Array[String]
-    # : (Array[String]) -> Array[String]
-    def sent_by_parameter: (Array[String]) -> Array[String]
+    # The class methods and the private methods of the app's files that call
+    # by a name a parameter holds: the libraries may call one through an
+    # object of its class. A file that the check leaves out counts too, since
+    # the readers of the whole app read its calls.
+    # : () -> Array[String]
+    def sent_by_parameter: () -> Array[String]
 
     # The files outside the app that one of its files requires by a path it
     # writes, as seen from the root. The calls in them are a library's, which
@@ -654,10 +655,6 @@ module Sigfactory
     # : (Hash[String, String], ClosedWorld::Boot, Set[String]) -> ^(Redefined::Definition, ?Set[String]) -> bool
     def at_boot: (Hash[String, String], ClosedWorld::Boot, Set[String]) -> ^(Redefined::Definition, ?Set[String]) -> bool
 
-    # The files beside the app's own code: its tests, its settings, and what
-    # a person or a tool runs.
-    BESIDE: Regexp
-
     # The definitions that may take the place of a def of the checked files:
     # each one there, and each one of the other files that the boot did not
     # run. What the boot ran is in the facts, which the family of a method
@@ -692,6 +689,14 @@ module Sigfactory
     # @rbs declared: Declarations?
     # : (Array[String], Facts, Declarations?) -> GivenNames::Known
     def known_names: (Array[String], Facts, Declarations?) -> GivenNames::Known
+
+    # The first place where some text of the app, or a library, may write
+    # the locals of any frame by their names, nil where there is none.
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Array[String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Array[String], Facts) -> String?
+    def binding_writer: (Hash[String, String], Array[String], Facts) -> String?
 
     # What the changes take away of each model: the methods that Rails makes
     # for each column, association, and scope, and the types that a query

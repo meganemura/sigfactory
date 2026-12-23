@@ -30,9 +30,13 @@ class ClosedWorldTest < Minitest::Test
 
     assert_nil place.("def x = 1\nprivate def y = 2")
     assert_nil place.("prepend Flags")
+    assert_nil place.("def self.run(name) = load(\"script/\#{name}\")")
     assert_equal "lib/box.rb:2", place.("def self.private(*) = nil")
     assert_equal "lib/box.rb:3", place.("class << self\nalias module_function puts\nend")
-    assert_equal "lib/box.rb:2", place.("def self.make(name) = define_method(name) { nil }")
+    assert_nil place.("attr_accessor *NAMES\ndef private = 1\ndefine_method(:protected) { 1 }")
+    # What a module answers for, an extend can bring to a class.
+    ["module Side\nattr_accessor *NAMES\nend", "class Kind < Module\nattr_accessor *NAMES\nend", "class << self\nattr_accessor *NAMES\nend",
+     "end\nclass Object\nattr_accessor *NAMES", "end\nclass Class\nattr_accessor *NAMES", "Flags.define_method(name) { }"].each { |text| refute_nil place.(text), text }
   end
 
   def test_a_plain_project_asks_it_for_the_calls_a_dynamic_definition_may_shadow

@@ -3045,13 +3045,19 @@ def self.graphql_type_arguments = @graphql_type_arguments
     end
 
     # What the calls in the files of the libraries pass that may reach each
-    # asked class method, given as `Box.load` (LibraryCalls).
+    # asked method, given as `Box.load`, or as `Box#load` for a private one
+    # of the class's objects (LibraryCalls).
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
     #: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls(asked, files)
       require_relative "library_calls"
-      names = asked.map { _1.split(".", 2) }.group_by(&:last).transform_values { |pairs| pairs.map(&:first) }
+      names = {} #: Hash[String, Array[String]]
+      named = asked.to_h do |method|
+        owner, kind, name = method.partition(/[.#]/)
+        names[name] = (names[name] || []) | [kind == "#" ? LibraryCalls::OBJECTS : owner]
+        [method, name]
+      end
       selves = Class.ancestors.filter_map { Namespaces::MODULE_NAME.bind_call(_1)&.split("::")&.last }.to_set
       found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
 
@@ -3062,7 +3068,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       texts.each do |text|
         LibraryCalls.in(text, names, selves, sends, values, about).each { |name, passed| found.fetch(name).merge(passed) }
       end
-      asked.to_h { |method| [method, found.fetch(method.split(".", 2).last.to_s).sort_by(&:to_json)] }
+      named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
     end
 
     # The Ruby files that are neither the app's nor of the bundle: each that
