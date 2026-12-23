@@ -67,7 +67,7 @@ module Sigfactory
     #: (Array[Results::Result], Array[Parameters::Call]) -> Array[[String, Integer, String, String]]
     def found(rows, calls)
       owners = rows.to_h { |row| [[row.path, row.line], [row.owner.to_s.delete_prefix("::"), row.singleton]] } #: Hash[[String, Integer], [String, bool]]
-      calls.uniq.flat_map do |call|
+      calls.uniq.flat_map do |call| #$ [String, Integer, String, String]
         next [] unless call.kind == "typed"
 
         here = [] #: Array[[String, Integer, String, String]]

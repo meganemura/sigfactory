@@ -169,7 +169,7 @@ module Sigfactory
 
     @loaded: bool
 
-    @checked: Set[Pathname]
+    @checked: Hash[Pathname, untyped]
 
     @failed: Hash[String, String]
 
@@ -1153,11 +1153,18 @@ module Sigfactory
     # : (Pathname, Array[untyped]) -> Diagnostic
     def not_checked_file: (Pathname, Array[untyped]) -> Diagnostic
 
-    # Checks the file, and keeps what Steep raised on it, if anything.
+    # Checks the file, and keeps what Steep raised on it, if anything, and
+    # what it typed: Steep itself keeps no typing of a file.
     # @rbs path: Pathname
     # @rbs target: untyped
     # : (Pathname, untyped) -> untyped
     def typecheck: (Pathname, untyped) -> untyped
+
+    # The file as the last check read it, with its typing, or with its text
+    # alone where none has.
+    # @rbs path: Pathname
+    # : (Pathname) -> untyped
+    def checked_file: (Pathname) -> untyped
 
     # What Steep raised and the method it raised in, as a clause.
     # @rbs error: Exception
