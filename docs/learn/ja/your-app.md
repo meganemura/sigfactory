@@ -25,6 +25,17 @@ bundle exec sigfactory init
 
 **ハル**: Ruby は 3.4 以上。sigfactory はまだ 1.0 の前だから、まず手元で試してみて。
 
+**ソラ**: ここに出てくるのと、同じ結果になる?
+
+**ハル**: 今リリースされている 0.3.0 だと、出てくるものが違う。この会話は、GitHub にある開発中の版で確かめているから。
+同じ版で試すなら、`gem` の行をこう変える。
+
+```ruby
+gem "sigfactory",
+  github: "meganemura/sigfactory",
+  require: false
+```
+
 **ハル**: 途中で、アプリを一度起動するよ。
 
 **ソラ**: 起動するの? コードを読むだけの道具だと思ってた。
@@ -139,25 +150,26 @@ Order.where(customer: @customer, status: %w[paid shipped])
 
 **ソラ**: `--frozen` をつけると、何が違うの?
 
-**ハル**: アプリを起動しない。コミットしてあるファイルだけで調べる。だから、データベースもいらない。
+**ハル**: RBS を書き換えない。`check` と同じようにアプリに聞いて、コミットしてある RBS が今のアプリと合うか比べる。
 
-**ソラ**: じゃあ、作り直すのを忘れてコミットしたら?
+**ソラ**: じゃあ、新しい RBS をコミットし忘れたら?
 
-**ハル**: 古いと教えて、止まる。
+**ハル**: 古いファイルの名前を教えて、止まる。
 
 ```
 $ bundle exec sigfactory check --frozen
-sigfactory: db/schema.rb changed since
-.sigfactory/facts.json was written;
-run sigfactory rbs
+sigfactory: sig/sigfactory/order.rbs is not
+what sigfactory rbs writes here
+(Ruby 4.0, RAILS_ENV development);
+run sigfactory rbs and commit sig/sigfactory/
 ```
 
 **ハル**: だから、`Steepfile`、`config/sigfactory.rb`、`.sigfactory/`、`sig/sigfactory/` はコミットしておく。
 
 **ソラ**: 568 個のファイルも?
 
-**ハル**: うん。大きいアプリでは、全部で数十 MB になることもある。
-コミットしたくないときは、CI で先に `sigfactory rbs` を動かして、毎回作ってもいい。
+**ハル**: うん。そうすれば、アプリを起動しなくても型を読めるし、型がどう変わったかも差分で見える。
+アプリに聞いたメモの `facts.json` は git に入れない。なければ sigfactory が作り直す。
 
 **ソラ**: :ok:
 
@@ -168,7 +180,7 @@ run sigfactory rbs
 - `init` で、設定から最初のチェックまで終わる。
 - 前からある指摘はベースラインに記録される。新しい間違いだけが出る。
 - カラムと関連の間違いは、ベースラインに入らない。
-- CI は `check --frozen`。アプリもデータベースも起動しない。
+- CI は `check --frozen`。コミットした RBS が古いと止まる。
 :::
 
 **ソラ**: 新しいクラスを書いたら、「調べられません」って言われた。
