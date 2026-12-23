@@ -1321,6 +1321,7 @@ module Sigfactory
           found[key] ||= place if place
         end
       end
+      assigned_by_name(readers, sources).each { |name, place| found[name] ||= place }
       hierarchy = shown_classes(receivers(every.values, facts), texts, others, facts, declared) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
@@ -1351,6 +1352,27 @@ module Sigfactory
         Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:).each { found[_1] ||= path }
       end
       uncompiled.each { |path, text| Outline.template_calls(text, writers + readers.keys).each { found[_1] ||= path } }
+      found
+    end
+
+    # The variables of a view that code may write through the values a view
+    # is given, each with the place. Action View writes one for each of its
+    # assigns, by the name without the @: `view.assign("tag_builder" => x)`,
+    # `render(inline: "", assigns: { tag_builder: x })`, and a view_assigns
+    # of a controller, which also gives each variable of the controller. So
+    # the name counts wherever a text spells it, and a write of the variable
+    # counts on an object of any class.
+    # @rbs readers: Hash[String, Array[String]]
+    # @rbs sources: Hash[String, String]
+    #: (Hash[String, Array[String]], Hash[String, String]) -> Hash[String, String]
+    def assigned_by_name(readers, sources)
+      viewed = readers.select { |_, owners| owners.any? { _1.start_with?("ActionView::") } }.keys
+      found = {} #: Hash[String, String]
+      viewed.each do |variable|
+        name = variable.delete_prefix("@")
+        place = ClosedWorld.spelled(sources, name) || sources.find { |_, text| text.match?(/#{Regexp.escape(variable)}\b/) }&.first
+        found[variable] = place if place
+      end
       found
     end
 
@@ -1592,6 +1614,15 @@ module Sigfactory
           place = (resting.include?(key) ? shown : giving).find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) || (name == "new" && makes?(_1, owner, chains)) }
           found[key] ||= "#{place.path}:#{place.line}" if place
         end
+      end
+      # A public call of a method that code makes private, or takes away, goes
+      # to method_missing, whose body may be the app's: in the class of the
+      # library that has the method, or on one object.
+      missing = definitions.select { ClosedWorld.gives?(_1, "method_missing") }
+      typed.each do |member|
+        base = member.owner.delete_suffix(Signatures::SINGLETON)
+        place = missing.find { |each| each.owners.nil? || each.owners&.any? { |owner| owner == Redefined::ANY || owner.delete_prefix("::") == base } }
+        found[member.method_name] ||= "#{place.path}:#{place.line}" if place
       end
       # What Rails gives a model and its relations is replaced the same way.
       # What the boot ran is in the facts, and so is what it ran where it
@@ -3255,7 +3286,7 @@ module Sigfactory
       # from the type above it (OverriddenCalls).
       every_text = apart.merge(texts)
       at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, facts.load_hooks.to_set(&:name), Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
-      overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot))
+      overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot, given: elsewhere.given))
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition. A
       # file that the check leaves out may define it again after the boot.
