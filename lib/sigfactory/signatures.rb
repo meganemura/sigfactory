@@ -1383,6 +1383,8 @@ module Sigfactory
       # What a decision holds for a method that gives back its argument.
       GIVEN = [KeptArguments::TYPE, "#{KeptArguments::TYPE}?"].freeze #: Array[String]
 
+      # @rbs @handed: Hash[String, Array[[[String, String], String]]]?
+      # @rbs @mixing: Hash[String, Array[Facts::Namespace]]?
       # @rbs @relation_names: Array[String]?
       # @rbs @library_runs: Hash[String, Array[Facts::LibraryRun]]?
       # @rbs @graphql_names: Array[String]?
@@ -2013,7 +2015,7 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> bool
       def included_by_module?(name)
-        @facts.namespaces.any? { _1.kind == "module" && _1.mixes_in?(name) && !_1.extends.include?("ActiveSupport::Concern") }
+        mixing(name).any? { _1.kind == "module" && !_1.extends.include?("ActiveSupport::Concern") }
       end
 
       # Whether sigfactory gives the module named a self type.
@@ -2139,12 +2141,27 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> String?
       def handed_type(name)
-        types = @contracted.select { |(owner, method), _| method == name && owner.end_with?("::HelperMethods") }
+        # Every view asks for each of its helpers, so the few rows of a
+        # HelperMethods are looked for once.
+        handed = @handed ||= @contracted.select { |(owner, _), _| owner.end_with?("::HelperMethods") }.group_by { |(_, method), _| method }
+        types = handed.fetch(name, []).to_h
         return nil unless types.values.uniq.size == 1
 
         given = types.keys.to_set(&:first)
         own = @facts.namespaces.any? { |space| space.kind == "module" && !given.include?(space.name) && !outside?(space.name) && space.defined_methods.any? { !_1.singleton && _1.name == name } }
         own ? nil : types.values.first
+      end
+
+      # The classes and modules that include or prepend the module named.
+      # @rbs name: String
+      #: (String) -> Array[Facts::Namespace]
+      def mixing(name)
+        by_name = @mixing ||= begin
+          found = {} #: Hash[String, Array[Facts::Namespace]]
+          @facts.namespaces.each { |space| (space.includes | space.prepends).each { (found[_1] ||= []) << space } }
+          found
+        end
+        by_name.fetch(name, [])
       end
 
       # The modules of Action View that ActionView::Base holds and declares
@@ -4057,7 +4074,7 @@ module Sigfactory
       # @rbs name: String
       #: (String) -> bool
       def models_only?(name)
-        includers = @facts.namespaces.select { _1.mixes_in?(name) }
+        includers = mixing(name)
         !@outside.include?(name) && includers.size >= 2 && includers.all? { model?(_1.name) }
       end
 
@@ -4065,7 +4082,7 @@ module Sigfactory
       #: (String) -> Array[String]
       def shared_methods(name)
         @shared[name] ||= begin
-          includers = @facts.namespaces.select { _1.mixes_in?(name) }
+          includers = mixing(name)
           if !models_only?(name)
             [] #: Array[String]
           else
@@ -4090,7 +4107,7 @@ module Sigfactory
         return nil if shared_of(name).nil?
         return nil if elsewhere?([name])
 
-        @facts.namespaces.select { _1.mixes_in?(name) }.map { "::#{_1.name}" }.sort
+        mixing(name).map { "::#{_1.name}" }.sort
       end
 
       # The one model that includes the module named, when nothing else
@@ -4100,7 +4117,7 @@ module Sigfactory
       def sole_model(name)
         return nil if @outside.include?(name)
 
-        includers = @facts.namespaces.select { _1.mixes_in?(name) }
+        includers = mixing(name)
         return nil unless includers.size == 1 && (includer = includers.first) && model?(includer.name)
 
         includer.name
@@ -4115,7 +4132,7 @@ module Sigfactory
       def sole_class(name)
         return nil if @outside.include?(name) || @facts.namespaces.any? { _1.extends.include?(name) }
 
-        includers = @facts.namespaces.select { _1.mixes_in?(name) }
+        includers = mixing(name)
         return nil unless includers.size == 1 && (includer = includers.first) && includer.kind == "class"
 
         includer.name
