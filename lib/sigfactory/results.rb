@@ -2,6 +2,8 @@
 # rbs_inline: enabled
 
 require "rbs"
+require_relative "captured_self"
+require_relative "kept_arguments"
 
 module Sigfactory
   # The result type of each method of the app's own, and the type of each
@@ -260,21 +262,27 @@ module Sigfactory
     # it copies, where the text settles that (Outline.aliases). It has no
     # def for the checker to read, and returns what that def returns.
     # @rbs aliases: Hash[[String, String, bool], String]
-    # mattr_writers holds the writers Active Support's class-attribute
-    # macros define, where the texts settle that (MattrWriters). Each
-    # returns the argument it stores.
-    # @rbs mattr_writers: Set[[String, String, bool]]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?mattr_writers: Set[[String, String, bool]]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, mattr_writers: Set.new)
+    # writers holds the attribute writers that give back what they are
+    # handed (KeptArguments).
+    # @rbs writers: Set[[String, String, bool]]
+    # away holds the places of the defs with a `return` in a block, where
+    # self may be another object than the one the def runs on
+    # (CapturedSelf). selfs is the switch SIGFACTORY_SELF_RESULTS: a result
+    # that is self is written so.
+    # @rbs away: Array[String]
+    # @rbs selfs: bool
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?selfs: bool) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, writers: Set.new, away: [], selfs: false)
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
       reassigned = unfollowed.to_set
       partial = loose.to_set
+      turned = away.to_set
       decided = methods.filter_map do |method|
         next if method.declared || method.overloaded || (method.name == "initialize" && !method.singleton)
 
-        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, loose: partial, memos:, mattr_writers:)
+        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, loose: partial, memos:, writers:, away: turned, selfs:)
         [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false)]
       end #: Array[[Method, Decision]]
       types = decided.to_h { |pair| [[pair[0].owner, pair[0].name, pair[0].singleton], pair[1].type] } #: Hash[[String, String, bool], String?]
@@ -419,9 +427,12 @@ module Sigfactory
         if called
           steady &&= called.pure
           called.type or return untyped.("and #{klass}##{delegation.method} stays untyped: #{called.reason}")
+
         else
           written[[klass, delegation.method]] or return untyped.("and sigfactory decides no type for #{klass}##{delegation.method}")
         end
+      return untyped.("which returns its argument") if type == KeptArguments::TYPE
+      type = CapturedSelf.copied(type, klass) or return untyped.("and the type of #{klass}##{delegation.method} speaks of its own object")
       # Without allow_nil a nil target raises, so only allow_nil adds nil.
       type = "#{type} | nil" if nilable && delegation.allow_nil && !type.split(" | ").include?("nil") && !type.end_with?("?")
       decision.with(type: type, reason: nil, pure: steady)
@@ -437,7 +448,12 @@ module Sigfactory
       name = "#{target[0]}##{target[1]}"
       left = "so sigfactory leaves its result untyped"
       return decision.with(type: nil, reason: "it returns what #{name} returns, for which sigfactory decides no type, #{left}") unless called
-      return decision.with(type: called.type, reason: nil) if called.type
+      return decision.with(type: nil, reason: "it returns what #{name} returns, which is the argument, #{left}") if called.type == KeptArguments::TYPE
+      if (type = called.type)
+        # The caller stands on another object, for which `self` is itself.
+        type = CapturedSelf.copied(type, target[0]) or return decision.with(type: nil, reason: "it returns what #{name} returns, whose type `#{called.type}` speaks of its own object, #{left}")
+        return decision.with(type: type, reason: nil)
+      end
 
       decision.with(type: nil, reason: "it returns what #{name} returns, which stays untyped: #{called.reason}")
     end
@@ -466,9 +482,11 @@ module Sigfactory
     # @rbs unfollowed: Set[String]
     # @rbs loose: Set[String]
     # @rbs memos: Hash[[String, String], [String, String]]
-    # @rbs mattr_writers: Set[[String, String, bool]]
-    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?mattr_writers: Set[[String, String, bool]]) -> [String?, String?]
-    def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, memos: {}, mattr_writers: Set.new)
+    # @rbs writers: Set[[String, String, bool]]
+    # @rbs away: Set[String]
+    # @rbs selfs: bool
+    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?writers: Set[[String, String, bool]], ?away: Set[String], ?selfs: bool) -> [String?, String?]
+    def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, memos: {}, writers: Set.new, away: Set.new, selfs: false)
       left = "so sigfactory leaves its result untyped"
       return [nil, "#{method.replaced} may answer it in a class below, #{left}"] if method.replaced
       return [nil, "#{method.taken} takes it as an object and may run it on an object without the module, #{left}"] if method.taken
@@ -482,16 +500,14 @@ module Sigfactory
         # app's class gets what the body gives. Both hold when every arm
         # of the body's type is one the declaration's result holds, for
         # each overload a caller may pick.
-        type, reason = verdict(method.with(library: nil, bounds: nil), defs, blocks, readers:, variables:, unfollowed:, loose:, memos:, mattr_writers:)
+        type, reason = verdict(method.with(library: nil, bounds: nil), defs, blocks, readers:, variables:, unfollowed:, loose:, memos:, writers:, away:, selfs:)
         return [type, reason] unless type
         return [type, nil] if bounds.all? { fits?(type, _1) }
 
         return [nil, "its result would be `#{type}`, which the result of #{overridden} does not hold for every overload, #{left}"]
       end
       return reader(method, readers.fetch([method.owner, method.name]), variables) if defs.empty? && !method.singleton && readers.key?([method.owner, method.name])
-      # The generated writer returns the argument it stores. The checker
-      # reads no def of it, so the type stands on the macro the texts wrote.
-      return ["Value", nil] if defs.empty? && mattr_writers.include?([method.owner, method.name, method.singleton])
+      return [KeptArguments::TYPE, nil] if defs.empty? && writers.include?([method.owner, method.name, method.singleton])
       return [nil, "the checker read no def of it, as with define_method or a file the check does not read, #{left}"] if defs.empty?
       return [nil, "the app's files define it #{defs.size} times, #{left}"] if defs.size > 1
 
@@ -537,12 +553,15 @@ module Sigfactory
       return [nil, "its body never returns a value (the def at #{place}), #{left}"] if values.empty?
 
       values.each do |value|
-        refusal = unwritten(value[1]) or next
+        refusal = unwritten(value[1], selfs: selfs) or next
         input = found.input
         why = input && value[0] == ending ? " because the #{input} is untyped" : ""
         return [nil, "#{value[0]} is #{refusal}#{why} (the def at #{place}), #{left}"]
       end
       type = union(values.map(&:last))
+      if away.include?(place) && CapturedSelf.said?(type)
+        return [nil, "its result would be `#{type}`, and a `return` in a block may give another self (the def at #{place}), #{left}"]
+      end
       return [nil, "its result would be `#{type}`: #{KEYS_LOST} (the def at #{place}), #{left}"] if found.built && keys_lost?(type)
 
       typed(type, "its result", " (the def at #{place}), #{left}")
@@ -1068,14 +1087,16 @@ module Sigfactory
     def self.keys_lost?(type) = arms(type).any? { _1.start_with?("::Hash[::Symbol,") }
     
     # Why the type may not be written, as the words a reason ends with, or
-    # nil when it may.
+    # nil when it may. selfs is true for a method's result where a switch
+    # writes self: it means the object that the method is called on.
     # @rbs type: String
-    #: (String) -> String?
-    def self.unwritten(type)
+    # @rbs selfs: bool
+    #: (String, ?selfs: bool) -> String?
+    def self.unwritten(type, selfs: false)
       arms = arms(type)
       return "untyped" if arms.include?("untyped")
 
-      bad = arms.find { UNWRITTEN.include?(_1) }
+      bad = arms.find { UNWRITTEN.include?(_1) && !(selfs && _1 == "self") }
       bad && "#{bad}, which sigfactory does not write as a type"
     end
 
@@ -1174,6 +1195,9 @@ module Sigfactory
 
     # The class of a literal type, by its text.
     LITERAL_CLASSES = [[/\A-?\d+\z/, "::Integer"], [/\A"(?:[^"\\]|\\.)*"\z/, "::String"], [/\A:\w+[?!=]?\z/, "::Symbol"]].freeze #: Array[[Regexp, String]]
+
+    # What a generic class or a tuple holds, in a type's text.
+    HELD = /\[(?:[^\[\]]|\g<0>)*\]/ #: Regexp
 
     # The type arguments of a generic class's text, split where a comma
     # stands outside brackets.

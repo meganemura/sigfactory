@@ -103,6 +103,219 @@ class InterfacesShopTest < Minitest::Test
     end
   RUBY
 
+  # Active Record raises for the target of a belongs_to that is of another
+  # class, so the class is what these bodies ask for.
+  BASKET = <<~RUBY
+    class Basket
+      def place(customer) = Order.create!(customer: customer)
+
+      def drop(coupon) = Order.new(coupon: coupon)
+
+      def swap(customer) = Order.new(customer: customer)
+
+      def measured(customer)
+        customer.shoe_size
+        customer.email
+        Order.create!(customer: customer)
+      end
+
+      def noted(row) = Comment.create!(commentable: row, body: "a")
+
+      def listed(customer) = Order.where(customer: customer)
+
+      def tried(customer)
+        Order.create!(customer: customer)
+      rescue ActiveRecord::AssociationTypeMismatch
+        nil
+      end
+    end
+  RUBY
+  BASKET_START = <<~RUBY
+    class BasketStart
+      def self.right = Basket.new.place(Customer.first!)
+
+      def self.maybe = Basket.new.place(Customer.find_by(id: 1))
+
+      def self.none = Basket.new.drop(nil)
+
+      def self.wrong = Basket.new.swap(Coupon.new)
+    end
+  RUBY
+
+  def test_a_parameter_handed_to_a_belongs_to_takes_its_class
+    shop do |dir|
+      Probe.write(dir, "app/models/basket.rb", BASKET)
+      Probe.write(dir, "app/models/basket_start.rb", BASKET_START)
+      with_interfaces do
+        status, out, err = Shop.sigfactory(dir, "rbs")
+        assert_equal 0, status, err
+        assert_match(/^gave \d+ parameters? an interface of what the body needs, 4 the class that Active Record takes; \d+ more take any value$/, out)
+        # The writer takes nil and false too, and a value that answers the
+        # methods on every way is neither. A polymorphic writer takes any
+        # record, a query takes keys and lists, and what tried takes comes
+        # back from it.
+        assert_equal({ "place" => "(::Customer | false)? customer", "drop" => "(::Coupon | false)? coupon", "swap" => "(::Customer | false)? customer",
+                       "measured" => "(::Customer & ::Sigfactory::_Needs_shoe_size) customer", "noted" => "untyped row", "listed" => "untyped customer",
+                       "tried" => "untyped customer" }, File.read(File.join(dir, "sig/sigfactory/basket.rbs")).scan(/def (\w+): \((.*?)\) \?\{/).to_h)
+        _status, after, = Shop.sigfactory(dir, "check", "--no-baseline")
+        assert_equal ["app/models/basket_start.rb:8:35: [error] Cannot pass `Coupon` as `customer`: `Basket#swap` needs a value of class `Customer`"], after.lines.grep(/basket/).map(&:chomp)
+      end
+    end
+  end
+
+  # A body that only hands its parameter on keeps its callers to what the
+  # place takes, as create! and find_by say it of their own calls.
+  SIGNUP = <<~RUBY
+    class Signup
+      def generate!(name:, email: nil) = Customer.create!(name: name, email: email)
+
+      def found(code) = Coupon.find_by(code: code)
+
+      def twice(name) = [found(name), Customer.create!(name: name)]
+
+      def loud(name)
+        Customer.create!(name: name)
+        name.upcase
+      end
+
+      def maybe(name)
+        Customer.create!(name: name) if rand > 0.5
+      end
+
+      def logged(name) = Rails.logger.info(name)
+
+      def whose(customer) = Order.create!(customer: customer)
+
+      def symbol!(name) = Customer.create!(name: name)
+
+      def nothing!(name) = Customer.create!(name: name)
+
+      def number!(name) = Customer.create!(name: name)
+
+      def rescued!(name) = Customer.create!(name: name)
+
+      def spare!(name = "Aki") = Customer.create!(name: name)
+
+      def blank!(name = nil) = Customer.create!(name: name)
+
+      def again!(name) = generate!(name: name)
+
+      def listed(names) = Customer.where(name: names)
+
+      def tidied(names)
+        tidy!(names)
+        Customer.where(name: names)
+      end
+
+      def tidy!(names) = names.is_a?(Array) && names.map!(&:to_s)
+
+      def counted!(name)
+        seen = [1]
+        seen << 2
+        Customer.create!(name: name)
+      end
+    end
+  RUBY
+  SIGNUP_START = <<~RUBY
+    class SignupStart
+      def self.right = Signup.new.generate!(name: "Aki", email: nil)
+
+      def self.symbol = Signup.new.symbol!(:aki)
+
+      def self.none = Signup.new.nothing!(Customer.first!.email)
+
+      def self.number = Signup.new.number!(7)
+
+      def self.rescued = (Signup.new.rescued!(8) rescue nil)
+    end
+  RUBY
+
+  # What a query takes for a name of a customer.
+  LISTED = "(::String | ::Array[(::String | nil | ::Range[(::String | nil)])] | ::Set[(::String | nil | ::Range[(::String | nil)])] | " \
+           "::Range[(::String | nil)] | ::ActiveRecord::Relation)?"
+
+  def test_a_parameter_that_is_only_handed_on_takes_what_the_place_takes
+    shop do |dir|
+      Probe.write(dir, "app/models/signup.rb", SIGNUP)
+      Probe.write(dir, "app/models/signup_start.rb", SIGNUP_START)
+      with_interfaces do
+        status, _out, err = Shop.sigfactory(dir, "rbs")
+        assert_equal 0, status, err
+        # The switch is its own.
+        assert_includes File.read(File.join(dir, "sig/sigfactory/signup.rbs")), "def generate!: (name: untyped, ?email: untyped)"
+        ENV["SIGFACTORY_HANDED_ON"] = "1"
+        status, out, err = Shop.sigfactory(dir, "rbs")
+        assert_equal 0, status, err
+        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 the class that Active Record takes, 14 the type of the place it is handed on to; \d+ more take any value$/, out)
+        # A code has a type of the app's own, so its place says nothing. One
+        # caller may pass nil, which the text may rule out, and one is
+        # rescued: the type goes, and they get no line. blank! hands its
+        # default on, and create! takes no nil for a name.
+        assert_equal({ "generate!" => "name: ::String, ?email: ::String?", "again!" => "::String name", "twice" => "::String name", "spare!" => "?::String name",
+                       "whose" => "::Customer? customer", "loud" => "::Sigfactory::_Needs_upcase name", "found" => "untyped code", "maybe" => "untyped name",
+                       "logged" => "untyped name", "blank!" => "?untyped name", "symbol!" => "::String name", "nothing!" => "untyped name",
+                       "number!" => "::String name", "rescued!" => "untyped name",
+                       # A list may be changed ahead of the query, and then only
+                       # its class is sure. What seen holds is not known, and
+                       # create! is called on none of it.
+                       "listed" => "#{LISTED} names",
+                       "tidied" => "(::String | ::Array[untyped] | ::Set[untyped] | ::Range[(::String | nil)] | ::ActiveRecord::Relation)? names", "tidy!" => "untyped names", "counted!" => "::String name" },
+                     File.read(File.join(dir, "sig/sigfactory/signup.rbs")).scan(/def ([\w!]+): \((.*?)\) \?\{/).to_h)
+        # No part of a Symbol or a number is a String, and create! refuses
+        # them there too.
+        Probe.write(dir, "app/models/signup_plain.rb", "class SignupPlain\n  def self.symbol = Customer.create!(name: :aki)\n\n  def self.number = Customer.create!(name: 7)\nend\n")
+        _status, after, = Shop.sigfactory(dir, "check", "--no-baseline")
+        assert_equal <<~TEXT, after.lines.grep(/signup/).join
+          app/models/signup_plain.rb:2:43: [error] Customer.name takes String, not Symbol.
+          app/models/signup_plain.rb:4:43: [error] Customer.name takes String, not Integer.
+          app/models/signup_start.rb:4:39: [error] Cannot pass `Symbol` as `name`: `Signup#symbol!` needs a value of type `String`
+          app/models/signup_start.rb:8:39: [error] Cannot pass `Integer` as `name`: `Signup#number!` needs a value of type `String`
+        TEXT
+      end
+    end
+  ensure
+    ENV.delete("SIGFACTORY_HANDED_ON")
+  end
+
+  # Each model hands its parameter to a belongs_to, and something else than
+  # the writer that Active Record made for that class may take the value.
+  TAKEN = {
+    "sound_order" => "  def self.give(x) = new(customer: x)\n",
+    "topped_order" => "  def self.give(x) = new(customer: x)\n",
+    "topped_order_below" => ["ToppedOrder", "  belongs_to :customer, class_name: \"Coupon\", foreign_key: :coupon_id\n"],
+    "same_order" => "  def self.give(x) = new(customer: x)\n",
+    "same_order_below" => ["SameOrder", "  belongs_to :customer, optional: true\n"],
+    "mixed_order" => "  def give(x)\n    self.customer = x\n  end\n",
+    "mixed_order_below" => ["MixedOrder", "  attribute :customer_type, :string\n  belongs_to :customer, polymorphic: true\n"],
+    "composed_order" => "  composed_of :customer, class_name: \"String\", mapping: { note: :to_s }, allow_nil: true, converter: ->(value) { value.to_s }\n  def self.give(x) = new(customer: x)\n",
+    "tested_order" => "  def self.give(x) = new(customer: x)\n",
+  }.freeze
+
+  def test_the_class_of_an_association_that_every_model_below_takes
+    shop do |dir|
+      TAKEN.each do |name, (above, body)|
+        above, body = "ApplicationRecord", "  self.table_name = \"orders\"\n  belongs_to :customer\n#{above}" if body.nil?
+        Probe.write(dir, "app/models/#{name}.rb", "class #{name.split("_").map(&:capitalize).join} < #{above}\n#{body}end\n")
+      end
+      # Nothing loads this class when the app boots.
+      Probe.write(dir, "test/tested_order_test.rb", "class TestedOrderBelow < TestedOrder\n  belongs_to :customer, class_name: \"Coupon\", foreign_key: :coupon_id\nend\n")
+      assert_equal %w[same_order sound_order], given(dir)
+
+      # The class changes in code that runs after the boot.
+      Probe.write(dir, "app/models/same_order.rb", File.read(File.join(dir, "app/models/same_order.rb")).sub(/^end/, "  def self.turn = belongs_to(:customer, class_name: \"Coupon\", foreign_key: :coupon_id)\nend"))
+      assert_equal %w[sound_order], given(dir)
+    end
+  end
+
+  # The models whose parameter has the class of the association.
+  def given(dir)
+    with_interfaces do
+      status, _out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+    end
+    TAKEN.keys.select { |name| File.read(File.join(dir, "sig/sigfactory/#{name}.rbs")).match?(/^  def (?:self\.)?give: \(\(::Customer \| false\)\? x\)/) }.sort
+  end
+
   def shop
     Shop.require!(self)
     Dir.mktmpdir do |dir|

@@ -169,7 +169,7 @@ module Sigfactory
 
     @loaded: bool
 
-    @checked: Set[Pathname]
+    @checked: Hash[Pathname, untyped]
 
     @failed: Hash[String, String]
 
@@ -191,6 +191,8 @@ module Sigfactory
     UNEXPECTED: String
 
     NO_METHOD: String
+
+    DEPRECATED_NAME: String
 
     UNRESOLVED: String
 
@@ -411,8 +413,6 @@ module Sigfactory
     def own_text: (String) -> String
 
     # The text the checker reads for a Ruby file, a path from the root.
-    # The notes about unsaved records go in first: Implements leaves a
-    # line that has a note already.
     # @rbs path: String
     # : (String) -> String
     def source: (String) -> String
@@ -482,6 +482,14 @@ module Sigfactory
     # : (String, ?refusals: String?) -> Project
     def self.open: (String, ?refusals: String?) -> Project
 
+    # Whether the checker says only that a signature sigfactory wrote names a
+    # deprecated class. The line is not the app's to change, and a class that
+    # a library adds to keeps those methods for as long as Ruby has it.
+    # @rbs path: String
+    # @rbs id: String
+    # : (String, String) -> bool
+    def self.written_deprecation?: (String, String) -> bool
+
     # Whether Ruby itself comes with the library: as a default gem, or as a
     # file of its standard library. A name that is neither may be misspelled.
     # @rbs library: String
@@ -495,12 +503,14 @@ module Sigfactory
     # run that hides it looks clean. With untyped, each call Steep could not
     # check because its receiver is untyped comes as a warning too. With
     # every, so do the refusals that stand only on the overload the checker
-    # took for an untyped argument, as the checker itself gives them.
+    # took for an untyped argument, as the checker itself gives them. With
+    # hints, so does whatever else the checker says, the Steepfile aside.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     # @rbs every: bool
-    # : (?Array[String], ?untyped: bool, ?every: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def diagnostics: (?Array[String], ?untyped: bool, ?every: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+    # @rbs hints: bool
+    # : (?Array[String], ?untyped: bool, ?every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics: (?Array[String], ?untyped: bool, ?every: bool, ?hints: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # Where in the files the checker refused a call only because of the
     # overload it took for an untyped argument (OtherOverloads): the line,
@@ -715,6 +725,12 @@ module Sigfactory
     def mixed_notes: () -> Hash[String, Hash[Integer, String]]
 
     private
+
+    # The text with sigfactory's own notes. The notes about unsaved records
+    # go in first: Implements leaves a line that has a note already.
+    # @rbs path: String
+    # : (String) -> String
+    def noted_text: (String) -> String
 
     # The Steep project of a Steepfile's text. Untyped here: the signatures
     # sigfactory ships name nothing of Steep's.
@@ -1139,8 +1155,9 @@ module Sigfactory
     # @rbs path: Pathname
     # @rbs untyped: bool
     # @rbs every: bool
-    # : (Pathname, untyped: bool, every: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def source_diagnostics: (Pathname, untyped: bool, every: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+    # @rbs hints: bool
+    # : (Pathname, untyped: bool, every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def source_diagnostics: (Pathname, untyped: bool, every: bool, ?hints: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # @rbs path: Pathname
     # @rbs target: untyped
@@ -1156,11 +1173,18 @@ module Sigfactory
     # : (Pathname, Array[untyped]) -> Diagnostic
     def not_checked_file: (Pathname, Array[untyped]) -> Diagnostic
 
-    # Checks the file, and keeps what Steep raised on it, if anything.
+    # Checks the file, and keeps what Steep raised on it, if anything, and
+    # what it typed: Steep itself keeps no typing of a file.
     # @rbs path: Pathname
     # @rbs target: untyped
     # : (Pathname, untyped) -> untyped
     def typecheck: (Pathname, untyped) -> untyped
+
+    # The file as the last check read it, with its typing, or with its text
+    # alone where none has.
+    # @rbs path: Pathname
+    # : (Pathname) -> untyped
+    def checked_file: (Pathname) -> untyped
 
     # What Steep raised and the method it raised in, as a clause.
     # @rbs error: Exception

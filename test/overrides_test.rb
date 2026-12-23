@@ -34,6 +34,37 @@ class OverridesTest < Minitest::Test
     assert_empty overrides("class Late < pick\nend", settled: Set["Late"]).loose, "the booted app gave the superclass"
   end
 
+  def test_a_class_is_loose_where_it_mixes_in_what_no_constant_settles
+    ["class Late\n  include Module.new { def title = 1 }\nend", "module Late\n  extend fields(:id)\nend", "class Late\n  prepend(*MODS)\nend", "Fields = Loud\nclass Late\n  include Fields\nend"].each { assert_equal Set["Late"], overrides(_1).loose, _1 }
+    ["class Late\n  include Comparable\nend", "module Late\n  extend self\nend", "Other = Loud\nclass Late\n  include Loud\nend", "class Late\n  def go(box) = box.include(1)\nend"].each { assert_empty overrides(_1).loose, _1 }
+    assert_empty overrides("class Late\n  include Module.new\nend", settled: Set["Late"]).loose, "the booted app gave the ancestors"
+  end
+
+  # A body that no namespace lists, on a class whose methods the object runs.
+  def test_an_unlisted_body_has_a_place_where_the_object_may_run_it
+    place = lambda do |code, listed: false, ran: false, owners: Set[["Crate", false]]|
+      overrides(code).unlisted("title", owners, ->(_, _) { listed }, ->(_) { ran })
+    end
+    ["Crate.class_eval { def title = 1 }", "class Crate\n  attr_reader(*NAMES)\nend", "class Crate\n  define_method(NAME) { 1 }\nend"].each do |code|
+      assert_match(/ at lib\/late\.rb:\d\z/, place.(code), code)
+      assert_nil place.(code, owners: Set[["Crate", true]]), code
+      assert_nil place.(code, listed: true), code
+    end
+    # What the boot ran under a name that no text gives, the facts list.
+    assert_nil place.("class Crate\n  attr_reader(*NAMES)\nend", ran: true)
+    refute_nil place.("Crate.class_eval { def title = 1 }", ran: true)
+    assert_equal "a member of Struct.new(*NAMES), the superclass of Row,", place.("class Row < Struct.new(*NAMES)\nend", owners: Set[["Row", false]])
+    assert_equal "a member of the class made at lib/late.rb:1", place.("Row = Struct.new(*NAMES)", owners: Set[["Row", false]])
+    assert_nil place.("Row = Struct.new(:id)", owners: Set[["Row", false]])
+  end
+
+  # What may stand above a class whose ancestry no text settles.
+  def test_any_body_of_the_name_may_stand_above_a_loose_class
+    assert_equal "def at lib/late.rb:2", overrides("class Late\n  def size = 1\nend").anywhere("size")
+    assert_equal "attr_reader at lib/late.rb:2", overrides("class Late\n  attr_reader(*NAMES)\nend").anywhere("size")
+    assert_nil overrides("class Late\n  def length = 1\nend").anywhere("size")
+  end
+
   # A file that the boot does not load, and that no outline holds.
   def test_an_unread_text_shows_its_classes_and_their_writes
     late = "class Late < Box\n  include Loud\n  def title = @mine = 1\nend\nBox.class_eval { def go = @any = 1 }\n@top = 1\ntask(:go) { @rake = 1 }\n"

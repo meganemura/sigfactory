@@ -1,0 +1,164 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "literal"
+require_relative "outline"
+require_relative "parameters"
+require_relative "results"
+
+module Sigfactory
+  # The calls whose object may answer with another body than the method that
+  # the checker names, though the receiver's type is right: a class below the
+  # type overrides a library's method (`def label = to_s` in a class, and
+  # `def to_s = nil` in one that inherits it), or a definition that no
+  # signature shows gives the name (`attr_reader(*FIELDS)`). The checker reads
+  # the library's signature there, which says nothing of the project's body.
+  # A method the project defines itself has a family instead, whose bodies
+  # agree on one type (Results.decide). Pure: texts, the checker's calls, and
+  # the caller's answer about a class in, the calls with the place of the
+  # other body out. It knows Prism and nothing of Steep, Rails, or files.
+  class OverriddenCalls
+    # A class or module as the checkers print one, with its own object's mark.
+    NAMED = /(singleton\()?::([A-Z]\w*(?:::[A-Z]\w*)*)/ #: Regexp
+
+    # An interface that sigfactory writes of a class's own methods, as
+    # `::Order::_Record#note`: what it names is the class's.
+    INTERFACE = /::_[A-Z]\w*(?=[#.])/ #: Regexp
+
+    # An interface of what the view of a helper answers, as
+    # `::RoomsHelper::_View#drop_actions`. sigfactory writes each of its
+    # methods with an untyped result, so no type stands on such a call.
+    VIEW = /::_View#/ #: Regexp
+
+    # The object whose code makes the call, as a checker prints its type.
+    SELF = /\b(?:self|instance|class)\b/ #: Regexp
+
+    # @rbs @first: ^(String, bool, String, Set[[String, bool]]?) -> String?
+    # @rbs @decided: Set[String]
+    # @rbs @bodies: Hash[String, Array[[Integer, Integer, String?, Integer?]]]
+    # @rbs @passed: Hash[[String, Integer, String], Array[String]]
+
+    # first gives the place of a body that may answer a method first on an
+    # object of a class or module, of its instances or of itself
+    # (Signatures::Writer#answering_first), told the owners of the methods that
+    # the checker found, or nil where it names none. decided holds the methods
+    # that a family decides, as the checkers name what a call reached.
+    # @rbs texts: Hash[String, String]
+    # @rbs decided: Set[String]
+    # @rbs first: ^(String, bool, String, Set[[String, bool]]?) -> String?
+    #: (Hash[String, String], Set[String], ^(String, bool, String, Set[[String, bool]]?) -> String?) -> void
+    def initialize(texts, decided, first)
+      @first = first
+      @decided = decided
+      @bodies = {}
+      @passed = {}
+      texts.each do |path, text|
+        @bodies[path] = []
+        walk(path, Prism.parse(text).value, nil)
+      end
+    end
+
+    # The calls that another body may answer, each with the place of it. rows
+    # say whose method each def is.
+    # @rbs rows: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Results::Result], Array[Parameters::Call]) -> Array[[String, Integer, String, String]]
+    def found(rows, calls)
+      owners = rows.to_h { |row| [[row.path, row.line], [row.owner.to_s.delete_prefix("::"), row.singleton]] } #: Hash[[String, Integer], [String, bool]]
+      calls.uniq.flat_map do |call| #$ [String, Integer, String, String]
+        next [] unless call.kind == "typed"
+
+        here = [] #: Array[[String, Integer, String, String]]
+        reached = call.reached.map { _1.sub(INTERFACE, "") }
+        unless !reached.empty? && (reached.all? { @decided.include?(_1) } || call.reached.all? { _1.match?(VIEW) })
+          seen = reached.filter_map { |each| [each.delete_prefix("::")[/\A[\w:]+/].to_s, each.match?(/\w\./)] if each.start_with?("::") }.to_set #: Set[[String, bool]]
+          why = receivers(call, owners).filter_map { |name, singleton| @first.(name, singleton, call.name, seen) }.first
+          here << [call.path, call.line, call.name, why] if why
+        end
+        # `rows.map(&:to_s)` calls the method on what the receiver holds.
+        (@passed[[call.path, call.line, call.name]] || []).each do |name|
+          why = held(call, owners).filter_map { |one, singleton| @first.(one, singleton, name, nil) }.first
+          here << [call.path, call.line, name, why] if why
+        end
+        here
+      end
+    end
+
+    private
+
+    # The classes and modules that the type of a call's receiver names, or
+    # those whose code makes a call on self.
+    # @rbs call: Parameters::Call
+    # @rbs owners: Hash[[String, Integer], [String, bool]]
+    #: (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool]]
+    def receivers(call, owners)
+      return own(call, owners) if call.receiver.nil?
+
+      type = call.receiver_type.to_s
+      Results.arms(type).reject { _1.start_with?("^") }.flat_map do |arm|
+        outer = arm
+        outer = outer.gsub(/\[[^\[\]]*\]/, "") while outer.match?(/\[[^\[\]]*\]/)
+        named = outer.scan(NAMED).map { |own, name| [name.to_s, !own.nil?] } #: Array[[String, bool]]
+        outer.match?(SELF) ? named + own(call, owners) : named
+      end.uniq
+    end
+
+    # Self in a def is an object of the def's owner. In the body of a class
+    # the text does not say whether a block runs on the class or an object.
+    # @rbs call: Parameters::Call
+    # @rbs owners: Hash[[String, Integer], [String, bool]]
+    #: (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool]]
+    def own(call, owners)
+      _, _, name, from = @bodies.fetch(call.path, []).select { |first, last| call.line.between?(first, last) }.max_by { |first, last| [first, -last] }
+      owner = from && owners.fetch([call.path, from], nil)
+      return [owner] if owner
+
+      [[name || "Object", false], [name || "Object", true]]
+    end
+
+    # What a list may hold: the classes that its type names anywhere, and
+    # those a name of the type stands in, as Customer in
+    # `::Customer::ActiveRecord_Relation`. A list on self holds anything.
+    # @rbs call: Parameters::Call
+    # @rbs owners: Hash[[String, Integer], [String, bool]]
+    #: (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool]]
+    def held(call, owners)
+      type = call.receiver_type.to_s
+      return [["Object", false]] if call.receiver.nil? || type == "self"
+
+      named = type.scan(NAMED).flat_map do |own, name|
+        parts = name.to_s.split("::")
+        parts.each_index.map { |last| [parts.take(last + 1).join("::"), !own.nil?] } #: Array[[String, bool]]
+      end
+      (type.match?(SELF) ? named + own(call, owners) : named).uniq
+    end
+
+    # The lines of each class body and each def, and the names that a call
+    # passes as its block.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs owner: String?
+    #: (String, Prism::Node, String?) -> void
+    def walk(path, node, owner)
+      first = node.location.start_line
+      last = node.location.end_line
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        name = Outline.written(node.constant_path).to_s
+        owner = name.start_with?("::") || owner.nil? ? name.delete_prefix("::") : "#{owner}::#{name}"
+        @bodies.fetch(path) << [first, last, owner, nil]
+      when Prism::DefNode
+        @bodies.fetch(path) << [first, last, owner, first]
+      when Prism::CallNode
+        block = node.block
+        symbol = block.expression if block.is_a?(Prism::BlockArgumentNode)
+        if symbol.is_a?(Prism::SymbolNode)
+          [first, node.message_loc&.start_line].compact.uniq.each { |line| (@passed[[path, line, node.name.to_s]] ||= []) << Literal.symbol(symbol.unescaped).to_s }
+        end
+      end
+      node.compact_child_nodes.each { walk(path, _1, owner) }
+    end
+  end
+end

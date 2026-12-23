@@ -4,6 +4,8 @@
 require "set"
 require "steep"
 require_relative "asserted"
+require_relative "back_references"
+require_relative "self_notes"
 require_relative "generic_tails"
 require_relative "implements"
 require_relative "interfaces"
@@ -235,7 +237,7 @@ module Sigfactory
     # @rbs @file_owners: Hash[String, String]
     # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @loaded: bool
-    # @rbs @checked: Set[Pathname]
+    # @rbs @checked: Hash[Pathname, untyped]
     # @rbs @failed: Hash[String, String]
     # The Steepfile's text as the app wrote it while the rounds read it
     # with implicitly_returns_nil! on; nil when they do not.
@@ -261,6 +263,7 @@ module Sigfactory
     # file did not parse. Its default severities hide both.
     UNEXPECTED = "Ruby::UnexpectedError" #: String
     NO_METHOD = "Ruby::NoMethod" #: String
+    DEPRECATED_NAME = "RBS::DeprecatedTypeName" #: String
     UNRESOLVED = "Ruby::UnresolvedOverloading" #: String
     SYNTAX = "Ruby::SyntaxError" #: String
 
@@ -350,7 +353,7 @@ module Sigfactory
       @file_owners = {}
       @templates = {}
       @loaded = false
-      @checked = Set.new
+      @checked = {}
       @failed = {}
       @unmarked = nil
     end
@@ -626,38 +629,9 @@ module Sigfactory
     def own_text(path) = @said_anew.fetch(path) { File.read(File.join(@root, path), encoding: "UTF-8") }
 
     # The text the checker reads for a Ruby file, a path from the root.
-    # The notes about unsaved records go in first: Implements leaves a
-    # line that has a note already.
     # @rbs path: String
     #: (String) -> String
-    def source(path)
-      template = @templates[path]
-      return template.text if template
-
-      text = own_text(path)
-      return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
-      return text unless path.end_with?(".rb")
-
-      text = @in_place.fetch(path, text)
-      told = @told_at[path]
-      text = ReaderTests.written(text, told) if told
-      # sigfactory's own notes go in after, so they stay.
-      text = Asserted.blank(text) if @plain_inference
-      text = GenericTails.rewrite(text).text if @generic_tails
-      notes = @unsaved_at[path]
-      text = Implements.noted(text, notes) if notes
-      guarded = @guarded_at[path]
-      text = Implements.noted(text, guarded) if guarded
-      mixed = @mixed_at[path]
-      text = Implements.noted(text, mixed) if mixed
-      held = @held_at[path]
-      text = Implements.held(text, held) if held
-      text = Implements.annotate(text, @known, @self_of, @instance_of, path)
-      owner = @file_owners.fetch(path, nil)
-      return text unless owner
-
-      LibraryFiles.wrap(text, owner).first || text
-    end
+    def source(path) = BackReferences.numbered(noted_text(path))
 
     # The text with test/ and spec/ where check_tests is on, db/ where
     # check_db is on, and the app's other Ruby where check_scripts is on,
@@ -773,6 +747,14 @@ module Sigfactory
     #: (String, ?refusals: String?) -> Project
     def self.open(root, refusals: nil) = ScarpProject.available? ? ScarpProject.new(root, refusals: refusals) : new(root)
 
+    # Whether the checker says only that a signature sigfactory wrote names a
+    # deprecated class. The line is not the app's to change, and a class that
+    # a library adds to keeps those methods for as long as Ruby has it.
+    # @rbs path: String
+    # @rbs id: String
+    #: (String, String) -> bool
+    def self.written_deprecation?(path, id) = id == DEPRECATED_NAME && path.start_with?(Inputs::OUTPUT)
+
     # Whether Ruby itself comes with the library: as a default gem, or as a
     # file of its standard library. A name that is neither may be misspelled.
     # @rbs library: String
@@ -788,12 +770,14 @@ module Sigfactory
     # run that hides it looks clean. With untyped, each call Steep could not
     # check because its receiver is untyped comes as a warning too. With
     # every, so do the refusals that stand only on the overload the checker
-    # took for an untyped argument, as the checker itself gives them.
+    # took for an untyped argument, as the checker itself gives them. With
+    # hints, so does whatever else the checker says, the Steepfile aside.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     # @rbs every: bool
-    #: (?Array[String], ?untyped: bool, ?every: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def diagnostics(paths = [], untyped: false, every: false)
+    # @rbs hints: bool
+    #: (?Array[String], ?untyped: bool, ?every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics(paths = [], untyped: false, every: false, hints: false)
       changes = load
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
       changes.keys.sort.each do |path|
@@ -802,7 +786,7 @@ module Sigfactory
         if path.extname == ".rbs"
           found.concat(signature_diagnostics(path))
         else
-          found.concat(source_diagnostics(path, untyped: untyped, every: every))
+          found.concat(source_diagnostics(path, untyped: untyped, every: every, hints: hints))
         end
       end
       in_templates(found)
@@ -825,7 +809,7 @@ module Sigfactory
         path = Pathname(name)
         target = @steep.target_for_source_path(path) or next
         diagnostics = typecheck(path, target) || []
-        file = service.source_files.fetch(path)
+        file = checked_file(path)
         next unless file.typing
 
         others = other_overloads(path, target, file, parents_of(file.node)) or next
@@ -979,7 +963,7 @@ module Sigfactory
     #: (Array[String], Array[String]) -> Array[Results::Result]
     def block_results(paths, names)
       checked_sources(paths).flat_map do |path|
-        file = service.source_files.fetch(path)
+        file = checked_file(path)
         typing = file.typing
         root = file.node
         next [] unless typing && root
@@ -1054,7 +1038,7 @@ module Sigfactory
     #: (Array[String]) -> Set[[String, Integer, Integer, String]]
     def true_calls(paths)
       found = checked_sources(paths).flat_map do |path|
-        typing = service.source_files.fetch(path).typing
+        typing = checked_file(path).typing
         next [] unless typing
 
         typing.method_calls.filter_map do |node, call|
@@ -1085,7 +1069,7 @@ module Sigfactory
         next { "path" => name, "kind" => "ruby", "status" => "unread" } unless target
 
         typecheck(path, target) unless @checked.include?(path)
-        typing = service.source_files.fetch(path).typing
+        typing = checked_file(path).typing
         next { "path" => name, "kind" => "ruby", "status" => "error", "diagnostics" => [] } unless typing
 
         calls = typing.method_calls.map { |node, call| call_entry(node, call) }
@@ -1231,6 +1215,40 @@ module Sigfactory
     def mixed_notes = @mixed_at
 
     private
+
+    # The text with sigfactory's own notes. The notes about unsaved records
+    # go in first: Implements leaves a line that has a note already.
+    # @rbs path: String
+    #: (String) -> String
+    def noted_text(path)
+      template = @templates[path]
+      return template.text if template
+
+      text = own_text(path)
+      return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
+      return text unless path.end_with?(".rb")
+
+      text = @in_place.fetch(path, text)
+      told = @told_at[path]
+      text = ReaderTests.written(text, told) if told
+      # sigfactory's own notes go in after, so they stay.
+      text = Asserted.blank(text) if @plain_inference
+      text = GenericTails.rewrite(text).text if @generic_tails
+      notes = @unsaved_at[path]
+      text = Implements.noted(text, notes) if notes
+      guarded = @guarded_at[path]
+      text = Implements.noted(text, guarded) if guarded
+      mixed = @mixed_at[path]
+      text = Implements.noted(text, mixed) if mixed
+      held = @held_at[path]
+      text = Implements.held(text, held) if held
+      text = Implements.annotate(text, @known, @self_of, @instance_of, path)
+      text = SelfNotes.noted(text, @instance_of)
+      owner = @file_owners.fetch(path, nil)
+      return text unless owner
+
+      LibraryFiles.wrap(text, owner).first || text
+    end
 
     # The Steep project of a Steepfile's text. Untyped here: the signatures
     # sigfactory ships name nothing of Steep's.
@@ -1462,7 +1480,7 @@ module Sigfactory
     def source_queries(path, roots:)
       target = @steep.target_for_source_path(path) or return []
       typecheck(path, target)
-      file = service.source_files.fetch(path)
+      file = checked_file(path)
       typing = file.typing
       root = file.node
       return [] unless typing && root
@@ -1999,7 +2017,7 @@ module Sigfactory
     # @rbs path: Pathname
     #: (Pathname) -> Array[Results::Result]
     def source_results(path)
-      file = service.source_files.fetch(path)
+      file = checked_file(path)
       typing = file.typing
       root = file.node
       return [] unless typing && root
@@ -2082,7 +2100,7 @@ module Sigfactory
     # @rbs path: Pathname
     #: (Pathname) -> Array[Parameters::Call]
     def source_calls(path)
-      file = service.source_files.fetch(path)
+      file = checked_file(path)
       typing = file.typing
       root = file.node
       return [] unless typing && root
@@ -2270,7 +2288,7 @@ module Sigfactory
     # @rbs path: Pathname
     #: (Pathname) -> Array[Results::Assignment]
     def source_assignments(path)
-      file = service.source_files.fetch(path)
+      file = checked_file(path)
       typing = file.typing
       root = file.node
       return [] unless typing && root
@@ -2383,7 +2401,7 @@ module Sigfactory
     # @rbs path: Pathname
     #: (Pathname) -> Array[Reassigned::LocalWrite]
     def source_local_writes(path)
-      file = service.source_files.fetch(path)
+      file = checked_file(path)
       typing = file.typing
       root = file.node
       return [] unless typing && root
@@ -2428,6 +2446,8 @@ module Sigfactory
         service.validate_signature(path: path, target: target)
         diagnostics = service.signature_validation_diagnostics.fetch(target.name)[path] or next
         diagnostics.each do |diagnostic|
+          next if Project.written_deprecation?(path.to_s, diagnostic.diagnostic_code)
+
           location = diagnostic.location
           found << [build(path, location.start_line, location.start_column, "error", diagnostic), nil]
         end
@@ -2438,11 +2458,12 @@ module Sigfactory
     # @rbs path: Pathname
     # @rbs untyped: bool
     # @rbs every: bool
-    #: (Pathname, untyped: bool, every: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def source_diagnostics(path, untyped:, every:)
+    # @rbs hints: bool
+    #: (Pathname, untyped: bool, every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def source_diagnostics(path, untyped:, every:, hints: false)
       target = @steep.target_for_source_path(path) or return []
       diagnostics = typecheck(path, target) || []
-      file = service.source_files.fetch(path)
+      file = checked_file(path)
       typing = file.typing
       return [[not_checked_file(path, diagnostics), nil]] unless typing
     
@@ -2453,7 +2474,7 @@ module Sigfactory
         line, column = start_of(diagnostic.location)
         next [not_checked(path, line, column, "Steep stopped on this code, so it is not checked: #{diagnostic.header_line}"), nil] if diagnostic.diagnostic_code == UNEXPECTED
     
-        severity = SEVERITIES[formatter.severity_for(diagnostic)] or next
+        severity = SEVERITIES[formatter.severity_for(diagnostic)] || ("hint" if hints) or next
         next if others&.explains?(diagnostic)
 
         self_type = ->(node) { context_at(path, target, file.content, node)&.self_type&.to_s } #: ^(untyped) -> String?
@@ -2494,21 +2515,28 @@ module Sigfactory
       not_checked(path, 1, 0, "Steep stopped on this file, so none of it is checked")
     end
 
-    # Checks the file, and keeps what Steep raised on it, if anything.
+    # Checks the file, and keeps what Steep raised on it, if anything, and
+    # what it typed: Steep itself keeps no typing of a file.
     # @rbs path: Pathname
     # @rbs target: untyped
     #: (Pathname, untyped) -> untyped
     def typecheck(path, target)
       errors = [] #: Array[Exception]
-      diagnostics = SteepJoins.exact(@exact_joins) { SteepErrors.collect(errors) { service.typecheck_source(path: path, target: target) } }
-      @checked << path
+      file = SteepJoins.exact(@exact_joins) { SteepErrors.collect(errors) { service.typecheck_source(path: path, target: target) } }
+      @checked[path] = file || service.source_files.fetch(path)
       if errors.empty?
         @failed.delete(path.to_s)
       else
         @failed[path.to_s] = Project.raised(errors.fetch(0))
       end
-      diagnostics
+      file&.diagnostics
     end
+
+    # The file as the last check read it, with its typing, or with its text
+    # alone where none has.
+    # @rbs path: Pathname
+    #: (Pathname) -> untyped
+    def checked_file(path) = @checked[path] || service.source_files.fetch(path)
 
     # What Steep raised and the method it raised in, as a clause.
     # @rbs error: Exception

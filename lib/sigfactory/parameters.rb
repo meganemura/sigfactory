@@ -8,6 +8,7 @@ require_relative "literal"
 require_relative "closed_world"
 require_relative "elsewhere"
 require_relative "facts"
+require_relative "captured_self"
 require_relative "results"
 require_relative "ruby_calls"
 
@@ -318,7 +319,7 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Array[[Regexp, String]]
     def self.fitted(texts)
-      texts.flat_map do |path, text|
+      texts.flat_map do |path, text| #$ [Regexp, String]
         next [] unless text.include?("\#{")
 
         found = [] #: Array[[Regexp, String]]
@@ -837,6 +838,8 @@ module Sigfactory
             refused[name] ||= "the value passed at #{place} is an instance variable that may be nil there, and a guard may hold it, which sigfactory notes only after the rounds, #{left}"
           elsif (refusal = Results.unwritten(type))
             refused[name] ||= "the value passed at #{place} is #{refusal}, #{left}"
+          elsif CapturedSelf.said?(type) && (method.name == "initialize" || ![nil, "self"].include?(call.receiver))
+            refused[name] ||= "the value passed at #{place} is `#{type}`, which speaks of the caller's own object, #{left}"
           else
             passed.fetch(name) << type
           end
