@@ -191,6 +191,43 @@ class AnyValueTest < Minitest::Test
     ["x || x.name", "x.name || x", "x || [x]", "x || y.name(x)"].each { refute any(source.call(_1), reached).takes?("::Q#one", 0), _1 }
   end
 
+  # A method may give back what it takes, so its answer is the value too.
+  def test_a_method_that_gives_the_value_back
+    source = lambda do |pick, body|
+      "class Q\n  def m(x, y = nil)\n#{body}\n  end\n  def pick(x, y = nil)\n#{pick}\n  end\n  def far(x) = pick(x)\n  def keep(x) = [x]\nend\n"
+    end
+    reached = { pick: ["::Q#pick"], far: ["::Q#far"], keep: ["::Q#keep"] }
+    takes = ->(pick, body) { any(source.call(pick, body), reached).takes?("::Q#m", 0) }
+    gives = ["x", "return x if y\n1", "y ? 1 : x", "x || 1", "x ||= 1", "z = x\nz", "[x, 1]", "{ a: x }", "x.presence", "begin\n  1\nrescue ArgumentError\n  x\nend",
+             "case y\nwhen 1 then x\nend", "return x if y\nx = 1\nx", "unless y\n  1\nelse\n  x\nend", "return [1, x]"]
+    gives.each { |pick| refute takes.call(pick, "pick(x).name"), pick }
+    ["1", "x.to_s", "x ? 1 : 2", "x\n1", "x = x.to_s\nx", "\"a \#{x}\"", "x.nil?", "return 1 if x\n2"].each { |pick| assert takes.call(pick, "pick(x).name"), pick }
+    ["y = pick(x)\ny.name", "far(x).name", "keep(x).first.name", "@y = pick(x)", "y.name(pick(x))", "[1].map { pick(x) }", "y = far(x)\ny.presence.name"].each { |body| refute takes.call("x", body), body }
+    ["pick(x)", "pick(x).to_s", "far(x) ? 1 : 2", "y = pick(x)\ny.to_s", "[pick(x)]", "x.is_a?(String)\npick(1).name"].each { |body| assert takes.call("x", body), body }
+  end
+
+  # Ruby gives what is assigned, whatever the method gives.
+  def test_the_value_of_an_assignment_that_calls_a_method
+    source = ->(body) { "class Q\n  def m(x, y = nil)\n#{body}\n  end\n  def put=(v)\n    1\n  end\n  def []=(at, v)\n    1\n  end\n  def ask(x) = self.put = x\nend\n" }
+    takes = ->(body) { any(source.call(body), { "put=": ["::Q#put="], "[]=": ["::Q#[]="], ask: ["::Q#ask"] }).takes?("::Q#m", 0) }
+    ["(self.put = x).name", "(self&.put = x).name", "y = self.put = x\ny.name", "y = self[1] = x\ny.name", "ask(x).name", "[1].map { self.put = x }", "(self.put ||= x).name", "(self[1] ||= x).name"].each { |body| refute takes.call(body), body }
+    ["self.put = x", "self[1] = x\n1", "(self.put = x).to_s", "ask(x)", "(self[x] = 1).succ"].each { |body| assert takes.call(body), body }
+  end
+
+  # Where the other parameter is known to be true or false, only what runs
+  # then counts.
+  def test_where_a_flag_is_known
+    where = ->(body, truth) { any("class Q\n  def m(x, y = nil)\n#{body}\n  end\nend\n").takes_where?("::Q#m", 0, 1, truth) }
+    ["x.name if y", "x.name unless !y", "y ? x.name : x.to_s", "return x unless y\nx.name", "if (y)\n  x.name\nelse\n  1\nend", "y && x.name", "1 if y && x.name", "return 1 if !y\nx.name", "unless y\n  return\nend\nx.name"].each do |body|
+      assert_equal [false, true], [where.call(body, true), where.call(body, false)], body
+    end
+    ["y || x.name", "x.name unless y", "return if y\nx.name", "if y\n  1\nelsif x.name\n  2\nend"].each { |body| assert_equal [true, false], [where.call(body, true), where.call(body, false)], body }
+    # What the truth does not settle, or a value that may be another one.
+    ["x.name if y.to_s", "x.name if y == 1", "y = 1\nx.name if y", "[1].each { |y| x.name if y }", "x.name", "begin\n  return unless y\nensure\n  x.name\nend", "x.name if y\n@x = x", "[1].each { return unless y }\nx.name"].each do |body|
+      assert_equal [false, false], [where.call(body, true), where.call(body, false)], body
+    end
+  end
+
   def test_every_def_of_a_method_has_to_take_it
     source = "class Q\n  def m(x) = x.to_s\nend\nclass Q\n  def m(x) = x.name\nend\n"
     refute any(source).takes?("::Q#m", 0)

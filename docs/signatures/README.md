@@ -191,7 +191,7 @@ The interface is a demand on the callers: a value that has no `name` makes `head
 - `nil` and `false` are followed on their own. Where the body takes `nil`, as `opening` does, the type takes it too.
 - A parameter that the body only hands on to another method of the app needs what that method needs.
 - A method that every object answers, such as `to_s`, is left out. A parameter that is left with no method stays `untyped`. Where the body calls such a method beside the ones it needs, the type is `(::Sigfactory::_Needs_name & ::Object)`.
-- A parameter that no read asks anything of, as in `def greeting(name) = "Dear #{name},"`, takes any value. It stays `untyped` in the RBS, since `top` would say no more and would refuse the calls of the body itself. Nothing is missing there, though, so it is kept apart from the parameters that sigfactory knows nothing of: its row in `.sigfactory/results.json` has `"any": true`, `sigfactory rbs` prints how many there are, and `sigfactory untyped` gives it as the reason. Every read counts, not only the ones on every way: testing the value, giving it back, a call that every object answers, a comparison on the right of a string, a number, or a record, and handing it to a method of the app that takes any value too. A body that asks for the class first, as in `token.is_a?(String) && token.start_with?("wb")`, takes any value as well: what follows the test runs for a String alone. A body that refuses a value itself, as `raise ArgumentError unless name.is_a?(String)` does, is none of these, since a type could be written there. Storing the value, or handing it to a library or to a block, settles nothing. The count says that the body asks for nothing that some object lacks, not that no value makes it raise: `Integer(name.to_s)` asks nothing of `name`, and raises for `"x"`.
+- A parameter that no read asks anything of, as in `def greeting(name) = "Dear #{name},"`, takes any value. Its type says so in one of two ways. Where the body calls something that every object answers, as `"Dear #{name},"` calls `to_s`, the type is the interface of those methods: `def greeting: (::Sigfactory::_Needs_to_s name) -> ::String`. A `BasicObject` has no `to_s`, and every other value fits. Where the body calls nothing on it, as in `def opening(formal) = formal ? "Good evening" : "Hi"`, the type is `top`. Neither is a type that was found, so such a parameter is never counted with the classes and the interfaces: its row in `.sigfactory/results.json` has `"any": true` and what is written as `takes`, and `sigfactory rbs` prints how many there are. A parameter that sigfactory could not follow stays `untyped`. So does one where a checker says something new with the type in its place, with `"any": true` alone. Every read counts, not only the ones on every way: testing the value, giving it back, a call that every object answers, a comparison on the right of a string, a number, or a record, and handing it to a method of the app that takes any value too. A body that asks for the class first, as in `token.is_a?(String) && token.start_with?("wb")`, takes any value as well: what follows the test runs for a String alone. A body that refuses a value itself, as `raise ArgumentError unless name.is_a?(String)` does, is none of these, since a type could be written there. Storing the value, or handing it to a library or to a block, settles nothing. The count says that the body asks for nothing that some object lacks, not that no value makes it raise: `Integer(name.to_s)` asks nothing of `name`, and raises for `"x"`.
 - A body that asks for more on some ways, or on some values of another parameter, gets [overloads](#a-body-that-asks-for-more-on-some-ways).
 - The method must be one whose text settles what runs. Where something may define another method of its name, its parameters stay `untyped`, and where a method above or below it may answer, the interface holds only what all of them need.
 
@@ -258,6 +258,35 @@ def generate!: (name: ::String, ?email: ::String?) ?{ (?) -> untyped } -> (::Cus
 - In a project that is no Rails app nothing gets one, since the callers of a gem are not there to show where a library's signature refuses a value that runs.
 - `sigfactory rbs` prints how many there are, and `.sigfactory/results.json` gives the type with an `=` in front among what the parameter asks for.
 
+#### A value that an instance variable keeps
+
+```ruby
+class EmailSettings
+  def initialize(env) = @env = env
+  def from_address = @env["MAILER_FROM_ADDRESS"].presence
+end
+
+class ReceiptMailer < ApplicationMailer
+  def receipt(customer)
+    @customer = customer
+    mail(to: @customer.email)
+  end
+end
+```
+
+```rbs
+def initialize: (::Sigfactory::_Needs_index env) -> void
+def receipt: (::Sigfactory::_Needs_email customer) -> untyped
+```
+
+A read of the variable counts as a read of the parameter. There are three cases:
+
+- **The run that keeps the value also asks it**, as `receipt` does. It may ask through an `attr_reader`, through a method that it calls on itself, or through an object that it makes for one call, as in `Import::Avatar.new(user).attach`. This is the same statement as every other interface: a call with a value that lacks the method never comes back.
+- **No method of the class asks the variable for anything.** Then the parameter takes any value and gets the type of such a parameter: `top`, or the interface of the methods that every object answers, where a method calls one.
+- **Only another method of the object asks**, as `from_address` does. `EmailSettings.new(nil)` raises nothing, so this says less: an object made with such a value has a public method that never comes back. The interface holds what every run of each public method calls. `sigfactory check` never reports a call for it: a caller that may pass another value takes the interface away. `sigfactory rbs` prints how many there are, and `.sigfactory/results.json` marks them with `kept`.
+
+All of them need the write to be the only one that can reach the variable: in the class, in the classes above and below it, in the modules they mix in, by an attribute writer, and by a name that the code computes. Where a method other than `initialize` keeps the value, a read counts only until some other code has run, since that code may run the method again on the same object.
+
 #### A body that asks for more on some ways
 
 ```ruby
@@ -287,7 +316,7 @@ Every run of `label` asks for `special?` and `title`, so that is what a caller h
 
 Where a call passes a flag that is neither `true` nor `false` to the checker, the value has to have what both ways need. If that refuses a call that may be right, the flag is left out and the parameter keeps what every way needs.
 
-Two kinds of parameter have an interface and are still counted as untyped: a parameter that is asked for something only where the flag is true, as in `book.author if full`, since it takes any value at the other calls, and one with the overload for the body in a method that takes a block.
+Where the body asks nothing of the parameter for one value of the flag, as in `book.author if full`, the overload for that value says `top`, or the methods that every object answers, where every read was followed. Where one was not, the overload says `untyped`, and the parameter is still counted as untyped. So is one with the overload for the body in a method that takes a block.
 
 ### Tests and other non-autoloaded code
 

@@ -54,40 +54,6 @@ class CheckScriptsTest < Minitest::Test
     end
   end
 
-  # Rake loads a Rake file with `load`, so its top level runs on main,
-  # which Rake extends with its DSL, and a def in a namespace's block is
-  # the top level's. The checker reads the file so, and still checks the
-  # code in the tasks.
-  def test_only_tasks_under_lib_are_added_once
-    Dir.mktmpdir do |dir|
-      Shop.copy(dir, database: true)
-      File.write(File.join(dir, "Steepfile"), STEEPFILE)
-      config = File.join(dir, "config/sigfactory.rb")
-      FileUtils.mkdir_p(File.join(dir, "lib/tasks/shop"))
-      File.write(File.join(dir, "lib/tasks/shop/orders.rake"), <<~RUBY)
-        require "set"
-
-        namespace :shop do
-          task orders: :environment do
-            Order.where(statsu: "pending")
-          end
-        end
-      RUBY
-      %w[Rakefile lib/tasks/helper.rb lib/shop.rake].each do |path|
-        File.write(File.join(dir, path), "Order.where(totl: 1)\n", mode: "a")
-      end
-      _, off, = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_empty off.lines.grep(%r{\A(lib/|Rakefile:)}), off
-      File.write(config, "Sigfactory.check_tasks = true\n", mode: "a")
-      _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal ["lib/tasks/shop/orders.rake:5"], on.lines.grep(%r{\A(lib/|Rakefile:)}).map { _1[/\A[^:]+:\d+/] }, on
-      File.write(config, "Sigfactory.check_scripts = true\n", mode: "a")
-      _, both, = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal 1, both.lines.grep(/orders\.rake:5/).size, both
-      assert_equal STEEPFILE, File.read(File.join(dir, "Steepfile"))
-    end
-  end
-
   # A Rake file may require its tasks from a `.rb` file, whatever its name.
   # A name that Rake does not give main stays refused.
   def test_a_file_that_defines_tasks_runs_on_main_with_rakes_dsl

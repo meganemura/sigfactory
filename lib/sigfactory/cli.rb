@@ -284,8 +284,10 @@ module Sigfactory
         unless asked.empty?
           classes, needs = asked.select { Interfaces.at_every_call?(_1) }.partition { Interfaces.taken?(_1) }
           handed, needs = needs.partition { Interfaces.handed_on?(_1) }
+          kept, needs = needs.partition(&:kept)
           said << "gave #{count(needs.size, "parameter")} an interface of what the body needs" \
-                  "#{", #{classes.size} the class that Active Record takes" unless classes.empty?}#{", #{handed.size} the type of the place it is handed on to" unless handed.empty?}; " \
+                  "#{", #{kept.size} one of what the object needs" unless kept.empty?}" \
+                  "#{", #{classes.size} the class that a library takes" unless classes.empty?}#{", #{handed.size} the type of the place it is handed on to" unless handed.empty?}; " \
                   "#{asked.count { Interfaces.any?(_1) }} more take any value"
         end
         said << "wrote void for #{count(unread, "method")} whose value no call by name reads" unless unread.zero?
@@ -355,7 +357,7 @@ module Sigfactory
       project.reading(loaded_libraries(facts))
       tests = project.checking_tests(facts&.check_tests || false, apart: facts&.test_patches&.any? || false)
       db = project.checking_db(facts&.check_db || false)
-      scripts = project.checking_scripts(facts&.check_scripts || false, tasks: facts&.check_tasks || false, config: facts&.check_config || false)
+      scripts = project.checking_scripts(facts&.check_scripts || false)
       # The signatures declare RakeFiles::MAIN only where Reflect saw what
       # Rake extends main with.
       project.raking(!(facts&.rake_files&.extends || []).empty?)
@@ -2001,11 +2003,7 @@ module Sigfactory
                  *([[Init::STEEPFILE, Facts::Untyped.new(subject: "db/", reason: "#{reason}, so the checker does not read db/ although check_db is on",
                                                         fix: "add `check \"db\"` to the target that checks app/", library: nil)]] if facts.check_db),
                  *([[Init::STEEPFILE, Facts::Untyped.new(subject: "config/, Rake tasks, and scripts", reason: "#{reason}, so the checker does not read them although check_scripts is on",
-                                                        fix: "add `check \"config\"` and the other files to the target that checks app/", library: nil)]] if facts.check_scripts),
-                 *([[Init::STEEPFILE, Facts::Untyped.new(subject: "config/", reason: "#{reason}, so the checker does not read the configuration files although check_config is on",
-                                                        fix: "add the configuration files to the target that checks app/", library: nil)]] if facts.check_config && !facts.check_scripts),
-                 *([[Init::STEEPFILE, Facts::Untyped.new(subject: "lib/tasks/", reason: "#{reason}, so the checker does not read the tasks although check_tasks is on",
-                                                        fix: "add the task files to the target that checks app/", library: nil)]] if facts.check_tasks && !facts.check_scripts)]
+                                                        fix: "add `check \"config\"` and the other files to the target that checks app/", library: nil)]] if facts.check_scripts)]
               else
                 []
               end #: Array[[String, Facts::Untyped]]

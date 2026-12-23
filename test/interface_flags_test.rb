@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "sigfactory/any_value"
 
 # What a flag of the method says of the other parameters, and how it is
 # written as overloads.
@@ -8,10 +9,12 @@ class InterfaceFlagsTest < Minitest::Test
   Interfaces = Sigfactory::Interfaces
 
   # The overloads of the method m of a class with this def.
-  def overloads(text, everyone: %w[to_s nil?])
+  def overloads(text, everyone: %w[to_s nil?], any: false)
     text = "class Q\n#{text}\nend\n"
     known = Interfaces::Known.new(open: {}, families: { "::Q#m" => [] }, typed: Set.new, everyone: ->(name) { everyone.include?(name) }, null: ->(name) { everyone.include?(name) }, falsy: ->(_) { false }, later: Set.new, makes: Set.new)
-    rows, = Interfaces.candidates(Sigfactory::Needs.new({ "q.rb" => text }, ->(_, _) { [] }), known)
+    needs = Sigfactory::Needs.new({ "q.rb" => text }, ->(_, _) { [] })
+    any = any ? Sigfactory::AnyValue.new(needs.methods, ->(_, _) { [] }, everyone: known.everyone) : nil
+    rows, = Interfaces.candidates(needs, known, any)
     decisions = rows.map(&:decision)
     @rows = rows
     Interfaces.overloads(decisions, Interfaces.names(decisions)).map do |each|
@@ -34,6 +37,15 @@ class InterfaceFlagsTest < Minitest::Test
     # nil goes where the body asks it for nothing.
     assert_equal [[{ "x" => "title?", "long" => "true" }, "long"], [{ "x" => "title" }], [{}, "alone"]],
                  overloads("def m(x, long)\nreturn if x.nil? && long\nx.title\nend")
+  end
+
+  # Where one truth takes any value, that is said, and what it calls.
+  def test_one_truth_that_takes_any_value
+    # The checkers take the first of top and untyped for the two together, so
+    # the overload for the body comes first.
+    assert_equal [[{ "long" => "top" }, "alone"], [{ "x" => "top", "long" => "(false | nil)" }], [{ "x" => "title", "long" => "top" }]], overloads("def m(x, long = nil) = (x.title if long)", any: true)
+    assert_equal [[{ "long" => "top" }, "alone"], [{ "x" => "to_s", "long" => "(false | nil)" }], [{ "x" => "title", "long" => "top" }]], overloads("def m(x, long = nil) = long ? x.title : x.to_s", any: true)
+    assert_equal [["title"], ["title"]], [@rows.fetch(0).decision.asks, @rows.fetch(0).cases.fetch("true")]
   end
 
   def test_what_says_no_more_is_left_as_it_is
