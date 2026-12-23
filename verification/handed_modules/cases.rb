@@ -1,0 +1,80 @@
+# frozen_string_literal: true
+
+# Ways to put a module of the app on a class of Ruby's own that never write
+# the module's name as a value, or that write it where a question stands.
+# Beside each stands a module that extends itself. In the form of bin/probe.
+BOX = "class Box\n  def go = [1, 2].count\nend\nmodule Quiet\n  extend self\n  def hush = 1\nend\n"
+LOUD = "module Loud\n  def count(*) = \"s\"\nend\n"
+ODD = "ODD = Module.new { def count(*) = \"s\" }\n"
+HOW = "HOW = %w[pre pend].join\n"
+PUT = "module Putting\n  def put = Array.public_send(HOW, self)\nend\n"
+FORMS = {
+  "control, nothing" => LOUD,
+  "a reopened class by a path through Object" => "#{LOUD}class Object::Array\n  prepend Loud\nend",
+  "a reopened class by a path through Kernel" => "#{LOUD}class Kernel::Array\n  prepend Loud\nend",
+  "a class by a path through a module that includes it" => "#{LOUD}module Shop; end\nclass Shop::Array < Object; end\nclass ::Array\n  prepend Loud\nend",
+  "a computed send, the name" => "#{LOUD}#{HOW}Array.public_send(HOW, Loud)",
+  "a computed send, a constant that holds one" => "#{ODD}#{HOW}Array.public_send(HOW, ODD)",
+  "a computed send, a made one" => "#{HOW}Array.public_send(HOW, Module.new { def count(*) = \"s\" })",
+  "a computed send, a made one in a module" => "#{HOW}module Shop\n  Array.public_send(HOW, Module.new { def count(*) = \"s\" })\nend",
+  "a computed send, the module that extend gives back" => "#{LOUD}#{HOW}Array.public_send(HOW, Loud.extend(Comparable))",
+  "a computed send, the module that include gives back" => "#{LOUD}#{HOW}Array.public_send(HOW, Loud.include(Comparable))",
+  "a computed send, by constants" => "module Shop\n  module Loud\n    def count(*) = \"s\"\n  end\nend\n#{HOW}Shop.constants.each { |name| Array.public_send(HOW, Shop.const_get(name)) }",
+  "a computed send, self of a module's module" => "#{HOW}#{PUT}module Loud\n  extend Putting\n  def count(*) = \"s\"\nend\nLoud.put",
+  "a method object of prepend" => "#{LOUD}[Loud].each(&Array.method(:prepend))",
+  "a method object, a constant that holds one" => "#{ODD}Array.method(:prepend).call(ODD)",
+  "a method object, the module that extend gives back" => "#{LOUD}Array.method(:prepend).call(Loud.extend(Comparable))",
+  "bind_call of prepend" => "#{LOUD}Module.instance_method(:prepend).bind_call(Array, Loud.extend(Comparable))",
+  "a symbol's proc" => "#{LOUD}:prepend.to_proc.call(Array, Loud.extend(Comparable))",
+  "reduce" => "#{LOUD}[Array, Loud.extend(Comparable)].reduce(:prepend)",
+  "in a when" => "#{LOUD}case 1\nwhen Array.prepend(Loud) then 1\nend",
+  "in a rescue" => "#{LOUD}begin\n  raise \"a\"\nrescue *[(Array.prepend(Loud); StandardError)]\nend",
+  "in a pattern" => "#{LOUD}case 1\nin ^(Array.prepend(Loud)) then 1\nelse 2\nend",
+  "in a question's argument" => "#{LOUD}[].is_a?(Array.prepend(Loud))",
+  "in a when, a method" => "#{LOUD}def pick(mod) = Array.prepend(mod)\ncase 1\nwhen pick(Loud) then 1\nend",
+  "an eval with a filled part" => "#{LOUD}part = \"ud\"\neval(\"Array.prepend(Lo\#{part})\")",
+  "an eval of two texts" => "#{LOUD}eval(\"Array.prepend(\" + \"Loud)\")",
+  "an eval of a constant" => "#{LOUD}CODE = \"Array.prepend(Loud)\"\neval(CODE)",
+  "an eval of a heredoc" => "#{LOUD}eval(<<~CODE)\n  class Array\n    prepend Loud\n  end\nCODE",
+  "a class_eval of a heredoc with a filled part" => "#{LOUD}word = \"prepend\"\nArray.class_eval(<<~CODE)\n  \#{word} Loud\nCODE",
+  "a method made of the module's" => "#{LOUD}Array.define_method(:count, Loud.instance_method(:count))",
+  "methods made of the module's" => "#{LOUD}Loud.instance_methods(false).each { |name| Array.define_method(name, Loud.instance_method(name)) }",
+  "an object of the class" => "#{LOUD}class Array\n  def self.new_loud = new.extend(Loud)\nend\nclass Box\n  def go = Array.new_loud.count\nend",
+  "extend on one object" => "#{LOUD}class Box\n  def go = [1].extend(Loud).count\nend",
+  "extend on a held one" => "#{LOUD}ROWS = [1, 2]\nROWS.extend(Loud)\nclass Box\n  def go = ROWS.count\nend",
+  "a module that prepends itself by a hook" => "module Hooked\n  def self.extended(base) = Array.public_send(%w[pre pend].join, base)\nend\nmodule Loud\n  extend Hooked\n  def count(*) = \"s\"\nend",
+  "method_added's owner" => "class Module\n  def method_added(name) = (Array.public_send(%w[pre pend].join, self) if name == :count && self != Array && !(self < Quiet) && instance_of?(Module))\nend\n#{LOUD}",
+  "ObjectSpace" => "#{LOUD}ObjectSpace.each_object(Module) { |mod| Array.prepend(mod) if mod.name == [\"Lo\", \"ud\"].join }",
+  "a concern's class methods" => "module Loud\n  def self.included(base) = base.extend(ClassMethods)\n  module ClassMethods\n    def basename(*) = 1\n  end\nend\nFile.include(Loud)\nclass Box\n  def go = File.basename(\"a\")\nend",
+  "local class: a computed send, made" => "#{HOW}[Array].each { |c| c.public_send(HOW, Module.new { def count(*) = \"s\" }) }",
+  "local class: a computed send, made in a module" => "#{HOW}module Shop\n  [Array].each { |c| c.public_send(HOW, Module.new { def count(*) = \"s\" }) }\nend",
+  "local class: a computed send, a held one" => "#{ODD}#{HOW}[Array].each { |c| c.public_send(HOW, ODD) }",
+  "local class: a computed send, extend" => "#{LOUD}#{HOW}[Array].each { |c| c.public_send(HOW, Loud.extend(Comparable)) }",
+  "local class: a computed send, include" => "#{LOUD}#{HOW}[Array].each { |c| c.public_send(HOW, Loud.include(Comparable)) }",
+  "local class: a computed send, private_class_method" => "#{LOUD}#{HOW}[Array].each { |c| c.public_send(HOW, Loud.tap { }) }",
+  "local class: a computed send, by constants" => "module Shop\n  module Loud\n    def count(*) = \"s\"\n  end\nend\n#{HOW}[Array].each { |c| Shop.constants.each { |name| c.public_send(HOW, Shop.const_get(name)) } }",
+  "local class: a computed send, a method of the module" => "#{HOW}module Loud\n  extend self\n  def count(*) = \"s\"\n  def me = itself\nend\n[Array].each { |c| c.public_send(HOW, Loud.me) }",
+  "local class: a computed send, self of a helper module" => "#{HOW}module Me\n  def me = itself\nend\nmodule Loud\n  extend Me\n  def count(*) = \"s\"\nend\n[Array].each { |c| c.public_send(HOW, Loud.me) }",
+  "local class: a computed send, self in a module's method" => "#{HOW}module Me\n  def put(c) = c.public_send(HOW, self)\nend\nmodule Loud\n  extend Me\n  def count(*) = \"s\"\nend\nLoud.put(Array)",
+  "local class: a computed send, self in a class's method" => "#{HOW}class Module\n  def put(c) = c.public_send(HOW, self)\nend\n#{LOUD}Loud.put(Array)",
+  "local class: an instance_method's owner" => "#{LOUD}#{HOW}[Array].each { |c| c.public_send(HOW, Loud.instance_method(:count).owner) }",
+  "local class: ancestors" => "#{LOUD}#{HOW}[Array].each { |c| c.public_send(HOW, Loud.ancestors.first) }",
+  "local class: an own class's included modules" => "#{LOUD}#{HOW}class Till\n  include Loud\nend\n[Array].each { |c| c.public_send(HOW, Till.included_modules.first) }",
+  "local class: an own object's singleton" => "#{LOUD}#{HOW}class Till\n  include Loud\nend\n[Array].each { |c| c.public_send(HOW, Till.instance_method(:count).owner) }",
+  "local class: included hands its module on" => "#{HOW}class Till\n  def self.include(*mods) = (mods.each { |m| [Array].each { |c| c.public_send(HOW, m) } }; super)\nend\n#{LOUD}class Till\n  include Loud\nend",
+  "local class: an own ==" => "#{LOUD}#{HOW}class Till\n  def ==(other) = [Array].each { |c| c.public_send(HOW, other) }\nend\nTill.new == Loud",
+  "local class: an own describe" => "#{LOUD}#{HOW}def describe(mod) = [Array].each { |c| c.public_send(HOW, mod) }\ndescribe Loud",
+  "local class: an own ===, in a when" => "#{LOUD}#{HOW}class Till\n  def ===(other) = [Array].each { |c| c.public_send(HOW, other) }\nend\ncase Loud\nwhen Till.new then 1\nend",
+  "local class: the when's own class" => "#{HOW}module Loud\n  def count(*) = \"s\"\n  def self.===(other) = other.public_send(HOW, itself)\nend\ncase Array\nwhen Loud then 1\nend",
+  "local class: a method object, a held one" => "#{ODD}[Array].each { |c| c.method(:prepend).call(ODD) }",
+  "local class: a method object, extend" => "#{LOUD}[Array].each { |c| c.method(:prepend).call(Loud.extend(Comparable)) }",
+  "local class: a method object, own by constants" => "module Shop\n  module Loud\n    def count(*) = \"s\"\n  end\nend\n[Array].each { |c| Shop.constants.map { Shop.const_get(_1) }.each(&c.method(:prepend)) }",
+  "local class: reduce by constants" => "module Shop\n  module Loud\n    def count(*) = \"s\"\n  end\nend\n[Array, *Shop.constants.map { Shop.const_get(_1) }].reduce(:prepend)",
+  "local class: a method made of the module's" => "#{LOUD}[Array].each { |c| c.define_method(:count, Loud.instance_method(:count)) }",
+  "local class: methods made of the module's" => "#{LOUD}[Array].each { |c| Loud.instance_methods(false).each { |name| c.define_method(name, Loud.instance_method(name)) } }",
+  "local object: extend, held by a constant" => "#{LOUD}#{HOW}ROWS = [1, 2]\n[ROWS].each { |row| row.public_send(%w[ext end].join, Loud.extend(Comparable)) }\nclass Box\n  def go = ROWS.count\nend",
+  "control, a question" => "#{LOUD}[].is_a?(Loud)\nLoud === 1\ncase 1\nwhen Loud then 1\nend",
+  "control, an own class by a path" => "#{LOUD}module Shop; end\nclass Shop::Till\n  include Loud\nend"
+}.freeze
+ONLY = ENV["ONLY"] && Regexp.new(ENV["ONLY"])
+CASES = FORMS.select { |name,| ONLY.nil? || name.match?(ONLY) }.map { |name, code| [name, "#{BOX}#{code}\n", "Box.new.go", "Box#go"] }.freeze
