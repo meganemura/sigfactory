@@ -2,9 +2,7 @@
 
 # Runs has_rich_text on a model of its own, and reads both methods it
 # makes: on a new record, on one with a text, on that one read again, and
-# on one with a blank text. The rich text here is a model of this file with
-# the column and the delegates of Action Text's own, which needs Active
-# Storage, and the shop has none.
+# on one with a blank text.
 
 require_relative "../../../conformance"
 require_relative "../without_engine"
@@ -13,19 +11,8 @@ Contracts::Conformance.run("rich_text_readers", database: :memory, plan: :requir
   WithoutEngine.load
 
   check.table(:sigfactory_letters)
-  check.table(:sigfactory_rich_texts) { |t| t.string :name; t.text :body; t.string :record_type; t.integer :record_id }
-  unless ActionText.const_defined?(:RichText, false) && ActionText::RichText.method_defined?(:body)
-    ActionText.send(:remove_const, :RichText) if ActionText.const_defined?(:RichText, false)
-    ActionText.const_set(:RichText, Class.new(ActiveRecord::Base) do
-      def self.name = "ActionText::RichText"
-      self.table_name = "sigfactory_rich_texts"
-      serialize :body, coder: ActionText::Content
-      belongs_to :record, polymorphic: true
-      delegate :blank?, :empty?, :present?, to: :to_plain_text
-      def to_plain_text = body&.to_plain_text.to_s
-    end)
-  end
-  WithoutEngine.edited(ActionText::RichText)
+  WithoutEngine.rich_text
+  check.table(ActionText::RichText.table_name) { |t| t.string :name; t.text :body; t.string :record_type; t.integer :record_id; t.timestamps }
   Object.const_set(:SigfactoryLetter, Class.new(ActiveRecord::Base) { self.table_name = "sigfactory_letters" })
   SigfactoryLetter.include(ActionText::Attribute) unless SigfactoryLetter.respond_to?(:has_rich_text)
   SigfactoryLetter.has_rich_text(:content)

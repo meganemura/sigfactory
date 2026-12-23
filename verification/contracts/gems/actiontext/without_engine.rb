@@ -30,7 +30,21 @@ module WithoutEngine
     rich_text
   end
 
-  # A stand-in for the rich text, a model that needs Active Storage.
+  # The gem's own rich text, a model that needs Active Storage: where the
+  # application boots none, no text has an attachment, and the macro gives
+  # only the writer that a save calls.
+  def rich_text
+    unless ActionText.const_defined?(:RichText)
+      require File.join(app, "models/action_text/record")
+      storage = Object.const_defined?(:ActiveStorage) ? ActiveStorage : Object.const_set(:ActiveStorage, Module.new)
+      storage.const_set(:Blob, Class.new) unless storage.const_defined?(:Blob)
+      ActionText::Record.define_singleton_method(:has_many_attached) { |name, **| define_method(:"#{name}=") { |_| } } unless ActionText::Record.respond_to?(:has_many_attached)
+      require File.join(app, "models/action_text/rich_text")
+    end
+    edited(ActionText::RichText)
+  end
+
+  # A stand-in for the rich text where only its editor is read.
   def stand_in
     ActionText.const_set(:RichText, Class.new) unless ActionText.const_defined?(:RichText)
     edited(ActionText::RichText)
