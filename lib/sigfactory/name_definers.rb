@@ -167,8 +167,9 @@ module Sigfactory
                elsif CORE.include?(owner) then "core"
                else @classes.include?(owner) ? "class" : "module"
                end
+        # An app may give String another ==, whose answer is no true or false.
         Definer.new(owner: owner, name: name == "initialize" ? "new" : name, kind: kind, hidden: @hidden.include?([owner, name]), keywords: each.all? { |method, _| method.keywords },
-                    within: within.include?(owner), extended: last == "ClassMethods" || extended.include?(owner) || @extended.include?(owner) || each.any? { |method, _| @extended.include?("#{method.library} #{last}") }, places: each.flat_map { |_, places| places.to_a }.uniq.sort)
+                    within: within.include?(owner), extended: last.eql?("ClassMethods") || extended.include?(owner) || @extended.include?(owner) || each.any? { |method, _| @extended.include?("#{method.library} #{last}") }, places: each.flat_map { |_, places| places.to_a }.uniq.sort)
       end
       made += BUILT_IN.map do |full, places|
         owner, _, name = full.partition(".")
