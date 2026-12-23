@@ -296,6 +296,15 @@ class ContractsTest < Minitest::Test
       actionpack/request_and_response: ActionController::Metal#request
       actionpack/request_and_response: ActionController::Metal#response
       actionpack/request_and_response: ActionDispatch::Response#headers
+      actionview/html_results: ActionView::Helpers::AssetTagHelper#image_tag
+      actionview/html_results: ActionView::Helpers::FormHelper#form_with
+      actionview/html_results: ActionView::Helpers::OutputSafetyHelper#raw
+      actionview/html_results: ActionView::Helpers::OutputSafetyHelper#safe_join
+      actionview/html_results: ActionView::Helpers::TagHelper#content_tag
+      actionview/html_results: ActionView::Helpers::TagHelper#tag
+      actionview/html_results: ActionView::Helpers::UrlHelper#button_to
+      actionview/html_results: ActionView::Helpers::UrlHelper#link_to
+      actionview/html_results: String#html_safe
       activemodel/model_errors: ActiveModel::Validations#errors
       activesupport/zone_times: Time::<<self#current
       activesupport/zone_times: Time::<<self#zone

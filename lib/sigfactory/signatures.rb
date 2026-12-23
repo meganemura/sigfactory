@@ -1184,6 +1184,7 @@ module Sigfactory
       # @rbs @record_hosts: Set[String]?
       # @rbs @column_tags: Hash[bool, Hash[String, Integer]]
       # @rbs @view_helpers: Hash[Array[String], Set[String]]
+      # @rbs @base_helpers: Array[String]
       # @rbs @mixed_helper_holders: Hash[String, Array[String]]?
       # @rbs @tested: Hash[String, String]
       # @rbs @mailer_forwards: bool
@@ -1749,11 +1750,21 @@ module Sigfactory
         views = @facts.views.select { view_helpers(_1).include?(name) }
         return [] if views.empty?
 
-        fellows = views.map { view_helpers(_1) }.reduce(:&).to_a.sort - [name, *answered_helpers(name)]
+        fellows = views.map { view_helpers(_1) }.reduce(:&).to_a.sort - [name, *answered_helpers(name), *base_helpers]
         shared = views.map { |view| view.helper_methods.map(&:name).to_set }.reduce(:&)
         helpers = fellows.flat_map { |fellow| namespace_named(fellow)&.defined_methods || [] }
         given = views.first&.helper_methods || []
         [*helpers, *given.select { shared.include?(_1.name) }].select { !_1.singleton && _1.visibility == "public" }.uniq(&:name)
+      end
+
+      # The modules of Action View that ActionView::Base holds and declares
+      # itself. A helper module that includes one of them again, as a gem's
+      # does, adds nothing to the view: Ruby keeps the place the module has
+      # in ActionView::Base. An untyped copy in the interface would hide the
+      # type the module's own signature gives the method.
+      #: () -> Array[String]
+      def base_helpers
+        @base_helpers ||= known?("ActionView::Base") ? (lineage(["ActionView::Base"]) - ["ActionView::Base"]).select { known?(_1) } : []
       end
 
       # The modules that a helper of views and classes includes, itself or
@@ -3695,7 +3706,7 @@ module Sigfactory
       # @rbs types: Hash[[String, String], String]
       #: (Facts::TypedMethod, String, Hash[[String, String], String]) -> String?
       def obstruction(answer, type, types)
-        answer.ahead.each do |ahead|
+        reached_ahead(answer).each do |ahead|
           name = ahead.name
           next if name && ahead.kind == "class" && (!known?(name) || instance_method?(name, answer.name))
           # A singleton is named by its object. Its own def hides the method
@@ -3714,6 +3725,14 @@ module Sigfactory
         end
         nil
       end
+
+      # What answers ahead of the owner where a checked call can reach it.
+      # A module that stands ahead only in classes that no signature names,
+      # as the one Action View includes in the objects that build its form
+      # fields, answers no call the checker reads.
+      # @rbs answer: Facts::TypedMethod
+      #: (Facts::TypedMethod) -> Array[Facts::Ahead]
+      def reached_ahead(answer) = answer.ahead.reject { |ahead| ahead.within&.none? { known?(_1) } }
 
       # Whether the class named is the one whose own object the owner is, or
       # a superclass of it.
@@ -3970,7 +3989,7 @@ module Sigfactory
             place = [answer.gem, answer.path].compact.join("/")
             return "#{call}, which it calls on self, is defined #{place.empty? ? "where Ruby names no file" : "in #{place}"}, not where the contract read it"
           end
-          ahead = answer.ahead.find { !member.by.include?("#{_1.name}##{name}") } or next
+          ahead = reached_ahead(answer).find { !member.by.include?("#{_1.name}##{name}") } or next
           return "#{ahead.name || "a #{ahead.kind} with no name"} answers #{name} ahead of #{owner}, which it calls on self"
         end
         nil
