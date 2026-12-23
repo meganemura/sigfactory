@@ -2509,8 +2509,9 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs apart: Hash[String, String]
     # @rbs mixed: Set[String]?
-    #: (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?) -> NilCalls?
-    def nil_calls(facts, declared, texts, apart, mixed)
+    # @rbs project: Project | ScarpProject
+    #: (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?, Project | ScarpProject) -> NilCalls?
+    def nil_calls(facts, declared, texts, apart, mixed, project)
       answers = facts.nil_answers or return
       every = apart.merge(texts)
       spaces = facts.namespaces + (facts.outside || []).map(&:namespace) + every.each_value.flat_map { Outline.of(_1, hooks: HOOKS) }
@@ -2519,8 +2520,9 @@ module Sigfactory
       # The booted app says what every def that the boot ran gave nil, one of
       # the checked files too.
       none = {} #: Hash[String, String]
+      operators = NilCalls.unasked(own_signatures + library_signatures(project).filter_map { |path, text| text unless path.to_s.start_with?(RBS::EnvironmentLoader::DEFAULT_CORE_ROOT.to_s) })
       NilCalls.new(answers, above, later_definitions(none, every, facts), every, mixed, kinds:,
-                   declared: ->(name) { NIL_ANCESTORS.any? { declared.answers?(_1, :instance, name) } || !(declared.interfaces_with(name) - NilCalls::OPERATOR_INTERFACES).empty? }) do |name|
+                   declared: ->(name) { NIL_ANCESTORS.any? { declared.answers?(_1, :instance, name) } || !(declared.interfaces_with(name) - operators).empty? }) do |name|
         (declared.module?(name) ? "module" : "class") if declared.declared?(name) && !declared.alias?(name)
       end
     end
@@ -3434,7 +3436,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       typed = checked - project.without_nil(checked)
       # The names that raise on nil (NilCalls), which the rounds alone
       # declare so: the files written at the end hold no such line.
-      nil_calls = nil_calls(facts, declared, texts, apart, elsewhere.mixed)
+      nil_calls = nil_calls(facts, declared, texts, apart, elsewhere.mixed, project)
       raising = Set.new #: Set[String]
       taken = Set.new #: Set[String]
       read = lambda do |found|
@@ -4377,10 +4379,18 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # @rbs writer: Signatures::Writer
     #: (Project | ScarpProject, Signatures::Writer) -> Set[Symbol]
     def self_changers(project, writer)
-      own = Declarations.app_files(@root).map { File.read(File.join(@root, _1), encoding: "UTF-8") }
-      libraries = Declarations.library_files(project.libraries(File.join(SIGNATURES, "x.rbs"))).map(&:last)
-      Declarations.other_selves([*own, *writer.files.values, *libraries])
+      Declarations.other_selves([*own_signatures, *writer.files.values, *library_signatures(project).map(&:last)])
     end
+
+    # The texts of the app's own signature files.
+    #: () -> Array[String]
+    def own_signatures = Declarations.app_files(@root).map { File.read(File.join(@root, _1), encoding: "UTF-8") }
+
+    # Each file of the library signatures that sigfactory's own are read with,
+    # with its text.
+    # @rbs project: Project | ScarpProject
+    #: (Project | ScarpProject) -> Array[[Pathname, String]]
+    def library_signatures(project) = Declarations.library_files(project.libraries(File.join(SIGNATURES, "x.rbs")))
 
     # Whether every exit of the def at place leaves unread each local this
     # cause would otherwise refuse the def for.

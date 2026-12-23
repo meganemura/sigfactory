@@ -69,9 +69,20 @@ module Sigfactory
     # Data class is no nil, and the last is only a result.
     OPERATOR_INTERFACES: Array[String]
 
+    # Those interfaces by the name in their own namespace.
+    OPERATOR_NAMES: Regexp
+
     MISSING: String
 
     PREPENDED: Regexp
+
+    # The interfaces of the list that no signature outside Ruby's own names,
+    # by the last part of the name: one that does, as
+    # `(RBS::Ops::_Add[untyped, untyped]) -> Integer | (nil) -> nil`, would
+    # take nil for such an object and never reach its overload for nil.
+    # @rbs signatures: Array[String]
+    # : (Array[String]) -> Array[String]
+    def self.unasked: (Array[String]) -> Array[String]
 
     # The signature that the rounds read, empty for no name. The checkers
     # join each overload of the other class with these, so the parameters are

@@ -62,8 +62,21 @@ module Sigfactory
       *%w[Add Subtract Times Divide Modulo Power LessThan GreaterThan LessThanOrEqual GreaterThanOrEqual LeftShift].map { "RBS::Ops::_#{_1}" },
       "Comparable::_CompareToZero", "Kernel::_RationalDiv", "String::_EncodeFallbackAref", "Data::_DataClass", "Time::_TimeoutNSecs"
     ].freeze #: Array[String]
+    # Those interfaces by the name in their own namespace.
+    OPERATOR_NAMES = /(?<![A-Za-z0-9_])(?:#{OPERATOR_INTERFACES.map { _1.split("::").last }.join("|")})(?![A-Za-z0-9_])/ #: Regexp
     MISSING = "method_missing" #: String
     PREPENDED = /\Aprepend of ([A-Z][\w:]*)\z/ #: Regexp
+
+    # The interfaces of the list that no signature outside Ruby's own names,
+    # by the last part of the name: one that does, as
+    # `(RBS::Ops::_Add[untyped, untyped]) -> Integer | (nil) -> nil`, would
+    # take nil for such an object and never reach its overload for nil.
+    # @rbs signatures: Array[String]
+    #: (Array[String]) -> Array[String]
+    def self.unasked(signatures)
+      asked = signatures.flat_map { _1.scan(OPERATOR_NAMES) }.to_set
+      OPERATOR_INTERFACES.reject { asked.include?(_1.split("::").last.to_s) }
+    end
 
     # The signature that the rounds read, empty for no name. The checkers
     # join each overload of the other class with these, so the parameters are
