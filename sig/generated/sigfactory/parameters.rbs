@@ -581,7 +581,9 @@ module Sigfactory
     # Why a super may hand the method arguments no call of it shows: a def
     # of the name in a prepended module, a class made at run time, or a
     # singleton stands in front of it. What the classes' own defs do is
-    # read from the hierarchy, before the calls.
+    # read from the hierarchy, before the calls. A `new` in front of a class's
+    # own hands initialize its arguments, and a class method is written there
+    # by its bare name.
     # @rbs method: Method
     # @rbs names: Array[Name]
     # : (Method, Array[Name]) -> String?
