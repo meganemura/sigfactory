@@ -35,17 +35,17 @@ SHOP = {
         def largest = [count(1), 1].max { |a, b| a <=> b }
         def rest = count(1) % 2
         def rest_of_nil = count(2) % 2
-        def pushed_to_nil = names(2) << "c"
+        def shifted = count(2) << 1
       end
     RUBY
   }
 }.freeze
 
+# The value of a run, as sigfactory's process has no class of the app's.
 CASES = [
-  *%w[greater not_greater added counted halved first_name no_name two_names twice largest rest].map { |name| [name, nil, "NilSum.new.#{name}", "NilSum##{name}"] },
-  ["added_to", nil, "NilSum.new.added_to(1r)", "NilSum#added_to"],
-  ["name_at", nil, "NilSum.new.name_at(0..1)", "NilSum#name_at"],
-  # What the script gives, once something runs it.
-  ["rest_of_nil", nil, ":odd", "NilSum#rest_of_nil"],
-  ["pushed_to_nil", nil, ":odd", "NilSum#pushed_to_nil"]
+  *{ "greater" => "true", "not_greater" => '"raised"', "added" => "4.5", "counted" => "4.5", "halved" => "0.75",
+     "first_name" => '"a"', "no_name" => "nil", "two_names" => '["a", "b"]', "twice" => '"bb"', "largest" => "3", "rest" => "1",
+     "added_to" => "4r", "name_at" => '["a", "b"]',
+     # What the script gives nil, once something runs it.
+     "rest_of_nil" => ":odd", "shifted" => ":odd" }.map { |name, value| [name, nil, value, "NilSum##{name}"] }
 ].freeze
