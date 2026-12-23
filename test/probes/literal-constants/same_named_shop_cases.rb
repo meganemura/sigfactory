@@ -7,6 +7,7 @@ SHOP = {
     # A module of the app opens the library's class: Ruby looks in the class
     # itself before the module around it, whose name the class does not show.
     "app/models/opened.rb" => <<~SRC,
+      require "net/http"
       module Opened
         SSL_IVNAMES = 5
         class ::Net::HTTP
@@ -23,6 +24,7 @@ SHOP = {
     # A class below the library's in a module of the app: the module around
     # comes first, and a path to the class goes to its ancestors.
     "app/models/lowered.rb" => <<~SRC,
+      require "net/http"
       module Lowered
         module Kept
           SSL_ATTRIBUTES = 5
@@ -36,6 +38,7 @@ SHOP = {
     SRC
     # The library's class gets the app's module.
     "app/models/handed.rb" => <<~SRC,
+      require "net/http"
       module Handed
         module Kept
           STATUS_CODES = 5
