@@ -61,6 +61,8 @@ module Sigfactory
 
     @library_names: bool
 
+    @literal_constants: bool
+
     @hypotheses: Array[String]
 
     @closed_world_unread: Hash[String, String]?
@@ -358,8 +360,7 @@ module Sigfactory
     # The type of each constant the booted app holds that the app's texts
     # settle (LiteralConstants), where the class of the value agrees. Every
     # Ruby file of the app is read, checked or not, since each may write the
-    # constant, as a test that stubs it does. Off by default
-    # (SIGFACTORY_LITERAL_CONSTANTS=1 turns it on), since it stands on
+    # constant, as a test that stubs it does. It stands on
     # LiteralConstants::PREMISE.
     # @rbs held: Hash[String, String]
     # : (Hash[String, String]) -> Hash[String, String]
@@ -369,7 +370,10 @@ module Sigfactory
     # ones, the templates, and the rest. The rest counts too: a file no list
     # names, such as `config/limits.rules`, may be loaded all the same, so a
     # file of any kind that Ruby would run is in it. The path is the file's
-    # own, not that of a link to it, as `__dir__` gives it. The text keeps
+    # own, not that of a link to it, as `__dir__` gives it. An asset counts
+    # only where another file spells its name, since a load of any path that
+    # is no Ruby file of the app takes every type away: `import "menu"` in a
+    # script for the browser is no import of Rake. The text keeps
     # bytes that are no UTF-8, as they may say that it is read wrong. This
     # is not the list of other_texts: a file there can take a type or a
     # finding of another rule away, so only this rule reads the wider one.

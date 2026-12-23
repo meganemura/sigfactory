@@ -1,0 +1,57 @@
+# Generated from lib/sigfactory/own_scripts.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the app's Ruby texts by path in, the paths of the scripts that run
+  # in a process of their own and never with the app's code out, as a
+  # `bin/bench` that starts containers and reads their output. What such a
+  # script does to a constant by a hidden name reaches no read in the app
+  # (LiteralConstants).
+  #
+  # A script is one whose first line names Ruby and whose name has no ending,
+  # so that `require` never finds it. Two questions decide, and each takes
+  # the spelling for an answer, whichever call may read it: does a text of
+  # the app spell the script's name, and does the script spell the path of a
+  # Ruby file of the app. A script that looks into folders, or that hands a
+  # path it computes to a call that runs a file, is none.
+  #
+  # It knows Prism and nothing of files or Rails.
+  module OwnScripts
+    # A first line with no option, since `-I` and `-r` name code as well.
+    FIRST: Regexp
+
+    # Ruby's load path. With it as it stands, a name with no folder finds a
+    # library.
+    PATHS: Array[Symbol]
+
+    # The calls that run a file, or code, by what they are given.
+    RUNS: Array[Symbol]
+
+    # What looks into folders.
+    FOLDERS: Array[String]
+
+    # texts and trees are the app's Ruby files, and others the texts of its
+    # other files, templates among them.
+    # @rbs texts: Hash[String, String]
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs others: Array[String]
+    # : (Hash[String, String], Hash[String, Prism::Node], Array[String]) -> Set[String]
+    def self.of: (Hash[String, String], Hash[String, Prism::Node], Array[String]) -> Set[String]
+
+    # The ways to end a path with the file's, with and without `.rb`. The
+    # name alone is one with `.rb`: without it, it is any word.
+    # : (String) -> Array[String]
+    def self.ends: (String) -> Array[String]
+
+    # Whether the script names no file of the app and hands no call that
+    # runs one a value that it computes.
+    # @rbs tree: Prism::Node
+    # @rbs ends: Set[String]
+    # : (Prism::Node, Set[String]) -> bool
+    def self.alone?: (Prism::Node, Set[String]) -> bool
+
+    # What the text spells in strings and symbols.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def self.strings: (Prism::Node) -> Array[String]
+  end
+end
