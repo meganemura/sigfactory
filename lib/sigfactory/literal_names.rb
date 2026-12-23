@@ -107,7 +107,8 @@ module Sigfactory
 
         spelled(arguments[place])
       end
-      values.none?(&:nil?) ? values.compact.uniq : nil
+      # With no call in the texts, whoever calls it is out of sight.
+      values.any? && values.none?(&:nil?) ? values.compact.uniq : nil
     end
 
     # Whether a text of code makes no method by an asked name, and none by a

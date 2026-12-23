@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "literal_names"
+require_relative "loaders"
 require_relative "outline"
 
 module Sigfactory
@@ -15,6 +16,11 @@ module Sigfactory
   # Pure: the nodes of each text in, a path out. It lists the uses that give
   # no name, so any other use counts. It knows Prism and nothing of files.
   class StructNames
+    # What calls a method by a name.
+    CALLERS = [*LiteralNames::SENDS, :try, :try!].freeze #: Array[Symbol]
+    # What writes rows that hold no object.
+    ROWS = %i[insert insert! insert_all insert_all! upsert upsert_all].freeze #: Array[Symbol]
+
     # @rbs @trees: Hash[String, Array[Prism::Node]]
     # @rbs @names: Set[Symbol]
 
@@ -28,7 +34,7 @@ module Sigfactory
     # The path of the first such text.
     #: () -> String?
     def place
-      @trees.each { |path, nodes| return path if handed?(nodes) }
+      @trees.each { |path, nodes| return path if loaded?(nodes) || handed?(nodes) }
       return if @trees.none? { |_, nodes| nodes.any? { struct?(_1) } }
 
       @names = collections
@@ -51,6 +57,68 @@ module Sigfactory
         next !made.include?(node.object_id) if struct?(node)
 
         (node.is_a?(Prism::StringNode) || node.is_a?(Prism::SymbolNode)) && node.unescaped.include?("OpenStruct")
+      end
+    end
+
+    # Whether a text lets a loader build an OpenStruct from data.
+    # @rbs nodes: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def loaded?(nodes)
+      loaders = Loaders.new(Set["OpenStruct"])
+      quiet = Set.new #: Set[Prism::Node]
+      quiet.compare_by_identity
+      nodes.any? do |node|
+        quiet << (node.receiver || node) if node.is_a?(Prism::CallNode) && apart?(node, nodes)
+        loaders.builds?(node) && !quiet.include?(node) && !(node.is_a?(Prism::CallNode) && apart?(node, nodes))
+      end
+    end
+
+    # Whether a call of a loader hands on no object that data names: a dump,
+    # a load of what a dump of an object gives, and rows for tables.
+    # @rbs call: Prism::CallNode
+    # @rbs nodes: Array[Prism::Node]
+    #: (Prism::CallNode, Array[Prism::Node]) -> bool
+    def apart?(call, nodes)
+      return true if dump?(call)
+      return dump?(call.arguments&.arguments&.first) if call.name == :load && call.receiver&.slice == "Marshal"
+
+      block = call.block
+      call.name == :load_stream && Loaders.yaml?(call.receiver) && block.is_a?(Prism::BlockNode) && rows?(call, block, nodes)
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def dump?(node) = node.is_a?(Prism::CallNode) && node.name == :dump && node.receiver&.slice == "Marshal"
+
+    # Whether a block only reads keys of the document that it is given, and
+    # hands what it reads to a table or takes a class by it.
+    # @rbs call: Prism::CallNode
+    # @rbs block: Prism::BlockNode
+    # @rbs nodes: Array[Prism::Node]
+    #: (Prism::CallNode, Prism::BlockNode, Array[Prism::Node]) -> bool
+    def rows?(call, block, nodes)
+      parameters = block.parameters
+      own = parameters.is_a?(Prism::BlockParametersNode) ? parameters.parameters : nil
+      name = own&.requireds&.first
+      return false unless name.is_a?(Prism::RequiredParameterNode) && own&.compact_child_nodes&.one?
+
+      inside = EveryValue.nodes(block)
+      parents = {} #: Hash[Prism::Node, Prism::Node]
+      parents.compare_by_identity
+      nodes.each { |node| node.compact_child_nodes.each { parents[_1] = node } }
+      return false unless parents[call].is_a?(Prism::StatementsNode)
+
+      inside.none? { |node| node != name && KeptObjects.written(node) == name.name } && inside.all? do |node|
+        next true unless node.is_a?(Prism::LocalVariableReadNode) && node.name == name.name
+
+        read = parents[node]
+        next false unless read.is_a?(Prism::CallNode) && read.name == :[] && read.receiver.equal?(node)
+
+        above = parents[read]
+        next above.name == :constantize && above.receiver.equal?(read) if above.is_a?(Prism::CallNode)
+
+        writer = parents[above] if above.is_a?(Prism::ArgumentsNode)
+        writer.is_a?(Prism::CallNode) && ROWS.include?(writer.name)
       end
     end
 
@@ -97,7 +165,12 @@ module Sigfactory
         return key?(node.arguments) && !own?(node.receiver, nodes) if node.name == :[]=
 
         given = node.arguments&.arguments || []
-        LiteralNames::SENDS.include?(node.name) && given.size > 1 && Outline.spelled(given.fetch(0)).nil?
+        name = given.first
+        return false unless CALLERS.include?(node.name) && name && Outline.spelled(name).nil?
+
+        given.size > 1 || name.is_a?(Prism::SplatNode) || name.is_a?(Prism::ForwardingArgumentsNode)
+      # `method(:[]=)`; a call that spells it so writes by a name in hand too.
+      when Prism::SymbolNode, Prism::StringNode then node.unescaped == "[]="
       else false
       end
     end
@@ -126,7 +199,7 @@ module Sigfactory
 
           parameters = block.parameters
           first = parameters.is_a?(Prism::BlockParametersNode) ? parameters.parameters&.requireds&.first : nil
-          first.is_a?(Prism::RequiredParameterNode) && first.name == node.name && block.location.start_offset <= node.location.start_offset && node.location.end_offset <= block.location.end_offset
+          first.is_a?(Prism::RequiredParameterNode) && first.name == node.name && EveryValue.nodes(block).none? { !_1.equal?(first) && KeptObjects.written(_1) == node.name } && block.location.start_offset <= node.location.start_offset && node.location.end_offset <= block.location.end_offset
         end
       else false
       end

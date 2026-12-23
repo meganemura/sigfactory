@@ -29,34 +29,33 @@ module Sigfactory
         next false unless node.is_a?(Prism::CallNode) && SUBSCRIBERS.include?(node.name)
 
         given = node.arguments&.arguments || []
-        next false if given.any? && given.none? { event?(_1) }
-        next true if node.name == :attach_to
+        # `subscribed(handler, name) { ... }` has them the other way round.
+        place = node.name == :subscribed ? 1 : 0
+        splat = given.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+        next false unless splat || given.size <= place || event?(given.fetch(place))
+        next true if splat || node.name == :attach_to
 
-        handlers = [*(node.block unless node.name == :subscribed), *given.reject { name?(_1) }].compact
-        handlers.map { |each| handler(each, nodes) }.any? { |each| each.nil? || keeps?(each, parents) } && handlers.any?
-      end
+        handlers = given.each_with_index.filter_map { |each, index| each unless index == place || each.is_a?(Prism::KeywordHashNode) } #: Array[Prism::Node]
+        block = node.block
+        handlers << block if block && place.zero?
+        handlers.any? { |each| (taken = handler(each, nodes)).nil? || keeps?(taken, parents) }
+      end || nodes.any? { |node| (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && SUBSCRIBERS.include?(node.unescaped.to_sym) }
     end
 
-    # Whether an argument may name an event of Active Record's, or is not
-    # shown to name another.
+    # Whether an argument may name an event of Active Record's: it does
+    # unless the text writes out another library's.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
     def self.event?(node)
-      return false if node.is_a?(Prism::LambdaNode)
-
       name = Outline.spelled(node)
-      name.nil? ? !node.is_a?(Prism::LocalVariableReadNode) : name.include?("active_record")
+      name.nil? || name.include?("active_record")
     end
 
-    # @rbs node: Prism::Node
-    #: (Prism::Node) -> bool
-    def self.name?(node) = !Outline.spelled(node).nil? || node.is_a?(Prism::RegularExpressionNode) || node.is_a?(Prism::ConstantReadNode)
-
-    # The block or the lambda that an event is handed to, false for the block
-    # that `subscribed` only runs, nil where the text does not show it.
+    # The block or the lambda that an event is handed to, nil where the text
+    # does not show it.
     # @rbs node: Prism::Node
     # @rbs nodes: Array[Prism::Node]
-    #: (Prism::Node, Array[Prism::Node]) -> (Prism::BlockNode | Prism::LambdaNode | false)?
+    #: (Prism::Node, Array[Prism::Node]) -> (Prism::BlockNode | Prism::LambdaNode)?
     def self.handler(node, nodes)
       case node
       when Prism::BlockNode, Prism::LambdaNode then node
@@ -71,12 +70,10 @@ module Sigfactory
 
     # Whether a block hands on what it is given of the event, or reads the
     # transaction of it.
-    # @rbs block: Prism::BlockNode | Prism::LambdaNode | false
+    # @rbs block: Prism::BlockNode | Prism::LambdaNode
     # @rbs parents: Hash[Prism::Node, Prism::Node]
-    #: (Prism::BlockNode | Prism::LambdaNode | false, Hash[Prism::Node, Prism::Node]) -> bool
+    #: (Prism::BlockNode | Prism::LambdaNode, Hash[Prism::Node, Prism::Node]) -> bool
     def self.keeps?(block, parents)
-      return false unless block
-
       nodes = EveryValue.nodes(block)
       names = nodes.filter_map { KeptObjects.written(_1) unless _1.is_a?(Prism::LocalVariableWriteNode) }
       nodes.any? do |node|

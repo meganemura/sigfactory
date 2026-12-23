@@ -20,29 +20,25 @@ module Sigfactory
     # : (Array[Prism::Node]) -> bool
     def self.transaction?: (Array[Prism::Node]) -> bool
 
-    # Whether an argument may name an event of Active Record's, or is not
-    # shown to name another.
+    # Whether an argument may name an event of Active Record's: it does
+    # unless the text writes out another library's.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def self.event?: (Prism::Node) -> bool
 
-    # @rbs node: Prism::Node
-    # : (Prism::Node) -> bool
-    def self.name?: (Prism::Node) -> bool
-
-    # The block or the lambda that an event is handed to, false for the block
-    # that `subscribed` only runs, nil where the text does not show it.
+    # The block or the lambda that an event is handed to, nil where the text
+    # does not show it.
     # @rbs node: Prism::Node
     # @rbs nodes: Array[Prism::Node]
-    # : (Prism::Node, Array[Prism::Node]) -> (Prism::BlockNode | Prism::LambdaNode | false)?
-    def self.handler: (Prism::Node, Array[Prism::Node]) -> (Prism::BlockNode | Prism::LambdaNode | false)?
+    # : (Prism::Node, Array[Prism::Node]) -> (Prism::BlockNode | Prism::LambdaNode)?
+    def self.handler: (Prism::Node, Array[Prism::Node]) -> (Prism::BlockNode | Prism::LambdaNode)?
 
     # Whether a block hands on what it is given of the event, or reads the
     # transaction of it.
-    # @rbs block: Prism::BlockNode | Prism::LambdaNode | false
+    # @rbs block: Prism::BlockNode | Prism::LambdaNode
     # @rbs parents: Hash[Prism::Node, Prism::Node]
-    # : (Prism::BlockNode | Prism::LambdaNode | false, Hash[Prism::Node, Prism::Node]) -> bool
-    def self.keeps?: (Prism::BlockNode | Prism::LambdaNode | false, Hash[Prism::Node, Prism::Node]) -> bool
+    # : (Prism::BlockNode | Prism::LambdaNode, Hash[Prism::Node, Prism::Node]) -> bool
+    def self.keeps?: (Prism::BlockNode | Prism::LambdaNode, Hash[Prism::Node, Prism::Node]) -> bool
 
     # Whether a call on the event or its payload gives nothing of the
     # transaction.

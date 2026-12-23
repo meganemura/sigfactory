@@ -39,12 +39,28 @@ class EveryValueTest < Minitest::Test
     "a string that takes a method away" => "Order.class_eval(\"undef to_s\")\n",
     "an undefined method by its name" => "class Order\n  undef_method :nil?\nend\n",
     "an undef" => "class Order\n  undef nil?\nend\n",
+    "a struct written by send" => "row = OpenStruct.new(a: 1)\nrow.send(:[]=, key, 1)\n",
+    "a struct written by a list" => "row = OpenStruct.new(a: 1)\nrow.public_send(*list)\n",
+    "a struct written by a method object" => "row = OpenStruct.new(a: 1)\nrow.method(:[]=).call(key, 1)\n",
+    "a struct in a block of a Hash" => "Hash.new { |row, key| row = OpenStruct.new(a: 1); row[key] = 1; row }\n",
+    "a struct in a text of YAML" => "YAML.unsafe_load(text)\n",
+    "a struct in marshaled data" => "Marshal.load(text)\n",
+    "a document of YAML that is kept" => "YAML.load_stream(file) { |document| keep(document) }\n",
+    "a document of YAML with a new value" => "YAML.load_stream(file) { |document| document = OTHER; keep(document[:a]) }\n",
+    "a send of a kind on self" => "class Order\n  def make(kind, name) = send(kind, name) { 3 }\nend\n",
+    "a send of a list on self" => "class Order\n  def make(list) = send(*list) { 3 }\nend\n",
+    "a question by a name in hand" => "class Order\n  def self.ask(names) = names.each { |name| define_method(:\"\#{name}?\") { 3 } }\nend\n",
     "an undefined method" => "class Order\n  undef_method(*instance_methods)\nend\n"
   }.freeze
 
   # What gives no value another body.
   KEPT = {
     "nothing" => "",
+    "rows of YAML" => "YAML.load_stream(file) { |document| document[\"name\"].constantize.insert_all!(document[\"rows\"]) }\n",
+    "plain YAML" => "YAML.load_file(path)\n",
+    "a copy" => "Marshal.load(Marshal.dump(order))\nMarshal.dump(order)\n",
+    "a send of a literal on self" => "class Order\n  def make(name) = send(:keep, name)\nend\n",
+    "a size by a name in hand" => "class Order\n  def self.ask(names) = names.each { |name| define_method(:\"\#{name}_size\") { 3 } }\nend\n",
     "calls" => "x.nil?\n!x\n",
     "a block pass" => "orders.reject(&:nil?)\n",
     "a send" => "order.public_send(:nil?)\norder.try(:nil?)\n",
@@ -116,6 +132,69 @@ class EveryValueTest < Minitest::Test
       "def blocked(name) = assert_raises(Vips::Error) { Vips::Image.public_send(name, path) }\nblocked(:magickload)\n", "rescue_from(Vips::Error)\n"
     ]
   }.freeze
+
+  # The methods of a library that define one by a name they are handed.
+  DEFINERS = [
+    ["ActiveRecord::Scoping::Named::ClassMethods", "scope", "module", ["0"], { extended: true, keywords: true }],
+    ["Data", "define", "singleton", ["0+"], {}],
+    ["Struct", "new", "singleton", ["0+"], {}],
+    ["Tools::DSL", "let", "module", ["0"], {}],
+    ["Tools::Row", "attach", "class", ["1"], {}],
+    ["Tools::Keys", "assign", "module", ["0"], { hidden: true }],
+    ["Module", "mattr_accessor", "core", %w[0+ prefix:], { keywords: true }]
+  ].map do |owner, name, kind, places, given|
+    Sigfactory::NameDefiners::Definer.new(owner: owner, name: name, kind: kind, places: places, hidden: false, keywords: false, within: false, extended: false, **given)
+  end.freeze
+
+  # The texts that hand such a method a name in hand.
+  HANDED = [
+    "class Order\n  def self.make(names) = Data.define(*names)\nend\n", "def make(name) = Struct.new(name)\n", "KIND = Data\ndef make(name) = KIND.define(name)\n", "kind = Data\nkind.define(*names)\n",
+    "class Order\n  def self.make(name) = scope(name, -> { all })\nend\n", "Order.scope(name, -> { all })\n", "kind.scope(name.to_sym)\n", "Order.send(:scope, name)\n", "kind.scope(\"n\#{x}?\")\n",
+    "class Order\n  def self.scope(name) = super\nend\n", "class Order\n  def self.scope(name, body) = super(name, body)\nend\n", "describe Order do\n  let(name) { 1 }\nend\n",
+    "row.attach(1, name)\n", "order.send(:assign, name)\n", "mattr_accessor name\n", "mattr_accessor :a, prefix: name\n", "mattr_accessor :a, **options\n", "def make(...) = Data.define(...)\n"
+  ].freeze
+  # The ones that hand it no such name, or reach another method.
+  UNHANDED = [
+    "Data.define(:page)\nStruct.new(:page, \"size\")\n", "scope :open, -> { where(open: true) }\n", "Order.scope(:open, body)\n", "kind.scope(\"by_\#{x}\")\n", "Order.scope :open, extending: name\n",
+    "class Order\n  def attach(name, io) = io\n  def make(io) = attach(1, io)\nend\n", "class Order\n  def self.scope(name) = name\nend\nOrder.scope(name)\n",
+    "Page = Data.define(:name)\nPage.new(name)\nOrder.new(name)\n", "Order.define(name)\n", "class Order\n  def make(name) = let(name)\nend\n", "order.assign(name)\n", "row = Row.new(1)\nrow.scope(order)\n",
+    "mattr_accessor :a, default: value\n", "class Order\n  def make(kind) = kind.scope(self)\nend\n", "row.attach(name)\n"
+  ].freeze
+
+  def test_a_name_in_hand_that_a_library_makes_a_method_by_takes_the_name_away
+    left = HANDED.select { |text| value(text, definers: DEFINERS).names.key?("nil?") }
+
+    assert_empty left
+  end
+
+  def test_another_value_for_such_a_method_keeps_every_name
+    lost = UNHANDED.filter_map { |text| [text, value(text, definers: DEFINERS).reasons.compact.first] unless value(text, definers: DEFINERS).names.size == 11 }
+
+    assert_empty lost
+  end
+
+  # The boot ran what stands in no def and no block, and the routes.
+  def test_a_name_that_the_boot_handed_on_is_in_what_the_booted_app_says
+    texts = ["class Order\n  scope name, -> { all }\nend\n", "Rails.application.routes.draw do\n  constraints(a: 1) { scope name }\nend\n"]
+    texts.each do |text|
+      assert value(text, ran: Set["a.rb"], definers: DEFINERS).names.key?("nil?"), text
+      refute value(text, definers: DEFINERS).names.key?("nil?"), text
+    end
+
+    refute value("class Order\n  def self.make(name) = scope(name)\nend\n", ran: Set["a.rb"], definers: DEFINERS).names.key?("nil?")
+  end
+
+  def test_self_of_a_template_is_no_object_of_a_library
+    template = Struct.new(:path, :handler, :code).new("a", "erb", "attach(1, name)")
+
+    assert value("", templates: [template], definers: DEFINERS).names.key?("nil?")
+    refute value("attach(1, name)", definers: DEFINERS).names.key?("nil?")
+  end
+
+  # The bash of `bin/setup` is no Ruby.
+  def test_a_text_that_is_no_ruby_hands_nothing_on
+    assert value("eval \"$(tool env)\nmattr_accessor name; fi\n", definers: DEFINERS).reasons.fetch("nil?").nil?
+  end
 
   # A template of each handler with whether its builder stays a receiver.
   TEMPLATES = {
@@ -244,8 +323,8 @@ class EveryValueTest < Minitest::Test
 
   def answers = Sigfactory::EveryValue::NAMES.to_h { [_1, answer("bool")] }
 
-  def value(text, given = answers, ran: Set[], templates: [])
+  def value(text, given = answers, ran: Set[], templates: [], definers: [])
     texts = { "a.rb" => text }
-    Sigfactory::EveryValue.new(given, Sigfactory::Redefined.definitions(texts), texts, ran, templates)
+    Sigfactory::EveryValue.new(given, Sigfactory::Redefined.definitions(texts), texts, ran, templates, definers)
   end
 end

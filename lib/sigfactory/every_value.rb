@@ -7,6 +7,7 @@ require_relative "closed_world"
 require_relative "every_answer"
 require_relative "facts"
 require_relative "event_payloads"
+require_relative "handed_names"
 require_relative "kept_objects"
 require_relative "literal_names"
 require_relative "struct_names"
@@ -44,6 +45,8 @@ module Sigfactory
     # @rbs @code: Hash[String, String]
     # @rbs @literal: LiteralNames
     # @rbs @open: String?
+    # @rbs @handed: HandedNames?
+    # @rbs @definers: Array[NameDefiners::Definer]
     # @rbs @opened: bool
     # @rbs @reasons: Hash[String, String?]?
 
@@ -95,8 +98,9 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs ran: Set[String]
     # @rbs templates: Array[Facts::Template]
-    #: (Hash[String, Facts::EveryAnswer], Array[Redefined::Definition], Hash[String, String], Set[String], Array[Facts::Template]) -> void
-    def initialize(answers, definitions, texts, ran, templates)
+    # @rbs definers: Array[NameDefiners::Definer]
+    #: (Hash[String, Facts::EveryAnswer], Array[Redefined::Definition], Hash[String, String], Set[String], Array[Facts::Template], Array[NameDefiners::Definer]) -> void
+    def initialize(answers, definitions, texts, ran, templates, definers)
       @answers = answers
       @definitions = definitions.reject { _1.names.nil? && _1.label.match?(MIXED) }
       # What a template hands on counts as what a text does.
@@ -104,6 +108,8 @@ module Sigfactory
       @texts = texts.merge(@code)
       @open = nil
       @opened = false
+      @handed = nil
+      @definers = definers
       @literal = LiteralNames.new(@texts)
       @ran = ran
       @templates = templates
@@ -133,6 +139,12 @@ module Sigfactory
       defined = @definitions.find { |each| defines?(each, asked) }
       return "of the definition at #{defined.path}:#{defined.line}" if defined
 
+      handed = handed_names.places(asked).first
+      return "#{handed} hands a name to a method that defines one" if handed
+
+      path = @texts.keys.find { |each| tree(each).any? { gives?(_1, each, asked) } }
+      return "#{path} may define one on self by a computed name" if path
+
       path = @texts.keys.find { spells?(_1, name) }
       return "#{path} spells it" if path
 
@@ -158,7 +170,36 @@ module Sigfactory
       return true if definition.names&.include?(EveryAnswer::MISSING)
       return !@literal.settled?(definition.path, definition.line, asked) if definition.names.nil?
 
+      # `define_method(:"#{name}?")` makes any name of the form.
+      return true if definition.names.any? { |each| each.is_a?(Regexp) && asked.any? { |name| each.match?(name) } }
+
       asked.any? { |name| ClosedWorld.gives_in_sight?(definition, name) { Outline.spelled_names(tree(definition.path).first || Prism.parse("").value, [name]).to_set } }
+    end
+
+    #: () -> HandedNames
+    def handed_names
+      handed = @handed
+      return handed if handed
+
+      # A shell script or a file for another tool is no Ruby.
+      trees = @texts.keys.select { Prism.parse_success?(@texts.fetch(_1)) }.to_h { [_1, tree(_1).fetch(0)] }
+      @handed = HandedNames.new(trees, @ran, @code.keys.to_set, @definers)
+    end
+
+    # Whether a call on self runs a method by a name that no text settles with
+    # what defines another, as `send(kind, name) { 3 }` does.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs asked: Array[String]
+    #: (Prism::Node, String, Array[String]) -> bool
+    def gives?(node, path, asked)
+      return false unless node.is_a?(Prism::CallNode) && LiteralNames::SENDS.include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+
+      given = node.arguments&.arguments || []
+      name = given.first or return false
+      return false unless Outline.spelled(name).nil? && (given.size > 1 || name.is_a?(Prism::SplatNode) || name.is_a?(Prism::ForwardingArgumentsNode))
+
+      !@literal.settled?(path, (node.message_loc || node.location).start_line, asked)
     end
 
     # The text that may make a class that answers names by method_missing:
@@ -186,7 +227,7 @@ module Sigfactory
       return @open if @opened
 
       @opened = true
-      @open = StructNames.new(@texts.keys.to_h { [_1, tree(_1)] }).place if @texts.any? { |_, text| text.include?("OpenStruct") }
+      @open = StructNames.new(@texts.keys.to_h { [_1, tree(_1)] }).place
     end
 
     # @rbs node: Prism::Node

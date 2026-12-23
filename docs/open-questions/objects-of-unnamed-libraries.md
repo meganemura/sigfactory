@@ -14,9 +14,11 @@ In Writebook, the `.jbuilder` templates hold a `Jbuilder` that no text names, an
 Eleven names count, each only where every body of it was read: `!`, `!=`, `equal?`, `is_a?`, `kind_of?`, `instance_of?`, `nil?`, `present?`, and `blank?`, which give `bool`, and `==` and `eql?`, which give `bool` or nil.
 `EveryAnswer` reads the bodies of the booted application and those in the Ruby files of its gems that are not loaded, and `EveryValue` reads the application's texts.
 A definition by a computed name, an OpenStruct of parsed data, and a class with none of Ruby's own methods that a method makes each take the names away, unless the text settles which names they give.
+`NameDefiners` finds the methods of the gems that define a method by a name they are handed, 223 to 330 of them in the four applications below, and a text that hands one a name it does not write takes the names away too.
 A call of any other name on a value with no type is untyped, and so is a method that ends with it.
 
-One thing stays out of sight: a body that a library makes after the boot under a name that no text spells, by a computed name, from a string, or in a compiled file.
+One thing stays out of sight: a body that a library makes after the boot under a name that no text spells and no text of the application hands on, by a computed name, from a string, or in a compiled file.
+A name that one library hands to a definer of another through an object is not followed either.
 Of a library that is loaded, the process shows what such code made up to then.
 
 ## Size

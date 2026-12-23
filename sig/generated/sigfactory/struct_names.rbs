@@ -9,9 +9,15 @@ module Sigfactory
   # Pure: the nodes of each text in, a path out. It lists the uses that give
   # no name, so any other use counts. It knows Prism and nothing of files.
   class StructNames
-    @trees: Hash[String, Array[Prism::Node]]
+    # What calls a method by a name.
+    CALLERS: Array[Symbol]
+
+    # What writes rows that hold no object.
+    ROWS: Array[Symbol]
 
     @names: Set[Symbol]
+
+    @trees: Hash[String, Array[Prism::Node]]
 
     # @rbs trees: Hash[String, Array[Prism::Node]]
     # : (Hash[String, Array[Prism::Node]]) -> void
@@ -28,6 +34,30 @@ module Sigfactory
     # @rbs nodes: Array[Prism::Node]
     # : (Array[Prism::Node]) -> bool
     def handed?: (Array[Prism::Node]) -> bool
+
+    # Whether a text lets a loader build an OpenStruct from data.
+    # @rbs nodes: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def loaded?: (Array[Prism::Node]) -> bool
+
+    # Whether a call of a loader hands on no object that data names: a dump,
+    # a load of what a dump of an object gives, and rows for tables.
+    # @rbs call: Prism::CallNode
+    # @rbs nodes: Array[Prism::Node]
+    # : (Prism::CallNode, Array[Prism::Node]) -> bool
+    def apart?: (Prism::CallNode, Array[Prism::Node]) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def dump?: (Prism::Node?) -> bool
+
+    # Whether a block only reads keys of the document that it is given, and
+    # hands what it reads to a table or takes a class by it.
+    # @rbs call: Prism::CallNode
+    # @rbs block: Prism::BlockNode
+    # @rbs nodes: Array[Prism::Node]
+    # : (Prism::CallNode, Prism::BlockNode, Array[Prism::Node]) -> bool
+    def rows?: (Prism::CallNode, Prism::BlockNode, Array[Prism::Node]) -> bool
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool

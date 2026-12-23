@@ -5,6 +5,7 @@ require "json"
 require "rbs"
 require_relative "facts_files"
 require_relative "inputs"
+require_relative "name_definers"
 
 module Sigfactory
   # What Reflect read from a booted app, or what the text of a project
@@ -54,6 +55,7 @@ module Sigfactory
     :stand_ins, #: Array[String]
     :core_places, #: Facts::CorePlaces?
     :every_answers, #: Hash[String, Facts::EveryAnswer]?
+    :name_definers, #: Array[NameDefiners::Definer]
     :nil_answers, #: Array[String]?
     :answers, #: Array[Facts::Answer]
     :infer_types, #: bool
@@ -1208,6 +1210,7 @@ end
         stand_ins: stand_ins,
         core_places: core_places&.to_h,
         every_answers: every_answers&.transform_values(&:to_h),
+        name_definers: name_definers.map(&:to_h),
         nil_answers: nil_answers,
         views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
@@ -1332,6 +1335,7 @@ end
           stand_ins: each("stand_ins") { _1.as(String) },
           core_places: self["core_places"].value.nil? ? nil : self["core_places"].then { |found| CorePlaces.new(asked: found.fetch("asked", String), replaced: found.fetch("replaced", Hash).to_h { |name, _| [name, found["replaced"].names(name)] }) },
           every_answers: self["every_answers"].value.nil? ? nil : fetch("every_answers", Hash).keys.to_h { |name| [name, self["every_answers"][name].every_answer] },
+          name_definers: each("name_definers") { _1.name_definer },
           nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
           views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },
@@ -1420,6 +1424,12 @@ end
         raise Invalid, "#{@at}.gives: #{gives.inspect}" unless [nil, "bool", "bool?"].include?(gives)
 
         EveryAnswer.new(gives: gives, held: optional("held", String), apart: names("apart"), leans: names("leans"), bare: names("bare"))
+      end
+
+      #: () -> NameDefiners::Definer
+      def name_definer
+        NameDefiners::Definer.new(owner: fetch("owner", String), name: fetch("name", String), kind: one_of("kind", %w[class core module singleton]), hidden: boolean("hidden"), keywords: boolean("keywords"),
+                                  within: boolean("within"), extended: boolean("extended"), places: names("places"))
       end
 
       #: () -> Patch

@@ -1359,6 +1359,19 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.files_to_come: (String) -> Array[String]
 
+    # The Ruby files of the libraries that a process may load by their names,
+    # loaded or not.
+    # @rbs root: String
+    # : (String) -> Array[String]
+    def self.files_that_run: (String) -> Array[String]
+
+    # The methods of the libraries that define a method by a name they are
+    # handed, which may be one of the asked ones (NameDefiners).
+    # @rbs root: String
+    # @rbs asked: Array[String]
+    # : (String, Array[String]) -> Array[Hash[Symbol, untyped]]
+    def self.name_definers: (String, Array[String]) -> Array[Hash[Symbol, untyped]]
+
     # The belongs_to associations of each model whose writer is Active
     # Record's own on the model and on every model below it, each with the
     # one class that all of them take: whatever the model is, that writer

@@ -26,6 +26,10 @@ module Sigfactory
 
     @opened: bool
 
+    @definers: Array[NameDefiners::Definer]
+
+    @handed: HandedNames?
+
     @open: String?
 
     @literal: LiteralNames
@@ -79,8 +83,9 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs ran: Set[String]
     # @rbs templates: Array[Facts::Template]
-    # : (Hash[String, Facts::EveryAnswer], Array[Redefined::Definition], Hash[String, String], Set[String], Array[Facts::Template]) -> void
-    def initialize: (Hash[String, Facts::EveryAnswer], Array[Redefined::Definition], Hash[String, String], Set[String], Array[Facts::Template]) -> void
+    # @rbs definers: Array[NameDefiners::Definer]
+    # : (Hash[String, Facts::EveryAnswer], Array[Redefined::Definition], Hash[String, String], Set[String], Array[Facts::Template], Array[NameDefiners::Definer]) -> void
+    def initialize: (Hash[String, Facts::EveryAnswer], Array[Redefined::Definition], Hash[String, String], Set[String], Array[Facts::Template], Array[NameDefiners::Definer]) -> void
 
     # The type of a call by each name, as Project#untyped_answers takes it.
     # : () -> Hash[String, String]
@@ -103,6 +108,17 @@ module Sigfactory
     # @rbs asked: Array[String]
     # : (Redefined::Definition, Array[String]) -> bool
     def defines?: (Redefined::Definition, Array[String]) -> bool
+
+    # : () -> HandedNames
+    def handed_names: () -> HandedNames
+
+    # Whether a call on self runs a method by a name that no text settles with
+    # what defines another, as `send(kind, name) { 3 }` does.
+    # @rbs node: Prism::Node
+    # @rbs path: String
+    # @rbs asked: Array[String]
+    # : (Prism::Node, String, Array[String]) -> bool
+    def gives?: (Prism::Node, String, Array[String]) -> bool
 
     # The text that may make a class that answers names by method_missing:
     # one that takes Ruby's own methods away, or a class below one of the
