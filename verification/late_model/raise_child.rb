@@ -7,6 +7,8 @@ class RaiseCheck < Minitest::Test
       File.open(File.join(root,"config/sigfactory.rb"),"a") { _1.puts "\nSigfactory.infer_types = true" }
       form = ENV.fetch("FORM")
       patch = {
+        "setter" => "include ActiveSupport::Configurable; def self.reader=(name); config_accessor name; end; ChildTally.reader = :raise; self.raise = :kept",
+        "value" => "include ActiveSupport::Configurable; config_accessor(Struct.new(:x).new.x = :raise); self.raise = :kept",
         "nested" => "send(:public_send, :define_method, :raise) { |*| :kept }",
         "config" => "include ActiveSupport::Configurable; config_accessor :raise; self.raise = :kept",
         "direct" => "define_method(:raise) { |*| :kept }",
