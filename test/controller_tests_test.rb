@@ -145,6 +145,14 @@ class ControllerTestsTest < Minitest::Test
     "one" => ["app/models/one_place.rb", "class OnePlace\n  def one(test)\n    def test.one_path = 1\n  end\nend", "refused"],
     "defined" => ["app/models/defined_place.rb", "class DefinedPlace\n  define_method(:defined_path) { 1 }\nend", "refused"],
     "evaluated" => ["app/models/evaluated_place.rb", "class EvaluatedPlace\n  def on(test) = test.instance_eval(\"def evaluated_path = 1\")\nend", "refused"],
+    "metaclass" => ["app/models/metaclass_place.rb", "class MetaclassPlace\n  class << self\n    def metaclass_path = 1\n  end\nend", "helper"],
+    # Who runs the block has the method.
+    "kept" => ["app/models/kept_place.rb", "class KeptPlace\n  GIVE = proc do\n    def kept_path = 1\n  end\nend", "refused"],
+    "handed" => ["app/models/handed_place.rb", "class HandedPlace\n  def self.give = lambda { |_| def handed_path = 1 }\nend", "refused"],
+    # `class` opens what the constant holds, and that may be a test.
+    "assigned" => ["test/support/assigned_place.rb", "Above = ActiveSupport::TestCase\nclass Above\n  def assigned_path = 1\nend", "refused"],
+    "set" => ["test/support/set_place.rb", "Object.const_set(:Raised, ActiveSupport::TestCase)\nclass Raised\n  def set_path = 1\nend", "refused"],
+    "below_assigned" => ["test/support/below_assigned_place.rb", "Shown = OrdersController\nclass Shown\nend\nclass BelowAssigned < Shown\n  def below_assigned_path = 1\nend", "refused"],
     "unread" => ["lib/unread_place.rb", "class UnreadPlace\n  def unread_path = 1\nend", "refused"],
     "object" => ["config/initializers/object_place.rb", "class Object\n  def object_path = 1\nend", "own"]
   }.freeze

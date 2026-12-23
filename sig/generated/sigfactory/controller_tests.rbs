@@ -29,6 +29,17 @@ module Sigfactory
 
     SPELLED: String
 
+    # The keys that hold what the texts say of the lines of classes
+    # (Raises::Lines), where a class of the app has a def of such a name.
+    OPEN: String
+
+    LOOSE: String
+
+    PARENTS: String
+
+    # What stands around a def that its class or module itself gets.
+    BODIES: Array[singleton(Prism::Node)]
+
     # Only these folders hold a test, or what only a test mixes in.
     FOLDERS: Array[String]
 
@@ -69,6 +80,23 @@ module Sigfactory
     # @rbs held: Hash[String, Array[String]]
     # : (Hash[String, String], Array[String], ?Hash[String, Array[String]]) -> Hash[String, String]
     def self.spelled: (Hash[String, String], Array[String], ?Hash[String, Array[String]]) -> Hash[String, String]
+
+    # The first text with a def of each helper's name that stands anywhere
+    # but in the body of a class or module itself. Whoever runs a block, as
+    # in `proc { def order_path = 1 }`, says which class gets the method.
+    # @rbs texts: Hash[String, String]
+    # @rbs helpers: Array[String]
+    # : (Hash[String, String], Array[String]) -> Hash[String, String]
+    def self.loose_defs: (Hash[String, String], Array[String]) -> Hash[String, String]
+
+    # What the texts say of the lines of classes, as keys and back.
+    # @rbs lines: Raises::Lines
+    # : (Raises::Lines) -> Hash[String, String]
+    def self.keys: (Raises::Lines) -> Hash[String, String]
+
+    # @rbs written: Hash[String, String]
+    # : (Hash[String, String]) -> Raises::Lines
+    def self.lines: (Hash[String, String]) -> Raises::Lines
 
     # The controller a test is of, or why it is none that is known: the one
     # constant `tests` names, else the class of the test's own name without

@@ -1200,7 +1200,11 @@ module Sigfactory
     def controller_tests(texts, facts)
       moved = ControllerTests.moved(texts)
       found = ControllerTests.spelled(texts, facts.route_helpers, facts.route_overrides).transform_keys { "#{ControllerTests::SPELLED}#{_1}" }
-      moved ? found.merge(ControllerTests::MOVED => moved) : found
+      found = ControllerTests.loose_defs(texts, facts.route_helpers).transform_keys { "#{ControllerTests::SPELLED}#{_1}" }.merge(found)
+      found = found.merge(ControllerTests::MOVED => moved) if moved
+      return found if Redefined.definitions(texts).none? { |each| each.def && facts.route_helpers.any? { |route| each.names&.include?(route) } }
+
+      ControllerTests.keys(Raises.lines(texts)).merge(found)
     end
 
     # The instance variables that a contract's reader reads and a checked

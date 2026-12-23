@@ -1215,6 +1215,7 @@ module Sigfactory
       # @rbs @controller_tests: Set[String]
       # @rbs @tested_routes: Array[String]?
       # @rbs @booted: Set[String]
+      # @rbs @test_lines: Raises::Lines?
       # @rbs @ahead_answers: Hash[[Array[String], String], String?]
       # @rbs @late: Hash[String, Array[[Regexp, String]]]
       # @rbs @module_calls: Hash[String, Array[String]?]?
@@ -3342,13 +3343,17 @@ module Sigfactory
 
       # Whether the owner of a def is a class of the app whose methods no
       # test and no controller has: its superclasses are the app's own too,
-      # up to Object or Active Record's base class.
+      # up to Object or Active Record's base class, and no text gives the name
+      # of one of them to another class.
       # @rbs owner: String
       #: (String) -> bool
       def never_tested?(owner)
         above = superclasses(owner)
         above.pop if above.last == "ActiveRecord::Base"
-        [owner, *above].all? { own_class?(_1) } && (above.last || owner).then { |top| [nil, "ActiveRecord::Base"].include?(namespace_named(top)&.superclass) }
+        lines = @test_lines ||= ControllerTests.lines(@written)
+        return false unless [owner, *above].all? { |name| own_class?(name) && name.split("::").none? { lines.loose.include?(_1) } } && settled_line?(owner, @booted | (@facts.outside || []).map { _1.namespace.name }, lines)
+
+        (above.last || owner).then { |top| [nil, "ActiveRecord::Base"].include?(namespace_named(top)&.superclass) }
       end
 
       # Whether the name is a class that the app defines and no library: the

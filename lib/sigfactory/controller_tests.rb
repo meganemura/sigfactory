@@ -4,6 +4,7 @@
 require "prism"
 require_relative "facts"
 require_relative "outline"
+require_relative "raises"
 
 module Sigfactory
   # Which tests below ActionController::TestCase answer the app's route
@@ -30,6 +31,13 @@ module Sigfactory
     # helper's name that a text spells.
     MOVED = "controller tests moved" #: String
     SPELLED = "controller test route " #: String
+    # The keys that hold what the texts say of the lines of classes
+    # (Raises::Lines), where a class of the app has a def of such a name.
+    OPEN = "controller test lines open" #: String
+    LOOSE = "controller test lines loose " #: String
+    PARENTS = "controller test lines above " #: String
+    # What stands around a def that its class or module itself gets.
+    BODIES = [Prism::ProgramNode, Prism::StatementsNode, Prism::ClassNode, Prism::ModuleNode].freeze #: Array[singleton(Prism::Node)]
     # Only these folders hold a test, or what only a test mixes in.
     FOLDERS = %w[test/ spec/].freeze #: Array[String]
     # Rails' own methods on the way, as a call, a def, a symbol, or a string.
@@ -119,6 +127,46 @@ module Sigfactory
         Outline.spelled_names(Prism.parse(text).value, helpers).each { found[_1] ||= path }
       end
       found
+    end
+
+    # The first text with a def of each helper's name that stands anywhere
+    # but in the body of a class or module itself. Whoever runs a block, as
+    # in `proc { def order_path = 1 }`, says which class gets the method.
+    # @rbs texts: Hash[String, String]
+    # @rbs helpers: Array[String]
+    #: (Hash[String, String], Array[String]) -> Hash[String, String]
+    def self.loose_defs(texts, helpers)
+      found = {} #: Hash[String, String]
+      texts.sort.each do |path, text|
+        next unless text.match?(/_path|_url/)
+
+        nodes = [[Prism.parse(text).value, true]] #: Array[[Prism::Node, bool]]
+        nodes.each do |node, plain|
+          found[node.name.to_s] ||= path if node.is_a?(Prism::DefNode) && !plain && helpers.include?(node.name.to_s)
+          body = plain && (BODIES.include?(node.class) || (node.is_a?(Prism::SingletonClassNode) && node.expression.is_a?(Prism::SelfNode)))
+          node.compact_child_nodes.each { nodes << [_1, body] }
+        end
+      end
+      found
+    end
+
+    # What the texts say of the lines of classes, as keys and back.
+    # @rbs lines: Raises::Lines
+    #: (Raises::Lines) -> Hash[String, String]
+    def self.keys(lines)
+      found = lines.loose.to_h { ["#{LOOSE}#{_1}", ""] }
+      lines.parents.each { |name, above| found["#{PARENTS}#{name}"] = above.to_a.join(" ") }
+      lines.open ? found.merge(OPEN => "") : found
+    end
+
+    # @rbs written: Hash[String, String]
+    #: (Hash[String, String]) -> Raises::Lines
+    def self.lines(written)
+      Raises::Lines.new(
+        open: written.key?(OPEN),
+        loose: written.keys.filter_map { _1.delete_prefix(LOOSE) if _1.start_with?(LOOSE) }.to_set,
+        parents: written.filter_map { |key, above| [key.delete_prefix(PARENTS), above.empty? ? Set[""] : above.split(" ", -1).to_set] if key.start_with?(PARENTS) }.to_h
+      )
     end
 
     # The controller a test is of, or why it is none that is known: the one
