@@ -1,0 +1,56 @@
+class Uses
+  def initialize(rec) = @rec = rec
+  def a(*l, **o, &b)
+    A1Job.perform_later
+    A1Job.perform_later(1, a: 2)
+    A1Job.perform_later(*l, **o)
+    A1Job.perform_later(1) { |j| puts j.job_id }
+    A1Job.perform_later(1, &b)
+    A1Job.perform_later(A1Job.new(1))
+    A1Job.set(wait: 5.minutes).perform_later(1, a: 2)
+    A1Job.set(wait_until: Time.current, queue: :low, priority: 3).perform_later(1) { |j| j.successfully_enqueued? }
+    A1Job.set(**o).perform_later
+    A1Job.set(o).perform_later
+    A1Job.set.perform_now
+    A1Job.new(1).enqueue
+    A1Job.new(1).enqueue(wait: 5.minutes)
+    A1Job.new(1).enqueue(o)
+    A1Job.new(1).set(wait: 1).enqueue
+    A1Job.perform_later(1) or raise "no"
+    [1].each { |i| A1Job.perform_later(i) }
+    [1].map { |i| A1Job.set(wait: i.hours) }.each { |c| c.perform_later }
+    job = A1Job.perform_later(1)
+    job.job_id if job
+    job && job.queue_name
+    [A1Job].each { |k| k.perform_later(1) }
+    klass = rand > 0 ? A1Job : MailJob
+    klass.perform_later(1)
+    klass.set(wait: 1).perform_later
+  end
+  def b
+    o = Order.first!
+    o.touch
+    o.touch(:placed_at)
+    o.touch(:placed_at, "updated_at", time: Time.current)
+    o.touch(time: nil)
+    o.destroy
+    o.destroy && 1
+    o.destroy!.id
+    1 if o.destroy
+    if o.destroy then "a" else "b" end
+    Order.where(id: 1).destroy_all.each { |x| x.note }
+    Order.destroy_all.size
+    Customer.first!.orders.where(id: 0).destroy_all.map(&:id)
+    Customer.first!.orders.destroy_all
+    Order.with(a: Order.where(id: 1)).from("a AS orders").count
+    Order.with(a: Order.all, b: [Order.all, Order.all]).joins("JOIN a ON 1").to_a
+    Order.with_recursive(t: [Order.where(id: 1), Order.joins("JOIN t ON 1")]).first
+    Order.where(id: 1).update_all(note: "a").zero?
+    Order.where(id: 1).update_all("note = 'a'") > 0
+    Order.where(id: 1).update_all(["note = ?", "b"])
+    Order.where(id: 1).delete_all + 1
+    Order.none.destroy_all.empty?
+    o.destroy.destroyed?
+    A1Job.perform_later(1).job_id
+  end
+end
