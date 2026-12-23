@@ -13,6 +13,11 @@ module Sigfactory
   # of the same name in the next block. A change of a Hash adds or takes
   # away what it names, and one that names nothing hides every key.
   #
+  # A value that is handed on (HandedOn) may change where the text does not
+  # show it, and so may a local that a lambda or a kept block writes, or
+  # that one of them reads before a later write. `shared` says so, and what
+  # the text shows of such a value may not be what it holds.
+  #
   # What it shows is evidence and never the whole truth: a value may come
   # another way. Where it says `whole`, no other way was left out.
   #
@@ -21,8 +26,10 @@ module Sigfactory
   class ShownValues
     # keys are the keys of a Hash, or of the Hashes of a list, each with what
     # the text shows of the value under it. whole says that the text shows
-    # every key and name, list that the value is an Array, and none that it
-    # may be nil.
+    # every key and name, list that the value is an Array, none that it may
+    # be nil, and known that the text shows where all of it comes from. fixed
+    # says that nothing changes it in place, and shared that code which this
+    # reading does not follow may have.
     class Shown < Data
       attr_reader keys(): Hash[String, Shown]
 
@@ -34,12 +41,18 @@ module Sigfactory
 
       attr_reader none(): bool
 
-      def self.new: (Hash[String, Shown] keys, Array[String] names, bool whole, bool list, bool none) -> instance
-                  | (keys: Hash[String, Shown], names: Array[String], whole: bool, list: bool, none: bool) -> instance
+      attr_reader known(): bool
 
-      def self.members: () -> [ :keys, :names, :whole, :list, :none ]
+      attr_reader fixed(): bool
 
-      def members: () -> [ :keys, :names, :whole, :list, :none ]
+      attr_reader shared(): bool
+
+      def self.new: (Hash[String, Shown] keys, Array[String] names, bool whole, bool list, bool none, bool known, bool fixed, bool shared) -> instance
+                  | (keys: Hash[String, Shown], names: Array[String], whole: bool, list: bool, none: bool, known: bool, fixed: bool, shared: bool) -> instance
+
+      def self.members: () -> [ :keys, :names, :whole, :list, :none, :known, :fixed, :shared ]
+
+      def members: () -> [ :keys, :names, :whole, :list, :none, :known, :fixed, :shared ]
     end
 
     NONE: Shown
@@ -50,6 +63,9 @@ module Sigfactory
 
     # Calls that give back what their receiver holds.
     SAME: Array[Symbol]
+
+    # The ones that give the receiver itself, so a fixed one stays so.
+    ITSELF: Array[Symbol]
 
     # Calls of a String or a Symbol that Ruby answers the same for the same
     # text.
@@ -64,6 +80,9 @@ module Sigfactory
     # Calls whose block gets each element of a list as its first parameter.
     EACH: Array[Symbol]
 
+    # Calls that are done with their block when they come back.
+    DONE: Array[Symbol]
+
     # Changes of a local: what adds its arguments, what adds them to a list,
     # what takes names away, and any other that may do either.
     MERGED: Array[Symbol]
@@ -74,34 +93,44 @@ module Sigfactory
 
     KEPT: Array[Symbol]
 
-    CHANGES: Regexp
-
     # Calls with no receiver that do not come back.
     ENDS: Array[Symbol]
 
     SCOPES: Array[singleton(Prism::Node)]
 
-    # What happens to a local: a write of the value at the end of the path,
-    # or of one the text does not show, the same where it is nil (`||=`), and
-    # a change by the call there.
+    # What happens to a local at a place: a write of the value at the end of
+    # the path, or of one the text does not show, the same where it is nil
+    # (`||=`) or is not (`&&=`), a change by the call there, and a read that
+    # hands on the value or its parts.
     class Event < Data
-      attr_reader kind(): :write | :default | :change
+      attr_reader kind(): :write | :default | :replace | :change | :whole | :parts
+
+      attr_reader at(): Array[Prism::Node]
 
       attr_reader path(): Array[Prism::Node]?
 
-      def self.new: (:write | :default | :change kind, Array[Prism::Node]? path) -> instance
-                  | (kind: :write | :default | :change, path: Array[Prism::Node]?) -> instance
+      def self.new: (:write | :default | :replace | :change | :whole | :parts kind, Array[Prism::Node] at, Array[Prism::Node]? path) -> instance
+                  | (kind: :write | :default | :replace | :change | :whole | :parts, at: Array[Prism::Node], path: Array[Prism::Node]?) -> instance
 
-      def self.members: () -> [ :kind, :path ]
+      def self.members: () -> [ :kind, :at, :path ]
 
-      def members: () -> [ :kind, :path ]
+      def members: () -> [ :kind, :at, :path ]
     end
 
+    @handed: HandedOn
+
     # What the text shows of the value at the end of the path, which starts
-    # at the program.
+    # at the program. The block says of a call whether it only reads its
+    # arguments. A value that the text shows nothing of is not shared: there
+    # is nothing to doubt.
     # @rbs path: Array[Prism::Node]
-    # : (Array[Prism::Node]) -> Shown
-    def self.of: (Array[Prism::Node]) -> Shown
+    # @rbs &reads: (Prism::CallNode) -> boolish
+    # : (Array[Prism::Node]) { (Prism::CallNode) -> boolish } -> Shown
+    def self.of: (Array[Prism::Node]) { (Prism::CallNode) -> boolish } -> Shown
+
+    # @rbs handed: HandedOn
+    # : (HandedOn) -> void
+    def initialize: (HandedOn) -> void
 
     # @rbs path: Array[Prism::Node]
     # @rbs seen: Array[Prism::Node]
@@ -156,6 +185,13 @@ module Sigfactory
 
     # @rbs path: Array[Prism::Node]
     # @rbs node: Prism::CallNode
+    # @rbs held: Shown
+    # @rbs seen: Array[Prism::Node]
+    # : (Array[Prism::Node], Prism::CallNode, Shown, Array[Prism::Node]) -> Shown
+    def given_back: (Array[Prism::Node], Prism::CallNode, Shown, Array[Prism::Node]) -> Shown
+
+    # @rbs path: Array[Prism::Node]
+    # @rbs node: Prism::CallNode
     # @rbs seen: Array[Prism::Node]
     # : (Array[Prism::Node], Prism::CallNode, Array[Prism::Node]) -> Array[Shown]
     def arguments: (Array[Prism::Node], Prism::CallNode, Array[Prism::Node]) -> Array[Shown]
@@ -201,7 +237,8 @@ module Sigfactory
     # : (Shown, Array[Shown]) -> Shown
     def without: (Shown, Array[Shown]) -> Shown
 
-    # What the file writes to a constant of the name.
+    # What the file writes to a constant of the name. Any code may change it
+    # unless it is frozen.
     # @rbs path: Array[Prism::Node]
     # @rbs node: Prism::ConstantReadNode
     # @rbs seen: Array[Prism::Node]
@@ -221,6 +258,59 @@ module Sigfactory
     # @rbs seen: Array[Prism::Node]
     # : (Array[Prism::Node], Prism::Node, Symbol, Integer, Array[Prism::Node]) -> Shown
     def local: (Array[Prism::Node], Prism::Node, Symbol, Integer, Array[Prism::Node]) -> Shown
+
+    # @rbs held: Shown
+    # @rbs event: Event
+    # @rbs seen: Array[Prism::Node]
+    # : (Shown, Event, Array[Prism::Node]) -> Shown
+    def happened: (Shown, Event, Array[Prism::Node]) -> Shown
+
+    # The value after it went another way too: the whole of it, or what it
+    # holds, which counts where that is another Hash or a list, or a text
+    # that a call made.
+    # @rbs held: Shown
+    # @rbs way: (:whole | :parts)?
+    # : (Shown, (:whole | :parts)?) -> Shown
+    def handed_on: (Shown, (:whole | :parts)?) -> Shown
+
+    # Whether something happens to the local at another time than the text
+    # says: in a lambda or a kept block that does not hold the read, or, where
+    # one that does was entered after the last sure write, anywhere after it.
+    # So does a change in a later argument of the call that is given the
+    # value: it runs before the call. from is where in the path the last sure
+    # write stands.
+    # @rbs path: Array[Prism::Node]
+    # @rbs name: Symbol
+    # @rbs depth: Integer
+    # @rbs from: Integer
+    # : (Array[Prism::Node], Symbol, Integer, Integer) -> bool
+    def elsewhere?: (Array[Prism::Node], Symbol, Integer, Integer) -> bool
+
+    # How many nodes of the path stand at or above the one that owns the local.
+    # @rbs path: Array[Prism::Node]
+    # @rbs depth: Integer
+    # : (Array[Prism::Node], Integer) -> Integer
+    def home: (Array[Prism::Node], Integer) -> Integer
+
+    # Whether the node of the path is a lambda, or a block of a call that may
+    # keep it. A lazy list runs its blocks later.
+    # @rbs path: Array[Prism::Node]
+    # @rbs node: Prism::Node
+    # : (Array[Prism::Node], Prism::Node) -> bool
+    def kept?: (Array[Prism::Node], Prism::Node) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def lazy?: (Prism::Node?) -> bool
+
+    # Whether the place is in a later part of a call or a literal that holds
+    # the end of the path.
+    # @rbs path: Array[Prism::Node]
+    # @rbs at: Array[Prism::Node]
+    # @rbs starts: Integer
+    # @rbs from: Integer
+    # : (Array[Prism::Node], Array[Prism::Node], Integer, Integer) -> bool
+    def beside?: (Array[Prism::Node], Array[Prism::Node], Integer, Integer) -> bool
 
     # What a change leaves: `row[:name] = text`, `row.delete(:name)`.
     # @rbs held: Shown
@@ -242,16 +332,14 @@ module Sigfactory
     # : (Prism::Node?, Symbol) -> bool
     def first?: (Prism::Node?, Symbol) -> bool
 
-    # Stands ahead of the events where a write is sure to come first.
-    START: Event
-
-    # What reaches a read of the local, in order, and the block whose own
-    # local it is where no write is sure to come before the read.
+    # What reaches a read of the local, in order, the block whose own local
+    # it is where no write is sure to come before the read, and where in the
+    # path one is.
     # @rbs path: Array[Prism::Node]
     # @rbs name: Symbol
     # @rbs depth: Integer
-    # : (Array[Prism::Node], Symbol, Integer) -> [Array[Event], Array[Prism::Node]?]
-    def reaching: (Array[Prism::Node], Symbol, Integer) -> [ Array[Event], Array[Prism::Node]? ]
+    # : (Array[Prism::Node], Symbol, Integer) -> [Array[Event], Array[Prism::Node]?, Integer?]
+    def reaching: (Array[Prism::Node], Symbol, Integer) -> [ Array[Event], Array[Prism::Node]?, Integer? ]
 
     # What runs in the node at the end of the path before its child does.
     # In a loop and a block, all of it may.

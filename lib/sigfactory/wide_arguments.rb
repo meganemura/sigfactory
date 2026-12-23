@@ -143,7 +143,9 @@ module Sigfactory
       return same unless argument && argument.keyword.nil? && argument.symbol.nil?
 
       value = hash_value(argument.type, call.method, receiver) or return same
-      shown = ShownValues.of([*path, *[(_ = node).arguments, written]])
+      shown = shown([*path, *[(_ = node).arguments, written]], node)
+      return same if shown.shared
+
       wrong = shown.keys.select { |name, one| (accepted = taken[name]).nil? || !holds?(one, accepted) }
       return if wrong.empty? && fits?(shown, value, taken)
       return same if wrong.empty? && shown.keys.size > 1
@@ -151,6 +153,27 @@ module Sigfactory
       wrong = shown.keys if wrong.empty?
       written = wrong.map { |name, one| Argument.new(keyword: name, symbol: nil, type: type_of(one, value), at: argument.value_at, value_at: argument.value_at, inside: []) }
       [diagnostic, call.with(arguments: written)]
+    end
+
+    # What the text shows of the value at the end of the path. The call it
+    # is given to reads it, and so does a call of a model's class that takes
+    # keys the facts name.
+    # @rbs path: Array[Prism::Node]
+    # @rbs asked: Prism::Node?
+    #: (Array[Prism::Node], ?Prism::Node?) -> ShownValues::Shown
+    def shown(path, asked = path.reverse.find { _1.is_a?(Prism::CallNode) && !_1.equal?(path.last) })
+      ShownValues.of(path) { |call| call.equal?(asked) || reads?(call) }
+    end
+
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def reads?(call)
+      receiver = call.receiver
+      return false unless receiver.is_a?(Prism::ConstantReadNode)
+
+      model = @facts.model(receiver.name.to_s)
+      entry = Registry.find(call.name.to_s, :class) if model
+      !entry.nil? && !model.nil? && !taken(model, entry).nil?
     end
 
     # Whether what the text shows of a value may go where the type is taken:
@@ -246,7 +269,8 @@ module Sigfactory
     #: (Diagnostic, Prism::Node, Prism::Node, Hash[String, String], Array[Prism::Node]) -> Symbol?
     def computed(diagnostic, key, value, taken, path)
       return unless taken.value?(Signatures::DIRECTION)
-      return if ShownValues.of(path + [key]).names.any? { !taken.key?(_1) && !_1.include?(".") }
+      name = shown(path + [key])
+      return if name.shared || name.names.any? { !taken.key?(_1) && !_1.include?(".") }
 
       refused = MISMATCH.match(diagnostic.message)&.[](1) if place(value) == [diagnostic.line, diagnostic.column]
       written = value.is_a?(Prism::SymbolNode) || value.is_a?(Prism::StringNode)
@@ -291,7 +315,8 @@ module Sigfactory
       return :sure unless found.include?(:wide)
 
       known = literals(accepted)
-      :wide if ShownValues.of(path).names.all? { known.include?(_1) }
+      shown = shown(path)
+      :wide if !shown.shared && shown.names.all? { known.include?(_1) }
     end
 
     # The same for one member of the value's type.

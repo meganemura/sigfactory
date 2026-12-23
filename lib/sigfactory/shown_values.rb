@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "handed_on"
 
 module Sigfactory
   # What the text of a file shows of a value: the keys of a Hash and the
@@ -16,6 +17,11 @@ module Sigfactory
   # of the same name in the next block. A change of a Hash adds or takes
   # away what it names, and one that names nothing hides every key.
   #
+  # A value that is handed on (HandedOn) may change where the text does not
+  # show it, and so may a local that a lambda or a kept block writes, or
+  # that one of them reads before a later write. `shared` says so, and what
+  # the text shows of such a value may not be what it holds.
+  #
   # What it shows is evidence and never the whole truth: a value may come
   # another way. Where it says `whole`, no other way was left out.
   #
@@ -24,22 +30,29 @@ module Sigfactory
   class ShownValues
     # keys are the keys of a Hash, or of the Hashes of a list, each with what
     # the text shows of the value under it. whole says that the text shows
-    # every key and name, list that the value is an Array, and none that it
-    # may be nil.
+    # every key and name, list that the value is an Array, none that it may
+    # be nil, and known that the text shows where all of it comes from. fixed
+    # says that nothing changes it in place, and shared that code which this
+    # reading does not follow may have.
     Shown = Data.define(
       :keys, #: Hash[String, Shown]
       :names, #: Array[String]
       :whole, #: bool
       :list, #: bool
-      :none #: bool
+      :none, #: bool
+      :known, #: bool
+      :fixed, #: bool
+      :shared #: bool
     )
 
-    NONE = Shown.new(keys: {}, names: [], whole: true, list: false, none: false).freeze #: Shown
+    NONE = Shown.new(keys: {}, names: [], whole: true, list: false, none: false, known: true, fixed: true, shared: false).freeze #: Shown
     NOTHING = NONE.with(none: true).freeze #: Shown
-    UNKNOWN = Shown.new(keys: {}, names: [], whole: false, list: false, none: true).freeze #: Shown
+    UNKNOWN = NOTHING.with(whole: false, known: false, fixed: false).freeze #: Shown
 
     # Calls that give back what their receiver holds.
     SAME = %i[dup clone freeze to_h to_a to_s to_sym symbolize_keys stringify_keys with_indifferent_access itself presence tap deep_dup].freeze #: Array[Symbol]
+    # The ones that give the receiver itself, so a fixed one stays so.
+    ITSELF = %i[to_h to_a to_sym itself presence tap].freeze #: Array[Symbol]
     # Calls of a String or a Symbol that Ruby answers the same for the same
     # text.
     TEXTS = %i[strip lstrip rstrip chomp downcase upcase capitalize swapcase].freeze #: Array[Symbol]
@@ -50,6 +63,8 @@ module Sigfactory
     # Calls whose block gets each element of a list as its first parameter.
     EACH = %i[each map collect flat_map filter_map each_with_index each_with_object index_with index_by to_h select filter reject find detect any? all? none? sum group_by partition
               each_entry].freeze #: Array[Symbol]
+    # Calls that are done with their block when they come back.
+    DONE = (EACH + %i[times upto downto step loop tap then yield_self each_pair each_key each_value each_slice each_cons with_index with_object]).freeze #: Array[Symbol]
 
     # Changes of a local: what adds its arguments, what adds them to a list,
     # what takes names away, and any other that may do either.
@@ -57,26 +72,41 @@ module Sigfactory
     PUSHED = %i[<< push append prepend unshift concat].freeze #: Array[Symbol]
     TAKEN = %i[delete except! extract!].freeze #: Array[Symbol]
     KEPT = %i[symbolize_keys! stringify_keys!].freeze #: Array[Symbol]
-    CHANGES = /!\z|\A(?:delete|delete_if|keep_if|shift|pop|clear|replace|concat|<<|push|append|insert|prepend|unshift|store|update|\[\]=)\z/ #: Regexp
 
     # Calls with no receiver that do not come back.
     ENDS = %i[raise fail throw exit exit! abort].freeze #: Array[Symbol]
 
     SCOPES = [Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode].freeze #: Array[singleton(Prism::Node)]
 
-    # What happens to a local: a write of the value at the end of the path,
-    # or of one the text does not show, the same where it is nil (`||=`), and
-    # a change by the call there.
+    # What happens to a local at a place: a write of the value at the end of
+    # the path, or of one the text does not show, the same where it is nil
+    # (`||=`) or is not (`&&=`), a change by the call there, and a read that
+    # hands on the value or its parts.
     Event = Data.define(
-      :kind, #: :write | :default | :change
+      :kind, #: :write | :default | :replace | :change | :whole | :parts
+      :at, #: Array[Prism::Node]
       :path #: Array[Prism::Node]?
     )
 
+    # @rbs @handed: HandedOn
+
     # What the text shows of the value at the end of the path, which starts
-    # at the program.
+    # at the program. The block says of a call whether it only reads its
+    # arguments. A value that the text shows nothing of is not shared: there
+    # is nothing to doubt.
     # @rbs path: Array[Prism::Node]
-    #: (Array[Prism::Node]) -> Shown
-    def self.of(path) = new.read(path, [])
+    # @rbs &reads: (Prism::CallNode) -> boolish
+    #: (Array[Prism::Node]) { (Prism::CallNode) -> boolish } -> Shown
+    def self.of(path, &reads)
+      shown = new(HandedOn.new(&reads)).read(path, [])
+      shown.known || shown.keys.any? || shown.names.any? ? shown : shown.with(shared: false)
+    end
+
+    # @rbs handed: HandedOn
+    #: (HandedOn) -> void
+    def initialize(handed)
+      @handed = handed
+    end
 
     # @rbs path: Array[Prism::Node]
     # @rbs seen: Array[Prism::Node]
@@ -99,10 +129,10 @@ module Sigfactory
       when Prism::LocalVariableReadNode then local(path, node, node.name, node.depth, seen)
       when Prism::ItLocalVariableReadNode then local(path, node, :it, 0, seen)
       when Prism::ConstantReadNode then constant(path, node, seen)
-      when Prism::StringNode, Prism::SymbolNode then Shown.new(keys: {}, names: [node.unescaped.to_s], whole: true, list: false, none: false)
+      when Prism::StringNode, Prism::SymbolNode then NONE.with(names: [node.unescaped.to_s])
       when Prism::NilNode then NOTHING
       when Prism::HashNode, Prism::KeywordHashNode then hash(path, node.elements, seen)
-      when Prism::ArrayNode then join(node.elements.map { |one| below(path, one, seen) }).with(list: true, none: false)
+      when Prism::ArrayNode then join(node.elements.map { |one| below(path, one, seen) }).with(list: true, none: false, fixed: false)
       when Prism::SplatNode then below(path, node.expression, seen)
       when Prism::CallNode then call(path, node, seen)
       else UNKNOWN
@@ -129,7 +159,7 @@ module Sigfactory
     def join(all)
       keys = {} #: Hash[String, Shown]
       all.each { |one| keys.update(one.keys) { |_, before, after| join([before, after]) } }
-      Shown.new(keys: keys, names: all.flat_map(&:names).uniq, whole: all.all?(&:whole), list: all.any?(&:list), none: all.any?(&:none))
+      Shown.new(keys: keys, names: all.flat_map(&:names).uniq, whole: all.all?(&:whole), list: all.any?(&:list), none: all.any?(&:none), known: all.all?(&:known), fixed: all.all?(&:fixed), shared: all.any?(&:shared))
     end
 
     # The first value, or the one the block gives where the first may be nil.
@@ -155,7 +185,7 @@ module Sigfactory
         else UNKNOWN
         end
       end
-      added(NONE, pairs).with(none: false)
+      added(NONE, pairs).with(none: false, fixed: false)
     end
 
     # A Hash with the value under the key, whose names are those the key
@@ -169,7 +199,7 @@ module Sigfactory
       shown = below(path, key, seen)
       names = shown.names.reject { _1.include?(".") }
       held = below(path, value, seen)
-      Shown.new(keys: names.to_h { [_1, held] }, names: [], whole: shown.whole && names.any? && names.size == shown.names.size, list: false, none: false)
+      NONE.with(keys: names.to_h { [_1, held] }, whole: shown.whole && names.any? && names.size == shown.names.size, known: shown.known, shared: shown.shared || (held.shared && held.names.any?))
     end
 
     # @rbs path: Array[Prism::Node]
@@ -180,6 +210,16 @@ module Sigfactory
       return UNKNOWN unless node.receiver
 
       held = below(path, node.receiver, seen)
+      found = given_back(path, node, held, seen)
+      found.with(fixed: node.name == :freeze || (held.fixed && ITSELF.include?(node.name)), shared: found.shared || (node.name == :tap && !node.block.nil?))
+    end
+
+    # @rbs path: Array[Prism::Node]
+    # @rbs node: Prism::CallNode
+    # @rbs held: Shown
+    # @rbs seen: Array[Prism::Node]
+    #: (Array[Prism::Node], Prism::CallNode, Shown, Array[Prism::Node]) -> Shown
+    def given_back(path, node, held, seen)
       given = arguments(path, node, seen)
       block = node.block
       name = node.name
@@ -194,7 +234,7 @@ module Sigfactory
       when :slice then only(held, given)
       when :except then without(held, given)
       when :map, :collect then mapped(path, held, block, seen)
-      when :index_with then held.list ? Shown.new(keys: held.names.to_h { [_1, UNKNOWN] }, names: [], whole: held.whole, list: false, none: false) : UNKNOWN
+      when :index_with then held.list ? held.with(keys: held.names.to_h { [_1, UNKNOWN] }, names: [], list: false, none: false) : UNKNOWN
       when :sample then given.empty? && held.list ? held.with(list: false) : UNKNOWN
       when :first, :last then given.empty? && held.list && held.whole && held.keys.empty? ? held.with(names: [held.names.public_send(name)].compact, list: false) : UNKNOWN
       else UNKNOWN
@@ -217,7 +257,7 @@ module Sigfactory
     # @rbs seen: Array[Prism::Node]
     #: (Array[Prism::Node], Shown, Prism::Node?, Array[Prism::Node]) -> Shown
     def mapped(path, held, block, seen)
-      return below(path, block, seen).with(list: true, none: false) if block.is_a?(Prism::BlockNode)
+      return below(path, block, seen).with(list: true, none: false, fixed: false) if block.is_a?(Prism::BlockNode)
 
       symbol = block.expression if block.is_a?(Prism::BlockArgumentNode)
       name = symbol.unescaped.to_sym if symbol.is_a?(Prism::SymbolNode)
@@ -269,10 +309,14 @@ module Sigfactory
     #: (Shown, Array[Shown]) -> Shown
     def without(held, given)
       named = join(given)
-      named.whole ? left(held, held.keys.except(*named.names)) : UNKNOWN
+      return UNKNOWN unless named.whole
+      return left(held, held.keys.except(*named.names)) unless held.list
+
+      held.with(names: held.names - named.names)
     end
 
-    # What the file writes to a constant of the name.
+    # What the file writes to a constant of the name. Any code may change it
+    # unless it is frozen.
     # @rbs path: Array[Prism::Node]
     # @rbs node: Prism::ConstantReadNode
     # @rbs seen: Array[Prism::Node]
@@ -281,7 +325,7 @@ module Sigfactory
       return NONE if seen.any? { _1.equal?(node) }
 
       written = paths(path.take(1)).select { |one| (last = one.last).is_a?(Prism::ConstantWriteNode) && last.name == node.name }
-      written.empty? ? UNKNOWN : join(written.map { |one| below(one, (_ = one.last).value, seen + [node]) })
+      written.empty? ? UNKNOWN : handed_on(join(written.map { |one| below(one, (_ = one.last).value, seen + [node]) }), :whole)
     end
 
     # @rbs path: Array[Prism::Node]
@@ -300,17 +344,118 @@ module Sigfactory
       return NONE if seen.any? { _1.equal?(node) }
 
       seen += [node]
-      events, over = reaching(path, name, depth)
-      start = over ? parameter(over, name, seen) : UNKNOWN #: Shown
-      start = NONE if over.nil? && events.first == START
-      events.reject { _1 == START }.reduce(start) do |held, event|
-        at = event.path
-        case event.kind
-        when :write then join([held, at ? read(at, seen) : UNKNOWN])
-        when :default then otherwise(held) { read(at || [], seen) }
-        else changed(held, at || [], seen)
-        end
+      events, over, from = reaching(path, name, depth)
+      start = if from then NONE
+      else over ? parameter(over, name, seen) : UNKNOWN #: Shown
       end
+      held = events.reduce(start) do |shown, event|
+        found = happened(shown, event, seen)
+        found.with(shared: found.shared || shown.shared)
+      end
+      held = handed_on(held, @handed.way(path))
+      elsewhere?(path, name, depth, from || 1) ? handed_on(held, :whole) : held
+    end
+
+    # @rbs held: Shown
+    # @rbs event: Event
+    # @rbs seen: Array[Prism::Node]
+    #: (Shown, Event, Array[Prism::Node]) -> Shown
+    def happened(held, event, seen)
+      at = event.path
+      case event.kind
+      when :write then join([held, at ? read(at, seen) : UNKNOWN])
+      when :default then otherwise(held) { read(at || [], seen) }
+      when :replace then held.none ? join([read(at || [], seen), NOTHING]) : read(at || [], seen)
+      when :change then changed(held, at || [], seen)
+      else handed_on(held, event.kind)
+      end
+    end
+
+    # The value after it went another way too: the whole of it, or what it
+    # holds, which counts where that is another Hash or a list, or a text
+    # that a call made.
+    # @rbs held: Shown
+    # @rbs way: (:whole | :parts)?
+    #: (Shown, (:whole | :parts)?) -> Shown
+    def handed_on(held, way)
+      changes = case way
+      when :whole then !held.fixed
+      when :parts then held.list ? held.keys.any? : held.keys.values.any? { !_1.fixed && (_1.list || _1.names.any? || _1.keys.any?) }
+      end
+      changes ? held.with(shared: true) : held
+    end
+
+    # Whether something happens to the local at another time than the text
+    # says: in a lambda or a kept block that does not hold the read, or, where
+    # one that does was entered after the last sure write, anywhere after it.
+    # So does a change in a later argument of the call that is given the
+    # value: it runs before the call. from is where in the path the last sure
+    # write stands.
+    # @rbs path: Array[Prism::Node]
+    # @rbs name: Symbol
+    # @rbs depth: Integer
+    # @rbs from: Integer
+    #: (Array[Prism::Node], Symbol, Integer, Integer) -> bool
+    def elsewhere?(path, name, depth, from)
+      home = home(path, depth)
+      entered = (path[[from, home].max..] || []).find { kept?(path, _1) }
+      over = entered.location.end_offset if entered
+      all = (_ = path.fetch(home - 1)).compact_child_nodes.flat_map { maybe(path.take(home), _1, name, 0) } #: Array[Event]
+      all.any? do |event|
+        next true if event.at.drop(home).any? { |one| kept?(event.at, one) && path.none? { _1.equal?(one) } }
+
+        starts = (_ = event.at.last).location.start_offset #: Integer
+        (over && starts >= over) || (event.kind == :change && beside?(path, event.at, starts, from))
+      end
+    end
+
+    # How many nodes of the path stand at or above the one that owns the local.
+    # @rbs path: Array[Prism::Node]
+    # @rbs depth: Integer
+    #: (Array[Prism::Node], Integer) -> Integer
+    def home(path, depth)
+      (path.size - 1).downto(1) do |at|
+        above = path.fetch(at - 1)
+        return at if SCOPES.include?(above.class)
+        next unless above.is_a?(Prism::BlockNode) || above.is_a?(Prism::LambdaNode)
+        return at if depth.zero?
+
+        depth -= 1
+      end
+      1
+    end
+
+    # Whether the node of the path is a lambda, or a block of a call that may
+    # keep it. A lazy list runs its blocks later.
+    # @rbs path: Array[Prism::Node]
+    # @rbs node: Prism::Node
+    #: (Array[Prism::Node], Prism::Node) -> bool
+    def kept?(path, node)
+      return true if node.is_a?(Prism::LambdaNode)
+      return false unless node.is_a?(Prism::BlockNode)
+
+      at = path.index { _1.equal?(node) } || 0
+      call = path[at - 1]
+      !call.is_a?(Prism::CallNode) || !DONE.include?(call.name) || lazy?(call.receiver)
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def lazy?(node) = node.is_a?(Prism::CallNode) && (node.name == :lazy || lazy?(node.receiver))
+
+    # Whether the place is in a later part of a call or a literal that holds
+    # the end of the path.
+    # @rbs path: Array[Prism::Node]
+    # @rbs at: Array[Prism::Node]
+    # @rbs starts: Integer
+    # @rbs from: Integer
+    #: (Array[Prism::Node], Array[Prism::Node], Integer, Integer) -> bool
+    def beside?(path, at, starts, from)
+      shared = path.zip(at).take_while { |one, other| one.equal?(other) }.size
+      above = path[shared - 1]
+      return false unless shared < path.size && shared >= from && starts >= (_ = path.last).location.end_offset
+
+      above.is_a?(Prism::CallNode) || above.is_a?(Prism::ArgumentsNode) || above.is_a?(Prism::ArrayNode) || above.is_a?(Prism::HashNode) || above.is_a?(Prism::KeywordHashNode)
     end
 
     # What a change leaves: `row[:name] = text`, `row.delete(:name)`.
@@ -359,7 +504,13 @@ module Sigfactory
       return UNKNOWN unless block.is_a?(Prism::BlockNode) && call.is_a?(Prism::CallNode) && EACH.include?(call.name)
 
       held = below(path[0...-1] || [], call.receiver, seen)
-      first?(block.parameters, name) && call.receiver && held.list ? held.with(list: false) : UNKNOWN
+      return UNKNOWN unless first?(block.parameters, name) && call.receiver && held.list
+
+      # The list gives its elements to the block, which may reach them by the
+      # list's own name too.
+      list = call.receiver
+      inside = list.is_a?(Prism::LocalVariableReadNode) && maybe(path[0...-1] || [], block, list.name, list.depth).any?
+      handed_on(held.with(list: false), inside ? :whole : nil)
     end
 
     # @rbs given: Prism::Node?
@@ -376,31 +527,29 @@ module Sigfactory
       end
     end
 
-    # Stands ahead of the events where a write is sure to come first.
-    START = Event.new(kind: :write, path: nil).freeze #: Event
-
-    # What reaches a read of the local, in order, and the block whose own
-    # local it is where no write is sure to come before the read.
+    # What reaches a read of the local, in order, the block whose own local
+    # it is where no write is sure to come before the read, and where in the
+    # path one is.
     # @rbs path: Array[Prism::Node]
     # @rbs name: Symbol
     # @rbs depth: Integer
-    #: (Array[Prism::Node], Symbol, Integer) -> [Array[Event], Array[Prism::Node]?]
+    #: (Array[Prism::Node], Symbol, Integer) -> [Array[Event], Array[Prism::Node]?, Integer?]
     def reaching(path, name, depth)
       found = [] #: Array[Event]
       (path.size - 1).downto(1) do |at|
         above = path[0...at] || []
         parent = above.fetch(-1)
         block = parent.is_a?(Prism::BlockNode) || parent.is_a?(Prism::LambdaNode)
-        return [found, above] if block && depth.zero?
-        return [found, nil] if SCOPES.include?(parent.class)
+        return [found, above, nil] if block && depth.zero?
+        return [found, nil, nil] if SCOPES.include?(parent.class)
 
         events, sure = before(above, path.fetch(at), name, depth)
         found = events + found
-        return [[START, *found], nil] if sure
+        return [found, nil, at] if sure
 
         depth -= 1 if block
       end
-      [found, nil]
+      [found, nil, nil]
     end
 
     # What runs in the node at the end of the path before its child does.
@@ -424,7 +573,11 @@ module Sigfactory
       when Prism::RescueModifierNode then [child.equal?(node.expression) ? [] : maybe(path, node.expression, name, depth), false]
       when Prism::BlockNode, Prism::LambdaNode then [maybe(path, node.body, name, depth), false]
       when Prism::WhileNode, Prism::UntilNode then [maybe(path, node.statements, name, depth) + maybe(path, node.predicate, name, depth), false]
-      when Prism::ForNode then [child.equal?(node.collection) ? [] : maybe(path, node.statements, name, depth) + maybe(path, node.index, name, depth), false]
+      when Prism::ForNode
+        return [[], false] unless child.equal?(node.statements)
+
+        index = flow(path + [node.index], name, depth)
+        index.last ? index : [maybe(path, node.statements, name, depth), false]
       when Prism::MultiWriteNode then in_order(child.equal?(node.value) ? [] : flows.(node.value))
       else in_order(flows.(*(_ = node).compact_child_nodes.take_while { !_1.equal?(child) }))
       end
@@ -456,11 +609,14 @@ module Sigfactory
       case node
       when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode
         return write(path, node) if node.name == name && node.depth == depth
+      when Prism::LocalVariableReadNode
+        way = @handed.way(path) if node.name == name && node.depth == depth
+        return [[Event.new(kind: way, at: path, path: nil)], false] if way
       when Prism::LocalVariableTargetNode
-        return [[Event.new(kind: :write, path: nil)], true] if node.name == name && node.depth == depth
+        return [[Event.new(kind: :write, at: path, path: nil)], true] if node.name == name && node.depth == depth
       when Prism::MultiWriteNode then return targets(path, node, name, depth)
       when Prism::CallNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode
-        return [[Event.new(kind: :change, path: path)], false] if changes?(node, name, depth)
+        return [[Event.new(kind: :change, at: path, path: path)], false] if changes?(node, name, depth)
       end
       [[], false]
     end
@@ -514,10 +670,18 @@ module Sigfactory
     def write(path, node)
       if node.is_a?(Prism::LocalVariableOperatorWriteNode)
         added = %i[+ |].include?(node.binary_operator)
-        return [[Event.new(kind: added ? :change : :write, path: added ? path : nil)], !added]
+        return [[Event.new(kind: added ? :change : :write, at: path, path: added ? path : nil)], !added]
       end
 
-      [[Event.new(kind: node.is_a?(Prism::LocalVariableOrWriteNode) ? :default : :write, path: path + [node.value])], node.is_a?(Prism::LocalVariableWriteNode)]
+      kind = case node
+      when Prism::LocalVariableOrWriteNode then :default
+      when Prism::LocalVariableAndWriteNode then :replace
+      else :write
+      end #: :write | :default | :replace
+      way = @handed.way(path)
+      written = [Event.new(kind: kind, at: path, path: path + [node.value])] #: Array[Event]
+      written << Event.new(kind: way, at: path, path: nil) if way
+      [written, node.is_a?(Prism::LocalVariableWriteNode)]
     end
 
     # `attributes, rest = { name: text }, 3`
@@ -531,7 +695,7 @@ module Sigfactory
       elements = value.is_a?(Prism::ArrayNode) && value.elements.none?(Prism::SplatNode) ? value.elements : [] #: Array[Prism::Node]
       at = node.lefts.index { _1.is_a?(Prism::LocalVariableTargetNode) && _1.name == name && _1.depth == depth }
       element = elements[at] if at
-      return [[Event.new(kind: :write, path: path + [value, element])], true] if element
+      return [[Event.new(kind: :write, at: path, path: path + [value, element])], true] if element
 
       in_order([*node.lefts, node.rest, *node.rights].compact.map { flow(path + [_1], name, depth) })
     end
@@ -555,7 +719,7 @@ module Sigfactory
       return false unless read.is_a?(Prism::LocalVariableReadNode) && read.name == name && read.depth == depth
       return true unless node.is_a?(Prism::CallNode)
 
-      CHANGES.match?(node.name) && !KEPT.include?(node.name)
+      HandedOn::CHANGES.match?(node.name) && !KEPT.include?(node.name)
     end
 
     # @rbs flows: Array[[Array[Event], bool]]

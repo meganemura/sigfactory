@@ -86,6 +86,18 @@ module Sigfactory
     # : (Diagnostic, Call, Hash[String, String], Symbol?) -> [Diagnostic, (Call | Read)?]?
     def queried: (Diagnostic, Call, Hash[String, String], Symbol?) -> [ Diagnostic, (Call | Read)? ]?
 
+    # What the text shows of the value at the end of the path. The call it
+    # is given to reads it, and so does a call of a model's class that takes
+    # keys the facts name.
+    # @rbs path: Array[Prism::Node]
+    # @rbs asked: Prism::Node?
+    # : (Array[Prism::Node], ?Prism::Node?) -> ShownValues::Shown
+    def shown: (Array[Prism::Node], ?Prism::Node?) -> ShownValues::Shown
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def reads?: (Prism::CallNode) -> bool
+
     # Whether what the text shows of a value may go where the type is taken:
     # not nil where none is, and no name where names are listed or no text is.
     # @rbs shown: ShownValues::Shown

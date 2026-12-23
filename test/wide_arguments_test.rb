@@ -49,7 +49,13 @@ class WideArgumentsTest < Minitest::Test
     "attributes = { status: \"paid\" }.merge(status: \"padi\"); Order.new(attributes)" => "Order.status takes",
     "attributes = { total: \"x\", note: text }; Order.new(attributes)" => "Order.total takes Money or Integer, not String.",
     "filters = { status: %w[paid padi] }; Order.where(filters)" => "Order.status takes",
-    "attributes = { quantity: 3 }; Customer.new(attributes)" => "Customer has no column quantity."
+    "attributes = { quantity: 3 }; Customer.new(attributes)" => "Customer has no column quantity.",
+    "attributes = { name: text }; copy = attributes; attributes[:nmae] = text; Customer.new(copy)" => "Cannot find compatible overloading",
+    "attributes = { name: text }; copy = attributes; copy[:nmae] = text; Customer.new(attributes)" => "Cannot find compatible overloading",
+    "attributes = { name: text }; copy = attributes.dup; copy[:nmae] = text; Customer.new(attributes)" => nil,
+    "attributes = { name: text }; build = -> { Customer.new(attributes) }; attributes = { nmae: text }; build.call" => "Cannot find compatible overloading",
+    "attributes = { name: text }; build = -> { Customer.new(attributes) }; build.call" => nil,
+    "attributes = { name: text }; Customer.new(attributes); Customer.create!(attributes)" => nil
   }.freeze
 
   NAMES = {
@@ -60,6 +66,7 @@ class WideArgumentsTest < Minitest::Test
     "Order.where(status: \"PAID\".downcase, total: \"x\".to_sym)" => "Order.total takes Money or Integer, not Symbol.",
     "Order.where(status: \"PAID\".downcase, totl: 5)" => "Order has no column totl.",
     "Order.where(status: \"PAID\".length)" => "Order.status takes",
+    "state = \"PAID\".downcase; name = state; name << \"x\"; Order.where(status: state)" => "Order.status takes",
     "Order.first!.update!(status: \"PAID\".downcase)" => nil,
     "Order.first!.update!(status: \"PAID\".downcase, total: nil)" => "Cannot find compatible overloading",
     "Order.first!.status = \"PAID\".downcase" => nil,

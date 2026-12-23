@@ -19,7 +19,7 @@ class ShownValuesTest < Minitest::Test
     walk = lambda do |path|
       node = path.last
       if node.is_a?(Prism::CallNode) && node.name == :take
-        found << Shown.of([*path, node.arguments, node.arguments.arguments.first])
+        found << Shown.of([*path, node.arguments, node.arguments.arguments.first]) { _1.name == :take }
       end
       node.compact_child_nodes.each { walk.(path + [_1]) }
     end
@@ -119,11 +119,50 @@ class ShownValuesTest < Minitest::Test
     }.each { |text, expected| assert_equal [expected], names(text), text }
   end
 
+  def test_a_value_that_is_handed_on_may_change_where_the_text_does_not_show_it
+    {
+      "copy = row" => true, "work(row)" => true, "work({ of: row })" => true, "[row].each(&:clear)" => true, "@row = row" => true, "row.tap { _1.clear }" => true, "row.public_send(:clear)" => true,
+      "row.merge!({}).delete(:a)" => true, "(row).delete(:a)" => true, "trim = -> { row.delete(:a) }" => true, "keep { row = { b: 1 } }" => true, "[1].lazy.map { row.delete(:a) }" => true, "yield row" => true,
+      "row.size" => false, "work(row.size)" => false, "copy = row.dup" => false, "work(**row)" => false, "row.each { |name, value| work(name, value) }" => false, "work if row.key?(:a)" => false,
+      "\"#{"\#{row}"}\"" => false, "[1].each { row }" => false, "work(row[:a])" => false, "row" => false, "take(row)" => false, "row.freeze" => false
+    }.each { |step, expected| assert_equal expected, shown("row = { a: \"x\" }\n#{step}\ntake(row)").last.shared, step }
+  end
+
+  def test_what_a_value_holds_counts_where_it_is_handed_on
+    {
+      "row = { a: %w[x] }\nwork(row[:a])\ntake(row)" => true,
+      "row = { a: %w[x] }\nrow[:a] << text\ntake(row)" => true,
+      "row = { a: %w[x] }\nwork(row[:a].size)\ntake(row)" => false,
+      "rows = [{ a: 1 }]\nrows.each { |row| row.delete(:a) }\ntake(rows)" => true,
+      "rows = [{ a: 1 }]\nrows.first.delete(:a)\ntake(rows)" => true,
+      "row = { a: 1 }\nrows = [row]\nrow.delete(:a)\ntake(rows)" => true,
+      "row = { a: 1 }\nrows = [row.dup]\nrow.delete(:a)\ntake(rows)" => false,
+      "rows = [{ a: 1 }]\nrows.each { |row| rows.first.delete(:a); take(row) }" => true,
+      "row = { a: 1 }\ntake(row.merge(b: row.delete(:a)))" => true,
+      "show = -> { take(row) }\nrow = { a: 1 }" => false,
+      "row = { a: 1 }\nshow = -> { take(row) }\nrow = { b: 1 }" => true,
+      "row = { a: 1 }\nshow = -> { row = { b: 1 }; take(row) }\nrow = { c: 1 }" => false,
+      "state = \"x\"\nwork(state)\ntake(state)" => false,
+      "state = \"x\".dup\nwork(state)\ntake(state)" => true,
+      "ROW = { a: 1 }\ntake(ROW)" => true,
+      "ROW = { a: 1 }.freeze\ntake(ROW)" => false,
+      "work(row)\ntake(row)" => false
+    }.each { |text, expected| assert_equal expected, shown(text).last.shared, text }
+  end
+
   # Statements that change a Hash, and the ways that lead to them.
   STEPS = [
     "row = { a: \"r\" }", "row = { b: \"s\" }", "row = row.merge(c: \"t\")", "row = row.reverse_merge(c: \"u\", a: \"v\")", "row[:d] = \"w\"", "row[:d] ||= \"x\"", "row.delete(:a)",
     "row = other.dup", "other = { e: \"y\" }", "other = row.dup", "row, other = other.dup, row.dup", "row ||= { f: \"z\" }", "take(row, :line)", "take(row, :line)",
     "if text", "else", "[1, 2, 3].each do", "begin", "rescue Stop", "stop", "break", "end", "end"
+  ].freeze
+
+  # Steps that give the Hash another name, or run at another time than the
+  # text says.
+  OTHER_STEPS = [
+    "copy = row", "copy = { of: row }", "other = row", "copy[:g] = \"k\"", "copy.delete(:a)", "copy.delete(:b)", "copy = row.merge(h: \"l\")", "change(row)", "row.tap { change(_1) }",
+    "show = -> { take(row, :line) }", "show = -> { take(row, :line) }", "show.call", "show.call", "trim = -> { row.delete(:a) }", "trim = keep { row = { i: \"m\" } }", "trim.call", "trim.call", "take(copy, :line)",
+    "take(row.merge(j: row.delete(:a)), :line)", "row &&= { k: \"n\" }", "for row in [{ l: \"o\" }] do", "end"
   ].freeze
 
   # The steps as a program: a step that has no place where it stands is left
@@ -132,17 +171,17 @@ class ShownValuesTest < Minitest::Test
     open = [] #: Array[String]
     lines = steps.filter_map do |step|
       case step
-      when "if text", "begin", /\A\[/ then open << step
+      when "if text", "begin", /\A\[/, /\Afor/ then open << step
       when "else" then open.last == "if text" ? open[-1] = "else" : next
       when "rescue Stop" then open.last == "begin" ? open[-1] = "rescue" : next
       when "end" then open.pop || next
-      when "break" then next unless open.any?(/\A\[/)
+      when "break" then next unless open.any?(/\A\[|\Afor/)
 
         next "break if text"
       end
       step
     end
-    ["row = { a: \"p\" }", "other = { b: \"q\" }", *lines, *open.map { "end" }, "take(row, :line)"].each_with_index.map { |line, index| line.sub(":line", (index + 1).to_s) }.join("\n")
+    ["row = { a: \"p\" }", "other = { b: \"q\" }", "copy = {}", "show = trim = -> {}", *lines, *open.map { "end" }, "take(row, :line)"].each_with_index.map { |line, index| line.sub(":line", (index + 1).to_s) }.join("\n")
   end
 
   # Runs the text once, each `text` with the next bit.
@@ -159,6 +198,9 @@ class ShownValuesTest < Minitest::Test
     def stop = (raise Stop if text)
     def take(row, line) = (@taken[line] ||= []) << row.transform_keys(&:to_s)
 
+    def keep(&block) = block
+    def change(row) = (row[:z] = row.delete(row.keys.first))
+
     # `text` in the program is the method above.
     def run(program)
       eval("Stop = ShownValuesTest::Runner::Stop unless defined?(Stop)\n#{program}", binding, "steps", 0) # rubocop:disable Security/Eval
@@ -171,19 +213,33 @@ class ShownValuesTest < Minitest::Test
   # statement raises is not asked, nor how often a block runs.
   def test_the_keys_shown_are_the_keys_that_some_run_gives
     Hegel.test(test_cases: 400, seed: 11) do |tc|
-      text = program(tc.draw(arrays(sampled_from(STEPS), min_size: 1, max_size: 12)))
-      taken = {} #: Hash[Integer, Array[Hash[String, String]]]
-      (0...256).each { |bits| Runner.new(Array.new(8) { bits[_1] == 1 }, taken).run(text) }
-      lines = text.lines.each_with_index.filter_map { |line, index| index + 1 if line.start_with?("take") }
-      lines.zip(shown(text)) do |line, one|
-        rows = taken[line] || next
-        given = rows.flat_map(&:keys).uniq
-        assert_empty given - one.keys.keys, "missed at #{line}:\n#{text}" if one.whole
-        next if text.match?(/each|begin/)
+      held_to_runs(tc.draw(arrays(sampled_from(STEPS), min_size: 1, max_size: 12))) { |one, at| refute one.shared, at }
+    end
+  end
 
-        assert_empty one.keys.keys - given, "too many at #{line}:\n#{text}"
-        one.keys.each { |key, held| assert_empty held.names - rows.map { _1[key] }, "too many under #{key} at #{line}:\n#{text}" }
-      end
+  # A value that may have changed where the text does not show it says so.
+  def test_a_value_that_other_code_may_have_changed_is_shared
+    Hegel.test(test_cases: 400, seed: 12) do |tc|
+      held_to_runs(tc.draw(arrays(sampled_from(STEPS + OTHER_STEPS), min_size: 1, max_size: 12)))
+    end
+  end
+
+  def held_to_runs(steps)
+    text = program(steps)
+    taken = {} #: Hash[Integer, Array[Hash[String, String]]]
+    (0...256).each { |bits| Runner.new(Array.new(8) { bits[_1] == 1 }, taken).run(text) }
+    lines = text.lines.each_with_index.filter_map { |line, index| index + 1 if line.include?("take(") }
+    lines.zip(shown(text)) do |line, one|
+      rows = taken[line] || next
+      yield one, "at #{line}:\n#{text}" if block_given?
+      next if one.shared
+
+      given = rows.flat_map(&:keys).uniq
+      assert_empty given - one.keys.keys, "missed at #{line}:\n#{text}" if one.whole
+      next if text.match?(/each|begin|^for/)
+
+      assert_empty one.keys.keys - given, "too many at #{line}:\n#{text}"
+      one.keys.each { |key, held| assert_empty held.names - rows.map { _1[key] }, "too many under #{key} at #{line}:\n#{text}" }
     end
   end
 end
