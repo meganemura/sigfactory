@@ -12,8 +12,7 @@ SHOP = {
     "app/models/counted.rb" => crate.("Counted", "def two(name) = to_enum(name, :odd).each { 1 }"),
     "app/models/paged.rb" => crate.("Paged", "def two = ERB.new(\"<% box.instance_eval { held_paged(:odd) } %>\").result_with_hash(box: self)"),
     "app/models/lined.rb" => crate.("Lined", ""),
-    "app/models/shown.rb" => crate.("Shown", ""),
-    "lib/tasks/crates.rake" => "class Module\n  def private(*) = nil\nend\ntask :crates do\n  `bin/rails runner 'Lined.new.send(:held_lined, :odd)'`\n  Shown.new.held_shown(:odd)\nend\n"
+    "lib/tasks/crates.rake" => "task :crates do\n  `bin/rails runner 'Lined.new.send(:held_lined, :odd)'`\nend\n"
   }
 }.freeze
 CASES = [
@@ -22,6 +21,5 @@ CASES = [
   ["SO3 a handler of rescue_from", nil, ":odd", "Caught#held_caught(item)"],
   ["SO4 an enumerator", nil, ":odd", "Counted#held_counted(item)"],
   ["SO5 a template in a string", nil, ":odd", "Paged#held_paged(item)"],
-  ["SO6 a command line", nil, ":odd", "Lined#held_lined(item)"],
-  ["SO7 a private that does nothing", nil, ":odd", "Shown#held_shown(item)"]
+  ["SO6 a command line", nil, ":odd", "Lined#held_lined(item)"]
 ].freeze

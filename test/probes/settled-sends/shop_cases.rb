@@ -6,14 +6,14 @@
 # Each form here settles its names, or says them, so one copy serves them all.
 # A send that is not settled opens every private method of the copy and would
 # hide the rest: test/settled_sends_test.rb has those forms.
-# SS1 and SS5 are the controls, which keep their type.
+# SS1 and SS5 are the controls, which keep their type. Each relay takes two
+# arguments, since the shop's gems send names of their own with one.
 crate = ->(name, code, more = "") { "class #{name}\n  def one = held_#{name.downcase}(1)\n\n  #{code}\n\n  private\n\n  def held_#{name.downcase}(item) = @kept = item\nend\n#{more}" }
-send_to = ->(name, word = "relay_#{name.downcase}") { "def #{word}(target) = send(target, :odd)" }
 APP = lambda do |name, code, more = "", files = {}|
   { "app/models/#{name.downcase}.rb" => crate.(name, code, more) }.merge(files)
 end
 FORMS = {
-  "control" => APP.("Kept", send_to.("Kept"), "class KeptUser\n  def go = Kept.new.relay_kept(:size)\nend\n"),
+  "control" => APP.("Kept", "def relay_kept(other, target) = other.send(target, :odd)", "class KeptUser\n  def go = Kept.new.relay_kept([], :push)\nend\n"),
   "named" => APP.("Named", "def relay_named(other, target) = other.send(target, :odd)", "class NamedUser\n  def go = Named.new.relay_named([], :push)\nend\n", "bin/crate_named" => "#!/usr/bin/env ruby\nNamed.new.relay_named(Named.new, :held_named)\n"),
   "erb" => APP.("Page", "def relay_page(other, target) = other.send(target, :odd)", "class PageUser\n  def go = Page.new.relay_page([], :push)\nend\n", "app/views/pages/_crate.html.erb" => "<p><%= Page.new.relay_page(Page.new, :held_page) %></p>\n"),
   "literal_erb" => APP.("Plate", "", "", "app/views/pages/_plate.html.erb" => "<p><%= Plate.new.send(:held_plate, :odd) %></p>\n"),

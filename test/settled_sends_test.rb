@@ -48,6 +48,20 @@ class SettledSendsTest < Minitest::Test
     end
   end
 
+  # A macro of a library takes the name of a method, as rescue_from does.
+  def test_a_send_that_may_hand_a_name_on
+    box = ->(rest) { "class Box\n  def self.relay(target, other) = send(target, #{rest})\nend\n" }
+    names = ->(name, rest, more = "") { of({ "box.rb" => box.(rest), "user.rb" => "Box.relay(:#{name}, 1)\n", "more.rb" => more }).names }
+    ["other", "with: other", "*other", "**other", "[other]", ":x, with: \"a\#{other}\""].each { assert_empty names.("rescue_from", _1), _1 }
+    [":x", "with: :x", "[1, \"x\"]", "nil, 2.5"].each { assert_equal({ ["box.rb", 2] => %w[rescue_from] }, names.("rescue_from", _1), _1) }
+    assert_equal({ ["box.rb", 2] => %w[first] }, names.("first", "other"), "a method of an Array")
+    assert_equal({ ["box.rb", 2] => %w[mark] }, names.("mark", "other", "class Shelf\n  def mark(name) = name\nend\n"), "a method of the app")
+    part = ->(text) { of({ "box.rb" => "", "user.rb" => "", "page.rb" => text }).ends }
+    assert_empty part.("x.send(\"rescue_\#{a}\", b)")
+    refute_empty part.("x.send(\"rescue_\#{a}\", 1)")
+    refute_empty part.("x.send(\"\#{a}=\", b)")
+  end
+
   def test_a_parameter_that_may_change_settles_nothing
     { "a write" => "target = other; send(target, 1)", "a write in a condition" => "send(target, 1) if (target ||= other)", "a loop" => "for target in names do send(target, 1) end",
       "a rescue" => "begin; go; rescue => target; send(target, 1); end", "the parameter of a block" => "names.each { |target| send(target, 1) }", "a local of a block" => "names.each { |x; target| send(target, 1) }" }.each do |why, body|

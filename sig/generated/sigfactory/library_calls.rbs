@@ -167,8 +167,9 @@ module Sigfactory
     # @rbs values: LibraryValues
     # @rbs about: Array[Regexp] -- the texts to read, which many calls share
     # @rbs tables: Set[Symbol] -- the constants that hold a list or a hash (tables)
-    # : (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol]) -> Hash[String, Array[passed]]
-    def self.in: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol]) -> Hash[String, Array[passed]]
+    # @rbs injectors: Set[[String, Symbol]] -- the modules with a fold's name of their own (injectors)
+    # : (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol], ?Set[[String, Symbol]]) -> Hash[String, Array[passed]]
+    def self.in: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol], ?Set[[ String, Symbol ]]) -> Hash[String, Array[passed]]
 
     # The names that the texts give to a send, or to one that has such a
     # name. Any text may call by one.
@@ -279,6 +280,22 @@ module Sigfactory
     # @rbs node: Prism::ClassNode | Prism::ModuleNode
     # : (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::Node]
     def self.own_tables: (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::Node]
+
+    # A fold's name called on a constant, as `Rails::Injector.inject(entry)`.
+    INJECTED: Regexp
+
+    # The modules and classes, by the paths that calls write, that define an
+    # `inject` or a `reduce` of their own for themselves. A call on one is no
+    # fold. Each module of the texts that a path can name has to define it,
+    # and no text may give the constant another value.
+    # @rbs texts: Enumerable[String]
+    # : (Enumerable[String]) -> Set[[String, Symbol]]
+    def self.injectors: (Enumerable[String]) -> Set[[ String, Symbol ]]
+
+    # The defs of the body of a class or a module that are its own object's.
+    # @rbs body: Prism::Node?
+    # : (Prism::Node?) -> Array[Symbol]
+    def self.own_singletons: (Prism::Node?) -> Array[Symbol]
 
     # The calls of an `inject` or a `reduce` that the class defines itself,
     # on an object that a method of the class made there with its own `new`,

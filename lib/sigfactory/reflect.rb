@@ -3065,6 +3065,7 @@ def self.check_scripts = @check_scripts
       texts = files.lazy.map { File.read(_1, encoding: "UTF-8") }
       sends = LibraryCalls::SENDS | LibraryCalls.renames(texts)
       tables = LibraryCalls.tables(texts)
+      injectors = LibraryCalls.injectors(texts)
       asked.partition { !_1.include?("*") }.reject(&:empty?).map do |methods|
         names = {} #: Hash[String, Array[String]]
         named = methods.to_h do |method|
@@ -3076,7 +3077,7 @@ def self.check_scripts = @check_scripts
         values = LibraryValues.of(texts, names.keys)
         about = LibraryCalls.about(values)
         texts.each do |text|
-          LibraryCalls.in(text, names, selves, sends, values, about, tables).each { |name, passed| found.fetch(name).merge(passed) }
+          LibraryCalls.in(text, names, selves, sends, values, about, tables, injectors).each { |name, passed| found.fetch(name).merge(passed) }
         end
         named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
       end.reduce({}, :merge)

@@ -118,6 +118,26 @@ module Sigfactory
     # : (Prism::Node) -> [String, String]?
     def self.ends: (Prism::Node) -> [ String, String ]?
 
+    # The methods of Ruby's plain values. None takes the name of a method of
+    # the object it runs on, but for the ones in TAKES.
+    PLAIN: Set[Symbol]
+
+    # Whether a send that names a method of a library may give it the name of
+    # another: a macro takes one, as `send(macro, Error, with: handler)`
+    # does with rescue_from. A literal says what it names. names holds what
+    # the send can call, nil for one whose text gives a part (ends); a
+    # question, a bang, and a writer declare nothing.
+    # @rbs node: Prism::CallNode
+    # @rbs names: Array[String]
+    # @rbs own: Set[String] -- the methods that the app defines
+    # : (Prism::CallNode, Array[String], Set[String]) -> bool
+    def self.hands_name?: (Prism::CallNode, Array[String], Set[String]) -> bool
+
+    # Whether an argument is all literals.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.written?: (Prism::Node) -> bool
+
     # How many arguments a send hands the method it names, nil where the
     # text does not say.
     # @rbs node: Prism::CallNode
