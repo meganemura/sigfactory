@@ -78,4 +78,37 @@ class TestNilsTest < Minitest::Test
       assert_equal %w[first_order.rb:2 first_order_test.rb:9 first_order_test.rb:13 first_order_test.rb:22 first_order_test.rb:26], found, out + err
     end
   end
+
+  # Outside the tests, a nil that the lines above the call rule out goes, and
+  # what else is wrong with the call stays.
+  def test_a_misspelled_call_behind_a_settled_value_stays
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      FileUtils.mkdir_p(File.join(dir, "app/services"))
+      File.write(File.join(dir, "app/services/settled_values.rb"), <<~RUBY)
+        class SettledValues
+          def right(url, order)
+            uri = URI.parse(url)
+            `ls`
+            raise unless $?.success?
+            order.note = "Sent"
+            order.note << "!"
+            uri.host.present? && uri.path.length
+          end
+
+          def misspelled(url, order)
+            uri = URI.parse(url)
+            `ls`
+            raise unless $?.succes?
+            order.note = "Sent"
+            order.note.lenght
+            uri.host.present? && uri.path.lenght
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "sig/settled_values.rbs"), "class SettledValues\n  def right: (String, Order) -> untyped\n  def misspelled: (String, Order) -> untyped\nend\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[14 16 17], out.lines.filter_map { _1[/settled_values\.rb:(\d+):/, 1] }, out + err
+    end
+  end
 end

@@ -1261,7 +1261,7 @@ module Sigfactory
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
       found = without_ranged_rand(project, in_other_forms(project, untyped, paths), paths)
-      found = without_test_nils(project, without_nil_given(project, facts, without_set_up(project, found)))
+      found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
         # Tests that the check leaves out run in no process of the app.
         files = ruby_texts(project)
@@ -1468,15 +1468,19 @@ module Sigfactory
     # nil that is left keeps its finding.
     NILS_BEHIND = 4 #: Integer
 
-    # The diagnostics without the calls in a test that are refused for a nil
-    # alone (TestNils). The checker reads the files that hold one again, with
-    # the nil ruled out of each such receiver.
+    # The diagnostics without the calls that are refused for a nil alone, in
+    # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
+    # LibraryGaps). The checker reads the files that hold one again, with the
+    # nil ruled out of each such receiver, so a misspelled call stays.
     # @rbs project: Project
+    # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
-    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
-    def without_test_nils(project, checked)
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_ruled_nils(project, facts, checked)
       rows = checked.map(&:first).group_by(&:path)
-      refused = checked.map(&:first).select { TestNils.may?(_1) }.group_by(&:path)
+      settled = SettledLocals.new(writers(facts)) { text_of(_1) }
+      gaps = LibraryGaps.new { text_of(_1) }
+      refused = checked.map(&:first).select { TestNils.may?(_1) || (TestNils.nil?(_1) && (settled.settled?(_1) || gaps.known?(_1))) }.group_by(&:path)
       return checked if refused.empty?
 
       first = ruby_texts(project).slice(*refused.keys)
@@ -1641,7 +1645,9 @@ module Sigfactory
     # A migration's refusal that stands on past columns alone is left out,
     # and so is a constant that the file's own require brings or that the file
     # writes at its top, a keyword that OpenStruct takes, and a view helper
-    # that sigfactory's own signature mixes into a test.
+    # that sigfactory's own signature mixes into a test. A nil that the lines
+    # above rule out of a type with other classes went before, where the checker
+    # said of the call without it (without_ruled_nils).
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
@@ -1662,7 +1668,7 @@ module Sigfactory
       gaps = LibraryGaps.new { text_of(_1) }
       wide = WideArguments.new(facts) { text_of(_1) }
       kept = presented(checked, facts)
-             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || settled.settled?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || gaps.known?(diagnostic) || own_mixin?(diagnostic, facts) }
+             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || (!TestNils.nil?(diagnostic) && (settled.settled?(diagnostic) || gaps.known?(diagnostic))) || own_mixin?(diagnostic, facts) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
              .filter_map { |diagnostic, call| wide.settle(diagnostic, call) }
       needed = Needed.new((@decisions || Results::NONE).interfaces)

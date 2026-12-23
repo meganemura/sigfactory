@@ -567,13 +567,15 @@ module Sigfactory
     # nil that is left keeps its finding.
     NILS_BEHIND: Integer
 
-    # The diagnostics without the calls in a test that are refused for a nil
-    # alone (TestNils). The checker reads the files that hold one again, with
-    # the nil ruled out of each such receiver.
+    # The diagnostics without the calls that are refused for a nil alone, in
+    # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
+    # LibraryGaps). The checker reads the files that hold one again, with the
+    # nil ruled out of each such receiver, so a misspelled call stays.
     # @rbs project: Project
+    # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
-    # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
-    def without_test_nils: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_ruled_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # Whether each definition the app has of the writer is a def that takes a
     # nil as Rails' own writer does.
@@ -651,7 +653,9 @@ module Sigfactory
     # A migration's refusal that stands on past columns alone is left out,
     # and so is a constant that the file's own require brings or that the file
     # writes at its top, a keyword that OpenStruct takes, and a view helper
-    # that sigfactory's own signature mixes into a test.
+    # that sigfactory's own signature mixes into a test. A nil that the lines
+    # above rule out of a type with other classes went before, where the checker
+    # said of the call without it (without_ruled_nils).
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]

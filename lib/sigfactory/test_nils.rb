@@ -24,6 +24,9 @@ module Sigfactory
   # Only a call on the value counts, because it raises on the spot. A nil given
   # as an argument may be taken without a word, so that finding stays.
   #
+  # The caller hands other refusals of a nil over in the same way where the
+  # lines above the call rule it out (SettledLocals, LibraryGaps).
+  #
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
   class TestNils
@@ -37,6 +40,11 @@ module Sigfactory
 
     # @rbs @text: String
     # @rbs @calls: Array[[Diagnostic, Prism::Node, Prism::Node]]
+
+    # Whether the diagnostic refuses a call on a value of some class or nil.
+    # @rbs diagnostic: Diagnostic
+    #: (Diagnostic) -> bool
+    def self.nil?(diagnostic) = REFUSED.match?(diagnostic.message)
 
     # Whether a test may answer for the nil of the diagnostic.
     # @rbs diagnostic: Diagnostic
