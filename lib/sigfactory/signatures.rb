@@ -875,6 +875,15 @@ module Sigfactory
           namespaces[name] = read.with(self_type: patched_base(facts, declared, read))
         end
       end
+      # `URLS = Rails.application.routes.url_helpers` gives that module the
+      # constant's name. No text opens it, so the booted app's word is all
+      # there is, and a module inherits nothing from a parent.
+      facts.route_extensions.each do |name|
+        named = namespaces.fetch(name, nil) or next
+        next unless named.kind == "module" && outlines.none? { _1.name == name }
+
+        namespaces[name] = named.with(extends: named.extends | [Outline::ROUTES])
+      end
       # A module of the source that Object or Kernel mixes in cannot have
       # Object for its self, which RBS gives a module that names none: the
       # two would be each other's ancestors, and the whole environment

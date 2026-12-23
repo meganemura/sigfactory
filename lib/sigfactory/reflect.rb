@@ -5608,6 +5608,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # @rbs @classes: Array[untyped]
       # @rbs @shipped_dirs: Array[String]?
       # @rbs @url_helpers: Hash[String, untyped]
+      # @rbs @paths: untyped
       # @rbs @expected: Set[String]?
       # @rbs @gems: Array[[String, String]]?
       # @rbs @helpers: Set[untyped]?
@@ -5637,6 +5638,9 @@ def self.graphql_type_arguments = @graphql_type_arguments
         # The modules Rails includes for the named routes: a controller's
         # answers _path and _url helpers, a mailer's only _url ones. An
         # engine's controller has the engine's, but main_app all the same.
+        # Each module that `routes.url_helpers` gave holds this one. Drawing
+        # the routes again gives a new module and leaves this one.
+        @paths = routes.named_routes.path_helpers_module #: untyped
         @url_helpers = { "paths" => routes.url_helpers(true), "urls" => routes.url_helpers(false), "mounted" => routes.mounted_helpers } #: Hash[String, untyped]
       end
 
@@ -5650,7 +5654,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
           next if name.nil? || found.key?(name)
 
           found[name] = mod
-          @route_extensions << name if mod.singleton_class.include?(@url_helpers.fetch("paths"))
+          @route_extensions << name if mod.singleton_class.include?(@paths)
           queue.concat(nested(mod))
         end
         found.sort_by(&:first).map { |_, mod| namespace(mod) }

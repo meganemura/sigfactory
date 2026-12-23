@@ -1,0 +1,1 @@
+- A constant that holds `Rails.application.routes.url_helpers` answers the route helpers, so `sigfactory check` no longer refuses `URLS.order_path(1)`.

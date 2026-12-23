@@ -2389,6 +2389,8 @@ module Sigfactory
 
       @expected: Set[String]?
 
+      @paths: untyped
+
       @url_helpers: Hash[String, untyped]
 
       @shipped_dirs: Array[String]?
