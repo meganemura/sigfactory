@@ -2205,7 +2205,8 @@ module Sigfactory
       return [names, Set.new, texts] if names.empty?
 
       booted = (facts.namespaces + (facts.outside || []).map(&:namespace)).to_set(&:name)
-      [names, writer.raising_owners(booted, Raises.lines(whole)), texts]
+      lent = facts.read_from == "text" ? nil : Raises.lent(by_own_names(whole), facts.namespaces.to_set(&:name))
+      [names, writer.raising_owners(booted, Raises.lines(whole), lent), texts]
     end
 
     # What each module of the checked files can call on its self

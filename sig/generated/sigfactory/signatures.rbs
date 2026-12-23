@@ -1719,15 +1719,18 @@ module Sigfactory
       # texts hold, or ones a signature declares, whose own raise the
       # checker names itself, as Thread's, and so are its mixins. An
       # expression, as `DelegateClass(Thread)`, is neither. An OpenStruct
-      # answers any key it is given, ahead of Kernel. A module's methods for
-      # other objects are left out, since a call anywhere may mix it into a
-      # Thread. A class the booted app holds has the superclass that Ruby
-      # gave; any other, only where the texts settle its line of them
-      # (settled_line?).
+      # answers any key it is given, ahead of Kernel. A module counts for its
+      # methods of other objects only in a booted app, where no text lends it
+      # (Raises.lent), it is in no class of a library, and each of its holders
+      # keeps Kernel's raise (keeps_kernels?): a gem's text does not show who
+      # uses the gem's module. lent is nil where that may be any module. A
+      # class the booted app holds has the superclass that Ruby gave; any
+      # other, only where the texts settle its line of them (settled_line?).
       # @rbs booted: Set[String]
       # @rbs lines: Raises::Lines
-      # : (Set[String], Raises::Lines) -> Set[[String, Symbol]]
-      def raising_owners: (Set[String], Raises::Lines) -> Set[[ String, Symbol ]]
+      # @rbs lent: Set[String]?
+      # : (Set[String], Raises::Lines, Set[String]?) -> Set[[String, Symbol]]
+      def raising_owners: (Set[String], Raises::Lines, Set[String]?) -> Set[[ String, Symbol ]]
 
       # Whether the superclasses and mixins the facts give for the class or
       # module are the ones Ruby gives it. Where the booted app did not load
@@ -1772,6 +1775,17 @@ module Sigfactory
       # @rbs side: Symbol
       # : (String, Symbol) -> bool
       def kernel?: (String, Symbol) -> bool
+
+      # Whether an object of the class or module has no raise that a
+      # signature declares, as Thread's is, and keeps Kernel's, which a
+      # delegator hands to its target. The checker reads a module's body
+      # with a self that may be any of its holders, so it does not say. A
+      # signature does not say here what its class inherits from, so the
+      # booted app has to.
+      # @rbs name: String
+      # @rbs side: Symbol
+      # : (String, Symbol) -> bool
+      def keeps_kernels?: (String, Symbol) -> bool
 
       # The modules that a class or module mixes into its objects, or into
       # itself, as the facts, the patches, and the texts say. `extend self`

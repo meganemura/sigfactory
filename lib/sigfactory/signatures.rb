@@ -3002,21 +3002,27 @@ module Sigfactory
       # texts hold, or ones a signature declares, whose own raise the
       # checker names itself, as Thread's, and so are its mixins. An
       # expression, as `DelegateClass(Thread)`, is neither. An OpenStruct
-      # answers any key it is given, ahead of Kernel. A module's methods for
-      # other objects are left out, since a call anywhere may mix it into a
-      # Thread. A class the booted app holds has the superclass that Ruby
-      # gave; any other, only where the texts settle its line of them
-      # (settled_line?).
+      # answers any key it is given, ahead of Kernel. A module counts for its
+      # methods of other objects only in a booted app, where no text lends it
+      # (Raises.lent), it is in no class of a library, and each of its holders
+      # keeps Kernel's raise (keeps_kernels?): a gem's text does not show who
+      # uses the gem's module. lent is nil where that may be any module. A
+      # class the booted app holds has the superclass that Ruby gave; any
+      # other, only where the texts settle its line of them (settled_line?).
       # @rbs booted: Set[String]
       # @rbs lines: Raises::Lines
-      #: (Set[String], Raises::Lines) -> Set[[String, Symbol]]
-      def raising_owners(booted, lines)
+      # @rbs lent: Set[String]?
+      #: (Set[String], Raises::Lines, Set[String]?) -> Set[[String, Symbol]]
+      def raising_owners(booted, lines, lent)
+        patched = @facts.patches.flat_map { _1.includes + _1.prepends + _1.extends }
+        plain = {} #: Hash[[String, Symbol], bool]
         kernels = Set.new #: Set[[String, Symbol]]
         @facts.namespaces.each do |space|
           next unless settled_line?(space.name, booted, lines)
 
           kernels << [space.name, :singleton] if kernel?(space.name, :singleton)
-          kernels << [space.name, :instance] if space.kind == "class" && kernel?(space.name, :instance)
+          alone = space.kind == "class" || (!lent.nil? && booted.include?(space.name) && !lent.include?(last_name(space.name)) && !patched.include?(space.name) && holders.fetch([space.name, :instance], Set.new).all? { |name, side| plain.fetch([name, side]) { plain[[name, side]] = keeps_kernels?(name, side) } })
+          kernels << [space.name, :instance] if alone && kernel?(space.name, :instance)
         end
         kernels.select { holders.fetch(_1, Set.new).subset?(kernels) }.to_set
       end
@@ -3092,6 +3098,28 @@ module Sigfactory
         return false if chain.any? { Raises::ROOTS.include?(_1) || _1 == "OpenStruct" }
 
         (chain + chain.flat_map { mixins_of(_1, side == :singleton) }).all? { !namespace_named(_1).nil? || @declared.declared?(_1) }
+      end
+
+      # Whether an object of the class or module has no raise that a
+      # signature declares, as Thread's is, and keeps Kernel's, which a
+      # delegator hands to its target. The checker reads a module's body
+      # with a self that may be any of its holders, so it does not say. A
+      # signature does not say here what its class inherits from, so the
+      # booted app has to.
+      # @rbs name: String
+      # @rbs side: Symbol
+      #: (String, Symbol) -> bool
+      def keeps_kernels?(name, side)
+        chain = [name, *superclasses(name)]
+        last = chain.last.to_s
+        unless side == :singleton || namespace_named(last) || last == "Object"
+          above = patch_named(last)&.ancestors or return false
+          return false unless above.include?("Object")
+
+          chain |= above
+        end
+        chain += chain.flat_map { mixins_of(_1, side == :singleton) }
+        chain.none? { |each| !Raises::ROOTS.include?(each) && Raises::NAMES.any? { @declared.answers?(each, side, _1) } }
       end
 
       # The modules that a class or module mixes into its objects, or into

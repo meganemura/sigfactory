@@ -267,6 +267,149 @@ module Sigfactory
     end
     private_class_method :last_name
 
+    # The calls that give an object the methods of a module, beside the send
+    # of one: a module of `import_methods` lends the bodies of its methods.
+    LENDERS = (ClosedWorld::MIXERS + %i[import_methods]).freeze #: Array[Symbol]
+    # Those that hand a method out as an object, which `bind` runs on any.
+    HANDS_OUT = %i[instance_method public_instance_method].freeze #: Array[Symbol]
+    # The blocks that run on a class that takes a concern in, which the
+    # booted app says.
+    CONCERNS = %i[included prepended class_methods].freeze #: Array[Symbol]
+
+    # The last names of the modules that a text gives to an object, or to a
+    # class otherwise than in its body, where the booted app cannot say who
+    # runs their methods: `job.extend(Loud)` may be on a Thread. nil where a
+    # text gives a module it does not name, or takes one of the calls that do
+    # so as a value: that may be any module. A call by a name of which the
+    # text says less than two letters in a row does not count, as in
+    # ClosedWorld.mixed_later. held names the classes and modules whose
+    # mixins the facts hold; the body of any other gives its own to a class
+    # nobody asked about, as `class Thread` in a test does.
+    # @rbs texts: Hash[String, String]
+    # @rbs held: Set[String]
+    #: (Hash[String, String], Set[String]) -> Set[String]?
+    def self.lent(texts, held)
+      found = Set.new #: Set[String]
+      # The code of a string runs in a class its text does not show.
+      trees = texts.each_value.flat_map { |text| trees(text).each_with_index.map { |tree, i| [tree, i.zero? ? "" : nil] } } #: Array[[Prism::Node, String?]]
+      trees.each do |tree, top|
+        queue = [[tree, top]] #: Array[[Prism::Node, String?]]
+        queue.each do |node, body|
+          return nil if hands_out?(node)
+
+          if node.is_a?(Prism::CallNode) && LENDERS.include?(node.name)
+            into = ClosedWorld::MIXES_INTO.include?(node.name)
+            unless body && body != "" && !into && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+              given = into ? [node.receiver].compact : lent_by(node, tree)
+              return nil if (into && given.empty?) || !given.all? { constant?(_1) }
+
+              found.merge(given.map { last_name(_1) })
+            end
+          end
+          if (value = lending_option(node))
+            return nil unless constant?(value) || NO_MODULE.any? { value.is_a?(_1) }
+
+            found << last_name(value) if constant?(value)
+            next queue << [value, body]
+          end
+          node.compact_child_nodes.each { |child| queue << [child, inside(node, child, body, held)] }
+        end
+      end
+      found unless found.intersect?(Redefined.assigned_constants(trees.map(&:first)).to_set(&:to_s))
+    end
+
+    # Whether a node hands on a method as an object, or spells the name of a
+    # call that lends a module's methods, for a send to take.
+    #: (Prism::Node) -> bool
+    def self.hands_out?(node)
+      return HANDS_OUT.include?(node.name) if node.is_a?(Prism::CallNode)
+      return false unless node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) || node.is_a?(Prism::InterpolatedStringNode) || node.is_a?(Prism::InterpolatedSymbolNode)
+
+      said = Conversions.pattern(node).gsub(Conversions::COMPUTED, ".*")
+      said.match?(/[a-z]{2}/) && (LENDERS + HANDS_OUT).any? { _1.to_s.match?(/\A#{said}\z/m) }
+    end
+    private_class_method :hands_out?
+
+    # Values that are no module.
+    NO_MODULE = [Prism::TrueNode, Prism::FalseNode, Prism::NilNode].freeze #: Array[singleton(Prism::Node)]
+
+    # The value under a key that spells the name of a call that lends a
+    # module's methods, as in `has_many :orders, extend: Listing`, which
+    # gives the module to each relation, or `after_action :log, prepend: true`,
+    # which gives none.
+    #: (Prism::Node) -> Prism::Node?
+    def self.lending_option(node)
+      node.value if node.is_a?(Prism::AssocNode) && (key = node.key).is_a?(Prism::SymbolNode) && LENDERS.include?(key.unescaped.to_sym)
+    end
+    private_class_method :lending_option
+
+    # What a call hands to a mixer that may be a module: no text, no options,
+    # and no value of a local that holds a module made in place, whose body
+    # the walk reads itself. RSpec's matcher `include("text")` takes values.
+    # @rbs call: Prism::CallNode
+    # @rbs tree: Prism::Node
+    #: (Prism::CallNode, Prism::Node) -> Array[Prism::Node]
+    def self.lent_by(call, tree)
+      given = (call.arguments&.arguments || []).reject { |each| each.is_a?(Prism::StringNode) || each.is_a?(Prism::InterpolatedStringNode) || plain_options?(each) }
+      # `extend self` gives a module's methods to the module alone.
+      given = given.grep_v(Prism::SelfNode) if call.name == :extend && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode))
+      return [] if call.receiver.nil? && call.name == :include && given.none? { constant?(_1) } && call.block.nil?
+
+      given.reject { |each| new_module?(each) || (each.is_a?(Prism::LocalVariableReadNode) && made_in_place?(each.name, tree)) }
+    end
+    private_class_method :lent_by
+
+    #: (Prism::Node) -> bool
+    def self.new_module?(node) = node.is_a?(Prism::CallNode) && node.name == :new && node.receiver&.slice == "Module"
+    private_class_method :new_module?
+
+    # Whether every place of the text that gives a local of the name a value
+    # writes `Module.new` to it.
+    # @rbs name: Symbol
+    # @rbs tree: Prism::Node
+    #: (Symbol, Prism::Node) -> bool
+    def self.made_in_place?(name, tree)
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.all? do |node|
+        nodes.concat(node.compact_child_nodes)
+        next true if node.is_a?(Prism::LocalVariableReadNode) || node.is_a?(Prism::CallNode) || !node.respond_to?(:name) || node.public_send(:name) != name
+
+        node.is_a?(Prism::LocalVariableWriteNode) && new_module?(node.value)
+      end
+    end
+    private_class_method :made_in_place?
+
+    # The class or module in whose body a child node stands, or the concern
+    # in whose block, where a mixin is one the facts hold; "" at the top, nil
+    # elsewhere.
+    # @rbs node: Prism::Node
+    # @rbs child: Prism::Node
+    # @rbs body: String?
+    # @rbs held: Set[String]
+    #: (Prism::Node, Prism::Node, String?, Set[String]) -> String?
+    def self.inside(node, child, body, held)
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        path = node.constant_path.slice
+        name = path.start_with?("::") || body == "" ? path.delete_prefix("::") : "#{body}::#{path}"
+        name if body && held.include?(name)
+      when Prism::SingletonClassNode then body if node.expression.is_a?(Prism::SelfNode)
+      when Prism::DefNode, Prism::LambdaNode then nil
+      when Prism::CallNode then body if !child.is_a?(Prism::BlockNode) || (node.receiver.nil? && CONCERNS.include?(node.name))
+      else body
+      end
+    end
+    private_class_method :inside
+
+    # Whether a node is options whose keys and values the text writes out,
+    # which are no module.
+    #: (Prism::Node) -> bool
+    def self.plain_options?(node) = node.is_a?(Prism::KeywordHashNode) && node.elements.all? { _1.is_a?(Prism::AssocNode) }
+    private_class_method :plain_options?
+    #: (Prism::Node?) -> bool
+    def self.constant?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+    private_class_method :constant?
+
     # The calls of raise and fail on self in the defs of the text's classes
     # and modules. A def in a block, in a def, in `class << other`, or on
     # another object is on no class the text shows, and is left out. So is a
