@@ -21,6 +21,8 @@ FORMS = [
   ["Ruby's class that a new gives", { "app/models/crate.rb" => "class Crate\n  def self.new = Data\n  def self.make(names)\n    kind = Crate.new\n    kind.define(*names).new(3)\n  end\nend\n" }, "x.nil?", MADE, "3"],
   ["Ruby's class from its name", { "app/models/crate.rb" => "class Crate\n  def self.make(names) = \"Data\".constantize.define(*names).new(3)\nend\n" }, "x.nil?", MADE, "3"],
   ["Ruby's class from the class of an object", { "app/models/crate.rb" => "class Crate\n  ROW = Data.define(:size)\n  def self.make(names) = ROW.superclass.define(*names).new(3)\nend\n" }, "x.nil?", MADE, "3"],
+  ["a block that runs on another class, the class around it has both defs", { "app/models/crate.rb" => "#{RECORD}end\n", "app/models/crate_maker.rb" => "class CrateMaker\n  def self.scope(*) = 1\n  def scope(*) = 1\n  def go(name) = Crate.class_eval { scope(name, -> { where(percent: 3) }) }\nend\n" }, "x.nil?", "Crate.tap { CrateMaker.new.go(#{NIL}) }", "[]"],
+  ["a block that a method of the app runs on another class, both defs", { "app/models/crate.rb" => "#{RECORD}  def self.open(&) = class_exec(&)\nend\n", "app/models/crate_maker.rb" => "class CrateMaker\n  def self.scope(*) = 1\n  def scope(*) = 1\n  def go(name) = Crate.open { scope(name, -> { where(percent: 3) }) }\nend\n" }, "x.nil?", "Crate.tap { CrateMaker.new.go(#{NIL}) }", "[]"],
   ["a name frozen in a constant", { "app/models/crate.rb" => "class Crate\n  NAMES = [%w[nil ?].join.to_sym].freeze\n  def self.make(_) = Data.define(*NAMES).new(3)\nend\n" }, "x.nil?", MADE, "3"]
 ].freeze
 if ENV["NAMES"]

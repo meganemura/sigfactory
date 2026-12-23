@@ -21,7 +21,7 @@ Nine names (`!`, `!=`, `equal?`, `is_a?`, `kind_of?`, `instance_of?`, `nil?`, `p
 
 ## Third round
 
-`third_shop_cases.rb` holds 12 forms, and a control, where a name in hand goes
+`third_shop_cases.rb` holds 14 forms, and a control, where a name in hand goes
 to a library's method that defines one by it (`scope(name, body)`,
 `Data.define(*names)`) while the texts look as if another method answered.
 
@@ -30,4 +30,5 @@ to a library's method that defines one by it (`scope(name, body)`,
     `Coupon::Data.define` nothing of `Data.define`.
 12. Where self may be the class or one of its objects, as in a block, a def
     shows that the library's method is out of reach only when both sides have
-    one.
+    one. A block that `class_eval` runs has another class for self, and no def
+    around it answers there.
