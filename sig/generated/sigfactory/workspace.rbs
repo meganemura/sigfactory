@@ -66,6 +66,8 @@ module Sigfactory
 
     @library_names: bool
 
+    @literal_constants: bool
+
     @hypotheses: Array[String]
 
     @closed_world_unread: Hash[String, String]?
@@ -377,8 +379,7 @@ module Sigfactory
     # The type of each constant the booted app holds that the app's texts
     # settle (LiteralConstants), where the class of the value agrees. Every
     # Ruby file of the app is read, checked or not, since each may write the
-    # constant, as a test that stubs it does. Off by default
-    # (SIGFACTORY_LITERAL_CONSTANTS=1 turns it on), since it stands on
+    # constant, as a test that stubs it does. It stands on
     # LiteralConstants::PREMISE.
     # @rbs held: Hash[String, String]
     # : (Hash[String, String]) -> Hash[String, String]
@@ -388,7 +389,10 @@ module Sigfactory
     # ones, the templates, and the rest. The rest counts too: a file no list
     # names, such as `config/limits.rules`, may be loaded all the same, so a
     # file of any kind that Ruby would run is in it. The path is the file's
-    # own, not that of a link to it, as `__dir__` gives it. The text keeps
+    # own, not that of a link to it, as `__dir__` gives it. An asset counts
+    # only where another file spells its name, since a load of any path that
+    # is no Ruby file of the app takes every type away: `import "menu"` in a
+    # script for the browser is no import of Rake. The text keeps
     # bytes that are no UTF-8, as they may say that it is read wrong. This
     # is not the list of other_texts: a file there can take a type or a
     # finding of another rule away, so only this rule reads the wider one.
@@ -746,6 +750,13 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Facts) -> Hash[[String, String], bool]
     def ruby_writers: (Facts) -> Hash[[ String, String ], bool]
+
+    # The code of each template that may define a method or mix in a module,
+    # as `<% Item.define_method(:tell) { 1 } %>` does when it is rendered.
+    # The others hold nothing that a reader of definitions asks for.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, String]
+    def defining_templates: (Facts) -> Hash[String, String]
 
     # The classes and modules of the facts that a library defines.
     # @rbs facts: Facts
@@ -1455,11 +1466,15 @@ module Sigfactory
     RUBY_MIXES_IN: Array[String]
 
     # The classes and modules whose methods run on an object of any class:
-    # those, and what the texts or the boot mix into one.
+    # those three, and what the texts or the boot mix into one. library says
+    # of a name whether the signatures of a library declare it: no text shows
+    # where a library mixes in a module of its own, as Ruby's pp gives
+    # PP::ObjectMixin to Object, so one that the texts open counts too.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs facts: Facts
-    # : (Receivers::Hierarchy, Facts) -> Set[String]
-    def self.on_every_object: (Receivers::Hierarchy, Facts) -> Set[String]
+    # @rbs library: ^(String) -> bool
+    # : (Receivers::Hierarchy, Facts, ^(String) -> bool) -> Set[String]
+    def self.on_every_object: (Receivers::Hierarchy, Facts, ^(String) -> bool) -> Set[String]
 
     # The writes by a name of set_writes, with those on self that a method of
     # every object makes counted on every class.

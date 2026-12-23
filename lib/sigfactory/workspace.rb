@@ -162,6 +162,7 @@ module Sigfactory
     # @rbs @written_out: Hash[String, String]
     # @rbs @closed_world: bool
     # @rbs @library_names: bool
+    # @rbs @literal_constants: bool
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
@@ -197,13 +198,16 @@ module Sigfactory
       @closed_world = ENV["SIGFACTORY_CLOSED_WORLD"] == "1" #: bool
       # Whether the premise of GivenNames#sent holds in the app.
       @library_names = true #: bool
+      # Whether that of LiteralConstants does.
+      @literal_constants = true #: bool
       config = File.join(@root, Init::CONFIG)
       return unless File.file?(config)
 
       withdrawn = Plain.withdrawn(File.read(config, encoding: "UTF-8"))
       @closed_world &&= !withdrawn.any? { _1.last == Parameters::CLOSED_WORLD }
       @library_names = withdrawn.none? { _1.last == GivenNames::PREMISE }
-      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD, GivenNames::PREMISE])
+      @literal_constants = withdrawn.none? { _1.last == LiteralConstants::PREMISE }
+      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD, GivenNames::PREMISE, LiteralConstants::PREMISE])
       line = withdrawn.find { unknown.include?(_1.last) }&.first
       @unheld = "config/sigfactory.rb:#{line}: no type sigfactory ships assumes #{unknown.first.inspect}; copy the sentence from sigfactory assumed" if line
     rescue Plain::Unreadable => e
@@ -737,7 +741,8 @@ module Sigfactory
     # @rbs declared: Declarations
     #: (Facts, Array[String], Declarations) -> Facts
     def with_checked(facts, checked, declared)
-      facts = facts.with(held_constants: literal_constants(facts.held_constants))
+      before = facts
+      facts = facts.with(held_constants: knowing(checked, facts, declared) { literal_constants(facts.held_constants) })
       local = SpecConstants.new if facts.check_tests
       names = [] #: Array[String]
       rows = {} #: Hash[String, Array[Hash[String, String]]]
@@ -759,9 +764,12 @@ module Sigfactory
         names_to_add = local.names.reject { declared.declared?(_1) || facts.namespace(_1) || facts.untyped_constants.include?(_1) }
         facts = facts.with(constants: facts.constants | names_to_add) unless names_to_add.empty?
       end
-      return facts if rows.empty?
-
-      facts.with(expansions: (facts.expansions || {}).merge(rows.transform_values(&:uniq)))
+      facts = facts.with(expansions: (facts.expansions || {}).merge(rows.transform_values(&:uniq))) unless rows.empty?
+      # known_names reads nothing that changed here, and takes seconds in a
+      # large app, so what it found stands for these facts too.
+      kept = @known_names
+      @known_names = [facts, kept[1], kept[2], kept[3]] if kept && kept[0].equal?(before)
+      facts
     end
 
     # The files that Ruby reads as they are, by their ending and by their name.
@@ -775,19 +783,18 @@ module Sigfactory
     TEMPLATES = %w[.erb .haml .slim .jbuilder .builder .rabl .ruby .arb .axlsx .prawn .jb].freeze #: Array[String]
     SHELL = %r{\A#!.*/(?:env )?(?:ba|z|da)?sh\b}n #: Regexp
     # The endings of files that no template handler and no Ruby reads.
-    ASSETS = %w[.js .mjs .ts .css .scss .sass .map .json .svg .png .jpg .jpeg .gif .webp .ico .woff .woff2 .ttf .md .txt .pdf .zip .mp3 .mp4 .webm .mov .avif .sqlite3 .lock .rbs .coffee .less].freeze #: Array[String]
+    ASSETS = %w[.js .mjs .ts .css .scss .sass .map .json .svg .png .jpg .jpeg .gif .webp .ico .woff .woff2 .ttf .md .txt .pdf .zip .mp3 .mp4 .webm .mov .avif .sqlite3 .lock .rbs .coffee .less .ignore].freeze #: Array[String]
 
     # The type of each constant the booted app holds that the app's texts
     # settle (LiteralConstants), where the class of the value agrees. Every
     # Ruby file of the app is read, checked or not, since each may write the
-    # constant, as a test that stubs it does. Off by default
-    # (SIGFACTORY_LITERAL_CONSTANTS=1 turns it on), since it stands on
+    # constant, as a test that stubs it does. It stands on
     # LiteralConstants::PREMISE.
     # @rbs held: Hash[String, String]
     #: (Hash[String, String]) -> Hash[String, String]
     def literal_constants(held)
       none = {} #: Hash[String, String]
-      return none if held.empty? || ENV["SIGFACTORY_LITERAL_CONSTANTS"] != "1"
+      return none if held.empty? || !@literal_constants
 
       texts, templates, others = code_files
       types = LiteralConstants.types(texts, templates.values, others.values, skipped: NOT_CODE, linked: @linked)
@@ -798,7 +805,10 @@ module Sigfactory
     # ones, the templates, and the rest. The rest counts too: a file no list
     # names, such as `config/limits.rules`, may be loaded all the same, so a
     # file of any kind that Ruby would run is in it. The path is the file's
-    # own, not that of a link to it, as `__dir__` gives it. The text keeps
+    # own, not that of a link to it, as `__dir__` gives it. An asset counts
+    # only where another file spells its name, since a load of any path that
+    # is no Ruby file of the app takes every type away: `import "menu"` in a
+    # script for the browser is no import of Rake. The text keeps
     # bytes that are no UTF-8, as they may say that it is read wrong. This
     # is not the list of other_texts: a file there can take a type or a
     # finding of another rule away, so only this rule reads the wider one.
@@ -807,6 +817,7 @@ module Sigfactory
       @code_files ||= begin
         found = [{}, {}, {}] #: [Hash[String, String], Hash[String, String], Hash[String, String]]
         ruby, templates, rest = found
+        assets = {} #: Hash[String, String]
         each_file(@root) do |path, real|
           full = File.join(@root, path)
           kind = File.extname(path)
@@ -815,7 +826,9 @@ module Sigfactory
             ruby[real] = File.read(full, encoding: "UTF-8")
           elsif !WRITTEN.include?(path.split("/").first)
             text = File.read(full, encoding: "UTF-8")
-            if ASSETS.include?(kind) || head.include?("\0") || head.match?(SHELL)
+            if ASSETS.include?(kind)
+              assets[real] = text if LiteralConstants.ruby?(text)
+            elsif head.include?("\0") || head.match?(SHELL)
               rest[real] = text if LiteralConstants.ruby?(text)
             else
               # Rails runs a config file as an ERB template too.
@@ -823,6 +836,9 @@ module Sigfactory
             end
           end
         end
+        # config/importmap.rb names the modules of the browser.
+        naming = found.flat_map { |texts| texts.except("config/importmap.rb").values }.map(&:scrub)
+        assets.each { |real, text| rest[real] = text if naming.any? { _1.include?(File.basename(real)) } }
         found
       end
     end
@@ -1855,6 +1871,20 @@ module Sigfactory
 
       facts.namespaces.flat_map do |space|
         space.defined_methods.select { !_1.singleton && _1.name.end_with?("=") }.map { [["::#{space.name.delete_prefix("::")}", _1.name], _1.attribute_writer] } #: Array[[[String, String], bool]]
+      end.to_h
+    end
+
+    # The code of each template that may define a method or mix in a module,
+    # as `<% Item.define_method(:tell) { 1 } %>` does when it is rendered.
+    # The others hold nothing that a reader of definitions asks for.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, String]
+    def defining_templates(facts)
+      facts.templates.filter_map do |template|
+        path = File.join(@root, template.path)
+        code = template.code
+        code ||= RouteReach.erb_code(File.read(path, encoding: "UTF-8").scrub) if path.end_with?(".erb") && File.file?(path)
+        [template.path, code] if code && !Redefined.definitions({ template.path => code }).empty?
       end.to_h
     end
 
@@ -3288,13 +3318,17 @@ module Sigfactory
     RUBY_MIXES_IN = %w[PP::ObjectMixin JSON::GeneratorMethods JSON::Ext::Generator::GeneratorMethods::Object JSON::Generator::GeneratorMethods::Object].freeze #: Array[String]
 
     # The classes and modules whose methods run on an object of any class:
-    # those, and what the texts or the boot mix into one.
+    # those three, and what the texts or the boot mix into one. library says
+    # of a name whether the signatures of a library declare it: no text shows
+    # where a library mixes in a module of its own, as Ruby's pp gives
+    # PP::ObjectMixin to Object, so one that the texts open counts too.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs facts: Facts
-    #: (Receivers::Hierarchy, Facts) -> Set[String]
-    def self.on_every_object(hierarchy, facts)
+    # @rbs library: ^(String) -> bool
+    #: (Receivers::Hierarchy, Facts, ^(String) -> bool) -> Set[String]
+    def self.on_every_object(hierarchy, facts, library)
       booted = facts.patches.select { IN_EVERY_OBJECT.include?(_1.name.delete_prefix("::")) }.flat_map(&:ancestors)
-      found = IN_EVERY_OBJECT + RUBY_MIXES_IN + booted.map { _1.delete_prefix("::") }
+      found = IN_EVERY_OBJECT + RUBY_MIXES_IN + booted.map { _1.delete_prefix("::") } + hierarchy.modules.select(&library)
       found.each { |name| found.concat(hierarchy.mixins.fetch(name, []).map { _1.delete_prefix("::") } - found) }
       found.to_set { "::#{_1}" }
     end
@@ -3779,7 +3813,7 @@ module Sigfactory
       end
       # An initializer or a Rake task can set a variable by name too. The
       # callers of a gem outside its own text are not shown at all.
-      apart = Assigned.run(left_out(texts.keys + facts.templates.map(&:path))) #: Hash[String, String]
+      apart = Assigned.run(left_out(texts.keys + facts.templates.map(&:path))).merge(defining_templates(facts)) #: Hash[String, String]
       # A `private` that the app answers itself leaves its methods public. The
       # booted app says of each method it holds what the call made of it.
       if (directive = ClosedWorld.directive(texts.merge(apart)))
@@ -3871,7 +3905,7 @@ module Sigfactory
       # What a class or a module holds itself.
       templates = facts.templates.map { File.join(@root, _1.path) }.select { File.file?(_1) }.map { File.read(_1, encoding: "UTF-8").scrub }
       class_state = ClassState.scan(facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h.merge(every_text), raw: templates)
-      everywhere = Workspace.on_every_object(hierarchy, facts)
+      everywhere = Workspace.on_every_object(hierarchy, facts, ->(name) { declared.library?(name) })
       # The blocks that run with the self around them change what a write
       # reaches, and the checker's word on a call may change with a round.
       # @type var sets_of: ^(Hash[String, Set[Integer]]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
@@ -5283,7 +5317,7 @@ module Sigfactory
       SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER SIGFACTORY_MACRO_SENDS SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_ACCESSOR_CALLERS
-      SIGFACTORY_UNSAVED_BODIES SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
+      SIGFACTORY_UNSAVED_BODIES SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_WIDENED_COLLECTIONS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 
