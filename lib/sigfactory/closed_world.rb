@@ -467,7 +467,6 @@ module Sigfactory
       found
     end
 
-
     # Whether one of the constants, or a constant that one of them is
     # written as, may hold another module when a file is loaded again: a
     # text writes it with a value that is no such module, or in a statement
@@ -532,7 +531,6 @@ module Sigfactory
 
       %i[append_features prepend_features extend_object].include?(mixer) ? [node.receiver] : given.reject { |each| NOT_MODULES.any? { each.is_a?(_1) } }
     end
-
 
     # Each call that may run after the boot: one in a def, in a lambda, or
     # in a block other than BOOT_BLOCKS, which runs when it is called (a

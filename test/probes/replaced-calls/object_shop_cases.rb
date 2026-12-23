@@ -42,7 +42,7 @@ OBJECT_FORMS = {
   "a constant of the same name" => ["ctime", "LateHold::File.ctime(\"/\")", "module LateHold\n  module LateCt\n    NAME\n  end\n  File = Class.new(::File) { extend LateCt }\nend\n", nil]
 }.freeze
 ONLY = ENV["ONLY"] && Regexp.new(ENV["ONLY"])
-KEPT = OBJECT_FORMS.each_with_index.filter_map { |(name, form), at| [name, "Late#{("A".ord + at).chr}Note", form] if ONLY.nil? || name.match?(ONLY) }
+KEPT = OBJECT_FORMS.each_with_index.filter_map { |(name, form), at| [name, "Late#{("A".."ZZ").to_a[at]}Note", form] if ONLY.nil? || name.match?(ONLY) }
 FILES = KEPT.to_h do |_, note, (method, call, change, run)|
   ["app/models/#{note.gsub(/(?<!^)([A-Z])/, '_\1').downcase}.rb", "class #{note}\n  def go\n    #{run || 'nil'}\n  end\n\n  def said = #{call}\nend\n#{change.gsub('NAME', ODD.(method))}"]
 end

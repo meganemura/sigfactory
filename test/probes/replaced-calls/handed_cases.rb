@@ -33,5 +33,5 @@ CASES = [
   row.("control: a module that the project's own class includes", "#{loud}class Till\n  include Loud\nend"),
   row.("control: a module put on the project's own class", "#{loud}class Till\nend\nTill.prepend(Loud)"),
   row.("control: a module that extends itself", "module Loud\n  extend self\n  def count(*) = \"s\"\nend"),
-  row.("control: a module that the top includes", "#{loud}include Loud")
+  row.("a module that the top includes", "#{loud}include Loud")
 ].freeze

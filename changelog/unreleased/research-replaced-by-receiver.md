@@ -1,0 +1,1 @@
+- With inference on, a method that calls a method of a library keeps its type where another method of the same name stands in a module that no code puts on an object of the library. A module that extends itself, or a mixer that takes a new `Module`, no longer makes every module of the app count. A `tag` helper beside `tags.map(&:tag)`, for example, no longer takes the type away.
