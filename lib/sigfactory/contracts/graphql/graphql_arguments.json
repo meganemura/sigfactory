@@ -1,0 +1,608 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "graphql/graphql_arguments: forwards GraphQL::Schema::Resolver#call_resolve",
+      "premises": [
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/execution/interpreter/runtime.rb",
+          "key": "GraphQL::Execution::Interpreter::Runtime#evaluate_selection@0",
+          "bodies": [
+            "2644d389b95d0890da271539a156dd5f1eb9b92f87e9fbcce74d90058d967ef6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/execution/interpreter/runtime.rb",
+          "key": "GraphQL::Execution::Interpreter::Runtime#evaluate_selection_with_args@0",
+          "bodies": [
+            "025fa019d5267a340827a51d2e2dc86768e0c6ebb24569499943908e9fb166ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/execution/interpreter/runtime.rb",
+          "key": "GraphQL::Execution::Interpreter::Runtime#evaluate_selection_with_resolved_keyword_args@0",
+          "bodies": [
+            "d502ec221b0f92356b56c65c5f7ee9209834c72118c093c18ab52b5275133e95"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/execution/interpreter/arguments_cache.rb",
+          "key": "GraphQL::Execution::Interpreter::ArgumentsCache#dataload_for@0",
+          "bodies": [
+            "8140afc20c43defa5abc04f69ae21dc8b1c9f6a5d0ffe3af5bf33e57fbb94653"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/execution/interpreter/arguments_cache.rb",
+          "key": "GraphQL::Execution::Interpreter::ArgumentsCache.prepare_args_hash@0",
+          "bodies": [
+            "6e11a3d164483f5c00bedb14d0a5a38dba4df00b89c0cf74bb8b2749d7bdea79",
+            "bc084218a57ef206cdd0b6cd5ebe40cae7a72355d2e015cc0b12a9fde3330fac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/execution/interpreter/arguments.rb",
+          "key": "GraphQL::Execution::Interpreter::Arguments#initialize@0",
+          "bodies": [
+            "6b97b8083af4c12f4a915de93dbf17fd6d8ffb401176ca36659669589049b702"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/execution/interpreter/arguments.rb",
+          "key": "GraphQL::Execution::Interpreter::Arguments#merge_extras@0",
+          "bodies": [
+            "c2c7c3c3378e8af2dc176e12a368fb41436b5636fcd31cd2cdf91af9086fa7c6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/member/has_arguments.rb",
+          "key": "GraphQL::Schema::Member::HasArguments#coerce_arguments@0",
+          "bodies": [
+            "195e013dd9d9a8420fbe8990e31823e303676d1d99406ebce8fee5c04a67d770"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/argument.rb",
+          "key": "GraphQL::Schema::Argument#coerce_into_values@0",
+          "bodies": [
+            "2b51621109b3ddf0e7d3f155310f4fb811e945fdcb71a6e01850cf21dcb9d1ce"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/argument.rb",
+          "key": "GraphQL::Schema::Argument#prepare_value@0",
+          "bodies": [
+            "63a674580ac2435c9bb8e71c4a0506fcec9b822e7c39cfd4440ef0bd1e8484b6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/argument.rb",
+          "key": "GraphQL::Schema::Argument#recursively_prepare_input_object@0",
+          "bodies": [
+            "1e5fc009a43f651a7e707c2658a250b2c5086d49836b373ee34a69aa085e4233"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/argument.rb",
+          "key": "GraphQL::Schema::Argument#handle_or_reraise_arg_error@0",
+          "bodies": [
+            "6a13af1ef1ec6e65a49540d1791cca09bf0ab8159c76150a516dabf7db358484"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/argument.rb",
+          "key": "GraphQL::Schema::Argument#load_and_authorize_value@0",
+          "bodies": [
+            "031f3f1e756fdaa6010c7668370185f8e7b280d6930c2bbd59fa42272cf581d1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/non_null.rb",
+          "key": "GraphQL::Schema::NonNull#coerce_input@0",
+          "bodies": [
+            "618a671a462e76895251ebe0049dcf9285f6adfa3c2489db24286d3395beacc0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/non_null.rb",
+          "key": "GraphQL::Schema::NonNull#validate_input@0",
+          "bodies": [
+            "897a305f86b1d138ce4d0f1f97ff392b91b31807ddfe4f5772bca710803886c0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/member/validates_input.rb",
+          "key": "GraphQL::Schema::Member::ValidatesInput#validate_input@0",
+          "bodies": [
+            "07948737bcc6bb6049d77567c19b4acc6bbe593583d2d4d4ddfb4c49c07f4d00"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/member/validates_input.rb",
+          "key": "GraphQL::Schema::Member::ValidatesInput#coerce_isolated_input@0",
+          "bodies": [
+            "b597b54c3ce0255095229937d3ebf678abb865a0938211c3476ef67f92af3270"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/scalar.rb",
+          "key": "GraphQL::Schema::Scalar::<<self#validate_non_null_input@0",
+          "bodies": [
+            "d90b9175243eebe57c5028ee46c30d311690d71397f8a0925f7c2254269954f9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/types/int.rb",
+          "key": "GraphQL::Types::Int.coerce_input@0",
+          "bodies": [
+            "a1bd261b0619fdb6fee256bda30c817398c4099b74e58a6ee30bcdadf42e02d7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/types/float.rb",
+          "key": "GraphQL::Types::Float.coerce_input@0",
+          "bodies": [
+            "6292845d342efb5dbc16e1f2959401f0485d7ccb06170eb4ce8cbeb8dbb8c611"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/types/string.rb",
+          "key": "GraphQL::Types::String.coerce_input@0",
+          "bodies": [
+            "c1620557701ae7808dcbf551fd026eb7bc75857e0aaea617c886ac34d002fdad"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/types/id.rb",
+          "key": "GraphQL::Types::ID.coerce_input@0",
+          "bodies": [
+            "a06df7d9019979278c1f036b6d079d1b43a08e07a887de13427b23a71ab23a60"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/types/boolean.rb",
+          "key": "GraphQL::Types::Boolean.coerce_input@0",
+          "bodies": [
+            "3dea118a5c090d7517e2a036bd198526bbf94f03321aa25f8ac5df59a55e2996"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/types/iso_8601_date.rb",
+          "key": "GraphQL::Types::ISO8601Date.coerce_input@0",
+          "bodies": [
+            "676e30dbf4073ade55bdc6e3e5ba3e67c0dfac5d48006ca71e1266b9991aaada"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/types/iso_8601_date_time.rb",
+          "key": "GraphQL::Types::ISO8601DateTime.coerce_input@0",
+          "bodies": [
+            "b54bd575c2bede74e5fa8fd7828d7ac08b468f0c58d52970f9c102bb8e9d432c"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/enum.rb",
+          "key": "GraphQL::Schema::Enum::<<self#coerce_input@0",
+          "bodies": [
+            "e1d0c5306f5acd9475eea2074090ad869562544f48db63c6ec7f1c8be364c545"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/enum.rb",
+          "key": "GraphQL::Schema::Enum::<<self#validate_non_null_input@0",
+          "bodies": [
+            "6d0ea6a277440c2e5bdb0974c42b3ec6e670c4da1c543f22e714004da11b2151"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/input_object.rb",
+          "key": "GraphQL::Schema::InputObject#initialize@0",
+          "bodies": [
+            "4e30649f2a4f16e58f75d49656c2f1895a1ebc6561dfc8c69c5df13d5df07bfe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/input_object.rb",
+          "key": "GraphQL::Schema::InputObject#[]@0",
+          "bodies": [
+            "a145d25fd7b3c9d1d9f6a98861e7e72978d3a542c781d33edfa7dc5406fb62b0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/input_object.rb",
+          "key": "GraphQL::Schema::InputObject#prepare@0",
+          "bodies": [
+            "131edb53372726781a69a527f22e41e9ea3f79fbf64cd7f68b34ece1d2e33457"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/input_object.rb",
+          "key": "GraphQL::Schema::InputObject#to_kwargs@0",
+          "bodies": [
+            "1b9287ad3c12e18728517f2c20cadb49d9c8dc314085ef4b6d4a57594259150a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/input_object.rb",
+          "key": "GraphQL::Schema::InputObject#validate_for@0",
+          "bodies": [
+            "110b292c02e6b11dbba2313cd9bf3a21bc6336e084d3a6dadee717f67e157cdb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/input_object.rb",
+          "key": "GraphQL::Schema::InputObject::<<self#coerce_input@0",
+          "bodies": [
+            "8fc67382a777e22087773bff62898eac80c255bac9013221305b840a05f00d68"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/input_object.rb",
+          "key": "GraphQL::Schema::InputObject::<<self#define_accessor_method@0",
+          "bodies": [
+            "eace24cfa166c61a26e0e4ee3d476274e895eb5209a3a64a34fef796520da81f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/input_object.rb",
+          "key": "GraphQL::Schema::InputObject::<<self#validate_non_null_input@0",
+          "bodies": [
+            "49c5e108f8cb6542d3309d8f0667cd2e229ecef16628b1cd81c41930566b609f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/field.rb",
+          "key": "GraphQL::Schema::Field#resolve@0",
+          "bodies": [
+            "f5c3ad2c460fcc975330e348ae302f363661feb4f03c762f251307b9fc047547"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/field.rb",
+          "key": "GraphQL::Schema::Field#with_extensions@0",
+          "bodies": [
+            "8dfdbb7536bca6809a7c42e2d91bc59554e20156ee0fd921d7f49c401ba0d648"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/field.rb",
+          "key": "GraphQL::Schema::Field#run_extensions_before_resolve@0",
+          "bodies": [
+            "45a6a958782d2cfefe86add7e23f14d503df3d94d53e8856fb5d76a9645759bb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/field_extension.rb",
+          "key": "GraphQL::Schema::FieldExtension#resolve@0",
+          "bodies": [
+            "5cad6cb06c5cdc54c125a93745fe5dcd3f87376f1e73eb2ba8446ca8103a6e5e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/field/connection_extension.rb",
+          "key": "GraphQL::Schema::Field::ConnectionExtension#resolve@0",
+          "bodies": [
+            "60caa127de880b1d35015361dead9e4bf632b6f938cfd425abdea2fe018d8dc3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/resolver.rb",
+          "key": "GraphQL::Schema::Resolver#initialize@0",
+          "bodies": [
+            "08b8bad55f090c9570eedafc51e729bb9a838d3e68b1bae35dc8964e2bf2811b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/resolver.rb",
+          "key": "GraphQL::Schema::Resolver#resolve_with_support@0",
+          "bodies": [
+            "3a47d6c5e090631f4cbc92f36d312c2f28a676b8d80d6fa993c62a362925c436"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/resolver.rb",
+          "key": "GraphQL::Schema::Resolver#load_arguments@0",
+          "bodies": [
+            "a9f4e7c24179b3262a5385686bb83697ad2cf40567a1c18ada577b94c6a585ce"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/resolver.rb",
+          "key": "GraphQL::Schema::Resolver#call_resolve@0",
+          "bodies": [
+            "b7735de8440a33711a5667e0fc1fcf0813f66bf7cc443bd7cfeb520b80f6577f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/has_single_input_argument.rb",
+          "key": "GraphQL::Schema::HasSingleInputArgument#resolve_with_support@0",
+          "bodies": [
+            "22e60ffea4491e4411b81dad50280e5c81a98cfd84b47cadef4ab9cc35e3cfb6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/has_single_input_argument.rb",
+          "key": "GraphQL::Schema::HasSingleInputArgument#flatten_arguments@0",
+          "bodies": [
+            "ee24830e9a9a7e85bccd71db52537a7485e1bef1ab9ccca2d0ae27f5282aadcf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/schema/relay_classic_mutation.rb",
+          "key": "GraphQL::Schema::RelayClassicMutation#resolve_with_support@0",
+          "bodies": [
+            "911f565579891ae48b928bc6bcee5392345f96ba0375de33d8b305ee81ad2df6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/query/validation_pipeline.rb",
+          "key": "GraphQL::Query::ValidationPipeline#ensure_has_validated@0",
+          "bodies": [
+            "c4c57ee19f3bf20ffdaaa2993348aa9f40f3bcbe340eeb7a417f473c4522f929"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/static_validation/validator.rb",
+          "key": "GraphQL::StaticValidation::Validator#validate@0",
+          "bodies": [
+            "b4d3f2564e0b8635039f6d616017c77137d6997d828507bd21728c45446079b1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/static_validation/rules/argument_literals_are_compatible.rb",
+          "key": "GraphQL::StaticValidation::ArgumentLiteralsAreCompatible#on_argument@0",
+          "bodies": [
+            "6ea3a9f092ac5df2ebbb660983b08c3a307342ced8262983f79b2a21c06462cc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/static_validation/rules/required_arguments_are_present.rb",
+          "key": "GraphQL::StaticValidation::RequiredArgumentsArePresent#assert_required_args@0",
+          "bodies": [
+            "e0f1062d2b72fe5887d13484ae60de0a3be0952620fdcce513185cc8292fbe2b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/static_validation/rules/required_input_object_attributes_are_present.rb",
+          "key": "GraphQL::StaticValidation::RequiredInputObjectAttributesArePresent#validate_input_object@0",
+          "bodies": [
+            "0ebfc8d72fa9b74278605bc7623bbddf0a2966d1ff6cd17a205864e08016ff05"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/static_validation/rules/variable_usages_are_allowed.rb",
+          "key": "GraphQL::StaticValidation::VariableUsagesAreAllowed#initialize@0",
+          "bodies": [
+            "892f7f8453d98db4fe264111b9b58655e6a8344b243dbc9a5984b5a75d3a15e7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/static_validation/rules/variable_usages_are_allowed.rb",
+          "key": "GraphQL::StaticValidation::VariableUsagesAreAllowed#validate_usage@0",
+          "bodies": [
+            "ddf57b4259ddd5c603aa84d84c2afc6ebeff67ea391a7884a74ee38a85b0ef7f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/execution/variable_values.rb",
+          "key": "GraphQL::Execution::VariableValues#build_values@0",
+          "bodies": [
+            "fa596b575a275692954024bddb0946e6f4957558cf3242c21b10a41e38f9ec44"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/execution/variable_values.rb",
+          "key": "GraphQL::Execution::VariableValues#coerce_variable_value@0",
+          "bodies": [
+            "5396289713fd9b18753b0293da9916b8134d06fe60bdd4ee6b27ba2794f297ac"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/execution/variable_values.rb",
+          "key": "GraphQL::Execution::VariableValues#coerce_scalar_value@0",
+          "bodies": [
+            "9ddae60af8208b41fb3da4c26ab8e780490a64f9acf98c5fcdbb42a24fe80d97"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "graphql",
+          "path": "lib/graphql/execution/variable_values.rb",
+          "key": "GraphQL::Execution::VariableValues#coerce_input_object_value@0",
+          "bodies": [
+            "235885ce023975e2ac732b5964cd04bd47c551bd1da85206e80b69cdcf0a84e6",
+            "5a4e4f389dd29c3e311fd2300faa10fb4961b3d5301ba4084e624afda344c786"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [
+        "GraphQL::Schema::Resolver#call_resolve"
+      ],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

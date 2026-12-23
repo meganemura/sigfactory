@@ -61,9 +61,9 @@ module Sigfactory
 
   # Whether the checker reads the app's templates, each as a method of the
   # view of its controller or mailer, and sigfactory check prints what it
-  # finds there. config/sigfactory.rb turns it on:
+  # finds there. config/sigfactory.rb turns it off:
   #
-  #   Sigfactory.check_templates = true
+  #   Sigfactory.check_templates = false
   #
   # @rbs on: bool
   # : (bool) -> void
@@ -207,6 +207,21 @@ module Sigfactory
   # : () -> bool
   def self.active_model_type_attributes: () -> bool
 
+  self.@graphql_type_arguments: bool
+
+  # Whether a keyword of a GraphQL mutation's or resolver's `resolve`, and a
+  # reader of an input object, has the type that graphql-ruby hands it for
+  # the argument the app declares. config/sigfactory.rb turns it on:
+  #
+  #   Sigfactory.graphql_type_arguments = true
+  #
+  # @rbs on: bool
+  # : (bool) -> void
+  def self.graphql_type_arguments=: (bool) -> void
+
+  # : () -> bool
+  def self.graphql_type_arguments: () -> bool
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
@@ -332,6 +347,22 @@ module Sigfactory
     # @rbs root: String
     # : (String) -> Array[Hash[Symbol, untyped]]?
     def self.forms: (String) -> Array[Hash[Symbol, untyped]]?
+
+    # What the app's GraphQL schemas hand to each resolver and input object
+    # (GraphqlArguments), nil where the app does not ask for their types or
+    # has no schema.
+    # : () -> Hash[Symbol, untyped]?
+    def self.graphql: () -> Hash[Symbol, untyped]?
+
+    # The classes that the arguments' types name.
+    # @rbs graphql: Hash[Symbol, untyped]?
+    # : (Hash[Symbol, untyped]?) -> Array[String]
+    def self.graphql_values: (Hash[Symbol, untyped]?) -> Array[String]
+
+    # What graphql-ruby runs the block of `field`, `argument`, and an enum's
+    # `value` on, whether the app asks for the types of the arguments or not.
+    # : () -> Array[String]
+    def self.graphql_definitions: () -> Array[String]
 
     # The endpoints of the Grape APIs the app holds (Endpoints), nil where
     # it has none.
@@ -1523,17 +1554,20 @@ module Sigfactory
     # @rbs partial: bool
     # @rbs rendered: Hash[String, Array[[String?, String?]]]
     # @rbs contexts: Hash[String, untyped]
-    # : (Hash[Symbol, untyped], untyped, bool, Hash[String, Array[[String?, String?]]], Hash[String, untyped]) -> [Array[String], Array[String]?, Array[String]?]
-    def self.in_views: (Hash[Symbol, untyped], untyped, bool, Hash[String, Array[[ String?, String? ]]], Hash[String, untyped]) -> [ Array[String], Array[String]?, Array[String]? ]
+    # @rbs handed: HandedLocals
+    # : (Hash[Symbol, untyped], untyped, bool, Hash[String, Array[[String?, String?]]], Hash[String, untyped], HandedLocals) -> [Array[String], Array[String]?, Array[String]?]
+    def self.in_views: (Hash[Symbol, untyped], untyped, bool, Hash[String, Array[[ String?, String? ]]], Hash[String, untyped], HandedLocals) -> [ Array[String], Array[String]?, Array[String]? ]
 
     # The views of a partial whose owners come from what renders it, where
     # no render counts: the view of no one owner, and the locals of a
     # partial with no strict locals there.
     # @rbs fact: Hash[Symbol, untyped]
+    # @rbs place: untyped
     # @rbs partial: bool
     # @rbs contexts: Hash[String, untyped]
-    # : (Hash[Symbol, untyped], bool, Hash[String, untyped]) -> Hash[Symbol, untyped]
-    def self.unrendered: (Hash[Symbol, untyped], bool, Hash[String, untyped]) -> Hash[Symbol, untyped]
+    # @rbs handed: HandedLocals
+    # : (Hash[Symbol, untyped], untyped, bool, Hash[String, untyped], HandedLocals) -> Hash[Symbol, untyped]
+    def self.unrendered: (Hash[Symbol, untyped], untyped, bool, Hash[String, untyped], HandedLocals) -> Hash[Symbol, untyped]
 
     # A shared partial runs once in each caller's view. Keep that view
     # beside the call site: the same bare name can reach different files
@@ -1663,13 +1697,17 @@ module Sigfactory
     # The bare names a partial with no strict locals reads that its view
     # does not answer: Action View makes each local a render passes a
     # local variable of the compiled method, so such a name is a local and
-    # not a call. The view of a partial no one owns is any owner's. Where
-    # no view is known, every bare name stays a call.
+    # not a call. The local comes ahead of a method of the view, so a name
+    # the view answers is a local too where a render may hand it on
+    # (HandedLocals). The view of a partial no one owns is any owner's.
+    # Where no view is known, every bare name stays a call.
     # @rbs code: String
     # @rbs owners: Array[String]
     # @rbs contexts: Hash[String, untyped]
-    # : (String, Array[String], Hash[String, untyped]) -> Array[String]
-    def self.undeclared_locals: (String, Array[String], Hash[String, untyped]) -> Array[String]
+    # @rbs handed: HandedLocals
+    # @rbs place: untyped
+    # : (String, Array[String], Hash[String, untyped], HandedLocals, untyped) -> Array[String]
+    def self.undeclared_locals: (String, Array[String], Hash[String, untyped], HandedLocals, untyped) -> Array[String]
 
     # Library classes with a method_missing whose calls a signature can
     # name all the same. A collector of formats has a method for each
@@ -2578,6 +2616,12 @@ module Sigfactory
       # @rbs mod: untyped
       # : (untyped) -> bool
       def helper?: (untyped) -> bool
+
+      # The classes with a helper module. A class's own respond_to? would run
+      # its respond_to_missing?, which may answer any name with yes, or
+      # raise, and the app's code is not asked.
+      # : () -> Array[untyped]
+      def helped: () -> Array[untyped]
 
       # The methods of a gem's module that the app opens which no file of
       # the app defines, as "name" or "self.name": the gem's own, which the

@@ -157,6 +157,10 @@ module ActiveSupport
 
   module Concern
   end
+
+  module Inflector
+    def self.pluralize: (String word) -> String
+  end
 end
 
 module AbstractController

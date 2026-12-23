@@ -9,6 +9,8 @@ Rails を少し書いたことがあるソラが質問し、sigfactory に詳し
 
 最後の「発展編」5 話は、`bot` は何の略か、など、RBS のもう少し先の話です。第5話まで読んだら、いつ読んでもかまいません。
 
+RBS をもう使っている人には、会話ではなく文章の「[RBS を使っている人に向けた sigfactory の紹介](for-rbs-users.md)」もあります。
+
 1 話は 5 分くらいで読めます。
 
 [English](../) ・ [sigfactory の今の数字](../../) ・ [GitHub](https://github.com/meganemura/sigfactory)
