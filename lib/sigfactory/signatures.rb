@@ -3237,7 +3237,8 @@ module Sigfactory
       end
 
       # A method of the name in a module that a text mixes into a value: the
-      # value may be a class below the owner, or an object of it.
+      # value may be a class below the owner, or an object of it. A module that
+      # the owner holds already moves ahead of it only by a prepend.
       # @rbs owner: String
       # @rbs name: String
       # @rbs overrides: Overrides
@@ -3248,7 +3249,7 @@ module Sigfactory
         own = [owner, *ancestors_of(owner, false).map(&:first)].to_set { last_name(_1) }
         any = overrides.spread.fetch(nil, nil)
         found = overrides.spread.find do |mixed, _|
-          next if mixed.nil? || own.include?(mixed)
+          next if mixed.nil? || mixed == last_name(owner) || (own.include?(mixed) && !overrides.spread_first.include?(mixed))
 
           places = namespaces_by_last.fetch(mixed, [mixed])
           lineage(places).any? { |each| !OBJECT_ANCESTORS.include?(each) && last_name(each) != last_name(owner) && answers?(each, :instance, name) }
