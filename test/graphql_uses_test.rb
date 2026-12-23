@@ -17,7 +17,7 @@ class GraphqlUsesTest < Minitest::Test
 
   def all(texts, mixed = Set.new)
     texts = { BOOTED => "", LATER => "" }.merge(texts)
-    boot = Sigfactory::ClosedWorld.boot(texts, Set.new, Sigfactory::Redefined.definitions(texts))
+    boot = Sigfactory::ClosedWorld.boot(texts, {}, Sigfactory::Redefined.definitions(texts))
     family = Set["ShopSchema", "AddLine", "BaseMutation", "LineInput", "SizeEnum", "Schema", "Resolver", "InputObject"]
     writes = Sigfactory::FormWrites::Known.new(ran: Set[BOOTED], boot:, mixed:, family:, held: family | ["Order", "OrdersController"], declaring: Set["BaseArgument"])
     Uses.of(texts, Uses::Known.new(writes:, schemas: Set["ShopSchema", "Schema"], inputs: Set["LineInput"]))

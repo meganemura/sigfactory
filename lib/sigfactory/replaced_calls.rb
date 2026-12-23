@@ -51,8 +51,8 @@ module Sigfactory
     # @rbs checked: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs library: ^(String) -> bool
-    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?
-    #: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?) -> void
+    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?
+    #: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?) -> void
     def initialize(texts, checked, hierarchy, library, booted: nil)
       @library = library
       @places = {} #: Hash[[Symbol, String], Array[Redefined::Definition]]
@@ -62,7 +62,7 @@ module Sigfactory
       apart = made_classes(texts)
       @definitions = Redefined.definitions(texts).reject { apart.include?([_1.path, _1.offset]) }
       spaces = texts.each_value.flat_map { Outline.of(_1) }
-      handed = HandedModules.new(texts, spaces, library, ClosedWorld.boot(texts, Set.new, @definitions))
+      handed = HandedModules.new(texts, spaces, library, ClosedWorld.boot(texts, {}, @definitions))
       any = handed.names && held(handed.names, hierarchy)
       opened, own = spaces.map(&:name).partition { @library.(_1) }
       own = own.to_set { last(_1) } - opened.map { last(_1) }
@@ -120,8 +120,8 @@ module Sigfactory
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs ran: Set[String]
     # @rbs held: Set[String]
-    # @rbs hooks: Set[String]
-    #: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Set[String]) -> Set[String]?
+    # @rbs hooks: Hash[String, String?]
+    #: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Hash[String, String?]) -> Set[String]?
     def handed(texts, hierarchy, ran, held, hooks)
       found = ClosedWorld.mixed_later(texts, ran:, held:, boot: ClosedWorld.boot(texts, hooks, @definitions))
       found && held(found, hierarchy)

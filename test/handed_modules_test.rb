@@ -9,7 +9,7 @@ class HandedModulesTest < Minitest::Test
 
   def read(source, texts = { "a.rb" => source })
     spaces = texts.each_value.flat_map { Sigfactory::Outline.of(_1) }
-    boot = Sigfactory::ClosedWorld.boot(texts, Set.new, Sigfactory::Redefined.definitions(texts))
+    boot = Sigfactory::ClosedWorld.boot(texts, {}, Sigfactory::Redefined.definitions(texts))
     Sigfactory::HandedModules.new(texts, spaces, ->(name) { LIBRARY.include?(name) }, boot)
   end
 

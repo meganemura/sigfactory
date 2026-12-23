@@ -316,20 +316,21 @@ module Sigfactory
     ANY_MODULE = "*" #: String
 
     # What the boot ran of the blocks that a text hands to a call: the load
-    # hooks it ran, and the names of the calls with a block and of the
-    # constants, of those that this module knows as Ruby's or Rails', that
-    # a text defines itself, so a call of the name says nothing. made names
-    # the methods of the app's own that make a module ("Search.[]").
+    # hooks it ran, each with the one class it ran on or nil for several,
+    # and the names of the calls with a block and of the constants, of those
+    # that this module knows as Ruby's or Rails', that a text defines
+    # itself, so a call of the name says nothing. made names the methods of
+    # the app's own that make a module ("Search.[]").
     Boot = Data.define(
-      :hooks, #: Set[String]
+      :hooks, #: Hash[String, String?]
       :own, #: Set[String]
       :made #: Set[String]
     )
 
     # @rbs texts: Hash[String, String]
-    # @rbs hooks: Set[String]
+    # @rbs hooks: Hash[String, String?]
     # @rbs definitions: Array[Redefined::Definition]
-    #: (Hash[String, String], Set[String], Array[Redefined::Definition]) -> Boot
+    #: (Hash[String, String], Hash[String, String?], Array[Redefined::Definition]) -> Boot
     def self.boot(texts, hooks, definitions)
       asked = [*BODIES, *BOOT_CALLS, :new, :configure, :on_load, :singleton_class, :each].map(&:to_s)
       own = asked.select { |name| definitions.any? { gives?(_1, name) && (name != "new" || (_1.owners || []).any? { |owner| MAKERS.include?(owner.split("::").last) }) } }
@@ -618,13 +619,33 @@ module Sigfactory
       left = node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode) || (!boot.nil? && may_skip?(node))
       block = node.block if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode)
       later = block && node.is_a?(Prism::CallNode) && !(boot ? runs_block?(node, boot) : (BOOT_BLOCKS + IMMEDIATE_BLOCKS).include?(node.name))
-      node.compact_child_nodes.map do |child|
+      node.compact_child_nodes.flat_map do |child|
+        next again(child, left) if child.is_a?(Prism::BlockNode) && child.equal?(block) && boot && node.is_a?(Prism::CallNode) && hook(node, boot)
+
         part = [child, left || (later == true && child.equal?(block))] #: [Prism::Node, bool]
         left ||= !boot.nil? && leaves?(child)
-        part
+        [part]
       end
     end
     private_class_method :parts
+
+    # The statements of a block that the boot ran, and that runs again on
+    # each further object it is for: `ActiveSupport.on_load` with a name that
+    # several classes run. What it does to self is new each time. A class or
+    # module statement there opens the one it opened before.
+    #: (Prism::BlockNode, bool) -> Array[[Prism::Node, bool]]
+    def self.again(block, left)
+      body = block.body
+      return [[block, true]] unless body.is_a?(Prism::StatementsNode)
+
+      body.body.map do |statement|
+        opens = (statement.is_a?(Prism::ClassNode) || statement.is_a?(Prism::ModuleNode)) && statement.constant_path.slice.match?(/\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+        part = [statement, left || !opens] #: [Prism::Node, bool]
+        left ||= leaves?(statement)
+        part
+      end
+    end
+    private_class_method :again
 
     # Whether the code inside a node may be left out when the node runs. The
     # nodes that always run all of it are listed, so a branch, a loop, a
@@ -673,12 +694,23 @@ module Sigfactory
       when :configure then receiver == "Rails.application"
       when :each then given.is_a?(Prism::ArrayNode) && given.elements.any? { !_1.is_a?(Prism::SplatNode) }
       when :on_load
-        named = call.arguments&.arguments&.first
-        receiver == "ActiveSupport" && named.is_a?(Prism::SymbolNode) && boot.hooks.include?(named.unescaped)
+        named = hook(call, boot)
+        !named.nil? && !boot.hooks.fetch(named).nil?
       else BOOT_CALLS.include?(call.name) ? BOOT_RECEIVERS.include?(receiver) : BODIES.include?(call.name) && body_of?(given, boot)
       end
     end
     private_class_method :runs_block?
+
+    # The name of the load hook that a call gives its block to, where the
+    # boot ran that hook, on one class or on several.
+    #: (Prism::CallNode, Boot) -> String?
+    def self.hook(call, boot)
+      named = call.arguments&.arguments&.first
+      return unless call.name == :on_load && call.receiver&.slice.to_s.delete_prefix("::") == "ActiveSupport" && !boot.own.include?("on_load")
+
+      named.unescaped if named.is_a?(Prism::SymbolNode) && boot.hooks.key?(named.unescaped)
+    end
+    private_class_method :hook
 
     # Whether an expression is self, a constant, or the class of one's own
     # object, which answer class_eval and its kin with Ruby's own method.

@@ -580,7 +580,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       graphql = graphql()
       helpers_of_routes = route_helpers
       facts = {
-        sigfactory: 102,
+        sigfactory: 105,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -3071,17 +3071,19 @@ def self.graphql_type_arguments = @graphql_type_arguments
       Definitions.typed(what, root) + Definitions.answering(who, root)
     end
 
-    # Each name ActiveSupport.on_load has run blocks for on one named class
-    # or module: a block the app hands it runs with that one as self. A name
-    # with several, such as :action_controller for both kinds of
-    # controller, says no one self.
-    #: () -> Array[Hash[Symbol, String]]
+    # Each name ActiveSupport.on_load has run blocks for, with the one named
+    # class or module it ran them on: a block the app hands it runs with that
+    # one as self. The base is nil for a name with several, such as
+    # :action_controller for both kinds of controller, and for an object.
+    #: () -> Array[Hash[Symbol, String?]]
     def self.load_hooks
       loaded = ActiveSupport.instance_variable_get(:@loaded) || {} #: Hash[Symbol, Array[untyped]]
       loaded.filter_map do |name, bases|
-        named = bases.uniq.select { Module === _1 }.map { Namespaces::MODULE_NAME.bind_call(_1) }
-        { name: name.to_s, base: named.first } if bases.uniq.size == 1 && named.first
-      end.sort_by { _1[:name] }
+        # An app's class may have an `eql?` of its own.
+        apart = bases.uniq(&:__id__)
+        only = apart.first if apart.size == 1
+        { name: name.to_s, base: (Namespaces::MODULE_NAME.bind_call(only) if Module === only) } unless bases.empty?
+      end.sort_by { _1[:name].to_s }
     end
 
     # The belongs_to associations of each model whose writer is Active

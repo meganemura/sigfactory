@@ -742,15 +742,16 @@ module Sigfactory
       def app_method?: (bool, String) -> bool
     end
 
-    # A name ActiveSupport.on_load takes, with the one class or module it
-    # ran its blocks on, which is their self.
+    # A name ActiveSupport.on_load ran its blocks for, with the one class or
+    # module it ran them on, which is their self, or nil where it ran them on
+    # several or on an object.
     class LoadHook < Data
       attr_reader name(): String
 
-      attr_reader base(): String
+      attr_reader base(): String?
 
-      def self.new: (String name, String base) -> instance
-                  | (name: String, base: String) -> instance
+      def self.new: (String name, String? base) -> instance
+                  | (name: String, base: String?) -> instance
 
       def self.members: () -> [ :name, :base ]
 

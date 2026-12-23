@@ -50,9 +50,9 @@ module Sigfactory
     # @rbs checked: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs library: ^(String) -> bool
-    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?
-    # : (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?) -> void
-    def initialize: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?) -> void
+    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?
+    # : (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?) -> void
+    def initialize: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?) -> void
 
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
@@ -77,9 +77,9 @@ module Sigfactory
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs ran: Set[String]
     # @rbs held: Set[String]
-    # @rbs hooks: Set[String]
-    # : (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Set[String]) -> Set[String]?
-    def handed: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Set[String]) -> Set[String]?
+    # @rbs hooks: Hash[String, String?]
+    # : (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Hash[String, String?]) -> Set[String]?
+    def handed: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Hash[String, String?]) -> Set[String]?
 
     # The last names of some modules, with those of the modules they hold.
     # @rbs found: Set[String]

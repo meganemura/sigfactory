@@ -1284,7 +1284,7 @@ module Sigfactory
       # A template with no compiled Ruby can redefine and mix in too.
       whole = every.merge(uncompiled_code(uncompiled))
       definitions = Redefined.definitions(whole)
-      boot = ClosedWorld.boot(whole, facts.load_hooks.to_set(&:name), definitions)
+      boot = ClosedWorld.boot(whole, facts.load_hooks.to_h { [_1.name, _1.base] }, definitions)
       mixed = ClosedWorld.mixed_later(whole, ran: ran(facts), held: booted_names(facts), boot:)
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
@@ -1655,7 +1655,7 @@ module Sigfactory
     def later_definitions(checked, others, facts)
       every = others.merge(checked)
       definitions = Redefined.definitions(every)
-      ran = at_boot(every, ClosedWorld.boot(every, facts.load_hooks.to_set(&:name), definitions), ran(facts))
+      ran = at_boot(every, ClosedWorld.boot(every, facts.load_hooks.to_h { [_1.name, _1.base] }, definitions), ran(facts))
       definitions.reject do |definition|
         beside = !checked.key?(definition.path)
         (beside || Redefined::BESIDE.match?(definition.path)) && Redefined::READ_APART.include?(definition.label) || beside && ran.(definition)
@@ -3234,11 +3234,11 @@ module Sigfactory
       capturing = turned.reject { |_, found| found.captures.empty? }
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
-                                    booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_set(&:name) } unless plain?))
+                                    booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_h { [_1.name, _1.base] } } unless plain?))
       # A class below may override a library's method that the checker reads
       # from the type above it (OverriddenCalls).
       every_text = apart.merge(texts)
-      at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, facts.load_hooks.to_set(&:name), Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
+      at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, facts.load_hooks.to_h { [_1.name, _1.base] }, Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
       overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot))
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition. A

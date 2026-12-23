@@ -103,7 +103,7 @@ module Sigfactory
     # @rbs others: Hash[String, String]
     #: (Facts, String?, Array[String], ?Hash[String, String]) -> Library
     def self.library(facts, lock, unread, others = {})
-      Library.new(hooks: facts.load_hooks.to_h { [_1.name, _1.base] }, safe_yaml: safe_yaml?(facts.ruby, lock), plain: facts.read_from == "text", unread:, others:, callers: facts.library_calls)
+      Library.new(hooks: facts.load_hooks.filter_map { |hook| (base = hook.base) && [hook.name, base] }.to_h, safe_yaml: safe_yaml?(facts.ruby, lock), plain: facts.read_from == "text", unread:, others:, callers: facts.library_calls)
     end
 
     # The texts of the files the check leaves out that can run in the app, or

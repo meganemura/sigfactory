@@ -76,7 +76,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 102 #: Integer
+    FORMAT = 105 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -511,11 +511,12 @@ module Sigfactory
       def app_method?(singleton, name) = app_methods.any? { _1.singleton == singleton && _1.name == name }
     end
 
-    # A name ActiveSupport.on_load takes, with the one class or module it
-    # ran its blocks on, which is their self.
+    # A name ActiveSupport.on_load ran its blocks for, with the one class or
+    # module it ran them on, which is their self, or nil where it ran them on
+    # several or on an object.
     LoadHook = Data.define(
       :name, #: String
-      :base #: String
+      :base #: String?
     )
 
     # A module with no name that extends ActiveSupport::Concern, such as one
@@ -1297,7 +1298,7 @@ end
           expansions: self["expansions"].value.nil? ? nil : expansions,
           patches: each("patches") { _1.patch },
           config_options: each("config_options") { _1.as(String) },
-          load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.fetch("base", String)) },
+          load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.optional("base", String)) },
           binding_writer: self["binding_writer"].value.nil? ? nil : fetch("binding_writer", String),
           association_targets: fetch("association_targets", Hash).to_h { |model, _| [model, self["association_targets"].fetch(model, Hash).to_h { |name, target| [name, Reader.new(target, "facts.association_targets.#{model}.#{name}").as(String)] }] },
           stand_ins: each("stand_ins") { _1.as(String) },
