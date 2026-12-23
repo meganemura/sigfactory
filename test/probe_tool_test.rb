@@ -115,6 +115,22 @@ class ProbeToolTest < Minitest::Test
       assert_equal [%w[c0 c2], %w[c1]], outs.map { it.scan(/^ok +steep (c\d):/).flatten.sort }, outs.join
     end
   end
+  # The cases are children of one loaded process, and none sees what another
+  # one defined, nor takes the process with it when it ends.
+  def test_a_case_leaves_nothing_to_the_next_one
+    Dir.mktmpdir do |dir|
+      rows = [
+        ["first", "class Q\n  Kept = 1\n  def get = 1\nend\n", "Q.new.get"],
+        ["again", "class Q < String\n  def get = defined?(Kept).nil?\nend\n", "Q.new.get"],
+        ["ends", "class Q\n  def get = 1\nend\n", "exit!(0)"],
+        ["after", "class Q\n  def get = 2\nend\n", "Q.new.get"]
+      ]
+      File.write(File.join(dir, "cases.rb"), "CASES = #{rows.inspect}\n")
+      out, = Open3.capture2e(RbConfig.ruby, PROBE, "--checker", "steep", "-j", "1", dir)
+      assert_equal %w[ok:first ok:again error:ends ok:after], out.scan(/^(\w+) +steep (\w+):/).map { _1.join(":") }, out
+    end
+  end
+
 # A case of the shop reads the type the rounds decided in a booted copy,
 # and checks the value the case recorded against it.
 def test_a_shop_case_reads_the_rounds_of_a_copy

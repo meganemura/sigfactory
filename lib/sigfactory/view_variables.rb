@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "captured_self"
 require_relative "literal"
 require "prism"
 require "set"
@@ -513,7 +514,10 @@ module Sigfactory
           type = row.type
           return [nil, "#{owner.delete_prefix("::")} leaves #{name} untyped, #{left}"] unless type
 
-          written(row, type)
+          type = written(row, type)
+          # In the view's class, self would be the view.
+          type = CapturedSelf.copied(type, row.owner) or return [nil, "the type of #{name} in #{owner.delete_prefix("::")} speaks of its own object, #{left}"]
+          type
         end
         return [nil, "no controller renders a template of #{view.delete_prefix("::")} that reads it, #{left}"] if types.empty?
 
