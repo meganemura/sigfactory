@@ -237,7 +237,8 @@ module Sigfactory
     # : (untyped, Integer, Integer) -> bool
     def holds_place?: (untyped, Integer, Integer) -> bool
 
-    # An independent terminal literal survives an earlier overload choice.
+    # An independent terminal literal survives an earlier overload choice, and
+    # so do the literals of one class that every branch at the end gives.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
     # @rbs root: untyped
@@ -245,6 +246,14 @@ module Sigfactory
     # @rbs unknown: Set[[Integer, String, bool]]
     # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
     def with_literal_exits: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[ Integer, String, bool ]]) -> Array[Results::Result]
+
+    LITERALS: Hash[Symbol, String]
+
+    # The nodes a body may end with, one for each branch at its end, and nil
+    # for a branch that the text leaves out, which gives nil.
+    # @rbs node: untyped
+    # : (untyped) -> Array[untyped]
+    def terminal_values: (untyped) -> Array[untyped]
 
     # A def that ends with a respond_to block takes the union of its arms
     # (FormatArms).

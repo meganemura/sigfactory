@@ -257,6 +257,33 @@ module Sigfactory
                 variables: assignments.select { _1.type.to_s.match?(collection) }.to_set { [_1.path, _1.line, _1.name] }, stores: accepted, refused:, handed:, places:, nested:, loose:, drops: drops - other)
     end
 
+    # The defs that Assigned::Code does not list, by the class or module their
+    # text stands in and whether they are methods of its own object: a def with
+    # a receiver or in `class << self`, one in a block or under a condition, one
+    # that a later def of the name replaces, and one at the top of a text.
+    # @rbs texts: Hash[String, String]
+    # @rbs listed: Array[Assigned::Def]
+    #: (Hash[String, String], Array[Assigned::Def]) -> Hash[[String, bool], Array[Assigned::Def]]
+    def self.unlisted(texts, listed)
+      known = listed.to_set { [_1.path, _1.node.location.start_offset] } #: Set[[String, Integer]]
+      found = {} #: Hash[[String, bool], Array[Assigned::Def]]
+      texts.each do |path, text|
+        pending = [[Prism.parse(text).value, "", false]] #: Array[[Prism::Node, String, bool]]
+        pending.each do |node, owner, own_object|
+          case node
+          when Prism::ClassNode, Prism::ModuleNode then owner, own_object = "#{owner}::#{node.constant_path.slice}", false
+          when Prism::SingletonClassNode then own_object = true
+          when Prism::DefNode
+            unless known.include?([path, node.location.start_offset])
+              (found[[owner, own_object || !node.receiver.nil?]] ||= []) << Assigned::Def.new(node:, path:, visibility: :public)
+            end
+          end
+          node.compact_child_nodes.each { pending << [_1, owner, own_object] }
+        end
+      end
+      found
+    end
+
     attr_reader :defs #: Set[[String, Integer]]
     attr_reader :lines #: Set[[String, Integer]]
     # Each def that reads a changed collection, by its first line, which a
@@ -654,12 +681,15 @@ module Sigfactory
     # @rbs related: Hash[String, Array[String]]
     # @rbs named: Set[String]
     # @rbs unheld: Set[String]
+    # @rbs texts: Hash[String, String] -- the texts of code, for the defs it does not list
     # @rbs result_flow: bool
     # @rbs typed: Typed
-    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool, ?typed: Typed) -> void
-    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, result_flow: false, typed: UNTYPED)
+    #: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?result_flow: bool, ?typed: Typed) -> void
+    def initialize(code, exposed = {}, related = {}, named = Set.new, unheld = Set.new, texts: {}, result_flow: false, typed: UNTYPED)
       @code = code
       @typed = typed
+      listed = [*code.classes.values, *code.modules.values].flat_map { _1.defs.values } #: Array[Assigned::Def]
+      others = CollectionFlow.unlisted(texts, listed)
       @named = named
       @result_flow = result_flow
       @defs = Set.new
@@ -678,6 +708,12 @@ module Sigfactory
       own = code.classes.to_h { |name, body| [name, exposed.fetch(name, Set.new)] }
       first = code.classes.to_h { |name, body| [name, scan(body.defs.values, own.fetch(name) | everywhere)] }
       mixed = code.modules.each_value.map { scan(_1.defs.values, everywhere) }.reduce(Set.new, :|) #: Set[String]
+      # Who else writes a variable that one of the other defs reads is not
+      # known here, so any list a variable of theirs holds counts as changed.
+      others.each do |(_, own_object), defs|
+        found = scan(defs, everywhere | [ANY_VARIABLE])
+        mixed |= found unless own_object
+      end
       code.classes.each do |name, body|
         family = related.fetch(name, []).flat_map { first.fetch(_1, Set.new).to_a + own.fetch(_1, Set.new).to_a }
         scan(body.defs.values, own.fetch(name) | everywhere | mixed | family.to_set)

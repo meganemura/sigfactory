@@ -88,7 +88,8 @@ class ContractTypesTest < Minitest::Test
       file = File.join(root, "app.rb")
       # One facts object for every read, so only the text can change the answer.
       given = facts
-      check = -> { workspace.send(:written_variables, ["app.rb"], given) }
+      # What the text may do to a record is written beside it.
+      check = -> { workspace.send(:written_variables, ["app.rb"], given).reject { |key, _| key.start_with?("late ", "changed ") } }
       File.write(file, "module Extra\n  def self.controller_path = 1\n  def self.lookup = 2\nend")
       assert_equal({ "#lookup" => "app.rb:3" }, check.call)
       File.write(file, "def later = target.prepend(Extra)")
@@ -272,6 +273,10 @@ class ContractTypesTest < Minitest::Test
     assert_equal plain.sub(UNTYPED, TYPED), written(app.(**read), [called]).fetch(FILE)
     assert_equal plain, written(app.(**read), [named]).fetch(FILE)
     assert_equal ["sigfactory has a type for it, and here Module#name, which it calls, is answered by #{OWNER}#controller_path in actionpack/#{PATH}, so it stays untyped"], reasons(app.(**read), [named])
+    # The member is not closed: a def of its own name in the app takes
+    # nothing away, and one of the method it calls does.
+    replaced = ->(name) { Sigfactory::Signatures.of(app.(), Shop.declarations, Shop.outlines, [called], written: { name => "app/late.rb:3" }).fetch(FILE) }
+    assert_equal [plain.sub(UNTYPED, TYPED), plain], %w[#controller_path #name].map(&replaced)
     { app.(state: "absent", defined_as: "library", defined_by: nil) => "Module#name, which it calls, is not there",
       app.(gem: "loud", path: "lib/loud.rb", defined_as: "library", defined_by: "Loud#name") => "Module#name, which it calls, is answered by Loud#name in loud/lib/loud.rb",
       app.(defined_as: "library", defined_by: "Module#to_s") => "Module#name, which it calls, is answered by Module#to_s",
