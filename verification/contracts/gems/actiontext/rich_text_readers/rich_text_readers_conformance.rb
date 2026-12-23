@@ -7,11 +7,10 @@
 # Storage, and the shop has none.
 
 require_relative "../../../conformance"
+require_relative "../without_engine"
 
 Contracts::Conformance.run("rich_text_readers", database: :memory, plan: :required) do |check|
-  # An application that does not boot Action Text's engine finds no file of its app folder.
-  require "action_text"
-  require File.join(Gem.loaded_specs.fetch("actiontext").full_gem_path, "app/helpers/action_text/content_helper") unless ActionText.const_defined?(:ContentHelper)
+  WithoutEngine.load
 
   check.table(:sigfactory_letters)
   check.table(:sigfactory_rich_texts) { |t| t.string :name; t.text :body; t.string :record_type; t.integer :record_id }
@@ -26,6 +25,7 @@ Contracts::Conformance.run("rich_text_readers", database: :memory, plan: :requir
       def to_plain_text = body&.to_plain_text.to_s
     end)
   end
+  WithoutEngine.edited(ActionText::RichText)
   Object.const_set(:SigfactoryLetter, Class.new(ActiveRecord::Base) { self.table_name = "sigfactory_letters" })
   SigfactoryLetter.include(ActionText::Attribute) unless SigfactoryLetter.respond_to?(:has_rich_text)
   SigfactoryLetter.has_rich_text(:content)

@@ -5,16 +5,17 @@
 # gem's file is loaded with an attachment macro that does nothing.
 
 require_relative "../../../conformance"
+require_relative "../without_engine"
 
 Contracts::Conformance.run("rich_text_texts", database: :memory, plan: :required) do |check|
-  require "action_text"
+  WithoutEngine.load
   unless ActionText.const_defined?(:RichText)
-    app = File.join(Gem.loaded_specs.fetch("actiontext").full_gem_path, "app")
-    require File.join(app, "helpers/action_text/content_helper") unless ActionText.const_defined?(:ContentHelper)
+    app = WithoutEngine.app
     require File.join(app, "models/action_text/record")
     ActionText::Record.define_singleton_method(:has_many_attached) { |*| } unless ActionText::Record.respond_to?(:has_many_attached)
     require File.join(app, "models/action_text/rich_text")
   end
+  WithoutEngine.edited(ActionText::RichText)
   check.table(ActionText::RichText.table_name) { |t| t.string :name; t.text :body; t.string :record_type; t.integer :record_id; t.timestamps }
 
   rows = check.observing do
