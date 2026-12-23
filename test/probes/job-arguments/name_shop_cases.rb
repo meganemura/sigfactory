@@ -12,7 +12,7 @@ WAYS = {
   "Variable" => "job = VariableJob.new(1); job.instance_variable_set(:@arguments, [\"wide\"]); job.enqueue",
   "Writer" => "job = WriterJob.new(1); job.send(:arguments=, [\"wide\"]); job.enqueue",
   "Computed" => "job = ComputedJob; job.public_send(name, \"wide\")",
-  "Bound" => "BoundJob.instance_method(:perform).bind_call(BoundJob.new, \"wide\")",
+  "Added" => "AddedJob.widen",
   "Configured" => "job = ConfiguredJob.set(wait: 1); job.perform_later(\"wide\")",
   "Included" => "IncludedJob.perform_later(1)",
   "Given" => "GivenJob.give([]).each { |job| job.perform_later(\"wide\") }",
@@ -27,6 +27,7 @@ SHOP = {
     **WAYS.keys.to_h { |name| ["app/jobs/#{name.downcase}_job.rb", "class #{name}Job < ActiveJob::Base\n  #{BODIES[name]}\n  def perform(size) = nil\nend\n"] },
     "app/models/concerns/mixed_sender.rb" => "module MixedSender\n  def send_wide = MixedJob.perform_now(self)\nend\n",
     "app/jobs/concerns/wide_before.rb" => "module WideBefore\n  extend ActiveSupport::Concern\n  included { before_perform :widen }\n  def widen = arguments.map!(&:to_s)\nend\n",
+    "config/initializers/added.rb" => "Rails.application.config.to_prepare { AddedJob.define_singleton_method(:widen) { perform_later(\"wide\") } }\n",
     "app/models/mixed_box.rb" => "class MixedBox\n  include MixedSender\nend\n",
     "app/models/parcel_sender.rb" => <<~RUBY
       class ParcelSender
