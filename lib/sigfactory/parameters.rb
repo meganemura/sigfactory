@@ -478,19 +478,7 @@ module Sigfactory
       name = names.find do |each|
         # A part of a name may end inside a character, and another name may
         # hold bytes that are no text, as a string literal can.
-        head, tail = each.name.to_s.b.split("<<<<<<< HEAD
-        # A part of a name may end inside a character.
-        head, tail = each.name.to_s.b.split("\0", 2)
-        each.how == "partly" && head && tail && asked.any? { Elsewhere.ends?([head, tail], _1.b) }
-=======
-        # Another name may hold bytes that are no text, as a string literal can.
-        head, tail = each.name.to_s.split("\0", 2) if each.how == "partly"
-        next false unless head && tail && asked.any? { Elsewhere.ends?([head, tail], _1) }
-
-        count = each.passes
-        count.nil? || binds?(method, count, [])
->>>>>>> origin/claude/project-thread-g0lgei
-", 2) if each.how == "partly"
+        head, tail = each.name.to_s.b.split("\0", 2) if each.how == "partly"
         next false unless head && tail && asked.any? { Elsewhere.ends?([head, tail], _1.b) }
 
         count = each.passes
