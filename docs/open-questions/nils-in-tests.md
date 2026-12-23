@@ -14,7 +14,7 @@ But a test that nobody runs, or a branch of a helper that no test reaches, can h
 
 ## What the code does now
 
-With `Sigfactory.check_tests = true`, such a call is not reported in `test/` and `spec/`: `Sigfactory::TestNils` and `CLI#without_test_nils`.
+With `Sigfactory.check_tests = true`, such a call is not reported in `test/` and `spec/`: `Sigfactory::TestNils` and `CLI#without_ruled_nils`.
 The call must be right for the value that is no nil, so a misspelled method stays reported.
 So do a nil given as an argument, which may be taken without a word, code outside the tests, and the previews of mails, which a person runs by hand.
 A call on what `URI.parse` gives is read the same way: only a web address has a `request_uri`, and a test that parses another one raises there.
