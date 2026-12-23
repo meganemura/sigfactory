@@ -2939,8 +2939,9 @@ module Sigfactory
       # add to it. A module that takes type arguments cannot be mixed in
       # without them, and one no signature knows has no skeleton to mix in.
       # @rbs patch: Facts::Patch
-      # : (Facts::Patch) -> String?
-      def patched: (Facts::Patch) -> String?
+      # @rbs answers: bool
+      # : (Facts::Patch, ?answers: bool) -> String?
+      def patched: (Facts::Patch, ?answers: bool) -> String?
 
       # The methods the app's own files define on a library class, untyped,
       # leaving out each one the signatures declare.
@@ -2951,9 +2952,12 @@ module Sigfactory
       # The methods the library defines on the class itself that no signature
       # declares, here or where Ruby would find them, untyped, so a call to one
       # is not a missing method. One the app also defines is the app's.
+      # What a contract types on a method the class only inherits is left out
+      # without answers.
       # @rbs patch: Facts::Patch
-      # : (Facts::Patch) -> Array[String]
-      def library_methods: (Facts::Patch) -> Array[String]
+      # @rbs answers: bool
+      # : (Facts::Patch, answers: bool) -> Array[String]
+      def library_methods: (Facts::Patch, answers: bool) -> Array[String]
 
       # Each class of a library that the checked code calls a method of which
       # no signature declares, with that method, untyped, as the booted app
