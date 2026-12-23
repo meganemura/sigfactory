@@ -55,12 +55,14 @@ module Sigfactory
     # : (String) -> NextValues::Found
     def self.used: (String) -> NextValues::Found
 
+    # Adds each node the block names whose value something reads, with the
+    # defs around it.
     # @rbs node: Prism::Node?
     # @rbs used: bool
     # @rbs around: Array[Prism::DefNode]
     # @rbs places: Array[[Prism::Node, Array[Prism::DefNode]]]
-    # : (Prism::Node?, bool, Array[Prism::DefNode], Array[[Prism::Node, Array[Prism::DefNode]]]) -> void
-    def self.read: (Prism::Node?, bool, Array[Prism::DefNode], Array[[ Prism::Node, Array[Prism::DefNode] ]]) -> void
+    # : (Prism::Node?, bool, Array[Prism::DefNode], Array[[Prism::Node, Array[Prism::DefNode]]]) { (Prism::Node) -> boolish } -> void
+    def self.read: (Prism::Node?, bool, Array[Prism::DefNode], Array[[ Prism::Node, Array[Prism::DefNode] ]]) { (Prism::Node) -> boolish } -> void
 
     # The `@x ||= value` a body ends with, through parentheses that hold
     # one statement, or nil.

@@ -1,0 +1,1 @@
+- With types from bodies on, a method that ends with `jar[:name] = { value: "x" }` or `form.tags = ["a"]` no longer takes the type of the collection as written: the writer may have filled it.

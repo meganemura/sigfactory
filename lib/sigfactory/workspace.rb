@@ -61,6 +61,7 @@ require_relative "view_variables"
 require_relative "bot_results"
 require_relative "void_results"
 require_relative "writer_calls"
+require_relative "written_values"
 require_relative "accessor_callers"
 require_relative "mattr_writers"
 require_relative "memo_ends"
@@ -3170,7 +3171,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           methods = methods.map { |method| (library = method.library) ? method.with(bounds: project.declared_bounds(library, method.name, method.singleton)) : method }
         end
         observed = project.calls(typed)
-        repeats = repeated.add(RepeatedReads.of(texts, observed, pure))
+        # So does a def that reads the value a writer was given (WrittenValues).
+        repeats = repeated.add(WrittenValues.of(texts, observed).merge(RepeatedReads.of(texts, observed, pure)) { |_, a, b| b.with(lines: a.lines | b.lines) })
         repeat_lines = repeats.flat_map { |(path, _), found| found.lines.map { [path, _1] } }.to_set #: Set[[String, Integer]]
         # Which names hold a collection is the checker's to say, and each
         # round may type more of them.
