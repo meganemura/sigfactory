@@ -19,6 +19,7 @@ require_relative "init"
 require_relative "interfaces"
 require_relative "late_changes"
 require_relative "ledger"
+require_relative "loaded_blocks"
 require_relative "loaded_files"
 require_relative "inputs"
 require_relative "outline"
@@ -133,6 +134,7 @@ module Sigfactory
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
     # @rbs @renamed: Renamed?
+    # @rbs @loaded_blocks: bool?
     # @rbs @replaced: String?
     # @rbs @code_files: [Hash[String, String], Hash[String, String], Hash[String, String]]?
     # @rbs @linked: bool
@@ -435,7 +437,9 @@ module Sigfactory
         end
         renamed = Renamed.new(found)
         @renamed = renamed
-        renamed.plain(found)
+        found = renamed.plain(found)
+        @loaded_blocks = LoadedBlocks.plain?(found)
+        @loaded_blocks ? LoadedBlocks.named(found) : found
       end
       taken = read.to_set
       texts.reject { |path, _| taken.include?(path) }
@@ -519,12 +523,14 @@ module Sigfactory
 
     # The texts as the readers of what the app may replace read them: with
     # Ruby's own names where the app gives another to one of Ruby's methods
-    # that change a class (Renamed), as other_texts are already.
+    # that change a class (Renamed), and with a class that a loader hands to
+    # a block under its own name (LoadedBlocks), as other_texts are already.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Hash[String, String]
     def by_own_names(texts)
       other_texts([]) unless @renamed
-      @renamed&.plain(texts) || texts
+      texts = @renamed&.plain(texts) || texts
+      @loaded_blocks ? LoadedBlocks.named(texts) : texts
     end
 
     # Whether a file holds code by its kind.

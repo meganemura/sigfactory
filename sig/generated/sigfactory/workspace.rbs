@@ -67,6 +67,8 @@ module Sigfactory
 
     @renamed: Renamed?
 
+    @loaded_blocks: bool?
+
     @replaced: String?
 
     @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
@@ -259,7 +261,8 @@ module Sigfactory
 
     # The texts as the readers of what the app may replace read them: with
     # Ruby's own names where the app gives another to one of Ruby's methods
-    # that change a class (Renamed), as other_texts are already.
+    # that change a class (Renamed), and with a class that a loader hands to
+    # a block under its own name (LoadedBlocks), as other_texts are already.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Hash[String, String]
     def by_own_names: (Hash[String, String]) -> Hash[String, String]
