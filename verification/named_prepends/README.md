@@ -21,3 +21,13 @@ Asked of f9302bfa5 on Ruby 3.4.10 and Active Support 8.1, with inference on.
 One condition closes the four: what the rule says of `prepend` holds for `include` and `extend` too, wherever the call does not stand in the body of the class at the boot. The names of the module, and of its `ClassMethods`, count on any class, on both sides, in every text of the app. With "any name" that would have cost every type; with the names alone it costs the defs of those names.
 
 `late_cases.rb` (plain projects) and `shop_cases.rb` (the booted shop; `GROUP=late|sides|rows|evals`) hold them, for `bin/probe`. Columns, associations, `persisted?` and relations of a model that a late module replaces are untyped, as they should be.
+
+## A name that one library file writes and another sends
+
+`library_names.rb` holds 93 ways in which a library's file may call a class method of the app under a name that another of its files writes. Ruby loads both files and calls, and the reading of the libraries (`LibraryCalls`, `LibraryValues`) is asked for the same two texts. On the sixth version of the rule it sees 51, stays quiet at one that calls nothing, and misses 41. They fall into three kinds.
+
+- **The name comes from a constant, but not by its plain value.** A pattern (`NAMES => [name]`, `case NAMES in [name]`), `const_get`, `constants.each`, a lambda kept in a hash (`VIA[:rows].call`), a global under an `alias`, `class_variable_get`, `const_missing`. The rule says that it covers these. One statement does: a name counts as any the libraries spell when the call it comes from starts at a constant, a global, or a class variable, whatever stands between. Of 3,788 files in the gems of the shop, 705 sends take a name that is not written at the send, and one of them comes that way, so it costs no type there.
+- **The name is handed on.** By an argument, in an object, through a method of the same module or a local. 566 of the 705 sends are of this kind (a local, a method, an instance variable, another call), as in Active Record and Action Pack, so to count them would leave nearly no type in an app. That is a premise and not a finding: *no library is given the name of a method of the app by one of its own files and calls it with other arguments than the app's code shows.* It carries most of the results that the rule gives, so `sigfactory assumed` has to name it, with the types that rest on it.
+- **The name is computed in whole.** `"load" + "_rows"`, `join`, `format`, `delete_suffix`, also in one file. The same premise covers them.
+
+    SIGFACTORY=<checkout> bundle exec ruby -W0 verification/named_prepends/library_names.rb

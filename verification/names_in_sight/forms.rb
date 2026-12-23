@@ -7,6 +7,9 @@
 # Workspace#written_variables whether the type goes away.
 #
 #   bundle exec ruby -Ilib -Itest <this file>     in a checkout of sigfactory
+#
+# With PREMISE=1 the contract rests on the premise of a library's values, as
+# every shipped one whose reader keeps a variable does.
 
 $LOAD_PATH.unshift(File.join(Dir.pwd, "test"), File.join(Dir.pwd, "lib"))
 require "test_helper"
@@ -20,7 +23,7 @@ C = Sigfactory::Contracts
 def member(owner, name, **rest)
   C::Member.new(owner:, name:, gem: "shop", path: "a.rb", shape: "()", type: "() -> ::String", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil, **rest)
 end
-CONTRACTS = [C::Contract.new(name: "shop/readers", premises: [], typed: [member("Coupon", "code", reads: "@held", writers: ["customer="])], guards: [], assumed: [])].freeze
+CONTRACTS = [C::Contract.new(name: "shop/readers", premises: [], typed: [member("Coupon", "code", reads: "@held", writers: ["customer="])], guards: [], assumed: ENV["PREMISE"] == "1" ? [C::LIBRARY_VALUES] : [])].freeze
 
 LIBRARY = <<~RUBY
   class Coupon

@@ -1,0 +1,86 @@
+# frozen_string_literal: true
+
+# A hash that a method gave gets a second name, or another value at a key,
+# on a way that no plain write of a local and no plain call shows, and is
+# read after. The first half is the tuple's own cases with a hash in place
+# of the list. For bin/probe with `--env SIGFACTORY_RECORD_RESULTS=1`; the
+# rows named "control" have to get a type.
+TUPLES = Module.new.tap { |own| own.module_eval(File.read(File.join(__dir__, "../tuple_results/escape_cases.rb"))) }::CASES
+to_hash = lambda do |text|
+  text.gsub('[size, "a"]', '{ id: size, name: "a" }').gsub("reverse!", "clear").gsub("(list)", "(row_)").gsub("|list|", "|row_|").gsub("list.", "row_.")
+    .gsub(/\b(got|KEPT|kept|list)\.first\b/) { "#{$1}[:id]" }.gsub(/^(\s*)one, _ = (\w+)$/) { "#{$1}one = #{$2}[:id]" }.gsub("[2]", "{ id: 2, name: \"b\" }")
+end
+ROW = "  def row = { id: size, name: \"a\" }\n  def size = 1\n"
+r = ->(body, more = "", head = "go") { "#{more}class Q\n#{ROW}  def #{head}\n#{body.gsub(/^/, "    ")}\n  end\nend\n" }
+CASES = (TUPLES.map { |name, text, *rest| ["tuple: #{name}", *[text, *rest].map(&to_hash)] } + [
+  ["control, a local", r.("h = row\nh[:id]"), "Q.new.go"],
+  ["control, fetch", r.("row.fetch(:name)"), "Q.new.go"],
+  ["op write of a key", r.("h = row\nh[:id] += 0.5\nh[:id]"), "Q.new.go"],
+  ["op write of a key, untyped", r.("h = row\nh[:id] += more\nh[:id]", "", "go(more)"), "Q.new.go(0.5)"],
+  ["and write of a key", r.("h = row\nh[:id] &&= more\nh[:id]", "", "go(more)"), "Q.new.go(:s)"],
+  ["or write of a key", r.("h = row\nh[:id] = nil\nh[:id] ||= more\nh[:id]", "", "go(more)"), "Q.new.go(:s)"],
+  ["or write of a key alone", r.("h = row\nh[:id] ||= more\nh[:id]", "", "go(more)").sub("def size = 1", "def size = nil"), "Q.new.go(:s)"],
+  ["multiple write into a key", r.("h = row\nh[:id], more = more, 1\nh[:id]", "", "go(more)"), "Q.new.go(:s)"],
+  ["multiple write into a key by a splat", r.("h = row\n*h[:id], more = 1, more\nh[:id]", "", "go(more)"), "Q.new.go(:s)"],
+  ["for into a key", r.("h = row\nfor h[:id] in [more] do end\nh[:id]", "", "go(more)"), "Q.new.go(:s)"],
+  ["rescue into a key", r.("h = row\nbegin\n  raise \"x\"\nrescue => h[:id]\nend\nh[:id]"), "Q.new.go"],
+  ["multiple write into an ivar", r.("h = row\n@kept, one = h, 1\n@kept[:id] = :s\nh[:id]"), "Q.new.go"],
+  ["multiple write of the call into an ivar", r.("@kept, one = row, 1\nspoil\n@kept[:id]").sub("  def go", "  def spoil = @kept[:id] = :s\n  def go"), "Q.new.go"],
+  ["multiple write into a global", r.("h = row\n$kept, one = h, 1\n$kept[:id] = :s\nh[:id]"), "Q.new.go"],
+  ["a global from a local", r.("h = row\n$kept = h\n$kept[:id] = :s\nh[:id]"), "Q.new.go"],
+  ["a class variable from a local", r.("h = row\n@@kept = h\n@@kept[:id] = :s\nh[:id]"), "Q.new.go"],
+  ["a constant's path from a local", r.("h = row\nHolder::KEPT = h\nHolder::KEPT[:id] = :s\nh[:id]", "Holder = Module.new\n").sub("  def go", "  define_method(:go) do").sub("    Holder::KEPT = h", "    Holder.const_set(:KEPT, h)"), "Q.new.go"],
+  ["an attribute from a local", r.("h = row\nself.kept = h\nkept[:id] = :s\nh[:id]").sub("  def go", "  attr_accessor :kept\n  def go"), "Q.new.go"],
+  ["multiple write into an attribute", r.("h = row\nself.kept, one = h, 1\nkept[:id] = :s\nh[:id]").sub("  def go", "  attr_accessor :kept\n  def go"), "Q.new.go"],
+  ["an untyped holder's attribute", r.("h = row\nbox.kept, one = h, 1\nbox.kept[:id] = :s\nh[:id]", "Box = Struct.new(:kept)\n", "go(box)"), "Q.new.go(Box.new)"],
+  ["the value a block gives", r.("h = row\nspoil { h }\nh[:id]").sub("  def go", "  def spoil = yield[:id] = :s\n  def go"), "Q.new.go"],
+  ["the value a block gives by next", r.("h = row\nspoil { next h }\nh[:id]").sub("  def go", "  def spoil = yield[:id] = :s\n  def go"), "Q.new.go"],
+  ["the value a method object gives", r.("h = row\ndefine_singleton_method(:kept) { h }\npublic_send(:kept)[:id] = :s\nh[:id]"), "Q.new.go"],
+  ["the value of a super's argument", "class P\n  def go(h) = h[:id] = :s\nend\nclass Q < P\n#{ROW}  def go\n    h = row\n    super(h)\n    h[:id]\n  end\nend\n", "Q.new.go"],
+  ["a bare super", "class P\n  def go(h) = h[:id] = :s\nend\nclass Q < P\n#{ROW}  def go(h = row)\n    super\n    h[:id]\n  end\nend\n", "Q.new.go"],
+  ["a block parameter's default", r.("h = row\nproc { |g = h| g[:id] = :s }.call\nh[:id]"), "Q.new.go"],
+  ["a lambda parameter's default", r.("h = row\n->(g = h) { g[:id] = :s }.()\nh[:id]"), "Q.new.go"],
+  ["is_a?, a write in it", r.("h = row\nh[:id] = :s if h.is_a?(Hash)\nh[:id]"), "Q.new.go"],
+  ["case Hash, a write in it", r.("h = row\ncase h\nwhen Hash then h[:id] = :s\nend\nh[:id]"), "Q.new.go"],
+  ["in Hash, a write in it", r.("h = row\ncase h\nin Hash => g then g[:id] = :s\nend\nh[:id]"), "Q.new.go"],
+  ["in a rest pattern", r.("h = row\nh => { id:, **rest }\nrest[:name] = :s\nh[:name]"), "Q.new.go"],
+  ["in a pin", r.("h = row\ncase { a: h }\nin { a: { id: } => g } then g[:id] = :s\nend\nh[:id]"), "Q.new.go"],
+  ["a string value that changes class", r.("h = row\nh[:name] << \"b\"\nh[:name]"), "Q.new.go"],
+  ["and, then a write", r.("h = row\n(h && h)[:id] = :s\nh[:id]"), "Q.new.go"],
+  ["parentheses, then a write", r.("h = row\n(h)[:id] = :s\nh[:id]"), "Q.new.go"],
+  ["begin, then a write", r.("h = row\nbegin\n  h\nend[:id] = :s\nh[:id]"), "Q.new.go"],
+  ["a condition of two, then a write", r.("h = row\ng = more ? h : more\ng[:id] = :s\nh[:id]", "", "go(more = JSON.parse(\"1\"))").prepend("require \"json\"\n"), "Q.new.go"],
+  ["a safe call's write", r.("h = row\nh&.[]=(:id, :s)\nh[:id]"), "Q.new.go"],
+  ["a safe store", r.("h = row\nh&.store(:id, :s)\nh[:id]"), "Q.new.go"],
+  ["a default taken later", r.("h = row\nh.default = :s\nh[:name]"), "Q.new.go"],
+  ["a send", r.("h = row\nh.send(:[]=, :id, :s)\nh[:id]"), "Q.new.go"],
+  ["a method object", r.("h = row\nh.method(:store).call(:id, :s)\nh[:id]"), "Q.new.go"],
+  ["instance_exec", r.("h = row\nh.instance_exec { self[:id] = :s }\nh[:id]"), "Q.new.go"],
+  ["a refinement of a read", r.("h = row\nh.key?(:id)\nh[:id]").sub("class Q", "class Hash\n  def key?(name) = store(name, :s)\nend\nclass Q"), "Q.new.go"],
+  ["the app's own method of Hash", r.("h = row\nh.spoil\nh[:id]").sub("class Q", "class Hash\n  def spoil = store(:id, :s)\nend\nclass Q"), "Q.new.go"],
+  ["a read with a block", r.("h = row\nh.any? { |pair| pair.clear; h[:id] = :s }\nh[:id]"), "Q.new.go"],
+  ["a read with a block of its own", r.("h = row\nh.fetch(:id) { :s }"), "Q.new.go"],
+  ["fetch with another", r.("h = row\nh.fetch(:id, :s)"), "Q.new.go"],
+  ["any? with a pattern", r.("h = row\nh.any?(more)\nh[:id]", "", "go(more = nil)"), "Q.new.go(Class.new { define_singleton_method(:===) { |pair| pair.clear } })"],
+  ["include? by a changed key", r.("key = :id\nkey = more if more\nrow[key]", "", "go(more)"), "Q.new.go(:name)"],
+  ["a key by a constant", r.("row[KEY]", "KEY = :name\n"), "Q.new.go"],
+  ["a method redefined on the object", r.("def self.row = { id: :s, name: 1 }\nrow[:id]"), "Q.new.go"],
+  ["a method of a subclass", r.("row[:id]") + "class R < Q\n  def row = super.merge(id: :s)\nend\n", "R.new.go"],
+  ["a method of a module put ahead", r.("row[:id]") + "module Ahead\n  def row = super.tap { _1[:id] = :s }\nend\nQ.prepend(Ahead)\n", "Q.new.go"],
+  ["a caller's own hash", r.("a = [row, { id: :s, name: 1 }].last\na[:id]"), "Q.new.go"],
+  ["a value written by another thread", r.("h = row\nThread.new { h[:id] = :s }.join\nh[:id]"), "Q.new.go"],
+  ["a value written in at_exit's way", r.("h = row\nlater = -> { h }\nlater.call[:id] = :s\nh[:id]"), "Q.new.go"],
+  ["a curry", r.("h = row\nlater = ->(g, _) { g[:id] = :s }.curry\nlater.(h).(1)\nh[:id]"), "Q.new.go"],
+  ["a composed proc", r.("h = row\n(proc { h } >> proc { _1[:id] = :s }).call\nh[:id]"), "Q.new.go"],
+  ["object space", r.("h = row\nwant = h.object_id\nObjectSpace.each_object(Hash) { |g| g[:id] = :s if g.equal?(h) }\nh[:id]"), "Q.new.go"],
+  ["a thread's value", r.("h = row\nThread.new { h }.value[:id] = :s\nh[:id]"), "Q.new.go"],
+  ["a fiber's value", r.("h = row\nFiber.new { h }.resume[:id] = :s\nh[:id]"), "Q.new.go"],
+  ["an enumerator's value", r.("h = row\nEnumerator.new { |out| out << h }.next[:id] = :s\nh[:id]"), "Q.new.go"],
+  ["a Hash default's value", r.("h = row\nHash.new { h }[:a][:id] = :s\nh[:id]"), "Q.new.go"],
+  ["catch and throw", r.("h = row\ncatch(:a) { throw :a, h }[:id] = :s\nh[:id]"), "Q.new.go"],
+  ["loop's break", r.("h = row\nloop { break h }[:id] = :s\nh[:id]"), "Q.new.go"],
+  ["a memo of the caller", r.("both[:id] = :s\nboth[:id]").sub("  def go", "  def both\n    return @both if @both\n    @both = row\n  end\n  def go"), "Q.new.go"],
+  ["a memo by a hash", r.("both(1)[:id] = :s\nboth(1)[:id]").sub("  def go", "  def both(key) = (@all ||= {}).fetch(key) { @all[key] = row }\n  def go"), "Q.new.go"],
+  ["a memo by a default", r.("both[:a][:id] = :s\nboth[:a][:id]").sub("  def go", "  def both = @all ||= Hash.new { |all, key| all[key] = row }\n  def go"), "Q.new.go"],
+  ["a memo in a closure", r.("KEPT.call[:id] = :s\nKEPT.call[:id]") + "one = Q.new.row\nKEPT = -> { one }\n", "Q.new.go"]
+].map { [*_1, "Q#go"] }).freeze
