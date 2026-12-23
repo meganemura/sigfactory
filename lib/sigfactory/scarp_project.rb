@@ -337,9 +337,10 @@ module Sigfactory
       # mismatch on them.
       files = check(results: self.class.results_supported?)
       asked = {} #: Hash[String, String]
+      silent = paths.empty? ? only_read : Set.new #: Set[String]
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
       files.keys.sort.each do |path|
-        next unless paths.empty? || paths.include?(path)
+        next unless paths.empty? ? !silent.include?(path) : paths.include?(path)
 
         file = files.fetch(path)
         if file["kind"] == "signature"

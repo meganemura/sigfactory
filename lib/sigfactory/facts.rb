@@ -1228,6 +1228,16 @@ end
     #: () -> Hash[String, untyped]
     def to_value = JSON.parse(JSON.generate(to_h))
 
+    # Whether the checker reads the app's tests: where the check reports on
+    # them, and where the rounds type the app's code from its calls, since a
+    # call in a test is a call too.
+    #: () -> bool
+    def reads_tests? = check_tests || infer_types
+
+    # The same for config/, the Rake tasks, and the scripts.
+    #: () -> bool
+    def reads_scripts? = check_scripts || infer_types
+
     #: (String) -> Model?
     def model(name) = models.find { _1.name == name }
 

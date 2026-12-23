@@ -330,7 +330,9 @@ module Sigfactory
     end
 
     # Reads the project as the facts say: with the standard libraries the
-    # app can call, and with its tests where check_tests is on. Whether that
+    # app can call, and with its tests and scripts where the facts read
+    # them. Where only the rounds need those, the check does not report on
+    # them. Whether that
     # changed what the project reads, so facts read before it may not hold.
     # @rbs project: Project
     # @rbs facts: Facts?
@@ -338,9 +340,11 @@ module Sigfactory
     def read_as(project, facts)
       added = project.added_libraries
       project.reading(loaded_libraries(facts))
-      tests = project.checking_tests(facts&.check_tests || false, apart: facts&.test_patches&.any? || false)
+      apart = facts&.test_patches&.any? || false
+      tests = project.checking_tests(facts&.reads_tests? || false, apart: apart)
       db = project.checking_db(facts&.check_db || false)
-      scripts = project.checking_scripts(facts&.check_scripts || false)
+      scripts = project.checking_scripts(facts&.reads_scripts? || false)
+      project.only_reading(tests: facts&.reads_tests? && !facts.check_tests, scripts: facts&.reads_scripts? && !facts.check_scripts)
       # The signatures declare RakeFiles::MAIN only where Reflect saw what
       # Rake extends main with.
       project.raking(!(facts&.rake_files&.extends || []).empty?)
@@ -430,7 +434,7 @@ module Sigfactory
       missing.each { @err.puts "sigfactory: #{_1}: no such file or folder" }
       return unless missing.empty?
 
-      read = project.checked_files
+      read = project.checked_files - project.only_read.to_a
       # The checker reads a template at its path with .rb added, and reports
       # it at its own.
       read |= facts.templates.flat_map { [_1.path, "#{_1.path}.rb"] } if project.reads_templates?
@@ -464,8 +468,9 @@ module Sigfactory
         @err.puts "sigfactory: the Steepfile reads no signature in #{Workspace::SIGNATURES}; add signature \"#{Workspace::SIGNATURES}\" to a target"
       end
       wanted = scope(paths, project, facts) or return 2
-      checked = checked(project, facts, wanted, untyped: !shelf.nil?)
-      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts)))
+      silent = wanted.empty? ? project.only_read : Set.new #: Set[String]
+      checked = checked(project, facts, wanted, untyped: !shelf.nil?).reject { |diagnostic,| silent.include?(diagnostic.path) }
+      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted).reject { silent.include?(_1.path) }, unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts)))
       found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
       report(result, json: json, shelf: !shelf.nil?, reads: reads)
@@ -1210,8 +1215,9 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose(project, facts, denied, unsaved, paths, untyped:)
-      checked = checked(project, facts, paths, untyped: untyped)
-      explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts))
+      silent = paths.empty? ? project.only_read : Set.new #: Set[String]
+      checked = checked(project, facts, paths, untyped: untyped).reject { |diagnostic,| silent.include?(diagnostic.path) }
+      explained(checked, facts, denied + changed_reads(project, facts, paths).reject { silent.include?(_1.path) }, unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts))
     end
 
     # What the checker says of the files, without the refusals of a call on an
@@ -1304,7 +1310,8 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (Project, Array[Diagnostic], Array[String]) -> Hash[String, String]
     def other_forms(project, rows, paths)
-      read = project.checked_files.select { _1.end_with?(".rb") && (paths.empty? || paths.include?(_1)) }.to_h { [_1, text_of(_1) || ""] }
+      silent = paths.empty? ? project.only_read : Set.new #: Set[String]
+      read = project.checked_files.select { _1.end_with?(".rb") && !silent.include?(_1) && (paths.empty? || paths.include?(_1)) }.to_h { [_1, text_of(_1) || ""] }
       raising = read.slice(*rows.select { OrRaise.refused?(_1) }.map(&:path)).select { |_, text| OrRaise.may?(text) }
       pairs = read.select { |_, text| text.valid_encoding? && text.match?(YieldedValues::MAY) }
       return {} if raising.empty? && pairs.empty?

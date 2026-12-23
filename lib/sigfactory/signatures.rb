@@ -1444,7 +1444,7 @@ module Sigfactory
         custom, ordinary = expanded.partition { _1.answered.any? { |row| row.on_include || row.answered_by.start_with?("RSpec::Matchers::DSL#") } }
         # Only a module supplied by a test require can use that child's
         # evidence. A class loaded at boot keeps its own answers.
-        patch_libraries = (merged.check_tests && merged.test_libraries) || [] #: Array[Facts::TestLibrary]
+        patch_libraries = (merged.reads_tests? && merged.test_libraries) || [] #: Array[Facts::TestLibrary]
         patch_methods = patch_libraries.flat_map(&:patch_methods)
         keys = patch_methods.to_set { [_1.owner, _1.name] }
         patched, ordinary = ordinary.partition do |contract|
@@ -2182,7 +2182,7 @@ module Sigfactory
       # @rbs owner: String
       #: (String) -> bool
       def configured_application?(owner)
-        @facts.check_scripts && !!@facts.expansions&.fetch("configured_application", nil)&.any? { _1["application"] == owner }
+        @facts.reads_scripts? && !!@facts.expansions&.fetch("configured_application", nil)&.any? { _1["application"] == owner }
       end
 
       # Whether the contract's type of the method is written pure: the
@@ -3945,7 +3945,7 @@ module Sigfactory
           next if source.nil? || member.generator || !(expansions&.fetch(source, nil) || []).empty?
           # A replaced receiver leaves no owner to fill the template.
           if source == "configured_application"
-            leave("Rails", "application.configure", UNFILLED.fetch(source)) if @facts.check_scripts
+            leave("Rails", "application.configure", UNFILLED.fetch(source)) if @facts.reads_scripts?
             next
           end
 
@@ -4809,7 +4809,7 @@ module Sigfactory
           text = patched(patch)
           (texts[Signatures.path_of(patch.name)] ||= []) << text if text
         end
-        if @facts.check_tests
+        if @facts.reads_tests?
           @facts.test_patches.each do |patch|
             text = patched(patch)
             (texts[File.join(TESTS_PATH, Signatures.path_of(patch.name))] ||= []) << text if text

@@ -676,7 +676,7 @@ module Sigfactory
     #: (Facts, Array[String], Declarations) -> Facts
     def with_checked(facts, checked, declared)
       facts = facts.with(held_constants: literal_constants(facts.held_constants))
-      local = SpecConstants.new if facts.check_tests
+      local = SpecConstants.new if facts.reads_tests?
       names = [] #: Array[String]
       rows = {} #: Hash[String, Array[Hash[String, String]]]
       checked.sort.each do |path|
@@ -976,7 +976,7 @@ module Sigfactory
     #: (Facts, Array[String], ?group_reasons: Hash[String, String]) -> Array[Outline::Namespace]
     def outlines(facts, checked, group_reasons: {})
       tags = [] #: Array[String]
-      matchers = facts.check_tests && Contracts.unforwarded(@contracts, (facts.test_libraries || []).flat_map(&:group_bodies), Specs::DECLARATION).nil?
+      matchers = facts.reads_tests? && Contracts.unforwarded(@contracts, (facts.test_libraries || []).flat_map(&:group_bodies), Specs::DECLARATION).nil?
       # The autoloaders can load a host outside the checker's paths.
       checking = checked.to_set
       included = {} #: Hash[String, Array[Specs::Included]]
@@ -4384,7 +4384,7 @@ module Sigfactory
     # @rbs facts: Facts
     #: (Hash[String, String], Facts) -> Array[[String, String, String, Integer, String?]]
     def memoized(texts, facts)
-      return [] unless facts.check_tests
+      return [] unless facts.reads_tests?
 
       found = texts.sort.flat_map do |path, text|
         Outline.lets(text, path: path, hooks: HOOKS).map { |owner, name, line, refused| [path, owner, name, line, refused] } #: Array[[String, String, String, Integer, String?]]

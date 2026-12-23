@@ -48,6 +48,34 @@ class CheckTestsTest < Minitest::Test
     end
   end
 
+  # With the types from the code on, a call in a test or a Rake task gives a
+  # parameter its type as a call in app/ does, and the check still says
+  # nothing of those files' own lines.
+  def test_the_rounds_read_the_calls_of_the_tests_and_the_tasks
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), STEEPFILE)
+      File.write(File.join(dir, "app/services/stamp.rb"), <<~RUBY)
+        class Stamp
+          def initialize(size, label)
+            @size = size
+            @label = label
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "test/models/probe_test.rb"), PROBE.sub("Order.where(statsu: \"pending\")", "\0\n    Stamp.new(3, \"gift\")"))
+      FileUtils.mkdir_p(File.join(dir, "lib/tasks"))
+      File.write(File.join(dir, "lib/tasks/stamps.rake"), "task(:stamps) { Stamp.new(4, :gift) }\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n", mode: "a")
+
+      _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_empty out.lines.grep(%r{\A(test|lib/tasks)/}), out
+      assert_includes File.read(File.join(dir, "sig/sigfactory/stamp.rbs")), "def initialize: (::Integer size, (::String | ::Symbol) label)"
+      _, _, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/models/probe_test.rb")
+      assert_includes err, "test/models/probe_test.rb: the check reads no file here"
+    end
+  end
+
   # A def at the top of a file the tests load is a private method of
   # Object, so a test that calls it is no check line.
   def test_a_def_at_the_top_of_a_test_file_answers_the_tests

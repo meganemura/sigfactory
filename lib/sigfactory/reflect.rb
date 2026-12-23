@@ -1287,7 +1287,7 @@ def self.check_scripts = @check_scripts
       # The block runs on the actual receiver. A replacement of either
       # call, even on just the one object, can change that receiver.
       "configured_application" => lambda do
-        next [] unless Sigfactory.check_scripts && defined?(Rails::Railtie)
+        next [] unless (Sigfactory.check_scripts || Sigfactory.infer_types) && defined?(Rails::Railtie)
 
         app = Rails.application
         next [] unless app

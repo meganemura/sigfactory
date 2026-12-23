@@ -219,6 +219,8 @@ module Sigfactory
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
     # @rbs @apart: bool
+    # Which of the added files only the rounds need (only_reading).
+    # @rbs @silent: { tests: bool, scripts: bool }
     # @rbs @db: bool
     # @rbs @scripts: bool
     # @rbs @known: ^(String) -> bool
@@ -335,6 +337,7 @@ module Sigfactory
       @db = false
       @scripts = false
       @tests_unread = nil
+      @silent = { tests: false, scripts: false }
       @known = ->(_) { false } #: ^(String) -> bool
       @self_of = ->(_) {} #: ^(String) -> String?
       @instance_of = ->(_) {} #: ^(String) -> String?
@@ -432,6 +435,27 @@ module Sigfactory
       @tests_unread = nil
       reading(@libraries)
       @steepfile != before
+    end
+
+    # Says which of the files that checking_tests and checking_scripts added
+    # are read for the types of the app's own code alone: what they call and
+    # hand over counts, and what the checker says of their own lines is not
+    # reported unless a caller names the file.
+    # @rbs tests: bool
+    # @rbs scripts: bool
+    #: (tests: bool, scripts: bool) -> void
+    def only_reading(tests:, scripts:)
+      @silent = { tests: tests, scripts: scripts }
+    end
+
+    # The files read for the types of the app's code alone, by their paths
+    # from the root. A file that the Steepfile itself names is none of them.
+    #: () -> Set[String]
+    def only_read
+      return Set.new if @silent.values.none?
+
+      told = widen(written_steepfile, tests: @tests && !@silent[:tests], db: @db, scripts: @scripts && !@silent[:scripts]).first
+      checked_files.to_set - files_of(steep_of(told))
     end
 
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
@@ -757,6 +781,8 @@ module Sigfactory
     # every, so do the refusals that stand only on the overload the checker
     # took for an untyped argument, as the checker itself gives them. With
     # hints, so does whatever else the checker says, the Steepfile aside.
+    # Without paths, the files that are read for types alone (only_read)
+    # say nothing.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     # @rbs every: bool
@@ -764,9 +790,10 @@ module Sigfactory
     #: (?Array[String], ?untyped: bool, ?every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def diagnostics(paths = [], untyped: false, every: false, hints: false)
       changes = load
+      silent = paths.empty? ? only_read : Set.new #: Set[String]
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
       changes.keys.sort.each do |path|
-        next unless paths.empty? || paths.include?(path.to_s)
+        next unless paths.empty? ? !silent.include?(path.to_s) : paths.include?(path.to_s)
 
         if path.extname == ".rbs"
           found.concat(signature_diagnostics(path))
@@ -813,10 +840,15 @@ module Sigfactory
     # Every Ruby file some target of the Steepfile type checks, by its path
     # from the root, found as Steep finds them: by the check patterns.
     #: () -> Array[String]
-    def checked_files
+    def checked_files = files_of(@steep)
+
+    # The same of the project that another text of the Steepfile gives.
+    # @rbs steep: untyped
+    #: (untyped) -> Array[String]
+    def files_of(steep)
       loader = Steep::Services::FileLoader.new(base_dir: Pathname(@root))
-      found = @steep.targets.flat_map { |target| [*target.groups, target].flat_map { loader.each_path_in_patterns(_1.source_pattern).to_a } }
-      found.select { |path| @steep.targets.any? { _1.possible_source_file?(path) } }.map(&:to_s).uniq.sort
+      found = steep.targets.flat_map { |target| [*target.groups, target].flat_map { loader.each_path_in_patterns(_1.source_pattern).to_a } }
+      found.select { |path| steep.targets.any? { _1.possible_source_file?(path) } }.map(&:to_s).uniq.sort
     end
 
     # Whether some target of the Steepfile reads the signature file.

@@ -133,6 +133,8 @@ module Sigfactory
 
     @apart: bool
 
+    @silent: { tests: bool, scripts: bool }
+
     @db: bool
 
     @scripts: bool
@@ -285,6 +287,20 @@ module Sigfactory
     # @rbs on: bool
     # : (bool) -> bool
     def checking_scripts: (bool) -> bool
+
+    # Says which of the files that checking_tests and checking_scripts added
+    # are read for the types of the app's own code alone: what they call and
+    # hand over counts, and what the checker says of their own lines is not
+    # reported unless a caller names the file.
+    # @rbs tests: bool
+    # @rbs scripts: bool
+    # : (tests: bool, scripts: bool) -> void
+    def only_reading: (tests: bool, scripts: bool) -> void
+
+    # The files read for the types of the app's code alone, by their paths
+    # from the root. A file that the Steepfile itself names is none of them.
+    # : () -> Set[String]
+    def only_read: () -> Set[String]
 
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
     # target, or as the app wrote it again. The rounds of types from bodies
@@ -499,6 +515,8 @@ module Sigfactory
     # every, so do the refusals that stand only on the overload the checker
     # took for an untyped argument, as the checker itself gives them. With
     # hints, so does whatever else the checker says, the Steepfile aside.
+    # Without paths, the files that are read for types alone (only_read)
+    # say nothing.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     # @rbs every: bool
@@ -526,6 +544,11 @@ module Sigfactory
     # from the root, found as Steep finds them: by the check patterns.
     # : () -> Array[String]
     def checked_files: () -> Array[String]
+
+    # The same of the project that another text of the Steepfile gives.
+    # @rbs steep: untyped
+    # : (untyped) -> Array[String]
+    def files_of: (untyped) -> Array[String]
 
     # Whether some target of the Steepfile reads the signature file.
     # @rbs path: String
