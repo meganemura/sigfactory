@@ -28,21 +28,38 @@ sigfactory holds a body untyped where a call in an exit is typed `bot`, since mo
 An exit gives no value where all of these hold:
 
 1. The checker resolved the call to `::Kernel#raise` or `::Kernel#fail`, by every declaration it lists for the call.
-2. No file of the app, checked or not, defines a method named `raise` or `fail`: by a `def`, `define_method`, an attribute macro, an alias, a delegator, or a string of code, on any class, module, or object. The name alone decides. A definition in a subclass, in a class that includes the module, or behind a delegator answers a call that the checker names Kernel's, and no signature shows it.
-3. No gem defines one on a class or module it did not make, such as `Object`, in the booted app. A class of a library with a `raise` of its own, as `Thread` has, the checker names itself.
+2. The call is on self, in a def that stands in the body of a class, and every class above that class is known: one the texts or the booted app hold, or one a signature declares. Or it is in a def of a class's or a module's own, `def self.find` or a def in `class << self`.
+3. No file of the app, checked or not, gives the name to anything: by a `def`, an alias, a delegator, or a string of code, on any class, module, or object, or by a symbol, a string, or a key of a hash that spells it. `config_accessor :raise` spells it, and so does `{ fail: 1 }`. A value that a setting of another object is given, as in `config.active_support.disallowed_deprecation = :raise`, names no method.
+4. No gem defines one on a class or a module it did not make, such as `Object`, or on a module, in the booted app.
+
+Each name is asked about apart: an app that spells `fail` keeps the rule for `raise`.
+
+Condition 2 is there since Ruby has two more methods of the name, and both can return.
+`Thread#raise` gives nil on a thread that has ended.
+`Fiber#raise` gives what the fiber yields next.
+In the body of a class the checker reads the superclass and names those itself.
+In a module, in `Object`, and in `Kernel` self is any object that holds the module, which the checker takes for a plain object. So a def there stays untyped.
+A class whose superclass is an expression, as `DelegateClass(Thread)`, is not known either.
+An `OpenStruct` answers any key it was given, and a key may be `raise`, so a class below it is left out too.
+A module that nobody describes takes out the class that mixes it in, and every class above that one.
+Rails' own `ActionText::Encryption`, which `ActiveRecord::Base` prepends, is such a module: in an app that loads Action Text, a def of a model's objects stays untyped, and one of the model's own, as `def self.find_open!`, gets its type.
+
+Condition 3 asks for the name alone, and not for the object that holds the method. A definition in a subclass, in a class that includes the module, or behind a delegator answers a call that the checker names Kernel's, and no signature shows it. A list of the calls that make a method from a name is never whole, so whatever takes the name counts.
 
 Every other exit of the method still needs a type of its own, so the result is the union of the other exits.
 A method in which every exit raises has no value to take a type from, and stays untyped.
 
 ## What it takes for granted
 
-A definition whose name no text gives, such as `attr_accessor *NAMES`, is outside the rule, as it is for every type of a library's value.
+A definition whose name no text spells, such as `attr_accessor *NAMES` or `"ra" + "ise"`, is outside the rule, as it is for every type of a library's value.
+So is a module of a library that has a `raise` of its own, that no signature and no booted app describes, and that a call mixes into one object.
 Ruby's `raise` calls `exception` on what it is given. That method may leave by a `throw` or an exception of its own. It cannot make `raise` return.
 
 ## Cases
 
 `test/probes/raising-ends/cases.rb` has the method under an `if`, a modifier, `||`, and a ternary, beside a `rescue`, a `rescue` modifier, and an `ensure` that returns.
 Each of the others puts a `raise` of the project's own in the way: in the class, its superclass, a subclass, an included or a prepended module, a refinement, `Kernel`, `Object`, the top level, one object, a Struct member, and behind an alias, `attr_reader`, `define_method`, and `def_delegators`.
+`test/probes/raising-ends/self_cases.rb` asks whose `raise` it is: a Thread, a Fiber, a delegator, and an OpenStruct, each reached from a class, a module, `Object`, and `Kernel`, and a name that a macro or a list spells.
 
 ## What it gives
 
@@ -50,7 +67,11 @@ Results with a type, with types from bodies and templates on, and the lines that
 
 | | Before | After | Lines before | Lines after |
 | --- | ---: | ---: | ---: | ---: |
-| CodeTriage | 102 | 106 | 75 | 75 |
-| Lobsters | 385 | 392 | 156 | 156 |
-| Writebook | 167 | 179 | 41 | 41 |
+| CodeTriage | 102 | 103 | 75 | 75 |
+| Lobsters | 385 | 391 | 156 | 156 |
+| Writebook | 167 | 172 | 41 | 41 |
 | Campfire | 3 | 3 | 105 | 105 |
+
+The same rule with no condition 2 gave 11 more: seven in Writebook, three in CodeTriage, and one in Lobsters.
+They are defs of modules, among them one with `extend self`, and defs of models under `ActionText::Encryption`.
+To give them their types, the booted app would have to say which of its classes and modules hold a `raise` that is not Kernel's.

@@ -1,0 +1,33 @@
+# frozen_string_literal: true
+
+# Whose raise it is. Thread#raise and Fiber#raise return on a thread that has
+# ended and on another fiber, so an exit that raises gives no value only
+# where self is surely no such object. The class around the def settles it; a
+# module, Object, or Kernel does not, since any object may hold their
+# methods. And a name that a text hands to a call may become a method.
+# [name, source, run-time expression, target]
+RAISING = "def get(flag = false) = flag ? \"a\" : raise(\"x\")"
+FAILING = "def get(flag = false) = flag ? \"a\" : fail(\"x\")"
+ENDED = "Thread.new {}.tap(&:join)"
+CASES = [
+  ["RS1 a class of its own", "class Q\n  #{RAISING}\nend\n", "Q.new.get(true)", "Q#get"],
+  ["RS2 a child of Thread", "class Q < Thread\n  #{RAISING}\nend\n", "Q.new {}.tap(&:join).get", "Q#get"],
+  ["RS3 a module in a Thread", "module Q\n  #{RAISING}\nend\nclass T < Thread\n  include Q\nend\n", "T.new {}.tap(&:join).get", "Q#get"],
+  ["RS4 a module in a Fiber", "module Q\n  #{RAISING}\nend\nclass T < Fiber\n  include Q\nend\n", "f = T.new { begin; Fiber.yield; rescue => e; 5; end }; f.resume; f.get", "Q#get"],
+  ["RS5 a module extended on a Thread", "module Q\n  #{RAISING}\nend\nclass T\n  def self.made = #{ENDED}.extend(Q)\nend\n", "T.made.get", "Q#get"],
+  ["RS6 a module prepended to Thread", "module Q\n  #{RAISING}\nend\nThread.prepend(Q)\n", "#{ENDED}.get", "Q#get"],
+  ["RS7 a module in another in a Thread", "module Q\n  #{RAISING}\nend\nmodule R\n  include Q\nend\nclass T < Thread\n  include R\nend\n", "T.new {}.tap(&:join).get", "Q#get"],
+  ["RS8 Object opened, a Thread", "class Object\n  #{RAISING}\nend\n", "#{ENDED}.get", "Object#get"],
+  ["RS9 Kernel opened, a Thread", "module Kernel\n  #{RAISING}\nend\n", "#{ENDED}.get", "Kernel#get"],
+  ["RS10 DelegateClass of Thread", "require \"delegate\"\nclass Q < DelegateClass(Thread)\n  #{RAISING}\nend\n", "Q.new(#{ENDED}).get", "Q#get"],
+  ["RS11 a module in a delegator", "require \"delegate\"\nmodule Q\n  #{RAISING}\nend\nclass T < SimpleDelegator\n  include Q\nend\n", "T.new(#{ENDED}).get", "Q#get"],
+  ["RS12 an OpenStruct child, a key", "require \"ostruct\"\nclass Q < OpenStruct\n  def get(flag = false) = flag ? \"a\" : raise\nend\n", "Q.new(raise: 5).get", "Q#get"],
+  ["RS13 an OpenStruct child, a key at run time", "require \"ostruct\"\nclass Q < OpenStruct\n  def get(flag = false) = flag ? \"a\" : fail\nend\n", "Q.new(\"fa\" \"il\" => 5).get", "Q#get"],
+  ["RS14 a name that a macro takes", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  given :raise\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS15 a name in a list", "class Q\n  %w[raise other].each { |name| define_method(name) { |*| 5 } }\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
+  ["RS16 a name of fail leaves raise alone", "class Q\n  STATES = %w[pass fail].freeze\n  #{RAISING}\nend\n", "Q.new.get(true)", "Q#get"],
+  ["RS17 a name of fail holds fail", "class Q\n  STATES = %w[pass fail].freeze\n  #{FAILING}\nend\n", "Q.new.get(true)", "Q#get"],
+  ["RS18 a module's own method", "module Q\n  def self.get(flag = false) = flag ? \"a\" : raise(\"x\")\nend\n", "Q.get(true)", "Q.get"],
+  ["RS19 class << self", "class Q\n  class << self\n    #{RAISING}\n  end\nend\n", "Q.get(true)", "Q.get"],
+  ["RS20 a class made in a def", "class Q\n  def get = made.new {}.tap(&:join).got\n  def made\n    Class.new(Thread) do\n      def got(flag = false) = flag ? \"a\" : raise(\"x\")\n    end\n  end\nend\n", "Q.new.get", "Q#get"]
+].freeze

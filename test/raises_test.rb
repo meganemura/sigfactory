@@ -1,0 +1,61 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# Raises reads texts: whose def a call of raise stands in, and whether a
+# text gives the name to anything.
+class RaisesTest < Minitest::Test
+  def test_a_call_is_its_classs_only_in_a_def_of_the_body
+    text = <<~'RUBY'
+      module Shop
+        class Order
+          def close = raise("closed")
+          def self.find(id) = id || raise(ArgumentError)
+          class << self
+            def last = [1].each { fail "none" }
+          end
+          included { def late = raise }
+          def outer
+            def inner = raise
+            other.raise
+            self.raise "x"
+          end
+          raise "in the body"
+        end
+        class Order::Line
+          def total = raise
+        end
+      end
+      def top = raise
+      class ::Cart
+        def pay = raise
+      end
+    RUBY
+    calls = Sigfactory::Raises.calls(text).map { [_1.line, _1.column, _1.name, _1.owner, _1.own] }
+    assert_equal [
+      [3, 16, "raise", "Shop::Order", false],
+      [4, 30, "raise", "Shop::Order", true],
+      [6, 28, "fail", "Shop::Order", true],
+      [12, 11, "raise", "Shop::Order", false],
+      [22, 12, "raise", "Cart", false]
+    ], calls
+  end
+
+  def test_the_column_counts_characters
+    assert_equal [[2, 18]], Sigfactory::Raises.calls("class Q\n  def get = \"é\" || raise\nend\n").map { [_1.line, _1.column - 1] }
+  end
+
+  def test_a_name_is_free_where_no_text_defines_or_spells_it
+    {
+      "config.active_support.disallowed_deprecation = :raise" => %w[raise fail],
+      "config_accessor :raise" => %w[fail],
+      "enum :state, { pass: 0, fail: 1 }" => %w[raise],
+      "%w[raise other].each { define_method(_1) { 5 } }" => %w[fail],
+      "self.kept = :raise" => %w[fail],
+      "module Quiet\n  def fail(*) = nil\nend" => %w[raise],
+      "raise ArgumentError, \"we raise\"" => %w[raise fail]
+    }.each do |text, free|
+      assert_equal free, Sigfactory::Raises.free({ "app/a.rb" => text }), text
+    end
+  end
+end

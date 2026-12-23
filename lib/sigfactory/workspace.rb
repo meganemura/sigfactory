@@ -29,6 +29,7 @@ require_relative "overrides"
 require_relative "parameters"
 require_relative "plain"
 require_relative "plain_shadows"
+require_relative "raises"
 require_relative "replaced_calls"
 require_relative "closed_world"
 require_relative "redefined"
@@ -1858,30 +1859,36 @@ module Sigfactory
       found
     end
 
-    # Whether a call the checker reached as Kernel#raise or fail is Ruby's
-    # own at run time, so an exit that ends with one gives no value. The
-    # name alone decides, over every file of the app: a def of it on any
-    # class, module, or object answers a call on self that the checker may
-    # name Kernel's, in a subclass, a class that includes the module, or a
-    # delegator the signatures do not hold. No app is known to define one,
-    # so a rule that asked which object holds it would gain nothing. A def
-    # whose name no text gives is outside what a library's type stands on
-    # (Contracts::LIBRARY_VALUES). A method of the name that a gem puts on a
-    # class it did not make, the booted app says. A class of a library with
-    # one of its own, as Thread has, the checker names itself. SIGFACTORY_BRANCH_ENDS=0 turns the
-    # rule off.
+    # The calls of raise and fail that are surely Ruby's own at run time, as
+    # the path, the line, and the column of the name (Raises). An exit that
+    # ends with one gives no value. The name comes first, over every file of
+    # the app: a method of it on any object may answer a call that the
+    # checker names Kernel's, so one definition anywhere holds them all. So
+    # does a method of the name that a gem puts on a class it did not make,
+    # or gives a module, which the booted app says. Then every object that
+    # runs the def around the call has to take the method from Kernel
+    # (Signatures::Writer#raising_owners). A definition whose name no text
+    # gives is outside what a library's type stands on
+    # (Contracts::LIBRARY_VALUES). SIGFACTORY_BRANCH_ENDS=0 turns the rule
+    # off.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
-    #: (Array[String], Facts) -> bool
-    def raise_ends?(checked, facts)
-      return false if ENV["SIGFACTORY_BRANCH_ENDS"] == "0"
+    # @rbs writer: Signatures::Writer
+    #: (Array[String], Facts, Signatures::Writer) -> Set[[String, Integer, Integer]]
+    def raise_ends(checked, facts, writer)
+      none = Set.new #: Set[[String, Integer, Integer]]
+      return none if ENV["SIGFACTORY_BRANCH_ENDS"] == "0"
 
-      names = Project::RAISING.map { _1.split("#").last.to_s }
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
-      definitions = Redefined.definitions(other_texts(checked).merge(texts))
-      return false if names.any? { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }
+      given = facts.patches.flat_map { _1.defined_methods + _1.library_methods }
+      given += (facts.outside || []).map(&:namespace).select { _1.kind == "module" }.flat_map(&:defined_methods)
+      names = Raises.free(other_texts(checked).merge(texts)) - given.map(&:name)
+      return none if names.empty?
 
-      facts.patches.none? { |patch| (patch.defined_methods + patch.library_methods).any? { names.include?(_1.name) } }
+      owners = writer.raising_owners
+      texts.flat_map do |path, text|
+        Raises.calls(text).select { names.include?(_1.name) && owners.include?([_1.owner, _1.own ? :singleton : :instance]) }.map { [path, _1.line, _1.column] } #: Array[[String, Integer, Integer]]
+      end.to_set
     end
 
     # What each module of the checked files can call on its self
@@ -2587,7 +2594,6 @@ module Sigfactory
       project.plain_inference(true) if plain?
       project.generic_tails(true) if ENV["SIGFACTORY_GENERIC_TAIL"] == "1"
       checked = project.checked_files.select { _1.end_with?(".rb") }
-      project.raise_ends(raise_ends?(checked, facts))
       key = results_key(facts, checked + project.dependency_signatures)
       writes = written_variables(project.checked_files, facts)
       calls = module_calls(project.checked_files)
@@ -2601,6 +2607,7 @@ module Sigfactory
       # column there gives what the column holds before the save.
       project.unsaved_at(unsaved_notes(checked, facts)) if ENV["SIGFACTORY_UNSAVED_BODIES"] == "1"
       writer = Signatures::Writer.new(facts, declared, outlines, @contracts, written: writes, calls:)
+      project.raise_ends(raise_ends(checked, facts, writer))
       sources = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       unread = plain? ? {} : Assigned.run(other_texts(sources.keys + facts.templates.map(&:path))).except(*sources.keys, *facts.inputs.files.keys.select { facts.inputs.autoloaded?(_1) && !facts.unloaded.include?(_1) }) #: Hash[String, String]
       sources = Assigned.run(other_texts(sources.keys + facts.templates.map(&:path))).merge(sources) unless plain?

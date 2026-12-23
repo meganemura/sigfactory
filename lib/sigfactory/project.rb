@@ -70,7 +70,7 @@ module Sigfactory
   class Project
     # @rbs @plain_inference: bool
     # @rbs @generic_tails: bool
-    # @rbs @raise_ends: bool
+    # @rbs @raise_ends: Set[[String, Integer, Integer]]
     # @rbs @steepfile: String
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
@@ -174,7 +174,7 @@ module Sigfactory
     def initialize(root) #: void
       @plain_inference = false
       @generic_tails = false
-      @raise_ends = false
+      @raise_ends = Set.new
       @root = File.expand_path(root)
       raise NoSteepfile, "there is no Steepfile in #{@root}" unless File.file?(File.join(@root, "Steepfile"))
 
@@ -1023,12 +1023,13 @@ module Sigfactory
       reread
     end
 
-    # Whether an exit the checker reached as Kernel#raise or fail gives no
-    # value (Workspace#raise_ends?). It changes what the results say, not
-    # what the checker reads.
-    #: (bool) -> void
-    def raise_ends(on)
-      @raise_ends = on
+    # The calls of raise and fail, by the place of their names, that give
+    # their exit no value where the checker reached Kernel's
+    # (Workspace#raise_ends). They change what the results say, not what
+    # the checker reads.
+    #: (Set[[String, Integer, Integer]]) -> void
+    def raise_ends(places)
+      @raise_ends = places
     end
 
     protected
@@ -2567,6 +2568,14 @@ module Sigfactory
       false
     end
 
+    # Whether the call is one of raise_ends, by the place of its name.
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def raise_ends?(node)
+      at = node.location.selector or return false
+      @raise_ends.include?([at.source_buffer.name, at.line, at.column])
+    end
+
     # Start at each exit and follow only local reads supplying its value.
     # Pool writes across branches and shadowing. Rebinding can cost precision,
     # but a later write must not clear a risk on another path.
@@ -2827,7 +2836,7 @@ module Sigfactory
       # Kernel#raise or fail ends no run with a value, so the checker's join
       # of the other exits, which drops its bot, leaves nothing out. Any
       # other bot call, such as loop or a library's, can still give one.
-      return false if @raise_ends && type_of(node, typing) == "bot" && raising?(node, typing)
+      return false if type_of(node, typing) == "bot" && raising?(node, typing) && raise_ends?(node)
       return true if %w[bot untyped].include?(type_of(node, typing))
       return false unless %i[send csend block numblock itblock].include?(node.type)
 

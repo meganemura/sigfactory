@@ -2,9 +2,10 @@
 
 require "test_helper"
 
-# Whether an exit that ends with raise gives no value (Workspace#raise_ends?),
-# through the command on a plain project: the name alone decides, and a file
-# the check leaves out counts too. test/probes/raising-ends holds the forms.
+# Whether an exit that ends with raise gives no value (Workspace#raise_ends),
+# through the command on a plain project: each of the two names is asked about
+# over every file, then whose method the def is. test/probes/raising-ends
+# holds the forms.
 class RaiseEndsTest < Minitest::Test
   GATE = <<~'APP'
     class Gate
@@ -28,9 +29,18 @@ class RaiseEndsTest < Minitest::Test
     assert_equal({ "pass" => "nil", "label" => "::String" }, results({ "lib/gate.rb" => GATE }))
   end
 
-  def test_a_raise_of_the_apps_own_anywhere_keeps_the_exits_untyped
+  def test_a_raise_of_the_apps_own_anywhere_keeps_its_exits_untyped
     own = "module Quiet\n  def raise(*) = :kept\nend\n"
-    assert_equal({ "pass" => nil, "label" => nil }, results({ "lib/gate.rb" => GATE, "lib/quiet.rb" => own }))
+    assert_equal({ "pass" => nil, "label" => "::String" }, results({ "lib/gate.rb" => GATE, "lib/quiet.rb" => own }))
+    spelled = "class Quiet\n  config_accessor :raise, :fail\nend\n"
+    assert_equal({ "pass" => nil, "label" => nil }, results({ "lib/gate.rb" => GATE, "lib/quiet.rb" => spelled }))
+  end
+
+  # Thread#raise returns, and a Thread may include the module.
+  def test_a_module_or_a_superclass_nobody_names_keeps_the_exits_untyped
+    [GATE.sub("class Gate", "module Gate"), GATE.sub("class Gate", "class Gate < DelegateClass(Thread)")].each do |gate|
+      assert_equal({ "pass" => nil, "label" => nil }, results({ "lib/gate.rb" => gate }))
+    end
   end
 
   def test_the_switch_turns_the_rule_off

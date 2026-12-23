@@ -35,7 +35,7 @@ module Sigfactory
 
     @generic_tails: bool
 
-    @raise_ends: bool
+    @raise_ends: Set[[ String, Integer, Integer ]]
 
     @steepfile: String
 
@@ -578,11 +578,12 @@ module Sigfactory
     # : (bool) -> void
     def generic_tails: (bool) -> void
 
-    # Whether an exit the checker reached as Kernel#raise or fail gives no
-    # value (Workspace#raise_ends?). It changes what the results say, not
-    # what the checker reads.
-    # : (bool) -> void
-    def raise_ends: (bool) -> void
+    # The calls of raise and fail, by the place of their names, that give
+    # their exit no value where the checker reached Kernel's
+    # (Workspace#raise_ends). They change what the results say, not what
+    # the checker reads.
+    # : (Set[[String, Integer, Integer]]) -> void
+    def raise_ends: (Set[[ String, Integer, Integer ]]) -> void
 
     # : () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
     def implemented: () -> [ ^(String) -> bool, ^(String) -> String?, ^(String) -> String? ]
@@ -1151,6 +1152,11 @@ module Sigfactory
     # @rbs typing: untyped
     # : (untyped, untyped) -> bool
     def raising?: (untyped, untyped) -> bool
+
+    # Whether the call is one of raise_ends, by the place of its name.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def raise_ends?: (untyped) -> bool
 
     # Start at each exit and follow only local reads supplying its value.
     # Pool writes across branches and shadowing. Rebinding can cost precision,

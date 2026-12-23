@@ -13,6 +13,7 @@ require_relative "late_changes"
 require_relative "outline"
 require_relative "parameters"
 require_relative "current_attributes"
+require_relative "raises"
 require_relative "registry"
 require_relative "results"
 require_relative "scope_bodies"
@@ -2315,6 +2316,50 @@ module Sigfactory
       def ancestor_classes
         classes = @facts.namespaces.select { _1.kind == "class" && !outside?(_1.name) }.map(&:name)
         classes.to_h { ["::#{_1}", (superclasses(_1) & classes).map { |name| "::#{name}" }] }
+      end
+
+      # Whose methods run only on objects that take raise and fail from
+      # Kernel: a class as [name, :instance] for the methods of its objects,
+      # and a class or a module as [name, :singleton] for its own. Every
+      # object that runs one is of a holder (holders), so each holder is
+      # asked: its superclasses up to Object are classes the facts or the
+      # texts hold, or ones a signature declares, whose own raise the
+      # checker names itself, as Thread's, and so are its mixins. An
+      # expression, as `DelegateClass(Thread)`, is neither. An OpenStruct
+      # answers any key it is given, ahead of Kernel. A module's methods for
+      # other objects are left out, since a call anywhere may mix it into a
+      # Thread.
+      #: () -> Set[[String, Symbol]]
+      def raising_owners
+        kernels = Set.new #: Set[[String, Symbol]]
+        @facts.namespaces.each do |space|
+          kernels << [space.name, :singleton] if kernel?(space.name, :singleton)
+          kernels << [space.name, :instance] if space.kind == "class" && kernel?(space.name, :instance)
+        end
+        kernels.select { holders.fetch(_1, Set.new).subset?(kernels) }.to_set
+      end
+
+      # Whether an object of the class or module, or the class or module
+      # itself, has no raise but Kernel's, as far as its superclasses and
+      # its mixins say (raising_owners).
+      # @rbs name: String
+      # @rbs side: Symbol
+      #: (String, Symbol) -> bool
+      def kernel?(name, side)
+        chain = [name, *superclasses(name)]
+        return false if chain.any? { Raises::ROOTS.include?(_1) || _1 == "OpenStruct" }
+
+        (chain + chain.flat_map { mixins_of(_1, side == :singleton) }).all? { !namespace_named(_1).nil? || @declared.declared?(_1) }
+      end
+
+      # The modules that a class or module mixes into its objects, or into
+      # itself, as the facts, the patches, and the texts say. `extend self`
+      # holds none but its own.
+      # @rbs name: String
+      # @rbs own: bool
+      #: (String, bool) -> Array[String]
+      def mixins_of(name, own)
+        [namespace_named(name), patch_named(name)].compact.flat_map { own ? _1.extends : _1.includes + _1.prepends } - ["self", name]
       end
 
       # Whether a signature declares the instance variable on the class
