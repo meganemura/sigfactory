@@ -833,7 +833,8 @@ module Sigfactory
     # under `noted` each Ruby file of the app that the checker reads with
     # notes (Implements and the notes of the check), with a digest of the
     # file and of the text, which keeps every line and column of the file
-    # and adds only comments; calls.json is the checker's calls over those
+    # and adds comments, and an `end` to a def with `=` that takes one;
+    # calls.json is the checker's calls over those
     # texts, read with the signatures check reads. A tool that runs the
     # checker on the plain files reads none of the notes, so without the
     # noted texts it cannot see the calls only they resolve.
