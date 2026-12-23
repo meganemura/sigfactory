@@ -246,10 +246,29 @@ module Sigfactory
       def members: () -> [ :owner, :name, :type, :reason ]
     end
 
+    # What a method hands its block, a type for each place.
+    class Block < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader types(): Array[String]
+
+      def self.new: (String owner, String name, bool singleton, Array[String] types) -> instance
+                  | (owner: String, name: String, singleton: bool, types: Array[String]) -> instance
+
+      def self.members: () -> [ :owner, :name, :singleton, :types ]
+
+      def members: () -> [ :owner, :name, :singleton, :types ]
+    end
+
     # What Signatures writes from: every decision of a round. parameters
     # are Parameters' decisions, each for a parameter of a method, and
     # interfaces those of Interfaces, made after the last round for the
-    # parameters that have none.
+    # parameters that have none, and blocks what the blocks of the methods
+    # take (BlockTypes), made last.
     class Decisions < Data
       attr_reader methods(): Array[Decision]
 
@@ -259,12 +278,14 @@ module Sigfactory
 
       attr_reader interfaces(): Array[Interfaces::Decision]
 
-      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters, Array[Interfaces::Decision] interfaces) -> instance
-                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], interfaces: Array[Interfaces::Decision]) -> instance
+      attr_reader blocks(): Array[Block]
 
-      def self.members: () -> [ :methods, :variables, :parameters, :interfaces ]
+      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters, Array[Interfaces::Decision] interfaces, Array[Block] blocks) -> instance
+                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], interfaces: Array[Interfaces::Decision], blocks: Array[Block]) -> instance
 
-      def members: () -> [ :methods, :variables, :parameters, :interfaces ]
+      def self.members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks ]
+
+      def members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks ]
     end
 
     class Decisions
@@ -272,8 +293,9 @@ module Sigfactory
       # @rbs variables: Array[Variable]
       # @rbs parameters: Array[Parameters::Decision]
       # @rbs interfaces: Array[Interfaces::Decision]
-      # : (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision]) -> void
-      def initialize: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision]) -> void
+      # @rbs blocks: Array[Block]
+      # : (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block]) -> void
+      def initialize: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block]) -> void
     end
 
     NONE: Decisions
@@ -687,6 +709,12 @@ module Sigfactory
     # @rbs type: String
     # : (String) -> bool
     def self.keys_lost?: (String) -> bool
+
+    # The hash of a method whose values are hashes with lost keys, with
+    # nothing said of what is in it, nil where one is anything else.
+    # @rbs types: Array[String]
+    # : (Array[String]) -> String?
+    def self.lost_hash: (Array[String]) -> String?
 
     # Why the type may not be written, as the words a reason ends with, or
     # nil when it may. selfs is true for a method's result, where

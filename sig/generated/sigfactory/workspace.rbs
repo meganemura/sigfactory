@@ -1871,6 +1871,64 @@ module Sigfactory
     # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
     def with_literals: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
 
+    # The same for a method with an early exit too, which SameEnds reads.
+    EXITS_UNTYPED: Regexp
+
+    # What it says of a def whose values the checker may read wrong, which
+    # says nothing against the def itself.
+    VALUES_UNREAD: Regexp
+
+    # The decisions with the type of its own argument for each method that
+    # gives one back (SameEnds) and that nothing else leaves untyped. The
+    # type is written on the parameter too, where no call and no interface
+    # gave it one. It comes after the rounds, so no other type stands on it.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_same: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # The decisions with what each method hands its block (BlockTypes), as
+    # the checker types it once the rounds are done. A method that another
+    # may answer for has no such row, and only those stay that no line of a
+    # check speaks against.
+    # @rbs decisions: Results::Decisions
+    # @rbs ruled: Results::Decisions -- the ones before a rule put a narrower type for an untyped result
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs project: Project
+    # @rbs doubted: Set[[String, Integer]] -- the lines where the checker may read a value wrong, and of the defs that hold one
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]] -- of the locals the rounds read as untyped (LocalNotes)
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    # : (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call], Hash[String, Hash[Integer, [String, String]]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_blocks: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[ String, Integer ]], Array[Parameters::Call], Hash[String, Hash[Integer, [ String, String ]]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # Whether Ruby hands an object of a class to a block of two parameters
+    # as it is: it takes one apart that answers `to_ary`.
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # : (Hash[String, String], Signatures::Writer) -> ^(String) -> bool
+    def handed_whole: (Hash[String, String], Signatures::Writer) -> ^(String) -> bool
+
+    # The decisions with the methods that give a hash whose keys the checker
+    # does not keep (Results::KEYS_LOST) as the hash they give. It says
+    # nothing of the keys and the values: the callers may write others into
+    # it, and `takes(**row)` runs as before.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_lost_keys: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
     # The decisions with those of the narrower types that bring no new line of
     # a check (NewLines): the block gives what a check says, hints included,
     # with the signatures of the decisions.

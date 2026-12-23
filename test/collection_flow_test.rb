@@ -256,10 +256,10 @@ class CollectionFlowTest < Minitest::Test
       assert_match(/def append: \(list: ::Array\[untyped\], item: untyped\)/, text)
       assert_match(/def mutate: \(untyped list, untyped item\)/, text)
       assert_match(/def current_scope: .* -> untyped$/, text)
-      assert_match(/def keyword: \(data: untyped\)/, text)
+      assert_match(/def keyword: \[Value\] \(data: Value\)/, text)
       assert_match(/def record: .* -> untyped$/, text)
-      assert_match(/def after_write: \(untyped data\)/, text)
-      assert_match(/def other: \(untyped data\)/, text)
+      assert_match(/def after_write: \[Value\] \(Value data\)/, text)
+      assert_match(/def other: \[Value\] \(Value data\)/, text)
       assert_match(/def known: .* -> ::Hash\[::Symbol, ::Integer\]$/, text)
       assert_match(/def show: \(::Hash\[::Symbol, ::Integer\] data\)/, text)
     end

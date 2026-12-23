@@ -13,6 +13,7 @@ require_relative "grouped_scopes"
 require_relative "guards"
 require_relative "helper_self"
 require_relative "test_helper_self"
+require_relative "block_types"
 require_relative "interfaces"
 require_relative "late_changes"
 require_relative "models_below"
@@ -1318,6 +1319,9 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      # What a decision holds for a method that gives back its argument.
+      GIVEN = [KeptArguments::TYPE, "#{KeptArguments::TYPE}?"].freeze #: Array[String]
+
       # @rbs @relation_names: Array[String]?
       # @rbs @graphql_names: Array[String]?
       # @rbs @endpoint_names: Array[String]?
@@ -1366,6 +1370,7 @@ module Sigfactory
       # @rbs @holders: Hash[[String, Symbol], Set[[String, Symbol]]]?
       # @rbs @prepended: Set[String]?
       # @rbs @from_calls: Hash[[String, String], Facts::Method]?
+      # @rbs @blocks: Hash[[String, bool, String], Array[String]]
       # @rbs @parameters: Hash[[String, String], Hash[String, String]]
       # @rbs @writer_chains: Array[[Array[String], Array[String]]]?
       # @rbs @record_hosts: Set[String]?
@@ -1589,6 +1594,7 @@ module Sigfactory
           leave(decision.owner.delete_prefix("::"), "parameter #{decision.parameter} of method #{decision.method}", asked && Interfaces.any?(asked) ? Interfaces::ANY : reason)
         end
         needing(decisions.interfaces)
+        @blocks = decisions.blocks.to_h { [[_1.owner, _1.singleton, _1.name], _1.types] }
         decisions.methods.each do |decision|
           reason = decision.reason or next
           leave(decision.owner.delete_prefix("::"), "method #{"self." if decision.singleton}#{decision.name}", reason)
@@ -1632,6 +1638,7 @@ module Sigfactory
           (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] = type if type
         end
         needing(decisions.interfaces)
+        @blocks = decisions.blocks.to_h { [[_1.owner, _1.singleton, _1.name], _1.types] }
         @models = {}
         @shared = {}
         write
@@ -2461,6 +2468,15 @@ module Sigfactory
         !method.singleton && @guards.any? { _1.owner == owner && _1.reader == method.name } && !contract_type(owner, method).nil?
       end
 
+      # What the method hands its block, where that is decided (BlockTypes).
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String?
+      def block_type(owner, method)
+        types = @blocks.fetch(["::#{owner.delete_prefix("::")}", method.singleton, method.name], nil)
+        types && BlockTypes.block(types)
+      end
+
       # The result type the checker's answers give the method of the class
       # or module named, or nil where it stays untyped.
       # @rbs owner: String
@@ -2468,10 +2484,22 @@ module Sigfactory
       #: (String, Facts::Method) -> String?
       def result_type(owner, method)
         type = @results[["::#{owner}", method.singleton, method.name]]&.type or return
+        # It says something only beside the parameter it speaks of (given_type).
+        return if GIVEN.include?(type)
 
         # A union, an intersection, or a proc type is one result only in
         # parentheses.
         Results.arms(type).size > 1 || type.start_with?("^") || type.include?("&") ? "(#{type})" : type
+      end
+
+      # What a method that gives back its argument returns, in the words of
+      # its own type parameter: only its own line declares that one.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String?
+      def given_type(owner, method)
+        type = @results[["::#{owner}", method.singleton, method.name]]&.type
+        type if GIVEN.include?(type)
       end
 
       # The hypotheses a method's result type stands on, as an annotation:
@@ -3330,6 +3358,24 @@ module Sigfactory
 
           above.none? { |one, way| !%w[Object Kernel BasicObject].include?(one) && names.any? { answers?(one, way, _1) } }
         end
+      end
+
+      # Whether no object of the class answers `to_ary` with a list, where
+      # no text defines one: each class above it is read, and none of the
+      # classes that answer names they do not define (apart) shares an
+      # object with it. Active Record gives its records a `to_ary` that
+      # returns nil.
+      # @rbs name: String
+      # @rbs apart: Array[String]
+      #: (String, Array[String]) -> bool
+      def handed_whole?(name, apart)
+        return true if @facts.model(name)
+        return false if namespace_named(name)&.kind != "class" || outside?(name) || apart.any? { meet?(name, _1, :instance) }
+
+        # What a library mixes into every object cannot answer `to_ary`: no
+        # block would take any value whole.
+        everywhere = lineage(["Object"])
+        ancestors_of(name, false).all? { |above, _| BlockTypes::PLAIN_ROOTS.include?(above) || everywhere.include?(above) || (!namespace_named(above).nil? && !outside?(above)) }
       end
 
       # Whether the class or module named holds a library's module.
@@ -6307,15 +6353,18 @@ module Sigfactory
           # The gem's own methods of a module the app opens are no app's
           # methods to decide, though the skeleton declares them.
           own = !@writer.outside?(@name) && !@namespace.gem_method?(method)
+          block = @writer.block_type(@name, method) || block if own && block == BLOCK
           # The rounds decide such a writer like any method, and only its
           # shape says what "the argument" is.
-          if own && @writer.result_type(@name, method) == KeptArguments::TYPE && method.parameters.one? && method.parameters.first&.kind == "req"
+          given = @writer.given_type(@name, method) if own
+          if given == KeptArguments::TYPE && method.name.end_with?("=") && method.parameters.one? && method.parameters.first&.kind == "req"
             @writer.from_body(@name, method)
             next "#{head}[#{KeptArguments::TYPE}] (#{KeptArguments::TYPE}) #{block} -> #{KeptArguments::TYPE}"
           end
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own
-          result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
+          result = initialize ? "void" : given || @writer.result_type(@name, method) || "untyped"
+          head = "#{head}[#{KeptArguments::TYPE}] " if given
           shapes = @writer.overloads(@name, method, block)
           shapes = ["#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block}"] if shapes.empty?
           written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"

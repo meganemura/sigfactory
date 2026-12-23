@@ -176,15 +176,25 @@ module Sigfactory
       :reason #: String?
     )
 
+    # What a method hands its block, a type for each place.
+    Block = Data.define(
+      :owner, #: String
+      :name, #: String
+      :singleton, #: bool
+      :types #: Array[String]
+    )
+
     # What Signatures writes from: every decision of a round. parameters
     # are Parameters' decisions, each for a parameter of a method, and
     # interfaces those of Interfaces, made after the last round for the
-    # parameters that have none.
+    # parameters that have none, and blocks what the blocks of the methods
+    # take (BlockTypes), made last.
     Decisions = Data.define(
       :methods, #: Array[Decision]
       :variables, #: Array[Variable]
       :parameters, #: Array[Parameters::Decision]
-      :interfaces #: Array[Interfaces::Decision]
+      :interfaces, #: Array[Interfaces::Decision]
+      :blocks #: Array[Block]
     )
 
     class Decisions
@@ -192,11 +202,12 @@ module Sigfactory
       # @rbs variables: Array[Variable]
       # @rbs parameters: Array[Parameters::Decision]
       # @rbs interfaces: Array[Interfaces::Decision]
-      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision]) -> void
-      def initialize(methods:, variables:, parameters:, interfaces: []) = super
+      # @rbs blocks: Array[Block]
+      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block]) -> void
+      def initialize(methods:, variables:, parameters:, interfaces: [], blocks: []) = super
     end
 
-    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: []) #: Decisions
+    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: [], blocks: []) #: Decisions
 
     # The types a result or a variable may not be. untyped as a whole would
     # say nothing; self, instance, and class mean another type in each
@@ -1160,6 +1171,18 @@ module Sigfactory
     #: (String) -> bool
     def self.keys_lost?(type) = arms(type).any? { _1.start_with?("::Hash[::Symbol,") }
     
+    # The hash of a method whose values are hashes with lost keys, with
+    # nothing said of what is in it, nil where one is anything else.
+    # @rbs types: Array[String]
+    #: (Array[String]) -> String?
+    def self.lost_hash(types)
+      all = types.flat_map { spelled(_1) }.uniq - ["bot"]
+      hashes = all.select { _1.start_with?("::Hash[") }
+      return nil if hashes.empty? || (all - hashes - ["nil"]).any?
+
+      all.include?("nil") ? "::Hash[untyped, untyped] | nil" : "::Hash[untyped, untyped]"
+    end
+
     # Why the type may not be written, as the words a reason ends with, or
     # nil when it may. selfs is true for a method's result, where
     # self is written: it means the object that the method is called on.

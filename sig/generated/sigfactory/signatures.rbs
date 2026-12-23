@@ -829,6 +829,9 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      # What a decision holds for a method that gives back its argument.
+      GIVEN: Array[String]
+
       @models: Hash[String, Model]
 
       @shared: Hash[String, Array[String]]
@@ -861,7 +864,7 @@ module Sigfactory
 
       @controller_tests: Set[String]
 
-      @record_hosts: Set[String]?
+      @tested_routes: Array[String]?
 
       @relation_names: Array[String]?
 
@@ -897,6 +900,8 @@ module Sigfactory
 
       @facts: Facts
 
+      @record_hosts: Set[String]?
+
       @column_tags: Hash[bool, Hash[String, Integer]]
 
       @view_helpers: Hash[Array[String], Set[String]]
@@ -929,8 +934,6 @@ module Sigfactory
 
       @resting: Array[[ String, Contracts::Contract ]]
 
-      @tested_routes: Array[String]?
-
       @booted: Set[String]
 
       @test_lines: Raises::Lines?
@@ -958,6 +961,8 @@ module Sigfactory
       @prepended: Set[String]?
 
       @from_calls: Hash[[ String, String ], Facts::Method]?
+
+      @blocks: Hash[[ String, bool, String ], Array[String]]
 
       @parameters: Hash[[ String, String ], Hash[String, String]]
 
@@ -1530,12 +1535,25 @@ module Sigfactory
       # : (String, Facts::Method) -> bool
       def pure_reader?: (String, Facts::Method) -> bool
 
+      # What the method hands its block, where that is decided (BlockTypes).
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def block_type: (String, Facts::Method) -> String?
+
       # The result type the checker's answers give the method of the class
       # or module named, or nil where it stays untyped.
       # @rbs owner: String
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String?
       def result_type: (String, Facts::Method) -> String?
+
+      # What a method that gives back its argument returns, in the words of
+      # its own type parameter: only its own line declares that one.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def given_type: (String, Facts::Method) -> String?
 
       # The hypotheses a method's result type stands on, as an annotation:
       # every type of a run that took one stands on it, since a body's
@@ -1893,6 +1911,16 @@ module Sigfactory
       # @rbs names: Array[String]
       # : (String, bool, Array[String]) -> bool
       def unshadowed?: (String, bool, Array[String]) -> bool
+
+      # Whether no object of the class answers `to_ary` with a list, where
+      # no text defines one: each class above it is read, and none of the
+      # classes that answer names they do not define (apart) shares an
+      # object with it. Active Record gives its records a `to_ary` that
+      # returns nil.
+      # @rbs name: String
+      # @rbs apart: Array[String]
+      # : (String, Array[String]) -> bool
+      def handed_whole?: (String, Array[String]) -> bool
 
       # Whether the class or module named holds a library's module.
       # @rbs owner: String
