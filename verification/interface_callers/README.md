@@ -128,8 +128,8 @@ Condition: the trial reads the files of `steepfile_for_renames`, or a parameter 
 
 | family | cases | what they try | findings |
 | --- | --- | --- | --- |
-| `maybe` | 76 | `Order.first`, `find_by`, `[0]`, `&.`, an `if` with no else, a memo, a result, an instance variable, a rescue, a splat, a second parameter, a flag, a struct, `method_missing`, a method defined on one object | none, 64 typed |
-| `maybe_wrong` | 9 | a class without the methods, nil alone, a number, a text, with a caller that may pass nil beside it | 4 reported, 5 untyped, none let through |
+| `maybe` | 79 | `Order.first`, `find_by`, `[0]`, `&.`, an `if` with no else, a memo, a result, an instance variable, a rescue, a splat, a second parameter, a flag, a struct, `method_missing`, a method defined on one object | none, 63 typed |
+| `maybe_wrong` | 9 | a class without the methods, nil alone, a number, a text, with a caller that may pass nil beside it | 4 reported, 4 untyped, 1 quiet: nil alone, where another caller may pass nil |
 
 **One line takes every interface of the app away.** `&method(:shown)` in a block's place is refused with the words "as a block-pass-argument", which `REFUSED` does not read, and `refuted` finds no row for the line, so all rows go:
 
