@@ -244,6 +244,15 @@ class ContractsTest < Minitest::Test
     assert_match(/names a registry entry is answered by an ancestor/, refusal.(CURRENT.with(registry: "stack")))
   end
 
+  # Array answers compact_blank with Enumerable's def, whose type is not
+  # the same for every class below Enumerable.
+  def test_an_array_may_be_answered_by_its_ancestor_and_name_its_elements
+    list = STACK.with(owner: "Array", type: "() -> ::Array[E]", expands: nil)
+    lists = C::Contract.new(name: "paper/lists", premises: [FOLD], typed: [list], guards: [], assumed: [])
+    assert_equal [lists], C.read(C.dump([lists]))
+    assert_equal [%w[E], %w[K V], []], ["() -> ::Array[E]", "() -> ::Hash[K, V]", "(::Integer) -> ::String"].map { C.variables(_1) }
+  end
+
   def test_the_types_name_the_classes_an_app_has_to_know
 
     members = [FOLDS.typed.first, C::Member.new(owner: "Ink", name: "mix", gem: "ink", path: "lib/ink.rb", shape: "()", type: "() { (::Ink::Drop) -> void } -> (::Array[::Ink::_Wet] | ::Paper::Crease | nil)", defined_by: nil, statement: nil, reads: nil, reaches: nil, writers: [], generator: nil, expands: nil)]
@@ -296,6 +305,13 @@ class ContractsTest < Minitest::Test
       actionmailer/mailer_mail: ActionMailer::Base#mail
       actionmailer/mailer_mail: ActionMailer::Base#message
       actionmailer/message_delivery: ActionMailer::MessageDelivery#deliver_now
+      actionpack/cookies: ActionController::Base::HelperMethods#cookies
+      actionpack/cookies: ActionController::Cookies#cookies
+      actionpack/cookies: ActionDispatch::Cookies::ChainedCookieJars#encrypted
+      actionpack/cookies: ActionDispatch::Cookies::ChainedCookieJars#permanent
+      actionpack/cookies: ActionDispatch::Cookies::ChainedCookieJars#signed
+      actionpack/cookies: ActionDispatch::TestProcess#cookies
+      actionpack/cookies: ActionView::Helpers::ControllerHelper#cookies
       actionpack/flash_and_session: ActionController::Base#flash
       actionpack/flash_and_session: ActionController::Metal#session
       actionpack/flash_and_session: ActionView::Helpers::ControllerHelper#flash
@@ -305,6 +321,9 @@ class ContractsTest < Minitest::Test
       actionpack/request_and_response: ActionController::Metal#request
       actionpack/request_and_response: ActionController::Metal#response
       actionpack/request_and_response: ActionDispatch::Response#headers
+      actionpack/sent_files: ActionController::Instrumentation#send_file
+      actiontext/plain_text: ActionText::Content#to_plain_text
+      actiontext/plain_text: ActionText::Fragment#to_plain_text
       actionview/html_results: ActionView::Helpers::AssetTagHelper#image_tag
       actionview/html_results: ActionView::Helpers::FormHelper#form_with
       actionview/html_results: ActionView::Helpers::OutputSafetyHelper#raw
@@ -316,15 +335,36 @@ class ContractsTest < Minitest::Test
       actionview/html_results: ActionView::Helpers::UrlHelper#button_to
       actionview/html_results: ActionView::Helpers::UrlHelper#link_to
       actionview/html_results: String#html_safe
+      activejob/enqueued_jobs: ActiveJob::ConfiguredJob#perform_later
+      activejob/enqueued_jobs: ActiveJob::Core::ClassMethods#set
+      activejob/enqueued_jobs: ActiveJob::Enqueuing::ClassMethods#perform_later
+      activemodel/error_messages: ActiveModel::Errors#full_messages
       activemodel/model_errors: ActiveModel::Validations#errors
+      activerecord/signed_tokens: ActiveRecord::SignedId#signed_id
+      activerecord/signed_tokens: ActiveRecord::TokenFor#generate_token_for
+      activesupport/made_texts: ActiveSupport::Digest::<<self#hexdigest
+      activesupport/made_texts: ActiveSupport::JSON::<<self#encode
+      activesupport/made_texts: ActiveSupport::MessageVerifier#generate
+      activesupport/made_texts: Array#compact_blank
+      activesupport/made_texts: Array#to_sentence
+      activesupport/made_texts: Hash#compact_blank
+      activesupport/made_texts: String#demodulize
+      activesupport/made_texts: String#parameterize
+      activesupport/made_texts: String#remove
+      activesupport/made_texts: String#singularize
+      activesupport/made_texts: String#squish
+      activesupport/made_texts: String#truncate
+      activesupport/made_texts: String#underscore
       activesupport/zone_times: ActiveSupport::TimeZone#at
       activesupport/zone_times: ActiveSupport::TimeZone#now
       activesupport/zone_times: Time::<<self#current
       activesupport/zone_times: Time::<<self#zone
       activesupport/zone_times: Time::<<self#zone_default
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#-
       activesupport/zoned_reads: ActiveSupport::TimeWithZone#after?
       activesupport/zoned_reads: ActiveSupport::TimeWithZone#before?
       activesupport/zoned_reads: ActiveSupport::TimeWithZone#between?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#change
       activesupport/zoned_reads: ActiveSupport::TimeWithZone#day
       activesupport/zoned_reads: ActiveSupport::TimeWithZone#future?
       activesupport/zoned_reads: ActiveSupport::TimeWithZone#hour
@@ -361,9 +401,21 @@ class ContractsTest < Minitest::Test
       devise/devise: Devise::Controllers::Helpers#current_%{scope}
       devise/devise: guard Devise::Controllers::Helpers#authenticate_%{scope}!
       mocha/any_instance: Mocha::ClassMethods#any_instance
+      railties/application_keys: ActiveSupport::CachingKeyGenerator#generate_key
+      railties/application_keys: Rails::Application#key_generator
+      railties/application_keys: Rails::Application#message_verifier
+      railties/application_paths: Rails::<<self#public_path
+      railties/application_paths: Rails::<<self#root
+      railties/application_paths: Rails::Engine::Configuration#root
+      railties/application_routes: %{application}#routes
       railties/application_surface: Rails::<<self#application
       railties/application_surface: Rails::<<self#configuration
       railties/application_surface: Rails::Application#config
+      railties/environment_reader: ActiveSupport::EnvironmentInquirer#development?
+      railties/environment_reader: ActiveSupport::EnvironmentInquirer#local?
+      railties/environment_reader: ActiveSupport::EnvironmentInquirer#production?
+      railties/environment_reader: ActiveSupport::EnvironmentInquirer#test?
+      railties/environment_reader: Rails::<<self#env
     TYPES
     assert_empty C.standing(withdrawn, []).select(&:stands?)
   end

@@ -65,7 +65,8 @@ module Sigfactory
     # one, and variables that of each such write of an instance variable.
     # stores has the calls by line whose every store it accepted, and
     # refused the other stores in what it typed as a collection. handed has
-    # the calls that are given a tuple or a record, which they may change.
+    # the calls that are given a tuple or a record, which they may change, but
+    # for a new hash that nothing else holds.
     # places has where the checker typed a variable as one of those: a write
     # of a local by its column, one of an instance variable by its name, and
     # a call by its name, whose receiver is one. nested has the same of a
@@ -181,14 +182,20 @@ module Sigfactory
 
     # COLLECTION, with the classes that a call on one shows to be below an
     # Array, a Hash, or a Set: `class Ids < ::Array[::Integer]` in a signature
-    # gives its elements a type that its own name does not say.
+    # gives its elements a type that its own name does not say. Where another
+    # arm of the receiver is a collection, as in `(::Array[::Tag] | ::String)`,
+    # the call says nothing of the classes beside it: a read of an element from
+    # a value of such a class alone is a call that does.
     # @rbs calls: Array[Parameters::Call]
     #: (Array[Parameters::Call]) -> Regexp
     def self.holding(calls)
       below = calls.flat_map do |row|
         next [] unless row.reached.any? { _1.match?(/\A::(?:Array|Hash|Set)#/) }
 
-        Results.arms(row.receiver_type.to_s).grep(/\A::[A-Z][\w:]*\z/).reject { _1.match?(Widened::FIXED) }
+        arms = Results.arms(row.receiver_type.to_s)
+        next [] if arms.any? { _1.match?(/\A(?:::(?:Array|Hash|Set)(?![\w:])|[\[{])/) }
+
+        arms.grep(/\A::[A-Z][\w:]*\z/).reject { _1.match?(Widened::FIXED) }
       end.uniq #: Array[String]
       below.empty? ? COLLECTION : /#{COLLECTION}|(?<![\w:])(?:#{Regexp.union(below.sort)})(?![\w:\[])/
     end
@@ -198,8 +205,8 @@ module Sigfactory
     # @rbs writes: Array[Reassigned::LocalWrite]
     # @rbs assignments: Array[Results::Assignment]
     # @rbs calls: Array[Parameters::Call]
-    #: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) -> Typed
-    def self.typed(writes, assignments, calls)
+    #: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) ?{ (Parameters::Call, Integer | String, String) -> bool } -> Typed
+    def self.typed(writes, assignments, calls, &made)
       collection = holding(calls)
       stored = calls.select { STORES.include?(_1.name.to_sym) }.group_by { [_1.path, _1.line, _1.name] }
       accepted = Set.new #: Set[[String, Integer, String]]
@@ -224,7 +231,8 @@ module Sigfactory
         takes = TAKES.include?(row.name.to_sym) && (row.receiver_type.to_s.match?(TAKERS) || %w[transform_keys! tally].include?(row.name)) && (row.kind != "typed" || !row.spread.nil? || given.any? { _1.include?("untyped") })
         refused << [row.path, row.line, row.name] if asks || takes || (row.receiver_type.to_s.match?(PLACES) && (!read || given.include?("untyped")))
         loose << [row.path, row.line, row.name] if (row.kind != "typed" || row.receiver_type.to_s.include?("untyped")) && (!PLACE_READS.include?(row.name.to_sym) || given.any? { !_1.match?(HARMLESS) })
-        handed << [row.path, row.line, row.name] if !read && given.any? { _1.match?(PLACES) }
+        passed = [*row.arguments.each_with_index.map { |(_, type), index| [index, type] }, *row.keywords.to_a] #: Array[[Integer | String, String]]
+        handed << [row.path, row.line, row.name] if !read && passed.any? { |place, type| type.match?(PLACES) && !made&.call(row, place, type) }
       end
       # No call says what `set |= given` is given, so each such write counts,
       # under its operator.

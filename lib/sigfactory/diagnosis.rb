@@ -360,14 +360,15 @@ module Sigfactory
     end
 
     # Whether every member of Steep's type is one the keyword takes. A query
-    # condition also takes nil, an array, and a range of them.
+    # condition also takes nil, an array, and a range of them. `self` names no
+    # class here, so the blame for the call is not put on it.
     # @rbs type: String
     # @rbs accepted: Array[String]
     # @rbs query: bool
     #: (String, Array[String], query: bool) -> bool
     def self.fits?(type, accepted, query:)
       members(saved(type)).all? do |member|
-        if %w[untyped nil bot].include?(member) || accepted.include?(member)
+        if %w[untyped nil bot self].include?(member) || accepted.include?(member)
           true
         elsif (inner = member[/\A::(?:Array|Range)\[(.+)\]\z/, 1])
           query && fits?(inner, accepted, query: query)

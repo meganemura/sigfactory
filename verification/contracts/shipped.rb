@@ -98,7 +98,7 @@ module Contracts
                       member(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache)
                     end
           typed = typed.with(calls: row.fetch(:calls, []), closed: row.fetch(:closed, false), makes: row.fetch(:makes, []),
-                             core: row.fetch(:core, []), core_as: row.fetch(:core_as, {}), variables: row.fetch(:variables, []), alias_of: row[:alias_of])
+                             core: row.fetch(:core, []), core_as: row.fetch(:core_as, {}), variables: row.fetch(:variables, []), alias_of: row[:alias_of], kept_names: row.fetch(:kept_names, []))
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{label}", premises:, typed: [typed], guards: [], assumed: assumed(folder) + row.fetch(:assumes, []))
         end
       end
@@ -194,7 +194,7 @@ module Contracts
           raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it says nothing of what one asks" unless folder.gem
 
           premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
-          place = Sigfactory::LibraryPlaces::Place.new(method: "::#{method}", **row.slice(:place, :asks, :passes, :any))
+          place = Sigfactory::LibraryPlaces::Place.new(method: "::#{method}", shapes: nil, **row.slice(:place, :asks, :passes, :any))
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: asks #{method} #{row.fetch(:place)}", premises:, typed: [], guards: [], assumed: assumed(folder),
                                               places: [place])
         end
@@ -304,7 +304,12 @@ module Contracts
         raise Refused, "#{folder.name} gives #{row.fetch(:method)} for the values of #{expands}, which the app is not asked for: name one of #{Sigfactory::Reflect::EXPANSIONS.keys.join(', ')}"
       end
 
-      parsed = RBS::Parser.parse_method_type(format(row.fetch(:type), **STAND_INS))
+      # Hash's own compact_blank gives a Hash[K, V] of the receiver's K and V.
+      variables = Sigfactory::Contracts.variables(row.fetch(:type))
+      unknown = variables - VARIABLES.fetch(row.fetch(:method).split("#", 2).first, [])
+      raise Refused, "#{folder.name} gives #{row.fetch(:method)} a type that names #{unknown.join(', ')} not from the root: write ::Name, so the type reads the same wherever it is written" unless unknown.empty?
+
+      parsed = RBS::Parser.parse_method_type(format(row.fetch(:type), **STAND_INS), variables: variables.map(&:to_sym))
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type" unless parsed
 
       relative = []
@@ -322,11 +327,14 @@ module Contracts
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type (#{e.message.lines.first.chomp})"
     end
 
+    # The type parameters of Ruby's own classes, as RBS names them.
+    VARIABLES = { "Array" => %w[E], "Hash" => %w[K V] }.freeze
+
     # A name of each kind for each value an app fills a type with, so that
     # the type parses.
     STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", application: "Application", accessor: "accessor", names: ":name",
                   statement: "statement", definition: "Definition", table: "Table", strategy: "strategy",
-                  controller: "Controller", parameters: "Parameters", templates: ":name", partials: ":name" }.freeze
+                  controller: "Controller", parameters: "Parameters", routes: "Routes", templates: ":name", partials: ":name", traits: "(:name)" }.freeze
 
     # The member of the methods that one def of the library makes for each
     # value the app holds. Its evidence is the generator's reviewed body:

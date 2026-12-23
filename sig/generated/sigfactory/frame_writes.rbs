@@ -39,7 +39,7 @@ module Sigfactory
     # Every name that a computed one is held back for.
     HELD: Array[String]
 
-    # The nodes that carry a value on to a call's argument or an instance
+    # The nodes that carry a value on to a call's argument, a block, or an instance
     # variable: what the checker reports a type for at the node's first line.
     CARRIERS: Array[singleton(Prism::Node)]
 

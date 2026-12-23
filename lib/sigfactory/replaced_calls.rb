@@ -6,6 +6,7 @@ require "set"
 require_relative "literal"
 require_relative "outline"
 require_relative "closed_world"
+require_relative "confined_calls"
 require_relative "handed_modules"
 require_relative "parameters"
 
@@ -22,6 +23,9 @@ module Sigfactory
   # lands on is often a local or a constant that no text gives a class, and
   # a rule that asks for the receiver would have to know every such object.
   class ReplacedCalls
+    # The classes whose methods an object of a class made from nothing runs.
+    EVERY_OBJECT = %w[Object BasicObject Struct Data].freeze #: Array[String]
+
     # @rbs @library: ^(String) -> bool
     # @rbs @later: Set[String]?
     # @rbs @giving: Array[Redefined::Definition]
@@ -32,6 +36,13 @@ module Sigfactory
     # @rbs @lengths: Hash[String, Integer]
     # @rbs @unwritten: Array[[String, Integer, String]]
     # @rbs @by_name: bool
+    # @rbs @made: Array[Redefined::Definition]
+    # @rbs @around: Set[String]?
+    # @rbs @modules: Hash[String, Array[[Integer, Integer]]]
+    # @rbs @bare: bool
+    # @rbs @confined: Hash[String, ConfinedCalls]
+    # @rbs @stops: Set[Symbol]
+    # @rbs @readers: Set[String]
 
     # What a call that the checker does not list reaches: a method of an
     # owner it does not name, which counts as a library's.
@@ -40,7 +51,8 @@ module Sigfactory
     # The checkers narrow a value by the answer of these, whichever class
     # gives it, so a definition on any class counts. They narrow by `==`,
     # `<`, and `<=` too, but keep in the union the class that a definition
-    # of its own is on.
+    # of its own is on. A class below BasicObject has none of them, so its
+    # method_missing gives the answer.
     BY_NAME = %w[is_a? kind_of? instance_of? nil? ! ===].freeze #: Array[String]
 
     # The last names of the modules whose methods may run on an object that
@@ -54,21 +66,30 @@ module Sigfactory
     # checker answers. library says of the name of a class or module
     # whether the signatures of a library declare it. booted is what the
     # booted app says, nil for a project that nothing boots: the files it
-    # ran, the last names of its classes, and the load hooks it ran.
+    # ran, the last names of its classes, and the load hooks it ran. stops
+    # holds the names that some signature says never return, and readers the
+    # methods that one says change nothing, as the checkers name them: a call
+    # of either tells the checker more than its value.
     # @rbs texts: Hash[String, String]
     # @rbs checked: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs library: ^(String) -> bool
     # @rbs booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?
-    #: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?) -> void
-    def initialize(texts, checked, hierarchy, library, booted: nil)
+    # @rbs stops: Set[Symbol]
+    # @rbs readers: Set[String]
+    #: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?, ?stops: Set[Symbol], ?readers: Set[String]) -> void
+    def initialize(texts, checked, hierarchy, library, booted: nil, stops: Set.new, readers: Set.new)
+      @confined = {} #: Hash[String, ConfinedCalls]
+      @stops = stops
+      @readers = readers
       @library = library
       @places = {} #: Hash[[Symbol, String], Array[Redefined::Definition]]
       @spans = {} #: Hash[String, Array[[Integer, Integer]]]
       @lengths = {} #: Hash[String, Integer]
       @unwritten = [] #: Array[[String, Integer, String]]
       apart = made_classes(texts)
-      @definitions = Redefined.definitions(texts).reject { apart.include?([_1.path, _1.offset]) }
+      @modules = {} #: Hash[String, Array[[Integer, Integer]]]
+      @made, @definitions = Redefined.definitions(texts).partition { apart.include?([_1.path, _1.offset]) }
       spaces = texts.each_value.flat_map { Outline.of(_1) }
       handed = HandedModules.new(texts, spaces, library, ClosedWorld.boot(texts, {}, @definitions))
       any = handed.names && holding(handed.names, hierarchy)
@@ -81,7 +102,11 @@ module Sigfactory
       # A module that code gives to the texts' own class counts here too.
       later = booted ? @later : handed(texts, hierarchy, Set.new, opened.to_set { last(_1) }, {})
       @given = later && holding(later | on_objects(texts, spaces.to_set { last(_1.name) }) | on_made_classes(texts), hierarchy)
-      @by_name = BY_NAME.any? { |name| place(name, []) }
+      inside = in_made(texts, hierarchy)
+      given = @given
+      @around = given | inside if given && inside
+      @bare = texts.each_value.any? { _1.match?(/\bBasicObject\b/) }
+      @by_name = BY_NAME.any? { |name| place(name, []) || named(:made, name, @made).any? }
 
       checked.each { |path, text| scan(path, Prism.parse(text).value) }
     end
@@ -99,6 +124,7 @@ module Sigfactory
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
     # call may go on in a local. Outside every def, the rest of the file is.
+    # Where the value goes nowhere (ConfinedCalls), the statement alone is.
     # below gives the calls that a class below their receiver's answers, each
     # with the place (OverriddenCalls), and wrong the calls whose signature is
     # not what Ruby gives, each with the reason (RubySignatures).
@@ -111,12 +137,19 @@ module Sigfactory
       lines = Set.new #: Set[[String, Integer]]
       return [reasons, lines] if @lengths.empty? && below.empty? && wrong.empty?
 
-      written = calls.filter_map { [_1.path, _1.line, _1.name, _1.reached] if _1.kind == "typed" } #: Array[[String, Integer, String, Array[String]]]
+      # The checker narrows a value with no type as well, and says of that
+      # call alone that it does not know the method.
+      written = calls.filter_map { [_1.path, _1.line, _1.name, _1.reached] if _1.kind == "typed" || (@by_name && BY_NAME.include?(_1.name)) } #: Array[[String, Integer, String, Array[String]]]
+
       written.concat(written.uniq.flat_map { |path, line, name, reached| asked(name, reached).map { [path, line, _1, reached] } })
       unwritten = @unwritten.map { |path, line, name| [path, line, name, UNNAMED] } #: Array[[String, Integer, String, Array[String]]]
       found = below.dup
       (written.uniq + unwritten).each { |path, line, name, reached| (why = place(name, reached)) && found << [path, line, name, why] } unless @giving.empty? && @mixed.empty? && !@by_name
-      told = found.uniq.map { |path, line, name, why| [path, line, "#{why} may answer `#{name}` on line #{line} in place of the method the checker reads"] } #: Array[[String, Integer, String]]
+      @made.empty? || written.uniq.each { |path, line, name, _| (made = held(path, line, name)) && found << [path, line, name, made] }
+      listed = calls.group_by { |call| [call.path, call.line, call.name] } #: Hash[[String, Integer, String], Array[Parameters::Call]]
+      confined, told = found.uniq.partition { |path, line, name, _| alone(path, line, name, listed) }
+      confined.each { |path, line, name, _| alone(path, line, name, listed)&.each { |each| (each.from..each.to).each { lines << [path, _1] } } }
+      told = told.map { |path, line, name, why| [path, line, "#{why} may answer `#{name}` on line #{line} in place of the method the checker reads"] } #: Array[[String, Integer, String]]
       (told + wrong).each do |path, line, why|
         spans = @spans.fetch(path, []) #: Array[[Integer, Integer]]
         around = spans.select { |from, to| line.between?(from, to) }
@@ -133,6 +166,52 @@ module Sigfactory
     end
 
     private
+
+    # The statements that keep what the call gives (ConfinedCalls), or nil
+    # where the other body may change a type on another line all the same: one
+    # that the checker takes to change nothing, and one that is handed a list,
+    # or anything else that holds values of a type, and may put another in.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs name: String
+    # @rbs listed: Hash[[String, Integer, String], Array[Parameters::Call]]
+    #: (String, Integer, String, Hash[[String, Integer, String], Array[Parameters::Call]]) -> Array[ConfinedCalls::Statement]?
+    def alone(path, line, name, listed)
+      return if listed.fetch([path, line, name], []).any? { telling?(_1) }
+
+      found = @confined[path]&.statements(line, name) or return
+      found if found.all? do |statement|
+        statement.calls.all? do |lines, each|
+          known = lines.flat_map { listed.fetch([path, _1, each], []) }
+          !known.empty? && known.none? { holds_values?(_1) }
+        end
+      end
+    end
+
+    # Whether the checker may take more from a call than its value: that the
+    # call changes nothing, which a signature says, or which sigfactory says
+    # of a reader of the project's own.
+    # @rbs call: Parameters::Call
+    #: (Parameters::Call) -> bool
+    def telling?(call)
+      return true if call.reached.any? { @readers.include?(_1) }
+
+      call.arguments.empty? && call.keywords.empty? && !call.name.end_with?("!") && call.reached.any? { |each| !@library.(each[/\A(?:::)?((?:[A-Z]\w*::)*_?[A-Z]\w*)[#.]/, 1].to_s) }
+    end
+
+    # A type with other types in it, as `::Array[::Integer]`, a tuple, a
+    # record, or a proc, and one that a value of its own text stands for.
+    HOLDING = /[\[{^"]/ #: Regexp
+
+    # Whether a call is handed an object that holds values of a type that the
+    # checker knows, or runs on one.
+    # @rbs call: Parameters::Call
+    #: (Parameters::Call) -> bool
+    def holds_values?(call)
+      return true if call.spread || (call.receiver.nil? && call.reached.any?(/\A(?:::)?(?:Array|Hash|Set|Enumerable)[#]/))
+
+      [call.receiver_type, *call.arguments.map(&:last), *call.keywords.values].compact.any?(HOLDING)
+    end
 
     # The methods that a method of Ruby's own calls for the values it gives:
     # every one of Enumerable goes through `each`, and so do those of a Set.
@@ -270,7 +349,8 @@ module Sigfactory
 
     # The places of the defs that stand in the block of a call that makes a
     # class from nothing, such as `Point = Struct.new(:x) do`: Redefined
-    # gives them no owner, and their class is no library's.
+    # gives them no owner, and their class is no library's. They answer the
+    # calls that a module makes on self where the class holds the module.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Set[[String, Integer]]
     def made_classes(texts)
@@ -289,6 +369,50 @@ module Sigfactory
       end
       found
     end
+
+    # The last names of the modules that a class made so holds, in its block
+    # or by its name, as `class Point` that is opened again or a class below
+    # it does, or nil for any module.
+    # @rbs texts: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    #: (Hash[String, String], Receivers::Hierarchy) -> Set[String]?
+    def in_made(texts, hierarchy)
+      return Set.new if @made.empty?
+
+      above = Hash.new { |hash, key| hash[key] = Set.new } #: Hash[String, Set[String]]
+      names = [] #: Array[String]
+      found = Set.new #: Set[String]
+      texts.each_value do |text|
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::CallNode
+            next unless made?(node) && (block = node.block)
+
+            inner = [block] #: Array[Prism::Node]
+            inner.each do |each|
+              inner.concat(each.compact_child_nodes)
+              next unless each.is_a?(Prism::CallNode) && Outline::MIXERS.include?(each.name)
+
+              (each.arguments&.arguments || []).each { |arg| arg.is_a?(Prism::ConstantReadNode) || arg.is_a?(Prism::ConstantPathNode) ? found << last(arg.slice) : (return nil) }
+            end
+          when Prism::ConstantWriteNode then names << node.name.to_s if made?(node.value)
+          when Prism::ConstantPathWriteNode then names << last(node.target.slice) if made?(node.value)
+          when Prism::ClassNode
+            up = node.superclass or next
+            made?(up) ? names << last(node.constant_path.slice) : above[last(up.slice)] << last(node.constant_path.slice)
+          end
+        end
+      end
+      names.each { |name| names.concat(above.fetch(name, Set.new).to_a - names) }
+      hierarchy.mixins.each { |host, held| found.merge(held.map { last(_1) }) if names.include?(last(host)) }
+      holding(found, hierarchy)
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def made?(node) = node.is_a?(Prism::CallNode) && %i[new define].include?(node.name) && %w[Struct Data Class].include?(node.receiver&.slice.to_s.delete_prefix("::"))
 
     # The definitions that may land on an object of a library's class: one
     # on such a class, one on an object that the text does not name the
@@ -324,11 +448,18 @@ module Sigfactory
     #: (String, Prism::Node) -> void
     def scan(path, tree)
       @lengths[path] = tree.location.end_line
+      @confined[path] = ConfinedCalls.new(tree, @stops)
+      around = @around
       nodes = [tree] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         line = node.location.start_line
         case node
+        when Prism::ModuleNode then (@modules[path] ||= []) << [line, node.location.end_line] if around.nil? || around.include?(last(node.constant_path.slice))
+        when Prism::ClassNode then (@modules[path] ||= []) << [line, node.location.end_line] if EVERY_OBJECT.include?(last(node.constant_path.slice))
+        when Prism::ProgramNode
+          # Ruby makes a def at the top of a file a method of Object.
+          node.statements.body.each { |each| (@modules[path] ||= []) << [each.location.start_line, each.location.end_line] if each.is_a?(Prism::DefNode) }
         when Prism::DefNode then (@spans[path] ||= []) << [line, node.location.end_line]
         when Prism::SplatNode then @unwritten << [path, line, "to_a"]
         when Prism::MultiWriteNode then @unwritten << [path, line, "to_ary"]
@@ -353,13 +484,27 @@ module Sigfactory
     #: (String, Array[String]) -> String?
     def place(name, reached)
       owners = reached.map { _1[/\A(?:::)?((?:[A-Z]\w*::)*_?[A-Z]\w*)[#.]/, 1] }
-      found = named(:any, name, @definitions).first if BY_NAME.include?(name)
+      found = named(:any, name, @definitions).first || (@bare && named(:any, "method_missing", @definitions).first) || nil if BY_NAME.include?(name)
       # An interface has no object of its own, and the ones the checker
       # names are mostly sigfactory's, so it is no library's.
       found ||= named(:library, name, @giving).first if owners.any? { |owner| owner.nil? || @library.(owner) }
       # A module's own method that the checker names is the one that answers.
       found ||= named(:mixed, name, @mixed).find { |each| owners.any? { |owner| (each.owners || []).none? { _1.delete_prefix("::") == owner } } }
       found && "#{found.label} at #{found.path}:#{found.line}"
+    end
+
+    # The place in a class made from nothing that may answer the call, where
+    # the class may hold the module that the call stands in, or stands below
+    # the class that it does.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs name: String
+    #: (String, Integer, String) -> String?
+    def held(path, line, name)
+      found = named(:made, name, @made).first or return
+      return unless BY_NAME.include?(name) || @modules.fetch(path, []).any? { |from, to| line.between?(from, to) }
+
+      "#{found.label} at #{found.path}:#{found.line}"
     end
 
     # @rbs kind: Symbol

@@ -95,7 +95,7 @@ What sigfactory writes about a value is true of every value the code can hold th
 - store keys and Active Storage attachments, whose methods take and return `untyped`;
 - a polymorphic association, and an association whose target model sigfactory does not read (an abstract class, a model with no table, or a gem model not declared by any signature the app reads);
 - a composite primary key, or no primary key;
-- an enum whose model was loaded before sigfactory could read its options (such as from an initializer);
+- an enum that no call of Rails' own `enum` made, whose options sigfactory does not know;
 - a column whose name RBS cannot spell as a keyword (such as `first name`): omitted from conditions and assignments;
 - parameters and return types of methods in the app's own classes, until declared in the app's own signature files or [taken from their bodies](../signatures/README.md#result-types-from-the-method-bodies);
 - a superclass, mixin module, or self type not declared by any signature the app reads: omitted from the skeleton;

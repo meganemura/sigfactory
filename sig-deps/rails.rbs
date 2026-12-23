@@ -5,6 +5,8 @@ module Rails
   class Engine < Railtie
     def self.routes: () -> untyped
     def routes: () -> untyped
+    class LazyRouteSet < ActionDispatch::Routing::RouteSet
+    end
   end
 
   def self.root: () -> untyped
@@ -155,6 +157,12 @@ module ActiveSupport
   class TestCase
   end
 
+  class StringInquirer < String
+  end
+
+  class EnvironmentInquirer < StringInquirer
+  end
+
   class Deprecation
     class DeprecatedConstantProxy < Module
     end
@@ -274,6 +282,8 @@ module ActionDispatch
     class RouteSet
     end
     class Redirect
+    end
+    class RouteSet
     end
   end
 end

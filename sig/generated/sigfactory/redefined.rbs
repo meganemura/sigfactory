@@ -472,6 +472,27 @@ module Sigfactory
     # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> Array[Definition]
     def self.unnamed_procs: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?) -> Array[Definition]
 
+    # Whether a load with the arguments gives the defs at the top of the file
+    # to Object or to a module that nothing else holds. `load path, Late`
+    # gives them to Late, and so may a value the text does not show: no text
+    # then says what Late defines, whichever file the path names.
+    # @rbs arguments: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def self.into_main?: (Array[Prism::Node]) -> bool
+
+    # Whether one of the trees defines a name (AppPaths.defined), read when
+    # the first is asked for.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> ^(String) -> bool
+    def self.defined_names: (Array[Prism::Node]) -> ^(String) -> bool
+
+    # The files among the texts that a load in one of them runs, by a path
+    # that the text settles (AppPaths). A load of any other path is a
+    # definition of its own (COMPUTED_LOAD).
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def self.loaded: (Hash[String, String]) -> Set[String]
+
     # The name a node makes a proc of: a block argument of a literal
     # symbol, or to_proc called on one.
     # @rbs node: Prism::Node
@@ -678,6 +699,19 @@ module Sigfactory
     # @rbs handed: Hash[Prism::Node, Array[String]]
     # : (Array[[String, Prism::Node]], ?Hash[Prism::Node, Array[String]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
     def self.macro_calls: (Array[[ String, Prism::Node ]], ?Hash[Prism::Node, Array[String]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+
+    # The trees a string macro makes, one for each literal argument the
+    # texts pass, with that argument, or nil where the call is no such
+    # macro. A macro is a class_eval statement written right in a def's
+    # body, of a string whose interpolations each read one required
+    # positional parameter the def never writes, in a def whose every call
+    # in the texts passes a literal symbol or string there (macro_calls).
+    # @rbs node: Prism::CallNode
+    # @rbs text: Prism::Node
+    # @rbs definition: Prism::DefNode
+    # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
+    # : (Prism::CallNode, Prism::Node, Prism::DefNode, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[[Prism::Node, Prism::SymbolNode | Prism::StringNode]]?
+    def self.macro_sources: (Prism::CallNode, Prism::Node, Prism::DefNode, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[[ Prism::Node, Prism::SymbolNode | Prism::StringNode ]]?
 
     # The method a call comes to and the arguments it gets there, through
     # each send of a name that the text gives.
@@ -1346,14 +1380,9 @@ module Sigfactory
       # : (Prism::CallNode, Scope, Prism::Node?, Array[Prism::Node]) -> void
       def features: (Prism::CallNode, Scope, Prism::Node?, Array[Prism::Node]) -> void
 
-      # The trees a string macro makes, one for each literal argument the
-      # texts pass, or nil where the call is no such macro, each with the
-      # class or module whose body calls the macro on itself, where one does:
-      # there the string runs on that one alone. A macro is a
-      # class_eval statement written right in a def's body, of a string
-      # whose interpolations each read one required positional parameter
-      # the def never writes, in a def whose every call in the texts
-      # passes a literal symbol or string there (Redefined.macro_calls).
+      # The trees a string macro makes (Redefined.macro_sources), each with
+      # the class or module whose body calls the macro on itself, where one
+      # does: there the string runs on that one alone.
       # @rbs node: Prism::CallNode
       # @rbs text: Prism::Node
       # : (Prism::CallNode, Prism::Node) -> Array[[Prism::Node, String?]]?
@@ -1497,6 +1526,16 @@ module Sigfactory
       # @rbs scope: Scope
       # : (Prism::CallNode, Scope) -> String?
       def made_from: (Prism::CallNode, Scope) -> String?
+
+      # The nesting entry of a class that a call makes from nothing. No
+      # constant names it, but the methods of a module that its block mixes
+      # in run on its objects, where its defs answer first. So the defs count
+      # as the module's own where each mixer of the block is a statement of
+      # it that includes constants, and as any class's otherwise.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # : (Prism::CallNode, Scope) -> String
+      def mixed_entry: (Prism::CallNode, Scope) -> String
 
       # @rbs receiver: Prism::Node?
       # @rbs scope: Scope

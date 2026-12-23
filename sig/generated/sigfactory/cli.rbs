@@ -299,7 +299,8 @@ module Sigfactory
     # under `noted` each Ruby file of the app that the checker reads with
     # notes (Implements and the notes of the check), with a digest of the
     # file and of the text, which keeps every line and column of the file
-    # and adds only comments; calls.json is the checker's calls over those
+    # and adds comments, and an `end` to a def with `=` that takes one;
+    # calls.json is the checker's calls over those
     # texts, read with the signatures check reads. A tool that runs the
     # checker on the plain files reads none of the notes, so without the
     # noted texts it cannot see the calls only they resolve.
@@ -512,7 +513,8 @@ module Sigfactory
     def diagnose: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
 
     # What the checker says of the files, without the refusals of a call on an
-    # element of `Array(value)` with an untyped value (WrappedLists), and of a
+    # element of `Array(value)` with an untyped value (WrappedLists), of a
+    # call that hands on a list or hash of unknown size (OpenSplats), and of a
     # nil that a test of the app rules out where the checker does not follow
     # the test: it reads the files again with what the test says of the reader
     # written out in front of it (ReaderTests).
@@ -551,6 +553,14 @@ module Sigfactory
     # : (Project, Array[[Diagnostic, (Call | Read)?]], Array[String]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_ranged_rand: (Project, Array[[ Diagnostic, (Call | Read)? ]], Array[String]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The diagnostics without the refusals that hold a local to the value
+    # it was first given (FirstValues). The checker reads the files that may
+    # hold one again, with a note on each such local.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_first_values: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # The diagnostics without the refusals of a nil that a test cannot read,
     # since its class's `setup` writes the variable first (SetUp). The checker
     # reads the files that may hold one again, with a local that has no nil in
@@ -587,6 +597,23 @@ module Sigfactory
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_condition_self: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The diagnostics without the calls that a class with no name, or a value
+    # with a method of its own, answers (UnnamedClass). The checker reads the
+    # files again where such a class has one above it.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_unnamed_class: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The diagnostics without the calls in a module that each class holding
+    # it answers, while the class they have in common does not (ModuleSelf).
+    # The checker reads those files again with the classes as self.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_module_self: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # How often the tests are read again for a nil that shows only once the
     # one in front of it is ruled out, as in `Order.first.customer.name`. A
     # nil that is left keeps its finding.
@@ -594,13 +621,21 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps, MatchValues). The checker reads the files that hold one again, with the
-    # nil ruled out of each such receiver, so a misspelled call stays.
+    # LibraryGaps, MatchValues, TestedValues). The checker reads the files
+    # that hold one again, with the nil ruled out of each such receiver, so a
+    # misspelled call stays.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_ruled_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # What says whether a test in front of a call rules its nil out.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    # : (Project, Facts, Array[String]) -> TestedValues
+    def tested_values: (Project, Facts, Array[String]) -> TestedValues
 
     # Whether each definition the app has of the writer is a def that takes a
     # nil as Rails' own writer does.

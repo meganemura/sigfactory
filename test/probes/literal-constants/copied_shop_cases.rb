@@ -2,7 +2,6 @@
 
 # A copy of a frozen constant holds what the code adds to it. The constant
 # keeps its class and says nothing of its elements.
-# SIGFACTORY_LITERAL_CONSTANTS=1 turns the types on that these attack.
 SHOP = { "write" => { "app/models/copied_probe.rb" => <<~SRC } }.freeze
   class CopiedProbe
     CRATE_KINDS = %i[id name].freeze

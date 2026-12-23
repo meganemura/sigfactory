@@ -222,6 +222,19 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.matchers: (String) -> Array[String]
 
+    # The questions a text asks what `env` gives, as `Rails.env.staging?` or
+    # `env.staging?`: Active Support answers one about an environment of the
+    # app's own in method_missing, so no signature can list them in advance.
+    # One asked under another name is left to AnsweringClasses, since any
+    # value may be there and most of the names would be another class's.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.environment_questions: (String) -> Array[String]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.environment?: (Prism::Node?) -> bool
+
     # Which of the methods named the text calls, on any receiver: by name,
     # or through `send`, `public_send`, `__send__`, or `method` with the
     # name as a literal. A call with a computed name is not seen. An
@@ -240,8 +253,23 @@ module Sigfactory
     # the last names of the constants whose class answers it with a method
     # of its own: a call on one of those runs that method.
     # @rbs classes: Hash[String, Set[String]]
-    # : (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]]) -> Array[String]
-    def self.calls: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]]) -> Array[String]
+    # needing holds the names whose method cannot run without an argument:
+    # Ruby raises on a call written with none, so it runs nothing.
+    # @rbs needing: Set[String]
+    # : (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String]) -> Array[String]
+    def self.calls: (String, Array[String], ?bare_outside: bool, ?classes: Hash[String, Set[String]], ?needing: Set[String]) -> Array[String]
+
+    # Whether the text defines a method of the name whose body calls super
+    # in any form. A bare super hands on the parameters, and one of them may
+    # have a default, so a call with no argument may reach the method above
+    # with one. A text that does not parse says nothing, and gives true.
+    # @rbs text: String
+    # @rbs name: String
+    # : (String, String) -> bool
+    def self.super_from?: (String, String) -> bool
+
+    # The calls that define a method by the name they take.
+    NAME_DEFINERS: Array[Symbol]
 
     # The writers a node may run without calling one by name.
     #
@@ -447,6 +475,13 @@ module Sigfactory
     # : (Prism::Node, Array[String]) -> Array[String]
     def self.spelled_names: (Prism::Node, Array[String]) -> Array[String]
 
+    # Which names stand in a symbol or a string of a text, whole or in a
+    # longer one, as in a string of code.
+    # @rbs root: Prism::Node
+    # @rbs names: Array[String]
+    # : (Prism::Node, Array[String]) -> Array[String]
+    def self.words: (Prism::Node, Array[String]) -> Array[String]
+
     # What a name must match to be one that holds a given value (GIVEN), or
     # nothing where no more than the @ is written, or where a written part is
     # of bytes that are not UTF-8, which no name of a library's holds.
@@ -535,8 +570,13 @@ module Sigfactory
     # told to build a class of another name builds none of the app's.
     # @rbs formats: Set[String]
     # @rbs owned: Set[String?]
-    # : (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?]) -> Array[[String?, Integer]]
-    def self.variable_sets: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?]) -> Array[[ String?, Integer ]]
+    # kept holds where the blocks start that the caller found to run with
+    # self as it is (BlockSelf). A class or module statement in a
+    # block has its own self, and a call on self by a computed name, or in a
+    # module's def, is left to own_variable_sets.
+    # @rbs kept: Set[Integer]
+    # : (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?], ?kept: Set[Integer]) -> Array[[String?, Integer]]
+    def self.variable_sets: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?], ?kept: Set[Integer]) -> Array[[ String?, Integer ]]
 
     # The iterators that the class of a literal defines itself and that
     # call their block with `yield`, so it runs with the caller's self.
@@ -592,22 +632,25 @@ module Sigfactory
     # : (Prism::CallNode, Set[String]) -> Array[Prism::Node]?
     def self.respond_to_formats: (Prism::CallNode, Set[String]) -> Array[Prism::Node]?
 
-    # The calls of instance_variable_set with a literal name on self (or
-    # no receiver), and the variables a rescue or a for writes, written in an instance method of a class, outside any
-    # block, each with the class, the variable, the line, and the call's
-    # offset. Such a call writes on an object of the class or a subclass,
-    # so it reaches the class's family alone; a block may run with another
-    # self, and a module's def with any class's.
+    # The calls of instance_variable_set on self (or no receiver), and the
+    # variables a rescue or a for writes, written in an instance method of a
+    # class or a module, outside any block: each with the class or module,
+    # the variable (nil where the text does not give its name), the line, the
+    # offset, and the method. Such a call writes on an object of the class,
+    # of a subclass, or of what mixes the module in; a block may run with
+    # another self.
+    # Only a plain name in a statement at the top of the text, or in another
+    # such statement, is sure to name what it opens: it opens the constant of
+    # the statement around it, and never one from further out, where a path
+    # may resolve elsewhere. The caller drops a class a constant write names.
     # @rbs text: String
-    # : (String) -> Array[[String, String, Integer, Integer]]
-    def self.own_variable_sets: (String) -> Array[[ String, String, Integer, Integer ]]
+    # : (String) -> Array[[String, String?, Integer, Integer, String]]
+    def self.own_variable_sets: (String) -> Array[[ String, String?, Integer, Integer, String ]]
 
-    # Only a class statement at the top of the text with a plain name is
-    # sure to name the class it opens: a name in a module, or a path, may
-    # resolve elsewhere. The caller drops a class a constant write names.
     # @rbs tree: Prism::Node
-    # : (Prism::Node) -> Array[[String, String, Integer, Integer]]
-    def self.own_variable_sets_in: (Prism::Node) -> Array[[ String, String, Integer, Integer ]]
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Array[String]) -> Array[[String, String?, Integer, Integer, String]]
+    def self.own_sets_below: (Prism::Node, Array[String]) -> Array[[ String, String?, Integer, Integer, String ]]
 
     # The methods whose new name may write a constant the text does not
     # name, or run code that may.
@@ -636,8 +679,8 @@ module Sigfactory
     def self.ivar_targets: (Prism::Node) -> Array[Prism::InstanceVariableTargetNode]
 
     # @rbs definition: Prism::DefNode
-    # : (Prism::DefNode) -> Array[[Prism::Node, String]]
-    def self.own_calls: (Prism::DefNode) -> Array[[ Prism::Node, String ]]
+    # : (Prism::DefNode) -> Array[[Prism::Node, String?]]
+    def self.own_calls: (Prism::DefNode) -> Array[[ Prism::Node, String? ]]
 
     # own holds the offsets of the calls own_variable_sets gives, which
     # reach one family and are left to it.
@@ -646,13 +689,19 @@ module Sigfactory
     # @rbs iterators: Array[String]
     # @rbs responded: Set[Prism::Node]
     # @rbs owned: Set[String?]
-    # : (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?]) -> Array[[String?, Integer]]
-    def self.variable_sets_in: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?]) -> Array[[ String?, Integer ]]
+    # @rbs kept: Set[Integer]
+    # : (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?], ?kept: Set[Integer]) -> Array[[String?, Integer]]
+    def self.variable_sets_in: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?], ?kept: Set[Integer]) -> Array[[ String?, Integer ]]
 
-    # Each instance variable a tree writes, with its line.
+    # Each instance variable a tree writes, with its line. Without bodies,
+    # the class and module statements in it are left out: each opens a self
+    # of its own, whatever runs the block around it, and the checker reads
+    # its writes on that class. An attribute writer made there still counts,
+    # since `attribute_writers` reads no class statement in a block.
     # @rbs tree: Prism::Node
-    # : (Prism::Node) -> Array[[String?, Integer]]
-    def self.ivar_writes: (Prism::Node) -> Array[[ String?, Integer ]]
+    # @rbs bodies: bool
+    # : (Prism::Node, ?bodies: bool) -> Array[[String?, Integer]]
+    def self.ivar_writes: (Prism::Node, ?bodies: bool) -> Array[[ String?, Integer ]]
 
     ATTRIBUTE_WRITERS: Array[Symbol]
 
@@ -670,6 +719,9 @@ module Sigfactory
 
     HOOKED: Array[Symbol]
 
+    # Every name that a send may take to put a module's methods on an object.
+    MIXING: Array[Symbol]
+
     # The modules whose methods may run on an object of a class no static
     # mixin names, each as written, or nil when the text does not give the
     # module, with its line: an include, extend, or prepend on another
@@ -677,14 +729,51 @@ module Sigfactory
     # (a statement of a class or module body is the static one Outline
     # reads), and a method taken out of a module (instance_method, then
     # bind, bind_call, or define_method with it; unbind of any method).
+    # known holds the offsets of the mixers the caller has from the booted
+    # app (boot_mixers), which are left out.
     # @rbs text: String
-    # : (String) -> Array[[String?, Integer]]
-    def self.dynamic_mixins: (String) -> Array[[ String?, Integer ]]
+    # @rbs known: Set[Integer]
+    # : (String, ?known: Set[Integer]) -> Array[[String?, Integer]]
+    def self.dynamic_mixins: (String, ?known: Set[Integer]) -> Array[[ String?, Integer ]]
+
+    # The offsets of the calls of include, extend, and prepend whose hosts
+    # the booted app can say once it ran them: one with no receiver, or on a
+    # constant that `held` says names a class or a module, by its last name.
+    # Left out is one that mixes in on an object, or in a class that a block
+    # makes, which may have no name.
+    # @rbs text: String
+    # @rbs held: Set[String]
+    # : (String, Set[String]) -> Set[Integer]
+    def self.boot_mixers: (String, Set[String]) -> Set[Integer]
+
+    # The last names of the constants that a text gives a value other than
+    # a new module, as `Rows = Listing`, which may be a module under a
+    # second name. nil stands for a const_set whose name the text does not
+    # give.
+    # @rbs text: String
+    # : (String) -> Set[String?]
+    def self.second_names: (String) -> Set[String?]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.new_module?: (Prism::Node) -> bool
+
+    # The mixins of a text that name a module by one of `names`
+    # (second_names), each as dynamic_mixins gives a module the text does
+    # not show. Where names holds nil, a name that no text gives a module
+    # statement (`stated`, by last names) counts too.
+    # @rbs text: String
+    # @rbs names: Set[String?]
+    # @rbs stated: Set[String]
+    # @rbs known: Set[Integer]
+    # : (String, Set[String?], Set[String], ?known: Set[Integer]) -> Array[[String?, Integer]]
+    def self.renamed_mixins: (String, Set[String?], Set[String], ?known: Set[Integer]) -> Array[[ String?, Integer ]]
 
     # @rbs tree: Prism::Node
     # @rbs nested: bool
-    # : (Prism::Node, bool) -> Array[[String?, Integer]]
-    def self.dynamic_mixins_in: (Prism::Node, bool) -> Array[[ String?, Integer ]]
+    # @rbs known: Set[Integer]
+    # : (Prism::Node, bool, ?Set[Integer]) -> Array[[String?, Integer]]
+    def self.dynamic_mixins_in: (Prism::Node, bool, ?Set[Integer]) -> Array[[ String?, Integer ]]
 
     # The lines where the text writes an instance variable with a value
     # that reads the same variable, such as `@rows = @rows.where(...)` or

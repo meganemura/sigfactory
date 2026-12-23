@@ -38,7 +38,8 @@ module Contracts
       ],
       "lib/active_record/connection_adapters/abstract/connection_pool.rb" => [
         "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection: yield lease.connection",
-        "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection: yield lease.connection = checkout"
+        ["ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection: yield lease.connection = checkout",
+          "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection: lease = checkout_lease(lease)"]
       ],
       # The adapter's update and delete are the methods this writes on
       # the abstract adapter, which clear the query cache and call super.
@@ -47,12 +48,21 @@ module Contracts
         "ActiveRecord::ConnectionAdapters::QueryCache::<<self#dirties_query_cache: super"
       ],
       "lib/active_record/connection_adapters/abstract/database_statements.rb" => [
-        "ActiveRecord::ConnectionAdapters::DatabaseStatements#update: exec_update(sql, name, binds)",
-        "ActiveRecord::ConnectionAdapters::DatabaseStatements#delete: exec_delete(sql, name, binds)",
-        "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_update: affected_rows(internal_execute(sql, name, binds))",
-        "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_delete: affected_rows(internal_execute(sql, name, binds))",
-        "ActiveRecord::ConnectionAdapters::DatabaseStatements#internal_execute: raw_execute(sql, name, binds, prepare: prepare, async: async, allow_retry: allow_retry, materialize_transactions: materialize_transactions, &block)",
-        "ActiveRecord::ConnectionAdapters::DatabaseStatements#raw_execute: result = perform_query(conn, sql, binds, type_casted_binds, prepare: prepare, notification_payload: notification_payload, batch: batch)"
+        # Rails 8.2 hands each statement over as a QueryIntent, which
+        # keeps what perform_query gave and answers the count itself.
+        [["ActiveRecord::ConnectionAdapters::DatabaseStatements#update: exec_update(sql, name, binds)",
+          "ActiveRecord::ConnectionAdapters::DatabaseStatements#delete: exec_delete(sql, name, binds)",
+          "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_update: affected_rows(internal_execute(sql, name, binds))",
+          "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_delete: affected_rows(internal_execute(sql, name, binds))",
+          "ActiveRecord::ConnectionAdapters::DatabaseStatements#internal_execute: raw_execute(sql, name, binds, prepare: prepare, async: async, allow_retry: allow_retry, materialize_transactions: materialize_transactions, &block)",
+          "ActiveRecord::ConnectionAdapters::DatabaseStatements#raw_execute: result = perform_query(conn, sql, binds, type_casted_binds, prepare: prepare, notification_payload: notification_payload, batch: batch)"],
+          ["ActiveRecord::ConnectionAdapters::DatabaseStatements#update: intent = QueryIntent.new(adapter: self, arel: arel_or_sql, name: name, binds: binds)",
+            "ActiveRecord::ConnectionAdapters::DatabaseStatements#update: intent.affected_rows",
+            "ActiveRecord::ConnectionAdapters::DatabaseStatements#delete: intent = QueryIntent.new(adapter: self, arel: arel_or_sql, name: name, binds: binds)",
+            "ActiveRecord::ConnectionAdapters::DatabaseStatements#delete: intent.affected_rows",
+            "ActiveRecord::ConnectionAdapters::DatabaseStatements#execute_intent: perform_sync_attempt(intent)",
+            "ActiveRecord::ConnectionAdapters::DatabaseStatements#perform_sync_attempt: result = perform_query(@raw_connection, intent)",
+            "ActiveRecord::ConnectionAdapters::DatabaseStatements#perform_sync_attempt: intent.deliver_result(result, warnings: warnings)"]]
       ],
       "lib/active_record/connection_adapters/abstract_adapter.rb" => [
         "ActiveRecord::ConnectionAdapters::AbstractAdapter#log: instrumenter.instrument(",
@@ -63,14 +73,29 @@ module Contracts
       "lib/active_record/connection_adapters/sqlite3/database_statements.rb" => [
         "ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements#perform_query: raw_connection.changes",
         "ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements#perform_query: ActiveRecord::Result.empty(affected_rows: affected_rows)",
-        "ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements#perform_query: ActiveRecord::Result.new(stmt.columns, rows, stmt.types.map { |t| type_map.lookup(t) }, affected_rows: affected_rows)",
-        "ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements#affected_rows: result.affected_rows"
+        ["ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements#perform_query: ActiveRecord::Result.new(stmt.columns, rows, stmt.types.map { |t| type_map.lookup(t) }, affected_rows: affected_rows)",
+          "ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements#perform_query: ActiveRecord::Result.new(stmt.columns, rows, stmt.types.map { |t| result_type_map.lookup(t) }, affected_rows: affected_rows)"],
+        ["ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements#affected_rows: result.affected_rows",
+          "ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements#affected_rows: result&.affected_rows"]
       ],
       "lib/active_record/result.rb" => [
         "ActiveRecord::Result.empty: new(EMPTY_ARRAY, EMPTY_ARRAY, EMPTY_HASH, affected_rows: affected_rows).freeze",
         "ActiveRecord::Result#initialize: @affected_rows = affected_rows"
       ],
       "lib/active_record/scoping/named.rb" => ["ActiveRecord::Scoping::Named::ClassMethods#all: default_scoped(all_queries: all_queries)"]
+    # A range error of a write is raised again, so the count is always read
+    # from a result the adapter delivered, never from none.
+    stands_on "activerecord", {
+      "lib/active_record/connection_adapters/query_intent.rb" => [
+        "ActiveRecord::ConnectionAdapters::QueryIntent#execute!: run_query!",
+        "ActiveRecord::ConnectionAdapters::QueryIntent#run_query!: adapter.execute_intent(self)",
+        "ActiveRecord::ConnectionAdapters::QueryIntent#run_query!: raise if write_query?",
+        "ActiveRecord::ConnectionAdapters::QueryIntent#write_query?: when Arel::InsertManager, Arel::UpdateManager, Arel::DeleteManager",
+        "ActiveRecord::ConnectionAdapters::QueryIntent#deliver_result: @raw_result = value",
+        "ActiveRecord::ConnectionAdapters::QueryIntent#ensure_result: raise @error",
+        "ActiveRecord::ConnectionAdapters::QueryIntent#affected_rows: @affected_rows ||= adapter.send(:affected_rows, @raw_result)"
+      ]
+    }, part: :intents
     # The delegate line of a model's own object is held by its digest in
     # the gem's file, not by a marker: a marker in a class body holds no
     # body.
@@ -102,14 +127,23 @@ module Contracts
       "ActiveSupport::Notifications::Instrumenter#instrument",
       "ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements#perform_query",
       "ActiveRecord::ConnectionAdapters::SQLite3::DatabaseStatements#affected_rows",
-      "ActiveRecord::Result.empty", "ActiveRecord::Result#initialize"].freeze
-    UPDATE_BY = ["ActiveRecord::Relation#update_all", "ActiveRecord::ConnectionAdapters::DatabaseStatements#update",
-      "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_update", *ADAPTER].freeze
-    DELETE_BY = ["ActiveRecord::Relation#delete_all", "ActiveRecord::ConnectionAdapters::DatabaseStatements#delete",
-      "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_delete", *ADAPTER].freeze
+      "ActiveRecord::Result.empty", "ActiveRecord::Result#initialize",
+      "ActiveRecord::ConnectionAdapters::DatabaseStatements#execute_intent", "ActiveRecord::ConnectionAdapters::DatabaseStatements#perform_sync_attempt",
+      *%w[execute! run_query! write_query? deliver_result ensure_result affected_rows].map { "ActiveRecord::ConnectionAdapters::QueryIntent##{_1}" }].freeze
+    # exec_update and exec_delete are not among them: Rails 8.2 keeps both,
+    # deprecated and reached by neither, so Reflect holds their text where
+    # the app's update and delete call them (Reflect::Counted).
+    UPDATE_BY = ["ActiveRecord::Relation#update_all", "ActiveRecord::ConnectionAdapters::DatabaseStatements#update", *ADAPTER].freeze
+    DELETE_BY = ["ActiveRecord::Relation#delete_all", "ActiveRecord::ConnectionAdapters::DatabaseStatements#delete", *ADAPTER].freeze
 
     gives "%{model}::ActiveRecord_Relation#update_all", UPDATE, by: UPDATE_BY, expands: "sqlite_models", answered_by: "ActiveRecord::Relation"
     gives "%{model}::ActiveRecord_Associations_CollectionProxy#update_all", UPDATE, by: UPDATE_BY, expands: "sqlite_models",
+      answered_by: "ActiveRecord::Relation"
+    # A relation of a record's collection, as `customer.orders.where(...)`
+    # is, answers both with the same defs.
+    gives "%{model}::ActiveRecord_AssociationRelation#update_all", UPDATE, by: UPDATE_BY, expands: "sqlite_models",
+      answered_by: "ActiveRecord::Relation"
+    gives "%{model}::ActiveRecord_AssociationRelation#delete_all", DELETE, by: DELETE_BY, expands: "sqlite_models",
       answered_by: "ActiveRecord::Relation"
     # The model's own object hands the call to `all`, a relation of the
     # model, with the delegate line of Querying.
@@ -121,7 +155,7 @@ module Contracts
 
     # What each statement of the conformance gives, which it compares.
     SEEN = { counts: {
-      relation_update: 3, relation_update_sql: 3, relation_update_unchanged: 0, none_update: 0, collection_update: 3, empty_collection_update: 0,
+      relation_update: 3, relation_update_sql: 3, relation_update_unchanged: 0, none_update: 0, collection_update: 3, empty_collection_update: 0, association_update: 3, association_delete: 0,
       class_update: 3, none_delete: 0, relation_delete_unchanged: 0, relation_delete: 1, unprepared_update: 2, unprepared_delete: 2, class_delete: 3
     } }.freeze
 

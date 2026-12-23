@@ -76,8 +76,12 @@ module Sigfactory
     # With grouping, a body that only groups counts as shown too.
     # @rbs kind: Symbol
     # @rbs grouping: bool
-    #: (String, Integer, String, ?Symbol, ?grouping: bool) -> Reading
-    def self.read(text, line, name, kind = :scope, grouping: false)
+    # With seen, Rails was given the block that starts on the line as the
+    # scope's body, so the call may be on another object than self, as the
+    # one of an enum's scopes is in Rails' own file.
+    # @rbs seen: bool
+    #: (String, Integer, String, ?Symbol, ?grouping: bool, ?seen: bool) -> Reading
+    def self.read(text, line, name, kind = :scope, grouping: false, seen: false)
       root = Prism.parse(text).value
       blocks = [] #: Array[Prism::Node]
       calls = [] #: Array[Prism::CallNode]
@@ -87,7 +91,7 @@ module Sigfactory
 
       body = starting.fetch(0)
       written = kind == :default_scope ? "default_scope" : "#{kind == :scope ? "scope" : "an association"} :#{name}"
-      return refused("the block on line #{line} is not written as the body of `#{written}`") unless calls.any? { body_of?(_1, body, name, kind) }
+      return refused("the block on line #{line} is not written as the body of `#{written}`") unless calls.any? { body_of?(_1, body, name, kind, seen:) }
 
       statements = body.is_a?(Prism::LambdaNode) ? body.body : body.then { _1.is_a?(Prism::BlockNode) ? _1.body : nil }
       exits = [] #: Array[Prism::NextNode]
@@ -204,9 +208,10 @@ module Sigfactory
     # @rbs body: Prism::Node
     # @rbs name: String
     # @rbs kind: Symbol
-    #: (Prism::CallNode, Prism::Node, String, Symbol) -> bool
-    def self.body_of?(call, body, name, kind)
-      return false unless KINDS.fetch(kind).include?(call.name) && (call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode))
+    # @rbs seen: bool
+    #: (Prism::CallNode, Prism::Node, String, Symbol, ?seen: bool) -> bool
+    def self.body_of?(call, body, name, kind, seen: false)
+      return false unless KINDS.fetch(kind).include?(call.name) && (seen || call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode))
 
       arguments = call.arguments&.arguments || []
       return call.block.equal?(body) || given?(arguments.first, body) if kind == :default_scope

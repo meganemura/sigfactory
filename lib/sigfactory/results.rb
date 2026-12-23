@@ -176,15 +176,25 @@ module Sigfactory
       :reason #: String?
     )
 
+    # What a method hands its block, a type for each place.
+    Block = Data.define(
+      :owner, #: String
+      :name, #: String
+      :singleton, #: bool
+      :types #: Array[String]
+    )
+
     # What Signatures writes from: every decision of a round. parameters
     # are Parameters' decisions, each for a parameter of a method, and
     # interfaces those of Interfaces, made after the last round for the
-    # parameters that have none.
+    # parameters that have none, and blocks what the blocks of the methods
+    # take (BlockTypes), made last.
     Decisions = Data.define(
       :methods, #: Array[Decision]
       :variables, #: Array[Variable]
       :parameters, #: Array[Parameters::Decision]
-      :interfaces #: Array[Interfaces::Decision]
+      :interfaces, #: Array[Interfaces::Decision]
+      :blocks #: Array[Block]
     )
 
     class Decisions
@@ -192,11 +202,12 @@ module Sigfactory
       # @rbs variables: Array[Variable]
       # @rbs parameters: Array[Parameters::Decision]
       # @rbs interfaces: Array[Interfaces::Decision]
-      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision]) -> void
-      def initialize(methods:, variables:, parameters:, interfaces: []) = super
+      # @rbs blocks: Array[Block]
+      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block]) -> void
+      def initialize(methods:, variables:, parameters:, interfaces: [], blocks: []) = super
     end
 
-    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: []) #: Decisions
+    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: [], blocks: []) #: Decisions
 
     # The types a result or a variable may not be. untyped as a whole would
     # say nothing; self, instance, and class mean another type in each
@@ -594,8 +605,8 @@ module Sigfactory
       # nil and false, joined with the write's own type. A variable with no
       # decided type, as one another class or a reflective write may change,
       # leaves the body untyped.
-      if !method.singleton && found.body == "untyped" && found.returns.empty? && (memo = memos[[place, method.name]])
-        kept = memo_type(variables[[method.owner, memo[0]]]&.type, memo[1])
+      if found.body == "untyped" && found.returns.empty? && (memo = memos[[place, method.name]])
+        kept = memo_type(variables[[method.owner, method.singleton ? "self.#{memo[0]}" : memo[0]]]&.type, memo[1])
         return typed(kept, "its result", " (the def at #{place}), #{left}") if kept
       end
 
@@ -696,7 +707,7 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs ancestors: Hash[String, Array[String]]?
     # hosted, where the caller gives it, is what is known of the classes
-    # and modules (a research switch, `SIGFACTORY_MODULE_VARIABLES=1`). A
+    # and modules. A
     # module's variable lives on the objects of the classes that mix the
     # module in, so its writes are every write that can land on such an
     # object (Receivers.shared?), the module's own and its hosts' alike,
@@ -760,7 +771,11 @@ module Sigfactory
             in_module ? Receivers.shared?(hosted, owner.delete_prefix("::"), other.delete_prefix("::")) : within.include?(other) && mixed.include?(other.delete_prefix("::"))
           end
           writes = (writes + landing).uniq
-          writer = external.find { |klass, variable| variable == name && Receivers.shared?(hosted, owner.delete_prefix("::"), klass.delete_prefix("::")) }&.first
+          reader = owner.delete_prefix("::")
+          writer = external.find do |klass, variable|
+            other = klass.delete_prefix("::")
+            variable == name && Receivers.shared?(hosted, reader, other) && !(within.include?(klass) && unmixed?(hosted, reader, other))
+          end&.first
           # A host may read a module's variable before any write.
           family ||= in_module
           in_module = false
@@ -865,6 +880,24 @@ module Sigfactory
       return true if hierarchy.parents.key?(host) || hierarchy.views.include?(host)
 
       hierarchy.modules.include?(host) && lone_path?(hierarchy, host, seen)
+    end
+
+    # The modules of Ruby and its standard libraries that every object has.
+    EVERYWHERE = %w[Kernel PP::ObjectMixin JSON::Ext::Generator::GeneratorMethods::Object].to_set.freeze #: Set[String]
+
+    # Whether a module of the texts is mixed into nothing they show, so its
+    # attribute writer runs on no object of the reader's class. The class's
+    # superclasses must all be known, since a library's class may mix in a
+    # module that the texts only reopen. Workspace.mixed_writes counts a
+    # writer whose module a text may mix in unseen.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs reader: String
+    # @rbs writer: String
+    #: (Receivers::Hierarchy, String, String) -> bool
+    def self.unmixed?(hierarchy, reader, writer)
+      return false if EVERYWHERE.include?(writer) || hierarchy.open.include?(writer) || !hierarchy.modules.include?(writer)
+
+      !hierarchy.hosts.key?(writer) && !hierarchy.modules.include?(reader) && Receivers.ancestry(hierarchy.parents, reader).last
     end
 
     # The modules the classes mix in, and the modules those mix in.
@@ -1114,6 +1147,18 @@ module Sigfactory
     #: (String) -> bool
     def self.keys_lost?(type) = arms(type).any? { _1.start_with?("::Hash[::Symbol,") }
     
+    # The hash of a method whose values are hashes with lost keys, with
+    # nothing said of what is in it, nil where one is anything else.
+    # @rbs types: Array[String]
+    #: (Array[String]) -> String?
+    def self.lost_hash(types)
+      all = types.flat_map { spelled(_1) }.uniq - ["bot"]
+      hashes = all.select { _1.start_with?("::Hash[") }
+      return nil if hashes.empty? || (all - hashes - ["nil"]).any?
+
+      all.include?("nil") ? "::Hash[untyped, untyped] | nil" : "::Hash[untyped, untyped]"
+    end
+
     # Why the type may not be written, as the words a reason ends with, or
     # nil when it may. selfs is true for a method's result, where
     # self is written: it means the object that the method is called on.

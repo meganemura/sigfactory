@@ -229,6 +229,20 @@ end
     ["enum_for(:each_pair, 1)", "respond_to?(:instance_variable_set)", "label(:send)"].each { assert_empty Sigfactory::Outline.variable_sets(_1), _1 }
   end
 
+  # A call and a &:name of a kept name define nothing, so an app that
+  # freezes its lists keeps the types of destroy.
+  def test_a_kept_name_counts_where_a_text_may_define_it
+    found = lambda do |text|
+      texts = { "app/box.rb" => text }
+      Sigfactory::ClosedWorld.defined_names(Sigfactory::Redefined.definitions(texts), texts, %w[is_a? run_callbacks]).keys
+    end
+    assert_equal ["is_a?"], found.("class Box\n  def is_a?(_) = true\nend\n")
+    assert_equal ["run_callbacks"], found.("Box.define_method(:run_callbacks) { |*| 1 }\n")
+    assert_equal ["run_callbacks"], found.("class Box\n  %w[run_callbacks].each { |name| define_method(name) { 1 } }\nend\n")
+    assert_equal ["is_a?"], found.("Box.class_eval \"def is_a?(_) = true\"\n")
+    assert_empty found.("class Box\n  def run = run_callbacks(:save) { is_a?(Box) }\n  def self.make(name) = define_method(name) { 1 }\nend\n")
+  end
+
   # A block that a literal's own core iterator yields to writes on the
   # caller's self; any other block may run with another self.
   def test_a_core_iterator_block_on_a_literal_writes_on_self
