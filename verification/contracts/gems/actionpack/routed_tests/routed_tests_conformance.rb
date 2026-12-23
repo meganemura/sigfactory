@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# Makes an integration test, and a system test where Capybara is there,
-# of a route set of its own, and hands the contract the path each gives
-# for a named route it does not define.
+# Makes an integration test, a test of a controller, and a system test where
+# Capybara is there, of a route set of its own, and hands the contract the
+# path each gives for a named route it does not define.
 #
 # It runs on the archives: the form installs the locked actionpack, and
 # its locked dependencies, for a child Ruby, and holds the files to the
@@ -40,8 +40,36 @@ Contracts::Conformance.run("routed_tests", on: :archives, dependencies_of: %w[ac
   check.holds("a class that includes the runner defines no route helper of its own") do
     !runner.class.method_defined?(:shelf_path)
   end
+  # A controller takes the helpers of the app's routes, as the Action
+  # Controller railtie has it do, and the test helper gives the test the
+  # routes.
+  named = nil
+  if check.part?(:controller)
+    require "action_controller/test_case"
+    Object.const_set(:ShelvesController, Class.new(ActionController::Base) { include routes.url_helpers })
+    made = lambda do |name, &body|
+      kind = Class.new(ActionController::TestCase)
+      Object.const_set(name, kind)
+      kind.class_eval(&body) if body
+      kind.new("test_it").tap do |test|
+        test.instance_variable_set(:@routes, routes)
+        test.setup_controller_request_and_response
+      end
+    end
+    named = made.call(:ShelvesControllerTest)
+    told = made.call(:OtherTest) { tests ShelvesController }
+    check.holds("a test of a controller defines no route helper of its own") { !named.class.method_defined?(:shelf_path) }
+    check.holds("a test that names its controller answers the path") { told.shelf_path(3) == "/shelves/3" }
+    check.holds("a test of a controller answers no polymorphic route") do
+      named.polymorphic_path([:shelf, { id: 3 }])
+      false
+    rescue NoMethodError
+      true
+    end
+  end
   paths = check.observing do
-    { Contracts::RoutedTests::INTEGRATION => integration.shelf_path(3), Contracts::RoutedTests::RUNNER => runner.shelf_path(3) }
+    { Contracts::RoutedTests::INTEGRATION => integration.shelf_path(3), Contracts::RoutedTests::RUNNER => runner.shelf_path(3),
+      Contracts::RoutedTests::CONTROLLER => named&.shelf_path(3) }.compact
   end
 
   begin

@@ -22,8 +22,22 @@ module Sigfactory
     # A text without one of these words makes no such class and takes no method.
     HANDS: Regexp
 
+    # A text without one of these words mixes nothing in.
+    MIXES: Regexp
+
+    # The label of a prepend that names its module. Where a text defines the
+    # module, its methods are definitions too.
+    PREPENDED: Regexp
+
     # What a superclass is written as where it makes a new class of its own.
     MAKES: Array[[ String, Symbol ]]
+
+    # The same as an outline keeps it, which it does only where the call does
+    # not spell every member.
+    UNSPELLED: Regexp
+
+    # A name that a text writes for a class or a module.
+    CONSTANT: Regexp
 
     # A class or module that an unread text states: the last names of what it
     # stands below and of what it mixes in, and its methods with the side of
@@ -94,6 +108,10 @@ module Sigfactory
 
     @named: Hash[String, Array[Redefined::Definition]]
 
+    @unspelled: Hash[String, String]
+
+    @definitions: Array[Redefined::Definition]
+
     # The classes and modules of the unread texts.
     attr_reader unread: Array[Space]
 
@@ -121,6 +139,24 @@ module Sigfactory
     # @rbs name: String
     # : (String) -> String?
     def taken: (String) -> String?
+
+    # The place of a body that no namespace lists and that may answer the name
+    # on an object that runs the methods of the owners, each with whether its
+    # class methods are meant. listed says whether a namespace lists the name
+    # of an owner on a side, and ran whether the boot ran a definition, so that
+    # the namespaces list what it made.
+    # @rbs name: String
+    # @rbs owners: Set[[String, bool]]
+    # @rbs listed: ^(String, bool) -> bool
+    # @rbs ran: ^(Redefined::Definition) -> bool
+    # : (String, Set[[String, bool]], ^(String, bool) -> bool, ^(Redefined::Definition) -> bool) -> String?
+    def unlisted: (String, Set[[ String, bool ]], ^(String, bool) -> bool, ^(Redefined::Definition) -> bool) -> String?
+
+    # The place of any body of the texts that has the name, or of a definition
+    # whose name no text says: what may stand above a loose class.
+    # @rbs name: String
+    # : (String) -> String?
+    def anywhere: (String) -> String?
 
     # The place of a definition of the name that may answer ahead of a listed
     # method, or nil. listed says whether a namespace lists the method of an
@@ -172,6 +208,19 @@ module Sigfactory
     # : (String) -> String
     def last: (String) -> String
 
+    # The classes and modules whose bodies mix in what no constant names, as
+    # `include Module.new { ... }` and `extend fields(:id)` do. An outline
+    # leaves such a mixin out.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Array[String]) -> Array[String]
+    def unnamed_mixins: (Prism::Node, Array[String]) -> Array[String]
+
+    # Whether a call that mixes modules in takes one that no constant names.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def unnamed?: (Prism::CallNode) -> bool
+
     # Whether no text settles the superclass of a class. held is what the
     # texts define, and any says that one of them writes a constant that it
     # does not name, which may then be any that no text defines.
@@ -186,7 +235,7 @@ module Sigfactory
     # A call on that class may give any other (`Struct.new(:a).then { Base }`).
     # @rbs value: Prism::Node?
     # : (Prism::Node?) -> bool
-    def makes?: (Prism::Node?) -> bool
+    def self.makes?: (Prism::Node?) -> bool
 
     # @rbs path: String
     # @rbs outline: Outline::Namespace
@@ -213,11 +262,11 @@ module Sigfactory
     # than a literal, and whether a text writes one it does not name.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> [Set[String], bool]
-    def values: (Hash[String, String]) -> [ Set[String], bool ]
+    def self.given_constants: (Hash[String, String]) -> [ Set[String], bool ]
 
     # Whether a value may be a class with a superclass of the project's.
     # @rbs value: Prism::Node
     # : (Prism::Node) -> bool
-    def class?: (Prism::Node) -> bool
+    def self.class?: (Prism::Node) -> bool
   end
 end

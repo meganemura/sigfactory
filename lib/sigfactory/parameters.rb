@@ -9,6 +9,7 @@ require_relative "closed_world"
 require_relative "computed_names"
 require_relative "elsewhere"
 require_relative "facts"
+require_relative "captured_self"
 require_relative "results"
 require_relative "ruby_calls"
 require_relative "settled_sends"
@@ -842,6 +843,8 @@ module Sigfactory
             refused[name] ||= "the value passed at #{place} is an instance variable that may be nil there, and a guard may hold it, which sigfactory notes only after the rounds, #{left}"
           elsif (refusal = Results.unwritten(type))
             refused[name] ||= "the value passed at #{place} is #{refusal}, #{left}"
+          elsif CapturedSelf.said?(type) && (method.name == "initialize" || ![nil, "self"].include?(call.receiver))
+            refused[name] ||= "the value passed at #{place} is `#{type}`, which speaks of the caller's own object, #{left}"
           else
             passed.fetch(name) << type
           end
