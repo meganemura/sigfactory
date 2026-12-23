@@ -370,6 +370,18 @@ module Sigfactory
       Declarations.read(@workspace.root, project.libraries(SIGNATURE), cache: File.join(@workspace.root, Workspace::CACHE))
     end
 
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Project, Facts) -> AnsweringClasses
+    def answering_classes(project, facts)
+      declared = lambda do
+        # Each name with the modules it is in, which the library has as well.
+        outside = (facts.outside || []).flat_map { |row| (parts = row.namespace.name.split("::")).each_index.map { parts.first(_1 + 1).join("::") } }
+        declarations(project).names.to_set.merge(outside)
+      end #: ^() -> Set[String]
+      AnsweringClasses.new(facts, ->(path) { text_of(path) }, declared: declared) { outlines(project, facts) }
+    end
+
     # The classes and modules of the code the Steepfile checks and the
     # autoloaders do not load.
     # @rbs project: Project
@@ -438,7 +450,7 @@ module Sigfactory
       end
       wanted = scope(paths, project, facts) or return 2
       checked = checked(project, facts, wanted, untyped: !shelf.nil?)
-      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, AnsweringClasses.new(facts, ->(path) { text_of(path) }) { outlines(project, facts) }))
+      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts)))
       found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
       report(result, json: json, shelf: !shelf.nil?, reads: reads)
@@ -1196,7 +1208,7 @@ module Sigfactory
     #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose(project, facts, denied, unsaved, paths, untyped:)
       checked = checked(project, facts, paths, untyped: untyped)
-      explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, AnsweringClasses.new(facts, ->(path) { text_of(path) }) { outlines(project, facts) })
+      explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts))
     end
 
     # What the checker says of the files, without the refusals of a call on an

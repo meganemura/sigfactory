@@ -125,6 +125,11 @@ module Sigfactory
     # : (Project) -> Declarations
     def declarations: (Project) -> Declarations
 
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> AnsweringClasses
+    def answering_classes: (Project, Facts) -> AnsweringClasses
+
     # The classes and modules of the code the Steepfile checks and the
     # autoloaders do not load.
     # @rbs project: Project
