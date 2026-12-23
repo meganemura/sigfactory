@@ -30,6 +30,9 @@ module Sigfactory
 
     COPIES: Regexp
 
+    # The calls that put a module ahead of the class itself.
+    FIRST: Set[Symbol]
+
     # A text without one of these words opens no class in a block.
     OPENS: Regexp
 
@@ -143,29 +146,31 @@ module Sigfactory
     # constant does that is written with a value.
     attr_reader loose: Set[String]
 
-    @made: Array[Made]
-
-    @open: Array[Redefined::Definition]
-
-    @named: Hash[String, Array[Redefined::Definition]]
-
-    @structs: Hash[String, String]
+    @definitions: Array[Redefined::Definition]
 
     @unspelled: Hash[String, String]
 
-    @definitions: Array[Redefined::Definition]
+    @structs: Hash[String, String]
 
-    @class_known: bool
+    @named: Hash[String, Array[Redefined::Definition]]
 
-    @fresh: Hash[String, String]
+    @open: Array[Redefined::Definition]
 
-    @spread: Hash[String?, String]
+    @made: Array[Made]
 
-    @taken_any: String?
+    @spec_words: Set[String]
 
     @taken: Hash[String, String]
 
-    @spec_words: Set[String]
+    @taken_any: String?
+
+    @spread: Hash[String?, String]
+
+    @fresh: Hash[String, String]
+
+    @class_known: bool
+
+    @spread_first: Set[String?]
 
     # The classes and modules of the unread texts.
     attr_reader unread: Array[Space]
@@ -184,6 +189,10 @@ module Sigfactory
     # nothing above it, as `Class.new.include(Loud)` does, by the last name,
     # each with the place. No other class stands above that one but Object.
     attr_reader fresh: Hash[String, String]
+
+    # The ones among them that a text prepends. Such a module stands ahead of a
+    # class that holds it already, where an include or an extend adds nothing.
+    attr_reader spread_first: Set[String?]
 
     # The variables that an unread text writes, each with the place: by the
     # class and the name where the write is on self in a class statement, and
@@ -315,6 +324,12 @@ module Sigfactory
     # : (Hash[String, String]) -> Set[String]?
     def imported: (Hash[String, String]) -> Set[String]?
 
+    # The last names of the constants that a call mixes into what no constant
+    # names, as `mods.each { |mod| Late.include(mod) }` does.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def given_unnamed: (Prism::Node) -> Array[String]
+
     # The full name of a class or module statement in the nesting.
     # @rbs node: Prism::ClassNode | Prism::ModuleNode
     # @rbs nesting: Array[String]
@@ -342,6 +357,14 @@ module Sigfactory
     # @rbs moved: bool
     # : (String, Prism::Node, String?, bool) -> void
     def spread_in: (String, Prism::Node, String?, bool) -> void
+
+    # The same in a string of code. A string with a part that the text does not
+    # spell may mix in any module, where a part that it spells names a mixer.
+    # @rbs path: String
+    # @rbs code: Prism::Node?
+    # @rbs line: Integer
+    # : (String, Prism::Node?, Integer) -> void
+    def spread_in_code: (String, Prism::Node?, Integer) -> void
 
     # The classes whose superclass is a struct made where they are opened, each
     # with that call as written.
