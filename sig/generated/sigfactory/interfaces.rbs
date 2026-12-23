@@ -294,12 +294,30 @@ module Sigfactory
     # : (Array[Parameters::Call], Hash[String, String]) -> (^(String, Prism::CallNode) -> bool)
     def self.once: (Array[Parameters::Call], Hash[String, String]) -> ^(String, Prism::CallNode) -> bool
 
-    # Whether a text of the app may give a name a method of its own, by a
-    # def or another way, on any class: Needs reads what a `raise`, a `nil?`
-    # or a `!` does only where none does.
+    # Whether the app may give a name of Ruby's or Rails' a method of its
+    # own on any class: Needs reads what a `raise`, a `nil?`, or a `!` does
+    # only where nothing does. That is a definition of the texts, a method
+    # that the booted app holds on a class of its own, and a text that spells
+    # the name where a call may take it, since a macro of any library may
+    # make a method of it, as `config_accessor :raise` does.
     # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
-    # : (Array[Redefined::Definition]) -> (^(Symbol) -> bool)
-    def self.replaced: (Array[Redefined::Definition]) -> ^(Symbol) -> bool
+    # @rbs texts: Hash[String, String] -- all of the app's code
+    # @rbs held: Set[String] -- the names of the methods on the classes of the booted app
+    # : (Array[Redefined::Definition], Hash[String, String], Set[String]) -> (^(Symbol) -> bool)
+    def self.replaced: (Array[Redefined::Definition], Hash[String, String], Set[String]) -> ^(Symbol) -> bool
+
+    # The calls that a symbol or a string names a method for, which run it
+    # and make none.
+    RUNS: Array[Symbol]
+
+    # The names that a text spells, as a symbol or a string, where a macro
+    # may take one for a method to make. `&:name`, an argument of RUNS, the
+    # value of a setting (`config.on_error = :raise`), and the key of an
+    # option that is true or false (`skip_before_action :a, raise: false`)
+    # make none.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.handed_on: (String) -> Array[String]
 
     # Whether each Rollback that the texts name is raised in the block of a
     # transaction itself, where Needs reads it. Raised by a method that the
@@ -504,6 +522,10 @@ module Sigfactory
       def value?: (Prism::node) { (Prism::CallNode) -> bool } -> bool
 
       private
+
+      # @rbs location: Prism::Location
+      # : (Prism::Location) -> bool
+      def within?: (Prism::Location) -> bool
 
       # @rbs node: Prism::ArgumentsNode
       # @rbs place: [Integer, Integer]

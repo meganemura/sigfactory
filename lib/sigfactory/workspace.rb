@@ -3103,7 +3103,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       whole = apart.merge(texts)
       definitions = Redefined.definitions(whole)
       known.makes.merge(writer.makers(definitions))
-      needs = Needs.new(texts, Interfaces.targets(calls, doubted, known), once: Interfaces.once(calls, whole), replaced: Interfaces.replaced(definitions))
+      held = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
+      needs = Needs.new(texts, Interfaces.targets(calls, doubted, known), once: Interfaces.once(calls, whole), replaced: Interfaces.replaced(definitions, whole, held))
       rows, refused = Interfaces.candidates(needs, known)
       return refused if rows.empty?
 

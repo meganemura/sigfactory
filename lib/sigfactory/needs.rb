@@ -552,7 +552,10 @@ module Sigfactory
 
         if node.name == :! && node.arguments.nil?
           inner = truth(receiver, way)
-          return inner.nil? ? nil : !inner
+          return inner.nil? ? nil : !inner unless inner == false && node.safe_navigation?
+
+          # nil&.! gives nil, and false&.! gives true.
+          return holds?(receiver, way) ? @reading != :null : nil
         end
         return nil unless holds?(receiver, way)
         return false if node.safe_navigation? && @reading == :null

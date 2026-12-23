@@ -324,15 +324,59 @@ module Sigfactory
       end
     end
 
-    # Whether a text of the app may give a name a method of its own, by a
-    # def or another way, on any class: Needs reads what a `raise`, a `nil?`
-    # or a `!` does only where none does.
+    # Whether the app may give a name of Ruby's or Rails' a method of its
+    # own on any class: Needs reads what a `raise`, a `nil?`, or a `!` does
+    # only where nothing does. That is a definition of the texts, a method
+    # that the booted app holds on a class of its own, and a text that spells
+    # the name where a call may take it, since a macro of any library may
+    # make a method of it, as `config_accessor :raise` does.
     # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
-    #: (Array[Redefined::Definition]) -> (^(Symbol) -> bool)
-    def self.replaced(definitions)
+    # @rbs texts: Hash[String, String] -- all of the app's code
+    # @rbs held: Set[String] -- the names of the methods on the classes of the booted app
+    #: (Array[Redefined::Definition], Hash[String, String], Set[String]) -> (^(Symbol) -> bool)
+    def self.replaced(definitions, texts, held)
       open = definitions.any? { _1.names.nil? && !_1.label.start_with?("prepend", "load of a computed path") }
       found = {} #: Hash[Symbol, bool]
-      ->(name) { found.fetch(name) { found[name] = open || definitions.any? { |each| ClosedWorld.gives?(each, name.to_s) } } }
+      spelled = nil #: Set[String]?
+      lambda do |name|
+        found.fetch(name) do
+          found[name] = open || held.include?(name.to_s) || definitions.any? { |each| ClosedWorld.gives?(each, name.to_s) } ||
+                        (spelled ||= texts.each_value.flat_map { handed_on(_1) }.to_set).include?(name.to_s)
+        end
+      end
+    end
+
+    # The calls that a symbol or a string names a method for, which run it
+    # and make none.
+    RUNS = %i[send public_send __send__ try try! respond_to? assert_predicate refute_predicate assert_not_predicate].freeze #: Array[Symbol]
+
+    # The names that a text spells, as a symbol or a string, where a macro
+    # may take one for a method to make. `&:name`, an argument of RUNS, the
+    # value of a setting (`config.on_error = :raise`), and the key of an
+    # option that is true or false (`skip_before_action :a, raise: false`)
+    # make none.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.handed_on(text)
+      found = [] #: Array[String]
+      queue = [[Prism.parse(text).value, true]] #: Array[[Prism::node, bool]]
+      while (entry = queue.pop)
+        node, takes = entry
+        spelled = Outline.spelled(node)
+        if spelled
+          found << spelled if takes
+        else
+          within = case node
+                   when Prism::BlockArgumentNode, Prism::InterpolatedStringNode then false
+                   when Prism::AssocNode then !node.value.is_a?(Prism::TrueNode) && !node.value.is_a?(Prism::FalseNode)
+                   when Prism::CallNode then !RUNS.include?(node.name) && !node.attribute_write?
+                   when Prism::ArgumentsNode then takes
+                   else true
+                   end
+          node.compact_child_nodes.each { queue << [_1, within] }
+        end
+      end
+      found
     end
 
     # Whether each Rollback that the texts name is raised in the block of a
@@ -688,26 +732,24 @@ module Sigfactory
         @guarded = false
         @scope = tree
         @value = nil
-        @place = place = [line, column] #: [Integer, Integer]
+        @place = [line, column] #: [Integer, Integer]
         @calls = [] #: Array[Prism::CallNode]
         queue = [tree] #: Array[Prism::node]
         while (node = queue.pop)
           location = node.location
-          next if (place <=> [location.start_line, location.start_character_column]).to_i.negative?
-          next if (place <=> [location.end_line, location.end_character_column]).to_i.positive?
+          next unless within?(location)
 
           case node
           when Prism::CallNode
             @starts << location.start_line
             @calls << node
-            block = node.block&.location
-            @guarded ||= !block.nil? && line.between?(block.start_line, block.end_line) && !plain.call(node)
+            @guarded ||= !node.block.nil? && within?(node.block.location) && !plain.call(node)
           when Prism::LambdaNode then @guarded = true
           when Prism::SuperNode, Prism::ForwardingSuperNode then @starts << location.start_line
           when Prism::BeginNode then @guarded ||= !node.rescue_clause.nil? || Needs.escapes?(node.ensure_clause)
           when Prism::RescueModifierNode then @guarded = true
           when Prism::DefNode then @scope = node
-          when Prism::ArgumentsNode then @value ||= argument(node, place)
+          when Prism::ArgumentsNode then @value ||= argument(node, @place)
           end
           queue.concat(node.compact_child_nodes)
         end
@@ -743,6 +785,12 @@ module Sigfactory
       def value?(node, &own) = holds?(node, [], &own)
 
       private
+
+      # @rbs location: Prism::Location
+      #: (Prism::Location) -> bool
+      def within?(location)
+        (@place <=> [location.start_line, location.start_character_column]).to_i >= 0 && (@place <=> [location.end_line, location.end_character_column]).to_i <= 0
+      end
 
       # @rbs node: Prism::ArgumentsNode
       # @rbs place: [Integer, Integer]

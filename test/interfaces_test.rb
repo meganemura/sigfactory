@@ -82,15 +82,28 @@ class InterfacesTest < Minitest::Test
     refute Interfaces.at_every_call?(decision(["name"], body: "untyped", block: true))
   end
 
-  def test_a_name_of_rubys_own_that_a_text_gives_a_method
-    replaced = ->(text) { Interfaces.replaced(Sigfactory::Redefined.definitions({ "q.rb" => text })) }
+  def test_a_name_of_rubys_own_that_the_app_gives_a_method
+    replaced = ->(text, held = []) { Interfaces.replaced(Sigfactory::Redefined.definitions({ "q.rb" => text }), { "q.rb" => text }, held.to_set) }
+    of = ->(line) { replaced.("class Q\n  def title = 1\n  #{line}\nend") }
 
-    refute replaced.("class Q\n  def title = 1\nend").call(:raise)
+    refute of.("").call(:raise)
     ["def raise = :ok", "alias raise title", "alias_method :raise, :title", "define_method(:raise) { :ok }", "attr_reader :raise", "delegate :raise, to: :title", "define_method(NAME) { :ok }"].each do |line|
-      assert replaced.("class Q\n  def title = 1\n  #{line}\nend").call(:raise), line
+      assert of.(line).call(:raise), line
     end
-    assert replaced.("class Q\n  alias nil? title\nend").call(:nil?)
-    refute replaced.("class Q\n  alias nil? title\nend").call(:!)
+    assert of.("alias nil? title").call(:nil?)
+    refute of.("alias nil? title").call(:!)
+
+    # A macro of a library may make a method of any name it is given.
+    ["config_accessor :raise", "config_accessor NAME", "event :raise do\n  end", "store_accessor :settings, %w[raise name]", "NAMES = %i[name raise]",
+     "store_accessor :settings, *names", "setting \"ra\" \"ise\"", "setting \"\\x72aise\"", "enum :status, raise: 0", "setting :a, raise: { default: 1 }"].each do |line|
+      assert_equal line != "store_accessor :settings, *names", of.(line).call(:raise), line
+    end
+    ["skip_before_action :a, raise: false", "config.on_error = :raise", "all.each(&:raise)", "send(:raise)", "puts \"\#{title} raise\"", "puts \"\#{title}raise\"", "translate \"a\", raise: true"].each do |line|
+      refute of.(line).call(:raise), line
+    end
+    # The booted app holds what a name that no text spells gave.
+    assert replaced.("class Q\n  store_accessor :settings, *names\nend", ["raise"]).call(:raise)
+    refute replaced.("class Q\n  store_accessor :settings, *names\nend", ["title"]).call(:raise)
   end
 
   def test_a_def_that_takes_a_block
@@ -204,6 +217,16 @@ class InterfacesTest < Minitest::Test
     text = "def one = (\"あああ\"; m(7); (m(8) rescue 1))\n"
     [["m(7)", false], ["m(8)", true]].each do |call, guarded|
       assert_equal [[1], guarded], around(text, 1, text.index(call) + 2), call
+    end
+  end
+
+  # A call that raises ahead of its own block, on the block's line, is no
+  # call inside it.
+  def test_a_call_is_guarded_only_inside_the_block
+    text = "m(7) { m(8) }\nn(1, 2) { 1 }.then(m(9)) { |x| m(x) }\n"
+    { "m(7)" => false, "m(8)" => true, "n(1" => false, "m(9)" => false, "m(x)" => true }.each do |call, guarded|
+      line = text[0...text.index(call)].count("\n")
+      assert_equal guarded, around(text, line + 1, text.lines[line].index(call)).last, call
     end
   end
 

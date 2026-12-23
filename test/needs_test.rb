@@ -44,6 +44,18 @@ class NeedsTest < Minitest::Test
     end
   end
 
+  # nil&.! gives nil, which is as false as nil is, and false&.! gives true.
+  def test_a_safe_navigation_of_a_negation_leaves_nil_as_it_is
+    asked = ->(body) { %i[value null falsy].to_h { [_1, needs(body, reading: _1).keys - ["!"]] } }
+
+    assert_equal({ value: ["title"], null: ["title"], falsy: [] }, asked.("return 1 if x&.!\nx.title"))
+    assert_equal({ value: [], null: [], falsy: ["title"] }, asked.("return 1 unless x&.!\nx.title"))
+    assert_equal({ value: ["title"], null: [], falsy: ["title"] }, asked.("return 1 unless x&.! || x\nx.title"))
+    assert_equal({ value: [], null: [], falsy: [] }, asked.("return 1 unless nil&.!\nx.title"))
+    assert_equal({ value: ["title"], null: [], falsy: [] }, asked.("return 1 if !x\nx.title"))
+    assert_equal [nil, true, false], [nil, false, true].map { _1&.! }
+  end
+
   # "title" is asked on every way, and first where nothing else ran ahead.
   def test_a_call_that_every_run_makes_is_asked_first
     ["x.title", "x.title.to_s", "\"a \#{x.title}\"", "y = x\ny.title", "return x.title", "[x.title]", "if x.title then 1 end", "x.title && other",
