@@ -29,6 +29,16 @@ class ParametersTest < Minitest::Test
 
   def decide(method, calls, names = []) = P.decide([method], calls, names).to_h { [_1.parameter, _1.type || _1.reason] }
 
+  # The checkers name no declaration for a read of a tuple or a record.
+  def test_a_read_of_a_tuple_or_a_record_reaches_the_method_of_array_or_hash
+    assert_equal ["::Array#first"], P.answered([], "first", "[::Integer, ::String]")
+    assert_equal ["::Array#first"], P.answered([], "first", "([::Integer, ::String] | nil)")
+    assert_equal ["::Hash#fetch"], P.answered([], "fetch", "{ id: ::Integer }")
+    assert_equal ["::Crate#first"], P.answered(["::Crate#first"], "first", "[::Integer, ::String]")
+    assert_empty P.answered([], "first", "::Crate")
+    assert_empty P.answered([], "first", nil)
+  end
+
   # `1 + crate` runs a private coerce, and no text shows it.
   def test_a_name_ruby_itself_calls_leaves_every_parameter_untyped
     assert_equal({ "item" => "Ruby itself may call a method named coerce, private or not, so sigfactory leaves its parameters untyped" },

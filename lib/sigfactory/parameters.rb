@@ -50,6 +50,20 @@ module Sigfactory
       :spread #: String?
     )
 
+    # The methods a typed call reached. The checkers write the places of a
+    # tuple and the keys of a record as methods of their own and name no
+    # declaration for them, though Array or Hash answers the call, and a
+    # definition of the code may stand in place of theirs (ReplacedCalls).
+    # @rbs reached: Array[String]
+    # @rbs name: String
+    # @rbs type: String?
+    #: (Array[String], String, String?) -> Array[String]
+    def self.answered(reached, name, type)
+      return reached unless reached.empty? && type
+
+      Results.arms(type).filter_map { |arm| { "[" => "::Array##{name}", "{" => "::Hash##{name}" }[arm[0].to_s] }.uniq.sort
+    end
+
     # A name found in the text of the checked code: a symbol or a string
     # that something may call by name ("symbol", "string"), or a call of
     # the send family whose name is no literal ("dynamic", or "public" when
