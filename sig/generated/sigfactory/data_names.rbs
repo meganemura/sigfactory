@@ -65,6 +65,29 @@ module Sigfactory
     # counts by itself.
     PLAIN_KEYS: Array[String]
 
+    # What stands before the words of a call by whose names a library may run
+    # a method, but hands it no argument. Such a name counts for a method
+    # that a call with none may run, whose body then holds the defaults.
+    BARE: String
+
+    # The macros that make the method of a name, and read a record or its class
+    # by it.
+    MADE: Hash[Symbol, Array[Integer]]
+
+    # The macros whose names Active Support runs as callbacks, with a block at
+    # most, and those whose names Active Model reads to check the value. The
+    # callbacks of a save are left out: Active Admin has macros of the same
+    # names that hand the method the record.
+    RUN: Array[Symbol]
+
+    # Their conditions, which run the same way.
+    CONDITIONS: Array[String]
+
+    # What stands before the name of a call on the object of the class around,
+    # which the body of a def of that class makes outside every block. A method
+    # that a class apart from it defines is then none that answers.
+    ON_SELF: String
+
     # What draws a route.
     ROUTES: Array[Symbol]
 
@@ -114,10 +137,28 @@ module Sigfactory
     # What the claims on the calls ask for and the texts do not leave: the
     # methods that a definition of the texts may give another body, and the
     # words of what would hand a method on.
+    #
+    # related gives, for each class of the booted app, the other classes whose
+    # methods its objects run or that run its own.
     # @rbs names: Array[Parameters::Name]
     # @rbs texts: Hash[String, String]
-    # : (Array[Parameters::Name], Hash[String, String]) -> Array[String]
-    def self.lost: (Array[Parameters::Name], Hash[String, String]) -> Array[String]
+    # @rbs related: Hash[String, Array[String]]
+    # : (Array[Parameters::Name], Hash[String, String], ?Hash[String, Array[String]]) -> Array[String]
+    def self.lost: (Array[Parameters::Name], Hash[String, String], ?Hash[String, Array[String]]) -> Array[String]
+
+    # The words that would take the claim on a name away, a call on self with
+    # the class that it is written in.
+    # @rbs name: Parameters::Name
+    # : (Parameters::Name) -> Array[String]
+    def self.asked: (Parameters::Name) -> Array[String]
+
+    # Whether a definition is a def for the objects of a class that no object of
+    # the owner is of. A module may be in any class, so its def is none.
+    # @rbs definition: Redefined::Definition
+    # @rbs owner: String
+    # @rbs related: Hash[String, Array[String]]
+    # : (Redefined::Definition, String, Hash[String, Array[String]]) -> bool
+    def self.apart?: (Redefined::Definition, String, Hash[String, Array[String]]) -> bool
 
     # Whether a text spells the name of a call that takes a name, as a name
     # and not as data: `form["method"]` holds no method. A string, such as the
@@ -148,6 +189,12 @@ module Sigfactory
     # @rbs tree: Prism::Node
     # : (Prism::Node) -> Hash[Prism::Node, Array[String]]
     def self.in: (Prism::Node) -> Hash[Prism::Node, Array[String]]
+
+    # The calls on self that a def of a class makes outside every block, by the
+    # node. A block may run on another object, or hold a def of another class.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Set[Prism::Node]
+    def self.own_calls: (Prism::Node) -> Set[Prism::Node]
 
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> Array[[Prism::Node, Array[String]]]

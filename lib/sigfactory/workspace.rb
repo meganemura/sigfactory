@@ -3670,7 +3670,7 @@ module Sigfactory
       # A send by a computed name in a template may run a method of the view,
       # which mixes in each helper, so it counts for every method.
       page_names = read_pages.flat_map { |page| Parameters.names_in(page.path, page.text, data: true) }.map { %w[dynamic public].include?(_1.how) ? _1.with(owner: nil) : _1 }
-      lost = DataNames.lost(names + page_names, sources.merge(unseen))
+      lost = DataNames.lost(names + page_names, sources.merge(unseen), plain? ? {} : writer.related_classes(overrides.loose, overrides.unread))
       if lost
         names = DataNames.settled(names, lost)
         page_names = DataNames.settled(page_names, lost)

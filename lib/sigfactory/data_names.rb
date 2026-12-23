@@ -75,6 +75,26 @@ module Sigfactory
     # counts by itself.
     PLAIN_KEYS = %w[only except class disposition formats content_type param].freeze #: Array[String]
 
+    # What stands before the words of a call by whose names a library may run
+    # a method, but hands it no argument. Such a name counts for a method
+    # that a call with none may run, whose body then holds the defaults.
+    BARE = "~bare" #: String
+    # The macros that make the method of a name, and read a record or its class
+    # by it.
+    MADE = { attribute: ALL, belongs_to: [0], has_many: [0], has_one: [0], has_and_belongs_to_many: [0], enum: [0] }.freeze #: Hash[Symbol, Array[Integer]]
+    # The macros whose names Active Support runs as callbacks, with a block at
+    # most, and those whose names Active Model reads to check the value. The
+    # callbacks of a save are left out: Active Admin has macros of the same
+    # names that hand the method the record.
+    RUN = (FILTERS + %i[before_validation after_validation after_commit after_create_commit after_update_commit after_destroy_commit after_save_commit after_rollback]).freeze #: Array[Symbol]
+    # Their conditions, which run the same way.
+    CONDITIONS = %w[if unless].freeze #: Array[String]
+
+    # What stands before the name of a call on the object of the class around,
+    # which the body of a def of that class makes outside every block. A method
+    # that a class apart from it defines is then none that answers.
+    ON_SELF = "=" #: String
+
     # What draws a route.
     ROUTES = %i[resources resource get post put patch delete match].freeze #: Array[Symbol]
 
@@ -139,23 +159,49 @@ module Sigfactory
     # What the claims on the calls ask for and the texts do not leave: the
     # methods that a definition of the texts may give another body, and the
     # words of what would hand a method on.
+    #
+    # related gives, for each class of the booted app, the other classes whose
+    # methods its objects run or that run its own.
     # @rbs names: Array[Parameters::Name]
     # @rbs texts: Hash[String, String]
-    #: (Array[Parameters::Name], Hash[String, String]) -> Array[String]
-    def self.lost(names, texts)
-      wanted = names.select { _1.how == "data" }.flat_map { _1.around.drop(1) }.uniq
+    # @rbs related: Hash[String, Array[String]]
+    #: (Array[Parameters::Name], Hash[String, String], ?Hash[String, Array[String]]) -> Array[String]
+    def self.lost(names, texts, related = {})
+      wanted = names.select { _1.how == "data" }.flat_map { asked(_1) }.uniq
       return wanted if wanted.empty?
 
       # A module of a gem that a text puts in is a library's code, as the
       # bodies that the lists speak of are.
       definitions = Redefined.definitions(texts).reject { _1.names.nil? && _1.label.match?(ClosedWorld::UNSEEN_BODY) }
-      spelled = Hash.new { |found, path| found[path] = Outline.spelled_names(Prism.parse(texts.fetch(path)).value, wanted).to_set } #: Hash[String, Set[String]]
+      words = wanted.map { _1.delete_prefix(ON_SELF).split.first.to_s }.uniq
+      spelled = Hash.new { |found, path| found[path] = Outline.spelled_names(Prism.parse(texts.fetch(path)).value, words).to_set } #: Hash[String, Set[String]]
       wanted.select do |asked|
         next holds_a_sender?(texts) if asked == HELD
         next texts.each_value.any? { |text| text.include?(asked.delete_prefix(SPELLED)) } if asked.start_with?(SPELLED)
 
-        definitions.any? { |each| ClosedWorld.gives_in_sight?(each, asked) { spelled[each.path] } }
+        word, owner = asked.delete_prefix(ON_SELF).split
+        definitions.any? { |each| ClosedWorld.gives_in_sight?(each, word.to_s) { spelled[each.path] } && !(owner && apart?(each, owner, related)) }
       end
+    end
+
+    # The words that would take the claim on a name away, a call on self with
+    # the class that it is written in.
+    # @rbs name: Parameters::Name
+    #: (Parameters::Name) -> Array[String]
+    def self.asked(name) = name.around.drop(1).map { |each| each.start_with?(ON_SELF) ? "#{each} #{name.owner}" : each }
+
+    # Whether a definition is a def for the objects of a class that no object of
+    # the owner is of. A module may be in any class, so its def is none.
+    # @rbs definition: Redefined::Definition
+    # @rbs owner: String
+    # @rbs related: Hash[String, Array[String]]
+    #: (Redefined::Definition, String, Hash[String, Array[String]]) -> bool
+    def self.apart?(definition, owner, related)
+      owners = definition.owners
+      family = related[owner]
+      return false if family.nil? || owners.nil? || owners.empty? || !definition.def || definition.singleton != false
+
+      owners.map { "::#{_1.delete_prefix("::")}" }.all? { |each| each != owner && related.key?(each) && !family.include?(each) }
     end
 
     # Whether a text spells the name of a call that takes a name, as a name
@@ -207,8 +253,8 @@ module Sigfactory
       names.filter_map do |name|
         next name unless name.how == "data"
 
-        how, *asked = name.around
-        name.with(how: how.to_s, around: Array.new(0)) if asked.intersect?(lost)
+        taken = asked(name).intersect?(lost)
+        name.with(how: name.around.first.to_s, around: Array.new(0), passes: taken ? nil : name.passes) if taken || name.passes
       end
     end
 
@@ -224,13 +270,38 @@ module Sigfactory
       found = {} #: Hash[Prism::Node, Array[String]]
       found.compare_by_identity
       nodes = [tree] #: Array[Prism::Node]
+      selves = own_calls(tree)
       while (node = nodes.pop)
         case node
-        when Prism::CallNode then of(node).each { |literal, names| found[literal] = names }
+        when Prism::CallNode
+          own = selves.include?(node)
+          of(node).each { |literal, names| found[literal] = own ? names.map { _1 == node.name.to_s ? "#{ON_SELF}#{_1}" : _1 } : names }
         # `config.filter_parameters += %i[token]` hides what a log shows.
         when Prism::CallOperatorWriteNode then spelled(node.value).each { found[_1] = [] } if node.read_name == :filter_parameters
         end
         nodes.concat(node.compact_child_nodes)
+      end
+      found
+    end
+
+    # The calls on self that a def of a class makes outside every block, by the
+    # node. A block may run on another object, or hold a def of another class.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Set[Prism::Node]
+    def self.own_calls(tree)
+      found = Set.new.compare_by_identity #: Set[Prism::Node]
+      nodes = [[tree, false]] #: Array[[Prism::Node, bool]]
+      while (node, inside = nodes.pop)
+        case node
+        when Prism::BlockNode, Prism::LambdaNode, Prism::SingletonClassNode then next
+        when Prism::ClassNode, Prism::ModuleNode then inside = false
+        when Prism::DefNode
+          next if node.receiver
+
+          inside = true
+        when Prism::CallNode then found << node if inside && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+        end
+        node.compact_child_nodes.each { nodes << [_1, inside] }
       end
       found
     end
@@ -260,7 +331,14 @@ module Sigfactory
         return literals(given, OWN.fetch(name)).map { [_1, asked] } if OWN.key?(name)
         return literals(given, [0]).select { _1.is_a?(Prism::StringNode) }.map { [_1, asked] } if TOLD.include?(name)
         return literals(given, [0]).map { [_1, asked + WRAPS] } if name == :receive || name == :have_received
-        return options(given, COMPARED).map { [_1, asked] } if FILTERS.include?(name)
+        bare = [BARE, *asked]
+        plain = given.grep_v(Prism::KeywordHashNode)
+        return literals(plain, MADE.fetch(name)).map { [_1, bare] } if MADE.key?(name)
+        if RUN.include?(name)
+          compared = options(given, COMPARED).map { [_1, asked] } #: Array[[Prism::Node, Array[String]]]
+          run = (literals(plain, ALL) + options(given, CONDITIONS)).map { [_1, bare] } #: Array[[Prism::Node, Array[String]]]
+          return compared + run
+        end
         return (options(given, PICKED) + (TEMPLATED.include?(name) ? literals(given, [0]) : [])).map { [_1, asked] } if RENDERS.include?(name)
         return options(given, ATTRIBUTES).map { [_1, asked] } if ELEMENTS.include?(name)
         return options(given, %w[action]).map { [_1, asked] } if ROUTES.include?(name)

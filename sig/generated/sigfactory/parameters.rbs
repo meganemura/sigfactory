@@ -114,7 +114,8 @@ module Sigfactory
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
-    # (a splat, a keyword, or for any other name).
+    # (a splat, a keyword, or for any other name), and 0 for a name by which
+    # a library runs a method with no argument (DataNames::BARE).
     class Name < Data
       attr_reader path(): String
 

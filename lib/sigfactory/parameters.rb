@@ -117,7 +117,8 @@ module Sigfactory
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
-    # (a splat, a keyword, or for any other name).
+    # (a splat, a keyword, or for any other name), and 0 for a name by which
+    # a library runs a method with no argument (DataNames::BARE).
     Name = Data.define(
       :path, #: String
       :line, #: Integer
@@ -549,7 +550,7 @@ module Sigfactory
       return "a dispatch at #{relay.path}:#{relay.line} can forward another method name, #{left}" if relay
 
       bare = called_as(method)
-      named = names.find { %w[symbol string].include?(_1.how) && _1.name == bare }
+      named = names.find { %w[symbol string].include?(_1.how) && _1.name == bare && accepts?(method, _1.passes) }
       if named
         spelled = named.how == "symbol" ? ":#{bare}" : "\"#{bare}\""
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
@@ -747,7 +748,7 @@ module Sigfactory
 
       callers = method.callers.to_set
       # `Order.send(:new, 1)` runs initialize as `Order.new(1)` does.
-      named = names.find { %w[symbol string].include?(_1.how) && _1.name == method.name || method.name == "initialize" && _1.name == "new" && %w[symbol builds].include?(_1.how) }
+      named = names.find { %w[symbol string].include?(_1.how) && _1.name == method.name && accepts?(method, _1.passes) || method.name == "initialize" && _1.name == "new" && %w[symbol builds].include?(_1.how) }
       if named
         spelled = named.how == "symbol" ? ":#{named.name}" : "\"#{named.name}\""
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
@@ -1347,7 +1348,8 @@ module Sigfactory
     #: (String, Prism::SymbolNode | Prism::StringNode, String?, String, Frame) -> Name
     def self.literal_name(path, node, owner, how, frame)
       asked = frame.data.fetch(node, nil)
-      Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: asked ? "data" : how, passes: nil, around: asked ? [how, *asked] : [])
+      bare = asked&.first == DataNames::BARE
+      Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: asked ? "data" : how, passes: bare ? 0 : nil, around: asked ? [how, *asked] - [DataNames::BARE] : [])
     end
 
     # What stands among the iterators around a call for a call that may run its
