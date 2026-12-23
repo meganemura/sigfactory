@@ -232,7 +232,7 @@ sigfactory が RBS を出力する場所は、`sig/sigfactory/` の中だけで�
 | ツール | バージョン | 見たもの |
 | --- | --- | --- |
 | rbs | 4.4.0 | [README](https://github.com/ruby/rbs)、[インライン宣言の文書](https://github.com/ruby/rbs/blob/master/docs/inline.md) |
-| Steep | 2.1.0 で実行。2.2.0 の資料も読んだ | [README](https://github.com/soutaro/steep)、[CHANGELOG](https://github.com/soutaro/steep/blob/main/CHANGELOG.md) |
+| Steep | 2.1.0 で実行。2.2.0 の資料も読んだ | [README](https://github.com/soutaro/steep)、[CHANGELOG](https://github.com/soutaro/steep/blob/master/CHANGELOG.md) |
 | gem_rbs_collection | リビジョン 0a68f5d5 で実行 | [README](https://github.com/ruby/gem_rbs_collection)、[CONTRIBUTING](https://github.com/ruby/gem_rbs_collection/blob/main/docs/CONTRIBUTING.md) |
 | rbs_rails | 0.13.1 で実行 | [README](https://github.com/pocke/rbs_rails)、[DESIGN](https://github.com/pocke/rbs_rails/blob/master/DESIGN.md)、ソース |
 | TypeProf | 0.33.2 で実行 | [README](https://github.com/ruby/typeprof) |
