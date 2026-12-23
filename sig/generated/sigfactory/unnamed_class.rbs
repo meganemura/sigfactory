@@ -19,6 +19,9 @@ module Sigfactory
   # refuses `terms` and `logger`, and it says that no signature declares the
   # defs. No signature can: the class has no name to declare it by.
   #
+  # The block of a scope is one more: Active Record makes a module of it, which
+  # the scope's relation extends itself with.
+  #
   # What the text itself gives the class or the value is known here: its defs,
   # its members, its readers and writers. For a class above it with a name,
   # `written` gives the text with a note that says so on each def, and the
@@ -35,6 +38,8 @@ module Sigfactory
 
     # The calls that make a class from a block, with the class above it.
     ABOVE: Hash[String, String?]
+
+    RELATION: String
 
     ATTRIBUTES: Hash[Symbol, Array[String]]
 

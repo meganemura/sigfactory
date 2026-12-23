@@ -75,9 +75,13 @@ class UnnamedClassTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.write(File.join(dir, "app/services/unnamed.rb"), TEXT)
-      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/unnamed.rb")
+      order = File.join(dir, "app/models/order.rb")
+      File.write(order, File.read(order).sub(/^    def newest_first.*\n/) { "#{_1}    def oldest = newest_first.last\n    def wrong = ordr(:id)\n" })
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/services/unnamed.rb", "app/models/order.rb")
       raising = TEXT.lines.each_with_index.filter_map { |line, index| index + 1 if line.include?("# raises") }
       assert_equal raising, out.lines.filter_map { Integer($1) if _1 =~ /unnamed\.rb:(\d+):/ }.uniq, out + err
+      assert_equal %w[ordr], out.lines.filter_map { _1[/order\.rb:.*does not have method `(\w+)`/, 1] }, out + err
+      refute_includes out, "not declared"
     end
   end
 end

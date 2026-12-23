@@ -24,6 +24,9 @@ module Sigfactory
   # refuses `terms` and `logger`, and it says that no signature declares the
   # defs. No signature can: the class has no name to declare it by.
   #
+  # The block of a scope is one more: Active Record makes a module of it, which
+  # the scope's relation extends itself with.
+  #
   # What the text itself gives the class or the value is known here: its defs,
   # its members, its readers and writers. For a class above it with a name,
   # `written` gives the text with a note that says so on each def, and the
@@ -39,6 +42,8 @@ module Sigfactory
 
     # The calls that make a class from a block, with the class above it.
     ABOVE = { "Class.new" => "::Object", "Struct.new" => "::Struct[untyped]", "Data.define" => "::Data", "Module.new" => nil }.freeze #: Hash[String, String?]
+
+    RELATION = "::ActiveRecord_Relation" #: String
 
     ATTRIBUTES = { attr_reader: [""], attr_writer: ["="], attr_accessor: ["", "="] }.freeze #: Hash[Symbol, Array[String]]
 
@@ -56,7 +61,7 @@ module Sigfactory
     # Whether the text may hold such a block or def at all.
     # @rbs text: String
     #: (String) -> bool
-    def self.may?(text) = text.match?(/\b(?:Class|Struct|Module)\.new\b|\bData\.define\b|\bdef\s+[a-z_]\w*\s*\.|\bdefine_singleton_method\b/)
+    def self.may?(text) = text.match?(/\b(?:Class|Struct|Module)\.new\b|\bData\.define\b|\bdef\s+[a-z_]\w*\s*\.|\bdefine_singleton_method\b|^\s*scope\b/)
 
     # @rbs @text: String
     # @rbs @known: ^(String) -> bool
@@ -96,7 +101,9 @@ module Sigfactory
         one = made.values.find { _1.block.opening_loc.start_line == node.opening_loc.start_line && _1.block.opening_loc.start_column == node.opening_loc.start_column } or next
         above = one.above or next
         singleton = "singleton(#{above[/\A[\w:]+/]})"
-        line = Implements.do_line(node)
+        # The block of a scope runs on a module, and only its defs on the
+        # relation.
+        line = Implements.do_line(node) unless above.end_with?(RELATION)
         notes[line] = singleton if line
         Implements.own_defs(node.body).each do |held|
           at = Implements.note_line(held, singleton: true)
@@ -204,6 +211,11 @@ module Sigfactory
           return if index > 1 && way[index - 2].is_a?(Prism::ConstantWriteNode)
 
           return made_by(call, node, maker, nesting)
+        end
+        if call.name == :scope && call.receiver.nil? && call.block.equal?(node)
+          model = way.first(index).filter_map { Implements.path(_1.constant_path) if _1.is_a?(Prism::ClassNode) || _1.is_a?(Prism::ModuleNode) }.join("::")
+          defs = Implements.own_defs(node.body)
+          return Made.new(block: node, above: known(model)&.+(RELATION), open: false, instance: defs.map { _1.name.to_s }, own: [])
         end
         return if Implements::OTHER_SELF.include?(call.name)
       end
