@@ -72,7 +72,8 @@ module Slots
 [/a call of send at .* names its method at run time/, "send of a computed name"],
 [/may write any instance variable by a name/, "instance variable written by a computed name"],
 [/a template writes it too/, "instance variable a template writes too"],
-[/overrides \S+, whose result a signature/, "override of a method a signature types"],
+[/may answer in its place and stays untyped/, "override that has no type"],
+[/its `super` at .* runs the method of the class/, "super of a module over a library method"],
 [/attribute writer on \S+ can store other values/, "attribute writer that may store other values"],
   ].freeze
 
