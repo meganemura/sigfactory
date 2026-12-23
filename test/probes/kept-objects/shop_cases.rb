@@ -6,7 +6,8 @@
 # that calls it with a Symbol. KO1 to KO3 are the controls, which keep their
 # type with SIGFACTORY_CLOSED_WORLD=1 and SIGFACTORY_SEEN_CALLERS=1. A form
 # that asks for every constant would open each class of the copy and hide the
-# rest: test/kept_objects_test.rb has those.
+# rest: computed_shop_cases.rb and
+# test/kept_objects_test.rb have those.
 keeper = ->(name, code = "", more = "") { "class #{name}\n  def self.one = new.call(1)\n  def call(item) = @kept = item\n  #{code}\nend\n#{more}" }
 FORMS = {
   "kept" => keeper.("Kept"),
@@ -18,7 +19,6 @@ FORMS = {
   "selfish" => keeper.("Selfish", "def go = Rails.cache.write(\"selfish\", self)"),
   "yielder" => keeper.("Yielder", "def go = yield(self)", "class YielderUser\n  def go = Yielder.new.go { |it| Rails.cache.write(\"yielder\", it) }\nend\n"),
   "bound" => keeper.("Bound", "def go = method(:call).to_proc.call(:odd)"),
-  "computed" => keeper.("Computed", "", "class ComputedUser\n  def go(name) = name.constantize.call(:odd)\nend\n").sub("def self.one", "def self.call(item) = new.call(item)\n  def self.one"),
   "written" => keeper.("Written", "", "class WrittenUser\n  def go = \"Written\".constantize.one\nend\n"),
   "opened" => keeper.("Opened", "include ActiveModel::Validations"),
   "derived" => keeper.("Derived", "", "class DerivedChild < Derived\n  def go = call(:odd)\nend\n"),
