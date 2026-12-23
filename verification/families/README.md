@@ -16,3 +16,5 @@ At commit 64e800d1f0065eeb05129ce94d31430f5d4ecb39, 81 of the forms in `c1` to `
 7. A class that a plain block opens, below a family.
 8. `super` in `def self.name`, which is nil for a class with no name.
 9. `super` in the `<=>` of a list.
+
+At commit 19d013224f5ec8a433bda44cfdb0768814e21a5a, 8 of the forms in `c1` to `c9` are a HOLE with scarp (`error` rows name a class that a plain project does not write). `hooks/` holds 56 more forms at that commit. With scarp and with Steep nine are a HOLE, and each is an `include` or `extend` that stands on no constant: `k.include(M)` in an `inherited` or `included` hook, `send(:include, M)`, `Class.new(A).include(M)`, `Class.new(A) { include M }`, `o.singleton_class.include(M)`, `B.instance_eval { extend M }`. Eight of the nine are a HOLE at 57a1d3f0 too; the ninth is a `super` in `B#to_s` below a class whose `inherited` hook includes the module.
