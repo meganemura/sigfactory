@@ -32,6 +32,7 @@ module Sigfactory
     # @rbs @lengths: Hash[String, Integer]
     # @rbs @unwritten: Array[[String, Integer, String]]
     # @rbs @by_name: bool
+    # @rbs @bare: bool
 
     # What a call that the checker does not list reaches: a method of an
     # owner it does not name, which counts as a library's.
@@ -40,7 +41,8 @@ module Sigfactory
     # The checkers narrow a value by the answer of these, whichever class
     # gives it, so a definition on any class counts. They narrow by `==`,
     # `<`, and `<=` too, but keep in the union the class that a definition
-    # of its own is on.
+    # of its own is on. A class below BasicObject has none of them, so its
+    # method_missing gives the answer.
     BY_NAME = %w[is_a? kind_of? instance_of? nil? ! ===].freeze #: Array[String]
 
     # The last names of the modules whose methods may run on an object that
@@ -81,6 +83,7 @@ module Sigfactory
       # A module that code gives to the texts' own class counts here too.
       later = booted ? @later : handed(texts, hierarchy, Set.new, opened.to_set { last(_1) }, {})
       @given = later && holding(later | on_objects(texts, spaces.to_set { last(_1.name) }), hierarchy)
+      @bare = texts.each_value.any? { _1.match?(/\bBasicObject\b/) }
       @by_name = BY_NAME.any? { |name| place(name, []) }
 
       checked.each { |path, text| scan(path, Prism.parse(text).value) }
@@ -111,7 +114,9 @@ module Sigfactory
       lines = Set.new #: Set[[String, Integer]]
       return [reasons, lines] if @lengths.empty? && below.empty? && wrong.empty?
 
-      written = calls.filter_map { [_1.path, _1.line, _1.name, _1.reached] if _1.kind == "typed" } #: Array[[String, Integer, String, Array[String]]]
+      # The checker narrows a value with no type as well, and says of that
+      # call alone that it does not know the method.
+      written = calls.filter_map { [_1.path, _1.line, _1.name, _1.reached] if _1.kind == "typed" || (@by_name && BY_NAME.include?(_1.name)) } #: Array[[String, Integer, String, Array[String]]]
       unwritten = @unwritten.map { |path, line, name| [path, line, name, UNNAMED] } #: Array[[String, Integer, String, Array[String]]]
       found = below.dup
       (written.uniq + unwritten).each { |path, line, name, reached| (why = place(name, reached)) && found << [path, line, name, why] } unless @giving.empty? && @mixed.empty? && !@by_name
@@ -285,7 +290,7 @@ module Sigfactory
     #: (String, Array[String]) -> String?
     def place(name, reached)
       owners = reached.map { _1[/\A(?:::)?((?:[A-Z]\w*::)*_?[A-Z]\w*)[#.]/, 1] }
-      found = named(:any, name, @definitions).first if BY_NAME.include?(name)
+      found = named(:any, name, @definitions).first || (@bare && named(:any, "method_missing", @definitions).first) || nil if BY_NAME.include?(name)
       # An interface has no object of its own, and the ones the checker
       # names are mostly sigfactory's, so it is no library's.
       found ||= named(:library, name, @giving).first if owners.any? { |owner| owner.nil? || @library.(owner) }

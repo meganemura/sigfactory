@@ -1725,6 +1725,20 @@ module Sigfactory
       end.to_h
     end
 
+    # The code of each template that may define a method or mix in a module,
+    # as `<% Item.define_method(:tell) { 1 } %>` does when it is rendered.
+    # The others hold nothing that a reader of definitions asks for.
+    # @rbs facts: Facts
+    #: (Facts) -> Hash[String, String]
+    def defining_templates(facts)
+      facts.templates.filter_map do |template|
+        path = File.join(@root, template.path)
+        code = template.code
+        code ||= RouteReach.erb_code(File.read(path, encoding: "UTF-8").scrub) if path.end_with?(".erb") && File.file?(path)
+        [template.path, code] if code && !Redefined.definitions({ template.path => code }).empty?
+      end.to_h
+    end
+
     # The classes and modules of the facts that a library defines.
     # @rbs facts: Facts
     #: (Facts) -> Set[String]
@@ -3332,7 +3346,7 @@ module Sigfactory
       end
       # An initializer or a Rake task can set a variable by name too. The
       # callers of a gem outside its own text are not shown at all.
-      apart = Assigned.run(left_out(texts.keys + facts.templates.map(&:path))) #: Hash[String, String]
+      apart = Assigned.run(left_out(texts.keys + facts.templates.map(&:path))).merge(defining_templates(facts)) #: Hash[String, String]
       # A `private` that the app answers itself leaves its methods public. The
       # booted app says of each method it holds what the call made of it.
       if (directive = ClosedWorld.directive(texts.merge(apart)))

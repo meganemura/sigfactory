@@ -313,6 +313,24 @@ def test_a_value_built_from_such_a_local_counts_too
   # exactly: the checker carries the last followed type into the block,
   # so `x = nil` after `x = name_or_nil` leaves nil where the block writes
   # a String.
+  # Code may keep a block and run it after a write that follows it.
+  def test_a_block_that_reads_a_local_before_its_last_write_counts
+    defs = ->(body) { Sigfactory::Reassigned.defs("def go(given)\n#{body}\nend\n") }
+    ["x = 1\nrun = -> { x }\nx = \"a\"\nrun.call", "x = 1\nkeep { given.map { x } }\nx = \"a\"", "run = proc { given }\ngiven = 1\nrun.call",
+     "x = 1\nrun = -> { x }\nx += 1\nrun.call", "x = 1\nrun = -> { x }\nif given\n  x = nil\nend\nrun.call"].each do |body|
+      assert_equal [1], defs.(body), body
+    end
+    ["x = 1\nx = 2\nrun = -> { x }\nrun.call", "x = 1\nrun = ->(x) { x }\nx = 2\nrun.call(x)", "x = 1\nrun = -> { y = x; y }\ny = 2\nrun.call + y"].each do |body|
+      assert_empty defs.(body), body
+    end
+    # The types of the writes settle what it holds, as for the others.
+    check = Sigfactory::Reassigned.scan("def go\n  x = 1\n  run = -> { x }\n  x = 2\n  run.call\nend\n").checks.first
+    write = ->(line, type) { [[line, 2], Sigfactory::Reassigned::LocalWrite.new(path: "a.rb", line: line, column: 2, name: "x", type: type)] }
+    followed = ->(type) { Sigfactory::Reassigned.followed([check], [write.(2, "::Integer"), write.(4, type)].to_h, Set.new) }
+    assert_equal [check], followed.("::Integer")
+    assert_empty followed.("::String")
+  end
+
   def test_a_later_followed_write_holds_the_first_type_exactly
     text = <<~RUBY
       def joined(name, items)

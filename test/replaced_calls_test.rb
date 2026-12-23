@@ -109,6 +109,20 @@ class ReplacedCallsTest < Minitest::Test
     assert_empty held.("module Quiet\n  def answer = 7\nend\n", "::Box#answer")
   end
 
+  # They narrow a value with no type by it as well, and a class below
+  # BasicObject may answer it by method_missing.
+  def test_a_test_of_a_value_with_no_type_counts
+    ask = call("is_a?", 3, ["::Kernel#is_a?"]).with(kind: "untyped", receiver_type: "untyped", reached: [])
+    ["def is_a?(other) = true", "def nil? = true"].each_with_index do |own, i|
+      found = affected("class Box\n  #{own}\n  def go(x) = x.is_a?(String) ? x : 1\nend\n", ask).first.keys
+      assert_equal i.zero? ? [["a.rb", 3]] : [], found
+    end
+    bare = ->(up, name) { "class Box < #{up}\n  def #{name}(*) = true\n  def go(x) = x.is_a?(String) ? x : 1\nend\n" }
+    assert_equal [["a.rb", 3]], affected(bare.("BasicObject", "method_missing"), ask).first.keys
+    assert_empty affected(bare.("BasicObject", "other"), ask).first
+    assert_empty affected(bare.("Object", "method_missing"), ask).first
+  end
+
   # The checkers give is_a? its type by the name, on any class.
   def test_is_a_counts_on_a_class_of_the_projects_own
     source = "class Box\n  def is_a?(other) = 7\n  def go = is_a?(Box)\nend\n"

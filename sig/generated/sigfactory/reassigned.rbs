@@ -46,18 +46,21 @@ module Sigfactory
     end
 
     # One frame around a node: again says that the node may run after the
-    # code of the frame that follows it in the text has run, or again.
+    # code of the frame that follows it in the text has run, or again. last
+    # is where the block or the lambda ends in the text, 0 for the def.
     class Frame < Data
       attr_reader id(): Integer
 
       attr_reader again(): bool
 
-      def self.new: (Integer id, bool again) -> instance
-                  | (id: Integer, again: bool) -> instance
+      attr_reader last(): Integer
 
-      def self.members: () -> [ :id, :again ]
+      def self.new: (Integer id, bool again, Integer last) -> instance
+                  | (id: Integer, again: bool, last: Integer) -> instance
 
-      def members: () -> [ :id, :again ]
+      def self.members: () -> [ :id, :again, :last ]
+
+      def members: () -> [ :id, :again, :last ]
     end
 
     # The frames around the body of a def.
@@ -94,6 +97,11 @@ module Sigfactory
       # `a, b = text.scan(re).first` reads b as nil, and `b.to_i` as 0.
       attr_reader spread: Set[Local]
 
+      # Where the first block or lambda ends that reads the local of a frame
+      # around it. Code may keep it and run it after a write that follows it,
+      # and the checker reads its body with the type from before that write.
+      attr_reader captured: Hash[Local, Integer]
+
       # : () -> void
       def initialize: () -> void
 
@@ -102,6 +110,10 @@ module Sigfactory
       # spreads a value over that is no array literal.
       # : () -> Array[Local]
       def unfollowed: () -> Array[Local]
+
+      # Whether a write follows a block or a lambda that reads the local.
+      # : (Local) -> bool
+      def outrun?: (Local) -> bool
 
       # Notes the names that a parameter list writes in a frame.
       # @rbs list: Prism::Node?
@@ -121,14 +133,16 @@ module Sigfactory
 
       attr_reader column(): Integer
 
+      attr_reader offset(): Integer
+
       attr_reader target(): bool
 
-      def self.new: (bool again, Integer line, Integer column, bool target) -> instance
-                  | (again: bool, line: Integer, column: Integer, target: bool) -> instance
+      def self.new: (bool again, Integer line, Integer column, Integer offset, bool target) -> instance
+                  | (again: bool, line: Integer, column: Integer, offset: Integer, target: bool) -> instance
 
-      def self.members: () -> [ :again, :line, :column, :target ]
+      def self.members: () -> [ :again, :line, :column, :offset, :target ]
 
-      def members: () -> [ :again, :line, :column, :target ]
+      def members: () -> [ :again, :line, :column, :offset, :target ]
     end
 
     # Where a write starts.
@@ -283,8 +297,9 @@ module Sigfactory
     # @rbs lines: Set[Integer]
     # @rbs tested: Set[Symbol]
     # @rbs given: bool -- whether it is a parameter, whose first value no write in the def gives
-    # : (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool) -> Check
-    def self.check: (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool) -> Check
+    # @rbs outrun: bool -- whether a write follows a block that reads it
+    # : (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool, ?outrun: bool) -> Check
+    def self.check: (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool, ?outrun: bool) -> Check
 
     # A call that can write any local of the def where the walk sees no
     # write, as `binding.local_variable_set(:x, 1)` or `eval("x = 1")` does.

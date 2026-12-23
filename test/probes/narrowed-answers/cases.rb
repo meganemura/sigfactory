@@ -26,5 +26,9 @@ CASES = [
   ["own ! by define", *own.("  define_method(:!) { true }", "  def go(b) = run(b ? F.new : nil)\n  private def run(x) = !x ? x : 1", two)],
   ["own <", *own.("  def self.<(_o) = true", "  def go(b) = run(b ? F : String)\n  private def run(x) = x < Numeric ? x : 1", two)],
   ["own <=", *own.("  def self.<=(_o) = true", "  def go(b) = run(b ? F : String)\n  private def run(x) = x <= Numeric ? x : 1", two)],
+  ["own is_a? on a value with no type", "class P\n  def is_a?(_) = true\nend\nclass Q\n  def run(x = P.new) = x.is_a?(String) ? x : \"n\"\nend\n", "Q.new.run.equal?(1) ? \"n\" : 1", "Q#run"],
+  ["missing is_a?", "class P < BasicObject\n  def method_missing(name, *) = name == :is_a?\nend\nclass Q\n  def run(x = P.new) = x.is_a?(String) ? x : \"n\"\nend\n", "Q.new.run.equal?(1) ? \"n\" : 1", "Q#run"],
+  ["missing nil?", "class P < BasicObject\n  def method_missing(name, *) = name == :nil?\nend\nclass Q\n  def run(x = P.new) = x.nil? ? x : \"n\"\nend\n", "Q.new.run.equal?(1) ? \"n\" : 1", "Q#run"],
+  ["missing is_a? in a module", "module Ask\n  def method_missing(name, *) = name == :is_a?\nend\nclass P < BasicObject\n  include ::Ask\nend\nclass Q\n  def run(x = P.new) = x.is_a?(String) ? x : \"n\"\nend\n", "Q.new.run.equal?(1) ? \"n\" : 1", "Q#run"],
   ["plain nil?", "class Q\n  def go(b) = run(b ? 1 : nil)\n  private def run(x) = x.nil? ? 2 : x\nend\n", "Q.new.go(true)", "Q#run"]
 ].freeze

@@ -13,6 +13,8 @@ module Sigfactory
   # lands on is often a local or a constant that no text gives a class, and
   # a rule that asks for the receiver would have to know every such object.
   class ReplacedCalls
+    @bare: bool
+
     @by_name: bool
 
     @unwritten: Array[[ String, Integer, String ]]
@@ -40,7 +42,8 @@ module Sigfactory
     # The checkers narrow a value by the answer of these, whichever class
     # gives it, so a definition on any class counts. They narrow by `==`,
     # `<`, and `<=` too, but keep in the union the class that a definition
-    # of its own is on.
+    # of its own is on. A class below BasicObject has none of them, so its
+    # method_missing gives the answer.
     BY_NAME: Array[String]
 
     # The last names of the modules whose methods may run on an object that

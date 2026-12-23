@@ -44,14 +44,16 @@ module Sigfactory
     )
 
     # One frame around a node: again says that the node may run after the
-    # code of the frame that follows it in the text has run, or again.
+    # code of the frame that follows it in the text has run, or again. last
+    # is where the block or the lambda ends in the text, 0 for the def.
     Frame = Data.define(
       :id, #: Integer
-      :again #: bool
+      :again, #: bool
+      :last #: Integer
     )
 
     # The frames around the body of a def.
-    BODY = [Frame.new(id: 0, again: false)].freeze #: Array[Frame]
+    BODY = [Frame.new(id: 0, again: false, last: 0)].freeze #: Array[Frame]
 
     # The nodes through which both checkers were seen to follow a write of a
     # local. In any other node the write counts as one they do not follow:
@@ -87,6 +89,10 @@ module Sigfactory
       # type that is no tuple and every other target nil, so
       # `a, b = text.scan(re).first` reads b as nil, and `b.to_i` as 0.
       attr_reader :spread #: Set[Local]
+      # Where the first block or lambda ends that reads the local of a frame
+      # around it. Code may keep it and run it after a write that follows it,
+      # and the checker reads its body with the type from before that write.
+      attr_reader :captured #: Hash[Local, Integer]
 
       #: () -> void
       def initialize
@@ -94,6 +100,7 @@ module Sigfactory
         @writes = Hash.new { |hash, key| hash[key] = [] }
         @reads = Hash.new { |hash, key| hash[key] = [] }
         @spread = Set.new
+        @captured = {}
         @parameters = Set.new
         @frames = 0
       end
@@ -105,8 +112,15 @@ module Sigfactory
       def unfollowed
         @writes.filter_map do |local, writes|
           again = (writes.size > 1 || @parameters.include?(local)) && writes.any?(&:again)
-          local if (again || @spread.include?(local)) && @reads.key?(local)
+          local if (again || @spread.include?(local) || outrun?(local)) && @reads.key?(local)
         end
+      end
+
+      # Whether a write follows a block or a lambda that reads the local.
+      #: (Local) -> bool
+      def outrun?(local)
+        last = @captured.fetch(local, nil)
+        !last.nil? && @writes.fetch(local).any? { _1.offset > last }
       end
 
       # Notes the names that a parameter list writes in a frame.
@@ -136,6 +150,7 @@ module Sigfactory
       :again, #: bool
       :line, #: Integer
       :column, #: Integer
+      :offset, #: Integer
       :target #: bool
     )
 
@@ -237,7 +252,7 @@ module Sigfactory
         conditional = false
         if params && (!params.optionals.empty? || params.keywords.any? { _1.is_a?(Prism::OptionalKeywordParameterNode) })
           bindings = Locals.new
-          walk(params, [Frame.new(id: 0, again: true)], false, bindings, [])
+          walk(params, [Frame.new(id: 0, again: true, last: 0)], false, bindings, [])
           conditional = bindings.closure_default || bindings.writes.keys.any? { _1.frame.zero? }
         end
 
@@ -265,7 +280,7 @@ module Sigfactory
           around = Set.new #: Set[Integer]
           locals.reads.fetch(local).each { around.merge(_1) }
           lines.merge(around)
-          checks << check(node, local.name, locals.writes.fetch(local), around, tested, given: locals.parameters.include?(local))
+          checks << check(node, local.name, locals.writes.fetch(local), around, tested, given: locals.parameters.include?(local), outrun: locals.outrun?(local))
         end
       end
       Found.new(defs: defs.sort, lines: lines, checks: checks.sort_by { [_1.line, _1.name] })
@@ -368,13 +383,14 @@ end
     # @rbs lines: Set[Integer]
     # @rbs tested: Set[Symbol]
     # @rbs given: bool -- whether it is a parameter, whose first value no write in the def gives
-    #: (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool) -> Check
-    def self.check(node, name, writes, lines, tested, given: false)
+    # @rbs outrun: bool -- whether a write follows a block that reads it
+    #: (Prism::DefNode, Symbol, Array[Write], Set[Integer], Set[Symbol], ?given: bool, ?outrun: bool) -> Check
+    def self.check(node, name, writes, lines, tested, given: false, outrun: false)
       head, *rest = writes
       first = head if head && !given && !head.again && !head.target && rest.none?(&:target) && !tested.include?(name) && !tested.include?(ANY)
       place = ->(write) { Place.new(line: write.line, column: write.column) } #: ^(Write) -> Place
       Check.new(line: node.location.start_line, last: node.location.end_line, name: name.to_s,
-                first: first && place.(first), again: rest.select(&:again).map(&place), same: rest.reject(&:again).map(&place), lines: lines, late: writes.any?(&:again))
+                first: first && place.(first), again: rest.select(&:again).map(&place), same: rest.reject(&:again).map(&place), lines: lines, late: outrun || writes.any?(&:again))
     end
 
     # A call that can write any local of the def where the walk sees no
@@ -556,13 +572,18 @@ end
       # writes are matched with `any?` as the carriers are.
       if node.is_a?(Prism::LocalVariableReadNode)
         frame = holder(frames, node.depth)
-        locals.reads[Local.new(name: node.name, frame: frame.id)] << around if frame
+        if frame
+          local = Local.new(name: node.name, frame: frame.id)
+          locals.reads[local] << around
+          inner = frames.fetch(-node.depth).last if node.depth.positive?
+          locals.captured[local] = [inner, locals.captured.fetch(local, inner)].min if inner
+        end
       elsif WRITES.any? { node.is_a?(_1) }
         write = node #: Prism::LocalVariableWriteNode
         if (frame = holder(frames, write.depth))
           start = write.location
           local = Local.new(name: write.name, frame: frame.id)
-          locals.writes[local] << Write.new(again: frame.again, line: start.start_line, column: start.start_character_column,
+          locals.writes[local] << Write.new(again: frame.again, line: start.start_line, column: start.start_character_column, offset: start.start_offset,
                                             target: node.is_a?(Prism::LocalVariableTargetNode))
           locals.reads[local] << around if READ_WRITES.any? { node.is_a?(_1) }
         end
@@ -571,7 +592,7 @@ end
       inside = ->(part, within) { walk(part, within, retried, locals, around) } #: ^(Prism::Node, Array[Frame]) -> void
       case node
       when Prism::BlockNode, Prism::LambdaNode
-        opened = Frame.new(id: locals.frames += 1, again: false)
+        opened = Frame.new(id: locals.frames += 1, again: false, last: node.location.end_offset)
         locals.take(node.parameters, opened.id)
         node.compact_child_nodes.each { inside.(_1, [*later(frames), opened]) }
       when Prism::WhileNode, Prism::UntilNode, Prism::ForNode, Prism::RescueNode, Prism::EnsureNode

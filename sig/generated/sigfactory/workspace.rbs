@@ -715,6 +715,13 @@ module Sigfactory
     # : (Facts) -> Hash[[String, String], bool]
     def ruby_writers: (Facts) -> Hash[[ String, String ], bool]
 
+    # The code of each template that may define a method or mix in a module,
+    # as `<% Item.define_method(:tell) { 1 } %>` does when it is rendered.
+    # The others hold nothing that a reader of definitions asks for.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, String]
+    def defining_templates: (Facts) -> Hash[String, String]
+
     # The classes and modules of the facts that a library defines.
     # @rbs facts: Facts
     # : (Facts) -> Set[String]

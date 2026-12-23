@@ -1,0 +1,3 @@
+- With types from the code of methods on, a local that a block or a lambda reads, and that a line after it writes again, has the type of each of its writes there. `x = 1; run = -> { x }; x = "a"; run.call` was an Integer.
+- With types from the code of methods on, a test such as `x.is_a?(String)` narrows a value that has no type no more where a class of the project answers `is_a?`, `nil?`, `!`, or `===` itself, or by `method_missing` below BasicObject.
+- With types from the code of methods on, a method that a template defines when it is rendered, as `<% Item.define_method(:tell) { 1 } %>` does, counts as another definition of it.
