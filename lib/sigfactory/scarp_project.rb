@@ -1300,7 +1300,7 @@ module Sigfactory
         found << [row, call_under(file, reported, root, parents) || read_under(file, reported, root, parents)]
       end
       found.concat(untyped_calls(file, root, parents).map { [_1, nil] }) if untyped
-      found
+      Project.by_place(found)
     end
 
     # A file with no typing: it did not parse, or the check stopped on it.
