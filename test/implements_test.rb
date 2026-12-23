@@ -161,7 +161,7 @@ class ImplementsTest < Minitest::Test
       module Printable
         extend ActiveSupport::Concern
 
-        module ClassMethods
+        module ClassMethods # @type instance: singleton(::Order)
           def printable_count # @type self: singleton(::Order)
             printable.count
           end
