@@ -3,8 +3,8 @@ require "test_helper"
 class EnsureCaller < Minitest::Test
   def test_exit
     action = ENV.fetch("EXIT", "return")
-    suppress = action != "normal"
-    ending = {"return" => "return :ok", "normal" => ":ok", "bare" => "throw :done, :ok", "qualified" => "Kernel.throw :done, :ok"}.fetch(action)
+    suppress = !%w[normal helper_normal].include?(action)
+    ending = {"helper" => "finish", "helper_normal" => "finish", "return" => "return :ok", "normal" => ":ok", "bare" => "throw :done, :ok", "qualified" => "Kernel.throw :done, :ok"}.fetch(action)
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
       File.open(File.join(root, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.infer_types = true" }
@@ -17,7 +17,8 @@ class EnsureCaller < Minitest::Test
           ensure
             #{ending}
           end
-          def read = #{action == "bare" || action == "qualified" ? "catch(:done) { relay(nil) }" : "relay(nil)"}
+          def read = #{%w[bare qualified helper helper_normal].include?(action) ? "catch(:done) { relay(nil) }" : "relay(nil)"}
+          #{"def finish = " + (action == "helper" ? "throw :done, :ok" : ":ok") if action.start_with?("helper")}
         end
       SRC
       Probe.write(root, path, source)
