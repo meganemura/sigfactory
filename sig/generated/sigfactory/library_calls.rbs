@@ -231,6 +231,8 @@ module Sigfactory
     # : (Prism::CallNode, Prism::Node, Array[Symbol]) -> Array[passed]
     def self.unwritten: (Prism::CallNode, Prism::Node, Array[Symbol]) -> Array[passed]
 
+    FOLDED: Array[passed]
+
     # Whether the calls that give the name which a call sends start at a
     # constant, a global, or a class variable, as in `x.send(Actions.default)`
     # and `x.send(VIA[:rows].call)`. Each text of the libraries may write what
