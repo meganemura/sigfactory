@@ -1021,6 +1021,10 @@ module Sigfactory
 
       ENCODER: Regexp
 
+      # A text that may define an encoder of Base64 again: a call has its
+      # name after a dot.
+      BASE64: Regexp
+
       # One empty value where the block says yes, none where it says no or
       # the library is not there.
       # : () { () -> boolish } -> Array[Hash[String, String]]
@@ -1058,6 +1062,11 @@ module Sigfactory
       # it.
       # : () -> bool
       def self.transliterated?: () -> bool
+
+      # Whether Base64 itself answers with the copy that module_function made
+      # of each def the contract read: Ruby names the def's line for both.
+      # : () -> bool
+      def self.base64?: () -> bool
 
       # Whether the class that hashes a text is one of OpenSSL's or of
       # Ruby's own digests.

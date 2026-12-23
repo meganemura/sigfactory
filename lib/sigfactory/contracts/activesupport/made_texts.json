@@ -270,7 +270,7 @@
           "reaches": null,
           "writers": [],
           "generator": null,
-          "expands": null,
+          "expands": "library_base64",
           "answered_by": null,
           "by": [
             "ActiveSupport::MessageVerifier#generate",
@@ -574,7 +574,8 @@
           "core": [
             "String#dup",
             "String#to_s",
-            "String#[]"
+            "String#[]",
+            "ActiveSupport::Inflector::<<self#demodulize"
           ]
         }
       ],
@@ -649,6 +650,36 @@
         },
         {
           "gem": "i18n",
+          "path": "lib/i18n.rb",
+          "key": "I18n::Base#config@0",
+          "bodies": [
+            "c05b12165b7d4d8e1ecba156758eda0fed5c813f6b504873c763fed743d19d8f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "i18n",
+          "path": "lib/i18n.rb",
+          "key": "I18n::Base#enforce_available_locales!@0",
+          "bodies": [
+            "95bfce0448ad502503a23debd70826fad6c999e26f85b72db5a758f6812a0252"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "i18n",
+          "path": "lib/i18n.rb",
+          "key": "I18n::Base#locale_available?@0",
+          "bodies": [
+            "9a02065f4467761e71302ddcd2a435519a8d275c1d241c9ab18f5eabbfa17e91"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "i18n",
           "path": "lib/i18n/exceptions.rb",
           "key": "I18n::ExceptionHandler#call@0",
           "bodies": [
@@ -710,6 +741,9 @@
             "ActiveSupport::Inflector#transliterate",
             "I18n::Base#transliterate",
             "I18n::Base#handle_exception",
+            "I18n::Base#config",
+            "I18n::Base#enforce_available_locales!",
+            "I18n::Base#locale_available?",
             "I18n::ExceptionHandler#call",
             "I18n::Backend::Transliterator#transliterate",
             "I18n::Backend::Transliterator.get",
@@ -721,7 +755,14 @@
           "closed": true,
           "core": [
             "String#dup",
-            "String#gsub"
+            "String#gsub",
+            "ActiveSupport::Inflector::<<self#parameterize",
+            "ActiveSupport::Inflector::<<self#transliterate",
+            "I18n::<<self#transliterate",
+            "I18n::<<self#handle_exception",
+            "I18n::<<self#config",
+            "I18n::<<self#enforce_available_locales!",
+            "I18n::<<self#locale_available?"
           ]
         }
       ],
@@ -872,7 +913,9 @@
           "closed": true,
           "core": [
             "String#dup",
-            "String#to_s"
+            "String#to_s",
+            "ActiveSupport::Inflector::<<self#singularize",
+            "ActiveSupport::Inflector::<<self#apply_inflections"
           ]
         }
       ],
@@ -1074,7 +1117,8 @@
           "core": [
             "String#dup",
             "String#to_s",
-            "String#gsub"
+            "String#gsub",
+            "ActiveSupport::Inflector::<<self#underscore"
           ]
         }
       ],

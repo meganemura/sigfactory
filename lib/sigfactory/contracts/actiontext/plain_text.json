@@ -110,7 +110,9 @@
           ],
           "closed": true,
           "core": [
-            "String#chomp"
+            "String#chomp",
+            "ActionText::PlainTextConversion::<<self#node_to_plain_text",
+            "ActionText::PlainTextConversion::<<self#remove_trailing_newlines"
           ]
         }
       ],
@@ -190,7 +192,9 @@
           "calls": [],
           "closed": true,
           "core": [
-            "String#chomp"
+            "String#chomp",
+            "ActionText::PlainTextConversion::<<self#node_to_plain_text",
+            "ActionText::PlainTextConversion::<<self#remove_trailing_newlines"
           ]
         }
       ],

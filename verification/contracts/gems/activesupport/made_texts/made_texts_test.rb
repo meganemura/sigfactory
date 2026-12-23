@@ -38,9 +38,21 @@ class MadeTextsTest < Minitest::Test
   def test_what_each_type_stands_behind
     assert(given.values.all? { _1.fetch(:closed) && _1.fetch(:library_value) })
     gates = given.transform_values { _1.fetch(:expands) }
-    assert_equal ["Array#to_sentence", "ActiveSupport::MessageVerifier#generate"].sort, gates.select { _2.nil? }.keys.sort
+    assert_equal ["Array#to_sentence"], gates.select { _2.nil? }.keys.sort
     assert_equal "transliterated_strings", gates.fetch("String#parameterize")
     assert(given.select { |name, _| name.start_with?("String#") }.values.all? { _1.fetch(:core).include?("String#dup") })
+  end
+
+  # The Inflector extends itself, and I18n a module of its own, so a def on
+  # the module answers ahead of the def that the contract read.
+  def test_each_call_on_a_module_asks_the_module
+    %w[demodulize underscore singularize parameterize].each do |name|
+      row = given.fetch("String##{name}")
+      row.fetch(:by).grep(/\A(?:ActiveSupport::Inflector|I18n::Base)#/).each do |body|
+        asked = body.sub("I18n::Base#", "I18n::<<self#").sub("Inflector#", "Inflector::<<self#")
+        assert_includes row.fetch(:core), asked
+      end
+    end
   end
 
   def test_it_writes_nothing_on_the_sheets

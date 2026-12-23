@@ -37,6 +37,7 @@ Each of Ruby's own methods in these bodies is a `core:` method: the booted app s
 
 - A class below String, Array, or Hash has a `dup`, a `to_s`, or a `reject` of its own. `ActiveSupport::SafeBuffer` is asked in the booted app. The `reject` of the hash with indifferent access, `Rack::Headers`, `Hashie::Mash`, and `Sinatra::IndifferentHash` is read, and so is the `encode` of `GlobalID::Verifier`; an app that lacks one of these gems keeps the types.
 - A class of the app answers one of these names itself, at the boot or in a text that runs later.
+- A def on the Inflector, on I18n, or on Base64 itself (`def I18n.transliterate`) answers ahead of the def of the module that the contract read. The booted app says who answers on each of these objects, and the texts of the app are read for a definition that runs later.
 - For `parameterize`: a locale's transliteration rule is a Proc, which may give any value, I18n has another backend or another handler of its own errors, whose answer is the result, or it does not refuse a locale that no list names, whose rule nobody read.
 - For `hexdigest` and `encode`: another digest class or encoder is set, as Oj sets one.
 

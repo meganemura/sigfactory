@@ -1370,6 +1370,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       "plain_lists" => [], #: Array[String]
       "library_digests" => [], #: Array[String]
       "library_json" => [], #: Array[String]
+      "library_base64" => [], #: Array[String]
       "library_plain_text" => [] #: Array[String]
     }.freeze #: Hash[String, Array[String]]
 
@@ -1574,6 +1575,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       "plain_lists" => -> { LibraryTexts.gate { LibraryTexts.lists? } },
       "library_digests" => -> { LibraryTexts.gate { LibraryTexts.digests? } },
       "library_json" => -> { LibraryTexts.gate { LibraryTexts.json? } },
+      "library_base64" => -> { LibraryTexts.gate { LibraryTexts.base64? } },
       "library_plain_text" => -> { LibraryTexts.gate { LibraryTexts.plain_text? } },
       # A response makes its headers in initialize, which a subclass may
       # leave out or read before. The value is a gate.
@@ -2477,9 +2479,13 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # A write there of what I18n does with a locale that it cannot use: the
       # handler of its own errors, which gives the result, whether a locale
       # that no list names is refused, and the configuration that holds both.
-      LOCALES = /\bexception_handler=|\bexception_handler\s*=(?![=~])|\benforce_available_locales=["':]?\W|\benforce_available_locales\s*=(?![=~])(?!\s*true\b)|\bI18n\s*\.\s*config\s*=(?!=)|\bI18n\s*::\s*Config\b/ #: Regexp
-      DIGEST = /\bhash_digest_class=|\bDigest\s*\.\s*hash_digest_class\s*=(?!=)/ #: Regexp
-      ENCODER = /\bjson_encoder=|\.\s*json_encoder\s*=(?!=)/ #: Regexp
+      LOCALES = /\bexception_handler=|\bexception_handler\s*=(?![=~])|\benforce_available_locales=["':]?\W|\benforce_available_locales\s*=(?![=~])(?!\s*true\b)|\bI18n\s*\.\s*config\s*=(?!=)|\bI18n\s*::\s*Config\b|\bi18n_config\b|\bExceptionHandler\b|\bTransliterator\b/ #: Regexp
+      DIGEST = /\bhash_digest_class=|:hash_digest_class\b|\bdef\b[^\n]*\bhash_digest_class\b|\bDigest\s*\.\s*hash_digest_class\s*=(?!=)/ #: Regexp
+      ENCODER = /\bjson_encoder=|:json_encoder\b|\bdef\b[^\n]*\bjson_encoder\b|\bencode_without_(?:options|escape)\b|\bJSONGem(?:Coder)?Encoder\b|\.\s*json_encoder\s*=(?!=)/ #: Regexp
+
+      # A text that may define an encoder of Base64 again: a call has its
+      # name after a dot.
+      BASE64 = /\bdef\b[^\n]*\b(?:strict|urlsafe)_encode64\b|[:"'](?:strict|urlsafe)_encode64\b/ #: Regexp
 
       # One empty value where the block says yes, none where it says no or
       # the library is not there.
@@ -2543,6 +2549,17 @@ def self.graphql_type_arguments = @graphql_type_arguments
           Hash === i18n.t(:"i18n.transliterate.rule", locale: locale, resolve: false, default: none)
         end
         tables && Subclasses.unspelled?(Regexp.union(RULE, BACKEND, LOCALES))
+      end
+
+      # Whether Base64 itself answers with the copy that module_function made
+      # of each def the contract read: Ruby names the def's line for both.
+      #: () -> bool
+      def self.base64?
+        base64 = Object.const_get(:Base64) #: untyped
+        %i[strict_encode64 urlsafe_encode64].all? do |name|
+          own = Kernel.instance_method(:method).bind_call(base64, name)
+          own.owner.equal?(base64.singleton_class) && own.source_location && own.source_location == base64.instance_method(name).source_location
+        end && Subclasses.unspelled?(BASE64)
       end
 
       # Whether the class that hashes a text is one of OpenSSL's or of

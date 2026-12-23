@@ -54,7 +54,9 @@ module Contracts
         "ActiveSupport::JSON::Encoding::JSONGemCoderEncoder#encode: json = CODER.dump(value)"
       ]
     stands_on "i18n",
-      "lib/i18n.rb" => ["I18n::Base#transliterate: config.backend.transliterate(locale, key, replacement)", "I18n::Base#handle_exception: handler.call(exception, locale, key, options)"],
+      "lib/i18n.rb" => ["I18n::Base#transliterate: config.backend.transliterate(locale, key, replacement)", "I18n::Base#handle_exception: handler.call(exception, locale, key, options)",
+        "I18n::Base#config: current = Fiber[:i18n_config] || self.config = I18n::Config.new",
+        "I18n::Base#enforce_available_locales!: raise I18n::InvalidLocale.new(locale) if !locale_available?(locale)", "I18n::Base#locale_available?: I18n.config.available_locales_set.include?(locale)"],
       "lib/i18n/exceptions.rb" => ["I18n::ExceptionHandler#call: raise exception"],
       "lib/i18n/backend/transliterator.rb" => [
         "I18n::Backend::Transliterator#transliterate: @transliterators[locale].transliterate(string, replacement)", "I18n::Backend::Transliterator.get: HashTransliterator.new(rule)",
@@ -77,12 +79,19 @@ module Contracts
       "(the transliterated_strings gate)"
     at_run_time "the words that support.array holds for a locale", free: "to_sentence writes them between the parts of a new String"
     at_run_time "the serializer and the digest of a verifier", free: "Base64 encodes what the serializer gives, or raises, and the digest is added to that String"
+    at_run_time "the methods of Base64's own object, which module_function copies from the defs", guarded: "the booted app says that each is the copy of the def that the contract read, and no text names one to define it (the library_base64 gate)"
     at_run_time "ActiveSupport::Digest.hash_digest_class", guarded: "the booted app holds one of the digests of OpenSSL or of Ruby, and no text writes another (the library_digests gate)"
     at_run_time "ActiveSupport::JSON::Encoding.json_encoder and the generator of the json gem", guarded: "the booted app holds the library's own, the encoder gives a String for a text that it escapes, " \
       "and no text writes another (the library_json gate)"
     observed_by "made_texts_conformance"
 
     INFLECTOR = "ActiveSupport::Inflector"
+    # The module itself answers what the bodies call on it. It extends
+    # itself, or a module that holds the defs, so a def on its own object
+    # stands ahead of the def that is read here: the app is asked who
+    # answers each of these, and its texts are read for each.
+    INFLECTS = "#{INFLECTOR}::<<self"
+    TRANSLATES = %w[transliterate handle_exception config enforce_available_locales! locale_available?].freeze
     VERIFIER = "ActiveSupport::MessageVerifier"
     ENCODING = "ActiveSupport::JSON::Encoding"
 
@@ -92,16 +101,17 @@ module Contracts
 
     text "remove", "(*untyped) -> ::String", by: ["String#remove!"], calls: ["String#remove!"]
     text "squish", "() -> ::String", by: ["String#squish!"], calls: ["String#squish!"]
-    text "demodulize", "() -> ::String", by: ["#{INFLECTOR}#demodulize"], core: ["String#to_s", "String#[]"]
-    text "underscore", "() -> ::String", by: ["#{INFLECTOR}#underscore"], core: ["String#to_s", "String#gsub"]
-    text "singularize", "(?untyped) -> ::String", by: ["#{INFLECTOR}#singularize", "#{INFLECTOR}#apply_inflections"], core: ["String#to_s"]
+    text "demodulize", "() -> ::String", by: ["#{INFLECTOR}#demodulize"], core: ["String#to_s", "String#[]", "#{INFLECTS}#demodulize"]
+    text "underscore", "() -> ::String", by: ["#{INFLECTOR}#underscore"], core: ["String#to_s", "String#gsub", "#{INFLECTS}#underscore"]
+    text "singularize", "(?untyped) -> ::String", by: ["#{INFLECTOR}#singularize", "#{INFLECTOR}#apply_inflections"], core: ["String#to_s", "#{INFLECTS}#singularize", "#{INFLECTS}#apply_inflections"]
     # With options, the omission may be any object that has a length and a
     # dup, and a cut shorter than it gives its copy. That overload stands
     # first, since a checker takes a hash splat, `truncate(1, **options)`,
     # for no argument where the overload has no place for it.
     text "truncate", "(untyped, untyped) -> untyped | (untyped) -> ::String", core: ["String#to_str", "String#[]", "String#<<"]
-    text "parameterize", "(?separator: untyped, ?preserve_case: untyped, ?locale: untyped) -> ::String", expands: "transliterated_strings", core: ["String#gsub"],
-      by: ["#{INFLECTOR}#parameterize", "#{INFLECTOR}#transliterate", "I18n::Base#transliterate", "I18n::Base#handle_exception", "I18n::ExceptionHandler#call", "I18n::Backend::Transliterator#transliterate",
+    text "parameterize", "(?separator: untyped, ?preserve_case: untyped, ?locale: untyped) -> ::String", expands: "transliterated_strings",
+      core: ["String#gsub", "#{INFLECTS}#parameterize", "#{INFLECTS}#transliterate", *TRANSLATES.map { "I18n::<<self##{_1}" }],
+      by: ["#{INFLECTOR}#parameterize", "#{INFLECTOR}#transliterate", *TRANSLATES.map { "I18n::Base##{_1}" }, "I18n::ExceptionHandler#call", "I18n::Backend::Transliterator#transliterate",
         "I18n::Backend::Transliterator.get", "I18n::Backend::Transliterator::HashTransliterator#transliterate"]
 
     gives "Array#to_sentence", "(?untyped) -> ::String", by: "Array#to_sentence", closed: true, library_value: true
@@ -115,7 +125,7 @@ module Contracts
 
     gives "#{VERIFIER}#generate", "(untyped, **untyped) -> ::String",
       by: ["#{VERIFIER}#generate", "#{VERIFIER}#create_message", "#{VERIFIER}#sign_encoded", "ActiveSupport::Messages::Codec#encode", "GlobalID::Verifier#encode", "Base64#strict_encode64", "Base64#urlsafe_encode64"],
-      calls: ["#{VERIFIER}#create_message", "#{VERIFIER}#sign_encoded", "ActiveSupport::Messages::Codec#encode"], core: ["Array#pack", "String#<<"], closed: true, library_value: true
+      calls: ["#{VERIFIER}#create_message", "#{VERIFIER}#sign_encoded", "ActiveSupport::Messages::Codec#encode"], core: ["Array#pack", "String#<<"], closed: true, library_value: true, expands: "library_base64"
     gives "ActiveSupport::Digest::<<self#hexdigest", "(untyped) -> ::String", by: "ActiveSupport::Digest::<<self#hexdigest", core: "String#[]", closed: true, library_value: true, expands: "library_digests"
     gives "ActiveSupport::JSON::<<self#encode", "(untyped, ?untyped) -> ::String",
       by: ["ActiveSupport::JSON::<<self#encode", *%w[encode_without_options encode_without_escape json_encoder=].map { "#{ENCODING}::<<self##{_1}" },

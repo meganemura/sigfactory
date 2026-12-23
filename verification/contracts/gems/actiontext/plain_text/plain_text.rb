@@ -31,7 +31,10 @@ module Contracts
     observed_by "plain_text_conformance"
 
     CONVERSION = %w[node_to_plain_text remove_trailing_newlines].map { "ActionText::PlainTextConversion##{_1}" }.freeze
-    HELD = { core: "String#chomp", closed: true, library_value: true, expands: "library_plain_text" }.freeze
+    # The module extends itself, so a def on its own object stands ahead of
+    # the def that is read here.
+    ASKED = CONVERSION.map { _1.sub("#", "::<<self#") }.freeze
+    HELD = { core: ["String#chomp", *ASKED], closed: true, library_value: true, expands: "library_plain_text" }.freeze
     gives "ActionText::Fragment#to_plain_text", "() -> ::String", by: ["ActionText::Fragment#to_plain_text", *CONVERSION], keeps: "@plain_text", **HELD
     gives "ActionText::Content#to_plain_text", "() -> ::String", calls: ["ActionText::Content#render_attachments"],
       by: [*%w[to_plain_text render_attachments].map { "ActionText::Content##{_1}" }, *%w[to_plain_text replace update].map { "ActionText::Fragment##{_1}" }, *CONVERSION], **HELD
