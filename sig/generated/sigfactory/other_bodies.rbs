@@ -8,7 +8,7 @@ module Sigfactory
   # - A module that code mixes in while it runs, as `kind.include(Extra)` in
   #   a def does. Its methods stand ahead of those that the class inherits,
   #   and any class may be in `kind`. The caller says which modules
-  #   (ReplacedCalls#mixed).
+  #   (ReplacedCalls#given).
   # - A class or module opened again under another constant: after
   #   `Other = M`, a def in `module Other` is one of M. A def there counts
   #   for the class that the constant was given, and for any where the text
