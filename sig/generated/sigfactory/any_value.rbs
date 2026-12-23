@@ -27,6 +27,9 @@ module Sigfactory
     # are Ruby's or Active Record's.
     COMPARES: Set[Symbol]
 
+    # Classes and modules of Ruby whose `===` asks nothing of any object.
+    CLASSES: Set[String]
+
     # Calls that may read a local by its name.
     FRAMES: Set[Symbol]
 
@@ -36,28 +39,36 @@ module Sigfactory
 
     LITERALS: Array[Class]
 
-    @path: String
-
-    @handed: Set[[ String, Needs::place ]]
-
-    @names: Set[Symbol]
-
-    @held: Hash[[ String, Needs::place ], bool]
-
-    @equals: ^(String, Prism::CallNode) -> bool
-
-    @everyone: ^(String) -> bool
+    @methods: Hash[String, Array[Needs::Method]]
 
     @targets: ^(String, Prism::CallNode) -> Array[String]
 
-    @methods: Hash[String, Array[Needs::Method]]
+    @everyone: ^(String) -> bool
+
+    @equals: ^(String, Prism::CallNode) -> bool
+
+    @narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool
+
+    @classes: ^(String) -> bool
+
+    @held: Hash[[ String, Needs::place ], bool]
+
+    @names: Set[Symbol]
+
+    @alone: Symbol?
+
+    @handed: Set[[ String, Needs::place ]]
+
+    @path: String
 
     # @rbs methods: Hash[String, Array[Needs::Method]]
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs everyone: ^(String) -> bool -- whether every object answers a name in public
     # @rbs equals: ^(String, Prism::CallNode) -> bool -- whether a comparison takes any object on its right
-    # : (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool) -> void
-    def initialize: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool) -> void
+    # @rbs narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
+    # @rbs classes: ^(String) -> bool -- whether a name is a class of the app with Ruby's own `===`
+    # : (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool) -> void
+    def initialize: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool) -> void
 
     # Whether every def of the method takes any value at a place.
     # : (String key, Needs::place place) -> bool
@@ -102,10 +113,20 @@ module Sigfactory
     # : (Prism::BlockNode | Prism::LambdaNode node) -> bool
     def block?: (Prism::BlockNode | Prism::LambdaNode node) -> bool
 
-    # A literal compares itself to any object. A class, or a value that the
-    # code computes, may have a `===` of its own.
+    # A literal, or a class with Ruby's own `===`, compares itself to any
+    # object. A value that the code computes may ask it for more.
     # : (Prism::CaseNode node, bool free) -> bool
     def case?: (Prism::CaseNode node, bool free) -> bool
+
+    # : (Prism::node node) -> bool
+    def class?: (Prism::node node) -> bool
+
+    # A parameter that no call settles is untyped to the checker, so where it
+    # knows a class for one, a test before the call, such as `is_a?`, has
+    # told the class, and the body asks nothing of any other value there. A
+    # write may give the name a class with no test, as `x ||= []` does.
+    # : (Prism::CallNode node, Needs::place? place, Prism::node? read) -> bool
+    def told?: (Prism::CallNode node, Needs::place? place, Prism::node? read) -> bool
 
     # : (Prism::CallNode node, bool free) -> bool
     def call?: (Prism::CallNode node, bool free) -> bool

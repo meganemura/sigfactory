@@ -50,6 +50,62 @@ class AnyValueTest < Minitest::Test
     assert_equal [true, false], %w[m n].map { found.takes?("::Q##{_1}", 0) }
   end
 
+  # A body that asks for a class first takes any value by itself. The lines
+  # whose calls the checker has a class for are given here.
+  def test_a_class_that_a_test_told
+    source = <<~RUBY
+      class Q
+        def m(x) = x.is_a?(String) &&
+          x.start_with?("a")
+        def late(x)
+          x.strip
+          x.is_a?(String)
+        end
+        def hands(x) = x.is_a?(String) &&
+          lib.go(1, x)
+        def handed(x) = x.is_a?(String) &&
+          lib.go(x, a: x)
+        def app(x) = x.is_a?(String) &&
+          needy(x)
+        def needy(x) = x.name
+        def keeps(x) = x.is_a?(String) &&
+          @x = x
+        def filled(x)
+          x ||= "a"
+          x.strip
+        end
+        def named(x:) = x.is_a?(String) &&
+          lib.go(x:)
+      end
+    RUBY
+    told = [[3, nil], [9, 1], [11, 0], [13, 0], [19, nil], [22, "x"]]
+    targets = ->(_, call) { call.name == :needy ? ["::Q#needy"] : [] }
+    needs = Sigfactory::Needs.new({ "q.rb" => source }, targets)
+    found = Sigfactory::AnyValue.new(needs.methods, targets, everyone: ->(name) { EVERYONE.include?(name) }, narrowed: ->(_, call, place) { told.include?([call.location.start_line, place]) })
+    assert_equal %w[m hands app named], %w[m late hands handed app needy keeps filled named].select { found.takes?("::Q##{_1}", _1 == "named" ? "x" : 0) }
+  end
+
+  def test_a_case_over_classes
+    source = "class Q\n  def m(x)\n    case x\n    when String, ::Order then 1\n    else x\n    end\n  end\n  def n(x)\n    case x\n    when Money then 1\n    end\n  end\nend\n"
+    targets = ->(_, _) { [] }
+    needs = Sigfactory::Needs.new({ "q.rb" => source }, targets)
+    found = Sigfactory::AnyValue.new(needs.methods, targets, everyone: ->(_) { true }, classes: ->(name) { name == "Order" })
+    assert_equal [true, false], %w[m n].map { found.takes?("::Q##{_1}", 0) }
+  end
+
+  def test_what_the_checker_knows_a_class_for
+    call = lambda do |line, type, kind: "typed", reached: ["::String#go"], arguments: [], keywords: {}|
+      Sigfactory::Parameters::Call.new(**Sigfactory::Parameters::Call.members.to_h { [_1, nil] }, path: "q.rb", line:, name: "go", kind:, receiver_type: type, reached:, arguments:, keywords:)
+    end
+    calls = [call.(1, "::String"), call.(2, "untyped", kind: "untyped", reached: []), call.(3, "::Array[untyped]"), call.(4, "::String", arguments: [%w[lvar ::String], %w[lvar untyped]], keywords: { "a" => "::Order" }),
+             call.(5, "::String"), call.(5, "untyped"), call.(6, "::String")]
+    nodes = Prism.parse("x.go\n" * 6).value.statements.body
+    told = Sigfactory::Interfaces.narrowed(calls, Set[["q.rb", 6]])
+    assert_equal [true, false, false, true, false, false], nodes.map { told.call("q.rb", _1, nil) }
+    assert_equal [true, false, true, false, false], [0, 1, "a", "b", 2].map { told.call("q.rb", nodes[3], _1) }
+    refute told.call("other.rb", nodes[0], nil)
+  end
+
   # The receiver's class says which `==` runs.
   def test_whose_comparison_takes_any_object
     call = ->(name, type, line, kind = "typed") { Sigfactory::Parameters::Call.new(**Sigfactory::Parameters::Call.members.to_h { [_1, nil] }, path: "q.rb", line:, name:, kind:, receiver_type: type, reached: [], arguments: [], keywords: {}) }

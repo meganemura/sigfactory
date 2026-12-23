@@ -32,6 +32,9 @@ module Sigfactory
     # are Ruby's or Active Record's.
     COMPARES = %i[== != equal? eql?].to_set.freeze #: Set[Symbol]
 
+    # Classes and modules of Ruby whose `===` asks nothing of any object.
+    CLASSES = %w[String Symbol Integer Float Numeric Array Hash Set Range Regexp Proc Class Module NilClass TrueClass FalseClass Time Date DateTime Enumerable Comparable].to_set.freeze #: Set[String]
+
     # Calls that may read a local by its name.
     FRAMES = %i[binding eval instance_eval class_eval module_eval instance_exec local_variable_get local_variables].to_set.freeze #: Set[Symbol]
 
@@ -44,14 +47,18 @@ module Sigfactory
 
     # While a def is read for one parameter, @names holds the locals that may
     # hold the value, and @handed the parameters of other methods that take
-    # it.
+    # it. @alone is the parameter's own name where the def writes nothing
+    # else into it.
 
     # @rbs @methods: Hash[String, Array[Needs::Method]]
     # @rbs @targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs @everyone: ^(String) -> bool
     # @rbs @equals: ^(String, Prism::CallNode) -> bool
+    # @rbs @narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool
+    # @rbs @classes: ^(String) -> bool
     # @rbs @held: Hash[[String, Needs::place], bool]
     # @rbs @names: Set[Symbol]
+    # @rbs @alone: Symbol?
     # @rbs @handed: Set[[String, Needs::place]]
     # @rbs @path: String
 
@@ -59,13 +66,18 @@ module Sigfactory
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs everyone: ^(String) -> bool -- whether every object answers a name in public
     # @rbs equals: ^(String, Prism::CallNode) -> bool -- whether a comparison takes any object on its right
-    #: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool) -> void
-    def initialize(methods, targets, everyone:, equals: ->(_, _) { false })
+    # @rbs narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
+    # @rbs classes: ^(String) -> bool -- whether a name is a class of the app with Ruby's own `===`
+    #: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool) -> void
+    def initialize(methods, targets, everyone:, equals: ->(_, _) { false }, narrowed: ->(_, _, _) { false }, classes: ->(_) { false })
       @methods = methods
       @targets = targets
       @everyone = everyone
       @equals = equals
+      @narrowed = narrowed
+      @classes = classes
       @names = Set.new
+      @alone = nil
       @handed = Set.new
       @path = ""
       reads = {} #: Hash[[String, Needs::place], Set[[String, Needs::place]]?]
@@ -96,6 +108,7 @@ module Sigfactory
       return nil if frames?(node)
 
       @path = definition.path
+      @alone = Needs.rewritten?(node, name) ? nil : name
       names = Set[name] #: Set[Symbol]
       loop do
         @names = names.dup
@@ -207,20 +220,38 @@ module Sigfactory
       body.body.each_with_index.all? { |each, index| fine?(each, index < body.body.size - 1) }
     end
 
-    # A literal compares itself to any object. A class, or a value that the
-    # code computes, may have a `===` of its own.
+    # A literal, or a class with Ruby's own `===`, compares itself to any
+    # object. A value that the code computes may ask it for more.
     #: (Prism::CaseNode node, bool free) -> bool
     def case?(node, free)
       conditions = node.conditions.grep(Prism::WhenNode).flat_map(&:conditions)
-      fine?(node.predicate, conditions.all? { |each| LITERALS.any? { each.is_a?(_1) } }) && conditions.all? { fine?(_1, false) } &&
+      fine?(node.predicate, conditions.all? { |each| LITERALS.any? { each.is_a?(_1) } || class?(each) }) && conditions.all? { fine?(_1, false) } &&
         node.conditions.grep(Prism::WhenNode).all? { fine?(_1.statements, free) } && fine?(node.else_clause, free)
+    end
+
+    #: (Prism::node node) -> bool
+    def class?(node)
+      return false unless node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+
+      name = node.slice.delete_prefix("::")
+      CLASSES.include?(name) || @classes.call(name)
+    end
+
+    # A parameter that no call settles is untyped to the checker, so where it
+    # knows a class for one, a test before the call, such as `is_a?`, has
+    # told the class, and the body asks nothing of any other value there. A
+    # write may give the name a class with no test, as `x ||= []` does.
+    #: (Prism::CallNode node, Needs::place? place, Prism::node? read) -> bool
+    def told?(node, place, read)
+      read = read.value if read.is_a?(Prism::ImplicitNode)
+      read.is_a?(Prism::LocalVariableReadNode) && read.name == @alone && @narrowed.call(@path, node, place)
     end
 
     #: (Prism::CallNode node, bool free) -> bool
     def call?(node, free)
       receiver = node.receiver
       answered = KEEPS.include?(node.name) ? free : ANSWERS.include?(node.name)
-      return false unless fine?(receiver, answered && node.block.nil? && @everyone.call(node.name.to_s))
+      return false unless told?(node, nil, receiver) || fine?(receiver, answered && node.block.nil? && @everyone.call(node.name.to_s))
 
       arguments = node.arguments&.arguments || [] #: Array[Prism::node]
       arguments?(node, arguments) && fine?(node.block, false)
@@ -243,7 +274,10 @@ module Sigfactory
       given = arguments.flat_map { |each| each.is_a?(Prism::KeywordHashNode) ? each.elements : [each] } #: Array[Prism::node]
       given = given.map { _1.is_a?(Prism::AssocNode) ? _1.value : _1 }.map { _1.is_a?(Prism::ImplicitNode) ? _1.value : _1 }
       whole, others = given.partition { named?(_1) }
-      return false if reached.empty? || whole.size != places.size || !others.all? { fine?(_1, false) }
+      return false if whole.size != places.size || !others.all? { fine?(_1, false) }
+
+      places = places.reject { told?(node, _1, Needs.argument(node, _1)) }
+      return places.empty? if reached.empty?
 
       reached.each { |key| places.each { @handed << [key, _1] } }
       true

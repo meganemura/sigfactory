@@ -380,6 +380,40 @@ module Sigfactory
       end
     end
 
+    # Whether the checker knows a class for the receiver of a call, or for
+    # its argument at a place. Two calls of one name on a line are not told
+    # apart, so each of them has to have one.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs doubted: Set[[String, Integer]]
+    #: (Array[Parameters::Call], Set[[String, Integer]]) -> (^(String, Prism::CallNode, Needs::place?) -> bool)
+    def self.narrowed(calls, doubted)
+      placed = calls.group_by { [_1.path, _1.line, _1.name] }
+      lambda do |path, call, place|
+        line = call.location.start_line
+        rows = placed.fetch([path, line, call.name.to_s], nil)
+        next false if rows.nil? || doubted.include?([path, line])
+
+        rows.all? do |row|
+          type = case place
+                 when nil then row.receiver_type
+                 when Integer then row.arguments[place]&.last
+                 else row.keywords[place]
+                 end
+          row.kind == "typed" && !row.reached.empty? && !type.nil? && !type.match?(/\b(?:untyped|top)\b/)
+        end
+      end
+    end
+
+    # Whether a constant of the code is a class or a module of the app with
+    # Ruby's own `===`. A text may write less of the name.
+    # @rbs names: Array[String]
+    # @rbs replaced: ^(Symbol) -> bool
+    #: (Array[String], ^(Symbol) -> bool) -> (^(String) -> bool)
+    def self.classes(names, replaced)
+      own = replaced.call(:===) ? Set.new : names.flat_map { |name| name.delete_prefix("::").split("::").then { |parts| parts.each_index.map { parts.drop(_1).join("::") } } }.to_set #: Set[String]
+      ->(name) { own.include?(name) }
+    end
+
     # The calls that a symbol or a string names a method for, which run it
     # and make none.
     RUNS = %i[send public_send __send__ try try! respond_to? assert_predicate refute_predicate assert_not_predicate].freeze #: Array[Symbol]

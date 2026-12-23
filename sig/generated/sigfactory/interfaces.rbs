@@ -329,6 +329,21 @@ module Sigfactory
     # : (Array[Parameters::Call], Array[String], ^(Symbol) -> bool) -> (^(String, Prism::CallNode) -> bool)
     def self.equals: (Array[Parameters::Call], Array[String], ^(Symbol) -> bool) -> ^(String, Prism::CallNode) -> bool
 
+    # Whether the checker knows a class for the receiver of a call, or for
+    # its argument at a place. Two calls of one name on a line are not told
+    # apart, so each of them has to have one.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs doubted: Set[[String, Integer]]
+    # : (Array[Parameters::Call], Set[[String, Integer]]) -> (^(String, Prism::CallNode, Needs::place?) -> bool)
+    def self.narrowed: (Array[Parameters::Call], Set[[ String, Integer ]]) -> ^(String, Prism::CallNode, Needs::place?) -> bool
+
+    # Whether a constant of the code is a class or a module of the app with
+    # Ruby's own `===`. A text may write less of the name.
+    # @rbs names: Array[String]
+    # @rbs replaced: ^(Symbol) -> bool
+    # : (Array[String], ^(Symbol) -> bool) -> (^(String) -> bool)
+    def self.classes: (Array[String], ^(Symbol) -> bool) -> ^(String) -> bool
+
     # The calls that a symbol or a string names a method for, which run it
     # and make none.
     RUNS: Array[Symbol]

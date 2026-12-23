@@ -3151,7 +3151,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       targets = Interfaces.targets(calls, doubted, known)
       replaced = Interfaces.replaced(definitions, whole, held)
       needs = Needs.new(texts, targets, once: Interfaces.once(calls, whole), replaced:)
-      any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced))
+      any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
+                                                 narrowed: Interfaces.narrowed(calls, doubted), classes: Interfaces.classes(facts.namespaces.map(&:name), replaced))
       rows, refused = Interfaces.candidates(needs, known, any)
       return refused if rows.empty?
 
