@@ -87,6 +87,15 @@ class FactsFilesTest < Minitest::Test
     end
   end
 
+  # A list of ignored files there would leave out only the next gem's file.
+  def test_an_app_that_commits_its_facts_gets_no_gitignore
+    in_facts do |workspace, folder|
+      FileUtils.rm_f(File.join(folder, ".gitattributes"))
+      workspace.write_facts(Shop.facts.with(models: []))
+      refute File.exist?(File.join(folder, ".gitignore"))
+    end
+  end
+
   def test_a_file_that_is_missing_or_wrong_is_refused
     in_facts do |workspace, folder|
       path = File.join(folder, "facts/rack.json")
