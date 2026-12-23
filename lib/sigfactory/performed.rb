@@ -541,14 +541,18 @@ module Sigfactory
     def on_class(mailer, calls)
       return calls if @loose
 
-      names = classes_of(mailer).to_set { last(_1) }
+      classes = classes_of(mailer)
+      names = classes.to_set { last(_1) }
       calls.reject do |call|
         # A send on an unknown value reaches no class that goes nowhere.
         next true if Parameters::BY_NAME.include?(call.name) && call.receiver && (call.kind != "typed" || Results.arms(call.receiver_type.to_s).all? { Parameters::ANY.include?(_1) }) && @texts.key?(call.path) && call.receiver != "const"
+        # The params of another mailer answer for that one alone.
+        others = call.reached.map { _1[/\A(.+)::_Parameterized#/, 1] }
+        next true if call.kind == "typed" && !others.empty? && others.all? { _1 && !classes.include?(_1) }
         next false unless call.name == mailer.name && (call.kind != "typed" || call.reached.empty?)
 
         sites = @texts[call.path]&.sites&.fetch([call.line, call.name], nil)
-        sites && sites.none? { _1.bare || (_1.job && names.include?(last(_1.job.to_s))) }
+        sites && sites.none? { |site| (site.bare && run_on(site.owner)&.intersect?(classes) != false) || (site.job && names.include?(last(site.job.to_s))) }
       end
     end
 
