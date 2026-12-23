@@ -4675,7 +4675,7 @@ module Sigfactory
         check.call(tried, false, true) + check.call(tried, true, true)
       end #: ^(Results::Decisions) -> Array[Diagnostic]
       decisions = with_bot(decisions, methods, opened, texts, writer, facts, &hinted) if check && ENV["SIGFACTORY_BOT_RESULTS"] == "1"
-      if check && seen && ENV["SIGFACTORY_INTERFACES"] == "1"
+      if check && seen
         open = redefined.merge(named)
         # The interfaces are held to what a check says, and a check joins
         # types as the checker does.
@@ -5965,7 +5965,7 @@ module Sigfactory
     
     KEYED_SWITCHES = %w[
       SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
-      SIGFACTORY_INTERFACES SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
+      SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
       SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_WRITER_CALLS
       SIGFACTORY_GROUPED_RELATIONS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_UNSHARED_OBJECTS SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_LOST_KEYS SIGFACTORY_LITERAL_RESULTS

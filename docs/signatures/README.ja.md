@@ -276,8 +276,7 @@ sigfactory は bundle の Ruby ファイルを読み、そういう呼び出し�
 
 ### 本体が必要とするメソッドの interface を引数につける
 
-本体からの型づけがオンのとき、`SIGFACTORY_INTERFACES=1` を指定すると、型のない引数に、本体が必要とするメソッドを並べた RBS の interface をつけます。
-試行中なので、既定ではオフです。
+本体からの型づけがオンのとき、型のない引数に、本体が必要とするメソッドを並べた RBS の interface をつけます。
 
 ```ruby
 class Greeting
@@ -383,7 +382,7 @@ def generate!: (name: ::String, ?email: ::String?) ?{ (?) -> untyped } -> (::Cus
 ```
 
 `generate!` は `name` をそのまま渡すだけなので、`Customer.create!` が `name:` に受け取るものが、`generate!` の受け取るものです。
-`SIGFACTORY_INTERFACES=1` を指定すると、アプリのこうした引数に、渡した先の型をつけます。
+アプリのこうした引数に、渡した先の型をつけます。
 要求の中身は interface と違います。
 interface のメソッドを持たない値を渡した呼び出しは例外になりますが、`create!(name: :aki)` は、Active Record が Symbol を String に変えるので動きます。
 それでも `sigfactory check` は `create!` のこの呼び出しをエラーにします。`generate!` につく型は、それと同じことを述べるだけです。

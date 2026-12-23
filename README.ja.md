@@ -152,10 +152,9 @@ shop のルートで `resources` が見つからないというエラーのよ�
 sigfactory はアプリのビューとルートも Ruby に変換して読み、元のファイルの行に問題を表示します。
 検査から外すには `Sigfactory.check_templates = false` と書きます。
 
-`infer_types` をオンにしても、public メソッドの引数には型がつきません。
-どのコードからも呼べるので、何のクラスが渡されるか決まらないからです。
-そのかわりに、メソッドが引数に何を必要とするかを書く、実験中の機能があります。
-コマンドごとに環境変数 `SIGFACTORY_INTERFACES=1` を指定すると、本体が必ず `name` を呼ぶ引数に、`name` を持つ RBS の interface がつきます。
+`infer_types` をオンにすると、アプリのメソッドの引数に、呼び出し元が渡す値の型がつきます。
+型のない値を渡す呼び出しがあるときは、かわりに、メソッドがその引数に何を必要とするかを書きます。
+本体が必ず `name` を呼ぶ引数には、`name` を持つ RBS の interface がつきます。
 
 ```rbs
 def greeting: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> ::String

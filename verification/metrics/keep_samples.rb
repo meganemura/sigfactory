@@ -5,13 +5,13 @@
 #   ruby verification/metrics/keep_samples.rb <folder> <samples>
 # The samples' own artifacts expire after a week. The file is never
 # trimmed: one line for an app at a sigfactory commit, with the counts
-# with inference off, with it on, with interfaces beside it, and with
-# every finished form of a type on. A sample
-# of the same app and commit takes the place of the line before it, since
-# it measured the same code again.
+# with inference off, with it on, and with every finished form of a type
+# on. Older lines have "interfaces" too, from when inference wrote none
+# without a switch. A sample of the same app and commit takes the place of
+# the line before it, since it measured the same code again.
 #
 # The lines name the settings and not "default", which can change. A
-# sample whose later part failed has no "on", "interfaces" or "forms", and an
+# sample whose later part failed has no "on" or "forms", and an
 # app with no sample has no line: nothing is written as 0. It writes only
 # into the folder and never commits: keep_samples.sh does.
 

@@ -159,7 +159,7 @@ Every caller of `load` in the app writes `:first`, so the `public_send` counts f
 
 ### Parameters with an interface of what the body asks
 
-With types from bodies on, `SIGFACTORY_INTERFACES=1` gives a parameter that has no type an RBS interface of the methods its body needs. It is off by default while it is on trial.
+With types from bodies on, a parameter that has no type gets an RBS interface of the methods its body needs.
 
 ```ruby
 class Greeting
@@ -209,7 +209,7 @@ The callers have the last word. sigfactory checks the code without the interface
 
 A caller that may pass `nil` to a body that does not take it, as `heading(Customer.find_by(id: 1))` does, says nothing against the other callers. The parameter then takes `nil` too, as `::Sigfactory::_Needs_name?`: the check says nothing of that call, though it raises where no customer is found, and `heading(order)` is still refused.
 
-Where another of these is missing, the interface goes and the parameter is `untyped` again. So a run of `sigfactory check` with the switch on reports such calls and nothing else that is new. The signatures are also checked by themselves, as plain `steep check` reads them, and a line that only this check gives takes the interface away.
+Where another of these is missing, the interface goes and the parameter is `untyped` again. So `sigfactory check` reports such calls, and no other line comes from an interface. The signatures are also checked by themselves, as plain `steep check` reads them, and a line that only this check gives takes the interface away.
 
 `.sigfactory/results.json` lists each parameter under `interfaces`, with the methods it needs or the reason it has none. `sigfactory untyped` still lists these parameters, since no class is known, and `sigfactory stats` counts the calls on them on a line of their own (`interface only`), not as typed.
 
@@ -249,7 +249,7 @@ end
 def generate!: (name: ::String, ?email: ::String?) ?{ (?) -> untyped } -> (::Customer & ::Customer::_Unsaved)
 ```
 
-`generate!` does nothing with `name` but hand it on, so what `Customer.create!` takes for `name:` is what `generate!` takes. With `SIGFACTORY_INTERFACES=1`, such a parameter of an app gets the type of that place. The demand is another one than an interface's: a call without the methods of an interface raises, and `create!(name: :aki)` runs, because Active Record makes a String of the Symbol. `sigfactory check` refuses that call of `create!` all the same, and the type says no more of `generate!`. [A proof in Lean](../../verification/interface_parameters/HandedOn.lean) shows that the callers of the method then keep to the callee's signature exactly where the value is one that the callee takes, and that no wider type does it.
+`generate!` does nothing with `name` but hand it on, so what `Customer.create!` takes for `name:` is what `generate!` takes. Such a parameter of an app gets the type of that place. The demand is another one than an interface's: a call without the methods of an interface raises, and `create!(name: :aki)` runs, because Active Record makes a String of the Symbol. `sigfactory check` refuses that call of `create!` all the same, and the type says no more of `generate!`. [A proof in Lean](../../verification/interface_parameters/HandedOn.lean) shows that the callers of the method then keep to the callee's signature exactly where the value is one that the callee takes, and that no wider type does it.
 
 - Every read of the parameter has to be an argument of a call, whether positional or under a keyword, and nothing may write it. `name || "Guest"` counts as such a read: every value but `nil` and `false` arrives as it is, and these two are let through. A body that also calls a method on it, tests it, puts it in a string, a list, or a hash, or gives it back gets no such type, since the type says what the callers may pass and not what the body holds.
 - Every run of the body has to hand it to a place of that type. Where the places take different types, the parameter gets the one that all the others take too, if there is one.
