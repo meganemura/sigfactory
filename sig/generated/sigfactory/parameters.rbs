@@ -108,6 +108,8 @@ module Sigfactory
     # give the string. A "partly" name
     # is one of which the text gives the start and the end, with a null
     # character where the rest stands. An "affix" is a word of Elsewhere::JOINERS.
+    # A "matcher" name is a predicate that a matcher of RSpec calls on the
+    # value it is given, with what the matcher takes.
     # A "builds" name is the string "new" where the call may run it as a
     # method: the word is a value of many a hash and comparison, so no other
     # string of it counts. An "again" name is a call of initialize written
@@ -714,8 +716,12 @@ module Sigfactory
     # : (String, String, ?data: bool) -> Array[Name]
     def self.names_in: (String, String, ?data: bool) -> Array[Name]
 
-    # The words of Elsewhere::JOINERS that a text holds. They count in a file that the
-    # check does not read too.
+    # The names that a library joins from what a text holds, which count in a
+    # file that the check does not read too: the words of Elsewhere::JOINERS,
+    # and the predicate of each matcher of RSpec, as `heavy?` of `be_heavy(1)`
+    # and `has_lid?` of `have_lid(1)`. The word is enough, since an alias or a
+    # string may name the matcher as well; it passes nothing only where the
+    # text goes on with no argument.
     # @rbs path: String
     # @rbs text: String
     # : (String, String) -> Array[Name]
