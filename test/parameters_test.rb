@@ -774,10 +774,12 @@ end
   # Each runs a private method of any object, from the class of another.
   def test_a_call_of_a_library_that_sends_a_name_opens_the_method
     typed = ->(line) { decide(method, [call], P.names_in(PATH, "class Other\n  def go(held, name, memo) = #{line}\nend\n")).fetch("item") }
-    ["held.enum_for(name, memo)", "send_action(name, memo)", "assert_operator(held, name, memo)", "RubyVM::InstructionSequence.compile(name).eval", "def_delegator(:@held, name, :other)"].each do |line|
+    ["held.enum_for(name, memo)", "send_action(name, memo)", "assert_operator(held, name, memo)", "RubyVM::InstructionSequence.compile(name).eval", "def_delegator(:@held, name, :other)",
+     ":enum_for.to_proc.call(held, name, memo)", "held.method(:enum_for).call(name, memo)", "Kernel.instance_method(:to_enum).bind_call(held, name, memo)", "held.send(:enum_for, name, memo)"].each do |line|
       assert_equal "a call at #{PATH}:2 names the method it calls at run time, so sigfactory leaves its parameters untyped", typed.(line), line
     end
-    ["held.enum_for(name)", "held.enum_for(:each, memo)", "send_action(name)", "assert_operator(held, :<, memo)"].each { assert_equal "::Integer", typed.(_1), _1 }
+    assert_match(/names the method it calls at run time/, decide(method, [call], P.names_in(PATH, "class Object\n  alias walk to_enum\nend\n")).fetch("item"))
+    ["held.enum_for(name)", "held.enum_for(:each, memo)", "p(delegate: held)", "send_action(name)", "assert_operator(held, :<, memo)"].each { assert_equal "::Integer", typed.(_1), _1 }
   end
 
   # A library joins these names itself, so no text of the app spells them.
