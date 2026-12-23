@@ -84,7 +84,9 @@ module Sigfactory
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
     # whose self may be any object. A "run" name is a word of a string that
-    # is run as code, nil where the text does not give the string.
+    # is run as code, nil where the text does not give the string. An
+    # "again" name is a call of initialize written out, which runs it on an
+    # object that new has built already.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -470,7 +472,8 @@ module Sigfactory
     # Whether the call may make an instance of one of the callers other
     # than through their new: `Class.new(C)` makes a class that inherits
     # C's initialize, and `C.allocate` an instance with no initialize run
-    # at all. An untyped class may be any of them.
+    # at all, and `values.to_set(C)` calls C.new in Ruby's own code. An
+    # untyped class may be any of them.
     # @rbs call: Call
     # @rbs callers: Set[String]
     # : (Call, Set[String]) -> bool
@@ -508,6 +511,14 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def self.relay?: (Prism::CallNode) -> bool
 
+    # The keys and the calls of a controller, a route, or a test that take
+    # the name of an action or of a test, and the calls that compare.
+    ACTION_KEYS: Array[String]
+
+    ACTION_TAKERS: Array[String]
+
+    COMPARING: Array[String]
+
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]
     # @rbs path: String
@@ -517,6 +528,16 @@ module Sigfactory
     # @rbs frame: Frame
     # : (Prism::Node, Array[String], String, Array[Name], bool, String?, Frame) -> void
     def self.walk: (Prism::Node, Array[String], String, Array[Name], bool, String?, Frame) -> void
+
+    # The node, or the parts of it, that may give the name of `new` to
+    # something that calls it, for a node in a place that takes the name of
+    # an action or compares a value. `only: %i[new create]` stands in almost
+    # every controller, and there it names the action. Where the app's own
+    # method takes the value and calls a method by it, that call's name is
+    # computed, and each such call counts by itself.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.unlike_new: (Prism::Node?) -> Array[Prism::Node]
 
     # The names of the methods that a write through a reader calls.
     # @rbs node: Prism::Node

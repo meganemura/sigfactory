@@ -34,5 +34,7 @@ CASES = [
   ["class under another name", "#{BOX}Other = Box\nclass Other\n  def b = \"s\"\nend\n", "Box.new.b", "Box#b"],
   ["singleton def", "#{BOX}def made = Box.new.tap { |box| def box.b = \"s\" }\n", "made.b", "Box#b"],
   ["called above the alias", "class Top\n  def b = \"s\"\nend\nclass Box < Top\n  def a = 1\n  SEEN = new.b\n  alias b a\nend\n", "Box::SEEN", "Box#b"],
-  ["called above the alias_method", "class Top\n  def b = \"s\"\nend\nclass Box < Top\n  def a = 1\n  SEEN = new.b\n  alias_method :b, :a\nend\n", "Box::SEEN", "Box#b"]
+  ["called above the alias_method", "class Top\n  def b = \"s\"\nend\nclass Box < Top\n  def a = 1\n  SEEN = new.b\n  alias_method :b, :a\nend\n", "Box::SEEN", "Box#b"],
+  ["below a return of the file", "class Top\n  def b = :odd\nend\nclass Box < Top\n  def a = 1\nend\nreturn if ENV[\"NEVER_SET\"].nil?\nclass Box\n  alias b a\nend\n", "Box.new.b", "Box#b"],
+  ["alias_method below a return", "class Top\n  def b = :odd\nend\nclass Box < Top\n  def a = 1\nend\nreturn if ENV[\"NEVER_SET\"].nil?\nclass Box\n  alias_method :b, :a\nend\n", "Box.new.b", "Box#b"]
 ].freeze

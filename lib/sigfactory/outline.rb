@@ -228,8 +228,8 @@ module Sigfactory
     #: (String) -> Array[Integer]
     def self.class_supers(text) = supers_in(text, Prism::ClassNode)
 
-    # The lines of the defs that stand below a `return` at the top of the
-    # text, which may keep Ruby from reading them.
+    # The lines of the defs and aliases that stand below a `return` at the
+    # top of the text, which may keep Ruby from reading them.
     # @rbs text: String
     #: (String) -> Array[Integer]
     def self.after_return(text)
@@ -243,7 +243,8 @@ module Sigfactory
       result.value.statements.body.each do |statement|
         queue = [statement] #: Array[Prism::Node]
         while (node = queue.pop)
-          lines << node.location.start_line if ended && node.is_a?(Prism::DefNode)
+          makes = node.is_a?(Prism::DefNode) || node.is_a?(Prism::AliasMethodNode) || (node.is_a?(Prism::CallNode) && node.name == :alias_method)
+          lines << node.location.start_line if ended && makes
           ends = true if node.is_a?(Prism::ReturnNode)
           queue.concat(node.compact_child_nodes) unless !ended && (node.is_a?(Prism::DefNode) || node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode))
         end

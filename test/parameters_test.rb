@@ -29,6 +29,8 @@ class ParametersTest < Minitest::Test
 
   def decide(method, calls, names = []) = P.decide([method], calls, names).to_h { [_1.parameter, _1.type || _1.reason] }
 
+  def names(text) = P.names_in(PATH, text)
+
   # The checkers name no declaration for a read of a tuple or a record.
   def test_a_read_of_a_tuple_or_a_record_reaches_the_method_of_array_or_hash
     assert_equal ["::Array#first"], P.answered([], "first", "[::Integer, ::String]")
@@ -300,9 +302,21 @@ end
   end
 
   def test_a_call_of_initialize_opens_it
-    calls = [call("new", reached: ["::Crate.new"], receiver: "const"), call("initialize", line: 9, reached: ["::Crate#initialize"])]
-    assert_equal({ "item" => "the call at app/models/crate.rb:9 runs an initialize again, so sigfactory leaves its parameters untyped" },
-                 decide(method("initialize"), calls))
+    calls = [call("new", reached: ["::Crate.new"], receiver: "const")]
+    again = names("class Crate\n  def reset = initialize(0)\nend\n")
+    assert_equal({ "item" => "the call at app/models/crate.rb:2 runs an initialize again, so sigfactory leaves its parameters untyped" },
+                 decide(method("initialize"), calls, again))
+    assert_equal({ "item" => "::Integer" }, decide(method("initialize"), calls, names("class Crate\n  def initialize(item) = super()\nend\n")), "a super is no such call")
+  end
+
+  def test_a_name_of_an_action_opens_no_initialize
+    calls = [call("new", reached: ["::Crate.new"], receiver: "const")]
+    quiet = ["before_action :load, only: %i[new create]", "resources :crates, except: :new", "render :new, status: 422", "render action: \"new\"",
+             "test(\"new\") { nil }", "state == \"new\"", "\"new\" != state"]
+    quiet.each { |text| assert_equal({ "item" => "::Integer" }, decide(method("initialize"), calls, names(text)), text) }
+    ["Crate.method(:new)", "delegate :new, to: :crate", "values.map(&:new)", "pick([:new])", "state = \"new\"", "render pick(:new)", "crate.render(:new)"].each do |text|
+      assert_match(/names it, and something may call it by that name/, decide(method("initialize"), calls, names(text))["item"], text)
+    end
   end
 
   def test_an_unresolved_new_on_a_constant_of_another_class_leaves_initialize_closed

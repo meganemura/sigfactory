@@ -156,8 +156,8 @@ module Sigfactory
     # : (String) -> Array[Integer]
     def self.class_supers: (String) -> Array[Integer]
 
-    # The lines of the defs that stand below a `return` at the top of the
-    # text, which may keep Ruby from reading them.
+    # The lines of the defs and aliases that stand below a `return` at the
+    # top of the text, which may keep Ruby from reading them.
     # @rbs text: String
     # : (String) -> Array[Integer]
     def self.after_return: (String) -> Array[Integer]

@@ -1816,7 +1816,7 @@ module Sigfactory
       return {} if made.empty?
 
       copies = definitions.select { Redefined.copy?(_1) }.group_by { [_1.path, _1.names&.first] }
-      early = Hash.new { |all, path| all[path] = Outline.called_early(texts.fetch(path)) } #: Hash[String, Array[Integer]]
+      early = Hash.new { |all, path| all[path] = Outline.called_early(texts.fetch(path)) | Outline.after_return(texts.fetch(path)) } #: Hash[String, Array[Integer]]
       made.filter_map do |path, owner, name, singleton, copied|
         found = (copies[[path, name]] || []).select { |each| (each.owners || []).include?(owner.delete_prefix("::")) && each.singleton == singleton }
         place = found.first
