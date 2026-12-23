@@ -65,7 +65,11 @@ module Sigfactory
 
     @held: Hash[[ String, Needs::place ], bool]
 
+    @back: Set[[ String, Needs::place ]]
+
     @names: Set[Symbol]
+
+    @flags: Hash[Symbol, bool]
 
     @alone: Symbol?
 
@@ -89,7 +93,17 @@ module Sigfactory
     # : (String key, Needs::place place) -> bool
     def takes?: (String key, Needs::place place) -> bool
 
+    # Whether they do where another parameter, by its place, is known to be
+    # true or false in a test.
+    # : (String key, Needs::place place, Needs::place flag, bool truth) -> bool
+    def takes_where?: (String key, Needs::place place, Needs::place flag, bool truth) -> bool
+
     private
+
+    # What each parameter is handed on to, nil where a read asks something of
+    # it.
+    # : () -> Hash[[String, Needs::place], Set[[String, Needs::place]]?]
+    def read_all: () -> Hash[[ String, Needs::place ], Set[[ String, Needs::place ]]?]
 
     # The methods that may end the run themselves, by a call of ENDS in them
     # or in a method of the app that they surely call.
@@ -101,8 +115,23 @@ module Sigfactory
 
     # The parameters of other methods that a def hands one of its own to, nil
     # where a read asks something of it.
-    # : (Needs::Method definition, Symbol name) -> Set[[String, Needs::place]]?
-    def read: (Needs::Method definition, Symbol name) -> Set[[ String, Needs::place ]]?
+    # : (Needs::Method definition, Symbol name, Needs::place place) -> Set[[String, Needs::place]]?
+    def read: (Needs::Method definition, Symbol name, Needs::place place) -> Set[[ String, Needs::place ]]?
+
+    # Whether what a body gives may hold the value: its last statement, on
+    # each way.
+    # : (Prism::node? node) -> bool
+    def given?: (Prism::node? node) -> bool
+
+    # Whether a `return` may give the value. The name may hold another value
+    # by the end of the body, so all of the names count.
+    # : (Prism::node? node, Set[Symbol] names) -> bool
+    def returned?: (Prism::node? node, Set[Symbol] names) -> bool
+
+    # Whether the answer of a call may hold the value that it is handed: a
+    # method of the app may give it back.
+    # : (Prism::CallNode node) -> bool
+    def back?: (Prism::CallNode node) -> bool
 
     # Whether the def may read its locals by their names, or hands all of its
     # parameters on without naming them.
@@ -117,6 +146,18 @@ module Sigfactory
     # name holds another value.
     # : (Prism::node? node) -> bool
     def body?: (Prism::node? node) -> bool
+
+    # Whether the run ends with a statement for the known truth of a flag.
+    # : (Prism::node? node) -> bool
+    def leaves?: (Prism::node? node) -> bool
+
+    # Whether a test of a flag holds, nil where nothing is known of it.
+    # : (Prism::node? node) -> bool?
+    def truth: (Prism::node? node) -> bool?
+
+    # The part of a condition that runs for a truth of its test.
+    # : (Prism::IfNode | Prism::UnlessNode node, bool truth) -> Prism::node?
+    def way: (Prism::IfNode | Prism::UnlessNode node, bool truth) -> Prism::node?
 
     # Whether the value of a node may be the parameter's.
     # : (Prism::node node) -> bool

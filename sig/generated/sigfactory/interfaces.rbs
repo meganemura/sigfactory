@@ -93,7 +93,10 @@ module Sigfactory
     end
 
     # The reason of a parameter that no type is missing for (AnyValue), and
-    # what stands for its type, `top`, among what a body asks.
+    # what stands for its type, `top`, among what a body asks. Beside it are
+    # the methods that some way through the body calls and every object
+    # answers, as `to_s`: a BasicObject lacks them, and a checker lets nothing
+    # be called on `top`, so such a parameter has their interface.
     ANY: String
 
     TOP: String
@@ -297,9 +300,9 @@ module Sigfactory
     # : (Decision) -> bool
     def self.any?: (Decision) -> bool
 
-    # Whether `top` is written for it: no narrower type would hold, since a
-    # call with any value runs. It stays untyped where the checker reads a
-    # caller in another way with it.
+    # Whether a type is written for it: `top`, or the interface of the
+    # methods that every object answers. It stays untyped where the checker
+    # reads a caller in another way with it.
     # @rbs decision: Decision
     # : (Decision) -> bool
     def self.top?: (Decision) -> bool

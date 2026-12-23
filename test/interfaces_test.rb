@@ -341,6 +341,40 @@ class InterfacesTest < Minitest::Test
     assert_includes Interfaces.declarations(names, opened: true), "type for_the_body_alone = bot"
   end
 
+  # Every object answers to_s, but a BasicObject does not.
+  def test_a_parameter_whose_body_calls_what_every_object_answers
+    said = decision([Interfaces::TOP, "nil?", "to_s"])
+    assert Interfaces.any?(said)
+    refute Interfaces.at_every_call?(said)
+    names = Interfaces.names([said])
+    assert_equal({ %w[nil? to_s] => "_Needs_nil_p_and_to_s" }, names)
+    assert_equal "::Sigfactory::_Needs_nil_p_and_to_s", Interfaces.type(said, names)
+    assert_equal "(::Sigfactory::_Needs_nil_p_and_to_s & ::Object)", Interfaces.type(said.with(body: "object"), names)
+    assert_equal [false, true], Interfaces.overloads([said.with(body: "untyped")], names).map(&:alone)
+  end
+
+  # A name of RBS takes no signs, so every operator has a word of its own.
+  def test_an_interface_of_operators
+    signs = (Object.new.public_methods.map(&:to_s) + Interfaces::WORDS.keys).grep_v(/\A\w+[?!=]?\z/).uniq
+    signs.each { |sign| assert_match(/\A[a-z_]+\z/, Interfaces.word(sign), sign) }
+    assert_equal signs.size, signs.map { Interfaces.word(_1) }.uniq.size
+    declared = Interfaces.declarations(signs.to_h { [[_1], "_Needs_#{Interfaces.word(_1)}"] }, opened: false)
+    assert_includes declared, "interface _Needs_equal\n    def `==`: (?) -> untyped\n"
+    assert RBS::Parser.parse_signature(RBS::Buffer.new(name: "needs.rbs", content: declared))
+  end
+
+  def test_the_methods_that_every_object_answers_are_asked_of_any_value
+    source = "class Q\n  def m(x, y) = y ? x.to_s : other(x)\n  def other(x) = \"a \#{x.nil?} \#{x}\"\n  def n(x) = x\nend\n"
+    targets = ->(_, call) { call.name == :other ? ["::Q#other"] : [] }
+    needs = Sigfactory::Needs.new({ "q.rb" => source }, targets)
+    everyone = ->(name) { %w[nil? to_s].include?(name) }
+    known = Interfaces::Known.new(open: {}, families: %w[m other n].to_h { ["::Q##{_1}", []] }, typed: Set.new, later: Set.new, makes: Set.new, everyone:, null: everyone, falsy: everyone)
+    rows, refused = Interfaces.candidates(needs, known, Sigfactory::AnyValue.new(needs.methods, targets, everyone:))
+    assert_empty refused
+    found = rows.to_h { [[_1.decision.method, _1.decision.parameter], _1.decision.asks - [Interfaces::TOP]] }
+    assert_equal({ %w[m x] => %w[nil? to_s], %w[m y] => [], %w[other x] => %w[nil? to_s], %w[n x] => [] }, found)
+  end
+
   # Only a line in the body can come, since every value fits. It opens the
   # body, and one that stays takes `top` away.
   def test_a_line_that_speaks_of_top
