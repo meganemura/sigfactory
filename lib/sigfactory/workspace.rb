@@ -3729,8 +3729,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # @rbs methods: Hash[String, Array[Needs::Method]]
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs writer: Signatures::Writer
-    # @rbs texts: Array[String] -- every text of the app
-    #: (Keeping?, Hash[String, Array[Needs::Method]], ^(String, Prism::CallNode) -> Array[String], Signatures::Writer, Array[String]) -> Stored?
+    # @rbs texts: Hash[String, String] -- every text of the app
+    #: (Keeping?, Hash[String, Array[Needs::Method]], ^(String, Prism::CallNode) -> Array[String], Signatures::Writer, Hash[String, String]) -> Stored?
     def stored(keeping, methods, targets, writer, texts)
       return nil if keeping.nil?
 
@@ -3783,7 +3783,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       handed.hear(check.call(decisions.with(interfaces: marked)).fetch(1)) unless marked.empty?
       listed = LibraryPlaces.new(LibraryPlaces::RUBY + Contracts.places(@contracts, facts.bodies))
       library = ->(key, place) { listed.at(key, place) } #: ^(String, Needs::place) -> LibraryPlaces::Place?
-      stored = stored(keeping, methods_of, targets, writer, whole.values)
+      stored = stored(keeping, methods_of, targets, writer, whole)
       told = Interfaces.narrowed(calls, doubted)
       needs = Needs.new(texts, targets, once:, replaced:, takes:, library:, told:, stored:, wants: ->(path, call, spots) { hand ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),

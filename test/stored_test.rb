@@ -66,7 +66,7 @@ class StoredTest < Minitest::Test
     stores, written = Stored.marked(methods, writes(Prism.parse(source).value, "q.rb"))
     variables = Results.variables(written, attributes: Outline.attribute_writers(source), related: related.to_h)
     variables = Sigfactory::Workspace.set_writes(variables, Sigfactory::Workspace.variable_sets(texts), related)
-    stored = Stored.new(stores, variables, methods, readers, targets, ->(owner) { Set[owner, *related[owner]] unless below["#{owner.delete_prefix("::")}"] == "Library" }, publics: ->(owner) { publics.fetch(owner, []) }, texts: texts.values)
+    stored = Stored.new(stores, variables, methods, readers, targets, ->(owner) { Set[owner, *related[owner]] unless below["#{owner.delete_prefix("::")}"] == "Library" }, publics: ->(owner) { publics.fetch(owner, []) }, texts:)
     everyone = ->(name) { EVERYONE.include?(name) }
     known = Interfaces::Known.new(open: {}, families:, typed: Set.new, later: Set.new, makes: Set.new, everyone:, null: everyone, falsy: everyone)
     needs = Sigfactory::Needs.new(texts, targets, stored:)

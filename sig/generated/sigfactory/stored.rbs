@@ -41,12 +41,6 @@ module Sigfactory
     # Calls that read a variable of an object by a name, or read them all.
     BY_NAME: Set[Symbol]
 
-    # Calls that name a reader and read nothing.
-    ATTRIBUTES: Set[Symbol]
-
-    # Calls that run a block, or a text, on another object.
-    ELSEWHERE: Set[Symbol]
-
     # Calls of a method by a name, or of a block that someone kept.
     INDIRECT: Set[Symbol]
 
@@ -64,11 +58,13 @@ module Sigfactory
 
     @texts: Array[String]
 
+    @mentions: Mentions
+
+    @on_their_own: Set[Symbol]?
+
     @called: Hash[String, Set[Symbol]]?
 
     @told: Hash[String, Set[Symbol]]?
-
-    @outside: Set[Symbol]?
 
     @named: Hash[String, Array[Needs::Method]]?
 
@@ -77,6 +73,8 @@ module Sigfactory
     @kept: Hash[Prism::node, Store]
 
     @found: Hash[[ String, Symbol ], Array[Needs::Method]?]?
+
+    @modules: Set[Symbol]?
 
     @seen: [ Set[Symbol], bool ]?
 
@@ -119,10 +117,10 @@ module Sigfactory
     # @rbs readers: Hash[[String, String], String] -- the variable that each reader Ruby makes returns
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs family: ^(String) -> Set[String]? -- every class and module whose methods run on the objects of a class, nil where a library's code may read their variables
-    # @rbs texts: Array[String] -- every text of the app
+    # @rbs texts: Hash[String, String] -- every text of the app, by its path
     # @rbs publics: ^(String) -> Array[String] -- the public instance methods that a class defines, by their keys
-    # : (Array[Store], Array[Results::Variable], Hash[String, Array[Needs::Method]], Hash[[String, String], String], ^(String, Prism::CallNode) -> Array[String], ^(String) -> Set[String]?, ?publics: ^(String) -> Array[String], ?texts: Array[String]) -> void
-    def initialize: (Array[Store], Array[Results::Variable], Hash[String, Array[Needs::Method]], Hash[[ String, String ], String], ^(String, Prism::CallNode) -> Array[String], ^(String) -> Set[String]?, ?publics: ^(String) -> Array[String], ?texts: Array[String]) -> void
+    # : (Array[Store], Array[Results::Variable], Hash[String, Array[Needs::Method]], Hash[[String, String], String], ^(String, Prism::CallNode) -> Array[String], ^(String) -> Set[String]?, ?publics: ^(String) -> Array[String], ?texts: Hash[String, String]) -> void
+    def initialize: (Array[Store], Array[Results::Variable], Hash[String, Array[Needs::Method]], Hash[[ String, String ], String], ^(String, Prism::CallNode) -> Array[String], ^(String) -> Set[String]?, ?publics: ^(String) -> Array[String], ?texts: Hash[String, String]) -> void
 
     # The variables that hold the parameter from a write on, for the rest of
     # the run of the method, where holds says which values are the
@@ -169,6 +167,24 @@ module Sigfactory
 
     private
 
+    # The public methods that every object of a class has, those below it
+    # too, by their keys in the class.
+    # : (String owner) -> Array[String]
+    def askers: (String owner) -> Array[String]
+
+    # Whether another body than Ruby's own reader may answer a reader's name
+    # on an object of the class: that of a class below, of a module, or of a
+    # def that stands in no body of a class.
+    # : (Symbol name, Array[String] reached) -> bool
+    def replaced?: (Symbol name, Array[String] reached) -> bool
+
+    # The names of the instance methods that the app's modules define.
+    # : () -> Set[Symbol]
+    def modules: () -> Set[Symbol]
+
+    # : (String owner) -> bool
+    def module?: (String owner) -> bool
+
     # The names of Ruby's own readers of each variable.
     # : () -> Hash[String, Set[Symbol]]
     def called: () -> Hash[String, Set[Symbol]]
@@ -190,6 +206,17 @@ module Sigfactory
     # : (Store store) -> Array[Needs::Method]?
     def find_readers: (Store store) -> Array[Needs::Method]?
 
+    # Whether a place may read a variable of the objects, and is in none of
+    # the methods that are known to. Another class's own def reads another
+    # object. in_block says what holds of a place in no def and in no class
+    # of these: a block may run on any object.
+    # : (Mentions::Around around, Set[[String, Integer]] known, Set[String] kin, in_block: bool) -> bool
+    def reads_ours?: (Mentions::Around around, Set[[ String, Integer ]] known, Set[String] kin, in_block: bool) -> bool
+
+    # Whether a method runs a block that it is handed on self.
+    # : (Needs::Method method) -> bool
+    def runs_blocks?: (Needs::Method method) -> bool
+
     # Whether a method calls one of the readers on something else than self.
     # : (Needs::Method method, Set[Symbol] names) -> bool
     def read_on_another?: (Needs::Method method, Set[Symbol] names) -> bool
@@ -210,21 +237,33 @@ module Sigfactory
     # : () -> [Set[Symbol], bool]
     def by_name: () -> [ Set[Symbol], bool ]
 
-    # The variables that a text reads in no def, or in a block that runs on
-    # another object.
-    # : () -> Set[Symbol]
-    def outside: () -> Set[Symbol]
-
     # Whether some text may run an initialize a second time on an object.
     # : () -> bool
     def initialized_again?: () -> bool
 
     # Whether a run of the method may run it again on the same object before
-    # it ends: by a call of its name in what it calls, whoever answers, by a
-    # call whose name the text does not give, or by code that got the object
-    # from it. The variable may then hold another value.
+    # it ends. The variable may then hold another value. It goes by the
+    # places that spell the method's name. One in no def of a class may run
+    # at any time, as an alias, a block, or a string of code does. One in a
+    # def counts where the run may reach that def: by its name, whoever
+    # answers, or since Ruby or a library calls it by itself. A call whose
+    # name the text does not give, and code that got the object, count too.
     # : (Needs::Method method) -> bool
     def again?: (Needs::Method method) -> bool
+
+    # Whether Ruby or a library may call a method of the name with no text
+    # that says so where it does: a hook, a conversion, or a callback that a
+    # class names.
+    # : (Symbol name) -> bool
+    def by_itself?: (Symbol name) -> bool
+
+    # : (Symbol name) -> Array[Needs::Method]
+    def defs_named: (Symbol name) -> Array[Needs::Method]
+
+    # Every name that the defs which run by themselves may call, and those
+    # that these call.
+    # : () -> Set[Symbol]
+    def on_their_own: () -> Set[Symbol]
 
     # Whether a node calls something that the text does not name, or gives
     # self to someone.

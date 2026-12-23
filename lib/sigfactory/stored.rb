@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "mentions"
 require_relative "needs"
 require_relative "results"
 require_relative "ruby_calls"
@@ -37,14 +38,8 @@ module Sigfactory
     # Calls that read a variable of an object by a name, or read them all.
     BY_NAME = %i[instance_variable_get instance_variables instance_values instance_variable_names].to_set.freeze #: Set[Symbol]
 
-    # Calls that name a reader and read nothing.
-    ATTRIBUTES = %i[attr attr_reader private protected public].to_set.freeze #: Set[Symbol]
-
-    # Calls that run a block, or a text, on another object.
-    ELSEWHERE = %i[instance_eval instance_exec class_eval class_exec module_eval module_exec eval].to_set.freeze #: Set[Symbol]
-
     # Calls of a method by a name, or of a block that someone kept.
-    INDIRECT = (%i[send public_send __send__ method public_method instance_method to_proc call yield binding] + ELSEWHERE.to_a).to_set.freeze #: Set[Symbol]
+    INDIRECT = (%i[send public_send __send__ method public_method instance_method to_proc call yield binding] + Mentions::ELSEWHERE.to_a).to_set.freeze #: Set[Symbol]
 
     attr_reader :methods #: Hash[String, Array[Needs::Method]]
 
@@ -54,13 +49,15 @@ module Sigfactory
     # @rbs @family: ^(String) -> Set[String]?
     # @rbs @publics: ^(String) -> Array[String]
     # @rbs @texts: Array[String]
+    # @rbs @mentions: Mentions
+    # @rbs @on_their_own: Set[Symbol]?
     # @rbs @called: Hash[String, Set[Symbol]]?
     # @rbs @told: Hash[String, Set[Symbol]]?
-    # @rbs @outside: Set[Symbol]?
     # @rbs @named: Hash[String, Array[Needs::Method]]?
     # @rbs @run: Hash[Prism::node, Store]
     # @rbs @kept: Hash[Prism::node, Store]
     # @rbs @found: Hash[[String, Symbol], Array[Needs::Method]?]?
+    # @rbs @modules: Set[Symbol]?
     # @rbs @seen: [Set[Symbol], bool]?
 
     # The stores of the methods' parameters, and the writes with the type of
@@ -152,10 +149,10 @@ module Sigfactory
     # @rbs readers: Hash[[String, String], String] -- the variable that each reader Ruby makes returns
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs family: ^(String) -> Set[String]? -- every class and module whose methods run on the objects of a class, nil where a library's code may read their variables
-    # @rbs texts: Array[String] -- every text of the app
+    # @rbs texts: Hash[String, String] -- every text of the app, by its path
     # @rbs publics: ^(String) -> Array[String] -- the public instance methods that a class defines, by their keys
-    #: (Array[Store], Array[Results::Variable], Hash[String, Array[Needs::Method]], Hash[[String, String], String], ^(String, Prism::CallNode) -> Array[String], ^(String) -> Set[String]?, ?publics: ^(String) -> Array[String], ?texts: Array[String]) -> void
-    def initialize(stores, variables, methods, readers, targets, family, publics: ->(_) { [] }, texts: [])
+    #: (Array[Store], Array[Results::Variable], Hash[String, Array[Needs::Method]], Hash[[String, String], String], ^(String, Prism::CallNode) -> Array[String], ^(String) -> Set[String]?, ?publics: ^(String) -> Array[String], ?texts: Hash[String, String]) -> void
+    def initialize(stores, variables, methods, readers, targets, family, publics: ->(_) { [] }, texts: {})
       decided = variables.to_h { [[_1.owner, _1.name], _1.type] }
       @stores = stores.select { |each| [each.mark, "#{each.mark} | nil"].include?(decided[[each.owner, each.variable.to_s]]) }
       @methods = methods
@@ -163,7 +160,8 @@ module Sigfactory
       @targets = targets
       @family = family
       @publics = publics
-      @texts = texts
+      @texts = texts.values
+      @mentions = Mentions.new(@stores.empty? ? {} : texts)
       @kept = {} #: Hash[Prism::node, Store]
       @kept.compare_by_identity
       @run = {} #: Hash[Prism::node, Store]
@@ -192,6 +190,8 @@ module Sigfactory
       return nil if @kept.empty? || !bare?(call)
 
       reached = @targets.call(path, call)
+      return nil if replaced?(call.name, reached)
+
       found = reached.map { |key| read_by(key) unless @methods.key?(key) }.uniq
       found.first if found.one?
     end
@@ -201,7 +201,7 @@ module Sigfactory
     #: () -> Hash[String, [Array[String], Set[Symbol]]]
     def objects
       stores = @run.values.select { _1.method.node.name == :initialize }
-      stores.group_by { _1.method.key }.transform_values { |found| [@publics.call(found.fetch(0).owner).select { @methods.key?(_1) }, found.to_set(&:variable)] }
+      stores.group_by { _1.method.key }.transform_values { |found| [askers(found.fetch(0).owner), found.to_set(&:variable)] }
     end
 
     # What a store hands its value to, as a place of the class: whoever
@@ -256,6 +256,41 @@ module Sigfactory
 
     private
 
+    # The public methods that every object of a class has, those below it
+    # too, by their keys in the class.
+    #: (String owner) -> Array[String]
+    def askers(owner)
+      family = @family.call(owner) || Set[owner]
+      kin = @mentions.kin([owner])
+      hidden = kin.flat_map { |name| @mentions.hidden.fetch(name, Set.new).to_a }.to_set
+      @publics.call(owner).select do |key|
+        name = key.split("#", 2).last.to_s
+        next false if !@methods.key?(key) || hidden.include?(name.to_sym) || @mentions.made.include?(name.to_sym)
+
+        family.all? { |each| !@methods.key?("#{each}##{name}") || each == owner || @publics.call(each).include?("#{each}##{name}") }
+      end
+    end
+
+    # Whether another body than Ruby's own reader may answer a reader's name
+    # on an object of the class: that of a class below, of a module, or of a
+    # def that stands in no body of a class.
+    #: (Symbol name, Array[String] reached) -> bool
+    def replaced?(name, reached)
+      return true if @mentions.made.include?(name) || @mentions.coded.include?(name)
+
+      family = reached.flat_map { |key| (@family.call(key.partition("#").first) || []).to_a }
+      family.any? { @methods.key?("#{_1}##{name}") } || modules.include?(name)
+    end
+
+    # The names of the instance methods that the app's modules define.
+    #: () -> Set[Symbol]
+    def modules
+      @modules ||= @methods.keys.filter_map { |key| (parts = key.partition("#"))[1] == "#" && module?(parts.fetch(0)) && parts.fetch(2).to_sym }.to_set #: Set[Symbol]
+    end
+
+    #: (String owner) -> bool
+    def module?(owner) = @mentions.modules.include?(owner.delete_prefix("::"))
+
     # The names of Ruby's own readers of each variable.
     #: () -> Hash[String, Set[Symbol]]
     def called
@@ -287,10 +322,40 @@ module Sigfactory
     def find_readers(store)
       family = @family.call(store.owner) or return nil
       names, all = by_name
-      return nil if all || names.include?(store.variable) || outside.include?(store.variable) || told?(store.variable, family)
+      return nil if all || names.include?(store.variable) || told?(store.variable, family)
 
       found = @methods.flat_map { |key, defs| (parts = key.partition("#"))[1] == "#" && family.include?(parts.fetch(0)) ? defs : [] }
-      found unless found.any? { read_on_another?(_1, called.fetch(store.variable.to_s, Set.new)) }
+      names = called.fetch(store.variable.to_s, Set.new)
+      return nil if found.any? { read_on_another?(_1, names) || runs_blocks?(_1) }
+
+      known = found.to_set { [_1.path, _1.node.location.start_offset] } #: Set[[String, Integer]]
+      kin = @mentions.kin([store.owner, *family])
+      return nil if @mentions.reads.fetch(store.variable, []).any? { reads_ours?(_1, known, kin, in_block: true) }
+      return nil if names.any? { |name| @mentions.bare.fetch(name, []).any? { reads_ours?(_1, known, kin, in_block: false) } }
+
+      found
+    end
+
+    # Whether a place may read a variable of the objects, and is in none of
+    # the methods that are known to. Another class's own def reads another
+    # object. in_block says what holds of a place in no def and in no class
+    # of these: a block may run on any object.
+    #: (Mentions::Around around, Set[[String, Integer]] known, Set[String] kin, in_block: bool) -> bool
+    def reads_ours?(around, known, kin, in_block:)
+      spot = around.spot
+      return false if !spot.nil? && known.include?(spot)
+      return true if around.loose || around.module && !spot.nil?
+      return true if !around.owner.nil? && kin.include?(@mentions.last(around.owner.to_s))
+
+      spot.nil? && in_block
+    end
+
+    # Whether a method runs a block that it is handed on self.
+    #: (Needs::Method method) -> bool
+    def runs_blocks?(method)
+      found = false
+      Stored.each_node(method.node) { |node| found ||= node.is_a?(Prism::CallNode) && Mentions::ELSEWHERE.include?(node.name) }
+      found
     end
 
     # Whether a method calls one of the readers on something else than self.
@@ -309,6 +374,8 @@ module Sigfactory
     #: (Symbol variable, Set[String] family) -> bool
     def told?(variable, family)
       names = called.fetch(variable.to_s, Set.new) | [variable]
+      return true if @mentions.variables.include?(variable) || @mentions.coded.intersect?(names) || @mentions.kin(family).intersect?(@mentions.delegating)
+
       family.any? { |owner| (@told ||= spelled).fetch(owner[/\w+\z/].to_s, Set.new).intersect?(names) }
     end
 
@@ -329,7 +396,7 @@ module Sigfactory
             queue << node.value
             queue << node.key unless node.key.is_a?(Prism::SymbolNode)
             next
-          when Prism::CallNode then next if ATTRIBUTES.include?(node.name) && node.receiver.nil?
+          when Prism::CallNode then next if Mentions::ATTRIBUTES.include?(node.name) && node.receiver.nil?
           end
           queue.concat(node.compact_child_nodes)
         end
@@ -363,25 +430,6 @@ module Sigfactory
       end
     end
 
-    # The variables that a text reads in no def, or in a block that runs on
-    # another object.
-    #: () -> Set[Symbol]
-    def outside
-      @outside ||= @texts.each_with_object(Set.new) do |text, found|
-        queue = [[Prism.parse(text).value, false]] #: Array[[Prism::node, bool]]
-        while (entry = queue.pop)
-          node, inside = entry
-          case node
-          when Prism::InstanceVariableReadNode then found << node.name unless inside
-          when Prism::DefNode then inside = true
-          when Prism::CallNode then inside = false if ELSEWHERE.include?(node.name)
-          when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then inside = false
-          end
-          node.compact_child_nodes.each { queue << [_1, inside] }
-        end
-      end #: Set[Symbol]
-    end
-
     # Whether some text may run an initialize a second time on an object.
     #: () -> bool
     def initialized_again?
@@ -400,16 +448,19 @@ module Sigfactory
     end
 
     # Whether a run of the method may run it again on the same object before
-    # it ends: by a call of its name in what it calls, whoever answers, by a
-    # call whose name the text does not give, or by code that got the object
-    # from it. The variable may then hold another value.
+    # it ends. The variable may then hold another value. It goes by the
+    # places that spell the method's name. One in no def of a class may run
+    # at any time, as an alias, a block, or a string of code does. One in a
+    # def counts where the run may reach that def: by its name, whoever
+    # answers, or since Ruby or a library calls it by itself. A call whose
+    # name the text does not give, and code that got the object, count too.
     #: (Needs::Method method) -> bool
     def again?(method)
       name = method.node.name
-      return true if RubyCalls.may_call?(name) || !method.node.parameters&.block.nil?
+      return true if by_itself?(name) || !method.node.parameters&.block.nil? || @mentions.made.include?(name) || @mentions.coded.include?(name)
+      return true if @mentions.calls.fetch(name, []).any? { _1.spot.nil? || _1.loose }
 
-      named = @named ||= @methods.values.flatten.group_by { _1.node.name.to_s }
-      seen = Set.new #: Set[String]
+      reached = Set.new #: Set[Symbol]
       waiting = [method] #: Array[Needs::Method]
       while (current = waiting.pop)
         called = [] #: Array[Symbol]
@@ -424,9 +475,37 @@ module Sigfactory
         return true if called.include?(name)
 
         called.concat(above)
-        called.each { |each| waiting.concat(named.fetch(each.to_s, [])) if seen.add?(each.to_s) }
+        called.each { |each| waiting.concat(defs_named(each)) if reached.add?(each) }
       end
-      false
+      on_their_own.include?(name)
+    end
+
+    # Whether Ruby or a library may call a method of the name with no text
+    # that says so where it does: a hook, a conversion, or a callback that a
+    # class names.
+    #: (Symbol name) -> bool
+    def by_itself?(name) = RubyCalls.may_call?(name) || name == :method_missing || name == :respond_to_missing?
+
+    #: (Symbol name) -> Array[Needs::Method]
+    def defs_named(name)
+      @named ||= @methods.values.flatten.group_by { _1.node.name.to_s }
+      @named.fetch(name.to_s, [])
+    end
+
+    # Every name that the defs which run by themselves may call, and those
+    # that these call.
+    #: () -> Set[Symbol]
+    def on_their_own
+      @on_their_own ||= begin
+        found = Set.new #: Set[Symbol]
+        waiting = @methods.values.flatten.select { |each| by_itself?(each.node.name) || @mentions.outside.include?(each.node.name) } #: Array[Needs::Method]
+        while (current = waiting.pop)
+          Stored.each_node(current.node) do |node|
+            names_in(node).each { |each| waiting.concat(defs_named(each)) if found.add?(each) }
+          end
+        end
+        found
+      end #: Set[Symbol]
     end
 
     # Whether a node calls something that the text does not name, or gives
