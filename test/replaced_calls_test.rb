@@ -178,6 +178,24 @@ class ReplacedCallsTest < Minitest::Test
   end
 
   # The object may answer a call on self with what no def of its class shows.
+  # What the known holders of a module answer says nothing of an object that
+  # code hands the module to, or that holds a module of Ruby's own.
+  def test_a_module_that_objects_out_of_sight_may_hold
+    unseen = lambda do |code, name, library: false|
+      texts = { "a.rb" => code }
+      Sigfactory::ReplacedCalls.new(texts, texts, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud Quiet].to_set, mixins: { "Quiet" => %w[Loud] }), ->(each) { LIBRARY.include?(each) }).held_unseen?(name, library)
+    end
+    handing = "class Run\n  def go(kind) = kind.include(Quiet)\nend"
+
+    assert unseen.(handing, "Quiet")
+    assert unseen.(handing, "Loud")
+    assert unseen.(handing, "Quiet::ClassMethods")
+    assert unseen.("class Run\n  def go(kind, mod) = kind.include(mod)\nend", "Loud")
+    assert unseen.("class Box\nend", "Comparable", library: true)
+    refute unseen.("class Box\n  include Quiet\nend", "Quiet")
+    refute unseen.(handing, "Run")
+  end
+
   def test_a_module_that_runs_on_an_object_of_a_made_class_is_given
     given = lambda do |code|
       texts = { "a.rb" => code }

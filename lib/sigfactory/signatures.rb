@@ -3103,6 +3103,35 @@ module Sigfactory
         end
       end
 
+      # Where another body may answer a class method on the class of an object
+      # that runs a module's methods: one that a class of the project's own, or
+      # a module it extends, has under the name, or one that answers says stands
+      # ahead (answering_first). It takes the module, the name, and the owners
+      # the checker found. Any class counts, not those that hold the module
+      # alone: `box.extend(Shown)` gives it to an object of a class that does not.
+      # @rbs answers: ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
+      #: (^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?) -> ^(String, String, Set[[String, bool]]) -> String?
+      def answering_classes(answers)
+        found = {} #: Hash[[String, Set[[String, bool]]], String?]
+        lambda do |name, method, seen|
+          kind = namespace_named(name)&.kind
+          # Some modules of Ruby's own give their methods to any object, and the
+          # checkers type `self.class` there as Object's.
+          next unless name == "Object" || (kind ? kind == "module" : @declared.module?(name))
+
+          asked = [method, seen] #: [String, Set[[String, bool]]]
+          found.fetch(asked) do
+            found[asked] = @facts.namespaces.lazy.filter_map do |space|
+              next if space.kind == "module"
+
+              above, = surroundings([space.name, :singleton])
+              own = above.find { |one, side| !outside?(one) && (namespace_named(one)&.defined_methods || []).any? { _1.name == method && _1.singleton == side } }
+              own ? "#{own[0]}#{own[1] ? "." : "#"}#{method}" : answers.(space.name, true, method, seen)
+            end.first
+          end
+        end
+      end
+
       # The classes that an object of a struct is of.
       OF_STRUCTS = [*OBJECT_ANCESTORS, "BasicObject", "Struct", "Data"].freeze #: Array[String]
 
@@ -3819,13 +3848,13 @@ module Sigfactory
       end
 
       # The one class that includes the module named, a model or not, when
-      # nothing else does; nil otherwise. The module's methods and blocks
-      # run on it, so a controller concern of ApplicationController reaches
-      # the controller's private methods.
+      # nothing else does and none extends itself with it; nil otherwise. The
+      # module's methods and blocks run on it, so a controller concern of
+      # ApplicationController reaches the controller's private methods.
       # @rbs name: String
       #: (String) -> String?
       def sole_class(name)
-        return nil if @outside.include?(name)
+        return nil if @outside.include?(name) || @facts.namespaces.any? { _1.extends.include?(name) }
 
         includers = @facts.namespaces.select { _1.mixes_in?(name) }
         return nil unless includers.size == 1 && (includer = includers.first) && includer.kind == "class"
