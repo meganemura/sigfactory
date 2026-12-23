@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "closed_world"
+require_relative "computed_names"
 require_relative "elsewhere"
 require_relative "given_names"
 require_relative "literal"
@@ -68,6 +69,9 @@ module Sigfactory
     # hands them on by their own name (`x.method(:send).call(name)`).
     HANDED = (SENDS + ClosedWorld::METHOD_OBJECTS + ClosedWorld::STRING_EVALS).to_set.freeze #: Set[Symbol]
 
+    # The other calls that take the name of a method.
+    NAMED = (Elsewhere::NAMED.to_a + ComputedNames::ENUMERATORS - SENDS).to_set.freeze #: Set[Symbol]
+
     # The methods whose callers in the libraries `of` has to know.
     # @rbs texts: Array[String]
     #: (Array[String]) -> Array[String]
@@ -104,6 +108,9 @@ module Sigfactory
         end
         text.scrub.scan(Elsewhere::WORD) { |word| words << word.to_s } if found.empty? || !Elsewhere.ruby?(path, text)
       end
+      # A name that takes the next one, or that makes an object, says less
+      # than what it runs.
+      given.reject! { |_, names| takes?(names) }
       uses = trees.flat_map { uses(_1) }
       whole &&= !uses.empty? && trees.none? { |_, tree| Redefined.binds?(tree) || handed_on?(tree) }
       strings = trees.flat_map { |path, tree| evals(tree).map { [path, _1] } } #: Array[[String, Prism::CallNode]]
@@ -124,11 +131,13 @@ module Sigfactory
     def self.settle(trees, strings, uses, words, callers, given)
       procs = Redefined.proc_constants(trees.map(&:last))
       left = uses.reject { |use| words.include?(use.method.name.to_s) || use.owner.empty? || !callers[use.key]&.none? { fits?(use.method, _1) } }
-      # What the calls that the texts show pass, with no send read yet.
-      shown = Hash.new { |hash, name| hash[name] = [] } #: Hash[Symbol, Array[Array[Prism::Node]]]
-      trees.each { |_, tree| within(tree) { shown[_1.name] << (_1.arguments&.arguments || []) if _1.is_a?(Prism::CallNode) } }
-      loop do
-        before = left.size
+      # What the calls that the texts show pass, with no send read yet. The
+      # code that a string holds calls too, and may give a string more to
+      # hold, so the texts are read again until they say the same.
+      shown = passed(trees)
+      codes = [] #: Array[[String, String]]
+      ROUNDS.times do
+        before = [left.size, codes]
         known = given.dup
         filled = Hash.new.compare_by_identity #: Hash[Prism::Node, Array[String]]
         left = left.select do |use|
@@ -136,27 +145,64 @@ module Sigfactory
           if code?(use)
             filled[use.call] = rows.map { fill(_1, use) }.uniq
           else
-            known[use.reads.fetch(0)] = rows.map { _1.values.fetch(0) }.uniq
+            names = rows.map { _1.values.fetch(0) }.uniq
+            next false if takes?(names)
+
+            known[use.reads.fetch(0)] = names
           end
           true
         end
-        # Code in a string calls as any other text does.
+        # Code in a string calls as any other text does, and writes the
+        # locals of the def that runs it.
+        codes = [] #: Array[[String, String]]
+        changed = Hash.new.compare_by_identity #: Hash[Prism::Node, Set[Symbol]]
         written = strings.flat_map do |path, call|
           code = filled[call] || literal(call) or return
           code.map do |text|
+            codes << [path, text]
             parsed = Prism.parse(text)
             return unless parsed.success? && !Redefined.binds?(parsed.value) && !handed_on?(parsed.value) && evals(parsed.value).empty?
 
+            within(parsed.value) { |node| (changed[call] ||= Set.new) << (_ = node).name if WRITES.any? { node.is_a?(_1) } }
             [path, parsed.value] #: [String, Prism::Node]
           end
         end
         macros = Redefined.macro_calls(trees + written, known, procs)
-        left = left.select { macros.key?(_1.method.name) }
-        return [known, filled] if left.size == before
+        left = left.select do |use|
+          macros.key?(use.method.name) && evals(use.method).none? { |call| use.reads.any? { |read| changed[call]&.include?(read.name) } }
+        end
+        return [known, filled] if [left.size, codes] == before
         return if left.empty?
+
+        shown = passed(trees + written)
       end
+      nil
     end
     private_class_method :settle
+
+    # How often the texts are read again before nothing counts as settled.
+    ROUNDS = 12 #: Integer
+
+    # The nodes that write a local.
+    WRITES = [Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOrWriteNode,
+              Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode].freeze #: Array[Class]
+
+    # What each call of a name passes.
+    # @rbs trees: Array[[String, Prism::Node]]
+    #: (Array[[String, Prism::Node]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    def self.passed(trees)
+      found = Hash.new { |hash, name| hash[name] = [] } #: Hash[Symbol, Array[Array[Prism::Node]]]
+      trees.each { |_, tree| within(tree) { found[_1.name] << (_1.arguments&.arguments || []) if _1.is_a?(Prism::CallNode) } }
+      found
+    end
+    private_class_method :passed
+
+    # Whether one of the names takes the name of what it runs, or runs more
+    # than a call of it says.
+    # @rbs names: Array[String]
+    #: (Array[String]) -> bool
+    def self.takes?(names) = names.any? { Elsewhere::TAKES.include?(Literal.symbol(_1)) }
+    private_class_method :takes?
 
     # Whether a call of a library runs the method: Ruby raises on one that
     # passes more or fewer arguments than it takes. nil may be any number.
@@ -181,9 +227,15 @@ module Sigfactory
       twice = trees.map(&:first).tally.select { |_, count| count > 1 }
       trees.each do |path, tree|
         within(tree) do |node|
-          next unless node.is_a?(Prism::CallNode) && SENDS.include?(node.name)
+          next unless node.is_a?(Prism::CallNode)
 
-          first = node.arguments&.arguments&.first
+          given = node.arguments&.arguments || [] #: Array[Prism::Node]
+          first = given.first
+          unless SENDS.include?(node.name)
+            # Another call of the line takes a name that nothing settles.
+            join(names, [path, node.location.start_line], nil) if NAMED.include?(node.name) && !given.all? { literal?(_1) }
+            next
+          end
           next if first.nil? || first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
 
           sent = known[first]

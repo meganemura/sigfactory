@@ -9,6 +9,7 @@ require_relative "folds"
 require_relative "given_names"
 require_relative "literal"
 require_relative "loaded_files"
+require_relative "redefined"
 
 module Sigfactory
   # Which of the app's private methods and initializes a file that the
@@ -43,6 +44,13 @@ module Sigfactory
     # The calls above, and the ones that run a string as code. One of them
     # handed on as a name takes its own name from the arguments after it.
     HANDED = (NAMED + ClosedWorld::STRING_EVALS + Folds::NAMES + [:to_proc]).freeze #: Set[Symbol]
+
+    # The methods that take a name, code, or a block to run, or that make an
+    # object, so that what they run shows in no name alone: the ones above,
+    # and each that Ruby defines for a class or for every object. A question
+    # runs nothing, and neither do the ones that only read the object.
+    TAKES = (HANDED + ComputedNames::DELEGATORS + GivenNames::RUBYS.reject { _1.end_with?("?") } -
+             %i[to_s inspect name hash class object_id itself freeze dup clone == != ! === =~ !~ <=> < > <= >=]).freeze #: Set[Symbol]
 
     # Code in a template, and the forms above in a text that Prism does not
     # parse: a call that takes a name or a string as code, with an argument
@@ -129,7 +137,7 @@ module Sigfactory
       head, tail = [node.parts.first, node.parts.last].map { _1.is_a?(Prism::StringNode) ? _1.unescaped : "" }
       return if head.nil? || tail.nil? || head.empty? && tail.empty? || !head.valid_encoding? || !tail.valid_encoding?
 
-      [head, tail] unless HANDED.any? { |name| ends?([head, tail], name.to_s) }
+      [head, tail] unless TAKES.any? { |name| ends?([head, tail], name.to_s) }
     end
 
     # How many arguments a send hands the method it names, nil where the
@@ -326,13 +334,13 @@ module Sigfactory
         @builds << [built(node), place] if builds?(node)
         called(node) { @called[_1] ||= path }
         classes(node) { @classes[_1] ||= path }
+        @published ||= publishes?(node)
         next unless node.is_a?(Prism::CallNode)
 
-        @published ||= publishes?(node)
         arguments = node.arguments&.arguments || []
         first = arguments.first
         names = known[first.location.start_offset] if first.is_a?(Prism::LocalVariableReadNode)
-        if names && names.none? { HANDED.include?(Literal.symbol(_1)) }
+        if names && names.none? { TAKES.include?(Literal.symbol(_1)) }
           names.each { |name| [@words, @called, @classes].each { _1[name] ||= path } }
           next
         end
@@ -360,7 +368,8 @@ module Sigfactory
       when Prism::CallNode then yield node.name.to_s.chomp("=") if node.receiver.nil? || own?(node.receiver)
       when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then yield node.read_name.to_s
       when Prism::CallTargetNode, Prism::DefNode then yield node.name.to_s.chomp("=")
-      when Prism::SymbolNode, Prism::StringNode then node.unescaped.scrub.scan(WORD) { yield _1.to_s }
+      # A command line may run Ruby, as `system "bin/rails runner ..."` does.
+      when Prism::SymbolNode, Prism::StringNode, Prism::XStringNode then node.unescaped.scrub.scan(WORD) { yield _1.to_s }
       end
     end
 
@@ -382,7 +391,7 @@ module Sigfactory
           @ways << way if (way = way.parent)
           @ways << way if way.is_a?(Prism::ConstantPathNode) && (way = way.parent)
         end
-      when Prism::SymbolNode then node.unescaped.scrub.scan(WORD) { yield _1.to_s }
+      when Prism::SymbolNode, Prism::XStringNode then node.unescaped.scrub.scan(WORD) { yield _1.to_s }
       when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedXStringNode
         node.parts.each { |part| part.unescaped.scrub.scan(WORD) { yield _1.to_s } if part.is_a?(Prism::StringNode) }
       when Prism::StringNode
@@ -400,13 +409,22 @@ module Sigfactory
       node.is_a?(Prism::ParenthesesNode) && (node.body.nil? || node.body.compact_child_nodes.any? { own?(_1) })
     end
 
-    # Whether the call may make a method public whose name the text does not
-    # give. Any call of that name can then reach it.
-    # @rbs node: Prism::CallNode
-    #: (Prism::CallNode) -> bool
+    # The calls that say who may call a method.
+    VISIBILITY = %i[private public protected private_class_method public_class_method module_function].freeze #: Array[Symbol]
+
+    # Whether the node may make a method public whose name the text does not
+    # give: a `public` of a value, or a `private` of the app's own, which may
+    # do nothing. Any call of that name can then reach it.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
     def publishes?(node)
-      given = node.arguments&.arguments || []
-      return given.any? { %i[public protected].include?(spelt(_1)) } unless %i[public protected].include?(node.name)
+      return VISIBILITY.include?(node.name) if node.is_a?(Prism::DefNode)
+      return (_ = node.new_name).then { _1.is_a?(Prism::SymbolNode) && VISIBILITY.include?(spelt(_1)) } if node.is_a?(Prism::AliasMethodNode)
+      return false unless node.is_a?(Prism::CallNode)
+
+      # `send(:public, *names)` is a `public` too.
+      called, given = Redefined.sent(node)
+      return given.any? { VISIBILITY.include?(spelt(_1)) } unless %i[public protected].include?(called)
 
       given.any? { !(spelt(_1) || _1.is_a?(Prism::DefNode)) }
     end

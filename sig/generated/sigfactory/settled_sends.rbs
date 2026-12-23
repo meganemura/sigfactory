@@ -80,6 +80,9 @@ module Sigfactory
     # hands them on by their own name (`x.method(:send).call(name)`).
     HANDED: Set[Symbol]
 
+    # The other calls that take the name of a method.
+    NAMED: Set[Symbol]
+
     # The methods whose callers in the libraries `of` has to know.
     # @rbs texts: Array[String]
     # : (Array[String]) -> Array[String]
@@ -104,6 +107,23 @@ module Sigfactory
     # @rbs given: Hash[Prism::Node, Array[String]]
     # : (Array[[String, Prism::Node]], Array[[String, Prism::CallNode]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]]) -> [Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]]?
     def self.settle: (Array[[ String, Prism::Node ]], Array[[ String, Prism::CallNode ]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]]) -> [ Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]] ]?
+
+    # How often the texts are read again before nothing counts as settled.
+    ROUNDS: Integer
+
+    # The nodes that write a local.
+    WRITES: Array[Class]
+
+    # What each call of a name passes.
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    def self.passed: (Array[[ String, Prism::Node ]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+
+    # Whether one of the names takes the name of what it runs, or runs more
+    # than a call of it says.
+    # @rbs names: Array[String]
+    # : (Array[String]) -> bool
+    def self.takes?: (Array[String]) -> bool
 
     # Whether a call of a library runs the method: Ruby raises on one that
     # passes more or fewer arguments than it takes. nil may be any number.

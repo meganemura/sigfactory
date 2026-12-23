@@ -92,20 +92,46 @@ class SettledSendsTest < Minitest::Test
     assert_equal "a call at page.rb:2 names the method it calls at run time", why.("held?")
     held *= 2
     assert_nil why.("held?"), "it takes two"
-    assert_empty of({ "page.rb" => "x.send(\"\#{a}?\", x.send(b))" }).ends, "another send of the line is open"
+    assert_empty of({ "box.rb" => "", "user.rb" => "", "page.rb" => "x.send(\"\#{a}?\", x.send(b))" }).ends, "another send of the line is open"
   end
+
+  # What the names and the strings do besides what a call of them says.
+  def test_what_a_settled_name_or_string_can_still_do
+    page = ->(body, more = "", takes = "by") { of({ "box.rb" => "", "user.rb" => "", "page.rb" => "class Page\n  def relay(#{takes}) = #{body}\n#{more}end\nPage.new.relay(#{takes.include?(",") ? ":size, :by" : ":size"})\n" }).names }
+    assert_equal({ ["page.rb", 2] => ["size"] }, page.("send(by, 1)"))
+    # Each of these takes the name of what it runs next, or makes an object.
+    %i[public private to_enum alias_method new define_method instance_exec].each do |name|
+      assert_empty of({ "box.rb" => "", "user.rb" => "", "page.rb" => "class Page\n  def relay(by) = send(by, 1)\nend\nPage.new.relay(:#{name})\n" }).names, name
+    end
+    # Another call of the line by a name that nothing settles.
+    ["alias_method(*@pair)", "to_enum(@name, 1)", "method(@name)"].each { assert_empty page.("[send(by, 1), #{_1}]"), _1 }
+    # The code of a string writes the parameter.
+    assert_empty page.("[eval(\"by = @name\"), send(by, 1)]")
+    assert_equal [["size"]], page.("[eval(\"to = @name\"), send(by, 1)]").values
+    assert_empty page.("[class_eval(\"\#{word} = @name\"), new.send(by, 1)]", "", "by, word")
+    # A string with a filled part calls the method with a value.
+    macro = ->(given) { "  def self.macro(word)\n    class_eval \"def go = rel\#{word}(#{given})\"\n  end\n  macro :ay\n" }
+    assert_equal [%w[size ay]], page.("send(by, 1)", macro.(":\#{word}")).values
+    assert_empty page.("send(by, 1)", macro.("[:\#{word}].first"))
+    # Ruby takes the last of two.
+    keyed = ->(call) { of({ "box.rb" => "", "user.rb" => "", "page.rb" => "class Page\n  def relay(by:) = send(by, 1)\nend\nPage.new.relay(#{call})\n" }).names }
+    assert_equal [["size"]], keyed.("by: :size").values
+    assert_empty keyed.("by: :size, by: @name")
+    assert_empty of({ "box.rb" => "", "user.rb" => "", "page.rb" => "class Page\n  def relay(by) = send(by, 1)\nend\nPage.new.relay(:size)\n", "a.rake" => "`rails runner 'Page.new.relay(ARGV[0])'`" }).names
+  end
+
 
   MACRO = "class Base\n  def self.has(name, by: size)\n    class_eval \"def \#{name} = held_\#{name}(1)\"\n  end\nend\n"
 
   def test_the_code_of_a_string
-    assert_equal({ ["base.rb", 3] => ["def body = held_body(1)"] }, of({ "base.rb" => MACRO, "page.rb" => "class Page < Base\n  has :body\nend\n" }).code)
-    assert_empty of({ "base.rb" => MACRO, "page.rb" => "class Page < Base\n  has name\nend\n" }).code
-    assert_equal S::NONE, of({ "base.rb" => MACRO.sub("held_", "has :other; send(x, 1); "), "page.rb" => "class Page < Base\n  has :body\nend\n" }), "code that calls the methods itself"
+    assert_equal({ ["base.rb", 3] => ["def body = held_body(1)"] }, of({ "box.rb" => "", "user.rb" => "", "base.rb" => MACRO, "page.rb" => "class Page < Base\n  has :body\nend\n" }).code)
+    assert_empty of({ "box.rb" => "", "user.rb" => "", "base.rb" => MACRO, "page.rb" => "class Page < Base\n  has name\nend\n" }).code
+    assert_equal S::NONE, of({ "box.rb" => "", "user.rb" => "", "base.rb" => MACRO.sub("held_", "has :other; send(x, 1); "), "page.rb" => "class Page < Base\n  has :body\nend\n" }), "code that calls the methods itself"
   end
 
   def test_a_text_that_no_one_parses
-    assert_empty of({ "a.slim" => "== box.relay(name)\n" }).names, "it spells the method"
-    assert_equal S::NONE, of({ "a.slim" => "== box.send(name, 1)\np\n  | a" }), "it calls by a value"
+    assert_empty of({ "box.rb" => "", "user.rb" => "", "a.slim" => "== box.relay(name)\n" }).names, "it spells the method"
+    assert_equal S::NONE, of({ "box.rb" => "", "user.rb" => "", "a.slim" => "== box.send(name, 1)\np\n  | a" }), "it calls by a value"
     refute_empty of({ "a.slim" => "== title\np\n  | a" }).names
     assert_empty of({ "a.html.erb" => "<p><%= Box.new.relay(name) %></p>" }).names
     assert_equal({ ["box.rb", 2] => %w[size count] }, of({ "a.html.erb" => "<p><%= Box.new.relay(:count) %></p>" }).names)
