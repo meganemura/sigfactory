@@ -228,6 +228,8 @@ module Sigfactory
     # looked up through its parent: an app's subclass can cast to anything.
     BUILT_IN: Hash[String, [ String, String ]]
 
+    DECIMAL: String
+
     # A time zone aware attribute wraps the database type and reads in the
     # app's zone. Only these wrapped types are known to read as a time: an
     # adapter's own date type can read as something else, such as infinity.
@@ -2266,8 +2268,22 @@ module Sigfactory
     # @rbs column: untyped
     # @rbs keys: Array[String]
     # @rbs untyped: Array[Hash[Symbol, untyped]]
-    # : (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
-    def self.attribute: (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+    # @rbs made: Hash[String, Integer]
+    # : (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]], Hash[String, Integer]) -> Hash[Symbol, untyped]
+    def self.attribute: (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]], Hash[String, Integer]) -> Hash[Symbol, untyped]
+
+    # Why the methods Rails makes for an attribute give something else than
+    # its value in the attribute's type, nil when they give that. Rails makes
+    # each from a pattern and a name, and another pair may give the same
+    # method: an alias of another attribute with this name, or `total_was` of
+    # the attribute total beside a column total_was, where the order of the
+    # two decides. Each reader calls _read_attribute on self, which the
+    # model, a model below it, or a module of theirs may answer.
+    # @rbs klass: untyped
+    # @rbs name: String
+    # @rbs made: Hash[String, Integer]
+    # : (untyped, String, Hash[String, Integer]) -> String?
+    def self.displaced_reader: (untyped, String, Hash[String, Integer]) -> String?
 
     # @rbs type: untyped
     # : (untyped) -> untyped

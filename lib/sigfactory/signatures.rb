@@ -14,6 +14,7 @@ require_relative "guards"
 require_relative "helper_self"
 require_relative "interfaces"
 require_relative "late_changes"
+require_relative "models_below"
 require_relative "outline"
 require_relative "parameters"
 require_relative "current_attributes"
@@ -121,6 +122,12 @@ module Sigfactory
       ["%s", "() -> %{reader}"],
       ["%s=", "(%{proxy} | %{target}::ActiveRecord_Relation | %{target}::ActiveRecord_AssociationRelation | ::Array[%{target}]) -> (%{proxy} | %{target}::ActiveRecord_Relation | %{target}::ActiveRecord_AssociationRelation | ::Array[%{target}])?"]
     ].freeze #: Array[[String, String]]
+
+    # The names of the methods Rails makes for each attribute, alias, and
+    # association of a model.
+    MADE_NAMES = {
+      attribute: ATTRIBUTE_METHODS.map(&:first), alias: ["%s", "%s=", "%s?"], association: (SINGULAR_METHODS + COLLECTION_METHODS).map(&:first).uniq
+    }.freeze #: Hash[Symbol, Array[String]]
 
     DIRECTION = ":asc | :desc | :ASC | :DESC | \"asc\" | \"desc\" | \"ASC\" | \"DESC\"" #: String
     # What a method that takes a column also takes in its place: SQL, or
@@ -1242,6 +1249,7 @@ module Sigfactory
       # @rbs @test_lines: Raises::Lines?
       # @rbs @ahead_answers: Hash[[Array[String], String], String?]
       # @rbs @late: Hash[String, Array[[Regexp, String]]]
+      # @rbs @below: Hash[[String, bool], Hash[String?, String]]
       # @rbs @module_calls: Hash[String, Array[String]?]?
       # @rbs @hypotheses: Array[String]
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
@@ -1353,6 +1361,7 @@ module Sigfactory
         @library = outside.to_h { [_1.namespace.name, _1] } #: Hash[String, Facts::Outside]
         @facts = merged.with(namespaces: (merged.namespaces + outside.map(&:namespace)).sort_by(&:name), templates: Templates.viewed(merged, contracts))
         @extended = ExtendedRelations.new(@facts) #: ExtendedRelations
+        @below = ModelsBelow.new(@facts.models, @facts.namespaces, MADE_NAMES).answers
         @declared = declared
         @awaited = merged.outside.nil?
         @untyped = []
@@ -3686,13 +3695,22 @@ module Sigfactory
         names.include?([owner, name])
       end
 
-      # Where code that runs after the boot may give the method of a class
-      # that Rails fills another body (Workspace#replaced_readers), or nil.
+      # Why the method of a class that Rails fills may have another body, or
+      # nil: code that runs after the boot may give it one
+      # (Workspace#replaced_readers), or a model below has its own
+      # (ModelsBelow).
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs name: String
       #: (String, bool, String) -> String?
-      def late(owner, singleton, name) = @late["#{owner}#{SINGLETON if singleton}"]&.find { _1.first.match?(name) }&.last
+      def late(owner, singleton, name)
+        place = @late["#{owner}#{SINGLETON if singleton}"]&.find { _1.first.match?(name) }&.last
+        return "#{place} may give it another body after the boot" if place
+
+        names = @below[[owner, singleton]] or return
+        below = names[name] || names[nil]
+        "#{below}, a model below it, may answer it another way" if below
+      end
 
       # The class of the endpoints that run the block or the def which
       # opens at a line of a file, nil where none does.
@@ -6368,15 +6386,19 @@ module Sigfactory
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each
     # as the checker names what a call reached (`::Story::_Record#domain`).
-    # A method the app's own files define on the model is in neither: what
-    # the app wrote is what runs.
+    # A method the app's own files define on the model, or that a model below
+    # answers another way, is in neither: what the app wrote is what runs.
     # @rbs facts: Facts
     #: (Facts) -> [Set[String], Set[String]]
     def self.reader_declarations(facts)
       pure = Set.new #: Set[String]
       read_only = Set.new #: Set[String]
+      answers = ModelsBelow.new(facts.models, facts.namespaces, MADE_NAMES).answers
       facts.models.each do |model|
-        own = own_names(facts, model)
+        below = answers[[model.name, false]]&.keys || [] #: Array[String?]
+        next if below.include?(nil)
+
+        own = own_names(facts, model).merge(below.compact)
         holders = ["::#{model.name}", record_interface(model.name)]
         typed = model.attributes.select { reads_nil?(_1) && (_1.reads || "untyped") != "untyped" }.map(&:name) +
                 model.associations.select { !_1.collection && !_1.held && _1.model }.map(&:name)
@@ -7051,9 +7073,9 @@ module Sigfactory
         # source to name it, such as a column, keeps it.
         return nil if @written.include?([owner, singleton, name])
 
-        # Code that runs after the boot may give the name another body, with
-        # parameters of its own, so a call that Rails's method refuses may be
-        # right.
+        # Code that runs after the boot, or a model below, may give the name
+        # another body, with parameters of its own, so a call that Rails's
+        # method refuses may be right.
         late = @skeleton.late(owner == @grouped ? @relation : owner, singleton, name)
         by = @model.replaced[name] if owner == @model.name && !singleton
         overloads = [LATE_CALL] if late || by
@@ -7066,7 +7088,7 @@ module Sigfactory
         end
 
         if late
-          @skeleton.leave_on(owner, "method #{"self." if singleton}#{name}", "#{late} may give it another body after the boot, so its arguments and result stay untyped")
+          @skeleton.leave_on(owner, "method #{"self." if singleton}#{name}", "#{late}, so its arguments and result stay untyped")
         end
         @skeleton.leave_on(owner, "method #{name}", "#{by} defines it, so the type Rails gives it does not hold") if by && !late
         @written << [owner, singleton, name]
