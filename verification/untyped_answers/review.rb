@@ -59,6 +59,7 @@ module Review
     "to_s Net::IMAP::SequenceSet" => "The String of the set or an empty one.",
     "to_s Gem::Requirement" => "Array#join.",
     "to_s Benchmark::Tms" => "format with no argument, which is a copy of a String constant.",
+    "to_s Rake::Task" => "name, which gives the to_s of what the task file named.",
     "to_s Gem::Version" => "@version, a String that initialize makes.",
     "to_s Regexp::Expression::Shared" => "A copy of an empty String that it adds to.",
     "zero? Zip::FileSystem::File::Stat" => "Zip::FileSystem::File#zero?, whose ends are true, false, and a comparison with 0.",

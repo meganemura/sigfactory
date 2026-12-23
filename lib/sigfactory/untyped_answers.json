@@ -1882,6 +1882,13 @@
         "7be6b60819cc049e5253b0111169c3eb87985b1e665c499881f89c949bde7249"
       ]
     },
+    "to_s Rake::Task": {
+      "gives": "type",
+      "claim": "name, which gives the to_s of what the task file named.",
+      "digests": [
+        "2660015d0f8224f9288363c11fd96345de690a3e027758375a9980a890a33574"
+      ]
+    },
     "to_s Regexp::Expression::Shared": {
       "gives": "type",
       "claim": "A copy of an empty String that it adds to.",
