@@ -788,7 +788,7 @@ end
     assert_equal "::Integer", typed.("hereafter_paint")
     assert_equal "::Integer", typed.("held_attribute")
     affix = P.names_in("config/initializers/held.rb", "class Crate\n  attribute_method_prefix \"held_\"\nend\n")
-    assert_equal "the prefix or suffix of attribute methods at config/initializers/held.rb:2 may make the name held_attribute, so sigfactory leaves its parameters untyped", typed.("held_attribute", affix)
+    assert_equal "Rails makes a name of what the macro at config/initializers/held.rb:2 takes, and may call it by that, so sigfactory leaves its parameters untyped", typed.("held_attribute", affix)
     assert_equal "::Integer", typed.("stow", affix)
   end
 end
