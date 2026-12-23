@@ -30,6 +30,8 @@ class PerformedLateTest < Minitest::Test
     ["any.each_of(:perform, 1)", ["PackMailer"]],
     ["PackMailer.prepend(Wide)", %w[CrateJob PackJob]],
     ["Crate.define_singleton_method(:find) { |*| any }", %w[PackJob PackMailer]],
+    ["Crate.singleton_class.prepend(Wide)", %w[PackJob PackMailer]],
+    ["PackMailer.singleton_class.define_method(:packed) { |*| any }", %w[CrateJob PackJob]],
     ["def Crate.find(*) = any", %w[PackJob PackMailer]],
     ["ApplicationRecord.extend(Wide)", %w[PackJob PackMailer]],
     ["Crate.public_send(:extend, Wide)", %w[PackJob PackMailer]]
@@ -90,6 +92,14 @@ class PerformedLateTest < Minitest::Test
      "module Widens\n  def widen = perform_later(\"wide\")\nend\nmodule Both\n  include Widens\nend\nObject.include(Both)\n"].each do |text|
       assert_equal TYPED.slice("PackMailer"), types(sender.merge("lib/widen.rb" => text), [bare("perform_later", "lib/widen.rb")]).compact, text
     end
+    # A module of the same last name elsewhere is another one.
+    twice = "module Widens\n  module ClassMethods\n    def widen = perform_later(\"wide\")\n  end\nend\nmodule Other\n  module ClassMethods\n  end\n\n  def self.included(base) = base.extend(ClassMethods)\nend\n"
+    call = bare("perform_later", "lib/widen.rb").with(line: 3)
+    assert_equal TYPED, types(sender.merge("lib/widen.rb" => twice), [call])
+    assert_equal TYPED.slice("PackMailer"), types(sender.merge("lib/widen.rb" => twice.sub("extend(ClassMethods)", "extend(Widens::ClassMethods)")), [call]).compact
+    single = "module Widens\n  def widen = perform_later(\"wide\")\nend\nParcel.singleton_class.prepend(Widens)\n"
+    assert_equal TYPED, types(sender.merge("lib/widen.rb" => single), [bare("perform_later", "lib/widen.rb")])
+    assert_equal TYPED.slice("PackMailer"), types(sender.merge("lib/widen.rb" => single.sub("Parcel", "PackJob")), [bare("perform_later", "lib/widen.rb")]).compact
     other = "class Parcel\n  def widen = perform_later(\"wide\")\nend\n"
     assert_equal TYPED, types(sender.merge("lib/widen.rb" => other), [bare("perform_later", "lib/widen.rb")])
   end
@@ -120,7 +130,7 @@ class PerformedLateTest < Minitest::Test
     family = lambda do |names|
       Sigfactory::Performed::Family.new(below: names.to_h { ["::#{_1}", ["::#{_1}"]] }, homes: names.to_h { ["::#{_1}", Set["::#{_1}"]] })
     end
-    names = %w[PackJob CrateJob PackMailer Sender Parcel Widens Class Kernel]
+    names = %w[PackJob CrateJob PackMailer Sender Parcel Widens Widens::ClassMethods Other Other::ClassMethods Class Kernel]
     wide = "module Wide\n  def weigh = 1\nend\nmodule Between\n  def arguments = []\nend\n"
     performed = Sigfactory::Performed.new(jobs: [runs.("PackJob"), runs.("CrateJob")], mailers: [mailer], jobs_of: family.(%w[PackJob CrateJob]), mailers_of: family.(%w[PackMailer]),
       lent: {}, selves: names.to_h { ["::#{_1}", "::#{_1}"] }, records: { "::Crate" => Set["Crate", "ApplicationRecord"] }, texts: texts.merge("app/models/wide.rb" => wide), unread: {}, spoken: {})

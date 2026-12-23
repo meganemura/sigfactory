@@ -178,8 +178,8 @@ module Sigfactory
       :codes, #: Array[[String, Integer]] -- the capitalized words that a longer string holds where code names a class
       :performs, #: Array[Integer] -- the lines where a call takes `perform` as the name of a method
       :opened, #: Array[[String, Integer]] -- a class that code changes after the boot
-      :mixed, #: Array[[String, String?]] -- a module, with the class or module that a call after its body mixes it into, nil where the text does not say
-      :added, #: Array[[String, String, Integer]] -- "module" or "method", and which one, that a call puts on an object the text does not show
+      :mixed, #: Array[[Array[String], Array[String]?]] -- a module, with the class or module that a call after its body mixes it into, nil where the text does not say, each by the names it may have there, innermost first
+      :added, #: Array[[String, Array[String], Integer]] -- "module" or "method", and which one, that a call puts on an object the text does not show
       :module_defs, #: Array[[String, String]] -- a module, and a method it defines
       :loose, #: Array[Integer] -- the lines where the class of any job or mailer may be a value
       :aimed, #: Array[[String, Integer, String, String]] -- a name's kind, line, and word, with the last name of the class it is said to
@@ -263,7 +263,7 @@ module Sigfactory
       every = @texts.merge(@others)
       @opened = every.flat_map { |path, text| text.opened.map { |name, line| [name, "#{path}:#{line}"] } }.reverse.to_h #: Hash[String, String]
       @records = records.reject { |_, names| @opened.key?("ActiveRecord::Base") || names.any? { |name| @opened.key?(name) } }
-      mixed = every.values.flat_map(&:mixed)
+      mixed = every.values.flat_map(&:mixed).map { |name, host| [known(name), host && known(host)] } #: Array[[String, String?]]
       @rooted = spread(mixed, ROOTS.to_set) | ROOTS
       @spread = spread(mixed, Set[nil]) - @rooted
       # A module that is a value somewhere may be mixed into any object.
@@ -388,9 +388,9 @@ module Sigfactory
       if call.receiver.nil? || call.receiver == "self"
         # Much is made by a bare new, which is a job's only where the class of
         # one goes somewhere, or its own code or a class of Ruby's holds the call.
-        far = call.name == "new" && site&.owner && (site.block || @spread.include?(last(site.owner.to_s)))
+        far = call.name == "new" && site&.owner && (site.block || on?(@spread, site.owner.to_s))
         classes = run_on(site&.owner)
-        classes ||= [] if far && !@rooted.include?(last(site&.owner.to_s)) #: Array[String]?
+        classes ||= [] if far && !on?(@rooted, site&.owner.to_s) #: Array[String]?
         return [classes.select { @below.key?(_1) }, true] if far && classes && @lent_job
         return classes ? [classes.select { @below.key?(_1) }, false] : [[], true]
       end
@@ -505,14 +505,14 @@ module Sigfactory
     # @rbs owner: String?
     #: (String?) -> Array[String]?
     def run_on(owner)
-      return if owner && (@rooted.include?(last(owner)) || (@spread.include?(last(owner)) && @homes.none? { |_, homes| homes.include?(owner) }))
+      return if owner && (on?(@rooted, owner) || (on?(@spread, owner) && @homes.none? { |_, homes| homes.include?(owner) }))
       return [] if owner && !@home_names.include?(last(owner))
 
       @homes.filter_map { |name, homes| name if homes.include?(owner) } if owner && @selves.key?(owner)
     end
 
     # The modules that land on one of the hosts, by the module that holds them
-    # too, each by its last name.
+    # too, each as known gives it.
     # @rbs mixed: Array[[String, String?]]
     # @rbs hosts: Set[String?]
     #: (Array[[String, String?]], Set[String?]) -> Set[String]
@@ -526,6 +526,18 @@ module Sigfactory
       end
     end
 
+    # The full name of the class or module, or its last part where the texts
+    # define none of the names.
+    # @rbs names: Array[String]
+    #: (Array[String]) -> String
+    def known(names) = names.find { ROOTS.include?(_1.delete_prefix("::")) || @selves.key?(_1) }&.then { ROOTS.include?(_1.delete_prefix("::")) ? _1.delete_prefix("::") : _1 } || last(names.first.to_s)
+
+    # Whether one of the names that known gave is the owner's.
+    # @rbs names: Set[String]
+    # @rbs owner: String
+    #: (Set[String], String) -> bool
+    def on?(names, owner) = names.include?(owner) || names.include?(last(owner))
+
     # Where a call puts a method between a job and its arguments on an object
     # that the text does not show.
     # @rbs every: Hash[String, Text]
@@ -533,7 +545,7 @@ module Sigfactory
     def added(every)
       between = every.values.flat_map(&:module_defs).filter_map { |name, method| name if BETWEEN.include?(method) }.to_set
       every.each do |path, text|
-        _, _, line = text.added.find { |how, name, _| how == "module" ? between.include?(name) : BETWEEN.include?(name) }
+        _, _, line = text.added.find { |how, name, _| how == "module" ? on?(between, known(name)) || between.any? { last(_1) == known(name) } : BETWEEN.include?(name.first.to_s) }
         return "#{path}:#{line}" if line
       end
       nil
@@ -894,7 +906,7 @@ module Sigfactory
         frame = frame.with(me: false, body: false)
       when Prism::DefNode
         found.defines << node.name
-        found.module_defs << [last(frame.nesting.last.to_s), node.name.to_s] if frame.kind == "module"
+        found.module_defs << ["::#{frame.nesting.join("::")}", node.name.to_s] if frame.kind == "module"
         held = node.receiver
         held = held.body if held.is_a?(Prism::ParenthesesNode)
         held = held.body.first if held.is_a?(Prism::StatementsNode)
@@ -1094,6 +1106,17 @@ module Sigfactory
       ADDS.include?(name) || ON_CLASS.include?(name)
     end
 
+    # The names that a constant may have where the text writes it.
+    # @rbs node: Prism::Node?
+    # @rbs frame: Frame
+    #: (Prism::Node?, Frame) -> Array[String]
+    def named_here(node, frame)
+      name = node&.slice.to_s
+      return [name] if name.start_with?("::")
+
+      frame.nesting.size.downto(0).map { |size| "::#{[*frame.nesting.first(size), name].join("::")}" }
+    end
+
     # What a call that gives a class or an object a method says, but for the
     # ones in the body of a class, which the booted app shows.
     # @rbs node: Prism::CallNode
@@ -1108,20 +1131,22 @@ module Sigfactory
       holder = frame.nesting.last && last(frame.nesting.last.to_s)
       return if frame.body && own && !holder
 
-      host = holder if own && !frame.block
-      host = last(node.receiver&.slice.to_s) if constant?(node.receiver)
+      host = ["::#{frame.nesting.join("::")}"] if own && !frame.block && holder
+      on = node.receiver
+      on = on.receiver if on.is_a?(Prism::CallNode) && on.name == :singleton_class && constant?(on.receiver)
+      host = named_here(on, frame) if constant?(on)
       # A module on the class of a job runs its bare calls there.
-      host = ROOTS.first if constant?(node.receiver) && @home_names.include?(host.to_s)
+      host = ROOTS.first(1) if constant?(on) && @home_names.include?(last(on&.slice.to_s))
       found.opened << [holder, line] if own && holder && !frame.body && !frame.block && !boot?(path, frame)
       if %i[include extend prepend].include?(node.name)
         given.each do |each|
           next unless constant?(each)
 
-          found.mixed << [last(each.slice), host] unless own && frame.body && frame.kind == "class" && !ROOTS.include?(holder.to_s)
-          found.added << ["module", last(each.slice), line] unless host || boot?(path, frame)
+          found.mixed << [named_here(each, frame), host] unless own && frame.body && frame.kind == "class" && !ROOTS.include?(holder.to_s)
+          found.added << ["module", named_here(each, frame), line] unless host || boot?(path, frame)
         end
       elsif (word = given.first).is_a?(Prism::SymbolNode) || word.is_a?(Prism::StringNode)
-        found.added << ["method", word.unescaped, line] unless host || boot?(path, frame)
+        found.added << ["method", [word.unescaped], line] unless host || boot?(path, frame)
       end
     end
 

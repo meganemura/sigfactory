@@ -204,9 +204,9 @@ module Sigfactory
 
       attr_reader opened(): Array[[ String, Integer ]]
 
-      attr_reader mixed(): Array[[ String, String? ]]
+      attr_reader mixed(): Array[[ Array[String], Array[String]? ]]
 
-      attr_reader added(): Array[[ String, String, Integer ]]
+      attr_reader added(): Array[[ String, Array[String], Integer ]]
 
       attr_reader module_defs(): Array[[ String, String ]]
 
@@ -228,8 +228,8 @@ module Sigfactory
 
       attr_reader defines(): Set[Symbol]
 
-      def self.new: (Hash[[ Integer, String ], Array[Site]] sites, Array[[ String, Integer ]] handed, Array[Use] uses, Array[[ Integer, String ]] quiet, Array[[ String, Integer, Symbol ]] helped, Array[[ Integer, String, Symbol ]] stubbed, Array[[ String, Integer ]] strings, Array[[ String, Integer ]] codes, Array[Integer] performs, Array[[ String, Integer ]] opened, Array[[ String, String? ]] mixed, Array[[ String, String, Integer ]] added, Array[[ String, String ]] module_defs, Array[Integer] loose, Array[[ String, Integer, String, String ]] aimed, Array[[ String, Integer ]] lent, Set[String] built, Array[[ [ Integer, Symbol ], Integer ]] kept, Set[[ Integer, Symbol ]] passed, Array[String] valued, Array[[ String, String? ]] made, Set[Symbol] defines) -> instance
-                  | (sites: Hash[[ Integer, String ], Array[Site]], handed: Array[[ String, Integer ]], uses: Array[Use], quiet: Array[[ Integer, String ]], helped: Array[[ String, Integer, Symbol ]], stubbed: Array[[ Integer, String, Symbol ]], strings: Array[[ String, Integer ]], codes: Array[[ String, Integer ]], performs: Array[Integer], opened: Array[[ String, Integer ]], mixed: Array[[ String, String? ]], added: Array[[ String, String, Integer ]], module_defs: Array[[ String, String ]], loose: Array[Integer], aimed: Array[[ String, Integer, String, String ]], lent: Array[[ String, Integer ]], built: Set[String], kept: Array[[ [ Integer, Symbol ], Integer ]], passed: Set[[ Integer, Symbol ]], valued: Array[String], made: Array[[ String, String? ]], defines: Set[Symbol]) -> instance
+      def self.new: (Hash[[ Integer, String ], Array[Site]] sites, Array[[ String, Integer ]] handed, Array[Use] uses, Array[[ Integer, String ]] quiet, Array[[ String, Integer, Symbol ]] helped, Array[[ Integer, String, Symbol ]] stubbed, Array[[ String, Integer ]] strings, Array[[ String, Integer ]] codes, Array[Integer] performs, Array[[ String, Integer ]] opened, Array[[ Array[String], Array[String]? ]] mixed, Array[[ String, Array[String], Integer ]] added, Array[[ String, String ]] module_defs, Array[Integer] loose, Array[[ String, Integer, String, String ]] aimed, Array[[ String, Integer ]] lent, Set[String] built, Array[[ [ Integer, Symbol ], Integer ]] kept, Set[[ Integer, Symbol ]] passed, Array[String] valued, Array[[ String, String? ]] made, Set[Symbol] defines) -> instance
+                  | (sites: Hash[[ Integer, String ], Array[Site]], handed: Array[[ String, Integer ]], uses: Array[Use], quiet: Array[[ Integer, String ]], helped: Array[[ String, Integer, Symbol ]], stubbed: Array[[ Integer, String, Symbol ]], strings: Array[[ String, Integer ]], codes: Array[[ String, Integer ]], performs: Array[Integer], opened: Array[[ String, Integer ]], mixed: Array[[ Array[String], Array[String]? ]], added: Array[[ String, Array[String], Integer ]], module_defs: Array[[ String, String ]], loose: Array[Integer], aimed: Array[[ String, Integer, String, String ]], lent: Array[[ String, Integer ]], built: Set[String], kept: Array[[ [ Integer, Symbol ], Integer ]], passed: Set[[ Integer, Symbol ]], valued: Array[String], made: Array[[ String, String? ]], defines: Set[Symbol]) -> instance
 
       def self.members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :opened, :mixed, :added, :module_defs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines ]
 
@@ -386,11 +386,23 @@ module Sigfactory
     def run_on: (String?) -> Array[String]?
 
     # The modules that land on one of the hosts, by the module that holds them
-    # too, each by its last name.
+    # too, each as known gives it.
     # @rbs mixed: Array[[String, String?]]
     # @rbs hosts: Set[String?]
     # : (Array[[String, String?]], Set[String?]) -> Set[String]
     def spread: (Array[[ String, String? ]], Set[String?]) -> Set[String]
+
+    # The full name of the class or module, or its last part where the texts
+    # define none of the names.
+    # @rbs names: Array[String]
+    # : (Array[String]) -> String
+    def known: (Array[String]) -> String
+
+    # Whether one of the names that known gave is the owner's.
+    # @rbs names: Set[String]
+    # @rbs owner: String
+    # : (Set[String], String) -> bool
+    def on?: (Set[String], String) -> bool
 
     # Where a call puts a method between a job and its arguments on an object
     # that the text does not show.
@@ -640,6 +652,12 @@ module Sigfactory
     # @rbs parent: Prism::Node?
     # : (Prism::Node, Prism::Node?) -> bool
     def opens?: (Prism::Node, Prism::Node?) -> bool
+
+    # The names that a constant may have where the text writes it.
+    # @rbs node: Prism::Node?
+    # @rbs frame: Frame
+    # : (Prism::Node?, Frame) -> Array[String]
+    def named_here: (Prism::Node?, Frame) -> Array[String]
 
     # What a call that gives a class or an object a method says, but for the
     # ones in the body of a class, which the booted app shows.
