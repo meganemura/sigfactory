@@ -499,7 +499,8 @@ module ProbeTool
     owner, separator, member = target.partition(/[#@.]/)
     owner = "::#{owner.delete_prefix("::")}"
     rows =
-      if separator == "@" then results["variables"].select { _1["name"] == "@#{member}" }
+      if member.end_with?(")") then results["parameters"].select { _1["method"] == member[/\A[^(]+/] && _1["parameter"] == member[/\((\w+)\)/, 1] }
+      elsif separator == "@" then results["variables"].select { _1["name"] == "@#{member}" }
       else results["methods"].select { _1["name"] == member && _1["singleton"] == (separator == ".") }
       end
     rows.find { File.fnmatch?(owner, _1["owner"]) }
