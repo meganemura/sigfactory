@@ -109,7 +109,8 @@ The experiment of chat 9 gave an `interface` to 36 of the 196 arguments of metho
 
 **Sora**: So can I put it in my app?
 
-**Haru**: By default, all three switches are off. Then it prints 66, 155, and 20 lines for the three apps.
+**Haru**: With all three switches off, it prints 66, 155, and 20 lines for the three apps.
+By default, only the switch for views is on, so you would see a few more.
 We did not sort those into true and false. But expect false ones among them.
 
 **Haru**: Most findings about code that is already there go into the baseline. Day to day, you see only the ones about new code.
@@ -119,7 +120,7 @@ We did not sort those into true and false. But expect false ones among them.
 **Sora**: Is it slow?
 
 **Haru**: On Lobsters, with the fast type checker `scarp`, the first run took a little over 30 seconds, and a second run right after it took about 20. That is from [the journal of 22 December](https://github.com/meganemura/sigfactory/blob/main/docs/research/2026-12/22.md#why-did-sigfactory-check-get-slower).
-Without `scarp`, or with the switches on, it takes longer.
+Without `scarp`, or with more files to check, it takes longer.
 
 ## 5. The numbers of the proofs
 

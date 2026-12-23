@@ -31,3 +31,9 @@ group :grape do
   gem "grape", "4.1.0", require: false
   gem "grape-entity", "1.1.0", require: false
 end
+
+# CI holds the types of GraphQL arguments to real queries
+# (verification/graphql/).
+group :graphql do
+  gem "graphql", "2.6.16", require: false
+end
