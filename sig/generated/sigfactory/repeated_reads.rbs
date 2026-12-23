@@ -32,6 +32,19 @@ module Sigfactory
     # The methods of a String that change it in place.
     IN_PLACE: Set[Symbol]
 
+    # Methods of Ruby's library that change nothing a reader gives. Each body
+    # was read in Ruby 3.4 and 4.0: it asks its own variables, and
+    # Net::HTTP#proxy? keeps the proxy it finds, which no other reader gives.
+    STILL: Set[String]
+
+    # Writers of that library that set the one variable their reader gives,
+    # with the reader's name.
+    ONE_READER: Hash[String, String]
+
+    # The calls that say something of their receiver or their argument to
+    # the checker, whatever the receiver's type.
+    ASKS: Set[Symbol]
+
     # A def that reads a value again: why its result has no type, and the
     # lines that carry a value in it.
     class Found < Data
@@ -94,9 +107,9 @@ module Sigfactory
 
     # One file's defs.
     class Code < ChangedReads::Code
-      @defined: Set[Symbol]
-
       @raises: bool
+
+      @defined: Set[Symbol]
 
       # @rbs defined: Set[Symbol]
       # @rbs raises: bool -- whether a text gives a method the name raise
@@ -110,6 +123,22 @@ module Sigfactory
       # @rbs definition: Prism::DefNode
       # : (Prism::DefNode) -> [Prism::Node, Prism::Node]?
       def changed_read: (Prism::DefNode) -> [ Prism::Node, Prism::Node ]?
+
+      # Whether the checker may learn something of the value from the way the
+      # read stands: in a condition, through what a condition asks. A read
+      # that only passes the value on, or calls a method on it that says
+      # nothing of it, tells the next read nothing: that one has the type the
+      # signature gives, which holds whatever ran between.
+      # @rbs read: Prism::Node
+      # : (Prism::Node) -> bool
+      def narrows?: (Prism::Node) -> bool
+
+      # Whether a call may say something of its receiver: one of ASKS, one
+      # with `&.`, or any call on a union, whose members the checker tells
+      # apart by what each gives.
+      # @rbs call: Prism::CallNode
+      # : (Prism::CallNode) -> bool
+      def says?: (Prism::CallNode) -> bool
 
       # A read that the checker may narrow by an earlier one, by what it
       # names: a call of one of the readers, or `a.x ||= y`, after which `a.x`
@@ -167,6 +196,12 @@ module Sigfactory
       # @rbs key: String
       # : (Prism::Node, String) -> bool
       def may_change?: (Prism::Node, String) -> bool
+
+      # Whether a call writes a variable that the read does not ask.
+      # @rbs node: Prism::CallNode
+      # @rbs key: String
+      # : (Prism::CallNode, String) -> bool
+      def apart?: (Prism::CallNode, String) -> bool
 
       # @rbs node: Prism::CallNode
       # : (Prism::CallNode) -> bool

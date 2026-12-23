@@ -58,6 +58,37 @@ class RepeatedReadsTest < Minitest::Test
     [["clear(uri.host)", "uri.host"], ["return unless uri.host", "clear(uri.host)"], ["uri.host.size", "uri.host"]].each { assert_empty reasons(_1), _1.inspect }
   end
 
+  # The checker learns of a value where a condition asks it, and nowhere
+  # else: a read before that tells the next one nothing.
+  def test_only_a_read_that_a_condition_asks_tells_the_next_one
+    [["puts uri.host", "clear", "uri.host"], ["name = uri.host", "clear", "uri.host"], ["uri.host", "clear", "uri.host"], ["return if [uri.host]", "clear", "uri.host"],
+     ["return if clear(uri.host)", "clear", "uri.host"], ["return if \"\#{uri.host}\"", "clear", "uri.host"], ["return if list.any? { uri.host }", "clear", "uri.host"],
+     ["return if key ? 1 : (uri.host; 2)", "clear", "uri.host"]].each { assert_empty reasons(_1), _1.inspect }
+    [["return if (name = uri.host)", "clear", "uri.host"], ["return if uri.host.nil?", "clear", "uri.host"], ["return if uri.host == 1", "clear", "uri.host"], ["return if String === uri.host", "clear", "uri.host"],
+     ["return if (key; uri.host)", "clear", "uri.host"], ["return if key && uri.host", "clear", "uri.host"], ["case uri.host", "when 1 then return", "end", "clear", "uri.host"],
+     ["case", "when uri.host then 1", "else return", "end", "clear", "uri.host"], ["uri.host => 1", "clear", "uri.host"], ["return unless uri.host in 1", "clear", "uri.host"],
+     ["return if (key ? uri.host : 1)", "clear", "uri.host"], ["return if !uri.host", "clear", "uri.host"], ["return if uri.host.other", "clear", "uri.host"],
+     ["return unless uri.host&.size", "clear", "uri.host"]].each { assert_equal 1, reasons(_1).size, _1.inspect }
+  end
+
+  def test_a_value_written_where_there_was_none_stands_after_the_write
+    assert_empty reasons(["if key", "held[key] ||= []", "held[key]", "end"])
+    assert_empty reasons(["if key", "uri.host ||= 1", "uri.host", "end"])
+    assert_equal 1, reasons(["if key", "held[key] ||= []", "clear", "held[key]", "end"]).size
+  end
+
+  def test_a_writer_of_rubys_library_changes_its_own_reader_alone
+    reached = REACHED.merge(host: "::URI::Generic#host", path: "::URI::Generic#path", "path=": "::URI::Generic#path=", userinfo: "::URI::Generic#userinfo")
+    pure = Set["::URI::Generic#host", "::URI::Generic#path"]
+    why = lambda do |*body|
+      text = "def go(uri)\n#{body.join("\n")}\nend\n"
+      Sigfactory::RepeatedReads.of({ PATH => text }, calls(text).map { |call| call.with(reached: [reached.fetch(call.name.to_sym, "::Box##{call.name}")]) }, pure).size
+    end
+    assert_equal 0, why.("return unless uri.host && uri.userinfo", "uri.path = 1", "uri.host")
+    assert_equal 1, why.("return unless uri.path", "uri.path = 1", "uri.path")
+    assert_equal 1, why.("return unless uri.host", "uri.other = 1", "uri.host")
+  end
+
   def test_a_raise_of_the_projects_own_may_return
     body = ["return unless uri.host", "if held", "clear", "raise 'x'", "end", "uri.host"]
     assert_empty reasons(body)

@@ -38,6 +38,21 @@ module Sigfactory
     # The methods of a String that change it in place.
     IN_PLACE = %i[<< concat prepend replace insert clear setbyte append_as_bytes []=].to_set.freeze #: Set[Symbol]
 
+    # Methods of Ruby's library that change nothing a reader gives. Each body
+    # was read in Ruby 3.4 and 4.0: it asks its own variables, and
+    # Net::HTTP#proxy? keeps the proxy it finds, which no other reader gives.
+    STILL = Set["::URI::Generic#userinfo", "::URI::Generic#hostname", "::URI::Generic#absolute?", "::URI::Generic#relative?", "::URI::Generic#to_s",
+                "::URI::HTTP#request_uri", "::URI::HTTP#authority", "::URI::HTTP#origin",
+                "::Net::HTTP#proxy?", "::Net::HTTP#use_ssl?", "::Net::HTTP#started?"].freeze #: Set[String]
+
+    # Writers of that library that set the one variable their reader gives,
+    # with the reader's name.
+    ONE_READER = %w[scheme path query fragment].to_h { ["::URI::Generic##{_1}=", _1] }.freeze #: Hash[String, String]
+
+    # The calls that say something of their receiver or their argument to
+    # the checker, whatever the receiver's type.
+    ASKS = %i[nil? is_a? kind_of? instance_of? == != === ! eql? equal? < <= present? blank? presence].to_set.freeze #: Set[Symbol]
+
     # A def that reads a value again: why its result has no type, and the
     # lines that carry a value in it.
     Found = Data.define(
@@ -170,7 +185,7 @@ module Sigfactory
         reads.each do |key, same|
           same.each do |node|
             same.each do |earlier|
-              next if earlier.equal?(node) || !before?(earlier, node, node)
+              next if earlier.equal?(node) || !before?(earlier, node, node) || !narrows?(earlier)
 
               change = change_between(nodes, key, earlier, node)
               return [node, change] if change
@@ -178,6 +193,48 @@ module Sigfactory
           end
         end
         nil
+      end
+
+      # Whether the checker may learn something of the value from the way the
+      # read stands: in a condition, through what a condition asks. A read
+      # that only passes the value on, or calls a method on it that says
+      # nothing of it, tells the next read nothing: that one has the type the
+      # signature gives, which holds whatever ran between.
+      # @rbs read: Prism::Node
+      #: (Prism::Node) -> bool
+      def narrows?(read)
+        return true unless read.is_a?(Prism::CallNode)
+
+        child = read #: Prism::Node
+        while (parent = @parents[child])
+          case parent
+          when Prism::IfNode, Prism::UnlessNode, Prism::WhileNode, Prism::UntilNode, Prism::CaseNode, Prism::CaseMatchNode
+            return true if parent.predicate.equal?(child)
+          when Prism::AndNode, Prism::OrNode then return true if parent.left.equal?(child)
+          when Prism::WhenNode then return true unless parent.statements.equal?(child)
+          when Prism::MatchRequiredNode then return true
+          when Prism::CallNode
+            return false unless parent.receiver.equal?(child) ? says?(parent) : ASKS.include?(parent.name)
+          when Prism::StatementsNode then return false unless parent.body.last.equal?(child)
+          when Prism::DefNode, Prism::BlockNode, Prism::LambdaNode, Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode, Prism::EmbeddedStatementsNode,
+               Prism::InstanceVariableWriteNode, Prism::SuperNode, Prism::YieldNode
+            return false
+          end
+          child = parent
+        end
+        false
+      end
+
+      # Whether a call may say something of its receiver: one of ASKS, one
+      # with `&.`, or any call on a union, whose members the checker tells
+      # apart by what each gives.
+      # @rbs call: Prism::CallNode
+      #: (Prism::CallNode) -> bool
+      def says?(call)
+        return true if ASKS.include?(call.name) || call.safe_navigation?
+
+        types = calls_at(call).map { _1.receiver_type }
+        types.empty? || types.any? { |type| type.nil? || type == "untyped" || type == "bool" || type.match?(/\||\?\z/) || !type.start_with?("::", "singleton(") }
       end
 
       # A read that the checker may narrow by an earlier one, by what it
@@ -239,6 +296,8 @@ module Sigfactory
         again = loop_around(read, earlier) || retried
         first = retried ? nil : bodies(earlier)
         nodes.find do |node|
+          # `a[x] ||= y` tells the next read of its value when it is done.
+          next false if node.equal?(earlier)
           next holds_between?(node, earlier, read) && may_change?(node, key) && !left?(node, read) if inside?(read, node) || inside?(earlier, node)
           next false unless may_change?(node, key)
 
@@ -303,9 +362,20 @@ module Sigfactory
              Prism::LocalVariableAndWriteNode, Prism::LocalVariableTargetNode then key.split.include?("lvar:#{node.name}")
         when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode,
              Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode then key.split.include?("ivar:#{node.name}")
-        when Prism::CallNode then !changes_nothing?(node)
+        when Prism::CallNode then !changes_nothing?(node) && !apart?(node, key)
         else false
         end
+      end
+
+      # Whether a call writes a variable that the read does not ask.
+      # @rbs node: Prism::CallNode
+      # @rbs key: String
+      #: (Prism::CallNode, String) -> bool
+      def apart?(node, key)
+        return false if @defined.include?(node.name)
+
+        reached = calls_at(node).flat_map(&:reached)
+        !reached.empty? && reached.all? { |method| (reader = ONE_READER[method]) && !key.split.include?("#{reader}(") }
       end
 
       # @rbs node: Prism::CallNode
@@ -315,7 +385,7 @@ module Sigfactory
         return true if ChangedReads::READ_ONLY.include?(node.name)
 
         reached = calls_at(node).flat_map(&:reached)
-        !reached.empty? && reached.all? { @pure.include?(_1) || VALUES.include?(_1.split("#").first.to_s) }
+        !reached.empty? && reached.all? { @pure.include?(_1) || STILL.include?(_1) || VALUES.include?(_1.split("#").first.to_s) }
       end
     end
 
