@@ -157,7 +157,7 @@ Lean が動くのは sigfactory を開発するときだけで、使う人のア
 ## まだできないこと
 
 - **間違った指摘が残っています。** 計測している 3 つの公開アプリのどれでも、間違った指摘のほうが、正しい指摘より多いです。
-  これは、コードの型を見つける機能をオンにして、ビューとテストも検査した計測です。数字は[第13話](how-far.md)にあります。
+  これは、コードの型を見つける機能をオンにして、ビュー、テスト、マイグレーションも検査した計測です。数字は[第13話](how-far.md)にあります。
 - **アプリのコードから型を見つける機能は、初期設定ではオフです。** 正しいコードを間違いだと言うことが、まだあるからです。
 - **公開メソッドの引数は、ほとんど `untyped` です。**
 - **Rails 以外では、つく型がまだ少ないです。** gem やふつうの Ruby のプロジェクトでも動きますが、できることは限られます。
@@ -196,7 +196,7 @@ end
 
 `true` か `false` の引数で必要なメソッドが変わるときは、オーバーロードに分けて書きます。
 これはまだ[実験](what-it-needs.md)で、初期設定ではオフです。
-4 つの公開アプリで試すと、引数 1,429 個のうち 271 個に `interface` がつきました。
+4 つの公開アプリで試すと、引数 1,429 個のうち 402 個に `interface` がつきました。
 クラスがついた引数は 0 個で、残りは `untyped` です。
 
 人に書いてもらう型は、そのアプリを知っている人なら迷わず書けるものだけにしたいと考えています。
@@ -205,7 +205,7 @@ end
 型が足りているかは、改名で確かめています。
 型だけを頼りに、アプリが自由に変えられる名前の 90% を、安全に改名できることが目標です。
 今は、3 つの公開アプリで 61% から 71% です。
-これも、コードの型を見つける機能をオンにして、ビューとテストも検査した計測です。
+これも、コードの型を見つける機能をオンにして、ビュー、テスト、マイグレーションも検査した計測です。
 改名できる名前の中には、人が見て確かめることが残るものもあります。
 もう 1 つの目標は、間違った指摘を 0 にすることです。
 
@@ -242,5 +242,5 @@ sigfactory が RBS を書く場所は、`sig/sigfactory/` の中だけです。
 
 sigfactory の数字は、同じ日の計測です。
 `Order` のファイルの大きさは[コミット 5267e3a](https://github.com/meganemura/sigfactory/blob/5267e3a5f7f96bc716a69c25c6d7a6a9099c58cc/test/fixture/shop/sig/sigfactory/order.rbs) のものです。
-改名と指摘は[コミット 91cb041](https://github.com/meganemura/sigfactory/commit/91cb041e9d0f3c01c6931b9a0ddc07824db2be7d)、`interface` は[コミット f67d29e](https://github.com/meganemura/sigfactory/commit/f67d29e5169b62dddbfa8f40e148fbec7f5370b6) のものです。
-`interface` の内訳は、CodeTriage が 196 個中 43 個、Writebook が 265 個中 59 個、Lobsters が 484 個中 169 個、Campfire が 484 個中 0 個です。
+改名と指摘は[コミット 91cb041](https://github.com/meganemura/sigfactory/commit/91cb041e9d0f3c01c6931b9a0ddc07824db2be7d)、`interface` は[コミット 74c7dff](https://github.com/meganemura/sigfactory/commit/74c7dff2590c0eef37e51995ef9bc477c3650f73) のものです。
+`interface` の内訳は、CodeTriage が 196 個中 43 個、Writebook が 265 個中 59 個、Lobsters が 484 個中 173 個、Campfire が 484 個中 127 個です。

@@ -12,8 +12,9 @@ module Sigfactory
   class Workspace
     FACTS: String
 
-    # What GitHub folds in a diff.
-    ATTRIBUTES: String
+    # What git leaves out of a new app: the files a run makes again from the
+    # app and its code. The baseline and the signatures are not among them.
+    IGNORED: String
 
     BASELINE: String
 
@@ -120,12 +121,6 @@ module Sigfactory
     # : (String) -> String
     def relative: (String) -> String
 
-    # The first input file that changed since the facts were written, nil
-    # when none did.
-    # @rbs facts: Facts
-    # : (Facts) -> String?
-    def changed_input: (Facts) -> String?
-
     # Whether another Ruby wrote the facts than the one that runs now.
     # sigfactory boots the app on the Ruby it runs on itself, so this is
     # the Ruby a read of the app would see. No file among the inputs says
@@ -165,6 +160,10 @@ module Sigfactory
     # @rbs requires: Array[String]
     # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String]) -> Facts
     def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]], ?rake: bool, ?requires: Array[String]) -> Facts
+
+    # The environment bin/rails runner boots the app in, as Rails picks it.
+    # : () -> String
+    def environment: () -> String
 
     # Why sigfactory can read neither a Rails app nor a plain project
     # here, nil when it can.
@@ -1098,6 +1097,16 @@ module Sigfactory
     # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> String?
     def stale_signature: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> String?
 
+    # Runs the block, which may write the signatures, and gives the first
+    # file it left otherwise than it was. Where there is one, or the block
+    # raises, every file is put back.
+    # : () { () -> void } -> String?
+    def holding_signatures: () { () -> void } -> String?
+
+    # @rbs before: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def put_back: (Hash[String, String]) -> void
+
     # The most rounds of writing and checking before sigfactory stops
     # looking for types that no longer change.
     ROUNDS: Integer
@@ -1518,6 +1527,18 @@ module Sigfactory
     # @rbs assignments: Array[Results::Assignment]
     # : (Hash[String, String], Facts, Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
     def view_variables: (Hash[String, String], Facts, Array[Results::Variable], Array[Results::Assignment]) -> Array[Results::Variable]
+
+    # The decisions RESULTS holds for the project's code as it is now, nil
+    # when it holds none for it.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> Results::Decisions?
+    def kept_decisions: (Project, Facts) -> Results::Decisions?
+
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> String
+    def decisions_key: (Project, Facts) -> String
 
     # The decisions RESULTS holds for the key, nil when it holds none or
     # holds them for other inputs.
