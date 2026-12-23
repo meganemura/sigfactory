@@ -1317,7 +1317,7 @@ end
           association_targets: fetch("association_targets", Hash).to_h { |model, _| [model, self["association_targets"].fetch(model, Hash).to_h { |name, target| [name, Reader.new(target, "facts.association_targets.#{model}.#{name}").as(String)] }] },
           stand_ins: each("stand_ins") { _1.as(String) },
           core_places: self["core_places"].value.nil? ? nil : self["core_places"].then { |found| CorePlaces.new(asked: found.fetch("asked", String), replaced: found.fetch("replaced", Hash).to_h { |name, _| [name, found["replaced"].names(name)] }) },
-          untyped_answers: self["untyped_answers"].value.nil? ? nil : each("untyped_answers") { |row| UntypedAnswers::Row.new(**%i[name owner gives place].to_h { [_1, row.fetch(_1.to_s, String)] }, tops: row.names("tops"), bare: row.names("bare")) },
+          untyped_answers: self["untyped_answers"].value.nil? ? nil : each("untyped_answers") { |row| UntypedAnswers::Row.new(name: row.fetch("name", String), owner: row.fetch("owner", String), gives: row.fetch("gives", String), place: row.fetch("place", String), tops: row.names("tops"), bare: row.names("bare")) },
           nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
           views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },

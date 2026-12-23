@@ -539,7 +539,8 @@ module Sigfactory
         inside = [node.body].compact #: Array[Prism::Node]
         inside.each { inside.concat(_1.compact_child_nodes) }
         inside.each { quiet << _1 if _1.is_a?(Prism::CallNode) && _1.name.to_s == COMPUTED }
-        (replaced ? written(node, replaced) : []) + computed(node.name.to_s, among)
+        strange = computed(node.name.to_s, among)
+        replaced ? written(node, replaced) + strange : strange
       when Prism::BlockArgumentNode
         expression = node.expression
         quiet << expression if expression

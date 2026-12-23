@@ -1335,6 +1335,19 @@ module Sigfactory
     # : (Project, Array[String], Facts) -> Hash[String, String]
     def unread_code: (Project, Array[String], Facts) -> Hash[String, String]
 
+    # The types of calls on a receiver with no type, by name (AnswerTypes).
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs rows: Array[UntypedAnswers::Row]
+    # : (Project, Facts, Array[UntypedAnswers::Row]) -> [Hash[String, String], Hash[String, String]]
+    def untyped_answers: (Project, Facts, Array[UntypedAnswers::Row]) -> [ Hash[String, String], Hash[String, String] ]
+
+    # Every Ruby text of the app by its path, with each template as its Ruby.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> Hash[String, String]
+    def app_texts: (Project, Facts) -> Hash[String, String]
+
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
     # check does not read), with the first path that holds it.

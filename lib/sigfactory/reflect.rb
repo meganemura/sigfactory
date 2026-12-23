@@ -3312,7 +3312,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
         end
       end
       modules = ObjectSpace.each_object(Module).to_a
-      names = {}.compare_by_identity #: Hash[Module, String?]
+      names = {} #: Hash[Module, String?]
+      names.compare_by_identity
       modules.each { names[_1] = Namespaces::MODULE_NAME.bind_call(_1) }
       # The modules whose own method of a name gives its type.
       known = UntypedAnswers.read.fetch("native").to_h { |name, owners| [name, names.filter_map { |mod, own| mod if owners[own].to_s.start_with?("type") }] } #: Hash[String, Array[Module]]
@@ -3325,15 +3326,15 @@ def self.graphql_type_arguments = @graphql_type_arguments
 
           # `blank?` of an Array is Ruby's own `empty?` by another name.
           said = method.original_name.to_s
-          copied = known.fetch(said, []).any? { |own| Module.instance_method(:method_defined?).bind_call(own, said) && method == Module.instance_method(:instance_method).bind_call(own, said) } unless said == name
+          copied = known[said]&.any? { |own| Module.instance_method(:method_defined?).bind_call(own, said) && method == Module.instance_method(:instance_method).bind_call(own, said) } unless said == name
           gives = copied ? nil : UntypedAnswers.native(name, owner, said)
           found << [name, owner, gives, "not written in Ruby", false] if gives
         end
       end
       wanted = found.to_set { _1[1] }
-      below = Hash.new { |all, name| all[name] = [] } #: Hash[String, Array[Module]]
+      below = {} #: Hash[String, Array[Module]]
       modules.each do |mod|
-        Module.instance_method(:ancestors).bind_call(mod).each { |ancestor| (name = names[ancestor]) && wanted.include?(name) && below[name] << mod }
+        Module.instance_method(:ancestors).bind_call(mod).each { |ancestor| (name = names[ancestor]) && wanted.include?(name) && (below[name] ||= []) << mod }
       end
       held = below.to_h { |owner, mods| [owner, mods.filter_map { UntypedAnswers.top(names[object_class(_1)] || "") }.uniq.sort] }
       found.uniq { |name, owner, gives, _, spelled| [name, owner, gives, spelled] }.map do |name, owner, gives, place, spelled|
@@ -3341,11 +3342,11 @@ def self.graphql_type_arguments = @graphql_type_arguments
         if name == UntypedAnswers::MISSING
           classes = below.fetch(owner, []).grep(Class)
           every = [*UntypedAnswers::OBJECT, "to_s"]
-          bare = classes.empty? ? (spelled ? every : []) : every.reject { |asked| classes.all? { |held_by| Module.instance_method(:method_defined?).bind_call(held_by, asked) } }
+          bare = every if spelled
+          bare = every.reject { |asked| classes.all? { |held_by| Module.instance_method(:method_defined?).bind_call(held_by, asked) } } if classes.any?
         end
         { name:, owner:, gives:, place:, tops: UntypedAnswers.always?(owner) ? [UntypedAnswers.top(owner)] : [UntypedAnswers.top(owner)] | held.fetch(owner, []), bare: }
-      end.sort_by { _1.values_at(:name, :owner, :place).join("    # The Ruby files that are neither the app's nor of the bundle: each that
-") }
+      end.sort_by { _1.values_at(:name, :owner, :place).join("\0") }
     end
 
     # The class or module that a program names for the objects of a class: of

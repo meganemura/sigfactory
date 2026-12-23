@@ -3084,9 +3084,7 @@ module Sigfactory
       # (Asserted), so a body gives only the type its code gives.
       project.plain_inference(true) if plain?
       project.exact_joins(true)
-      answers, unanswered = facts.untyped_answers ? untyped_answers(project, facts, facts.untyped_answers) : [{}, {}] #: [Hash[String, String], Hash[String, String]]
-      File.write(ENV["ANSWERS"], JSON.pretty_generate([answers, unanswered])) if ENV["ANSWERS"]
-      project.untyped_answers(answers)
+      project.untyped_answers(facts.untyped_answers ? untyped_answers(project, facts, facts.untyped_answers).first : {})
       project.generic_tails(true)
       checked = project.checked_files.select { _1.end_with?(".rb") }
       key = decisions_key(project, facts)

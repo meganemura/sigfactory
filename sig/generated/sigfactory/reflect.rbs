@@ -1395,6 +1395,27 @@ module Sigfactory
     # : (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
 
+    # The folders of a gem, or of one of several in a repository, that hold
+    # programs of their own and nothing that an app loads.
+    BESIDE: Regexp
+
+    # Each body of the libraries and of Ruby that may give a call by a common
+    # name, such as `present?`, another value than its type
+    # (UntypedAnswers::Row). It reads the files, loaded or not, and asks the
+    # booted app for the methods that no Ruby text holds and for the classes
+    # whose objects run a module's body.
+    # @rbs files: Array[String]
+    # @rbs root: String
+    # : (Array[String], String) -> Array[Hash[Symbol, untyped]]
+    def self.untyped_answers: (Array[String], String) -> Array[Hash[Symbol, untyped]]
+
+    # The class or module that a program names for the objects of a class: of
+    # a singleton class the object where it is a module, else its class, and
+    # of a class with no name the one above it that has one.
+    # @rbs mod: Module
+    # : (Module) -> Module
+    def self.object_class: (Module) -> Module
+
     # The Ruby files that are neither the app's nor of the bundle: each that
     # the boot loaded or that the app requires, given as required, and each
     # that such a file requires by a path it writes, loaded or not.

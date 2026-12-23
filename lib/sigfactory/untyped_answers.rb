@@ -77,7 +77,6 @@ module Sigfactory
       STRING => [Prism::StringNode, Prism::InterpolatedStringNode, Prism::XStringNode, Prism::InterpolatedXStringNode, Prism::SourceFileNode],
       INTEGER => [Prism::IntegerNode, Prism::SourceLineNode]
     }.freeze #: Hash[String, Array[untyped]]
-    WRITES = [Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::ClassVariableWriteNode, Prism::GlobalVariableWriteNode].freeze #: Array[untyped]
     READERS = %w[attr attr_reader attr_accessor attr_internal attr_internal_reader attr_internal_accessor mattr_reader mattr_accessor cattr_reader cattr_accessor class_attribute thread_mattr_accessor thread_cattr_accessor config_accessor].freeze #: Array[String]
     DELEGATES = %w[delegate def_delegators def_instance_delegators instance_delegate].freeze #: Array[String]
     RENAMES = %w[def_delegator def_instance_delegator].freeze #: Array[String]
@@ -115,6 +114,8 @@ module Sigfactory
     #: (String) -> bool
     def self.always?(owner) = ALWAYS.include?(top(owner))
 
+    # @rbs self.@read: Hash[String, Hash[String, untyped]]?
+
     # What was read: `native`, by name and owner, and `bodies`.
     #: () -> Hash[String, Hash[String, untyped]]
     def self.read = @read ||= JSON.parse(File.read(READ_FILE, encoding: "UTF-8"))
@@ -135,9 +136,8 @@ module Sigfactory
     # first (`said`), as `inspect` for the to_s of an Array.
     #: (String, String, String) -> String?
     def self.native(name, owner, said)
-      gives = read.fetch("native").fetch(name, {}).fetch(owner, OTHER)
-      gives, *firsts = gives.split(" ")
-      return OTHER unless said == name || firsts.include?(said)
+      gives, *firsts = read.fetch("native")[name]&.fetch(owner, nil).to_s.split(" ")
+      return OTHER if gives.nil? || !(said == name || firsts.include?(said))
 
       gives == "type" ? nil : gives
     end
@@ -216,7 +216,7 @@ module Sigfactory
       computed ||= [*DEFINERS, "alias_method"].include?(name) && given.first && names[0].nil?
       return unless computed
 
-      candidates(text).each { |word, list| note(found, word, nesting, [node, *list], code ? "may be made by #{name}" : made(node, word, text)&.then { "may be made by #{name}: #{_1}" }) }
+      candidates(text).each { |word, list| note(found, word, nesting, [node, list].compact, code ? "may be made by #{name}" : made(node, word, text)&.then { "may be made by #{name}: #{_1}" }) }
     end
     private_class_method :called
 
@@ -353,7 +353,7 @@ module Sigfactory
       # The left side is the value only where it is false or nil.
       when Prism::AndNode then ends(node.left).map { literal?(_1) ? _1 : nil } + ends(node.right)
       when Prism::ReturnNode, Prism::NextNode, Prism::RetryNode, Prism::RedoNode then []
-      when *WRITES then ends(node.value)
+      when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::ClassVariableWriteNode, Prism::GlobalVariableWriteNode, Prism::ConstantWriteNode then ends(node.value)
       else [node]
       end
     end

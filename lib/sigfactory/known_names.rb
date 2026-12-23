@@ -49,7 +49,7 @@ module Sigfactory
         if node.is_a?(Prism::CallNode) && (name = Conversions.constant(node.receiver)) && !%i[each map freeze include? to_set].include?(node.name)
           found[name] = nil
         elsif WRITES.include?(node.class)
-          name = node.respond_to?(:target) ? node.target.name.to_s : node.name.to_s
+          name = (node.is_a?(Prism::ConstantWriteNode) ? node.name : node.slice[/\A[\w:]+/]&.split("::")&.last).to_s
           names = node.is_a?(Prism::ConstantWriteNode) ? literals(node.value) : nil
           found[name] = names && found.fetch(name, []) ? found.fetch(name, []).to_a | names : nil
         end
@@ -161,11 +161,11 @@ module Sigfactory
         when Prism::LocalVariableReadNode then edits << [part.location, nil] if part.name == parameter
         when Prism::EmbeddedStatementsNode
           only = part.statements&.body || []
-          edits << [part.location, ""] if only.one? && only.first.is_a?(Prism::LocalVariableReadNode) && only.first.name == parameter
+          read = only.one? ? only.first : nil
+          edits << [part.location, ""] if read.is_a?(Prism::LocalVariableReadNode) && read.name == parameter
         when Prism::CallNode then return if part.name == :binding
-        when *Conversions::OTHERS
-          return if part.location != node.parameters&.location && part.slice.match?(/\b#{parameter}\b/)
         end
+        return if Conversions::OTHERS.include?(part.class) && part.location != node.parameters&.location && part.slice.match?(/\b#{parameter}\b/)
       end
       whole = edits.select { _2 }.map(&:first)
       edits.reject! { |place, in_text| in_text.nil? && whole.any? { _1.start_offset <= place.start_offset && place.end_offset <= _1.end_offset } }
