@@ -43,6 +43,13 @@ module Sigfactory
 
     RUBYS: Set[Symbol]
 
+    # What `sent` takes for granted beside the texts: a library may reach the
+    # method by a name that it was handed as an argument or in an object, or
+    # that it puts together, and no one file shows such a call. `sigfactory
+    # assumed` prints the sentence with each send that is read so, and
+    # `Sigfactory.does_not_hold` takes the reading away.
+    PREMISE: String
+
     # Whether Ruby may call a method of the name by itself.
     # @rbs name: Symbol
     # : (Symbol) -> bool

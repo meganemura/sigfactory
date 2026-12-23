@@ -97,7 +97,9 @@ module Sigfactory
         place = @builds || @public_calls || @private_calls
         return place && "#{place} may build any class, and the check does not read that file"
       end
-      return "#{@words.fetch(name)} names it, and the check does not read that file" if @words.key?(name)
+      # `self.price = 1` calls `price=`, and no word of it holds the sign.
+      word = name.chomp("=")
+      return "#{@words.fetch(word)} names it, and the check does not read that file" if @words.key?(word)
 
       return nil if spelled
 

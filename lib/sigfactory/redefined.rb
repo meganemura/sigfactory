@@ -29,13 +29,15 @@ module Sigfactory
     # The calls that put a module's methods ahead of a class's own:
     # `Box.prepend(M)`, and `M.prepend_features(Box)`, which prepend runs.
     PREPENDERS = %i[prepend prepend_features].freeze #: Array[Symbol]
-    # A singleton definition on a receiver the texts do not name may be on
-    # any object, and an object's singleton class answers ahead of its
-    # class's instance methods: such a definition is on either side.
+    # A definition on a receiver the texts do not name is on either side. A
+    # singleton one may be on any object, whose singleton class answers
+    # ahead of its class's instance methods. One of instances may be on a
+    # singleton class (`class << self; gives :size; end` with a macro that
+    # calls define_method), whose instances are classes.
     # @rbs owners: Array[String]?
     # @rbs singleton: bool?
     #: (Array[String]?, bool?) -> bool?
-    def self.side(owners, singleton) = owners.nil? && singleton == true ? nil : singleton
+    def self.side(owners, singleton) = owners.nil? ? nil : singleton
 
     # Calls an object answers itself that put a method ahead of its class's.
     OBJECT_DEFINERS = %i[define_singleton_method extend].freeze #: Array[Symbol]
