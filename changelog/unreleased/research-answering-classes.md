@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses a method on a class that may answer it in `method_missing`: a presenter with `delegate_missing_to :order`, a class or a module with a `method_missing` of its own, a `SimpleDelegator`, and a model whose `delegate_missing_to` names a polymorphic association. A model that delegates to one model is checked as before.

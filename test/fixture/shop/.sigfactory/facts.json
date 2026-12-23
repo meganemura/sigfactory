@@ -1258,7 +1258,7 @@
     {"subject":"association commentable","reason":"a polymorphic association can hold a record of any model","fix":null},
     {
      "subject": "delegate_missing_to commentable",
-     "reason": "the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error",
+     "reason": "the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one",
      "fix": "declare the methods Comment hands to commentable in a signature file under sig/"
     }
    ],

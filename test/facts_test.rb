@@ -215,7 +215,7 @@ class FactsTest < Minitest::Test
     entries = Shop.facts.models.flat_map { |model| model.untyped.map { "#{model.name} #{_1.subject}: #{_1.reason}" } }
     assert_equal [
       "Comment association commentable: a polymorphic association can hold a record of any model",
-      "Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error",
+      "Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one",
       "Coupon attribute code: UpcaseString is a type sigfactory does not know",
       "Customer attribute preferences: a JSON column has no declared shape",
       "Customer attribute settings: a serialized column holds whatever its coder loads",
