@@ -15,6 +15,9 @@ NEW = "def badge = \"new\""
 ASK = "class Signpost\n  def go = CardsController.helpers.%s\nend\n"
 ON_CLASS = "Signpost#go"
 ON_OBJECT = "CardsController#one"
+ONE = "def one = helpers.badge"
+ASKS = "def one = helpers.image_tag(\"a.png\")"
+NOISY = "module Noisy\n  def image_tag(*) = 5\nend\n"
 FORMS = {
   "control" => ["", NEW, "", "\"new\"", ON_CLASS],
   "control, on an object" => ["def one = helpers.badge", NEW, "", "\"new\"", ON_OBJECT],
@@ -40,6 +43,23 @@ FORMS = {
   "helper_method in a class method" => ["def self.louder = helper_method(:badge)\n  def badge = 5\n  def one = helpers.badge", NEW, "", "5", ON_OBJECT],
   "helper_method in class_eval" => ["def badge = 5\n  def one = helpers.badge", NEW, LATE.("CardsController.class_eval { helper_method :badge }"), "5", ON_OBJECT],
   "helper_attr in a class method" => ["attr_accessor :badge\n  def self.louder = helper_attr(:badge)\n  def one = helpers.badge", NEW, "", "nil", ON_OBJECT],
+  "library, a subclass in a test" => [ASKS, NEW, "module Loud\n  extend ActiveSupport::Concern\n  included do\n    helper Noisy\n  end\nend\n", "5", ON_OBJECT, nil, { "app/models/noisy.rb" => NOISY, "app/controllers/other_controller.rb" => "class OtherController < ActionController::Base\n  include Loud\nend\n", "test/low_test.rb" => "require \"test_helper\"\nclass LowController < CardsController\n  include Loud\nend\n" }],
+  "a concern inside a concern, mixed in later" => [ONE + "\n  def self.louder = include(Wide)", NEW, "module Loud\n  extend ActiveSupport::Concern\n  included do\n    helper Noisy\n  end\nend\n", "5", ON_OBJECT, nil, { "app/models/noisy.rb" => "module Noisy\n  def badge = 5\nend\n", "app/models/wide.rb" => "module Wide\n  extend ActiveSupport::Concern\n  include Loud\nend\n" }],
+  "a concern inside a concern, in a test" => [ONE, NEW, "module Loud\n  extend ActiveSupport::Concern\n  included do\n    helper Noisy\n  end\nend\n", "5", ON_OBJECT, nil, { "app/models/noisy.rb" => "module Noisy\n  def badge = 5\nend\n", "app/models/wide.rb" => "module Wide\n  extend ActiveSupport::Concern\n  include Loud\nend\n", "test/low_test.rb" => "require \"test_helper\"\nclass LowController < CardsController\n  include Wide\nend\n" }],
+  "limit, helper_method" => [ONE + "\n  def badge = 5", NEW, "module Loud\n  extend ActiveSupport::Concern\n  included do\n    helper_method :badge\n  end\nend\n", "5", ON_OBJECT, nil, { "app/controllers/other_controller.rb" => "class OtherController < ActionController::Base\n  include Loud\nend\n", "test/low_test.rb" => "require \"test_helper\"\nclass LowController < CardsController\n  include Loud\nend\n" }],
+  "limit, another name" => [ONE, NEW, "module Loud\n  extend ActiveSupport::Concern\n  included do\n    helper Noisy\n  end\nend\n", "\"new\"", ON_OBJECT, nil, { "app/models/noisy.rb" => "module Noisy\n  def noise = 5\nend\n", "app/controllers/other_controller.rb" => "class OtherController < ActionController::Base\n  include Loud\nend\n" }],
+  "limit, no concern" => [ONE, NEW, "", "\"new\"", ON_OBJECT, nil, { "app/controllers/other_controller.rb" => "class OtherController < ActionController::Base\nend\n" }],
+  "limit, helper from the module body" => [ONE, NEW, "module Loud\n  def badge = 5\nend\n", "\"new\"", ON_OBJECT, nil, { "app/controllers/other_controller.rb" => "class OtherController < ActionController::Base\n  helper Loud\nend\n" }],
+  "limit, control" => [ONE, NEW, "module Loud\n  extend ActiveSupport::Concern\n  included do\n    helper Noisy\n  end\nend\n", "\"new\"", ON_OBJECT, nil, { "app/models/noisy.rb" => "module Noisy\n  def badge = 5\nend\n", "app/controllers/other_controller.rb" => "class OtherController < ActionController::Base\n  include Loud\nend\n" }],
+  "limit, a subclass in a test" => [ONE, NEW, "module Loud\n  extend ActiveSupport::Concern\n  included do\n    helper Noisy\n  end\nend\n", "5", ON_OBJECT, nil, { "app/models/noisy.rb" => "module Noisy\n  def badge = 5\nend\n", "app/controllers/other_controller.rb" => "class OtherController < ActionController::Base\n  include Loud\nend\n", "test/low_test.rb" => "require \"test_helper\"\nclass LowController < CardsController\n  include Loud\nend\n" }],
+  "limit, the class opened in a test" => [ONE, NEW, "module Loud\n  extend ActiveSupport::Concern\n  included do\n    helper Noisy\n  end\nend\n", "5", ON_OBJECT, nil, { "app/models/noisy.rb" => "module Noisy\n  def badge = 5\nend\n", "app/controllers/other_controller.rb" => "class OtherController < ActionController::Base\n  include Loud\nend\n", "test/low_test.rb" => "require \"test_helper\"\nclass CardsController\n  include Loud\nend\n" }],
+  "a subclass at boot" => [ONE, NEW, LOUD + "class Loader\nend\n", "5", ON_OBJECT, nil, { "app/controllers/low_controller.rb" => "class LowController < CardsController\n  helper Loud\nend\n" }],
+  "a subclass at boot, helper_method" => [ONE, NEW, "", "5", ON_OBJECT, nil, { "app/controllers/low_controller.rb" => "class LowController < CardsController\n  helper_method :badge\n  def badge = 5\nend\n" }],
+  "a subclass in a test, by a concern" => [ONE, NEW, CONCERN, "5", ON_OBJECT, nil, { "app/controllers/other_controller.rb" => "class OtherController < ActionController::Base\n  include Loud\nend\n", "test/low_test.rb" => "require \"test_helper\"\nclass LowController < CardsController\n  include Loud\nend\n" }],
+  "the name from a method" => [ONE + "\n  def self.step = :helper\n  def self.louder = public_send(step, Loud)", NEW, LOUD, "5", ON_OBJECT],
+  "the name by default" => [ONE + "\n  def self.louder(step = :helper) = public_send(step, Loud)", NEW, LOUD, "5", ON_OBJECT],
+  "the name by a condition" => [ONE + "\n  def self.louder(flag) = public_send(flag ? :helper : :layout, Loud)", NEW, LOUD, "5", ON_OBJECT],
+  "the name under type" => [ONE + "\n  STEP = { type: :helper }\n  def self.louder = public_send(STEP[:type], Loud)", NEW, LOUD, "5", ON_OBJECT],
   "helper_method on the class" => ["def badge = 5\n  def one = helpers.badge", NEW, LATE.("CardsController.helper_method(:badge)"), "5", ON_OBJECT],
   "helper_method by a spelled send" => ["def badge = 5\n  def one = helpers.badge", NEW, LATE.("CardsController.send(:helper_method, :badge)"), "5", ON_OBJECT],
   "helper from an action" => ["def one = helpers.badge\n  def show = self.class.instance_exec { helper Loud }", NEW, LOUD, "5", ON_OBJECT],
@@ -47,12 +67,12 @@ FORMS = {
   "helper on a class in a local" => ["", NEW, LOUD + LATE.("CardsController.then { |one| one.helper(Loud) }"), "5", ON_CLASS]
 }.freeze
 ONLY = ENV.fetch("ONLY")
-head, helper, extra, value, target, call = FORMS.fetch(ONLY)
+head, helper, extra, value, target, call, more = FORMS.fetch(ONLY)
 SHOP = { "config" => "Sigfactory.infer_types = true\n", "write" => {
   "app/controllers/cards_controller.rb" => "class CardsController < ActionController::Base\n  #{head}\nend\n",
   "app/helpers/cards_helper.rb" => "module CardsHelper\n  #{helper}\nend\n",
   "app/models/loader.rb" => extra[/^class Loader.*/m] || "class Loader\nend\n",
   "app/models/loud.rb" => extra[/\Amodule Loud.*?^end\n/m] || "module Loud\nend\n",
   "app/models/signpost.rb" => format(ASK, call || "badge")
-} }.freeze
+}.merge(more || {}) }.freeze
 CASES = [["helpers: #{ONLY}", nil, value, target]].freeze
