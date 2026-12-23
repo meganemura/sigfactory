@@ -520,6 +520,9 @@ class ContractTypesTest < Minitest::Test
       ::ActionView::Helpers::TagHelper::TagBuilder#wbr
       ::ActionView::Helpers::UrlHelper#button_to
       ::ActionView::Helpers::UrlHelper#link_to
+      ::ActiveJob::ConfiguredJob#perform_later
+      ::ActiveJob::Core::ClassMethods#set
+      ::ActiveJob::Enqueuing::ClassMethods#perform_later
       ::ActiveModel::Validations#errors
       ::ActiveSupport::CachingKeyGenerator#generate_key
       ::ActiveSupport::TimeWithZone#after?

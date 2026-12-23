@@ -226,10 +226,14 @@ class CLITest < Minitest::Test
         Comment association commentable: a polymorphic association can hold a record of any model
         Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one
           fix: declare the methods Comment hands to commentable in a signature file under sig/
-        Comment::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Comment method destroy: sigfactory has a type for it, and app/models/comment.rb:7 may give destroy another body or value on one object or while the app runs, so it stays untyped
+          fix: give that object another name to answer, or declare destroy on Comment in the app's own signature files if you know its type there
+        Comment method destroy!: its type reads through `Comment#destroy`, which stays untyped here, so it does not hold either
+          fix: give `Comment#destroy` its type, and this one follows
+        Comment::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Coupon attribute code: UpcaseString is a type sigfactory does not know
           fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
-        Coupon::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Coupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Coupon::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Coupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Customer attribute preferences: a JSON column has no declared shape
           fix: give the attribute a type class of its own (attribute :preferences, YourType.new), then declare it in config/sigfactory.rb
         Customer attribute settings: a serialized column holds whatever its coder loads
@@ -274,27 +278,35 @@ class CLITest < Minitest::Test
         Comment association commentable: a polymorphic association can hold a record of any model
         Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one
           fix: declare the methods Comment hands to commentable in a signature file under sig/
-        Comment::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Comment method destroy: sigfactory has a type for it, and app/models/comment.rb:7 may give destroy another body or value on one object or while the app runs, so it stays untyped
+          fix: give that object another name to answer, or declare destroy on Comment in the app's own signature files if you know its type there
+        Comment method destroy!: its type reads through `Comment#destroy`, which stays untyped here, so it does not hold either
+          fix: give `Comment#destroy` its type, and this one follows
+        Comment::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Coupon attribute code: UpcaseString is a type sigfactory does not know
           fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
-        Coupon::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Coupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Coupon::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Coupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Customer attribute preferences: a JSON column has no declared shape
           fix: give the attribute a type class of its own (attribute :preferences, YourType.new), then declare it in config/sigfactory.rb
         Customer attribute settings: a serialized column holds whatever its coder loads
         Customer store accessor theme: the store settings declares no type for its keys
-        Customer::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Customer::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Customer::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Customer::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Fiber added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         GiftCoupon attribute code: UpcaseString is a type sigfactory does not know
           fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
-        GiftCoupon::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on GiftCoupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        GiftCoupon::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on GiftCoupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Kernel added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
+        LineItem method destroy: sigfactory has a type for it, and app/models/line_item.rb:10 may give destroy another body or value on one object or while the app runs, so it stays untyped
+          fix: give that object another name to answer, or declare destroy on LineItem in the app's own signature files if you know its type there
+        LineItem method destroy!: its type reads through `LineItem#destroy`, which stays untyped here, so it does not hold either
+          fix: give `LineItem#destroy` its type, and this one follows
         LineItem method summary: app/services/overrides/error_summary_override.rb:6 may give it another body after the boot, so its arguments and result stay untyped
-        LineItem::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on LineItem::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        LineItem::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on LineItem::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         OpenSSL::Random added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
-        Order::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Order::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Order::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Order::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Rails::Application::Configuration options: Rails answers the options set on the configuration by method_missing, so sigfactory writes each untyped
         Report table reports: neither the schema file nor the database sigfactory could ask has it, so the class answers the query methods untyped and a record answers no column
           fix: create the table with a migration; sigfactory reads the app again when db/schema.rb changes
@@ -324,10 +336,10 @@ class CLITest < Minitest::Test
           fix: declare it in a signature file under sig/
         Tracking::Scan methods: the signatures the app reads do not declare Tracking::Scan, so sigfactory writes the methods its library defines untyped, around its columns and associations, as the booted app reports them
           fix: declare it in a signature file under sig/
-        Tracking::Scan::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Tracking::Scan::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Tracking::Scan::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Tracking::Scan::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Tracking::Shipment methods: the signatures the app reads do not declare Tracking::Shipment, so sigfactory writes the methods its library defines untyped, around its columns and associations, as the booted app reports them
           fix: declare it in a signature file under sig/
-        Tracking::Shipment::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Tracking::Shipment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Tracking::Shipment::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Tracking::Shipment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Tracking::Weight methods: the signatures the app reads do not declare Tracking::Weight, so sigfactory writes its methods untyped, as the booted app reports them
           fix: declare it in a signature file under sig/
         actionpack: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
