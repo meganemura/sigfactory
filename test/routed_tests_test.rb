@@ -15,6 +15,7 @@ class RoutedTestsTest < Minitest::Test
     "class ATest < #{INTEGRATION}\n  #{CALL}\nend\n" => true,
     "class ActiveSupport::TestCase\n  def order_path(id) = Order.find(id)\nend\nclass ATest < #{INTEGRATION}\n  #{CALL}\nend\n" => false,
     "class ActiveSupport::TestCase\n  def self.order_path(id) = 1\n  def order_paths = 1\nend\nclass ATest < #{INTEGRATION}\n  #{CALL}\nend\n" => true,
+    "class #{INTEGRATION}\n  def order_path(id) = Order.find(id)\nend\nclass ATest < #{INTEGRATION}\n  #{CALL}\nend\n" => false,
     "ActiveSupport::TestCase.define_method(:order_path) { |id| Order.find(id) }\nclass ATest < #{INTEGRATION}\n  #{CALL}\nend\n" => false,
     "ActiveSupport::TestCase.class_eval do\n  def order_path(id) = Order.find(id)\nend\nclass ATest < #{INTEGRATION}\n  #{CALL}\nend\n" => false,
     "%w[order].each { |name| ActiveSupport::TestCase.define_method(\"\#{name}_path\") { |id| Order.find(id) } }\nclass ATest < #{INTEGRATION}\n  #{CALL}\nend\n" => false,

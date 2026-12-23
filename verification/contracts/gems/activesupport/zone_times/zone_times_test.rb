@@ -21,9 +21,9 @@ class ZoneTimesTest < Minitest::Test
 
   # An app may set no zone, and Time.zone is nil there.
   def test_what_reads_the_default_stands_where_the_app_has_one
-    gated, free = given.partition { |_, row| row[:expands] == "default_time_zone" }
-    assert(gated.all? { |name, _| name.start_with?("Time::<<self#") })
-    assert_equal %w[ActiveSupport::TimeZone#at ActiveSupport::TimeZone#now], free.map(&:first).sort
+    gates = given.transform_values { _1[:expands] }
+    assert_equal({ "Time::<<self#zone_default" => "default_time_zone", "Time::<<self#zone" => "default_time_zone", "Time::<<self#current" => "current_time",
+      "ActiveSupport::TimeZone#now" => nil, "ActiveSupport::TimeZone#at" => nil }, gates)
   end
 
   def test_it_writes_nothing_on_the_sheets

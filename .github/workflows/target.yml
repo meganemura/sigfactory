@@ -203,6 +203,13 @@ jobs:
       # A failed run is a document too: it says so and keeps the end of its
       # log, so a missing number is never read as zero.
       # Record the common fixture once per scheduled matrix, on CodeTriage.
+      # The measurement boots the shop once for its facts.
+      - name: Install the fixture's bundle
+        if: matrix.part == 'run' && inputs.target == 'codetriage' && inputs.results == 'kept' && matrix.mode == 'shipped-off'
+        working-directory: test/fixture/shop
+        run: bundle install
+        env:
+          BUNDLE_FROZEN: "true"
       - name: Measure shop verification coverage
         if: matrix.part == 'run' && inputs.target == 'codetriage' && inputs.results == 'kept' && matrix.mode == 'shipped-off'
         run: bash verification/metrics/coverage.sh "$RUNNER_TEMP/shop_rbs.json"
@@ -391,8 +398,6 @@ jobs:
                 if [[ $fullstatus == 0 ]]; then
                   split=(); if [[ -f $RUNNER_TEMP/own/gamma/split.json ]]; then split=(--gamma "$RUNNER_TEMP/own/gamma/split.json"); fi
                   if [[ -f $app/.sigfactory/ledger.tsv ]]; then split+=(--ledger "$app/.sigfactory/ledger.tsv"); fi
-                  # A writer a switch types in the signatures alone has no row in results.json.
-                  if [[ -d $app/sig/sigfactory ]]; then split+=(--signatures "$app/sig/sigfactory"); fi
                   # A commit from before --app checks no db/ on its own.
                   if grep -q -e '--app DIR' verification/targets/slots.rb; then split+=(--app "$app"); fi
                   timed slots ruby verification/targets/slots.rb "$app/.sigfactory/results.json" "$RUNNER_TEMP/own/slots" ${split[@]+"${split[@]}"} >> "$RUNNER_TEMP/own.log" 2>&1 ||

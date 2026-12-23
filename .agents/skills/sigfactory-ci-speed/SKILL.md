@@ -24,16 +24,22 @@ Start from a number, not from a guess.
     --jq '.jobs[] | [.name, .started_at, .completed_at] | @tsv'
   ~~~
 
-  `.github/workflows/ci.yml` has the jobs: `changes`, `test` (two shards for each Ruby), `collection`, `types`, `scarp`, `probes` (four shards), and `CI passed`, which waits for all of them. The longest job sets the wait.
+  `.github/workflows/ci.yml` has the jobs: `changes`, `test` (four shards for each Ruby), `collection`, `types`, `scarp`, `probes` (four shards), and `CI passed`, which waits for all of them. The longest job sets the wait.
 - The test suite: `bundle exec bin/test` keeps each test's time in `tmp/test-times.json`. Sort it to see the slowest tests.
 
   ~~~sh
   ruby -rjson -e 'JSON.parse(File.read("tmp/test-times.json")).sort_by { -_2 }.first(20).each { puts "%7.2f  %s" % [_2, _1] }'
   ~~~
 
+  CI has no earlier run on its machines and deals by `test/times.json`, the tests of a second or more. When its shards end far apart, write that file again from a whole run on one machine:
+
+  ~~~sh
+  ruby -rjson -e 'File.write("test/times.json", JSON.pretty_generate(JSON.parse(File.read("tmp/test-times.json")).select { _2 >= 1 }.transform_values { _1.round(1) }) + "\n")'
+  ~~~
+
   Most of the time goes to booting the shop fixture and to the type checker. A test that boots a copy of the shop costs seconds; a pure test costs milliseconds.
 - `sigfactory rbs` on an app: the run has stages (the facts boot, the rounds of types from bodies, the checked files). Time each before you choose one. On a large app the rounds take most of the time.
-- The probes job: `bin/probe` keeps each row in a cache keyed by the trees of `lib/`, `exe/`, the lock, and the text of `bin/probe`. A change to `bin/probe` itself makes every row cold.
+- The probes job: `bin/probe` keeps each row in a cache keyed by the trees of `lib/`, `exe/`, the lock, and the text of `bin/probe`. A change to `bin/probe` itself makes every row cold. The Reviews workflow saves the rows of each push to main, and a pull request reads them for its base side. Read the log of the cache steps too: a cache that is refused only prints a warning, and once no row was saved for days (`Relative pathing '.' and '..' is not allowed`).
 
 ## 2. Reproduce the slow run here
 
@@ -77,6 +83,8 @@ Shapes that gave real gains before:
 - A writer or builder constructed from the same facts, declarations, outlines, and contracts on every round of `settle` (`Signatures::Writer#files_for` reuses one `Writer` across rounds and reuses round 0's `writer.files` directly, cutting `sigfactory rbs` on the shop fixture from 1.98s to 1.67s).
 - Tests that one machine runs in a row. `bin/test --shard=I/N` splits them over N machines, and the times file deals the slow ones out first. On one machine, do not run the shards one after the other: a shard that passes adds its times to `tmp/test-times.json`, so the next one deals other hands and some tests run in none. Run `bin/test` with no shard there, and add up the runs of every summary.
 
+- Many short commands that each load the same code. Load it once and fork a process for each (`Server` in `bin/probe`, `Shop.sigfactory` in the tests): loading was 1.2 s of the 1.5 s of `sigfactory rbs` on a project of one file.
+- Threads that take items which wait on one lock, as the cases of one shop did. Hand such a group to one thread, and deal the long groups first.
 - An answer a checker gave for one file, asked again on every run. Keep it per file under `.sigfactory/cache/` (`KeptRefusals`), with a key of everything the answer reads, and give the checker only the part of the file the question is about (`AskedDefs`). On Lobsters what `check` asks Steep went from 21 s to 13 s, and to none in the next runs. Half of the 13 s is Steep reading the signatures, whatever the question.
 
 Measure each change alone. Drop one that does not move the number, even if it looks faster.

@@ -4,6 +4,8 @@
 require "set"
 require "steep"
 require_relative "asserted"
+require_relative "back_references"
+require_relative "self_notes"
 require_relative "generic_tails"
 require_relative "implements"
 require_relative "interfaces"
@@ -262,6 +264,7 @@ module Sigfactory
     # file did not parse. Its default severities hide both.
     UNEXPECTED = "Ruby::UnexpectedError" #: String
     NO_METHOD = "Ruby::NoMethod" #: String
+    DEPRECATED_NAME = "RBS::DeprecatedTypeName" #: String
     UNRESOLVED = "Ruby::UnresolvedOverloading" #: String
     SYNTAX = "Ruby::SyntaxError" #: String
 
@@ -632,42 +635,9 @@ module Sigfactory
     # @rbs path: String
     #: (String) -> String
     def source(path)
+      text = noted_text(path)
       notes = @widened_at[path]
-      notes ? Implements.locals(unwidened(path), notes) : unwidened(path)
-    end
-
-    # The same without those notes.
-    # The notes about unsaved records go in first: Implements leaves a
-    # line that has a note already.
-    # @rbs path: String
-    #: (String) -> String
-    def unwidened(path)
-      template = @templates[path]
-      return template.text if template
-
-      text = own_text(path)
-      return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
-      return text unless path.end_with?(".rb")
-
-      text = @in_place.fetch(path, text)
-      told = @told_at[path]
-      text = ReaderTests.written(text, told) if told
-      # sigfactory's own notes go in after, so they stay.
-      text = Asserted.blank(text) if @plain_inference
-      text = GenericTails.rewrite(text).text if @generic_tails
-      notes = @unsaved_at[path]
-      text = Implements.noted(text, notes) if notes
-      guarded = @guarded_at[path]
-      text = Implements.noted(text, guarded) if guarded
-      mixed = @mixed_at[path]
-      text = Implements.noted(text, mixed) if mixed
-      held = @held_at[path]
-      text = Implements.held(text, held) if held
-      text = Implements.annotate(text, @known, @self_of, @instance_of, path)
-      owner = @file_owners.fetch(path, nil)
-      return text unless owner
-
-      LibraryFiles.wrap(text, owner).first || text
+      BackReferences.numbered(notes ? Implements.locals(text, notes) : text)
     end
 
     # The text with test/ and spec/ where check_tests is on, db/ where
@@ -784,6 +754,14 @@ module Sigfactory
     #: (String, ?refusals: String?) -> Project
     def self.open(root, refusals: nil) = ScarpProject.available? ? ScarpProject.new(root, refusals: refusals) : new(root)
 
+    # Whether the checker says only that a signature sigfactory wrote names a
+    # deprecated class. The line is not the app's to change, and a class that
+    # a library adds to keeps those methods for as long as Ruby has it.
+    # @rbs path: String
+    # @rbs id: String
+    #: (String, String) -> bool
+    def self.written_deprecation?(path, id) = id == DEPRECATED_NAME && path.start_with?(Inputs::OUTPUT)
+
     # Whether Ruby itself comes with the library: as a default gem, or as a
     # file of its standard library. A name that is neither may be misspelled.
     # @rbs library: String
@@ -799,12 +777,14 @@ module Sigfactory
     # run that hides it looks clean. With untyped, each call Steep could not
     # check because its receiver is untyped comes as a warning too. With
     # every, so do the refusals that stand only on the overload the checker
-    # took for an untyped argument, as the checker itself gives them.
+    # took for an untyped argument, as the checker itself gives them. With
+    # hints, so does whatever else the checker says, the Steepfile aside.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     # @rbs every: bool
-    #: (?Array[String], ?untyped: bool, ?every: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def diagnostics(paths = [], untyped: false, every: false)
+    # @rbs hints: bool
+    #: (?Array[String], ?untyped: bool, ?every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics(paths = [], untyped: false, every: false, hints: false)
       changes = load
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
       changes.keys.sort.each do |path|
@@ -813,7 +793,7 @@ module Sigfactory
         if path.extname == ".rbs"
           found.concat(signature_diagnostics(path))
         else
-          found.concat(source_diagnostics(path, untyped: untyped, every: every))
+          found.concat(source_diagnostics(path, untyped: untyped, every: every, hints: hints))
         end
       end
       in_templates(found)
@@ -1252,6 +1232,40 @@ module Sigfactory
 
     #: () -> Hash[String, Hash[Integer, String]]
     def mixed_notes = @mixed_at
+
+    # The text with sigfactory's own notes. The notes about unsaved records
+    # go in first: Implements leaves a line that has a note already.
+    # @rbs path: String
+    #: (String) -> String
+    def noted_text(path)
+      template = @templates[path]
+      return template.text if template
+
+      text = own_text(path)
+      return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
+      return text unless path.end_with?(".rb")
+
+      text = @in_place.fetch(path, text)
+      told = @told_at[path]
+      text = ReaderTests.written(text, told) if told
+      # sigfactory's own notes go in after, so they stay.
+      text = Asserted.blank(text) if @plain_inference
+      text = GenericTails.rewrite(text).text if @generic_tails
+      notes = @unsaved_at[path]
+      text = Implements.noted(text, notes) if notes
+      guarded = @guarded_at[path]
+      text = Implements.noted(text, guarded) if guarded
+      mixed = @mixed_at[path]
+      text = Implements.noted(text, mixed) if mixed
+      held = @held_at[path]
+      text = Implements.held(text, held) if held
+      text = Implements.annotate(text, @known, @self_of, @instance_of, path)
+      text = SelfNotes.noted(text, @instance_of)
+      owner = @file_owners.fetch(path, nil)
+      return text unless owner
+
+      LibraryFiles.wrap(text, owner).first || text
+    end
 
     private
 
@@ -2483,6 +2497,8 @@ module Sigfactory
         service.validate_signature(path: path, target: target)
         diagnostics = service.signature_validation_diagnostics.fetch(target.name)[path] or next
         diagnostics.each do |diagnostic|
+          next if Project.written_deprecation?(path.to_s, diagnostic.diagnostic_code)
+
           location = diagnostic.location
           found << [build(path, location.start_line, location.start_column, "error", diagnostic), nil]
         end
@@ -2493,8 +2509,9 @@ module Sigfactory
     # @rbs path: Pathname
     # @rbs untyped: bool
     # @rbs every: bool
-    #: (Pathname, untyped: bool, every: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def source_diagnostics(path, untyped:, every:)
+    # @rbs hints: bool
+    #: (Pathname, untyped: bool, every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def source_diagnostics(path, untyped:, every:, hints: false)
       target = @steep.target_for_source_path(path) or return []
       diagnostics = typecheck(path, target) || []
       file = service.source_files.fetch(path)
@@ -2508,7 +2525,7 @@ module Sigfactory
         line, column = start_of(diagnostic.location)
         next [not_checked(path, line, column, "Steep stopped on this code, so it is not checked: #{diagnostic.header_line}"), nil] if diagnostic.diagnostic_code == UNEXPECTED
     
-        severity = SEVERITIES[formatter.severity_for(diagnostic)] or next
+        severity = SEVERITIES[formatter.severity_for(diagnostic)] || ("hint" if hints) or next
         next if others&.explains?(diagnostic)
 
         self_type = ->(node) { context_at(path, target, file.content, node)&.self_type&.to_s } #: ^(untyped) -> String?

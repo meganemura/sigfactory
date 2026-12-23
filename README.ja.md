@@ -79,10 +79,7 @@ CI では `RAILS_ENV=development bundle exec sigfactory check --frozen` を実�
 `RAILS_ENV=test` ではルートや gem が変わり、シグネチャも変わるからです。
 コミットされたシグネチャが今のアプリから作られるものと違えば、終了コード 2 で終わります。
 そのため、新しいシグネチャが要る変更は、誰かが `sigfactory rbs` を実行して書かれたものをコミットするまで CI で失敗します。
-CI でアプリを起動したくない場合は、`.sigfactory/.gitignore` から `/facts.json` と `/facts/` を消して、facts もコミットします。
-そうすると `check --frozen` は、facts が古いときだけアプリを起動します。
-以前から facts をコミットしているアプリはそのまま使えます。
-やめる手順は[コマンドの説明](docs/commands/README.ja.md#facts-と-git)にあります。
+以前の sigfactory で facts をコミットしたアプリは、[一度だけ facts を git から外します](docs/commands/README.ja.md#facts-と-git)。
 
 手動でセットアップする場合は、`sig` を読み込む `Steepfile` を用意して `sigfactory rbs` と `sigfactory check` を実行します。
 

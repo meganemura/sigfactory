@@ -49,6 +49,18 @@ class CoverageHistoryTest < Minitest::Test
     refute_includes text, "default"
   end
 
+  def test_the_places_left_untyped_come_first_and_a_missing_app_leaves_no_sum
+    found = sample("a", "2026-12-20T01:00:00Z")
+    found["body"]["total"].merge!("interface" => 2, "void" => 1)
+    row = JSON.parse(history({ "lobsters" => found }).lines.first)
+    assert_equal({ "typed" => 5, "interface" => 2, "void" => 1, "total" => 10 }, row.dig("on", "total"))
+
+    cells = ->(samples) { Dashboard.left_table(samples)[/All four apps.*?<\/tr>/m].gsub(/<[^>]+>/, " ").split }
+    assert_equal %w[All four apps 12 of 40 30.0% 16 40.0% 8 20.0% 4 10.0%], cells.(Dashboard::APPS.to_h { [_1, found] })
+    assert_equal %w[All four apps Not measured], cells.({ "lobsters" => found })
+    refute_includes Dashboard.left_table({ "lobsters" => found }), "0 of"
+  end
+
   def test_what_is_known_by_its_needs_alone_is_kept_and_shown_apart
     found = sample("a", "2026-12-20T01:00:00Z")
     found["body"]["parameters"]["interface"] = 3

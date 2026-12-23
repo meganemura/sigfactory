@@ -44,10 +44,52 @@ module Dashboard
     HTML
   end
 
+  # The places with no type, which come first: the goal is none. What has
+  # one is told apart, since a class, the methods a value needs, and
+  # `void` do not say the same.
+  UNTYPED_ROWS = { "body" => "Inference on", "forms" => "Inference and every finished form on" }.freeze
+
+  def self.left_table(samples)
+    rows = UNTYPED_ROWS.flat_map do |setting, label|
+      counts = APPS.to_h { |app| [app, left_counts(samples.dig(app, setting, "total"))] }
+      # A sum with an app missing would read as a gain.
+      whole = counts.values.compact.then { |all| all.size == APPS.size ? all.transpose.map { |column| column.include?(nil) ? nil : column.sum } : nil }
+      [["All four apps", whole], *APPS.map { [NAMES.fetch(_1), counts[_1]] }].each_with_index.map do |(name, found), index|
+        head = index.zero? ? %(<tr class="setting"><th scope="rowgroup" colspan="5">#{label}</th></tr>) : ""
+        "#{head}<tr><th scope=\"row\">#{name}</th>#{left_cells(found)}</tr>"
+      end
+    end
+    <<~HTML
+      <div class="wide"><table class="applications generation left"><thead><tr><th>App</th><th>Untyped</th><th>Class or value</th><th>Interface only</th><th><code>void</code></th></tr></thead>
+      <tbody>#{rows.join}</tbody></table></div>
+    HTML
+  end
+
+  # [total, typed, interface, void]; void is nil in a sample from before it
+  # was counted, and is then still among the typed ones.
+  def self.left_counts(count)
+    typed, total = count&.values_at("typed", "total")
+    return unless typed.is_a?(Integer) && total.is_a?(Integer) && total.positive?
+
+    [total, typed, count["interface"].to_i, count["void"]]
+  end
+
+  def self.left_cells(found)
+    return %(<td colspan="4">Not measured</td>) unless found
+
+    total, typed, needed, void = found
+    share = ->(n) { format("%.1f%%", 100.0 * n / total) }
+    cell = ->(label, n) { %(<td data-label="#{label}">#{n}<span>#{share.(n)}</span></td>) }
+    left = total - typed - needed
+    %(<td data-label="Untyped"><strong>#{left} of #{total}</strong><span>#{share.(left)}</span></td>) +
+      cell.("Class or value", typed - void.to_i) + cell.("Interface only", needed) +
+      (void ? cell.("void", void) : %(<td data-label="void">Not counted</td>))
+  end
+
   # Said only where a table shows such a count.
   def self.interface_note(samples)
     shown = samples.values.compact.any? do |sample|
-      %w[default body interfaces].any? { |setting| COLUMNS.any? { sample.dig(setting, _1.downcase.sub("returns", "results"), "interface").to_i.positive? } }
+      %w[default body interfaces forms].any? { |setting| COLUMNS.any? { sample.dig(setting, _1.downcase.sub("returns", "results"), "interface").to_i.positive? } }
     end
     return "" unless shown
 
@@ -100,6 +142,10 @@ module Dashboard
         <h2>How much of my app gets typed?</h2>
         <p>Default <code>init</code> on four pinned Rails apps in the test environment, without handwritten RBS or a collection. Each measured row shows the app revision, UTC measurement time and sigfactory commit.</p>
         #{'<p class="bad">Preliminary measurements · review pending</p>' if preliminary}
+        <h3 id="untyped">Places still untyped</h3>
+        <p>The first goal is none. A place is a method's result, a parameter, or an instance variable of the app. These rows have <code>Sigfactory.infer_types = true</code>, which is off by default. An interface names only the methods a value needs, and <code>void</code> says that no caller reads the result, so each has a column of its own. The second group also turns on every finished form that is still behind a switch, interfaces among them.</p>
+        #{left_table(samples)}
+        <h3>With the defaults</h3>
         #{generation_table(samples, "default")}
         <p>We count application declarations in every folder <code>init</code> checks: <code>app/</code>, <code>lib/</code> and the other folders the app autoloads. Total combines method returns, parameter positions and instance variables written directly in instance methods. Each cell shows typed / eligible.</p>
         <p><strong>Calls count separately.</strong> Call coverage divides typed calls by all typed, untyped and error calls. A partial check may miss calls. Rails can type a query even when your own method has an unknown return type.</p>
