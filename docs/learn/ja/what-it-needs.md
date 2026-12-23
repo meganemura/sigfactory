@@ -225,12 +225,12 @@ when `long` is true
 **ハル**: 上がらないよ。`sigfactory stats` は、別の行に数える。Shop アプリ全体では、こう。
 
 ```
-interface only: 9 calls on a value
+interface only: 8 calls on a value
 known by the methods it needs,
 not counted as typed
 ```
 
-**ソラ**: 「必要なメソッドだけがわかっている値の、呼び出しが 9 つ。型がついたとは数えない」。
+**ソラ**: 「必要なメソッドだけがわかっている値の、呼び出しが 8 つ。型がついたとは数えない」。
 ……まぜると、よく見えすぎるからだ。
 
 **ハル**: そう。「`Customer` だ」と「`name` が必要」では、言えることの大きさが違うからね。

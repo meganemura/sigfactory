@@ -196,6 +196,7 @@ Where a `true` or `false` argument changes which methods are needed, sigfactory 
 This is still [an experiment](what-it-needs.md), and it is off by default.
 On four public apps, 189 of 1,429 parameters got an `interface`.
 None got a class, and the rest are `untyped`.
+This was measured before sigfactory wrote overloads.
 
 We want to ask people only for types that someone who knows the app can write without a doubt.
 The class of a value that comes from outside is one example.

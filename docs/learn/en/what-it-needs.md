@@ -227,7 +227,7 @@ If the method skips `name` before six in the morning, the caller cannot see that
 **Haru**: Not in the count. `sigfactory stats` puts these on a line of their own. This is the line for the whole Shop app.
 
 ```
-interface only: 9 calls on a value
+interface only: 8 calls on a value
 known by the methods it needs,
 not counted as typed
 ```
