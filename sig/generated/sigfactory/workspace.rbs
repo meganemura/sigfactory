@@ -1498,6 +1498,23 @@ module Sigfactory
     # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
     def with_literals: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
 
+    # The same for a method with an early exit too, which SameEnds reads.
+    EXITS_UNTYPED: Regexp
+
+    # The decisions with the type of its own argument for each method that
+    # gives one back (SameEnds) and that nothing else leaves untyped. The
+    # type is written on the parameter too, where no call and no interface
+    # gave it one. It comes after the rounds, so no other type stands on it.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_same: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
     # The decisions with those of the narrower types that bring no new line of
     # a check (NewLines): the block gives what a check says, hints included,
     # with the signatures of the decisions.

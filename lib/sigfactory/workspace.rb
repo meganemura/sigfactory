@@ -62,6 +62,7 @@ require_relative "signatures"
 require_relative "record_ends"
 require_relative "tuple_ends"
 require_relative "literal_ends"
+require_relative "same_ends"
 require_relative "new_lines"
 require_relative "captured_self"
 require_relative "view_variables"
@@ -3539,6 +3540,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       end
       decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) unless plain?
       decisions = with_literals(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LITERAL_RESULTS"] == "1"
+      decisions = with_same(decisions, methods, opened, texts, writer, facts, &hinted) if check && ENV["SIGFACTORY_SAME_RESULTS"] == "1"
       marked = write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
@@ -3908,6 +3910,62 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       without_new_lines(decisions, left.uniq, scopes, &check)
     end
 
+    # The same for a method with an early exit too, which SameEnds reads.
+    EXITS_UNTYPED = /#{ENDS_UNTYPED}|\Aa value it returns is untyped/ #: Regexp
+
+    # The decisions with the type of its own argument for each method that
+    # gives one back (SameEnds) and that nothing else leaves untyped. The
+    # type is written on the parameter too, where no call and no interface
+    # gave it one. It comes after the rounds, so no other type stands on it.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_same(decisions, methods, results, texts, writer, facts, &check)
+      found = {} #: Hash[[String, Integer, String], SameEnds::Found]
+      texts.each { |path, text| SameEnds.scan(text).each { found[[path, _1.line, _1.name]] = _1 } }
+      return decisions if found.empty?
+
+      names, owners, = kernels_raises(texts.keys, facts, writer)
+      scopes = texts.transform_values { NewLines.scopes(_1) }
+      silent = scopes.values.flatten.select(&:silent).reduce(Set.new) { |all, scope| all | scope.names } #: Set[String]
+      open = decisions.methods.select { _1.type.nil? && _1.reason.to_s.match?(EXITS_UNTYPED) }.to_set { [_1.owner, _1.name, _1.singleton] }
+      alone = methods.select { _1.family.empty? && _1.library.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
+      typed = decisions.parameters.select(&:type).to_set { [_1.owner, _1.method, _1.parameter] }
+      asked = decisions.interfaces.to_set { [_1.owner, _1.method] }
+      given = {} #: Hash[[String, String, bool], [String, String]]
+      left = results.uniq { [_1.path, _1.line, _1.owner, _1.name, _1.singleton] }.filter_map do |row|
+        key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
+        each = found.fetch([row.path, row.line, row.name], nil)
+        next unless each && open.include?(key) && alone.include?(key) && !silent.include?(row.name)
+
+        owner = key[0].delete_prefix("::")
+        method = row.singleton ? "self.#{row.name}" : row.name
+        next if typed.include?([key[0], method, each.parameter]) || asked.include?([key[0], method])
+        next if writer.library_above?(owner, row.singleton, row.name)
+        next if each.raises && !((TupleEnds::RAISES.map(&:to_s) - names).empty? && owners.include?([owner, row.singleton ? :singleton : :instance]) && writer.unshadowed?(owner, row.singleton, BotResults::RAISES))
+
+        type, taken = SameEnds.types(each)
+        given[key] = [each.parameter, taken]
+        NewLines::Written.new(owner: key[0], name: row.name, singleton: row.singleton, type: type, values: [])
+      end
+      # The parameter of each method that has the type has it too.
+      whole = lambda do |tried|
+        mine = tried.methods.select { given.key?([_1.owner, _1.name, _1.singleton]) && _1.type }
+        rows = mine.map do |row|
+          parameter, type = given.fetch([row.owner, row.name, row.singleton])
+          Parameters::Decision.new(owner: row.owner, method: row.singleton ? "self.#{row.name}" : row.name, parameter: parameter, type: type, reason: nil)
+        end
+        places = rows.to_set { [_1.owner, _1.method, _1.parameter] }
+        tried.with(parameters: tried.parameters.reject { places.include?([_1.owner, _1.method, _1.parameter]) } + rows)
+      end #: ^(Results::Decisions) -> Results::Decisions
+      whole.call(without_new_lines(decisions, left, scopes) { check.call(whole.call(_1)) })
+    end
+
     # The decisions with those of the narrower types that bring no new line of
     # a check (NewLines): the block gives what a check says, hints included,
     # with the signatures of the decisions.
@@ -3932,7 +3990,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
 
         left -= more.flat_map do |line|
           scope = scopes.fetch(line.path, []).select { _1.lines.cover?(line.line) }.min_by { _1.lines.size }
-          NewLines.blamed(line.message, scope, left)
+          NewLines.blamed(line.message, line.line, scope, left)
         end
       end
       decisions
@@ -4338,7 +4396,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_LITERAL_RESULTS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_LITERAL_RESULTS SIGFACTORY_SAME_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

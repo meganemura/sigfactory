@@ -1204,6 +1204,9 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      # What a decision holds for a method that gives back its argument.
+      GIVEN = [KeptArguments::TYPE, "#{KeptArguments::TYPE}?"].freeze #: Array[String]
+
       # @rbs @relation_names: Array[String]?
       # @rbs @graphql_names: Array[String]?
       # @rbs @endpoint_names: Array[String]?
@@ -2200,10 +2203,22 @@ module Sigfactory
       #: (String, Facts::Method) -> String?
       def result_type(owner, method)
         type = @results[["::#{owner}", method.singleton, method.name]]&.type or return
+        # It says something only beside the parameter it speaks of (given_type).
+        return if GIVEN.include?(type)
 
         # A union, an intersection, or a proc type is one result only in
         # parentheses.
         Results.arms(type).size > 1 || type.start_with?("^") || type.include?("&") ? "(#{type})" : type
+      end
+
+      # What a method that gives back its argument returns, in the words of
+      # its own type parameter: only its own line declares that one.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String?
+      def given_type(owner, method)
+        type = @results[["::#{owner}", method.singleton, method.name]]&.type
+        type if GIVEN.include?(type)
       end
 
       # The hypotheses a method's result type stands on, as an annotation:
@@ -5763,13 +5778,15 @@ module Sigfactory
           own = !@writer.outside?(@name) && !@namespace.gem_method?(method)
           # The rounds decide such a writer like any method, and only its
           # shape says what "the argument" is.
-          if own && @writer.result_type(@name, method) == KeptArguments::TYPE && method.parameters.one? && method.parameters.first&.kind == "req"
+          given = @writer.given_type(@name, method) if own
+          if given == KeptArguments::TYPE && method.name.end_with?("=") && method.parameters.one? && method.parameters.first&.kind == "req"
             @writer.from_body(@name, method)
             next "#{head}[#{KeptArguments::TYPE}] (#{KeptArguments::TYPE}) #{block} -> #{KeptArguments::TYPE}"
           end
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own
-          result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
+          result = initialize ? "void" : given || @writer.result_type(@name, method) || "untyped"
+          head = "#{head}[#{KeptArguments::TYPE}] " if given
           shapes = @writer.overloads(@name, method, block)
           shapes = ["#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block}"] if shapes.empty?
           written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"

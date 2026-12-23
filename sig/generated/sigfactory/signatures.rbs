@@ -758,6 +758,9 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      # What a decision holds for a method that gives back its argument.
+      GIVEN: Array[String]
+
       @relation_names: Array[String]?
 
       @models: Hash[String, Model]
@@ -1373,6 +1376,13 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String?
       def result_type: (String, Facts::Method) -> String?
+
+      # What a method that gives back its argument returns, in the words of
+      # its own type parameter: only its own line declares that one.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def given_type: (String, Facts::Method) -> String?
 
       # The hypotheses a method's result type stands on, as an annotation:
       # every type of a run that took one stands on it, since a body's
