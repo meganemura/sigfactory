@@ -235,7 +235,7 @@ module Contracts
 # app booted, which the booted app cannot show: the gem then asks the
 # checked code on each run (ClosedWorld.may_answer_ahead?) and
 # withholds the type where it may, in place of an `assumes` line.
-# `library_value: true`, with closed:, is for a member that reads no
+# `library_value: true`, with closed: or variables:, is for a member that reads no
 # variable and rests on the premise of a library's values all the same
 # (Contracts::LIBRARY_VALUES): a name that a text computes takes the type
 # away only where the text spells it as well.
@@ -306,7 +306,7 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         raise ArgumentError, "gives #{method}: calls: names methods of by: that its bodies call on self, as Owner#name" unless calls.all? { by.include?(_1) && _1.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*#[^\s#.]+\z/) }
 
         raise ArgumentError, "gives #{method}: closed: is true or false" unless [true, false].include?(closed)
-        raise ArgumentError, "gives #{method}: library_value: goes with closed: true" unless [true, false].include?(library_value) && (closed || !library_value)
+        raise ArgumentError, "gives #{method}: library_value: goes with closed: true or variables:" unless [true, false].include?(library_value) && (closed || Array(variables).any? || !library_value)
         core = Array(core)
         raise ArgumentError, "gives #{method}: core: names methods of Ruby's own classes, as Time#hour, and goes with closed: true" unless core.all? { _1.is_a?(String) && _1.match?(GIVEN_METHOD) } && (closed || core.empty?)
         raise ArgumentError, "gives #{method}: core_as: names a def of by: for a method of core:" unless core_as.all? { |call, body| core.include?(call) && by.include?(body) }

@@ -825,7 +825,13 @@ module Sigfactory
     # request's writer of it, defines a cookie_jar, or hands that name on
     # may put any object there. Neither is a variable or a method that the
     # type's own def reads by a name, so the words say it.
+    #
+    # A configuration that code makes by itself holds the root it was
+    # given, or none. Rails.env is made with a class that a text which names
+    # it may replace, or give another `new`.
     JAR_WRITES: Regexp
+
+    CONFIGURATIONS: Regexp
 
     SPELLED: Hash[String, Regexp]
 

@@ -30,6 +30,10 @@ module Sigfactory
     # Support's Hashes that read every name as a key.
     DELEGATORS: Array[String]
 
+    # Active Support's texts that answer a question about any other text, as
+    # `Rails.env.staging?`.
+    INQUIRERS: Array[String]
+
     # Rails' configurations keep a value under any name. One that was not
     # written raises when it is read.
     SETTINGS: Array[String]

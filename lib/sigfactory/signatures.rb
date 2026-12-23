@@ -226,6 +226,10 @@ module Sigfactory
     UNFILLED = {
       "configured_application" => "the application has no verified configure block receiver here",
       "rails_application" => "sigfactory types it as the app's application class, and here Rails.application is not an instance of a named class, so it stays untyped",
+      "rails_root" => "sigfactory types it where the application's configuration gives its root as Rails wrote it, and here another method answers root, " \
+                      "or the root is no Pathname, so it stays untyped",
+      "rails_environment" => "sigfactory types it as Active Support's own class of an environment, and here Rails.env is another object, " \
+                             "or something put a method or a module on it, so it stays untyped",
       "migration_tables" => "sigfactory types its block with what the adapter of the app's database makes, and the booted app does not settle one adapter " \
                             "(its database configurations name several, its migration strategy is not Active Record's own, its adapter picks a compatibility behavior of its own, or its adapter makes tables with code sigfactory did not read), " \
                             "so it stays untyped",
@@ -4495,6 +4499,9 @@ module Sigfactory
               (found[answer.owner] ||= []) << [answer.name, answer.type]
               next
             end
+
+            # method_missing answers no name that a class of the object has.
+            next if answer.answered_by == "ActiveSupport::StringInquirer#method_missing" && lineage([answer.owner, *OBJECT_ANCESTORS]).any? { instance_method?(_1, answer.name) }
 
             subject = "method #{answer.name}"
             reason, fix = broken_premise(stood)

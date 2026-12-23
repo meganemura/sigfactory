@@ -682,6 +682,7 @@ module Sigfactory
         next unless path.end_with?(".rb")
 
         names.concat(Outline.matchers(text))
+        Outline.environment_questions(text).each { (rows["environment_questions"] ||= []) << { "accessor" => _1 } }
         Outline.custom_matchers(text).each do |source, name, line|
           entry = name ? { "accessor" => name } : { "place" => "#{path}:#{line}" }
           (rows[source] ||= []) << entry
@@ -1930,10 +1931,18 @@ module Sigfactory
     # request's writer of it, defines a cookie_jar, or hands that name on
     # may put any object there. Neither is a variable or a method that the
     # type's own def reads by a name, so the words say it.
+    #
+    # A configuration that code makes by itself holds the root it was
+    # given, or none. Rails.env is made with a class that a text which names
+    # it may replace, or give another `new`.
     JAR_WRITES = /action_dispatch\.cookies\b|\bcookie_jar\s*=(?![=~])|["':]cookie_jar\b|\bdef\s+(?:\w+\.)?cookie_jar\b/ #: Regexp
+    CONFIGURATIONS = /\b(?:Engine|Application)::Configuration\b|\b(?:module|class)\s+(?:::)?Rails\b/ #: Regexp
     SPELLED = {
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
       "Rails::Application#key_generator" => /@key_generators\b/,
+      "Rails::Engine::Configuration#root" => CONFIGURATIONS,
+      "Rails::<<self#root" => CONFIGURATIONS,
+      "Rails::<<self#env" => /\bEnvironmentInquirer\b/,
       "ActionController::Cookies#cookies" => JAR_WRITES,
       "ActionView::Helpers::ControllerHelper#cookies" => JAR_WRITES,
       "ActionController::Base::HelperMethods#cookies" => JAR_WRITES

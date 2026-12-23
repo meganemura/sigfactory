@@ -157,6 +157,14 @@ module Sigfactory
     # : (String) -> Array[String]
     def self.matchers: (String) -> Array[String]
 
+    # The questions a text that names Rails.env asks any value, as
+    # `Rails.env.staging?` or `env.staging?`: Active Support answers one about
+    # an environment of the app's own in method_missing, so no signature
+    # can list them in advance.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.environment_questions: (String) -> Array[String]
+
     # Which of the methods named the text calls, on any receiver: by name,
     # or through `send`, `public_send`, `__send__`, or `method` with the
     # name as a literal. A call with a computed name is not seen. An
