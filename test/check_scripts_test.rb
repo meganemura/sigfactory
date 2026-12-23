@@ -93,22 +93,20 @@ class CheckScriptsTest < Minitest::Test
   def test_a_file_that_defines_tasks_runs_on_main_with_rakes_dsl
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      File.write(File.join(dir, "app/services/order_tasks.rb"), <<~RUBY)
-        module OrderTasks
-        end
-
-        if defined?(Rake)
-          desc "Count the orders"
-          namespace :orders do
-            task count: :environment do
-              Order.cuont
-            end
+      steepfile = File.join(dir, "Steepfile")
+      File.write(steepfile, File.read(steepfile).sub("check \"app\"", "check \"app\", \"lib\""))
+      FileUtils.mkdir_p(File.join(dir, "lib/shop"))
+      File.write(File.join(dir, "lib/shop/order_tasks.rb"), <<~RUBY)
+        desc "Count the orders"
+        namespace :orders do
+          task count: :environment do
+            Order.cuont
           end
-          dsc "Misspelled"
         end
+        dsc "Misspelled"
       RUBY
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_equal %w[8 11], out.lines.filter_map { _1[/order_tasks\.rb:(\d+):/, 1] }, out + err
+      assert_equal %w[4 7], out.lines.filter_map { _1[/order_tasks\.rb:(\d+):/, 1] }, out + err
     end
   end
 
