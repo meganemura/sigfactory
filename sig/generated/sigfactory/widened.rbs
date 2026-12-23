@@ -71,6 +71,16 @@ module Sigfactory
     # but for the ones that give back the receiver or an element of it.
     OWN: Regexp
 
+    # What a call of Kernel's raise reached: it gives no value.
+    ENDS: Array[Array[String]]
+
+    # The calls of Ruby's collections and of a relation that only test what
+    # their block gives.
+    TESTS: Array[Symbol]
+
+    # Whose method such a call reached.
+    TESTED: Regexp
+
     # : () -> void
     def initialize: () -> void
 
@@ -212,6 +222,10 @@ module Sigfactory
     # @rbs unsafe: Set[String]
     # : (Prism::Node, Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], Set[String]) -> bool
     def outside?: (Prism::Node, Hash[Prism::Node, Prism::Node], Hash[[ Integer, String ], Array[Parameters::Call]], Set[String]) -> bool
+
+    # Whether a call only tests what its block gives.
+    # : (Prism::Node?, Hash[[Integer, String], Array[Parameters::Call]]) -> bool
+    def tested?: (Prism::Node?, Hash[[ Integer, String ], Array[Parameters::Call]]) -> bool
 
     # What becomes of a value: none where it holds no collection whose
     # elements have a type, or nothing takes it; named where it only goes to

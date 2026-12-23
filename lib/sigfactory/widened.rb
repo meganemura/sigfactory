@@ -71,6 +71,16 @@ module Sigfactory
     # but for the ones that give back the receiver or an element of it.
     OWN = /\A::(?:Array|Hash|Set|String|Symbol|Integer|Float|Range|Enumerable|Enumerator(?:::Lazy)?|MatchData|Regexp)[#.]/ #: Regexp
 
+    # What a call of Kernel's raise reached: it gives no value.
+    ENDS = [["::Kernel#raise"], ["::Kernel#fail"], ["::Object#raise"], ["::Object#fail"]].freeze #: Array[Array[String]]
+
+    # The calls of Ruby's collections and of a relation that only test what
+    # their block gives.
+    TESTS = %i[select filter reject any? all? none? one? count find detect find_index partition take_while drop_while].freeze #: Array[Symbol]
+
+    # Whose method such a call reached.
+    TESTED = /\A::(?:Array|Hash|Set|Range|Enumerable|Enumerator(?:::Lazy)?|ActiveRecord::[\w:]+)#/ #: Regexp
+
     #: () -> void
     def initialize
       @types = {}
@@ -439,11 +449,21 @@ module Sigfactory
         return false if (on.nil? || on.is_a?(Prism::SelfNode)) && unsafe.include?(node.name.to_s)
         return false if node.name == :new && (on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode))
 
-        # A call on a value with no type gives one with no type.
+        # A call on a value with no type gives one with no type, and one of
+        # Ruby's own on a collection of such gives none from its receiver.
         found = rows.fetch([node.location.start_line, node.name.to_s], [])
-        found.empty? || !found.all? { |row| row.receiver_type.to_s.match?(/\A(?:[\[{]|untyped\z)/) || (!row.reached.empty? && row.reached.all? { _1.match?(OWN) }) }
+        found.empty? || !found.all? { |row| row.receiver_type.to_s.match?(/\A[\[{]/) || row.receiver_type.to_s.match?(CORE) || ENDS.include?(row.reached) || (!row.reached.empty? && row.reached.all? { _1.match?(OWN) }) }
       else false
       end
+    end
+
+    # Whether a call only tests what its block gives.
+    #: (Prism::Node?, Hash[[Integer, String], Array[Parameters::Call]]) -> bool
+    def tested?(call, rows)
+      return false unless call.is_a?(Prism::CallNode) && TESTS.include?(call.name)
+
+      found = rows.fetch([call.location.start_line, call.name.to_s], [])
+      !found.empty? && found.all? { |row| !row.reached.empty? && row.reached.all? { _1.match?(TESTED) } }
     end
 
     # What becomes of a value: none where it holds no collection whose
@@ -495,7 +515,11 @@ module Sigfactory
       when Prism::StatementsNode
         return :none unless outer.body.last.equal?(node)
 
-        above.fetch(outer, nil).is_a?(Prism::DefNode) ? :named : :typed
+        case around = above.fetch(outer, nil)
+        when Prism::DefNode then :named
+        when Prism::BlockNode then tested?(above.fetch(around, nil), rows) ? :none : :typed
+        else :typed
+        end
       when Prism::DefNode then :named
       when Prism::EmbeddedStatementsNode, Prism::WhenNode, Prism::WhileNode, Prism::UntilNode then :none
       when Prism::RescueNode then :none
