@@ -28,7 +28,7 @@ It also writes a skeleton of every other class and module the app defines—exac
 
 ## Requirements
 
-Ruby 3.4 or later, and Steep 2.1. sigfactory is tested with Rails 8.1.4.1 and SQLite.
+Ruby 3.4 or later, and Steep 2.2. sigfactory is tested with Rails 8.1.4.1 and SQLite.
 
 sigfactory boots the app with `bin/rails runner` to read its models (`init`, `facts`, and `rbs`, and `check` when the facts are out of date), and reads the tables from `db/schema.rb` or `db/structure.sql`, so with SQLite or PostgreSQL on Rails 8.1 or later the database can stay down. It asks the database only for a table that the file does not settle, such as a view or a column of a type that Active Record does not know. An app that uses another adapter, changes the adapter in a way that may change a column's type, or runs an older Rails needs a database that accepts connections. `check --frozen` boots nothing.
 
@@ -225,7 +225,7 @@ Run each command from the app's root. See [Commands](docs/commands/README.md) fo
 
 ## Checking with scarp
 
-[scarp](https://rubygems.org/gems/scarp) is a type checker written in Rust that reports what Steep 2.1 reports. When the `scarp` gem is in the bundle and has a binary for the platform (Apple silicon macOS or glibc Linux), `sigfactory check`, `baseline`, `unchecked`, and `init` use it automatically. A check of the example app took 8.3 s with Steep and 1.2 s with scarp.
+[scarp](https://rubygems.org/gems/scarp) is a type checker written in Rust that reports what Steep 2.2 reports. When the `scarp` gem is in the bundle and has a binary for the platform (Apple silicon macOS or glibc Linux), `sigfactory check`, `baseline`, `unchecked`, and `init` use it automatically. A check of the example app took 8.3 s with Steep and 1.2 s with scarp.
 
 ```ruby
 group :development do

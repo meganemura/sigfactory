@@ -38,7 +38,7 @@ sigfactory は、起動した Rails アプリからモデルを読み取り、�
 
 ## 動作環境
 
-Ruby 3.4 以上と Steep 2.1 が必要です。
+Ruby 3.4 以上と Steep 2.2 が必要です。
 Rails 8.1.4.1 と SQLite で動作を確認しています。
 
 sigfactory はモデルを読むために `bin/rails runner` でアプリを起動します（`init`、`facts`、`rbs` と、facts が古いときの `check`）。
@@ -278,7 +278,7 @@ sigfactory 独自の型はまだ付きません。
 
 ## scarp による型検査
 
-[scarp](https://rubygems.org/gems/scarp) は Rust で書かれた型検査器で、Steep 2.1 と同じ診断を出力します。
+[scarp](https://rubygems.org/gems/scarp) は Rust で書かれた型検査器で、Steep 2.2 と同じ診断を出力します。
 `scarp` gem が bundle に含まれ、対応プラットフォーム（Apple Silicon の macOS または glibc の Linux）のバイナリがある場合、`sigfactory check`、`baseline`、`unchecked`、`init` は自動的に scarp を使います。
 サンプルアプリの検査時間は、Steep で 8.3 秒、scarp で 1.2 秒でした。
 
