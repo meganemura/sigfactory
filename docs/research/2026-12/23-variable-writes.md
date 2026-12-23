@@ -1,0 +1,47 @@
+# Which objects can a write of an instance variable land on?
+
+An instance variable has a type only where every write of it is known. Some writes do not say which object they write on, and until now one of them held back every variable of an application.
+This page gives the rule that says where such a write can land. It is behind `SIGFACTORY_WRITE_REACH=1`.
+
+## The writes that hold variables back
+
+Three forms do most of it in the four target applications:
+
+```ruby
+records.each { |record| @last = record }              # with which self does the block run?
+
+module Memoized
+  def memoize(name, value) = instance_variable_set("@#{name}", value)   # which class, and which variable?
+end
+
+included_block = proc { class Entry; @size = 1; end } # a class statement in a block
+```
+
+The old rule counted the first for `@last` on every class, the second for every variable of every class, and the third for `@size` on every class.
+
+## The rule
+
+Let `W` be a write and `C@x` a variable. `W` counts against `C@x` when it can run with a self that is an object of `C`.
+
+1. **A block that keeps its self.** A block with a write runs with the self around it when every method the call can reach only yields to it. The checker says which methods the call reaches, and it counts only where the call is typed. Such a method is one of these:
+   - A method of Ruby's own from a list (`BlockSelf::CORE`), where neither a gem, as the booted application shows, nor a text of the application gives the class another method of that name or prepends a module to it. The list leaves out each method that changes self or gives the block back as an object, such as `instance_exec`, `define_method`, `Class.new`, `proc`, and `Hash.new`.
+   - A method of the application whose def yields and does nothing else with the block: no block parameter, no `...`, no `super`, no `binding`, and no send or method object. It is the one definition of its name in all texts.
+
+   Two calls of one name on one line are left out, since the checker's line does not tell them apart.
+2. **A class statement in a block** has a self of its own, whatever runs the block. The checker reads its writes on that class.
+3. **A call of `instance_variable_set` on self**, in a def that stands in a class or module statement, writes on an object of that class, or of what mixes the module in. The variable's name need not be known. It counts against `C@x` where one object can be both (`Workspace.lands?`):
+   - Two classes share an object when one inherits from the other. An unknown link between them counts as yes. The booted application gives the superclasses of a library's class (`lineages` in the facts).
+   - A module's objects are those of its hosts. The booted application gives the hosts, and a module with none counts for every class, and so does one that code mixes in while it runs, or by a name the text does not give.
+   - A view object takes the writes of its helpers and of the classes above `ActionView::Base`.
+
+Every other write counts as before, against each variable of its name, or against all of them where the name is not known.
+A class statement opens the class of its written name only where the booted application holds the def there, or where no text gives a class a second name.
+
+## What it takes for granted
+
+- A method of Ruby's own on the list yields to the block and changes no self. A test runs each one (`test/block_self_test.rb`).
+- A library gives back no list or hash of a subclass that both overrides an iterator and runs the block on another object, under a type that says `Array` or `Hash`.
+
+## Counterexamples tried
+
+`test/probes/write-reach/` holds 75 cases: a block handed on to `instance_exec` by each way we found, iterators that a class, a module, a refinement, or an object replaces, modules mixed in late or by a computed name, methods bound to another object, and classes under a second name. No written type fails to hold the run-time value, with Steep and with scarp.
