@@ -206,6 +206,9 @@ module Sigfactory
       def plain?: (Prism::node node) -> bool
 
       # : (Prism::node node) -> bool
+      def throws?: (Prism::node node) -> bool
+
+      # : (Prism::node node) -> bool
       def leaves?: (Prism::node node) -> bool
     end
 

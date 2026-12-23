@@ -110,7 +110,7 @@ module Sigfactory
         Prism::LocalVariableReadNode, Prism::NilNode, Prism::NumberedReferenceReadNode, Prism::RationalNode, Prism::RegularExpressionNode, Prism::SelfNode,
         Prism::SourceEncodingNode, Prism::SourceFileNode, Prism::SourceLineNode, Prism::StringNode, Prism::SymbolNode, Prism::TrueNode,
         # Those whose parts all run, once, in order, and then no code.
-        Prism::ArrayNode, Prism::AssocNode, Prism::HashNode, Prism::ImplicitNode, Prism::InstanceVariableWriteNode, Prism::KeywordHashNode, Prism::ParenthesesNode, Prism::StatementsNode
+        Prism::ArrayNode, Prism::AssocNode, Prism::ElseNode, Prism::HashNode, Prism::ImplicitNode, Prism::InstanceVariableWriteNode, Prism::KeywordHashNode, Prism::ParenthesesNode, Prism::StatementsNode
       ].freeze #: Array[singleton(Prism::Node)]
 
       # Those whose parts all run, once, in order, and that may then call
@@ -185,7 +185,10 @@ module Sigfactory
           # With /o the parts run once in the life of the process.
           node.once? ? lose(node, way) : read_children(node, way)
           way.quiet = false
-        when Prism::LambdaNode then way.names -= written(node)
+        when Prism::LambdaNode
+          # It may run at any later call, where a throw leaves the method.
+          @ends << way.copy if throws?(node)
+          way.names -= written(node)
         when Prism::IfNode then branch(node.predicate, node.statements, node.subsequent, way)
         when Prism::UnlessNode then branch(node.predicate, node.else_clause, node.statements, way)
         when Prism::AndNode then read_either(node, true, way)
@@ -515,6 +518,9 @@ module Sigfactory
       # A value that runs no code: a literal, or a read of a variable.
       #: (Prism::node node) -> bool
       def plain?(node) = STILL.any? { node.is_a?(_1) } && node.compact_child_nodes.all? { plain?(_1) }
+
+      #: (Prism::node node) -> bool
+      def throws?(node) = (node.is_a?(Prism::CallNode) && node.name == :throw) || node.compact_child_nodes.any? { throws?(_1) }
 
       #: (Prism::node node) -> bool
       def leaves?(node)

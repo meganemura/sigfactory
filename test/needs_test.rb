@@ -35,13 +35,14 @@ class NeedsTest < Minitest::Test
   # "title" is asked on every way, and first where nothing else ran ahead.
   def test_a_call_that_every_run_makes_is_asked_first
     ["x.title", "x.title.to_s", "\"a \#{x.title}\"", "y = x\ny.title", "return x.title", "[x.title]", "if x.title then 1 end", "x.title && other",
-     "begin\n  x.title\nensure\n  1\nend", "x&.title", "case x.title when 1 then 2 end", "while x.title\n  break\nend"].each do |body|
+     "begin\n  x.title\nensure\n  1\nend", "x&.title", "case x.title when 1 then 2 end", "while x.title\n  break\nend",
+     "if other then x.title else x.title.size end", "other ? x.title : x.title", "if x then x.title else 1 end"].each do |body|
       assert_equal({ "title" => true }, needs(body), body)
     end
   end
 
   def test_a_call_after_something_else_is_asked_and_not_first
-    ["other.call\nx.title", "@log\nother.call; x.title", "[other.size, x.title]", "raise ArgumentError if other\nx.title", "defined?(other.level)\nx.title", "\"\#@log\"\nx.title"].each do |body|
+    ["other.call\nx.title", "@log\nother.call; x.title", "[other.size, x.title]", "raise ArgumentError if other\nx.title", "defined?(other.level)\nx.title", "case other when 1 then x.title else x.title end", "\"\#@log\"\nx.title"].each do |body|
       assert_equal({ "title" => false }, needs(body), body)
     end
   end
@@ -135,7 +136,7 @@ class NeedsTest < Minitest::Test
   def test_an_ensure_that_may_leave_takes_the_first_place
     ["finish", "log.close", "yield"].each { assert_equal({ "title" => false }, needs("x.title\nensure\n  #{_1}"), _1) }
     ["throw :done", "Kernel.throw :done, 1", "return 1"].each { assert_empty needs("x.title\nensure\n  #{_1}"), _1 }
-    ["throw :done unless other\nx.title", "Kernel.throw :done unless other\nx.title"].each { assert_empty needs(_1), _1 }
+    ["throw :done unless other\nx.title", "Kernel.throw :done unless other\nx.title", "-> { throw :done }.call\nx.title"].each { assert_empty needs(_1), _1 }
   end
 
   def test_a_method_reached_by_two_defs_asks_what_both_ask
