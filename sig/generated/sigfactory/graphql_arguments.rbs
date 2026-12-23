@@ -14,8 +14,16 @@ module Sigfactory
     MODULE_NAME: UnboundMethod
 
     # What the cast of each of graphql-ruby's own scalars gives, by exact
-    # name. BigInt and JSON give more than one class.
+    # name. BigInt and JSON give more than one class. An ID gives a String,
+    # which apps hand to integer keys (`Order.where(coupon_id: id)`), and
+    # Active Record casts it, so its type would refuse right code.
     GIVES: Hash[String, String]
+
+    ID: String
+
+    # The most values of an enum that are written out: the checker compares
+    # each with each.
+    WRITTEN_OUT: Integer
 
     # The class of a plain value, as an enum's value or a cast default.
     VALUES: Hash[String, String]
@@ -49,8 +57,31 @@ module Sigfactory
 
     # Why no argument of a schema's fields has a type, nil where they can.
     # @rbs schema: untyped
-    # : (untyped) -> String?
-    def self.unread: (untyped) -> String?
+    # @rbs hiding: bool
+    # : (untyped, bool) -> String?
+    def self.unread: (untyped, bool) -> String?
+
+    # The classes that a schema has a handler for, its superclass's too.
+    # @rbs schema: untyped
+    # : (untyped) -> Array[untyped]
+    def self.handled: (untyped) -> Array[untyped]
+
+    # Whether an error is of a class that neither Ruby nor graphql-ruby
+    # raises: the app or another gem defines it, and none of their bodies
+    # runs between the query and the method.
+    # @rbs error: untyped
+    # : (untyped) -> bool
+    def self.elsewhere?: (untyped) -> bool
+
+    # Whether a file outside graphql-ruby gives the method to a class or to
+    # anything it inherits.
+    # @rbs mod: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> bool
+    def self.own?: (untyped, Symbol) -> bool
+
+    # The methods of a query that say whether it is validated.
+    QUERYING: Array[Symbol]
 
     # What a schema of the app may define itself. Each of these answers for
     # an object, a type, or an error, and none is handed the arguments.
@@ -105,6 +136,10 @@ module Sigfactory
     # One reading of the arguments. It keeps what an input object's own
     # arguments give, since a default of the object may add a nil to them.
     class Reading
+      @filtered: bool
+
+      @own: Hash[untyped, bool]
+
       @overridden: Hash[Array[untyped], Symbol?]
 
       @fields: Array[untyped]
@@ -112,6 +147,10 @@ module Sigfactory
       @defaulted: Set[untyped]
 
       @inputs: Array[untyped]
+
+      # Whether the app says itself, for a request, which declarations there
+      # are. Its body then runs between the query and the method.
+      attr_reader hiding: bool
 
       # : () -> void
       def initialize: () -> void
@@ -128,6 +167,37 @@ module Sigfactory
       def inputs: () -> Array[Hash[Symbol, untyped]]
 
       private
+
+      # The classes and modules whose `resolve` answers before the owner's,
+      # and hands it what it likes. Their texts say what, where the app
+      # holds them.
+      # @rbs resolver: untyped
+      # @rbs owner: untyped
+      # : (untyped, untyped) -> Array[String?]
+      def ahead: (untyped, untyped) -> Array[String?]
+
+      # @rbs reason: String
+      # : (String) -> Hash[Symbol, untyped]
+      def none: (String) -> Hash[Symbol, untyped]
+
+      # Whether the app answers visible? for what a class makes, or for the
+      # class whose singleton class this is.
+      # @rbs mod: untyped
+      # : (untyped) -> bool
+      def own?: (untyped) -> bool
+
+      # Every definition of an argument that a query may meet on a class: the
+      # nearest of each name, and the ones above it where that one may be
+      # hidden from the query, since the next then answers.
+      # @rbs holder: untyped
+      # : (untyped) -> Array[untyped]
+      def declared: (untyped) -> Array[untyped]
+
+      # Whether a query may not see the argument: by the argument's own
+      # visible?, or by the one of its type.
+      # @rbs argument: untyped
+      # : (untyped) -> bool
+      def hidden?: (untyped) -> bool
 
       # An app has thousands of fields and few classes of them.
       # @rbs mod: untyped
@@ -173,7 +243,7 @@ module Sigfactory
       # : (untyped) -> bool
       def plain?: (untyped) -> bool
 
-      # The classes that the cast of a type gives, or why they are not
+      # The classes, or the values of an enum, that the cast of a type gives, or why they are not
       # known.
       # @rbs type: untyped
       # : (untyped) -> [Array[String]?, String?]
@@ -183,6 +253,13 @@ module Sigfactory
       # @rbs named: String?
       # : (untyped, String?) -> [Array[String]?, String?]
       def enum: (untyped, String?) -> [ Array[String]?, String? ]
+
+      # The type of one value of an enum. A class would refuse right code,
+      # such as `order(created_at: direction)`, so it is the value itself
+      # where RBS surely reads it as Ruby does.
+      # @rbs value: untyped
+      # : (untyped) -> String
+      def literal: (untyped) -> String
 
       # @rbs type: untyped
       # : (untyped) -> bool

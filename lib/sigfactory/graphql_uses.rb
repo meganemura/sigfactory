@@ -27,6 +27,8 @@ module Sigfactory
     RESOLVE = "resolve" #: String -- a keyword of any resolve, followed by its name, or ANY
     WRITTEN = "written" #: String -- a keyword that the def of resolve writes, as Owner#name
     DEFAULT = "default" #: String -- as Owner#name, what the def itself gives an argument left out
+    CALLED = "called" #: String -- a call of resolve that may leave a keyword out
+    DEFINED = "defined" #: String -- followed by the class or module that a text gives a resolve
 
     # The methods that change an argument, a field, or a schema that has been
     # read. The words that other libraries use too count as a call here, and
@@ -50,10 +52,20 @@ module Sigfactory
     VALIDATING = %i[save save! add_foreign_key foreign_key add_reference add_belongs_to references belongs_to has_one has_many has_and_belongs_to_many
                     has_one_attached has_many_attached add_check_constraint check_constraint validates_constraint add_column enum attribute].freeze #: Array[Symbol]
     # The names that turn a validation off, or run a query with none.
-    UNVALIDATED = %w[validate= static_validator static_validator= validate_update run_graphql_field].freeze #: Array[String]
+    UNVALIDATED = %w[validate= static_validator static_validator= validate_update run_graphql_field @validate @static_validator].freeze #: Array[String]
+    # The options of a query and of a schema that do.
+    UNCHECKING = %w[static_validator validate_update].freeze #: Array[String]
+    # A text that names the class of queries, so that a class some value
+    # holds may be it.
+    QUERY = /GraphQL::Query\b(?!::)|\bquery_class\b|\bquery\.class\b/ #: Regexp
+    # The calls that define a method by a name, or run a text that does.
+    DEFINERS = (%i[define_method define_singleton_method alias_method attr_reader attr_accessor delegate def_delegator def_instance_delegator def_delegators def_instance_delegators] +
+                ClosedWorld::STRING_EVALS + ClosedWorld::SENDS).freeze #: Array[Symbol]
     # What makes an input object by itself.
     MAKING = %w[coerce_input coerce_isolated_input ruby_kwargs ruby_kwargs:].freeze #: Array[String]
     RUNNING = %i[execute multiplex].freeze #: Array[Symbol]
+    # The ones that take the options of each query as a list of hashes.
+    LISTS = %i[multiplex run_all].freeze #: Array[Symbol]
     # The delegators that give `resolve` another name, by how many arguments
     # say it keeps its own.
     RENAMING = %i[def_delegator def_instance_delegator def_single_delegator alias_method].freeze #: Array[Symbol]
@@ -86,14 +98,27 @@ module Sigfactory
       # A call that takes its method from a value may take any name that a
       # text spells.
       spelled = readings.map(&:spelled).reduce(Set.new, :|) #: Set[String]
+      querying = texts.each_value.any? { _1.match?(QUERY) }
       readings.each do |reading|
         reading.found.each { |key, value| found[key] = key.start_with?(DEFAULT) && found.fetch(key, value) != value ? "" : found.fetch(key, value) }
+        found[NIL] ||= reading.opened.to_s if querying && reading.opened
+        found[CALLED] ||= reading.bare.to_s if reading.bare && spelled.include?("resolve")
         line = reading.computed or next
         found[ANY] ||= line if DECLARING.any? { spelled.include?(_1.to_s) }
         found[ENUMS] ||= line if spelled.include?("value")
         found["#{RESOLVE} #{ANY}"] ||= line if spelled.include?("resolve")
       end
       found
+    end
+
+    # What a value that a def gives by default adds to the types an argument
+    # has: the value itself beside the values of an enum, and else its class.
+    # @rbs reads: Array[String]
+    # @rbs default: String
+    #: (Array[String], String) -> Array[String]
+    def self.with_default(reads, default)
+      classed = { ":" => "::Symbol", "\"" => "::String" }[default[0].to_s] unless default.start_with?("::") || reads.any? { !_1.start_with?("::") && _1 != "bool" }
+      reads | [classed || default]
     end
 
     # Whether a text that no reader compiled holds a word of these.
@@ -116,6 +141,10 @@ module Sigfactory
     # The first call that takes its method from a value and hands on
     # keywords, or what the text does not spell.
     attr_reader :computed #: String?
+    # The first one that hands on nothing.
+    attr_reader :bare #: String?
+    # The first `new` whose class and options the text does not spell.
+    attr_reader :opened #: String?
 
     # @rbs path: String
     # @rbs text: String
@@ -129,6 +158,8 @@ module Sigfactory
       @found = {}
       @spelled = Set.new
       @computed = nil
+      @bare = nil
+      @opened = nil
       @names = []
       @defs = []
       @calls = []
@@ -169,6 +200,10 @@ module Sigfactory
       when Prism::ForwardingSuperNode then passed_up(node)
       when Prism::AliasMethodNode then take("#{RESOLVE} #{ANY}", node) if spelling(node.old_name) == "resolve"
       when Prism::AssocNode then pair(node)
+      when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then written_by(node.write_name, node)
+      when Prism::CallTargetNode then written_by(node.name, node)
+      when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode
+        take(NIL, node) if node.name == :@static_validator || (node.name == :@validate && @names.last.to_s.end_with?("Query"))
       when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode then name(node)
       end
       node.compact_child_nodes.each { walk(_1) }
@@ -213,16 +248,39 @@ module Sigfactory
       return unless name == "resolve"
 
       owner = @names.join("::")
+      take("#{DEFINED} #{owner}", node) unless node.receiver
       written = writes(node.body)
       (node.parameters&.keywords || []).each do |keyword|
         said = keyword.name.to_s
         take("#{WRITTEN} #{owner}##{said}", node) if written.include?(said)
         next unless keyword.is_a?(Prism::OptionalKeywordParameterNode)
 
-        given = LITERALS.fetch(keyword.value.class, "")
+        given = literal(keyword.value)
         key = "#{DEFAULT} #{owner}##{said}"
         @found[key] = @found.fetch(key, given) == given ? given : ""
       end
+    end
+
+    # What a default gives: a symbol or a string itself, where RBS writes it
+    # as Ruby does, and else its class.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String
+    def literal(node)
+      return node.is_a?(Prism::SymbolNode) ? ":#{node.unescaped}" : "\"#{node.unescaped}\"" if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped.match?(/\A[a-z_][a-zA-Z0-9_]*\z/)
+
+      LITERALS.fetch(node.class, "")
+    end
+
+    # A write by an attribute that is no call: `query.validate &&= false`, or
+    # one of several targets.
+    # @rbs name: Symbol
+    # @rbs node: Prism::Node
+    #: (Symbol, Prism::Node) -> void
+    def written_by(name, node)
+      take(NIL, node) if UNVALIDATED.include?(name.to_s)
+      take(INPUTS, node) if MAKING.include?(name.to_s.delete_suffix("="))
+      take(ANY, node) if [*DECLARING, *OWN].include?(name) || [*DECLARING, *OWN].include?(name.to_s.delete_suffix("=").to_sym)
+      take(ENUMS, node) if name == :value=
     end
 
     # The locals a body writes, in its blocks too.
@@ -262,6 +320,7 @@ module Sigfactory
         take("#{RESOLVE} #{keyword.name}", node) if changed
       end
       rest = parameters.keyword_rest
+      take(CALLED, node) if rest.nil?
       return unless rest.is_a?(Prism::KeywordRestParameterNode) && (name = rest.name&.to_s)
 
       take("#{RESOLVE} #{ANY}", node) if written.include?(name) || reads?(definition.body, name)
@@ -275,6 +334,7 @@ module Sigfactory
     def handed(given, node)
       return take("#{RESOLVE} #{ANY}", node) if open?(given)
 
+      take(CALLED, node) if given.all?(Prism::KeywordHashNode)
       labels = options(given).filter_map { |pair| pair.is_a?(Prism::AssocNode) ? [spelling(pair.key)] : nil }.flatten(1)
       labels.each { |label| take("#{RESOLVE} #{label || ANY}", node) }
     end
@@ -306,7 +366,8 @@ module Sigfactory
         said = spelling(first)
         given = given.drop(1)
         if said.nil?
-          @computed ||= at(node) if open?(given) || !given.empty?
+          @bare ||= at(node) if given.empty?
+          @computed ||= at(node) unless given.empty?
           return
         end
         @labels << first
@@ -321,6 +382,8 @@ module Sigfactory
         take(ENUMS, node) if said == "value"
         return
       end
+      # The name of the def around it, which a call may take as a value.
+      @spelled << @defs.last.name.to_s if %i[__method__ __callee__].include?(name) && @defs.any?
       return handed(given, node) if name == :resolve
       return renamed(given, node) if RENAMING.include?(name) || name == :delegate
       return take(NIL, node) if UNVALIDATED.include?(name.to_s)
@@ -339,12 +402,61 @@ module Sigfactory
       receiver = node.receiver
       last = receiver.name.to_s if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
       hidden = splat?(given) || given.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
-      take(NIL, node) if hidden && (RUNNING.include?(name) || (name == :new && last == "Query"))
+      hidden ||= LISTS.include?(name) && (name == :multiplex || last == "Interpreter") && !given.reject { _1.is_a?(Prism::KeywordHashNode) }.all? { listed?(_1) || _1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode) }
+      take(NIL, node) if hidden && (RUNNING.include?(name) || name == :run_all || (name == :new && last.to_s.end_with?("Query")))
+      # A class of the app that the text names is no query, unless its name
+      # says so. `new` with no receiver makes one of the class around it.
+      @opened ||= at(node) if hidden && name == :new && receiver && !(last && @known.writes.held.include?(last)) && !receiver.is_a?(Prism::SelfNode)
       take(ANY, node) if name == :from_definition
       return unless %i[new allocate].include?(name)
 
       made(given.first, node) if last == "Class"
       take(INPUTS, node) if last && @known.inputs.include?(last)
+    end
+
+    # Whether a value is a list of hashes whose every key the text spells, so
+    # an option that turns the validation off is one that `pair` reads: a
+    # literal, a map whose block ends with one, or a local that holds one.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def listed?(node)
+      case node
+      when Prism::ArrayNode then node.elements.all? { hashed?(_1) }
+      when Prism::CallNode
+        body = node.block.is_a?(Prism::BlockNode) ? node.block.body : nil
+        node.name == :map && body.is_a?(Prism::StatementsNode) && hashed?(body.body.last) && !leaves?(body)
+      when Prism::LocalVariableReadNode
+        scope = @defs.last || @tree
+        uses = held(scope, node.name)
+        uses.any?(Prism::LocalVariableWriteNode) && uses.all? do |use|
+          use.equal?(node) || (use.is_a?(Prism::LocalVariableWriteNode) && !use.value.is_a?(Prism::LocalVariableReadNode) && listed?(use.value))
+        end
+      else false
+      end
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def hashed?(node) = node.is_a?(Prism::HashNode) && node.elements.all? { _1.is_a?(Prism::AssocNode) && !spelling(_1.key).nil? }
+
+    # Whether a block may give a value by next or break.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def leaves?(node) = node.is_a?(Prism::NextNode) || node.is_a?(Prism::BreakNode) || node.compact_child_nodes.any? { leaves?(_1) }
+
+    # Each node that names a local.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> Array[Prism::Node]
+    def held(node, name)
+      own = case node
+            when Prism::LocalVariableReadNode, Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode,
+                 Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode, Prism::RequiredParameterNode, Prism::OptionalParameterNode,
+                 Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::RestParameterNode, Prism::KeywordRestParameterNode, Prism::BlockParameterNode
+              node.name == name ? [node] : []
+            else []
+            end #: Array[Prism::Node]
+      own + node.compact_child_nodes.flat_map { held(_1, name) }
     end
 
     # @rbs given: Array[Prism::Node]
@@ -369,10 +481,9 @@ module Sigfactory
       said = spelling(key) or return
       @labels << key
       return take(INPUTS, node) if said == "ruby_kwargs"
-      return take(NIL, node) if said == "static_validator"
-      return unless said == "validate"
+      return unless said == "validate" || UNCHECKING.include?(said)
 
-      take(NIL, node) unless node.value.is_a?(Prism::TrueNode) || VALIDATING.include?(@calls.last)
+      take(NIL, node) unless (node.value.is_a?(Prism::TrueNode) && said != "static_validator") || VALIDATING.include?(@calls.last)
     end
 
     # @rbs node: Prism::Node
@@ -382,6 +493,8 @@ module Sigfactory
 
       text = spelling(node) || Outline.code(node) or return
       @spelled << text if text.match?(/\A\w+[=?!]?\z/)
+      take(CALLED, node) if text == "resolve"
+      text.scan(/\bload_(\w+)/) { |(loaded)| take("#{ARGUMENT} #{loaded}", node) } if DEFINERS.include?(@calls.last) && late?(node)
       return take(NIL, node) if UNVALIDATED.include?(text)
       return take(INPUTS, node) if MAKING.include?(text)
 

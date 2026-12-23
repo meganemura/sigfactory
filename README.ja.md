@@ -189,8 +189,10 @@ entity が expose する名前はオブジェクトのメソッドでなけれ�
 
 `Sigfactory.graphql_type_arguments = true` は、[GraphQL](https://graphql-ruby.org/) の mutation や resolver が受け取る値に、宣言した引数から型をつけます。
 `argument :count, Integer` があれば `resolve` の `count:` は `Integer` になり、input object の値を読むメソッドにも同じように型がつきます。
-型がつくのは整数、浮動小数点数、文字列、ID、真偽値、日付、時刻、enum、input object です。
+型がつくのは整数、浮動小数点数、文字列、真偽値、日付、時刻、enum、input object です。
+enum の型は、`("paid" | "pending")` のように値そのものを並べたものになります。
 リストは、クエリが中に nil を入れられるので、型なしのままです。
+`ID` も、文字列でありながら整数のキーに渡して使うものなので、型なしのままです。
 必須の引数に型がつくのは、schema で `allow_legacy_invalid_variable_usages(false)` を指定しているときだけです。
 指定がないと、graphql-ruby は必須の引数に nil が届くクエリの一部を、ログに警告を出すだけで受け付けます。
 この型は、graphql-ruby 2.6.16 と 2.6.17 のコードを読んで確かめたものです。

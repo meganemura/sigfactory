@@ -1281,6 +1281,12 @@ module Sigfactory
       # : (Facts::Graphql) -> String?
       def graphql_unread: (Facts::Graphql) -> String?
 
+      # Where code run after the boot may give a class that a declaration
+      # sits on a method of the name, nil where none does.
+      # @rbs name: String
+      # : (String) -> String?
+      def graphql_late: (String) -> String?
+
       # The type of each argument, by the class or module and the method
       # that takes it: `resolve`, or the reader's own name.
       # : () -> Hash[[String, String], Hash[String, String]]

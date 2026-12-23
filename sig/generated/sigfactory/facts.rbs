@@ -1043,7 +1043,9 @@ module Sigfactory
     # or a reader of an input object: the classes of what graphql-ruby hands
     # it, whether a nil is among the values, and whether a query may leave
     # it out; or the reason that is not known. enum says that a value of an
-    # enum is among them, since a schema may gain one.
+    # enum is among them, since a schema may gain one. default says that the
+    # def gives the keyword a default, and ahead names the classes and
+    # modules whose own `resolve` answers before this one.
     class GraphqlArgument < Data
       attr_reader owner(): String
 
@@ -1057,14 +1059,18 @@ module Sigfactory
 
       attr_reader enum(): bool
 
+      attr_reader default(): bool
+
+      attr_reader ahead(): Array[String]
+
       attr_reader reason(): String?
 
-      def self.new: (String owner, String name, Array[String]? reads, bool empty, bool absent, bool enum, String? reason) -> instance
-                  | (owner: String, name: String, reads: Array[String]?, empty: bool, absent: bool, enum: bool, reason: String?) -> instance
+      def self.new: (String owner, String name, Array[String]? reads, bool empty, bool absent, bool enum, bool default, Array[String] ahead, String? reason) -> instance
+                  | (owner: String, name: String, reads: Array[String]?, empty: bool, absent: bool, enum: bool, default: bool, ahead: Array[String], reason: String?) -> instance
 
-      def self.members: () -> [ :owner, :name, :reads, :empty, :absent, :enum, :reason ]
+      def self.members: () -> [ :owner, :name, :reads, :empty, :absent, :enum, :default, :ahead, :reason ]
 
-      def members: () -> [ :owner, :name, :reads, :empty, :absent, :enum, :reason ]
+      def members: () -> [ :owner, :name, :reads, :empty, :absent, :enum, :default, :ahead, :reason ]
     end
 
     # What the booted app holds of graphql-ruby (GraphqlArguments), where the

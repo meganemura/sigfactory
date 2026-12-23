@@ -23,7 +23,10 @@ require "sigfactory/graphql_uses"
 
 GOT = [] #: Array[untyped]
 RAISED = [] #: Array[String]
-Case = Data.define(:name, :typed, :app, :later, :queries)
+# The owner is the class whose `resolve` keeps what it gets.
+Case = Data.define(:name, :typed, :app, :later, :queries, :owner) do
+  def initialize(owner: "Change", **) = super
+end
 CASES = [] #: Array[untyped]
 
 APP = <<~RUBY
@@ -66,9 +69,9 @@ QUERIES = [
   "ShopSchema.execute('mutation B($v: String) { ...F } mutation A($v: Int!) { change(v: $v) { ok } } fragment F on Mutation { change(v: $v) { ok } }', variables: { 'v' => 'x' }, operation_name: 'B')"
 ].freeze
 
-def app(name, typed, queries: QUERIES, later: "", before: "", **parts)
+def app(name, typed, queries: QUERIES, later: "", before: "", owner: "Change", **parts)
   queries = queries.map { _1.gsub(/change\(v: (.+?)\) \{ ok/, 'change(input: { v: \1 }) { ok').gsub("change { ok", "change(input: {}) { ok") } if parts[:base].to_s.include?("Relay")
-  CASES << Case.new(name:, typed:, app: before + format(APP, **PLAIN, **parts), later:, queries:)
+  CASES << Case.new(name:, typed:, app: before + format(APP, **PLAIN, **parts), later:, queries:, owner:)
 end
 
 app "a mutation", true
@@ -79,7 +82,7 @@ app "replace_null_with_default", true, type: "Integer, required: false, default_
 app "a default that the cast turns to nil", true, type: "Integer, required: false, default_value: \"3\"", default: " nil"
 app "ready? and authorized?", true, mutation: "def ready?(**) = true\ndef authorized?(**) = true"
 app "a connection's arguments", true, field: ", connection: false"
-app "an object that rescues no error of the library", true, schema: "rescue_from(KeyError) { 1 }"
+app "a handler for an error of the app's own", true, before: "class Refused < StandardError\nend\n", schema: "rescue_from(Refused) { 1 }"
 app "a time limit", true, schema: "validate_timeout 5"
 
 app "the setting for variables of another type left out", false, schema: "allow_legacy_invalid_variable_usages(nil)"
@@ -133,6 +136,53 @@ app "a method of the library reopened", false, before: "class GraphQL::Schema::A
   "a declaration after the boot" => "[Change.remove_argument(Change.all_argument_definitions.find { _1.keyword == :v }), Change.argument(:v, String), ShopSchema.execute('mutation { change(v: \"t\") { ok } }')]",
   "the setting turned on after the boot" => "[ShopSchema.allow_legacy_invalid_variable_usages(nil), #{QUERIES.last}]" }.each { |name, code| app(name, false, later: "class Later\n  def run = #{code}\nend\n", queries: ["Later.new.run"]) }
 
+# An error that a body on the way raises, with a handler for its class.
+SMALL = "Integer, validates: { numericality: { less_than: 2 } }"
+app "rescue_from ExecutionError", false, type: SMALL, schema: "rescue_from(GraphQL::ExecutionError) { |*| \"handled\" }"
+app "rescue_from the error of a validator", false, type: SMALL, schema: "rescue_from(GraphQL::Schema::Validator::ValidationFailedError) { |*| \"handled\" }"
+app "rescue_from NoMethodError, a length of a number", false, type: "Integer, validates: { length: { maximum: 2 } }", schema: "rescue_from(NoMethodError) { |*| \"handled\" }"
+
+# A definition that some queries do not see.
+FLAGGED = "class Flagged < GraphQL::Schema::Argument\n def initialize(*a, flag: nil, **k, &b)\n  @flag = flag\n  super(*a, **k, &b)\n end\n def visible?(c) = super && (@flag.nil? || !c[@flag].nil?)\nend\n"
+BETA = ["ShopSchema.execute('mutation { change { ok } }')", "ShopSchema.execute('mutation { change(v: 1) { ok } }', context: { beta: true })"].freeze
+FLAG = { before: FLAGGED, mutation: "argument_class Flagged", type: "Integer, flag: :beta" }.freeze
+app "an argument behind a flag, nil by default", true, **FLAG, default: " nil", queries: BETA
+app "an argument behind a flag, a default of the def", true, **FLAG, default: " \"none\"", queries: BETA
+app "an argument behind a flag, a def that asks for it", true, **FLAG, queries: BETA
+app "a flag and a handler", false, **FLAG, before: "class Refused < StandardError\nend\n#{FLAGGED}", schema: "rescue_from(Refused) { 1 }", queries: BETA
+app "the schema's own visible?", true, default: " nil", schema: "def self.visible?(member, context) = super && (member.graphql_name != \"v\" || !context[:beta].nil?)", queries: BETA
+app "an argument whose type is behind a flag", true, before: "class Shade < GraphQL::Schema::Enum\n value \"RED\", value: 1\n def self.visible?(c) = super && !c[:beta].nil?\nend\n", type: "Shade", default: " nil",
+    queries: [BETA.first, "ShopSchema.execute('mutation { change(v: RED) { ok } }', context: { beta: true })"]
+app "a definition above that one behind a flag covers", true, **FLAG, before: "#{FLAGGED}class Above < GraphQL::Schema::Mutation\n argument_class Flagged\n argument :v, String\nend\n", base: "Above",
+    queries: ["ShopSchema.execute('mutation { change(v: \"t\") { ok } }')", BETA.last]
+app "a default whose enum value is behind a flag", true, before: "class Shown < GraphQL::Schema::EnumValue\n def visible?(c) = super && (graphql_name != \"RED\" || c[:hide].nil?)\nend\nclass Shade < GraphQL::Schema::Enum\n enum_value_class Shown\n value \"RED\", value: 1\n value \"BLUE\", value: 2\nend\n",
+    type: "Shade, required: false, default_value: 1, replace_null_with_default: true", queries: ["ShopSchema.execute('mutation { change { ok } }', context: { hide: true })", "ShopSchema.execute('mutation { change(v: BLUE) { ok } }')"]
+
+# The default of a def that a query always hands a value to.
+app "a call of resolve with nothing", true, default: " \"own\"", later: "class Later\n  def run = Change.allocate.resolve\nend\n", queries: ["Later.new.run", QUERIES.first]
+app "a call of resolve with nothing, nil by default", false, default: " nil", later: "class Later\n  def run = Change.allocate.resolve\nend\n", queries: ["Later.new.run", QUERIES.first]
+app "super with nothing", true, owner: "Above", base: "Above", later: "class Change\n  def resolve(v:, line: nil) = super()\nend\n",
+    before: "class Above < GraphQL::Schema::Mutation\n argument :v, Integer\n def resolve(v: \"own\", line: nil) = (GOT << [:v, v]) && {}\nend\n", queries: [QUERIES.first]
+
+# Another way into resolve, and a type that is changed itself.
+module FromAGem
+  def resolve(v:, line: nil) = super(v: v.to_s, line:)
+end
+app "resolve of a module that no text of the app holds", false, mutation: "prepend FromAGem"
+app "a call by the name of the def around it", false, mutation: "def again = nil", later: "class Change\n  def resolve(v:, line: nil)\n    GOT << [:v, v]\n    public_send(__method__, v: \"own\") if v == 3\n    {}\n  end\nend\n"
+app "Int with a check of its own", false, before: "def (GraphQL::Types::Int).validate_non_null_input(*, **) = nil\n"
+
+WRONG = "'mutation { change(v: \"3\") { ok } }'"
+PARSED = "JSON.parse('{\"validate\":false}', symbolize_names: true)"
+{ "multiplex of parsed queries" => "ShopSchema.multiplex(JSON.parse('[{\"query\":\"mutation { change(v: \\\\\"3\\\\\") { ok } }\",\"validate\":false}]', symbolize_names: true))",
+  "the schema's own query class" => "ShopSchema.query_class.new(ShopSchema, #{WRONG}, **#{PARSED}).result",
+  "a class below Query" => "Class.new(GraphQL::Query).new(ShopSchema, #{WRONG}, **#{PARSED}).result",
+  "validate &&= false" => "GraphQL::Query.new(ShopSchema, #{WRONG}).tap { |query| query.validate &&= false }.result",
+  "validate among several targets" => "GraphQL::Query.new(ShopSchema, #{WRONG}).tap { |query| query.validate, _ = false, 1 }.result",
+  "a loader made by its name" => "[Change.define_method(:load_v) { |value| value.to_s }, ShopSchema.execute('mutation { change(v: 3) { ok } }')]" }.each do |name, code|
+  app(name, false, later: "class Later\n  def run = #{code}\nend\n", queries: ["Later.new.run", QUERIES.first])
+end
+
 CLASSES = { "::Integer" => Integer, "::Float" => Float, "::String" => String }.freeze
 
 # What sigfactory would write for the keyword and the reader: the classes,
@@ -144,17 +194,25 @@ def read(one)
   last = ->(names) { names.to_set { |name| name.split("::").last } }
   writes = Sigfactory::FormWrites::Known.new(ran: Set["app.rb"], boot:, mixed: Set.new, family: last.(facts[:family]), held: last.(facts[:family]) | ["Later"], declaring: last.(facts[:declaring]))
   uses = Sigfactory::GraphqlUses.of(texts, Sigfactory::GraphqlUses::Known.new(writes:, schemas: last.(facts[:schemas]), inputs: last.(facts[:readers].map { _1[:owner] })))
-  { v: facts[:arguments].find { _1[:owner] == "Change" && _1[:name] == "v" }, line: facts[:readers].find { _1[:owner] == "LineInput" && _1[:name] == "v" } }.to_h do |key, row|
-    keys = ["any", "argument v", *(key == :v ? ["resolve v", "resolve any"] : ["inputs"])]
+  { v: facts[:arguments].find { _1[:owner] == one.owner && _1[:name] == "v" }, line: facts[:readers].find { _1[:owner] == "LineInput" && _1[:name] == "v" } }.to_h do |key, row|
+    late = "#{Sigfactory::GraphqlUses::DEFINED} "
+    keys = ["any", "argument v", *(key == :v ? ["resolve v", "resolve any"] : ["inputs"]), *("enums" if row[:enum])]
     why = facts[:broken] || row[:reason] || uses.values_at(*keys).compact.first
-    why ||= facts[:unchecked] || uses["nil"] unless row[:empty] || row[:absent]
-    default = uses["default Change#v"] if key == :v && row[:absent]
-    reads = [*row[:reads], *default].uniq
-    [key, { reads: why ? nil : reads - ["nil"], nil: row[:empty] || row[:absent], why: }]
+    why ||= row[:ahead].find { !uses.key?("#{late}#{_1}") }&.then { "#{_1} answers resolve first" }
+    reads = row[:reads].to_a
+    if row[:default] && (row[:absent] || uses["called"])
+      default = uses["default #{one.owner}#v"].to_s
+      why ||= "the default of the def is not known" if default.empty?
+      why ||= "a call may leave it out" if default == "nil" && !row[:absent] && !row[:empty]
+      reads = Sigfactory::GraphqlUses.with_default(reads, default)
+    end
+    empty = row[:empty] || reads.include?("nil")
+    why ||= facts[:unchecked] || uses["nil"] unless empty
+    [key, { reads: why ? nil : reads - ["nil"], nil: empty, why: }]
   end
 end
 
-def held?(type, value) = value.nil? ? type[:nil] : type[:reads].any? { _1 == "bool" ? [true, false].include?(value) : CLASSES.fetch(_1) === value }
+def held?(type, value) = value.nil? ? type[:nil] : type[:reads].any? { |one| one == "bool" ? [true, false].include?(value) : CLASSES.key?(one) ? CLASSES[one] === value : value.inspect == one }
 
 # A query that the library refuses with an error of its own is an answer too.
 def asked(query)

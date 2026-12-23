@@ -29,6 +29,10 @@ module Sigfactory
 
     DEFAULT: String
 
+    CALLED: String
+
+    DEFINED: String
+
     # The methods that change an argument, a field, or a schema that has been
     # read. The words that other libraries use too count as a call here, and
     # as a name only where some call takes its method from a value.
@@ -57,10 +61,23 @@ module Sigfactory
     # The names that turn a validation off, or run a query with none.
     UNVALIDATED: Array[String]
 
+    # The options of a query and of a schema that do.
+    UNCHECKING: Array[String]
+
+    # A text that names the class of queries, so that a class some value
+    # holds may be it.
+    QUERY: Regexp
+
+    # The calls that define a method by a name, or run a text that does.
+    DEFINERS: Array[Symbol]
+
     # What makes an input object by itself.
     MAKING: Array[String]
 
     RUNNING: Array[Symbol]
+
+    # The ones that take the options of each query as a list of hashes.
+    LISTS: Array[Symbol]
 
     # The delegators that give `resolve` another name, by how many arguments
     # say it keeps its own.
@@ -92,6 +109,13 @@ module Sigfactory
     # : (Hash[String, String], Known) -> Hash[String, String]
     def self.of: (Hash[String, String], Known) -> Hash[String, String]
 
+    # What a value that a def gives by default adds to the types an argument
+    # has: the value itself beside the values of an enum, and else its class.
+    # @rbs reads: Array[String]
+    # @rbs default: String
+    # : (Array[String], String) -> Array[String]
+    def self.with_default: (Array[String], String) -> Array[String]
+
     # Whether a text that no reader compiled holds a word of these.
     # @rbs text: String
     # : (String) -> bool
@@ -121,6 +145,12 @@ module Sigfactory
     # The first call that takes its method from a value and hands on
     # keywords, or what the text does not spell.
     attr_reader computed: String?
+
+    # The first one that hands on nothing.
+    attr_reader bare: String?
+
+    # The first `new` whose class and options the text does not spell.
+    attr_reader opened: String?
 
     # @rbs path: String
     # @rbs text: String
@@ -171,6 +201,19 @@ module Sigfactory
     # : (Prism::DefNode) -> void
     def defined: (Prism::DefNode) -> void
 
+    # What a default gives: a symbol or a string itself, where RBS writes it
+    # as Ruby does, and else its class.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String
+    def literal: (Prism::Node) -> String
+
+    # A write by an attribute that is no call: `query.validate &&= false`, or
+    # one of several targets.
+    # @rbs name: Symbol
+    # @rbs node: Prism::Node
+    # : (Symbol, Prism::Node) -> void
+    def written_by: (Symbol, Prism::Node) -> void
+
     # The locals a body writes, in its blocks too.
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> Set[String]
@@ -220,6 +263,28 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     # : (Symbol, Array[Prism::Node], Prism::CallNode) -> void
     def run: (Symbol, Array[Prism::Node], Prism::CallNode) -> void
+
+    # Whether a value is a list of hashes whose every key the text spells, so
+    # an option that turns the validation off is one that `pair` reads: a
+    # literal, a map whose block ends with one, or a local that holds one.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def listed?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def hashed?: (Prism::Node?) -> bool
+
+    # Whether a block may give a value by next or break.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def leaves?: (Prism::Node) -> bool
+
+    # Each node that names a local.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> Array[Prism::Node]
+    def held: (Prism::Node, Symbol) -> Array[Prism::Node]
 
     # @rbs given: Array[Prism::Node]
     # @rbs node: Prism::CallNode

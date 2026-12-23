@@ -2063,11 +2063,15 @@ module Sigfactory
         return "#{place} may declare an argument, or run a GraphQL query, in a way the booted app does not show" if place
 
         place = @written[GRAPHQL]
-        place ||= @graphql_rules.flat_map(&:premises).map { _1.key[/[#.]([^#.@]+)@/, 1].to_s }.uniq.lazy.filter_map do |name|
-          graphql.family.lazy.filter_map { |owner| late(owner, false, name) || late(owner, true, name) }.first
-        end.first
+        place ||= [*@graphql_rules.flat_map(&:premises).map { _1.key[/[#.]([^#.@]+)@/, 1].to_s }, "visible?"].uniq.lazy.filter_map { graphql_late(_1) }.first
         "#{place} may replace a method of graphql-ruby between the query and the method" if place
       end
+
+      # Where code run after the boot may give a class that a declaration
+      # sits on a method of the name, nil where none does.
+      # @rbs name: String
+      #: (String) -> String?
+      def graphql_late(name) = (@facts.graphql&.family || []).lazy.filter_map { |owner| late(owner, false, name) || late(owner, true, name) }.first
 
       # The type of each argument, by the class or module and the method
       # that takes it: `resolve`, or the reader's own name.
@@ -2085,15 +2089,15 @@ module Sigfactory
           reason = broken || row.reason || graphql_reason(row, reader)
           reads, given = graphql_reads(row, reader) unless reason
           reason ||= given
+          empty = row.empty || reads.to_a.include?("nil")
           # With a nil among its values the check would refuse each use of an
           # argument that the app declares as required.
-          reason ||= "a query may give it nil: #{nils}" if nils && !row.empty && !row.absent
+          reason ||= "a query may give it nil: #{nils}" if nils && !empty
           next leave(row.owner, reader ? row.name : "parameter #{row.name} of method resolve", reason) if reason
 
-          # A keyword left out takes the default of the def, which is nil or
-          # counts in reads.
-          type = reads.to_a.join(" | ")
-          type = Signatures.optional(type) if row.empty || row.absent
+          type = (reads.to_a - ["nil"]).join(" | ")
+          type = "(#{type})" if type.include?(" | ")
+          type = Signatures.optional(type) if empty
           (types[[row.owner, reader ? row.name : "resolve"]] ||= {})[row.name] = type
         end
         types
@@ -2109,6 +2113,9 @@ module Sigfactory
         if (place = found.("#{GraphqlUses::ARGUMENT} #{row.name}"))
           return "#{place} may declare the argument after the boot"
         end
+        if !reader && (place = graphql_late("load_#{row.name}"))
+          return "#{place} may load another value for the argument after the boot"
+        end
         if (place = found.(GraphqlUses::ENUMS)) && row.enum
           return "#{place} may add a value to an enum after the boot"
         end
@@ -2120,6 +2127,9 @@ module Sigfactory
         end
         if (place = found.("#{GraphqlUses::RESOLVE} #{row.name}") || found.("#{GraphqlUses::RESOLVE} #{GraphqlUses::ANY}"))
           return "#{place} may call resolve with a value of its own"
+        end
+        if (above = row.ahead.find { !found.("#{GraphqlUses::DEFINED} #{_1}") })
+          return "#{above} has a resolve that no text of the app shows, and it answers before this one"
         end
 
         place = found.("#{GraphqlUses::WRITTEN} #{row.owner}##{row.name}")
@@ -2135,12 +2145,20 @@ module Sigfactory
         reads = row.reads or return [nil, "the booted app does not say what it gives"]
         unknown = reads.flat_map { _1.scan(/::([A-Z][\w:]*)/) }.flatten.find { !known?(_1) }
         return [nil, "the signatures the app reads do not declare #{unknown}"] if unknown
-        return [reads, nil] if reader || !row.absent
+        return [reads, nil] if reader || !row.default
+
+        # A keyword left out takes the default of the def. The query may leave
+        # it out, or a call of the app's own.
+        called = @written["#{GRAPHQL} #{GraphqlUses::CALLED}"]
+        return [reads, nil] unless row.absent || called
 
         default = @written["#{GRAPHQL} #{GraphqlUses::DEFAULT} #{row.owner}##{row.name}"]
-        return [nil, "a query may leave it out, and the default that the method gives it then is no literal"] if default.to_s.empty?
+        left = row.absent ? "a query" : called
+        return [nil, "#{left} may leave it out, and the default that the method gives it then is no literal"] if default.to_s.empty?
+        # A nil that only such a call brings would refuse right code.
+        return [nil, "#{left} may leave it out, and the method then gives it nil"] if default == "nil" && !row.absent && !row.empty
 
-        [reads | [default.to_s] - ["nil"], nil]
+        [GraphqlUses.with_default(reads, default.to_s), nil]
       end
 
       # The type of a reader that graphql-ruby made for an argument of an

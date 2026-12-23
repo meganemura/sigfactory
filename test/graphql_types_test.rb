@@ -15,11 +15,11 @@ class GraphqlTypesTest < Minitest::Test
     end
   RUBY
 
-  def row(owner, name, reads, **rest) = Facts::GraphqlArgument.new(owner:, name:, reads:, empty: false, absent: false, enum: false, reason: nil, **rest)
+  def row(owner, name, reads, **rest) = Facts::GraphqlArgument.new(owner:, name:, reads:, empty: false, absent: false, enum: false, default: false, ahead: [], reason: nil, **rest)
 
   def rows
-    { arguments: [row("AddLine", "count", ["::Integer"]), row("AddLine", "line", ["::LineInput"]), row("AddLine", "note", ["::String"], empty: true, absent: true),
-                  row("AddLine", "size", ["::String"], absent: true, enum: true)],
+    { arguments: [row("AddLine", "count", ["::Integer"]), row("AddLine", "line", ["::LineInput"]), row("AddLine", "note", ["::String"], empty: true, absent: true, default: true),
+                  row("AddLine", "size", ["\"M\"", ":small"], absent: true, enum: true, default: true)],
       readers: [row("LineInput", "note", ["::String"], empty: true), row("LineInput", "quantity", ["::Integer"])] }
   end
 
@@ -31,7 +31,7 @@ class GraphqlTypesTest < Minitest::Test
   end
 
   # What a def gives an argument that the query leaves out.
-  DEFAULTS = { "default AddLine#note" => "nil", "default AddLine#size" => "::String" }.freeze
+  DEFAULTS = { "default AddLine#note" => "nil", "default AddLine#size" => ":small" }.freeze
 
   # The signatures of the two classes.
   def written(uses = {}, digest: nil, **changed)
@@ -44,7 +44,7 @@ class GraphqlTypesTest < Minitest::Test
 
   def test_each_argument_has_the_class_of_its_declared_type
     text = written
-    assert_includes text, "(count: ::Integer, line: ::LineInput, ?note: ::String?, ?size: ::String?)"
+    assert_includes text, "(count: ::Integer, line: ::LineInput, ?note: ::String?, ?size: (\"M\" | :small))"
     assert_includes text, "%a{pure} def quantity: () -> ::Integer\n"
     assert_includes text, "%a{pure} def note: () -> ::String?\n"
   end
@@ -55,7 +55,7 @@ class GraphqlTypesTest < Minitest::Test
   # validation, bring a nil to an argument that the app requires.
   def test_a_required_argument_has_no_type_where_a_query_may_skip_the_check
     [written(unchecked: "ShopSchema takes a variable of another type"), written({ "nil" => "app/models/order.rb:3" })].each do |text|
-      assert_includes text, "(count: untyped, line: untyped, ?note: ::String?, ?size: ::String?)"
+      assert_includes text, "(count: untyped, line: untyped, ?note: ::String?, ?size: untyped)"
       assert_match(/def quantity: \(\) \?\{.*untyped$/, text)
       assert_includes text, "def note: () -> ::String?\n"
     end
@@ -102,6 +102,25 @@ class GraphqlTypesTest < Minitest::Test
       text = written({ key => key.start_with?("default") ? "" : "app/models/order.rb:3" })
       held.each { assert_includes text, _1, key }
     end
+  end
+
+  # A keyword that a query always gives has the default of its def only
+  # where a call of the app's own may leave it out.
+  def test_the_default_of_a_def_counts_where_a_call_may_leave_the_keyword_out
+    given = [row("AddLine", "size", [":small"], default: true), row("AddLine", "note", ["::String"], default: true)]
+    called = { "called" => "app/models/order.rb:3" }
+    assert_includes written(arguments: given), "?note: ::String, ?size: :small)"
+    assert_includes written(called.merge("default AddLine#size" => ":large"), arguments: given), "?note: untyped, ?size: (:small | :large))"
+    # Beside plain classes a default counts by its class.
+    assert_includes written(called.merge("default AddLine#note" => "\"none\""), arguments: [row("AddLine", "note", ["::Integer"], default: true)]), "?note: (::Integer | ::String)"
+    # A def with no default never runs without the keyword.
+    assert_includes written(called), "(count: ::Integer,"
+  end
+
+  def test_a_resolve_that_answers_first_has_a_text_to_read
+    given = [row("AddLine", "count", ["::Integer"], ahead: ["Loud"])]
+    assert_includes written(arguments: given), "(count: untyped,"
+    assert_includes written({ "defined Loud" => "app/models/loud.rb:2" }, arguments: given), "(count: ::Integer,"
   end
 
   def test_a_reason_of_the_booted_app_and_a_class_no_signature_declares

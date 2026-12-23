@@ -711,7 +711,9 @@ end
     # or a reader of an input object: the classes of what graphql-ruby hands
     # it, whether a nil is among the values, and whether a query may leave
     # it out; or the reason that is not known. enum says that a value of an
-    # enum is among them, since a schema may gain one.
+    # enum is among them, since a schema may gain one. default says that the
+    # def gives the keyword a default, and ahead names the classes and
+    # modules whose own `resolve` answers before this one.
     GraphqlArgument = Data.define(
       :owner, #: String
       :name, #: String
@@ -719,6 +721,8 @@ end
       :empty, #: bool
       :absent, #: bool
       :enum, #: bool
+      :default, #: bool
+      :ahead, #: Array[String]
       :reason #: String?
     )
 
@@ -1388,7 +1392,8 @@ end
         rows = %w[arguments readers].map do |key|
           each(key) do |one|
             GraphqlArgument.new(owner: one.fetch("owner", String), name: one.fetch("name", String), reads: one["reads"].value.nil? ? nil : one.names("reads"),
-                                empty: one.boolean("empty"), absent: one.boolean("absent"), enum: one.boolean("enum"), reason: one.optional("reason", String))
+                                empty: one.boolean("empty"), absent: one.boolean("absent"), enum: one.boolean("enum"), default: one.boolean("default"),
+                                ahead: one.names("ahead"), reason: one.optional("reason", String))
           end
         end
         Graphql.new(broken: optional("broken", String), unchecked: optional("unchecked", String), schemas: names("schemas"), family: names("family"), declaring: names("declaring"),

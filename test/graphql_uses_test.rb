@@ -10,7 +10,12 @@ class GraphqlUsesTest < Minitest::Test
   BOOTED = "app/graphql/add_line.rb"
   LATER = "app/models/changer.rb"
 
-  def found(texts)
+  # A row for each text that defines a resolve, and one for the first call
+  # that may leave a keyword out, come with most cases, so a test of their own
+  # holds them.
+  def found(texts) = all(texts).reject { |kind, _| kind.start_with?("defined ") || kind == "called" }
+
+  def all(texts)
     texts = { BOOTED => "", LATER => "" }.merge(texts)
     boot = Sigfactory::ClosedWorld.boot(texts, Set.new, Sigfactory::Redefined.definitions(texts))
     family = Set["ShopSchema", "AddLine", "BaseMutation", "LineInput", "SizeEnum", "Schema", "Resolver", "InputObject"]
@@ -74,6 +79,13 @@ class GraphqlUsesTest < Minitest::Test
     assert_empty later("x.send(n, count: 1)")
   end
 
+  def test_a_call_that_leaves_a_keyword_out_and_the_defs_there_are
+    ["m.resolve", "m.resolve(count: 1)", "m.send(:resolve)", "x.send(n)\nA = :resolve", "list.map(&:resolve)"].each { |text| assert_includes all(LATER => text), "called", text }
+    ["promise.resolve(3)", "x.send(n)", "resolved"].each { |text| refute_includes all(LATER => text), "called", text }
+    assert_equal ["defined A::B", "resolve count", "called"].sort, all(BOOTED => "class A::B\n def resolve(count: 1) = super\nend").keys.reject { _1.start_with?("default") }.sort
+    refute_includes all(BOOTED => "class A\n def resolve(**rest) = super\nend"), "called"
+  end
+
   def test_what_a_super_hands_up
     {
       "def resolve(count:, a:)\n count = count.to_s\n super\n end" => { "written AddLine#count" => "#{BOOTED}:2", "resolve count" => "#{BOOTED}:4" },
@@ -85,6 +97,24 @@ class GraphqlUsesTest < Minitest::Test
   def test_a_query_with_no_validation
     assert_takes "ShopSchema.execute(q, validate: false)" => "nil", "ShopSchema.execute(q, **o)" => "nil", "ShopSchema.execute(q, variables: v, context: c)" => nil,
                  "o.save(validate: false)" => nil, "before_save :validate" => nil
+  end
+
+  # An option that turns the validation off is one that the text spells, or
+  # one that it hides.
+  def test_the_options_of_a_query_that_the_text_does_not_spell
+    assert_takes "ShopSchema.multiplex(list)" => "nil", "ShopSchema.multiplex([{ query: q, variables: v }])" => nil, "ShopSchema.multiplex([{ query: q, validate: false }])" => "nil",
+                 "ShopSchema.multiplex(all.map { |one| { query: one[:query], context: c } })" => nil, "ShopSchema.multiplex(all.map { |one| next h if one; { query: q } })" => "nil",
+                 "list = all.map { |one| { query: one } }; ShopSchema.multiplex(list, context: c)" => nil, "list = all.map { |one| { query: one } }; list << h; ShopSchema.multiplex(list)" => "nil",
+                 "GraphQL::Query.new(s, q, **h)" => "nil", "s.query_class.new(s, q, **h)" => "nil", "[Class.new(GraphQL::Query), k.new(s, q, **h)]" => "nil", "k.new(s, q, **h)" => nil,
+                 "query.validate &&= false" => "nil", "query.validate, x = false, 1" => "nil", "use GraphQL::Subscriptions, validate_update: false" => "nil",
+                 "query.instance_variable_set(:@validate, false)" => "nil"
+    assert_takes "[GraphQL::Query, Order.new(**h)]" => nil, "[GraphQL::Query, k.new(**h)]" => "nil"
+  end
+
+  def test_a_name_that_a_call_takes_from_the_def_around_it
+    assert_equal({ "resolve v" => "#{LATER}:2" }, later("class A\n def resolve(v:) = send(:resolve, v: 1)\nend"))
+    assert_equal({ "resolve any" => "#{LATER}:2" }, later("class A\n def resolve(v:) = public_send(__method__, v: 1)\nend"))
+    assert_takes "AddLine.define_method(:load_count) { |v| v }" => "argument count", "AddLine.class_eval(\"def load_count(v) = v\")" => "argument count", "log(:load_count)" => nil
   end
 
   def test_an_input_object_that_the_app_makes

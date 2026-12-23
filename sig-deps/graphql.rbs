@@ -23,6 +23,9 @@ module GraphQL
     class EnumValue
     end
 
+    class Scalar
+    end
+
     class Object
     end
 
@@ -44,6 +47,9 @@ module GraphQL
 
     class Validator
     end
+  end
+
+  class Query
   end
 
   module Tracing

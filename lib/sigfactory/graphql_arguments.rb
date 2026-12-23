@@ -15,16 +15,23 @@ module Sigfactory
     MODULE_NAME = Module.instance_method(:name) #: UnboundMethod
 
     # What the cast of each of graphql-ruby's own scalars gives, by exact
-    # name. BigInt and JSON give more than one class.
+    # name. BigInt and JSON give more than one class. An ID gives a String,
+    # which apps hand to integer keys (`Order.where(coupon_id: id)`), and
+    # Active Record casts it, so its type would refuse right code.
     GIVES = {
       "GraphQL::Types::Boolean" => "bool",
       "GraphQL::Types::Float" => "::Float",
-      "GraphQL::Types::ID" => "::String",
       "GraphQL::Types::ISO8601Date" => "::Date",
       "GraphQL::Types::ISO8601DateTime" => "::Time",
       "GraphQL::Types::Int" => "::Integer",
       "GraphQL::Types::String" => "::String"
     }.freeze #: Hash[String, String]
+
+    ID = "GraphQL::Types::ID" #: String
+
+    # The most values of an enum that are written out: the checker compares
+    # each with each.
+    WRITTEN_OUT = 50 #: Integer
 
     # The class of a plain value, as an enum's value or a cast default.
     VALUES = {
@@ -64,7 +71,7 @@ module Sigfactory
       declaring = [::GraphQL::Schema::Argument, ::GraphQL::Schema::Field, ::GraphQL::Schema::EnumValue].flat_map { [_1, *descendants(_1)] }
       members = [::GraphQL::Schema::Resolver, ::GraphQL::Schema::InputObject, ::GraphQL::Schema::Enum, ::GraphQL::Schema::Object].flat_map { [_1, *descendants(_1)] }
       family = [::GraphQL::Schema, *schemas, *declaring, *members].flat_map { _1.ancestors - Object.ancestors }
-      { broken: schemas.filter_map { unread(_1) }.first, unchecked: schemas.filter_map { unchecked(_1) }.first,
+      { broken: schemas.filter_map { unread(_1, reading.hiding) }.first, unchecked: schemas.filter_map { unchecked(_1) }.first,
         schemas: named([::GraphQL::Schema, *schemas]), family: named(family), declaring: named(declaring),
         arguments: reading.resolvers, readers: reading.inputs }
     end
@@ -75,21 +82,62 @@ module Sigfactory
 
     # Why no argument of a schema's fields has a type, nil where they can.
     # @rbs schema: untyped
-    #: (untyped) -> String?
-    def self.unread(schema)
+    # @rbs hiding: bool
+    #: (untyped, bool) -> String?
+    def self.unread(schema, hiding)
       said = name(schema) || "a schema with no name"
       return "#{said} runs its queries with GraphQL::Execution::Next" if schema.respond_to?(:execute_next) || schema.respond_to?(:multiplex_next)
       return "#{said} defines type_error, whose value may become the argument" unless library?(schema.method(:type_error))
 
-      # What the bodies on the way raise: the gem's own, and Ruby's for a
-      # text that a date or a pattern cannot take.
-      raised = [::GraphQL::Error, *descendants(::GraphQL::Error), RangeError, Regexp::TimeoutError, Encoding::CompatibilityError]
-      caught = raised.find { ::GraphQL::Execution::Errors.find_handler_for(schema, _1) }
-      return "#{said} rescues #{caught}, and what the handler gives may become the argument" if caught
+      caught = handled(schema)
+      named = caught.find { !elsewhere?(_1) }
+      return "#{said} rescues #{name(named) || "a class with no name"}, which a body on the way may raise, and what the handler gives may become the argument" if named
+      return "#{said} rescues errors, and a visible? of the app's own, which runs on the way, may raise one" if hiding && caught.any?
 
       own = overridden(schema.singleton_class, ::GraphQL::Schema.singleton_class, SCHEMA)
       own && "#{said} defines #{own}, which graphql-ruby calls on the way to the method"
     end
+
+    # The classes that a schema has a handler for, its superclass's too.
+    # @rbs schema: untyped
+    #: (untyped) -> Array[untyped]
+    def self.handled(schema)
+      waiting = schema.ancestors.select { _1.is_a?(Class) && _1.respond_to?(:error_handlers) }.map { _1.error_handlers[:subclass_handlers] }
+      found = [] #: Array[untyped]
+      while (level = waiting.pop)
+        level.each do |klass, entry|
+          found << klass if entry[:handler]
+          waiting << entry[:subclass_handlers]
+        end
+      end
+      found.uniq
+    end
+
+    # Whether an error is of a class that neither Ruby nor graphql-ruby
+    # raises: the app or another gem defines it, and none of their bodies
+    # runs between the query and the method.
+    # @rbs error: untyped
+    #: (untyped) -> bool
+    def self.elsewhere?(error)
+      return false unless error.is_a?(Class) && !gem_module?(error) && (given = name(error))
+
+      file, = Object.const_source_location(given)
+      return false if file.nil? || %w[rubylibdir rubyarchdir].any? { file.start_with?("#{RbConfig::CONFIG.fetch(_1)}/") }
+
+      # The libraries that Ruby ships as gems, such as json and timeout.
+      shipped = Gem::Specification.default_stubs.map(&:name)
+      Gem.loaded_specs.none? { |gem, spec| shipped.include?(gem) && file.start_with?("#{spec.full_gem_path}/") }
+    end
+
+    # Whether a file outside graphql-ruby gives the method to a class or to
+    # anything it inherits.
+    # @rbs mod: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> bool
+    def self.own?(mod, name) = mod.ancestors.any? { |one| one.method_defined?(name, false) && !library?(one.instance_method(name)) }
+
+    # The methods of a query that say whether it is validated.
+    QUERYING = %i[initialize validate validate= static_validator valid? static_errors document prepare_ast with_prepared_ast].freeze #: Array[Symbol]
 
     # What a schema of the app may define itself. Each of these answers for
     # an object, a type, or an error, and none is handed the arguments.
@@ -123,6 +171,13 @@ module Sigfactory
       traces = [::GraphQL::Tracing::Trace, *below(::GraphQL::Tracing::Trace)]
       trace = traces.find { !library?(_1.instance_method(:validate)) }
       return "#{name(trace) || "a trace with no name"} answers validate itself" if trace
+
+      # Forwardable, and not a file of the gem, makes some of its methods.
+      query = ::GraphQL::Query
+      asked = query.instance_methods - Object.instance_methods + query.private_instance_methods(false) + [:initialize]
+      changed = below(query).find { |one| (one.ancestors - query.ancestors).any? { |mod| asked.any? { mod.method_defined?(_1, false) || mod.private_method_defined?(_1, false) } } }
+      changed ||= query if QUERYING.any? { !library?(query.instance_method(_1)) }
+      return "#{name(changed) || "a query with no name"} defines a method of a query itself" if changed
 
       own = %i[execute multiplex].find { !library?(schema.method(_1)) }
       own && "#{said} defines #{own}, which may turn the validation off"
@@ -199,10 +254,19 @@ module Sigfactory
       # @rbs @defaulted: Set[untyped]
       # @rbs @fields: Array[untyped]
       # @rbs @overridden: Hash[Array[untyped], Symbol?]
+      # @rbs @own: Hash[untyped, bool]
+      # @rbs @filtered: bool
+
+      # Whether the app says itself, for a request, which declarations there
+      # are. Its body then runs between the query and the method.
+      attr_reader :hiding #: bool
 
       #: () -> void
       def initialize
         @overridden = {}
+        @own = {}
+        # A schema's own visible? speaks for every declaration.
+        @filtered = GraphqlArguments.below(::GraphQL::Schema).any? { own?(_1.singleton_class) } || own?(::GraphQL::Schema.singleton_class)
         @inputs = GraphqlArguments.descendants(::GraphQL::Schema::InputObject)
         @fields = ObjectSpace.each_object(::GraphQL::Schema::Field).to_a
         @fields.each { |field| field.ensure_loaded if field.respond_to?(:ensure_loaded) }
@@ -210,8 +274,10 @@ module Sigfactory
         # The arguments inside the default of an input object take the
         # default's own values, with no validation.
         defaulted = definitions.select { _1.default_value? && input?(_1.type.unwrap) }.map { _1.type.unwrap }
+        types = [::GraphQL::Schema::InputObject, ::GraphQL::Schema::Enum, ::GraphQL::Schema::Scalar].flat_map { [_1, *GraphqlArguments.below(_1)] }
+        @hiding = @filtered || types.any? { own?(_1.singleton_class) } || [*definitions, *ObjectSpace.each_object(::GraphQL::Schema::EnumValue)].any? { own?(GraphqlArguments.behind(_1)) }
         loop do
-          inside = defaulted.flat_map { |input| input.all_argument_definitions.map { _1.type.unwrap }.select { |type| input?(type) } }
+          inside = defaulted.flat_map { |input| declared(input).map { _1.type.unwrap }.select { |type| input?(type) } }
           break if (inside - defaulted).empty?
 
           defaulted |= inside
@@ -230,10 +296,15 @@ module Sigfactory
           resolver.ancestors.take_while { !_1.equal?(::GraphQL::Schema::Resolver) }.each do |owner|
             next unless owner.method_defined?(:resolve, false) && !GraphqlArguments.gem_module?(owner) && (named = GraphqlArguments.name(owner))
 
+            above = ahead(resolver, owner)
             owner.instance_method(:resolve).parameters.each do |kind, keyword|
               next unless %i[key keyreq].include?(kind)
 
-              rows[[named, keyword.to_s]] << (given[keyword] || { reads: nil, empty: false, absent: true, enum: false, reason: "#{GraphqlArguments.name(resolver) || "a resolver with no name"} declares no argument for it" })
+              fact = given[keyword] || none("#{GraphqlArguments.name(resolver) || "a resolver with no name"} declares no argument for it")
+              fact = none("a class or module with no name defines resolve ahead of it") if above.include?(nil)
+              # A query that leaves out a keyword with no default never gets
+              # into the def.
+              rows[[named, keyword.to_s]] << fact.merge(absent: fact[:absent] && kind == :key, default: kind == :key, ahead: above.compact)
             end
           end
         end
@@ -247,7 +318,7 @@ module Sigfactory
         @inputs.flat_map do |input|
           next [] unless (named = GraphqlArguments.name(input))
 
-          input.all_argument_definitions.map(&:keyword).uniq.sort.map do |keyword|
+          declared(input).map(&:keyword).uniq.sort.map do |keyword|
             found = [input, *@inputs.select { _1 < input }].map { reader(_1, keyword) }
             { owner: named, name: keyword.to_s, **joined(found) }
           end
@@ -255,6 +326,56 @@ module Sigfactory
       end
 
       private
+
+      # The classes and modules whose `resolve` answers before the owner's,
+      # and hands it what it likes. Their texts say what, where the app
+      # holds them.
+      # @rbs resolver: untyped
+      # @rbs owner: untyped
+      #: (untyped, untyped) -> Array[String?]
+      def ahead(resolver, owner)
+        above = resolver.ancestors.take_while { !_1.equal?(owner) }
+        above.select { (_1.method_defined?(:resolve, false) || _1.private_method_defined?(:resolve, false)) && !GraphqlArguments.gem_module?(_1) }.map { GraphqlArguments.name(_1) }
+      end
+
+      # @rbs reason: String
+      #: (String) -> Hash[Symbol, untyped]
+      def none(reason) = { reads: nil, empty: false, absent: false, enum: false, default: false, ahead: [], reason: reason }
+
+      # Whether the app answers visible? for what a class makes, or for the
+      # class whose singleton class this is.
+      # @rbs mod: untyped
+      #: (untyped) -> bool
+      def own?(mod) = @own.fetch(mod) { @own[mod] = GraphqlArguments.own?(mod, :visible?) }
+
+      # Every definition of an argument that a query may meet on a class: the
+      # nearest of each name, and the ones above it where that one may be
+      # hidden from the query, since the next then answers.
+      # @rbs holder: untyped
+      #: (untyped) -> Array[untyped]
+      def declared(holder)
+        settled = Set.new #: Set[String]
+        holder.ancestors.select { _1.respond_to?(:own_arguments) }.flat_map do |one|
+          one.own_arguments.reject { |name, _| settled.include?(name) }.flat_map do |name, definitions|
+            definitions = [*definitions]
+            settled << name unless definitions.all? { hidden?(_1) }
+            definitions
+          end
+        end
+      end
+
+      # Whether a query may not see the argument: by the argument's own
+      # visible?, or by the one of its type.
+      # @rbs argument: untyped
+      #: (untyped) -> bool
+      def hidden?(argument)
+        return true if @filtered || argument.loads || own?(GraphqlArguments.behind(argument))
+
+        type = argument.type.unwrap
+        own?(type.singleton_class) || (type < ::GraphQL::Schema::Enum && type.all_enum_value_definitions.all? { own?(GraphqlArguments.behind(_1)) })
+      rescue StandardError
+        true
+      end
 
       # An app has thousands of fields and few classes of them.
       # @rbs mod: untyped
@@ -271,7 +392,8 @@ module Sigfactory
       def joined(found)
         reason = found.filter_map { _1[:reason] }.first
         reads = found.flat_map { _1[:reads].to_a }.uniq.sort
-        { reads: reason ? nil : reads, empty: found.any? { _1[:empty] }, absent: found.any? { _1[:absent] }, enum: found.any? { _1[:enum] }, reason: reason }
+        { reads: reason ? nil : reads, empty: found.any? { _1[:empty] }, absent: found.any? { _1[:absent] }, enum: found.any? { _1[:enum] },
+          default: found.any? { _1[:default] }, ahead: found.flat_map { _1[:ahead] }.uniq.sort, reason: reason }
       end
 
       # What the arguments of a resolver hand to its `resolve`, by keyword.
@@ -283,14 +405,14 @@ module Sigfactory
         broken = unread(resolver, fields, said)
         extras = [*resolver.extras, *fields.flat_map { |field| [*field.extras, *field.extensions.flat_map { _1.added_extras.to_a }] }]
         spread = resolver < ::GraphQL::Schema::HasSingleInputArgument
-        definitions = [*resolver.all_argument_definitions, *(fields.flat_map(&:all_argument_definitions) unless spread)].uniq(&:object_id)
+        definitions = [*declared(resolver), *(spread ? declared(resolver.input_type) : fields.flat_map { _1.own_arguments.values.flatten })].uniq(&:object_id)
         given = definitions.group_by(&:keyword).to_h do |keyword, ones|
           reason = broken
           reason ||= "#{keyword} is an extra of the field too" if extras.include?(keyword)
           reason ||= "#{said} defines load_#{keyword}" if resolver.method_defined?("load_#{keyword}") || resolver.private_method_defined?("load_#{keyword}")
-          [keyword, reason ? { reads: nil, empty: false, absent: false, enum: false, reason: reason } : joined(ones.map { fact(_1) })]
+          [keyword, reason ? none(reason) : joined(ones.map { fact(_1) })]
         end
-        extras.each { |extra| given[extra] ||= { reads: nil, empty: false, absent: false, enum: false, reason: "it is an extra of the field and no argument" } }
+        extras.each { |extra| given[extra] ||= none("it is an extra of the field and no argument") }
         given
       end
 
@@ -337,9 +459,9 @@ module Sigfactory
         reason = unread_input(input)&.then { |own| "#{said} defines #{own}, which a reader of an argument calls or graphql-ruby does before it" }
         reason ||= "#{said} is the type of an argument with a default, whose values take no validation" if @defaulted.include?(input)
         reason ||= "#{said} has a method #{keyword} of its own" unless input.method_defined?(keyword) && GraphqlArguments.library?(input.instance_method(keyword))
-        return { reads: nil, empty: false, absent: false, enum: false, reason: reason } if reason
+        return none(reason) if reason
 
-        found = joined(input.all_argument_definitions.select { _1.keyword == keyword }.map { fact(_1) })
+        found = joined(declared(input).select { _1.keyword == keyword }.map { fact(_1) })
         # A reader gives nil for an argument that the query leaves out.
         found.merge(empty: found[:empty] || found[:absent], absent: false)
       end
@@ -348,35 +470,40 @@ module Sigfactory
       # @rbs argument: untyped
       #: (untyped) -> Hash[Symbol, untyped]
       def fact(argument)
-        none = ->(reason) { { reads: nil, empty: false, absent: false, enum: false, reason: reason } }
         own = overridden(GraphqlArguments.behind(argument), ::GraphQL::Schema::Argument, DECLARING)
-        return none.("the class of the argument defines #{own}, which graphql-ruby calls on the way to the method") if own
-        return none.("the argument has a prepare, whose value the method gets") if argument.prepare
-        return none.("the argument loads an object of the app") if argument.loads
+        return none("the class of the argument defines #{own}, which graphql-ruby calls on the way to the method") if own
+        return none("the argument has a prepare, whose value the method gets") if argument.prepare
+        return none("the argument loads an object of the app") if argument.loads
 
-        return none.("the argument has a validator of the app's own, which may raise an error that a schema rescues") unless plain?(argument)
+        return none("the argument has a validator of the app's own, which may raise an error that a schema rescues") unless plain?(argument)
 
         required = argument.type.non_null?
         type = required ? argument.type.of_type : argument.type
-        return none.("a list may hold a nil that no declaration says") if type.list?
+        return none("a list may hold a nil that no declaration says") if type.list?
 
         reads, reason = gives(type)
-        return none.(reason) unless reads
+        return none(reason.to_s) unless reads
 
         emptied = false
         if argument.default_value? && !argument.default_value.nil?
-          return none.("the argument has a default that is an input object") if input?(type)
+          return none("the argument has a default that is an input object") if input?(type)
 
-          kind = GraphqlArguments::VALUES.fetch(type.coerce_isolated_input(argument.default_value).class.name, nil)
-          reads |= [kind] if kind
-          emptied = kind.nil?
+          given = type.coerce_isolated_input(argument.default_value)
+          chosen = type < ::GraphQL::Schema::Enum
+          # The cast of an enum's default gives nil where the value is hidden.
+          emptied = given.nil? || (chosen && (@filtered || type.all_enum_value_definitions.any? { own?(GraphqlArguments.behind(_1)) }))
+          kind = VALUES.fetch(given.class.name, nil)
+          return none("the argument has a default that is no plain value") if kind.nil? && !given.nil?
+
+          reads |= [kind] if kind && !chosen
         elsif argument.default_value?
           emptied = true
         end
         replaced = argument.replace_null_with_default? && !emptied
-        { reads: reads, empty: emptied || (!required && !replaced), absent: !required && !argument.default_value?, enum: type < ::GraphQL::Schema::Enum || false, reason: nil }
+        { reads: reads, empty: emptied || (!required && !replaced), absent: hidden?(argument) || (!required && !argument.default_value?), enum: type < ::GraphQL::Schema::Enum || false,
+          default: false, ahead: [], reason: nil }
       rescue StandardError => e
-        { reads: nil, empty: false, absent: false, enum: false, reason: "graphql-ruby raised #{e.class} when it was asked about the argument" }
+        none("graphql-ruby raised #{e.class} when it was asked about the argument")
       end
 
       # Whether each validator of an argument or an input object is one of
@@ -385,16 +512,18 @@ module Sigfactory
       #: (untyped) -> bool
       def plain?(holder) = holder.validators.all? { |one| GraphqlArguments.gem_module?(one.class) && one.singleton_methods.empty? }
 
-      # The classes that the cast of a type gives, or why they are not
+      # The classes, or the values of an enum, that the cast of a type gives, or why they are not
       # known.
       # @rbs type: untyped
       #: (untyped) -> [Array[String]?, String?]
       def gives(type)
         named = GraphqlArguments.name(type)
-        if named && (known = GIVES[named])
-          return [[known], nil] if type.equal?(Object.const_get(named)) && type.singleton_class.method_defined?(:coerce_input) && GraphqlArguments.library?(type.method(:coerce_input))
+        return [nil, "an ID is a text, and apps hand it to keys that are numbers"] if named == ID
 
-          return [nil, "#{named} has a cast of its own"]
+        if named && (known = GIVES[named])
+          return [[known], nil] if type.equal?(Object.const_get(named)) && !overridden(type.singleton_class, ::GraphQL::Schema::Scalar.singleton_class, DECLARING)
+
+          return [nil, "#{named} has a cast or a check of its own"]
         end
         return enum(type, named) if type < ::GraphQL::Schema::Enum
         return [nil, "#{named || "a type with no name"} is a type sigfactory does not know"] unless input?(type)
@@ -420,7 +549,24 @@ module Sigfactory
         kinds = values.map { VALUES[_1.value.class.name] }
         return [nil, "#{named} has a value that is no plain one"] if kinds.include?(nil) || kinds.empty?
 
-        [kinds.uniq, nil]
+        written = values.map { literal(_1.value) }.uniq
+        return [nil, "#{named} has more than #{WRITTEN_OUT} values"] if written.size > WRITTEN_OUT
+
+        [written, nil]
+      end
+
+      # The type of one value of an enum. A class would refuse right code,
+      # such as `order(created_at: direction)`, so it is the value itself
+      # where RBS surely reads it as Ruby does.
+      # @rbs value: untyped
+      #: (untyped) -> String
+      def literal(value)
+        case value
+        when Integer then value.to_s
+        when Symbol then value.match?(/\A[a-z_][a-zA-Z0-9_]*\z/) ? value.inspect : "::Symbol"
+        when String then value.match?(%r{\A[a-zA-Z0-9_ .,/+-]*\z}) ? "\"#{value}\"" : "::String"
+        else VALUES.fetch(value.class.name)
+        end
       end
 
       # @rbs type: untyped

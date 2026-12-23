@@ -152,7 +152,7 @@ The types take one thing for granted, which `sigfactory assumed` prints: a value
 It is off by default.
 
 `Sigfactory.graphql_type_arguments = true` types what a [GraphQL](https://graphql-ruby.org/) mutation or resolver gets, from the arguments it declares: `argument :count, Integer` makes the `count:` of `resolve` an `Integer`, and an input object's readers get their types the same way.
-It types integers, floats, strings, IDs, booleans, dates, times, enums, and input objects. A list stays untyped, since a query can put a nil in it.
+It types integers, floats, strings, booleans, dates, times, enums, and input objects. An enum's type is its values, such as `("paid" | "pending")`. A list stays untyped, since a query can put a nil in it, and so does an `ID`, a text that code hands to integer keys.
 A required argument has a type only where the schema sets `allow_legacy_invalid_variable_usages(false)`: without it, graphql-ruby accepts some queries that bring a nil there, with only a warning in the log.
 An argument with `prepare` or `loads`, and one that other code may give a value to, stays untyped, and `sigfactory untyped` gives the reason.
 The types stand on the code of graphql-ruby 2.6.16 and 2.6.17. An app on another version gets none until its code is read.
