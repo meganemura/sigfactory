@@ -165,7 +165,7 @@ class LocalNotesTest < Minitest::Test
   end
 
   def test_the_note_is_a_comment_at_the_end_of_its_line
-    assert_equal "def a\n  x = 1 # @type var x: untyped\n  x\nend", Sigfactory::Implements.given("def a\n  x = 1\n  x\nend", { 2 => %w[x untyped] })
+    assert_equal "def a\n  x = 1 # @type var x: untyped\n  x\nend", Sigfactory::Implements.locals("def a\n  x = 1\n  x\nend", { 2 => %w[x untyped] })
   end
 
   private
