@@ -107,7 +107,7 @@ module Sigfactory
     # is run as code, or of one given to ERB, nil where the text does not
     # give the string. A "partly" name
     # is one of which the text gives the start and the end, with a null
-    # character where the rest stands. An "affix" is a word of Elsewhere::AFFIXES.
+    # character where the rest stands. An "affix" is a word of Elsewhere::JOINERS.
     # A "builds" name is the string "new" where the call may run it as a
     # method: the word is a value of many a hash and comparison, so no other
     # string of it counts. An "again" name is a call of initialize written
@@ -455,11 +455,14 @@ module Sigfactory
     def self.public_opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
 
     # Why a library may run the method by a name that it joins, so that no
-    # text holds the name (Elsewhere.joined).
+    # text holds the name (Elsewhere.joined). open says that the method is
+    # public: the calls of a route's name, of NESTED, and of SECRET reach no
+    # other.
     # @rbs method: Method
     # @rbs names: Array[Name]
-    # : (Method, Array[Name]) -> String?
-    def self.joined: (Method, Array[Name]) -> String?
+    # @rbs open: bool
+    # : (Method, Array[Name], ?open: bool) -> String?
+    def self.joined: (Method, Array[Name], ?open: bool) -> String?
 
     # Why a call by a name that the text gives in part may run the method.
     # Such a name is never `send`, so the method takes just what is passed.
@@ -708,7 +711,7 @@ module Sigfactory
     # : (String, String, ?data: bool) -> Array[Name]
     def self.names_in: (String, String, ?data: bool) -> Array[Name]
 
-    # The words of Elsewhere::AFFIXES that a text holds. They count in a file that the
+    # The words of Elsewhere::JOINERS that a text holds. They count in a file that the
     # check does not read too.
     # @rbs path: String
     # @rbs text: String

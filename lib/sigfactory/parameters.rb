@@ -110,7 +110,7 @@ module Sigfactory
     # is run as code, or of one given to ERB, nil where the text does not
     # give the string. A "partly" name
     # is one of which the text gives the start and the end, with a null
-    # character where the rest stands. An "affix" is a word of Elsewhere::AFFIXES.
+    # character where the rest stands. An "affix" is a word of Elsewhere::JOINERS.
     # A "builds" name is the string "new" where the call may run it as a
     # method: the word is a value of many a hash and comparison, so no other
     # string of it counts. An "again" name is a call of initialize written
@@ -568,26 +568,39 @@ module Sigfactory
       end
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} names its method at run time, #{left}" if sent
 
-      ran = in_a_string(method, names) || in_part(method, names) || joined(method, names)
+      ran = in_a_string(method, names) || in_part(method, names) || joined(method, names, open: true)
       return "#{ran}, #{left}" if ran
 
       "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty? && loose(method, by_name).empty?
     end
 
     # Why a library may run the method by a name that it joins, so that no
-    # text holds the name (Elsewhere.joined).
+    # text holds the name (Elsewhere.joined). open says that the method is
+    # public: the calls of a route's name, of NESTED, and of SECRET reach no
+    # other.
     # @rbs method: Method
     # @rbs names: Array[Name]
-    #: (Method, Array[Name]) -> String?
-    def self.joined(method, names)
+    # @rbs open: bool
+    #: (Method, Array[Name], ?open: bool) -> String?
+    def self.joined(method, names, open: false)
       bare = called_as(method)
-      case Elsewhere.joined(bare)
-      when :writer then "a library may join the name #{bare} and hand it a value" if binds?(method, 1, [])
-      when :callback then "Rails may run #{bare} on an object given as a callback" if binds?(method, 1, [])
-      when :affix
-        affix = names.find { _1.how == "affix" }
-        affix && "the prefix or suffix of attribute methods at #{affix.path}:#{affix.line} may make the name #{bare}"
+      takes = binds?(method, 1, [])
+      word = ->(words) { names.find { _1.how == "affix" && words.include?(_1.name) } }
+      Elsewhere.joined(bare).each do |how|
+        case how
+        when :writer then return "a library may join the name #{bare} and hand it a value" if takes
+        when :callback then return "Rails may run #{bare} on an object given as a callback" if takes
+        when :route then return "Rails may run #{bare} for a link to a record" if open && method.parameters.any? { %w[req opt rest].include?(_1.kind) }
+        when :guard then return "Devise may run #{bare} with options" if takes || binds?(method, 0, %w[force])
+        when :nested, :secret
+          asked = word.([how == :nested ? Elsewhere::NESTED : Elsewhere::SECRET])
+          return "#{asked.name} at #{asked.path}:#{asked.line} may run #{bare} with a value" if asked && open && takes
+        when :affix
+          affix = word.(Elsewhere::AFFIXES)
+          return "the prefix or suffix of attribute methods at #{affix.path}:#{affix.line} may make the name #{bare}" if affix
+        end
       end
+      nil
     end
     private_class_method :joined
 
@@ -1197,16 +1210,16 @@ module Sigfactory
         affixes(path, text)
     end
 
-    # The words of Elsewhere::AFFIXES that a text holds. They count in a file that the
+    # The words of Elsewhere::JOINERS that a text holds. They count in a file that the
     # check does not read too.
     # @rbs path: String
     # @rbs text: String
     #: (String, String) -> Array[Name]
     def self.affixes(path, text)
-      return [] unless text.include?("attribute_method_")
+      return [] unless text.match?(/attribute_method_|#{Elsewhere::NESTED}|#{Elsewhere::SECRET}/o)
 
       text.scrub.each_line.with_index(1).flat_map do |line, at|
-        Elsewhere::AFFIXES.select { line.include?(_1) }.map { Name.new(path: path, line: at, owner: nil, name: _1, how: "affix", passes: nil, around: []) }
+        Elsewhere::JOINERS.select { line.include?(_1) }.map { Name.new(path: path, line: at, owner: nil, name: _1, how: "affix", passes: nil, around: []) }
       end
     end
 
