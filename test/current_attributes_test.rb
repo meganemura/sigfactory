@@ -107,4 +107,14 @@ class CurrentAttributesTest < Minitest::Test
     ["def shop = attributes[:shopper] = 1", "def shop = self", "def shop = keep(self)", "def shop = @attributes", "include Loud", "class << self\nend", "define_method(:shop) { 1 }", "def shop = send(\"shopper=\", 1)",
      "resets { attributes.clear }"].each { |body| assert_includes loose.(a: "#{head}#{body}\nend").to_s, "line 3 of a may reach", body }
   end
+
+  def test_an_untyped_call_of_attributes_that_cannot_write_them
+    read = ->(line, own = Set.new) { C.read_only_lines("a", line, own).map(&:last) }
+    ["one.attributes.slice(:shopper)", "one.attributes.except(:a).merge(b: 1)", "assert_equal [], one.attributes", "assert_not_includes one.attributes, 1"].each { |line| assert_equal [1], read.(line), line }
+    ["one.attributes.to_h", "one.attributes.tap { _1 }", "keep one.attributes", "one.attributes", "one.attributes = {}", "[one.attributes]", "it.assert_equal 1, one.attributes", "attributes.clear", "self.attributes = {}"].each { |line| assert_empty read.(line), line }
+    assert_empty read.("assert_equal [], one.attributes", Set["assert_equal"])
+    ["class Shelf\n  def fill\n    self.attributes = {}\n  end\nend", "module Shelf\n  private def fill\n    attributes[:a] = 1\n  end\nend"].each { |text| assert_equal [3], read.(text), text }
+    ["class Object\n  def fill\n    self.attributes = {}\n  end\nend", "class Shelf\n  def fill\n    one.instance_eval { self.attributes = {} }\n  end\nend", "class Shelf\n  def (it).fill\n    self.attributes = {}\n  end\nend",
+     "class Shelf\n  one.class_eval do\n    def fill = attributes[:a] = 1\n  end\nend"].each { |text| assert_empty read.(text), text }
+  end
 end

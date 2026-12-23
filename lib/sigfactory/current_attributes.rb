@@ -86,7 +86,17 @@ module Sigfactory
     # writes into.
     READS = %w[[] fetch dig key? has_key? include? member? value? has_value? keys values size length count empty? any?
                none? all? each each_pair each_key each_value map flat_map filter_map select reject find detect min_by
-               max_by sort_by sum to_a == !=].freeze #: Array[String]
+               max_by sort_by sum to_a == != slice except merge reject transform_values transform_keys stringify_keys
+               symbolize_keys with_indifferent_access as_json to_json].freeze #: Array[String]
+
+    # The assertions of Minitest and Active Support that compare what they
+    # are given and keep nothing of it.
+    ASSERTIONS = %w[assert_equal assert_not_equal refute_equal assert_includes assert_not_includes refute_includes assert_nil
+                    assert_not_nil refute_nil assert_empty assert_not_empty refute_empty].freeze #: Array[String]
+
+    # The classes whose methods every object answers, the instance of a
+    # class of attributes too.
+    EVERY_OBJECT = %w[Object Kernel BasicObject CurrentAttributes].freeze #: Array[String]
 
     # What the texts say of a class: the attributes that its plain
     # statements name, and those whose writer the class defines once, with a
@@ -232,26 +242,32 @@ module Sigfactory
       given.one? && (one = given.first).is_a?(Prism::LocalVariableReadNode) && one.name == value.name
     end
 
-    # Research (H11b): the lines of the text where every call of a reader
+    # The lines of the text where every call of a reader
     # named `attributes` with a receiver and no argument gives a value that
     # is only read: the receiver of a method of READS, an operand of `||`
     # or `&&` whose value is so, or a local variable that is written with
     # it and whose every read in its def is so. Such a call cannot hand
     # out the attributes of a CurrentAttributes for a key to write, so an
-    # untyped one leaves the readers closed.
+    # untyped one leaves the readers closed. Neither can a call on self in a
+    # def of some other class, whose self is never the instance; `loose`
+    # reads the class itself. A def that the texts give the name of an
+    # assertion may keep what it is given, so its name is in own.
     # @rbs path: String
     # @rbs text: String
-    #: (String, String) -> Array[[String, Integer]]
-    def self.read_only_lines(path, text)
+    # @rbs own: Set[String]
+    #: (String, String, ?Set[String]) -> Array[[String, Integer]]
+    def self.read_only_lines(path, text, own = Set.new)
+      return [] unless text.include?("attributes")
+
       tree = Tree.new(parents: {}, scopes: {}, calls: [])
       root = Prism.parse(text).value
       index(tree, root, nil, root)
       lines = tree.calls.group_by { _1.location.start_line }
-      lines.select { |_line, found| found.all? { read?(tree, _1, 0) } }.keys.map { [path, _1] }
+      lines.select { |_line, found| found.all? { on_self?(tree, _1) || (_1.name == :attributes && read?(tree, _1, 0, own)) } }.keys.map { [path, _1] }
     end
 
     # Each node's parent and the def it is written in, by object id, and
-    # the calls of a reader named `attributes` with a receiver.
+    # the calls of a reader named `attributes` and of its writer.
     Tree = Data.define(
       :parents, #: Hash[Integer, Prism::Node]
       :scopes, #: Hash[Integer, Prism::Node]
@@ -266,33 +282,61 @@ module Sigfactory
     def self.index(tree, node, parent, scope)
       tree.parents[node.object_id] = parent if parent
       tree.scopes[node.object_id] = scope
-      tree.calls << node if node.is_a?(Prism::CallNode) && node.name == :attributes && node.receiver && node.arguments.nil? && node.block.nil?
+      tree.calls << node if node.is_a?(Prism::CallNode) && ((node.name == :attributes && node.arguments.nil? && node.block.nil?) || node.name == :attributes=)
       inner = node.is_a?(Prism::DefNode) ? node : scope
       node.compact_child_nodes.each { index(tree, _1, node, inner) }
     end
+
+    # Whether the call is on the self of a def that stands in a class or
+    # module of its own, with no block around the call that may run on
+    # another object.
+    # @rbs tree: Tree
+    # @rbs node: Prism::CallNode
+    #: (Tree, Prism::CallNode) -> bool
+    def self.on_self?(tree, node)
+      return false unless node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+
+      around = tree.parents[node.object_id]
+      around = tree.parents[around.object_id] until around.nil? || around.is_a?(Prism::DefNode) || around.is_a?(Prism::BlockNode) || around.is_a?(Prism::LambdaNode)
+      return false unless around.is_a?(Prism::DefNode) && around.receiver.nil?
+
+      # `private def one` is an argument of a call in the body.
+      holder = tree.parents[around.object_id]
+      holder = tree.parents[holder.object_id] until holder.nil? || !passes_def?(holder)
+      (holder.is_a?(Prism::ClassNode) || holder.is_a?(Prism::ModuleNode)) && !EVERY_OBJECT.include?(holder.constant_path.slice.split("::").last.to_s)
+    end
+
+    # Whether a def under the node still stands in the body around the node.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.passes_def?(node) = node.is_a?(Prism::StatementsNode) || node.is_a?(Prism::ArgumentsNode) || (node.is_a?(Prism::CallNode) && node.receiver.nil?)
 
     # Whether the value of the node is only read. depth bounds the walk
     # through operands and locals.
     # @rbs tree: Tree
     # @rbs node: Prism::Node
     # @rbs depth: Integer
-    #: (Tree, Prism::Node, Integer) -> bool
-    def self.read?(tree, node, depth)
+    # @rbs own: Set[String]
+    #: (Tree, Prism::Node, Integer, Set[String]) -> bool
+    def self.read?(tree, node, depth, own)
       return false if depth > 8
 
       parent = tree.parents[node.object_id]
       case parent
       when Prism::CallNode
         parent.receiver.equal?(node) && READS.include?(parent.name.to_s)
+      when Prism::ArgumentsNode
+        call = tree.parents[parent.object_id]
+        call.is_a?(Prism::CallNode) && call.receiver.nil? && ASSERTIONS.include?(call.name.to_s) && !own.include?(call.name.to_s)
       when Prism::StatementsNode
         # A statement list gives its last value; one in the middle is dropped.
-        !parent.body.last.equal?(node) || read?(tree, parent, depth + 1)
+        !parent.body.last.equal?(node) || read?(tree, parent, depth + 1, own)
       when Prism::OrNode, Prism::AndNode, Prism::ParenthesesNode
-        read?(tree, parent, depth + 1)
+        read?(tree, parent, depth + 1, own)
       when Prism::LocalVariableWriteNode
         uses = [] #: Array[Prism::Node]
         local_uses(tree.scopes.fetch(node.object_id), parent.name, uses)
-        uses.all? { _1.is_a?(Prism::LocalVariableReadNode) && read?(tree, _1, depth + 1) }
+        uses.all? { _1.is_a?(Prism::LocalVariableReadNode) && read?(tree, _1, depth + 1, own) }
       else
         false
       end
@@ -398,8 +442,8 @@ module Sigfactory
 
       BY_KEY.each do |name|
         keyed = by_name.fetch(name, []).find do |call|
-          # An untyped reader whose value is only read writes no key (H11b).
-          kept = name == "attributes" && call.arguments.empty? && read_only.include?([call.path, call.line])
+          # An untyped reader whose value is only read writes no key.
+          kept = read_only.include?([call.path, call.line])
           on?(attribute, call) || (call.kind != "typed" && !kept)
         end
         return "the call of #{name} at #{keyed.path}:#{keyed.line} may write attributes by key, #{LEFT}" if keyed

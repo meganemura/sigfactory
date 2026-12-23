@@ -87,6 +87,14 @@ module Sigfactory
     # writes into.
     READS: Array[String]
 
+    # The assertions of Minitest and Active Support that compare what they
+    # are given and keep nothing of it.
+    ASSERTIONS: Array[String]
+
+    # The classes whose methods every object answers, the instance of a
+    # class of attributes too.
+    EVERY_OBJECT: Array[String]
+
     # What the texts say of a class: the attributes that its plain
     # statements name, and those whose writer the class defines once, with a
     # `super` that hands the value on before anything else.
@@ -144,20 +152,24 @@ module Sigfactory
     # : (Prism::DefNode) -> bool
     def self.hands_on?: (Prism::DefNode) -> bool
 
-    # Research (H11b): the lines of the text where every call of a reader
+    # The lines of the text where every call of a reader
     # named `attributes` with a receiver and no argument gives a value that
     # is only read: the receiver of a method of READS, an operand of `||`
     # or `&&` whose value is so, or a local variable that is written with
     # it and whose every read in its def is so. Such a call cannot hand
     # out the attributes of a CurrentAttributes for a key to write, so an
-    # untyped one leaves the readers closed.
+    # untyped one leaves the readers closed. Neither can a call on self in a
+    # def of some other class, whose self is never the instance; `loose`
+    # reads the class itself. A def that the texts give the name of an
+    # assertion may keep what it is given, so its name is in own.
     # @rbs path: String
     # @rbs text: String
-    # : (String, String) -> Array[[String, Integer]]
-    def self.read_only_lines: (String, String) -> Array[[ String, Integer ]]
+    # @rbs own: Set[String]
+    # : (String, String, ?Set[String]) -> Array[[String, Integer]]
+    def self.read_only_lines: (String, String, ?Set[String]) -> Array[[ String, Integer ]]
 
     # Each node's parent and the def it is written in, by object id, and
-    # the calls of a reader named `attributes` with a receiver.
+    # the calls of a reader named `attributes` and of its writer.
     class Tree < Data
       attr_reader parents(): Hash[Integer, Prism::Node]
 
@@ -180,13 +192,27 @@ module Sigfactory
     # : (Tree, Prism::Node, Prism::Node?, Prism::Node) -> void
     def self.index: (Tree, Prism::Node, Prism::Node?, Prism::Node) -> void
 
+    # Whether the call is on the self of a def that stands in a class or
+    # module of its own, with no block around the call that may run on
+    # another object.
+    # @rbs tree: Tree
+    # @rbs node: Prism::CallNode
+    # : (Tree, Prism::CallNode) -> bool
+    def self.on_self?: (Tree, Prism::CallNode) -> bool
+
+    # Whether a def under the node still stands in the body around the node.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.passes_def?: (Prism::Node) -> bool
+
     # Whether the value of the node is only read. depth bounds the walk
     # through operands and locals.
     # @rbs tree: Tree
     # @rbs node: Prism::Node
     # @rbs depth: Integer
-    # : (Tree, Prism::Node, Integer) -> bool
-    def self.read?: (Tree, Prism::Node, Integer) -> bool
+    # @rbs own: Set[String]
+    # : (Tree, Prism::Node, Integer, Set[String]) -> bool
+    def self.read?: (Tree, Prism::Node, Integer, Set[String]) -> bool
 
     # Every node in the scope that reads or writes the local variable,
     # other than its plain writes.

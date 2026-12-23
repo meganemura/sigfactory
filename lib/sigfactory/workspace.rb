@@ -4567,7 +4567,8 @@ module Sigfactory
         reached_past = CurrentAttributes.loose(every_text, answered)
         current = current.map { |each| (why = reached_past[each.owner.delete_prefix("::")]) && each.open.nil? ? each.with(open: why) : each }
       end
-      current_reads = current.empty? ? [] : texts.flat_map { |path, text| CurrentAttributes.read_only_lines(path, text) } #: Array[[String, Integer]]
+      own_assertions = current.empty? ? Set.new : CurrentAttributes::ASSERTIONS.select { |name| every_text.any? { |_, text| text.match?(/\bdef #{name}\b/) } }.to_set #: Set[String]
+      current_reads = current.empty? ? [] : texts.flat_map { |path, text| CurrentAttributes.read_only_lines(path, text, own_assertions) } #: Array[[String, Integer]]
       current_rows = [] #: Array[Results::Decision]
       current_marks = "" #: String
       # The marks alone, with no other change. The post-loop
