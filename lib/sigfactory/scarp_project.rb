@@ -526,7 +526,7 @@ module Sigfactory
     # A keyword splat of a plain call does not count: since `--with-fixes`
     # scarp weighs every such call against the overloads itself, whatever
     # the splat's type, and marks the result where they disagree. It weighs
-    # no `super`, so one there still counts.
+    # no `super` before 0.4.2, so one there still counts.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
     # @rbs root: untyped
