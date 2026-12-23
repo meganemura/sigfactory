@@ -59,6 +59,21 @@ Before anything was built, the signatures were written by hand from the first ve
 `sigfactory check` printed four more lines in all. One was false: `app/models/comment.rb:242` of Lobsters passes a `score` that `self.score ||= 1` set two lines above, and the checker still gives it a nil. The seventh condition is there for such a line.
 tydy, asked to rename `Book#press`, stopped at both calls through the interface, since a `Book` may stand behind it. An interface alone therefore frees no name.
 
+## What the rule gives as built
+
+With `SIGFACTORY_INTERFACES=1` and types from bodies on, on the same four applications:
+
+| application | parameters | one signature only | with overloads | of these counted |
+| --- | ---: | ---: | ---: | ---: |
+| Writebook | 259 | 50 | 64 | 62 |
+| Campfire | 436 | 108 | 140 | 137 |
+| Lobsters | 426 | 106 | 171 | 169 |
+| CodeTriage | 181 | 36 | 47 | 43 |
+| all | 1,302 | 300 | 422 | 411 |
+
+`sigfactory check` printed the same lines with the switch on and off in each, and plain scarp named an interface in none. At Steep's lowest severity the checkers print `Unknown key ... is given to a record type` for a keyword passed to any method with the parameters `(?)`, which the methods of the interfaces have too. Steep leaves that severity out by default.
+Of the parameters that stay open, 863 have no method that is called on them on every way through the body.
+
 ## One loaded class
 
 The last column counts the parameters for which one class that the booted application holds, with its subclasses, has every method of S.
