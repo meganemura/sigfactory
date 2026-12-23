@@ -65,7 +65,7 @@
           "gem": "activerecord",
           "path": "lib/active_record/locking/pessimistic.rb",
           "shape": "(*untyped args)",
-          "type": "[A] (*untyped, **untyped) { () -> A } -> A?",
+          "type": "[A] (*untyped, **untyped) { () -> A } -> A? | (*untyped, **untyped) ?{ () -> untyped } -> untyped",
           "defined_by": null,
           "statement": null,
           "reads": null,

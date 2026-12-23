@@ -55,8 +55,10 @@ module Contracts
 
     # with_lock runs its block in a transaction of the record, after lock!,
     # which gives nothing to the block. The record's own transaction and its
-    # class's are what it calls, so one of the app takes the type away.
-    gives "ActiveRecord::Locking::Pessimistic#with_lock", "[A] (*untyped, **untyped) { () -> A } -> A?",
+    # class's are what it calls, so one of the app takes the type away. A block
+    # handed on may be nil, which with_lock does not need written: the second
+    # overload takes it, and says nothing of the value.
+    gives "ActiveRecord::Locking::Pessimistic#with_lock", "[A] (*untyped, **untyped) { () -> A } -> A? | (*untyped, **untyped) ?{ () -> untyped } -> untyped",
       by: ["ActiveRecord::Locking::Pessimistic#with_lock", "ActiveRecord::Transactions#transaction", *BY],
       calls: ["ActiveRecord::Transactions#transaction", "ActiveRecord::Transactions::ClassMethods#transaction"]
 
