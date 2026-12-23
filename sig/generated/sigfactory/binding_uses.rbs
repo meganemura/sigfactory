@@ -37,9 +37,6 @@ module Sigfactory
     # The calls that run a string in the frame they stand in.
     EVALS: Array[Symbol]
 
-    # The calls that open a class for the block they take.
-    OPENS: Array[Symbol]
-
     # What a string of code may call to write a local with no write of its
     # own, by a call or by a name.
     RUNS: Array[Symbol]
@@ -47,23 +44,32 @@ module Sigfactory
     # The calls that take the name of the method to call.
     BY_NAME: Array[Symbol]
 
-    # procs names the classes and modules whose methods a Proc answers. A
-    # bare `binding` in one of those may be the frame of a caller's block,
-    # and only the booted app knows them all.
+    # A bare `binding` in a method that a Proc answers may be the frame of a
+    # caller's block too. A text shows that only of a method it puts on one
+    # object, as `def block.frame`; of the others Reflect asks the methods
+    # themselves (own?), since a class may be opened under any name.
     # @rbs text: String
     # @rbs asserts: bool
-    # @rbs procs: Array[String]
-    # : (String, ?asserts: bool, ?procs: Array[String]) -> Integer?
-    def self.writer: (String, ?asserts: bool, ?procs: Array[String]) -> Integer?
+    # : (String, ?asserts: bool) -> Integer?
+    def self.writer: (String, ?asserts: bool) -> Integer?
 
     # The nodes a condition only tests.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> Array[Prism::Node]
     def self.tested: (Prism::Node) -> Array[Prism::Node]
 
+    # Whether the method that a text writes on the line may take the Binding
+    # of the object that answers it, which is the frame of the block where
+    # that object is a Proc. A line with no def or block on it is of a
+    # method made from a string, so any `binding` in the text counts.
+    # @rbs text: String
+    # @rbs line: Integer
+    # : (String, Integer) -> bool
+    def self.own?: (String, Integer) -> bool
+
     # Whether the call gives the Binding of a frame that is not the call's
     # own. A bare `binding` is the text's own frame, except in a method of
-    # Proc, where it is the Proc's.
+    # a Proc, where it is the Proc's.
     # @rbs node: Prism::CallNode
     # @rbs in_proc: bool
     # : (Prism::CallNode, bool) -> bool
@@ -85,14 +91,6 @@ module Sigfactory
     # : (Prism::Node?, Prism::Node?) -> bool
     def self.ignores?: (Prism::Node?, Prism::Node?) -> bool
 
-    # Whether a Proc may answer the methods of the class or the module. A
-    # path may start at any class around it.
-    # @rbs node: Prism::ClassNode | Prism::ModuleNode
-    # @rbs nesting: Array[String]
-    # @rbs procs: Array[String]
-    # : (Prism::ClassNode | Prism::ModuleNode, Array[String], Array[String]) -> bool
-    def self.proc?: (Prism::ClassNode | Prism::ModuleNode, Array[String], Array[String]) -> bool
-
     # Whether a symbol or a string is the name `binding`.
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
@@ -111,14 +109,6 @@ module Sigfactory
     # @rbs argument: Prism::Node
     # : (Prism::Node) -> Array[Prism::Node]
     def self.delegated: (Prism::Node) -> Array[Prism::Node]
-
-    # Whether the block of the call defines methods that a Proc answers. A
-    # block or a string that runs on an object with instance_eval is not asked:
-    # Rack and Sprockets take a binding so, of an object of their own.
-    # @rbs node: Prism::CallNode
-    # @rbs procs: Array[String]
-    # : (Prism::CallNode, Array[String]) -> bool
-    def self.opens?: (Prism::CallNode, Array[String]) -> bool
 
     # Whether an object that code runs on may be a Proc the caller made: it
     # is no constant and not the text's own self.

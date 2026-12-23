@@ -11,7 +11,6 @@ class BindingUsesTest < Minitest::Test
     [
       "block.binding.local_variable_set(:size, nil)", "block.binding", "keep(block.binding)", "frame = block.binding", "block&.binding&.irb",
       "block.binding.eval(code)", "block.binding.eval(\"size = 1\")", "eval(code, block.binding)", "block.binding.send(name, :size)", "block.binding.tap { keep(_1) }",
-      "class Proc\n  def frame = binding\nend", "class ::Proc\n  def frame = self.binding\nend",
       "set_trace_func(handler)", "set_trace_func(proc { |*all| keep(all) })", "set_trace_func(proc { |event, file, line, id, frame, owner| keep(frame) })", "set_trace_func(proc { keep(_5) })",
       "set_trace_func(method(:trace).to_proc)", "def trace(event, file, line, id, frame, owner) = keep(frame)\nset_trace_func(method(:trace).to_proc)",
       "def trace(event, file, line, id, frame, owner) = super\nset_trace_func(method(:trace))"
@@ -22,7 +21,7 @@ class BindingUsesTest < Minitest::Test
   def test_a_read_and_a_binding_of_the_texts_own_are_quiet
     [
       "block.binding.local_variable_get(:size)", "block.binding.receiver", "block.binding.local_variables.size", "block.binding.eval(\"self\")", "eval(\"__FILE__\", block.binding)",
-      "keep if block.binding", "binding", "template.result(binding)", "class Proc\n  class Kept\n    def frame = binding\n  end\nend",
+      "keep if block.binding", "binding", "template.result(binding)",
       # A compiler's own binding, which is no Binding.
       "compiler.binding.bound_variables", "socket.binding(1)",
       "set_trace_func(nil)", "set_trace_func(proc { |event, file, line| keep(line) })", "set_trace_func(->(event, file, line, id, frame, owner) { keep(line) })",
@@ -44,18 +43,17 @@ class BindingUsesTest < Minitest::Test
     ].each { assert_nil Uses.writer(_1), _1 }
   end
 
-  def test_a_bare_binding_in_a_method_that_a_proc_answers_counts
-    [
-      "class Kept < Proc\n  def frame = binding\nend", "Proc.class_eval do\n  def frame = binding\nend", "Proc.define_method(:frame) { binding }",
-      "refine Proc do\n  def frame = binding\nend", "def block.frame = binding", "class << block\n  def frame = binding\nend"
-    ].each { assert Uses.writer(_1), _1 }
-    ["def self.frame = binding", "class << self\n  def frame = binding\nend", "Box.class_eval do\n  def frame = binding\nend"].each { assert_nil Uses.writer(_1), _1 }
+  def test_a_bare_binding_in_a_method_that_a_text_puts_on_one_object_counts
+    ["def block.frame = binding", "class << block\n  def frame = binding\nend", "block.define_singleton_method(:frame) { binding }"].each { assert Uses.writer(_1), _1 }
+    # Whether a Proc answers the method of a class is asked of the method.
+    ["def self.frame = binding", "class << self\n  def frame = binding\nend", "define_singleton_method(:frame) { binding }", "class Proc\n  def frame = binding\nend"].each { assert_nil Uses.writer(_1), _1 }
+  end
 
-    # Which modules a Proc includes is the booted app's to say.
-    text = "module Lib\n  module Frame\n    def frame = binding\n  end\nend\n"
-    assert_nil Uses.writer(text)
-    assert_equal 3, Uses.writer(text, procs: ["Lib::Frame", "Proc"])
-    assert_nil Uses.writer(text, procs: ["Other::Frame", "Proc"])
+  def test_a_method_that_takes_the_binding_of_its_own_object_is_read_at_its_line
+    text = "class Proc\n  def frame = binding\n  def size = 1\n  define_method(:kept) { self.binding }\n  class_eval \"def put = binding\"\nend\n"
+    [2, 4, 5].each { assert Uses.own?(text, _1), _1 }
+    refute Uses.own?(text, 3)
+    refute Uses.own?("class Object\n  attr_reader :size\nend\n", 2)
   end
 
   def test_a_string_of_code_that_runs_another_and_a_trace_of_a_thread_count

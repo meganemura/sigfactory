@@ -2916,10 +2916,10 @@ def self.grape_check_entities = @grape_check_entities
       gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }
       ruby = RbConfig::CONFIG.values_at("rubylibdir", "rubyarchdir").compact.filter_map { real(_1) }.map { "#{_1}/" }
       own = "#{File.realpath(__dir__ || ".")}/"
-      # What a Proc, or an object of a class below it, asks for a method.
-      procs = ObjectSpace.each_object(Proc.singleton_class).flat_map { Module.instance_method(:ancestors).bind_call(_1) }.uniq.filter_map { Namespaces::MODULE_NAME.bind_call(_1) }.sort
-      $LOADED_FEATURES.sort.each do |feature|
-        next unless feature.end_with?(".rb") && (file = real(feature)) && !file.start_with?(own)
+      # Where a library file is, or nil for one that is not asked: the app's
+      # own, which FrameWrites reads, sigfactory's, and a prompt's.
+      placed = lambda do |file|
+        next if file.start_with?(own)
 
         dir, name = gems.select { file.start_with?(_1.first) }.max_by { _1.first.size }
         unless dir
@@ -2928,13 +2928,44 @@ def self.grape_check_entities = @grape_check_entities
           dir = ruby.find { file.start_with?(_1) } || "#{File.dirname(file)}/"
           name = file.delete_prefix(dir).split("/").first.to_s.delete_suffix(".rb")
         end
-        next if BindingUses::PROMPTS.include?(name)
+        "#{name} #{file.delete_prefix(dir)}" unless BindingUses::PROMPTS.include?(name)
+      end
+      $LOADED_FEATURES.sort.each do |feature|
+        next unless feature.end_with?(".rb") && (file = real(feature)) && (at = placed.call(file))
 
-        at = "#{name} #{file.delete_prefix(dir)}"
-        line = BindingUses.writer(File.read(file, encoding: "UTF-8"), asserts: at == BindingUses::ASSERTIONS_FILE, procs:) or next
+        line = BindingUses.writer(File.read(file, encoding: "UTF-8"), asserts: at == BindingUses::ASSERTIONS_FILE) or next
         return "#{at}:#{line}"
       end
+      proc_methods.each do |name, file, line|
+        # A method of a string that names no file shows no text to read, so
+        # it counts, unless the text that ran the string is not asked.
+        ran = file[/\A\(eval at (.+):\d+\)\z/, 1]
+        path = real(ran || file) or return "#{name} #{file}"
+        at = placed.call(path) or next
+        return "#{at}:#{line}" if ran || BindingUses.own?(File.read(path, encoding: "UTF-8"), line)
+      end
       nil
+    end
+
+    # Each method that a Proc, or an object of a class below it, answers and
+    # that Ruby code wrote, a refinement's included, with its place. The
+    # methods are asked and not the texts, since a text may open Proc under
+    # any name, or from a string.
+    #: () -> Array[[String, String, Integer]]
+    def self.proc_methods
+      owners = ObjectSpace.each_object(Proc.singleton_class).flat_map { Module.instance_method(:ancestors).bind_call(_1) }.uniq
+      owners += ObjectSpace.each_object(Refinement).select { owners.include?(_1.target) }
+      methods = owners.flat_map do |owner|
+        names = %i[instance_methods private_instance_methods].flat_map { Module.instance_method(_1).bind_call(owner, false) }
+        names.filter_map do |name|
+          file, line = Module.instance_method(:instance_method).bind_call(owner, name).source_location
+          next unless file && line && !file.start_with?("<internal:")
+
+          place = [name.to_s, file, line] #: [String, String, Integer]
+          place
+        end
+      end
+      methods.uniq.sort
     end
 
     # Each module with no name that extends ActiveSupport::Concern and has
