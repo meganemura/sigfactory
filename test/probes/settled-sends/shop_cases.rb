@@ -6,7 +6,7 @@
 # Each form here settles its names, or says them, so one copy serves them all.
 # A send that is not settled opens every private method of the copy and would
 # hide the rest: test/settled_sends_test.rb has those forms.
-# SS1, SS6, and SS5 are the controls, which keep their type.
+# SS1 and SS5 are the controls, which keep their type.
 crate = ->(name, code, more = "") { "class #{name}\n  def one = held_#{name.downcase}(1)\n\n  #{code}\n\n  private\n\n  def held_#{name.downcase}(item) = @kept = item\nend\n#{more}" }
 send_to = ->(name, word = "relay_#{name.downcase}") { "def #{word}(target) = send(target, :odd)" }
 APP = lambda do |name, code, more = "", files = {}|
@@ -29,6 +29,6 @@ CASES = [
   ["SS2 a script that writes the name", nil, ":odd", "Named#held_named"],
   ["SS3 a template that writes the name", nil, ":odd", "Page#held_page"],
   ["SS4 a send in a template", nil, ":odd", "Plate#held_plate"],
-  ["SS6 a call on another receiver and a comment in a script", nil, "1", "Apart#held_apart"],
+  ["SS5 a call on another receiver and a comment in a script", nil, "1", "Apart#held_apart"],
   ["SS6 a call on self in parentheses", nil, ":odd", "Inner#held_inner"]
 ].freeze
