@@ -51,11 +51,13 @@ module Sigfactory
     # The defs of the texts that another definition may replace, by path and
     # line, each with the reason. A def not listed is closed under
     # METHOD_PREMISE.
-    # With static, under the static hypothesis (Redefined.places).
+    # With static, under the static hypothesis (Redefined.places). among has
+    # the definitions that count, where other files hold some too.
     # @rbs texts: Hash[String, String]
     # @rbs static: bool
-    #: (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
-    def self.replaceable_defs(texts, static: false) = Redefined.places(texts, static:)
+    # @rbs among: Array[Redefined::Definition]?
+    #: (Hash[String, String], ?static: bool, ?among: Array[Redefined::Definition]?) -> Hash[[String, Integer], String]
+    def self.replaceable_defs(texts, static: false, among: nil) = Redefined.places(texts, static:, among:)
 
     # Whether a definition of the texts, by a def or another way, on any
     # owner and either side, may give the name a body of the texts own,
@@ -67,6 +69,19 @@ module Sigfactory
     #: (Hash[String, String], String, ?definitions: Array[Redefined::Definition]) -> bool
     def self.may_define?(texts, name, definitions: Redefined.definitions(texts))
       definitions.any? { _1.names.nil? || gives?(_1, name) }
+    end
+
+    # Whether a definition of the texts may give the name a body in place of
+    # Ruby's own or a library's, while the app runs: one that gives the name, or one
+    # whose name the text does not say, as `define_method("ra" + "nd")`. A
+    # prepend is none by itself, as for `directive`, nor is a load of a path
+    # the text does not say: the texts hold every file of the app, and what a
+    # file defines is read there.
+    # @rbs texts: Hash[String, String]
+    # @rbs name: String
+    #: (Hash[String, String], String) -> bool
+    def self.may_replace?(texts, name)
+      Redefined.definitions(texts).any? { _1.names.nil? ? !_1.label.start_with?("prepend", "load of a computed path") : gives?(_1, name) }
     end
 
     # Whether the definition's text gives the name: as one it defines, or
@@ -248,6 +263,11 @@ module Sigfactory
       found unless once.any? && swapped?(texts, once, boot)
     end
 
+    # The key of variables_written that says which modules code run after the
+    # boot mixes in (mixed_later): their last names, or ANY_MODULE.
+    MIXED = "modules mixed in after the boot" #: String
+    ANY_MODULE = "*" #: String
+
     # What the boot ran of the blocks that a text hands to a call: the load
     # hooks it ran, and the names of the calls with a block and of the
     # constants, of those that this module knows as Ruby's or Rails', that
@@ -264,7 +284,7 @@ module Sigfactory
     # @rbs definitions: Array[Redefined::Definition]
     #: (Hash[String, String], Set[String], Array[Redefined::Definition]) -> Boot
     def self.boot(texts, hooks, definitions)
-      asked = [*BODIES, *BOOT_CALLS, :new, :configure, :on_load, :singleton_class].map(&:to_s)
+      asked = [*BODIES, *BOOT_CALLS, :new, :configure, :on_load, :singleton_class, :each].map(&:to_s)
       own = asked.select { |name| definitions.any? { gives?(_1, name) && (name != "new" || (_1.owners || []).any? { |owner| MAKERS.include?(owner.split("::").last) }) } }
       constants = MAKERS.select { |name| texts.each_value.any? { _1.match?(/\b(?:class|module)\s+(?:\w+::)*#{name}\b|\b#{name}\s*(?:\|\|)?=[^=~]/) } }
       Boot.new(hooks:, own: [*own, *constants].to_set, made: made(texts, definitions))
@@ -594,8 +614,9 @@ module Sigfactory
     # app's own `configure`, and a load hook that the boot ran. A name that
     # a text defines is not Ruby's, and `tap` and `then` are left out, since
     # a library's object may have its own. An `each` runs its block for no
-    # element of an empty list, and a load hook of a class that the boot
-    # did not load runs its block later, if ever.
+    # element of an empty list, so only one on a list that the text writes
+    # with an element counts, and a load hook of a class that the boot did
+    # not load runs its block later, if ever.
     #: (Prism::CallNode, Boot) -> bool
     def self.runs_block?(call, boot)
       return false if boot.own.include?(call.name.to_s) && call.name != :new
@@ -605,6 +626,7 @@ module Sigfactory
       case call.name
       when :new then MAKERS.include?(receiver) && !boot.own.include?(receiver) && !boot.own.include?("new")
       when :configure then receiver == "Rails.application"
+      when :each then given.is_a?(Prism::ArrayNode) && given.elements.any? { !_1.is_a?(Prism::SplatNode) }
       when :on_load
         named = call.arguments&.arguments&.first
         receiver == "ActiveSupport" && named.is_a?(Prism::SymbolNode) && boot.hooks.include?(named.unescaped)
@@ -627,19 +649,26 @@ module Sigfactory
 
     # Whether a statement may end the code around it before the next one runs:
     # one with a return, a next, a throw, or a raise outside every def in it.
+    # A next, a break, or a redo in a block of the statement, as in
+    # `validate { next if draft? }`, ends that block or the call that runs it.
     #: (Prism::Node) -> bool
     def self.leaves?(statement)
-      pending = [statement] #: Array[Prism::Node]
-      while (node = pending.pop)
-        return true if JUMPS.any? { node.is_a?(_1) } || (node.is_a?(Prism::CallNode) && LEAVING_CALLS.include?(node.name))
+      pending = [[statement, false]] #: Array[[Prism::Node, bool]]
+      while (entry = pending.pop)
+        node, inside = entry
+        return true if (inside ? JUMPS - OF_BLOCKS : JUMPS).any? { node.is_a?(_1) } || (node.is_a?(Prism::CallNode) && LEAVING_CALLS.include?(node.name))
+        next if node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
 
-        pending.concat(node.compact_child_nodes) unless node.is_a?(Prism::DefNode) || node.is_a?(Prism::LambdaNode)
+        inside ||= node.is_a?(Prism::BlockNode)
+        node.compact_child_nodes.each { pending << [_1, inside] }
       end
       false
     end
     private_class_method :leaves?
 
     JUMPS = [Prism::ReturnNode, Prism::BreakNode, Prism::NextNode, Prism::RedoNode, Prism::RetryNode].freeze #: Array[singleton(Prism::Node)]
+    # The jumps that end a block, not the code around it.
+    OF_BLOCKS = [Prism::BreakNode, Prism::NextNode, Prism::RedoNode].freeze #: Array[singleton(Prism::Node)]
     LEAVING_CALLS = %i[raise fail throw exit exit! abort].freeze #: Array[Symbol]
 
     #: (String) -> bool

@@ -69,7 +69,7 @@ class ContractTypesTest < Minitest::Test
       File.write(file, "module Extra\n  def self.controller_path = 1\n  def self.lookup = 2\nend")
       assert_equal({ "#lookup" => "app.rb:3" }, check.call)
       File.write(file, "def later = target.prepend(Extra)")
-      assert_equal({ "#controller_path" => "app.rb:1", "#lookup" => "app.rb:1" }, check.call)
+      assert_equal({ "#controller_path" => "app.rb:1", "#lookup" => "app.rb:1", Sigfactory::ClosedWorld::MIXED => "Extra" }, check.call)
       File.write(file, "")
       assert_empty check.call
     end

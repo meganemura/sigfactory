@@ -71,9 +71,11 @@ module Sigfactory
     # reaches a Binding at most, and another one has to write through it,
     # with an argument: the texts count where they hold both.
     # @rbs texts: Hash[String, String]
+    # numbers says that every `id` of the app is a number (numbers?).
     # @rbs unread: Array[String]
-    #: (Hash[String, String], ?Array[String]) -> String?
-    def self.anywhere(texts, unread = [])
+    # @rbs numbers: bool
+    #: (Hash[String, String], ?Array[String], ?numbers: bool) -> String?
+    def self.anywhere(texts, unread = [], numbers: false)
       gives = nil #: String?
       takes = nil #: String?
       texts.sort.each do |path, text|
@@ -85,7 +87,7 @@ module Sigfactory
 
           next
         end
-        found, giver, taker = reach(result.value)
+        found, giver, taker = reach(result.value, numbers)
         return "#{path}:#{found}" if found
 
         gives ||= "#{path}:#{giver}" if giver
@@ -95,6 +97,10 @@ module Sigfactory
 
       "#{gives} and #{takes}" if gives && takes
     end
+
+    # Whether a text may put an id into the code of an assertion.
+    #: (String) -> bool
+    def self.puts_id?(text) = text.include?(".id}") && BindingUses::ASSERTIONS.any? { text.include?(_1.to_s) }
 
     # A text with none of these has no call or name that counts.
     MAY = /#{(["Binding"] + BindingUses::ASSERTIONS.map(&:to_s) + NAMES + EVALS.map(&:to_s) + BY_NAME.map(&:to_s)).uniq.map { Regexp.escape(_1) }.join("|")}/ #: Regexp
@@ -108,8 +114,9 @@ module Sigfactory
     # first call that may give one by a computed name, and of the first that
     # may write through one.
     # @rbs tree: Prism::Node
-    #: (Prism::Node) -> [Integer?, Integer?, Integer?]
-    def self.reach(tree)
+    # @rbs numbers: bool
+    #: (Prism::Node, bool) -> [Integer?, Integer?, Integer?]
+    def self.reach(tree, numbers)
       gives = nil #: Integer?
       takes = nil #: Integer?
       harmless = Set.new #: Set[Prism::Node]
@@ -131,7 +138,7 @@ module Sigfactory
           return [line, nil, nil] if EVALS.include?(node.name) && args.first&.slice&.match?(/\bbinding\b/)
 
           # The first argument is the code; what follows says the difference.
-          return [line, nil, nil] if BindingUses::ASSERTIONS.include?(node.name) && args.first&.then { BindingUses.writes?(_1) }
+          return [line, nil, nil] if asserts?(node) && !own_frame?(node, numbers)
 
           if BY_NAME.include?(node.name) && computed?(args.first)
             more = args.size > 1 || args.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
@@ -144,6 +151,120 @@ module Sigfactory
         queue.concat(node.compact_child_nodes)
       end
       [nil, gives, takes]
+    end
+
+    # Whether one of Active Support's assertions gets a string that may write
+    # a local.
+    #: (Prism::CallNode) -> bool
+    def self.asserts?(node)
+      code = node.arguments&.arguments&.first
+      BindingUses::ASSERTIONS.include?(node.name) && !code.nil? && BindingUses.writes?(code)
+    end
+
+    # Whether that string runs in a frame of the text that holds the call,
+    # and nothing in it can reach another: the assertion runs it in the
+    # frame of its block, which is written out here. What is put into the
+    # string is code too, and a String there may ask any Proc for its
+    # binding, so each part has to be a number or a literal.
+    # @rbs node: Prism::CallNode
+    # @rbs numbers: bool
+    #: (Prism::CallNode, bool) -> bool
+    def self.own_frame?(node, numbers)
+      node.block.is_a?(Prism::BlockNode) && strings(node.arguments&.arguments&.first).all? do |code|
+        next true unless BindingUses.writes?(code)
+        next false unless code.is_a?(Prism::InterpolatedStringNode)
+
+        # The code as it runs, with 1 for each number: an escape or a line
+        # break inside the literal can hide a name from the text.
+        written = code.parts.map { |part| part.is_a?(Prism::StringNode) ? part.unescaped : ("1" if part.is_a?(Prism::EmbeddedStatementsNode) && number?(part.statements&.body, numbers)) }
+        next false unless written.all?
+
+        run = Prism.parse(written.join)
+        run.success? && reach(run.value, false).none?
+      end
+    end
+
+    # Whether what one `#{}` holds is a number: an Integer written there, or
+    # the id of something where every id of the app is one.
+    # @rbs body: Array[Prism::Node]?
+    # @rbs numbers: bool
+    #: (Array[Prism::Node]?, bool) -> bool
+    def self.number?(body, numbers)
+      return false unless body && body.size == 1
+
+      value = body[0]
+      value.is_a?(Prism::IntegerNode) || (numbers && value.is_a?(Prism::CallNode) && value.name == :id && !value.receiver.nil? && value.arguments.nil? && value.block.nil?)
+    end
+
+    # The types of a key that casts whatever it is given to an Integer.
+    INTEGERS = %w[ActiveModel::Type::Integer ActiveModel::Type::BigInteger ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer].freeze #: Array[String]
+    # The calls that give an object an `id` with no def of it.
+    MEMBERS = %w[Struct.new Data.define OpenStruct.new].freeze #: Array[String]
+    # And the calls of the test libraries that give one its answers.
+    ANSWERS = %i[stub stubs double instance_double class_double object_double spy instance_spy class_spy object_spy receive receive_messages receive_message_chain expects mock].freeze #: Array[Symbol]
+
+    # A text with none of these gives no object an `id` but by a def.
+    MAKES = /Struct|Data|define|def |attr|alias|#{ANSWERS.join("|")}/ #: Regexp
+    # What a text no one parsed, as a template or a file of words, holds
+    # where it may give an object an `id`.
+    DEFINES = /(?:Struct\.new|Data\.define)\b|\bdef\s+(?:[\w:]+\.)?(?:id|method_missing)\b|\b(?:attr_\w+|define_\w*method|alias_method)\b|\balias\s+:?id\b/ #: Regexp
+
+    # Whether every `id` that the texts may call gives a number: each
+    # model's key is an integer, no text defines the name or may define one
+    # it does not spell, and none hands it to a call that makes members or
+    # answers for a test.
+    # @rbs texts: Hash[String, String]
+    # @rbs models: Array[Facts::Model]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs unread: Array[String]
+    #: (Hash[String, String], Array[Facts::Model], Array[Redefined::Definition], ?Array[String]) -> bool
+    def self.numbers?(texts, models, definitions, unread = [])
+      return false if models.empty?
+      return false unless models.all? { |model| model.primary_key.nil? || model.attributes.any? { _1.name == model.primary_key && INTEGERS.include?(_1.type) } }
+      return false if definitions.any? { |definition| definition.names.nil? || definition.names.any? { _1.nil? || %w[id method_missing].include?(_1.to_s) || (_1.is_a?(Regexp) && _1.match?("id")) } }
+
+      return false if unread.any? { _1.match?(DEFINES) }
+
+      texts.none? do |_, text|
+        next false unless text.match?(MAKES)
+
+        result = Prism.parse(text)
+        next text.match?(DEFINES) unless result.success?
+
+        !!result.value.breadth_first_search { |node| node.is_a?(Prism::CallNode) && gives_id?(node) }
+      end
+    end
+
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.gives_id?(node)
+      made = MEMBERS.include?("#{node.receiver&.slice&.delete_prefix("::")}.#{node.name}")
+      return false unless made || ANSWERS.include?(node.name)
+
+      # Only what stands in the call itself is a name it gives: an "id"
+      # inside a value is a key of that value. A list or a name the text
+      # does not write out may hold it.
+      (node.arguments&.arguments || []).each_with_index.any? do |argument, index|
+        case argument
+        when Prism::SymbolNode, Prism::StringNode then argument.unescaped.split(".").include?("id")
+        when Prism::HashNode, Prism::KeywordHashNode
+          argument.elements.any? { |pair| !pair.is_a?(Prism::AssocNode) || !(key = pair.key).is_a?(Prism::SymbolNode) && !key.is_a?(Prism::StringNode) || key.unescaped == "id" }
+        when Prism::ConstantReadNode, Prism::ConstantPathNode then false
+        when Prism::SplatNode, Prism::ForwardingArgumentsNode then true
+        else made || index.zero?
+        end
+      end
+    end
+
+    # The strings of code an assertion's first argument holds.
+    #: (Prism::Node?) -> Array[Prism::Node]
+    def self.strings(node)
+      case node
+      when nil then []
+      when Prism::ArrayNode then node.elements.flat_map { strings(_1) }
+      when Prism::HashNode, Prism::KeywordHashNode then node.elements.map { _1.is_a?(Prism::AssocNode) ? _1.key : _1 }
+      else [node]
+      end
     end
 
     # Whether a symbol or a string is one of the names, or holds code that
@@ -160,8 +281,9 @@ module Sigfactory
     end
 
     # The defs of a text whose locals may be written so: each one that reads
-    # a local where place says that any frame may be, and otherwise each
-    # one that runs a string in its own frame.
+    # a local where place says that any frame may be, or where an assertion of
+    # the text runs a string in a frame of the text, and otherwise each one
+    # that runs a string in its own frame.
     # @rbs text: String
     # @rbs place: String?
     #: (String, String?) -> Found
@@ -174,13 +296,20 @@ module Sigfactory
       result = Prism.parse(text)
       return found unless result.success?
 
+      own = result.value.breadth_first_search { |node| node.is_a?(Prism::CallNode) && asserts?(node) }&.location&.start_line
       queue = [result.value] #: Array[Prism::Node]
       while (node = queue.pop)
         queue.concat(node.compact_child_nodes)
+        # A test's block is no def, and what it passes on is a call all the same.
+        if own && (node.is_a?(Prism::ProgramNode) || SCOPES.any? { node.is_a?(_1) })
+          around = [] #: Array[Integer]
+          reads(node, [], around)
+          lines.merge(around)
+        end
         body = body_of(node)
         next unless body
 
-        at = place || runs_string(body)
+        at = place || own || runs_string(body)
         next unless at
 
         around = [] #: Array[Integer]
@@ -242,6 +371,6 @@ module Sigfactory
       own
     end
 
-    private_class_method :named?, :reach, :names?, :computed?, :body_of, :runs_string, :reads
+    private_class_method :named?, :reach, :asserts?, :own_frame?, :number?, :gives_id?, :strings, :names?, :computed?, :body_of, :runs_string, :reads
   end
 end

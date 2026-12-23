@@ -67,7 +67,8 @@ module Sigfactory
 
     UNTYPED: Typed
 
-    # The type of a collection whose elements the checker knows.
+    # The type of a collection whose elements the checker knows. A call may
+    # give a tuple, as `Array(1)` and `divmod` do, or a record.
     COLLECTION: Regexp
 
     # A store of an untyped value may store anything, and one in a union

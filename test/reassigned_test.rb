@@ -51,6 +51,14 @@ class ReassignedTest < Minitest::Test
     assert_empty defs("def get(cart) = (item = 1; case cart; when 1 then item = 2; end; item)")
   end
 
+  # The def around them runs these writes, and no checker reads them there.
+  def test_a_write_in_the_receiver_of_a_def_and_in_a_block_argument_counts
+    assert_equal [1], defs("def get(cart) = (item = 1; def (item = cart).x = 1; item)")
+    assert_equal [1], defs("def get(cart) = (item = 1; class << (item = cart); end; item)")
+    assert_equal [1], defs("def get(cart) = (item = 1; keep(&(item = cart; nil)); item)")
+    assert_empty defs("def get(cart) = (item = 1; def cart.x = (item = 1); keep(&cart); item)")
+  end
+
   def test_a_blocks_own_local_is_held_as_the_defs
     assert_equal [1], defs("def get(items) = items.each { |item| 2.times { item = 'x' }; keep(item) }")
     assert_equal [1], defs("def get(items) = items.each { |i| item = 1; 2.times { item = 'x' }; keep(item) }")

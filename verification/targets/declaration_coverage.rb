@@ -9,14 +9,20 @@ require "json"
 
 class DeclarationCoverage
   # The Ruby files that init has the checker read, with their text: app/,
-  # lib/, and the folders the booted app autoloads from beside them. stats
-  # counts over the same files, and a sample that counts over fewer cannot
-  # be compared with it. A folder with no facts has app/ and lib/ alone.
+  # lib/, and the folders the booted app autoloads from beside them.
+  # pages_sample.rb asks stats for the same folders, since a sample that
+  # counts over others cannot be compared with it. A folder with no facts has app/ and lib/ alone.
   def self.sources(root)
+    Dir.glob(folders(root).map { "#{_1}/**/*.rb" }, base: root).uniq.sort.to_h { [_1, File.read(File.join(root, _1))] }
+  end
+
+  # Those folders, as far as the app has them. What a setting adds, such as
+  # db/ in a Rails app, is not among them, so the counts of two releases
+  # with other defaults stay comparable.
+  def self.folders(root)
     facts = File.join(root, Sigfactory::Workspace::FACTS)
     patterns = File.file?(facts) ? JSON.parse(File.read(facts)).dig("inputs", "patterns") : []
-    folders = Sigfactory::Init::CHECKED + Sigfactory::Init.autoloaded(patterns || [])
-    Dir.glob(folders.map { "#{_1}/**/*.rb" }, base: root).uniq.sort.to_h { [_1, File.read(File.join(root, _1))] }
+    (Sigfactory::Init::CHECKED + Sigfactory::Init.autoloaded(patterns || [])).select { File.directory?(File.join(root, _1)) }
   end
 
   def initialize(files)
@@ -48,15 +54,16 @@ class DeclarationCoverage
     return unavailable("no generated RBS") if signatures.empty?
 
     methods = Hash.new { |hash, key| hash[key] = [] }
-    variables = Set.new
+    variables = {}
     returns = Set.new
+    needing = Set.new
     signatures.each do |text|
       _, _, declarations = RBS::Parser.parse_signature(text)
-      Sigfactory::Stats.collect_typed(declarations, [], returns)
+      Sigfactory::Stats.collect_typed(declarations, [], returns, needing)
       collect(declarations, "", methods, variables)
     end
 
-    parameters = typed = 0
+    parameters = typed = needed = 0
     @methods.each do |key, shapes|
       # Count each binding position once. A reopening with another shape
       # or an incompatible overload supplies no reliable correspondence.
@@ -67,15 +74,21 @@ class DeclarationCoverage
       mappings = methods[key].map { |function| parameter_types(function) }
       next unless mappings.all? { |mapping| mapping.keys.to_set == slots }
 
-      typed += slots.count { |slot| mappings.all? { |mapping| concrete?(mapping.fetch(slot)) } }
+      given = slots.map { |slot| mappings.map { |mapping| mapping.fetch(slot) } }.select { |types| types.all? { concrete?(_1) } }
+      asked = given.count { |types| types.any? { Sigfactory::InterfaceOnly.in?(_1.to_s) } }
+      needed += asked
+      typed += given.size - asked
     end
     results = (@methods.keys.to_set & returns).size
-    ivars = (@variables & variables).size
+    answered = (@methods.keys.to_set & (needing - returns)).size
+    held = variables.slice(*@variables).values
+    kept = held.count { Sigfactory::InterfaceOnly.in?(_1.to_s) }
+    ivars = held.size - kept
     {
-      results: ratio(results, @methods.size),
-      parameters: ratio(typed, parameters),
-      ivars: ratio(ivars, @variables.size),
-      total: ratio(results + typed + ivars, @methods.size + parameters + @variables.size)
+      results: ratio(results, @methods.size, answered),
+      parameters: ratio(typed, parameters, needed),
+      ivars: ratio(ivars, @variables.size, kept),
+      total: ratio(results + typed + ivars, @methods.size + parameters + @variables.size, answered + needed + kept)
     }
   rescue RBS::ParsingError => e
     unavailable("invalid generated RBS: #{e.message.lines.first.strip}")
@@ -87,10 +100,12 @@ class DeclarationCoverage
     { results: nil, parameters: nil, ivars: nil, total: nil, reason: reason }
   end
 
-  def ratio(typed, total)
-    return { typed: 0, total: 0, percentage: nil, reason: "no slots in scope" } if total.zero?
+  # A slot whose type is only the methods it needs is counted under
+  # "interface" and never under "typed", so no sum of the two is made here.
+  def ratio(typed, total, interface = 0)
+    return { typed: 0, interface: 0, total: 0, percentage: nil, reason: "no slots in scope" } if total.zero?
 
-    { typed: typed, total: total, percentage: (100.0 * typed / total).round(2) }
+    { typed: typed, interface: interface, total: total, percentage: (100.0 * typed / total).round(2) }
   end
 
   def concrete?(type)
@@ -139,7 +154,7 @@ class DeclarationCoverage
         methods["#{owner}##{decl.name}"].concat(functions) if decl.instance?
         methods["#{owner}.#{decl.name}"].concat(functions) if decl.singleton?
       when RBS::AST::Members::InstanceVariable
-        variables << [owner, decl.name] if concrete?(decl.type)
+        variables[[owner, decl.name]] = decl.type if concrete?(decl.type)
       end
     end
   end

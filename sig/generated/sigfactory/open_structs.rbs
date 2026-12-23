@@ -1,0 +1,65 @@
+# Generated from lib/sigfactory/open_structs.rb with RBS::Inline
+
+module Sigfactory
+  # Finds the refusals of the keywords of `OpenStruct.new(id: 1)`. Where the
+  # signatures of another library name the class and do not say what `new`
+  # takes, the checker reads the one of Object, which takes nothing. Ruby's
+  # own takes any names with their values.
+  #
+  # Only keywords written out as names count, and only of Ruby's own class: a
+  # text of the app that opens OpenStruct, gives the constant another value,
+  # or may define a `new` or an `initialize` there keeps the refusal. What an
+  # OpenStruct answers afterwards is not asked here.
+  #
+  # It is pure: a diagnostic, the text of its file, and the texts of the app
+  # in. It knows Prism and nothing of Steep or files.
+  class OpenStructs
+    NAME: String
+
+    REFUSED: String
+
+    @texts: ^() -> Hash[String, String]
+
+    @text: ^(String) -> String?
+
+    @own: bool?
+
+    # texts gives every text of the app, and is asked for only where a
+    # diagnostic needs it.
+    # @rbs texts: ^() -> Hash[String, String]
+    # @rbs &text: (String) -> String?
+    # : (^() -> Hash[String, String]) { (String) -> String? } -> void
+    def initialize: (^() -> Hash[String, String]) { (String) -> String? } -> void
+
+    # Whether the diagnostic refuses a keyword that OpenStruct.new takes.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def taken?: (Diagnostic) -> bool
+
+    private
+
+    # Whether the place is one of the keywords of an `OpenStruct.new` that
+    # is given nothing but keywords, each with its name written out.
+    # @rbs node: Prism::Node
+    # @rbs at: [Integer, Integer]
+    # : (Prism::Node, [Integer, Integer]) -> bool
+    def given?: (Prism::Node, [ Integer, Integer ]) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def named?: (Prism::Node?) -> bool
+
+    # Whether the app has an OpenStruct of its own, or may give Ruby's
+    # another `new`. A definition of either name on a class that its text
+    # names is that class's, which is this one only where a text opens it.
+    # : () -> bool
+    def own?: () -> bool
+
+    # Whether the tree uses the constant in any way but to call it: it opens
+    # the class, assigns the name, or hands the class on. A call on it that
+    # defines something is one of the definitions.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def writes?: (Prism::Node) -> bool
+  end
+end

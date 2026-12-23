@@ -678,8 +678,9 @@ module Dashboard
     head = SLOT_NAMES.values.map { "<th class=\"num\">#{h(_1)}</th>" }.join
     kinds = found.map do |target, run, slots|
       cells = SLOT_NAMES.keys.map do |kind|
-        typed, total = slots.dig("by_kind", kind).values_at("typed", "total")
-        "<td class=\"num\" title=\"#{h("#{SLOT_NAMES[kind]}: #{typed} of #{total}, #{day(run.at)}")}\">#{typed} of #{total}</td>"
+        typed, total, needed = slots.dig("by_kind", kind).values_at("typed", "total", "interface")
+        more = needed.to_i.positive? ? ", + #{needed} by interface only" : ""
+        "<td class=\"num\" title=\"#{h("#{SLOT_NAMES[kind]}: #{typed} of #{total}, #{day(run.at)}")}\">#{typed} of #{total}#{more}</td>"
       end
       "<tr><th scope=\"row\">#{swatch(targets, target)}#{h(NAMES.fetch(target, target))}</th>#{cells.join}</tr>"
     end

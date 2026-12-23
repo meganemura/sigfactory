@@ -33,8 +33,10 @@ module Sigfactory
     # owner it does not name, which counts as a library's.
     UNNAMED: Array[String]
 
-    # The checkers give these a type of their own by the name, whichever
-    # class answers, so a definition on any class counts.
+    # The checkers narrow a value by the answer of these, whichever class
+    # gives it, so a definition on any class counts. They narrow by `==`,
+    # `<`, and `<=` too, but keep in the union the class that a definition
+    # of its own is on.
     BY_NAME: Array[String]
 
     # texts are all the texts that may run, checked those whose calls the

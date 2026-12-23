@@ -51,11 +51,13 @@ module Sigfactory
     # The defs of the texts that another definition may replace, by path and
     # line, each with the reason. A def not listed is closed under
     # METHOD_PREMISE.
-    # With static, under the static hypothesis (Redefined.places).
+    # With static, under the static hypothesis (Redefined.places). among has
+    # the definitions that count, where other files hold some too.
     # @rbs texts: Hash[String, String]
     # @rbs static: bool
-    # : (Hash[String, String], ?static: bool) -> Hash[[String, Integer], String]
-    def self.replaceable_defs: (Hash[String, String], ?static: bool) -> Hash[[ String, Integer ], String]
+    # @rbs among: Array[Redefined::Definition]?
+    # : (Hash[String, String], ?static: bool, ?among: Array[Redefined::Definition]?) -> Hash[[String, Integer], String]
+    def self.replaceable_defs: (Hash[String, String], ?static: bool, ?among: Array[Redefined::Definition]?) -> Hash[[ String, Integer ], String]
 
     # Whether a definition of the texts, by a def or another way, on any
     # owner and either side, may give the name a body of the texts own,
@@ -66,6 +68,17 @@ module Sigfactory
     # @rbs definitions: Array[Redefined::Definition]
     # : (Hash[String, String], String, ?definitions: Array[Redefined::Definition]) -> bool
     def self.may_define?: (Hash[String, String], String, ?definitions: Array[Redefined::Definition]) -> bool
+
+    # Whether a definition of the texts may give the name a body in place of
+    # Ruby's own or a library's, while the app runs: one that gives the name, or one
+    # whose name the text does not say, as `define_method("ra" + "nd")`. A
+    # prepend is none by itself, as for `directive`, nor is a load of a path
+    # the text does not say: the texts hold every file of the app, and what a
+    # file defines is read there.
+    # @rbs texts: Hash[String, String]
+    # @rbs name: String
+    # : (Hash[String, String], String) -> bool
+    def self.may_replace?: (Hash[String, String], String) -> bool
 
     # Whether the definition's text gives the name: as one it defines, or
     # as one that an interpolated name it defines may be.
@@ -167,6 +180,12 @@ module Sigfactory
     # @rbs boot: Boot
     # : (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Set[String]?
     def self.mixed_later: (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Set[String]?
+
+    # The key of variables_written that says which modules code run after the
+    # boot mixes in (mixed_later): their last names, or ANY_MODULE.
+    MIXED: String
+
+    ANY_MODULE: String
 
     # What the boot ran of the blocks that a text hands to a call: the load
     # hooks it ran, and the names of the calls with a block and of the
@@ -323,8 +342,9 @@ module Sigfactory
     # app's own `configure`, and a load hook that the boot ran. A name that
     # a text defines is not Ruby's, and `tap` and `then` are left out, since
     # a library's object may have its own. An `each` runs its block for no
-    # element of an empty list, and a load hook of a class that the boot
-    # did not load runs its block later, if ever.
+    # element of an empty list, so only one on a list that the text writes
+    # with an element counts, and a load hook of a class that the boot did
+    # not load runs its block later, if ever.
     # : (Prism::CallNode, Boot) -> bool
     def self.runs_block?: (Prism::CallNode, Boot) -> bool
 
@@ -335,10 +355,15 @@ module Sigfactory
 
     # Whether a statement may end the code around it before the next one runs:
     # one with a return, a next, a throw, or a raise outside every def in it.
+    # A next, a break, or a redo in a block of the statement, as in
+    # `validate { next if draft? }`, ends that block or the call that runs it.
     # : (Prism::Node) -> bool
     def self.leaves?: (Prism::Node) -> bool
 
     JUMPS: Array[singleton(Prism::Node)]
+
+    # The jumps that end a block, not the code around it.
+    OF_BLOCKS: Array[singleton(Prism::Node)]
 
     LEAVING_CALLS: Array[Symbol]
 
