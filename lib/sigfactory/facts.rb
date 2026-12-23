@@ -26,6 +26,7 @@ module Sigfactory
     :inputs, #: Inputs
     :route_extensions, #: Array[String]
     :route_helpers, #: Array[String]
+    :route_overrides, #: Hash[String, Array[String]]
     :routes, #: Array[Facts::Route]
     :namespaces, #: Array[Facts::Namespace]
     :constants, #: Array[String]
@@ -73,7 +74,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 99 #: Integer
+    FORMAT = 100 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -1132,6 +1133,7 @@ end
         inputs: inputs.to_h,
         route_extensions: route_extensions,
         route_helpers: route_helpers,
+        route_overrides: route_overrides,
         routes: routes.map(&:to_h),
         namespaces: namespaces.map { Facts.namespace_value(_1) },
         constants: constants,
@@ -1263,6 +1265,7 @@ end
           ),
           route_extensions: each("route_extensions") { _1.as(String) },
           route_helpers: each("route_helpers") { _1.as(String) },
+          route_overrides: fetch("route_overrides", Hash).to_h { |name, held| [name, Reader.new(held, "facts.route_overrides[#{name.inspect}]").as(Array).map { |one| Reader.new(one, "facts.route_overrides[#{name.inspect}]").as(String) }] },
           routes: each("routes") { _1.route },
           namespaces: each("namespaces") { _1.namespace },
           constants: names("constants"),

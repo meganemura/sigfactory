@@ -520,6 +520,13 @@ module Sigfactory
     # : (Hash[String, String], Facts) -> Hash[String, String]
     def ahead_of_routes: (Hash[String, String], Facts) -> Hash[String, String]
 
+    # What the texts do to a controller test's route helpers
+    # (ControllerTests), with the first place of each.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Hash[String, String]
+    def controller_tests: (Hash[String, String], Facts) -> Hash[String, String]
+
     # The instance variables that a contract's reader reads and a checked
     # file writes, and the library's public writers of them that a checked
     # file calls, or its calls that group a relation, each with the first

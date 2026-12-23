@@ -578,13 +578,15 @@ def self.graphql_type_arguments = @graphql_type_arguments
       endpoints = endpoints(root)
       forms = forms(root)
       graphql = graphql()
+      helpers_of_routes = route_helpers
       facts = {
-        sigfactory: 99,
+        sigfactory: 100,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
-        route_helpers: route_helpers,
+        route_helpers: helpers_of_routes,
+        route_overrides: route_overrides(helpers_of_routes),
         route_extensions: reader.route_extensions.sort,
         routes: routes(root),
         namespaces: namespaces,
@@ -3456,6 +3458,37 @@ def self.graphql_type_arguments = @graphql_type_arguments
         app.reload_routes!
       end
       app.routes.named_routes.helper_names.map(&:to_s).uniq.sort
+    end
+
+    # The names of route helpers that a method of the process has besides
+    # the ones a set of routes makes, each with the modules that hold it:
+    # "" for one that a controller, a test, or any object has now. A class
+    # that is above or below neither a controller nor a test never answers
+    # for one, and neither does an object's own class. A module can be mixed
+    # in later, so its name is kept for the texts to be asked.
+    # @rbs names: Array[String]
+    #: (Array[String]) -> Hash[String, Array[String]]
+    def self.route_overrides(names)
+      made = {} #: Hash[untyped, bool]
+      made.compare_by_identity
+      ObjectSpace.each_object(ActionDispatch::Routing::RouteSet) do |set|
+        made[set.named_routes.path_helpers_module] = true
+        made[set.named_routes.url_helpers_module] = true
+      end
+      wanted = names.map(&:to_sym)
+      bases = [ActionController::Metal, ActiveSupport::TestCase]
+      every = modules
+      answering = {} #: Hash[untyped, bool]
+      answering.compare_by_identity
+      [*bases, *every.select { |mod| Class === mod && bases.any? { ancestors_of(mod).include?(_1) } }].each { |klass| ancestors_of(klass).each { answering[_1] = true } }
+      found = {} #: Hash[String, Array[String]]
+      every.each do |mod|
+        next if made.key?(mod) || (Class === mod && !answering.key?(mod))
+
+        own = wanted & (ask(mod, :instance_methods, false) + ask(mod, :private_instance_methods, false))
+        own.each { (found[_1.to_s] ||= []) << (answering.key?(mod) ? "" : Namespaces::MODULE_NAME.bind_call(mod).to_s) }
+      end
+      found.sort.to_h { |name, held| [name, held.uniq.sort] }
     end
 
     # Loads every class the app's autoloaders know, or, where one of the
