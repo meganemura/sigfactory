@@ -1144,15 +1144,15 @@ module Sigfactory
         case parameter.kind
         when "req" then stage.zero? ? positional << "#{type}#{name}" : spellable = false
         when "opt" then stage <= 1 ? positional << "?#{type}#{name}" : spellable = false
-        when "rest" then stage <= 1 ? positional << "*#{rest}#{name}" : spellable = false
+        when "rest" then stage <= 1 ? positional << "*#{type == "untyped" ? rest : type}#{name}" : spellable = false
         when "keyreq", "key"
           keyword = raw.to_s
           if keyword.match?(KEYWORD) && !keywords.key?(keyword)
             keywords[keyword] = "#{"?" if parameter.kind == "key"}#{keyword}: #{options.fetch(keyword) { Signatures.argument(types.fetch(keyword, "untyped")) }}"
           else
-            others ||= ""
+            others ||= "untyped"
           end
-        when "keyrest" then others = name
+        when "keyrest" then others = "#{type}#{name}"
         end
         stage = [stage, { "opt" => 1, "rest" => 2 }.fetch(parameter.kind, 0)].max
       end
@@ -1160,11 +1160,11 @@ module Sigfactory
       options.each do |keyword, type|
         next if keywords.key?(keyword)
 
-        others ||= ""
+        others ||= "untyped"
         keywords[keyword] = "?#{keyword}: #{type}"
       end
       list = positional + keywords.values
-      list << "**untyped#{others}" if others
+      list << "**#{others}" if others
       "(#{list.join(", ")})"
     end
 

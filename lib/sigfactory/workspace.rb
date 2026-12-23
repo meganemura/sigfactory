@@ -3706,10 +3706,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       told = Interfaces.narrowed(calls, doubted)
       needs = Needs.new(texts, targets, once:, replaced:, takes:, library:, told:, wants: ->(path, call, spots) { hand ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
-                                                 narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), library:)
+                                                 narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), library:,
+                                                 landed: ->(key, call, place) { needs.landed(key, call, place) })
       only = lambda do |key, place|
         found = methods_of.fetch(key, [])
-        !found.empty? && found.all? { |each| (name = Needs.places(each.node)[place]) && handed.only?(each, name) }
+        !found.empty? && found.all? { |each| (name = Needs.all_places(each.node)[place]) && handed.only?(each, name) }
       end #: ^(String, Needs::place) -> bool
       rows, refused = Interfaces.candidates(needs, known, any, answers: ->(type, name) { writer.shows?(type, name) }, only:)
       return refused if rows.empty?

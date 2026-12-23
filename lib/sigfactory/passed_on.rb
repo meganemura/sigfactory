@@ -74,7 +74,7 @@ module Sigfactory
 
         owner, side, name = key.partition(/[.#]/)
         method = side == "." ? "self.#{name}" : name
-        Needs.places(definition.node).values.filter_map do |parameter|
+        Needs.all_places(definition.node).values.filter_map do |parameter|
           next if known.typed.include?([owner, method, parameter.to_s]) || reads(definition, parameter).nil?
 
           Interfaces::Decision.new(owner:, method:, parameter: parameter.to_s, asks: [MARK], passes: [], body: "object", given: [], block: false,
@@ -181,17 +181,39 @@ module Sigfactory
       key = [definition.path, node.location.start_offset, parameter] #: [String, Integer, Symbol]
       return @reads[key] if @reads.key?(key)
 
-      @reads[key] = Needs.rewritten?(node, parameter) ? nil : handed(node, parameter)
+      place = Rests.places(node).key(parameter)
+      @reads[key] = if place then looped(node, Rests.uses(node, place))
+                    else Needs.rewritten?(node, parameter) ? nil : handed([node.parameters, node.body], parameter)
+                    end
     end
 
+    # The same for a rest, whose values are what the loops over it give: nil
+    # where a value goes elsewhere, or is asked for a method.
     # @rbs node: Prism::DefNode
+    # @rbs uses: Rests::Uses
+    #: (Prism::DefNode, Rests::Uses) -> Array[[Prism::CallNode, Needs::place]]?
+    def looped(node, uses)
+      return nil if uses.lost || !uses.asks.empty? || !uses.splats.empty? || uses.loops.empty?
+      # What the others give holds the values themselves.
+      return nil unless uses.loops.keys.all? { Rests::MADE.include?(_1.name) }
+
+      found = uses.loops.map do |call, name|
+        body = call.block.is_a?(Prism::BlockNode) ? call.block.body : nil
+        return nil if body.nil? || Needs.written(body).include?(name)
+
+        handed([body], name) || (return nil)
+      end
+      found.flatten(1)
+    end
+
+    # @rbs parts: Array[Prism::node?] -- where the name is the parameter's
     # @rbs parameter: Symbol
-    #: (Prism::DefNode, Symbol) -> Array[[Prism::CallNode, Needs::place]]?
-    def handed(node, parameter)
+    #: (Array[Prism::node?], Symbol) -> Array[[Prism::CallNode, Needs::place]]?
+    def handed(parts, parameter)
       found = [] #: Array[[Prism::CallNode, Needs::place]]
       holds = ->(value) { named?(value, parameter) } #: ^(Prism::node) -> bool
       count = 0
-      queue = [node.parameters, node.body].compact #: Array[Prism::node]
+      queue = parts.compact #: Array[Prism::node]
       while (current = queue.pop)
         case current
         when Prism::DefNode then next

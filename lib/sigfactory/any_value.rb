@@ -67,6 +67,7 @@ module Sigfactory
     # @rbs @narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool
     # @rbs @classes: ^(String) -> bool
     # @rbs @library: ^(String, Needs::place) -> LibraryPlaces::Place?
+    # @rbs @landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]
     # @rbs @held: Hash[[String, Needs::place], bool]
     # @rbs @back: Set[[String, Needs::place]]
     # @rbs @names: Set[Symbol]
@@ -83,8 +84,10 @@ module Sigfactory
     # @rbs narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
     # @rbs classes: ^(String) -> bool -- whether a name is a class of the app with Ruby's own `===`
     # @rbs library: ^(String, Needs::place) -> LibraryPlaces::Place? -- what a method of Ruby or a library does with the value at a place
-    #: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?) -> void
-    def initialize(methods, targets, everyone:, equals: ->(_, _) { false }, narrowed: ->(_, _, _) { false }, classes: ->(_) { false }, library: ->(_, _) {})
+    # @rbs landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?] -- the parameters that a splat fills (Needs#landed)
+    #: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]) -> void
+    def initialize(methods, targets, everyone:, equals: ->(_, _) { false }, narrowed: ->(_, _, _) { false }, classes: ->(_) { false }, library: ->(_, _) {}, landed: ->(_, _, _) { [nil] })
+      @landed = landed
       @methods = methods
       @targets = targets
       @everyone = everyone
@@ -145,7 +148,7 @@ module Sigfactory
     def read_all
       found = {} #: Hash[[String, Needs::place], Set[[String, Needs::place]]?]
       @methods.each do |key, defs|
-        places = defs.map { Needs.places(_1.node) }
+        places = defs.map { Needs.all_places(_1.node) }
         (places.first || {}).each_key do |place|
           all = defs.zip(places).map { |each, named| (name = named&.fetch(place, nil)) && read(each, name, place) }
           found[[key, place]] = all.include?(nil) ? nil : all.compact.reduce(:|)
@@ -193,11 +196,18 @@ module Sigfactory
     #: (Needs::Method definition, Symbol name, Needs::place place) -> Set[[String, Needs::place]]?
     def read(definition, name, place)
       node = definition.node
+      rest = place.is_a?(String) && Rests::BOTH.include?(place)
+      uses = Rests.uses(node, place.to_s) if rest
+      # A body refuses no value that it does not read.
+      return Set.new if uses&.none?
       return nil if frames?(node) || @ending.include?(definition.key)
 
       @path = definition.path
-      @alone = Needs.rewritten?(node, name) ? nil : name
-      names = Set[name] #: Set[Symbol]
+      spread = uses ? values(uses, node, name, place.to_s) : [Set[name], Set.new] #: [Set[Symbol], Set[[String, Needs::place]]]?
+      return nil if spread.nil?
+
+      @alone = rest || Needs.rewritten?(node, name) ? nil : name
+      names, landed = spread
       loop do
         @names = names.dup
         @handed = Set.new
@@ -206,13 +216,43 @@ module Sigfactory
 
         if (@names - names).empty?
           @back << [definition.key, place] if given?(node.body) || returned?(node.body, names)
-          return @handed
+          return @handed | landed
         end
 
         names |= @names
       end
     end
 
+    # The locals that hold a value of a rest, each the parameter of a loop,
+    # and the parameters of other methods that a splat hands the values to.
+    # nil where a value goes elsewhere, or is asked for a method that some
+    # object lacks.
+    #: (Rests::Uses uses, Prism::DefNode node, Symbol name, String place) -> [Set[Symbol], Set[[String, Needs::place]]]?
+    def values(uses, node, name, place)
+      return nil if uses.lost || !uses.asks.values.all? { @everyone.call(_1.to_s) }
+      # What the others give holds the values themselves, and _1 is no name
+      # that a read below shows.
+      return nil unless uses.loops.keys.all? { Rests::MADE.include?(_1.name) } && !uses.loops.value?(:_1)
+      return nil unless uses.asks.keys.all? { _1.block.nil? || Rests::MADE.include?(_1.name) }
+
+      landed = Set.new #: Set[[String, Needs::place]]
+      uses.splats.each_key do |call|
+        reached = @targets.call(@path, call)
+        return nil if reached.empty?
+
+        reached.each do |key|
+          known = @methods.key?(key)
+          @landed.call(key, call, place).each do |each|
+            return nil if each.nil? || (!known && !@library.call(key, each)&.any)
+
+            landed << [key, each] if known
+          end
+        end
+      end
+      [uses.loops.values.to_set, landed]
+    end
+
+    # Whether what a body gives may hold the value: its last statement, on
     # Whether what a body gives may hold the value: its last statement, on
     # each way.
     #: (Prism::node? node) -> bool

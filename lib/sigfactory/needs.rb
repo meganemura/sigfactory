@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "library_places"
+require_relative "rests"
 
 module Sigfactory
   # What the body of a method surely asks of each of its parameters. It is
@@ -36,7 +37,8 @@ module Sigfactory
     )
 
     # A parameter by its method's key ("::Shop#price", "::Shop.find") and
-    # its place: the index of a positional one, the name of a keyword.
+    # its place: the index of a positional one, the name of a keyword, or
+    # that of a rest (Rests), where a need is one of each value in it.
     # @rbs!
     #   type place = Integer | String
     #   type key = [String, place]
@@ -124,6 +126,7 @@ module Sigfactory
       # @rbs @flags: Hash[Symbol, bool]
       # @rbs @jumps: Array[Way]
       # @rbs @shared: Set[Symbol]
+      # @rbs @uses: Rests::Uses?
 
       # The calls with no receiver that no run ends normally after.
       RAISES = %i[raise fail exit abort exit!].freeze #: Array[Symbol]
@@ -164,8 +167,10 @@ module Sigfactory
       # @rbs once: ^(Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
       # @rbs flags: Hash[Symbol, bool] -- the truth of the other parameters that is known
       # @rbs told: ^(Prism::CallNode) -> bool -- whether a test has told the class of the parameter before a call on it
-      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool) -> void
-      def initialize(reading, passed, replaced, once, flags: {}, told: ->(_) { false })
+      # @rbs uses: Rests::Uses? -- what the def does with each value, where the parameter is a rest
+      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool, ?uses: Rests::Uses?) -> void
+      def initialize(reading, passed, replaced, once, flags: {}, told: ->(_) { false }, uses: nil)
+        @uses = uses
         @reading = reading
         @passed = passed
         @replaced = replaced
@@ -185,7 +190,8 @@ module Sigfactory
         # A block that writes a local may run at any later call, so such a
         # name never holds the parameter for sure.
         @shared = Needs.written_in_blocks(definition)
-        way = Way.new({}, Set[name] - @shared, true)
+        # No local holds a value of a rest but the parameter of a loop over it.
+        way = Way.new({}, @uses ? Set.new : Set[name] - @shared, true)
         # A default runs only where no argument came, so it asks nothing for
         # sure, but it may write the parameter and may end the run.
         defaults = (definition.parameters&.optionals || []) + (definition.parameters&.keywords || [])
@@ -417,6 +423,8 @@ module Sigfactory
 
       #: (Prism::CallNode node, Way way) -> void
       def read_call(node, way)
+        return read_each(node, way) if @uses && (@uses.loops.key?(node) || @uses.asks.key?(node))
+
         receiver = node.receiver
         read(receiver, way)
         return if way.ended?
@@ -457,6 +465,44 @@ module Sigfactory
         return unless block.is_a?(Prism::BlockNode)
 
         !@replaced.call(node.name) && @once.call(node) ? read_once(block, way) : read_block(block, way)
+      end
+
+      # A call that runs its block once for each value of the rest, or calls
+      # one method on each. What every way through the block asks, a run that
+      # goes on after the call has asked of all of them. A block that may
+      # leave by itself does so ahead of the values after it. A block that
+      # runs for another value first may end the run, so nothing comes first.
+      #: (Prism::CallNode node, Way way) -> void
+      def read_each(node, way)
+        block = node.block
+        way.quiet = false
+        return read_block(block, way) if block.is_a?(Prism::BlockNode) && (@replaced.call(node.name) || stops?(block))
+
+        asked = {} #: Hash[String, bool]
+        if block.is_a?(Prism::BlockNode)
+          inside = Way.new({}, Set[@uses&.loops&.fetch(node)].compact.to_set - Needs.written_in_blocks(block), false)
+          around = @jumps
+          @jumps = [] #: Array[Way]
+          read(block.body, inside)
+          asked = @jumps.reduce(inside) { |one, other| one.meet(other) }.asked || asked
+          @jumps = around
+          way.names -= written(block)
+        elsif (name = @uses&.asks&.fetch(node))
+          asked = { name.to_s => false } unless @replaced.call(node.name) || (name == :to_proc && @reading == :null)
+          @some << name.to_s
+        end
+        asked.each_key { |each| way.asked&.store(each, way.asked&.fetch(each, false) || false) }
+      end
+
+      # Whether a block may end the call that runs it, or run its body again.
+      #: (Prism::node node) -> bool
+      def stops?(node)
+        case node
+        when Prism::ReturnNode, Prism::BreakNode, Prism::RedoNode, Prism::RetryNode then true
+        when Prism::CallNode then node.name == :throw || node.compact_child_nodes.any? { stops?(_1) }
+        when Prism::DefNode then false
+        else node.compact_child_nodes.any? { stops?(_1) }
+        end
       end
 
       # `other&.m(...)` may not run at all.
@@ -650,8 +696,9 @@ module Sigfactory
       end
     end
 
-    # The locals of a def that a block or a lambda in it writes.
-    #: (Prism::DefNode node) -> Set[Symbol]
+    # The locals of a def, or of a block, that a block or a lambda in it
+    # writes.
+    #: (Prism::DefNode | Prism::BlockNode node) -> Set[Symbol]
     def self.written_in_blocks(node)
       found = Set.new #: Set[Symbol]
       queue = node.compact_child_nodes #: Array[Prism::node]
@@ -675,6 +722,7 @@ module Sigfactory
     # @rbs @asked: Hash[[String, place, Symbol], Hash[String, bool]]
     # @rbs @some: Hash[[String, place, Symbol], Set[String]]
     # @rbs @callers: Hash[String, Set[String]]
+    # @rbs @uses: Hash[Prism::DefNode, Hash[String, Rests::Uses]]?
 
     # A method of the app: its def, its file, and its key.
     Method = Data.define(
@@ -722,6 +770,17 @@ module Sigfactory
       return nil unless @methods.key?(key)
 
       READINGS.to_h { |reading| [reading, @some.fetch([key, place, reading], Set.new)] }
+    end
+
+    # Why nothing is known of the values of a rest, nil where every read of
+    # it is followed.
+    #: (String key, place place) -> String?
+    def unfollowed(key, place)
+      @methods.fetch(key, []).each do |each|
+        line = uses(each, place)&.lost or next
+        return "the read of it at #{each.path}:#{line} may change it or hand it on whole, and sigfactory then follows no value in it"
+      end
+      nil
     end
 
     # The needs of one parameter, nil where no def of the method takes it.
@@ -783,6 +842,10 @@ module Sigfactory
       found
     end
 
+    # Those, and the rests, whose needs are ones of each value they hold.
+    #: (Prism::DefNode node) -> Hash[place, Symbol]
+    def self.all_places(node) = places(node).merge(Rests.places(node))
+
     private
 
     # The defs of a method, each with the names of two parameters, nil where
@@ -819,14 +882,15 @@ module Sigfactory
     def read_again(key)
       changed = false
       defs = @methods.fetch(key)
-      places = defs.map { Needs.places(_1.node) }
+      places = defs.map { Needs.all_places(_1.node) }
       (places.first || {}).each do |place, _|
         next unless places.all? { _1.key?(place) }
 
         READINGS.each do |reading|
           found = defs.zip(places).map do |definition, held|
             name = held&.fetch(place)
-            name.nil? ? [NOTHING, Set.new] : read(definition, name, reading, {})
+            uses = uses(definition, place)
+            name.nil? || uses&.lost ? [NOTHING, Set.new] : read(definition, name, reading, {}, uses)
           end #: Array[[Hash[String, bool], Set[String]]]
           common = Needs.common(found.map(&:first))
           some = found.map(&:last).reduce(Set.new) { |all, each| all | each }
@@ -840,11 +904,62 @@ module Sigfactory
       changed
     end
 
-    #: (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags) -> [Hash[String, bool], Set[String]]
-    def read(definition, name, reading, flags)
-      reader = Reading.new(reading, ->(call, holds) { [passed(definition, call, holds, reading), sometimes(definition, call, holds, reading)] }, @replaced, ->(call) { @once.call(definition.path, call) }, flags:, told: ->(call) { @told.call(definition.path, call, nil) })
+    #: (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags, ?Rests::Uses? uses) -> [Hash[String, bool], Set[String]]
+    def read(definition, name, reading, flags, uses = nil)
+      handed = lambda do |call, holds|
+        asked, some = passed(definition, call, holds, reading), sometimes(definition, call, holds, reading)
+        next [asked, some] unless uses&.splats&.key?(call)
+
+        all, more = spread(definition, call, name, reading)
+        [asked.merge(all) { |_, a, b| a || b }, some | more]
+      end #: ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]]
+      reader = Reading.new(reading, handed, @replaced, ->(call) { @once.call(definition.path, call) }, flags:, told: ->(call) { @told.call(definition.path, call, nil) }, uses:)
       [reader.of(definition.node, name), reader.some]
     end
+
+    # What a def does with each value of a rest, nil for another place.
+    #: (Method definition, place place) -> Rests::Uses?
+    def uses(definition, place)
+      return nil unless place.is_a?(String) && Rests::BOTH.include?(place) && Rests.places(definition.node).key?(place)
+
+      (@uses ||= {}.compare_by_identity)[definition.node] ||= {}
+      @uses[definition.node][place] ||= Rests.uses(definition.node, place)
+    end
+
+    # What the methods that a call surely reaches ask of every value of a
+    # rest that it hands on by a splat, and what some way through them asks.
+    # A value may get to any parameter that the splat fills, so only what all
+    # of these ask is sure.
+    #: (Method definition, Prism::CallNode call, Symbol name, Symbol reading) -> [Hash[String, bool], Set[String]]
+    def spread(definition, call, name, reading)
+      place = Rests.places(definition.node).key(name).to_s
+      some = Set.new #: Set[String]
+      reached = @targets.call(definition.path, call)
+      reached.each { @callers[_1] << definition.key }
+      asked = reached.map do |key|
+        landed(key, call, place).map do |each|
+          each.nil? ? NOTHING : @some.fetch([key, each, reading]) { listed(key, each, reading).keys.to_set }.then { some.merge(_1) } && @asked.fetch([key, each, reading]) { listed(key, each, reading) }
+        end
+      end.flatten #: Array[Hash[String, bool]]
+      sure = !asked.empty? && call.block.nil? && Rests.whole?(call, place, name)
+      [sure ? Needs.common(asked).transform_values { false } : NOTHING, some]
+    end
+
+    public
+
+    # The parameters of a method that the values of a rest may get to, nil
+    # among them where the text does not settle that. A library's method has
+    # a row for the whole of its keyword rest.
+    #: (String key, Prism::CallNode call, String place) -> Array[place?]
+    def landed(key, call, place)
+      defs = @methods[key]
+      return [place == Rests::KEYS ? place : nil] if defs.nil?
+
+      index = Rests.ahead(call) || (place == Rests::KEYS ? 0 : nil)
+      defs.flat_map { |each| (index && Rests.landing(each.node, place, index)) || [nil] }.uniq
+    end
+
+    private
 
     # What some way through a method that a call may reach asks of the
     # parameter it hands on.

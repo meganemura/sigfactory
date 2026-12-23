@@ -635,7 +635,7 @@ module Sigfactory
 
           asks(agreed(asked) { false }, known)
         end #: ^(Array[Hash[Symbol, Hash[String, bool]]?], Needs::place) -> [Hash[String, bool], Array[String]]
-        Needs.places(definition.node).each do |place, parameter|
+        Needs.all_places(definition.node).each do |place, parameter|
           next if known.typed.include?([owner, method, parameter.to_s])
 
           decision = Decision.new(owner:, method:, parameter: parameter.to_s, asks: [], passes: [], body: BODIES.fetch(0), given: [], block: takes_block?(definition.node), path: definition.path, line: location.start_line, reason: known.open[key])
@@ -659,7 +659,8 @@ module Sigfactory
           next here << row unless value.empty?
 
           free = !any.nil? && [key, *family].all? { any.takes?(_1, place) }
-          silent << row.with(decision: decision.with(reason: free ? ANY : "no method is called on it on every way through the body"))
+          lost = [key, *family].filter_map { needs.unfollowed(_1, place) }.first unless free
+          silent << row.with(decision: decision.with(reason: free ? ANY : lost || "no method is called on it on every way through the body"))
         end
         # A parameter that takes any value may be a flag, and hangs on none.
         here, silent = InterfaceFlags.told(definition.node, here, silent, hangs: ->(row) { !any?(row.decision) }) do |place, flag, truth|
