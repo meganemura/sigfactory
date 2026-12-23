@@ -1850,6 +1850,16 @@ module Sigfactory
       # : (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
       def answering_first: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[ String, bool ]]?, ?bool) -> String?
 
+      # Where another body may answer a class method on the class of an object
+      # that runs a module's methods: one that a class of the project's own, or
+      # a module it extends, has under the name, or one that answers says stands
+      # ahead (answering_first). It takes the module, the name, and the owners
+      # the checker found. Any class counts, not those that hold the module
+      # alone: `box.extend(Shown)` gives it to an object of a class that does not.
+      # @rbs answers: ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
+      # : (^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?) -> ^(String, String, Set[[String, bool]]) -> String?
+      def answering_classes: (^(String, bool, String, Set[[ String, bool ]]?, ?bool) -> String?) -> ^(String, String, Set[[ String, bool ]]) -> String?
+
       # The classes that an object of a struct is of.
       OF_STRUCTS: Array[String]
 
@@ -2230,9 +2240,9 @@ module Sigfactory
       def sole_model: (String) -> String?
 
       # The one class that includes the module named, a model or not, when
-      # nothing else does; nil otherwise. The module's methods and blocks
-      # run on it, so a controller concern of ApplicationController reaches
-      # the controller's private methods.
+      # nothing else does and none extends itself with it; nil otherwise. The
+      # module's methods and blocks run on it, so a controller concern of
+      # ApplicationController reaches the controller's private methods.
       # @rbs name: String
       # : (String) -> String?
       def sole_class: (String) -> String?

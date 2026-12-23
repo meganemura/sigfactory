@@ -43,6 +43,7 @@ module Sigfactory
     SELF = /\b(?:self|instance|class)\b/ #: Regexp
 
     # @rbs @first: ^(String, bool, String, Set[[String, bool]]?, bool) -> String?
+    # @rbs @hosted: ^(String, String, Set[[String, bool]]) -> String?
     # @rbs @decided: Set[String]
     # @rbs @bodies: Hash[String, Array[[Integer, Integer, String?, Integer?]]]
     # @rbs @passed: Hash[[String, Integer, String], Array[String]]
@@ -54,14 +55,18 @@ module Sigfactory
     # be of any class that answers, as one that an interface types. decided
     # holds the methods that a family decides, as the checkers name what a call
     # reached. groups holds the names of the example groups that have a class
-    # (Specs), whose blocks run on it and on its instances.
+    # (Specs), whose blocks run on it and on its instances. hosted gives
+    # the place of a class method that may answer on the class of an object
+    # that runs a module's methods (Signatures::Writer#answering_classes).
     # @rbs texts: Hash[String, String]
     # @rbs groups: Set[String]
     # @rbs decided: Set[String]
     # @rbs first: ^(String, bool, String, Set[[String, bool]]?, bool) -> String?
-    #: (Hash[String, String], Set[String], ^(String, bool, String, Set[[String, bool]]?, bool) -> String?, ?groups: Set[String]) -> void
-    def initialize(texts, decided, first, groups: Set.new)
+    # @rbs hosted: ^(String, String, Set[[String, bool]]) -> String?
+    #: (Hash[String, String], Set[String], ^(String, bool, String, Set[[String, bool]]?, bool) -> String?, ?groups: Set[String], ?hosted: ^(String, String, Set[[String, bool]]) -> String?) -> void
+    def initialize(texts, decided, first, groups: Set.new, hosted: ->(_module, _name, _seen) { nil })
       @first = first
+      @hosted = hosted
       @decided = decided
       @bodies = {}
       @passed = {}
@@ -83,6 +88,7 @@ module Sigfactory
     #: (Array[Results::Result], Array[Parameters::Call]) -> Array[[String, Integer, String, String]]
     def found(rows, calls)
       owners = rows.to_h { |row| [[row.path, row.line], [row.owner.to_s.delete_prefix("::"), row.singleton]] } #: Hash[[String, Integer], [String, bool]]
+      none = Set.new #: Set[[String, bool]]
       calls.uniq.flat_map do |call| #$ [String, Integer, String, String]
         next [] unless call.kind == "typed"
 
@@ -90,12 +96,18 @@ module Sigfactory
         reached = call.reached.map { _1.sub(INTERFACE, "") }
         unless !reached.empty? && (reached.all? { @decided.include?(_1) } || call.reached.all? { _1.match?(VIEW) })
           seen = reached.filter_map { |each| [each.delete_prefix("::")[/\A[\w:]+/].to_s, each.match?(/\w\./)] if each.start_with?("::") }.to_set #: Set[[String, bool]]
-          why = receivers(call, owners).filter_map { |name, singleton, any| @first.(name, singleton, call.name, seen, any) }.first
+          on = receivers(call, owners)
+          why = on.filter_map { |name, singleton, any| @first.(name, singleton, call.name, seen, any) }.first
+          # The checkers type `self.class` in a module as the module's own
+          # object, and Ruby gives the class of the object that holds it.
+          why ||= on.filter_map { |name, singleton, _| @hosted.(name, call.name, seen) if singleton }.first unless [nil, "const", "self"].include?(call.receiver)
           here << [call.path, call.line, call.name, why] if why
         end
         # `rows.map(&:to_s)` calls the method on what the receiver holds.
         (@passed[[call.path, call.line, call.name]] || []).each do |name|
-          why = held(call, owners).filter_map { |one, singleton| @first.(one, singleton, name, nil, true) }.first
+          holding = held(call, owners)
+          why = holding.filter_map { |one, singleton| @first.(one, singleton, name, nil, true) }.first
+          why ||= holding.filter_map { |one, singleton| @hosted.(one, name, none) if singleton }.first
           here << [call.path, call.line, name, why] if why
         end
         here

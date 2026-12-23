@@ -130,6 +130,7 @@ module Sigfactory
     # @rbs @named: Hash[String, Array[Redefined::Definition]]
     # @rbs @open: Array[Redefined::Definition]
     # @rbs @made: Array[Made]
+    # @rbs @unnamed: String?
 
     # @rbs @spec_words: Set[String]
     # @rbs @taken: Hash[String, String]
@@ -229,6 +230,7 @@ module Sigfactory
       @spec_words = (macros.flat_map { |outline| outline.defined_methods.map(&:name) } + @named.keys).to_set
       @taken = {}
       @taken_any = nil
+      @unnamed = nil
       texts.each do |path, text|
         next unless text.match?(HANDS)
 
@@ -261,7 +263,7 @@ module Sigfactory
     def unlisted(name, owners, listed, ran, of_class: false)
       found = [*@named[name], *@open].find do |each|
         next unless each.names.nil? || ClosedWorld.gives?(each, name)
-        next if each.names.nil? && (ran.(each) || (each.label.match?(PREPENDED) && !anywhere(name)))
+        next if each.names.nil? && (ran.(each) || (each.label.match?(PREPENDED) && !anywhere(name, unnamed: false)))
 
         sides = each.singleton.nil? ? [false, true] : [each.singleton] #: Array[bool]
         (each.owners || []).product(sides).any? { |owner, side| owners.include?([owner.delete_prefix("::"), side]) && !listed.(owner.delete_prefix("::"), side) }
@@ -276,15 +278,20 @@ module Sigfactory
     end
 
     # The place of any body of the texts that has the name, or of a definition
-    # whose name no text says: what may stand above a loose class.
+    # whose name no text says: what may stand above a loose class. unnamed says
+    # whether a struct counts whose members the text does not spell and that no
+    # constant names, as `Struct.new(*names)` in a method that makes one. So
+    # does a call the text does not show (`Struct.send(:new, name)`).
     # @rbs name: String
-    #: (String) -> String?
-    def anywhere(name)
+    # @rbs unnamed: bool
+    #: (String, ?unnamed: bool) -> String?
+    def anywhere(name, unnamed: true)
       found = @definitions.find { ClosedWorld.gives?(_1, name) } || @definitions.find { _1.names.nil? && !_1.owners.nil? && !_1.label.match?(PREPENDED) }
       return "#{found.label} at #{found.path}:#{found.line}" if found
 
       made = @made.find { _1.names.nil? || _1.names.include?(name) }
-      made && "a member of the class made at #{made.place}"
+      place = made ? made.place : (@unnamed if unnamed)
+      place && "a member of the class made at #{place}"
     end
 
     # The place of a definition of the name that may answer ahead of a listed
@@ -389,8 +396,12 @@ module Sigfactory
       names = spelled.filter_map { _1.unescaped if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
       unknown = names.size < spelled.size
       return if names.empty? && !unknown
-      # One that no constant names stands below nothing the text does not mix.
-      return if owner.nil? && unknown && !mixes && !handed
+      # One that no constant names stands below nothing the text does not mix,
+      # but for a class whose superclass a call gives, which `anywhere` is for.
+      if owner.nil? && unknown && !mixes && !handed
+        @unnamed ||= "#{path}:#{call.location.start_line}"
+        return
+      end
 
       @made << Made.new(owner: owner, names: unknown ? nil : names.to_set, place: "#{path}:#{call.location.start_line}", above: above, alone: owner.nil? && !mixes && Overrides.makes?(call))
     end
@@ -424,11 +435,14 @@ module Sigfactory
     #: (String, Prism::Node) -> void
     def take(path, node)
       nodes = [node] #: Array[Prism::Node]
+      making = Set.new.compare_by_identity #: Set[Prism::Node]
       nodes.each do |each|
         nodes.concat(each.compact_child_nodes)
         place = "#{path}:#{each.location.start_line}"
         case each
+        when Prism::ConstantReadNode then @unnamed ||= place if %i[Struct Data].include?(each.name) && !making.include?(each)
         when Prism::CallNode
+          making << each.receiver if Overrides.makes?(each) && each.receiver
           if TAKES.include?(each.name)
             name = each.arguments&.arguments&.first
             name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? @taken[name.unescaped] ||= place : @taken_any ||= place
@@ -442,6 +456,7 @@ module Sigfactory
           end
         when Prism::SymbolNode, Prism::StringNode
           @taken_any ||= place if HANDED.include?(each.unescaped)
+          @unnamed ||= place if %w[Struct Data].include?(each.unescaped)
         end
       end
     end

@@ -14,6 +14,8 @@ module Sigfactory
   # a rule that asks for the receiver would have to know every such object.
   class ReplacedCalls
     # The classes whose methods an object of a class made from nothing runs.
+    # A class made so is an object of Class itself, every object holds Kernel,
+    # and a struct Enumerable.
     EVERY_OBJECT: Array[String]
 
     @library: ^(String) -> bool
@@ -41,6 +43,8 @@ module Sigfactory
     @around: Set[String]?
 
     @modules: Hash[String, Array[[ Integer, Integer ]]]
+
+    @hierarchy: Receivers::Hierarchy
 
     @bare: bool
 
@@ -90,6 +94,15 @@ module Sigfactory
     # nil for any module.
     # : () -> Set[String]?
     def mixed: () -> Set[String]?
+
+    # Whether an object whose class no text shows may hold the module named:
+    # Integer holds Comparable, and any object a module that code gives it
+    # while it runs. What such an object is, its known holders do not say.
+    # library says that a library's signatures declare the module.
+    # @rbs name: String
+    # @rbs library: bool
+    # : (String, bool) -> bool
+    def held_unseen?: (String, bool) -> bool
 
     # Whether a definition of the texts may give an object one of the names.
     # @rbs names: Array[String]

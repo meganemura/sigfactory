@@ -158,6 +158,8 @@ module Sigfactory
 
     @made: Array[Made]
 
+    @unnamed: String?
+
     @spec_words: Set[String]
 
     @taken: Hash[String, String]
@@ -235,10 +237,14 @@ module Sigfactory
     def unlisted: (String, Set[[ String, bool ]], ^(String, bool) -> bool, ^(Redefined::Definition) -> bool, ?of_class: bool) -> String?
 
     # The place of any body of the texts that has the name, or of a definition
-    # whose name no text says: what may stand above a loose class.
+    # whose name no text says: what may stand above a loose class. unnamed says
+    # whether a struct counts whose members the text does not spell and that no
+    # constant names, as `Struct.new(*names)` in a method that makes one. So
+    # does a call the text does not show (`Struct.send(:new, name)`).
     # @rbs name: String
-    # : (String) -> String?
-    def anywhere: (String) -> String?
+    # @rbs unnamed: bool
+    # : (String, ?unnamed: bool) -> String?
+    def anywhere: (String, ?unnamed: bool) -> String?
 
     # The place of a definition of the name that may answer ahead of a listed
     # method, or nil. listed says whether a namespace lists the method of an

@@ -2110,7 +2110,10 @@ module Sigfactory
         line.each { |name| (reached[name] ||= Set.new) << model }
         (reached[model] ||= Set.new).merge(line.select { above.key?(_1) })
       end
-      LateChanges.new(texts, names: Signatures.generated_names(facts.models).keys.to_set, columns: Signatures.column_names(facts.models), models: reached.transform_values(&:to_a)).definitions
+      holding = facts.models.flat_map(&:associations).group_by(&:name).transform_values do |same|
+        above.filter_map { |model, line| model if same.all? { |each| !each.collection && !each.polymorphic && line.include?(each.model.to_s) } }
+      end
+      LateChanges.new(texts, names: Signatures.generated_names(facts.models).keys.to_set, columns: Signatures.column_names(facts.models), models: reached.transform_values(&:to_a), holding:).definitions
     end
 
     # Whether a definition of `new` may answer in place of Ruby's own on a
@@ -3926,14 +3929,23 @@ module Sigfactory
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
                                     booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_h { [_1.name, _1.base] } } unless plain?),
                                     stops: Declarations.stopping(declaring), readers: declared.pure | RepeatedReads::KNOWN)
+      # A type is written for every object that runs a module's method, so
+      # where one that no text shows may hold the module, the rounds read it
+      # with no word of its known holders. The signatures that stay keep the
+      # self type, since a check only looks for what none of those answers.
+      held_unseen = ->(name) { elsewhere.held_unseen?(name, declared.module?(name)) } #: ^(String) -> bool
+      project.held_elsewhere(held_unseen)
+      bare = facts.namespaces.map { _1.self_type && held_unseen.call(_1.name) ? _1.with(self_type: nil) : _1 }
+      reading = bare == facts.namespaces ? writer : Signatures::Writer.new(facts.with(namespaces: bare), declared, outlines, @contracts, written: writes, calls:)
       shared = SharedCollections.new(texts, apart)
       choices = ElementChoices.new(texts, ->(call, block) { project.choice_by_elements?(call, block) })
       # A class below may override a library's method that the checker reads
       # from the type above it (OverriddenCalls).
       every_text = apart.merge(texts)
       at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, facts.load_hooks.to_h { [_1.name, _1.base] }, Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
-      overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot, given: elsewhere.given),
-                                       groups: facts.namespaces.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set)
+      ahead = writer.answering_first(overrides, at_boot, given: elsewhere.given)
+      overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, ahead,
+                                       groups: facts.namespaces.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set, hosted: writer.answering_classes(ahead))
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition. A
       # file that the check leaves out may define it again after the boot.
@@ -4097,7 +4109,7 @@ module Sigfactory
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
         project.widened_at(widened.lines)
-        project.reread_signatures(write_wanted(read.call(rounds.zero? ? writer.files : writer.files_for(decisions, hypotheses: @hypotheses))))
+        project.reread_signatures(write_wanted(read.call(rounds.zero? ? reading.files : reading.files_for(decisions, hypotheses: @hypotheses))))
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits, replaced: displaced) : project.results(typed)
         results = with_known_keys(project, results, sure) unless sure.empty?
@@ -4319,7 +4331,7 @@ module Sigfactory
               keys = hashes.fetch(asker, nil)
               keys ? row.with(type: RecordEnds.asked(keys), reason: nil) : row
             end)
-            project.reread_signatures(write_wanted(read.call(writer.files_for(questions, hypotheses: @hypotheses))))
+            project.reread_signatures(write_wanted(read.call(reading.files_for(questions, hypotheses: @hypotheses))))
             answers = with_known_keys(project, project.results(typed), sure)
             given = tuples_given(answers, wanted)
             tuples.merge!(wanted.slice(*given.keys))
