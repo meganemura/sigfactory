@@ -17,7 +17,9 @@ Sigfactory::Interfaces.singleton_class.prepend(ReadingWithdrawalTrace) if ENV["T
 
 class LineWithdrawal < Minitest::Test
   def test_calls
-    paired = ENV["CASE"] == "paired_union"
+    same = ENV["CASE"] == "same_name"
+    paired = same || ENV["CASE"] == "paired_union"
+    first = same ? "Reading.right" : "left"
     gap = ENV.fetch("LAYOUT", "inline") == "split" ? "\n" : " "
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
@@ -26,12 +28,12 @@ class LineWithdrawal < Minitest::Test
       source = <<~SRC
         class Reading
           def title = :ok
-          def left(x) = x.title
+          def #{same ? "self.right" : "left"}(x) = x.title
           def right(x)
             #{"x ||= self" unless paired}
             x.title
           end
-          def relay(x, flag) = (#{paired ? "left(flag ? nil : self)" : "left(x) if flag"};#{gap}right(#{paired ? "self" : "x"}))
+          def relay(x, flag) = (#{paired ? "#{first}(flag ? nil : self)" : "left(x) if flag"};#{gap}right(#{paired ? "self" : "x"}))
           def read = relay(nil, false)
           #{"def bad = right(nil)" if paired}
         end
