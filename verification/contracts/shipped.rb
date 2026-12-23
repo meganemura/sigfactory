@@ -305,10 +305,8 @@ module Contracts
       end
 
       # Hash's own compact_blank gives a Hash[K, V] of the receiver's K and V.
-      variables = Sigfactory::Contracts.variables(row.fetch(:type))
-      unknown = variables - VARIABLES.fetch(row.fetch(:method).split("#", 2).first, [])
-      raise Refused, "#{folder.name} gives #{row.fetch(:method)} a type that names #{unknown.join(', ')} not from the root: write ::Name, so the type reads the same wherever it is written" unless unknown.empty?
-
+      # Any other bare name stays a relative class name, for the walk below.
+      variables = Sigfactory::Contracts.variables(row.fetch(:type)) & VARIABLES.fetch(row.fetch(:method).split("#", 2).first, [])
       parsed = RBS::Parser.parse_method_type(format(row.fetch(:type), **STAND_INS), variables: variables.map(&:to_sym))
       raise Refused, "#{folder.name} gives #{row.fetch(:method)} the type #{row.fetch(:type).inspect}, which is no RBS method type" unless parsed
 
