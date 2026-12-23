@@ -126,7 +126,7 @@ Sigfactory.attribute_type "Money::Type", reads: Money, writes: [Money, Integer]
 
 ## `untyped` のまま残るもの
 
-sigfactory は、厳密に言える型だけを付け、曖昧なものは `untyped` にします。
+sigfactory が値について書くことは、コードがそこに置けるすべての値に当てはまります。そこまで言えない値は `untyped` のままにします。
 以下の項目は `sigfactory untyped` で理由とともに一覧表示されます。
 
 - JSON カラムやシリアライズされたカラム（構造が宣言されていないため）
