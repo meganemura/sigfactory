@@ -37,7 +37,7 @@ module Sigfactory
       list.take_while { !_1.is_a?(Prism::SplatNode) }.each_with_index { |argument, at| (type = type(argument)) && places[at] = type }
       keys = {} #: Hash[String, String]
       last = list.last
-      if last.is_a?(Prism::KeywordHashNode) && last.elements.all?(Prism::AssocNode)
+      if last.is_a?(Prism::KeywordHashNode) && last.elements.all?(Prism::AssocNode) && !computed_key?(last)
         last.elements.each do |pair|
           next unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && (name = key.unescaped)
 
@@ -48,6 +48,39 @@ module Sigfactory
       end
       [places, keys]
     end
+
+    # The calls, by line and name, that write a key the text does not show
+    # beside others: in `stow(label: 1, key => :s)` the key may be label too,
+    # and its value then takes the place of the 1. The checkers type the call
+    # by the keys that are spelled.
+    # @rbs text: String
+    #: (String) -> Set[[Integer, String]]
+    def self.with_computed_keys(text)
+      found = Set.new #: Set[[Integer, String]]
+      return found unless text.match?(/=>|#\{/)
+
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        last = node.arguments&.arguments&.last if node.is_a?(Prism::CallNode)
+        found << [node.location.start_line, node.name.to_s] if node.is_a?(Prism::CallNode) && last.is_a?(Prism::KeywordHashNode) && computed_key?(last)
+      end
+      found
+    end
+
+    # @rbs hash: Prism::KeywordHashNode
+    #: (Prism::KeywordHashNode) -> bool
+    def self.computed_key?(hash)
+      hash.elements.any? { |pair| pair.is_a?(Prism::AssocNode) && KEYS.none? { _1 === pair.key } }
+    end
+
+    # The keys that a text shows not to be another keyword.
+    KEYS = [Prism::SymbolNode, Prism::StringNode, Prism::IntegerNode].freeze #: Array[singleton(Prism::Node)]
+
+    # The call with no type for what it passes by a key.
+    # @rbs call: Parameters::Call
+    #: (Parameters::Call) -> Parameters::Call
+    def self.keyless(call) = call.with(keywords: call.keywords.transform_values { "untyped" })
 
     # @rbs node: Prism::Node
     #: (Prism::Node) -> String?

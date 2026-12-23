@@ -20,6 +20,26 @@ module Sigfactory
     # : (Prism::CallNode) -> [Hash[Integer, String], Hash[String, String]]
     def self.passed: (Prism::CallNode) -> [ Hash[Integer, String], Hash[String, String] ]
 
+    # The calls, by line and name, that write a key the text does not show
+    # beside others: in `stow(label: 1, key => :s)` the key may be label too,
+    # and its value then takes the place of the 1. The checkers type the call
+    # by the keys that are spelled.
+    # @rbs text: String
+    # : (String) -> Set[[Integer, String]]
+    def self.with_computed_keys: (String) -> Set[[ Integer, String ]]
+
+    # @rbs hash: Prism::KeywordHashNode
+    # : (Prism::KeywordHashNode) -> bool
+    def self.computed_key?: (Prism::KeywordHashNode) -> bool
+
+    # The keys that a text shows not to be another keyword.
+    KEYS: Array[singleton(Prism::Node)]
+
+    # The call with no type for what it passes by a key.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> Parameters::Call
+    def self.keyless: (Parameters::Call) -> Parameters::Call
+
     # @rbs node: Prism::Node
     # : (Prism::Node) -> String?
     def self.type: (Prism::Node) -> String?

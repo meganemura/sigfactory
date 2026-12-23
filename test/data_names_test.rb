@@ -30,6 +30,19 @@ class DataNamesTest < Minitest::Test
     assert_equal %w[close], left("params[*list, :close]")
   end
 
+  # A method object answers `[]` too, and what it holds may be send.
+  def test_a_text_that_holds_send_itself_keeps_every_key_a_name
+    assert_equal %w[send close], left("run = method(:send)\nrun[:close, order]")
+    assert_equal %w[send close], left("run = method('send')\nrun[:close, order]")
+    assert_equal %w[send_file], left("run = method(:send_file)\nrun[:close, order]")
+    assert_equal %w[close], left("params[:close]", "b.rb" => "method(:send)")
+    assert_empty left("params.fetch(:close)", "b.rb" => "method(:send)")
+    assert_equal %w[send close], left(":send.to_proc[order, :close]")
+    assert_empty left(%(click_on "send"\nparams[:close])) - %w[send]
+    assert_equal %w[send close], left(%(run = method(["send"].first)\nrun[:close, order]))
+    assert_empty left("order.send(:x) if form['method']") - %w[x]
+  end
+
   def test_the_words_of_a_test_name_no_method
     assert_empty left(%(describe "link_post" do\n  it "close" do\n    expect(close).to eq("done")\n    expect(page).to include("note")\n  end\nend))
     assert_empty left(%(test "payload" do\n  assert_equal "post", form["method"]\nend))

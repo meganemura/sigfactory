@@ -256,8 +256,9 @@ module Sigfactory
     # @rbs new_shape: bool
     # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
     # @rbs defaults: Hash[[String, String, String], String]? -- the type of each literal default, by owner, method, and parameter, where a call with no known receiver is weighed by what it passes
-    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?new_shape: bool, ?fitted: Array[[Regexp, String]]?, ?defaults: Hash[[String, String, String], String]?) -> Array[Decision]
-    def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, new_shape: false, fitted: nil, defaults: nil)
+    # @rbs kept: Hash[[String, bool], KeptObjects::Kept] -- the classes whose objects no library holds, by name and whether the methods are the class's own
+    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?new_shape: bool, ?fitted: Array[[Regexp, String]]?, ?defaults: Hash[[String, String, String], String]?, ?kept: Hash[[String, bool], KeptObjects::Kept]) -> Array[Decision]
+    def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, new_shape: false, fitted: nil, defaults: nil, kept: {})
       by_name = calls.group_by(&:name)
       written = fitted ? spelled(names) : names
       # A call that takes its name from a value names nothing itself.
@@ -265,6 +266,10 @@ module Sigfactory
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
         next [] if typed.empty?
+
+        if (held = kept.fetch([method.owner, false], nil))
+          next settle(method, typed, held, calls, names, defaults || {}, public: false)
+        end
 
         # A reason the checked code gives holds whichever checker read it,
         # so it comes before a file one checker gave no answer for: the
@@ -383,12 +388,17 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs unread: Hash[String, String]
     # @rbs defaults: Hash[[String, String, String], String] -- the type of each literal default, by owner, method, and parameter
-    #: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String]) -> Array[Decision]
-    def self.decide_public(methods, calls, names, unread, defaults: {})
+    # @rbs kept: Hash[[String, bool], KeptObjects::Kept] -- as decide takes it
+    #: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], KeptObjects::Kept]) -> Array[Decision]
+    def self.decide_public(methods, calls, names, unread, defaults: {}, kept: {})
       by_name = calls.group_by(&:name)
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
         next [] if typed.empty?
+
+        if (held = kept.fetch([method.owner, method.name.start_with?("self.")], nil))
+          next settle(method, typed, held, calls, names, defaults, public: true)
+        end
 
         place = unread.fetch(word_of(method), nil)
         reason = if method.open
@@ -404,6 +414,40 @@ module Sigfactory
         types(method, reaching(method, by_name), loose: loose(method, by_name), defaults:, public: true).map do |parameter, (type, why)|
           Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
         end
+      end
+    end
+
+    # The parameters of a method whose object, or whose class for a method of
+    # its own, no library holds (KeptObjects). Only the calls on a value that
+    # the texts show to be one run it, so a name that some text spells, a send
+    # by a computed name, or a call of the name on an unknown value counts
+    # only where it is one of those.
+    # @rbs method: Method
+    # @rbs typed: Array[Facts::Parameter]
+    # @rbs held: KeptObjects::Kept
+    # @rbs calls: Array[Call]
+    # @rbs names: Array[Name]
+    # @rbs defaults: Hash[[String, String, String], String]
+    # @rbs public: bool
+    #: (Method, Array[Facts::Parameter], KeptObjects::Kept, Array[Call], Array[Name], Hash[[String, String, String], String], public: bool) -> Array[Decision]
+    def self.settle(method, typed, held, calls, names, defaults, public:)
+      bare = called_as(method)
+      left = "so sigfactory leaves its parameters untyped"
+      sites = held.calls.select { _3 == bare }
+      there = calls.select { _1.name == bare }
+      sure = reaching(method, { bare => there })
+      read = there.to_set { [_1.path, _1.line, _1.name] }
+      loose = there.select { |call| held.calls.include?([call.path, call.line, call.name]) && !sure.include?(call) && (call.kind != "typed" || call.reached.empty?) && takes?(method, call) }
+      reason = if method.open then method.open.to_s.end_with?(left) ? method.open : "#{method.open}, #{left}"
+               elsif held.named.include?(bare) then "a text calls #{bare} on it by its name, #{left}"
+               elsif (place = sites.find { !read.include?(_1) }) then "the check does not read the call at #{place[0]}:#{place[1]}, #{left}"
+               elsif (why = through_super(method, names) || in_a_string(method, names)) then "#{why}, #{left}"
+               elsif sure.empty? && loose.empty? then "no call the checker read reaches it, #{left}"
+               end
+      return typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) } if reason
+
+      types(method, sure, loose:, defaults:, public:).map do |parameter, (type, why)|
+        Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
       end
     end
 
@@ -1374,14 +1418,18 @@ module Sigfactory
 
     # The names that Rails makes of what a class macro takes and calls with
     # a value of its own: `before_ship STAMP` calls STAMP.before_ship(record)
-    # (ActiveModel::Callbacks), and `attribute_method_suffix "_was"` has a
+    # (ActiveModel::Callbacks), `set_callback :ship, :before, STAMP` does too, and `attribute_method_suffix "_was"` has a
     # record run attribute_was("code").
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> Array[String?]
     def self.rails_words(node)
-      return [] unless node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-
       given = node.arguments&.arguments || [] #: Array[Prism::Node]
+      if node.name == :set_callback
+        name, kind, *filters = given
+        return [] if filters.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::KeywordHashNode) }
+
+        return [name.is_a?(Prism::SymbolNode) && kind.is_a?(Prism::SymbolNode) ? "#{kind.unescaped}_#{name.unescaped}" : nil]
+      end
       # A symbol names a method itself, and is read as a name already.
       return given.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::KeywordHashNode) } ? [] : [node.name.to_s] if node.name.match?(/\A(?:before|after|around)_/)
       return [] unless ATTRIBUTE_MACROS.include?(node.name)

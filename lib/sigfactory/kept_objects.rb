@@ -1,0 +1,1054 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "closed_world"
+require_relative "elsewhere"
+require_relative "loaded_files"
+
+module Sigfactory
+  # The classes and modules of the app that stay in the app's own hands: no
+  # text gives one of them, or an object of the class, to a method of a
+  # library or of Ruby that may call back. A library that calls `write` on
+  # what it holds then never calls Import::Writer#write, and a symbol :write
+  # that some macro takes names no method of it either.
+  #
+  # It follows each value from where the texts make it: a constant that names
+  # the class, self in its body, a new, and from there each local, instance
+  # variable, parameter, block parameter, and result that may hold it. Every
+  # place such a value goes has to be on a list: the receiver of a method the
+  # class defines, a test, a string, a method of the app that takes it. The
+  # first other place gives the class up. A name that is not told apart (an
+  # instance variable, a method) counts wherever a text has it, so the answer
+  # can only be too careful.
+  #
+  # A library can still reach a kept object by walking through one that holds
+  # it, as Marshal, YAML, to_json, and inspect do. They call the methods of
+  # WALKED alone.
+  #
+  # It is pure: the app's texts and what defines each class in, the answer per
+  # class out. It knows Prism and nothing of Steep, files, or Rails' own code.
+  class KeptObjects
+    # A class with every class of the app above and below it, or a module:
+    # one of them is as well kept as all of them. objects and classes are the
+    # names of the methods the app gives their objects and themselves.
+    Family = Data.define(
+      :names, #: Array[String]
+      :objects, #: Set[String]
+      :classes, #: Set[String]
+      :module #: bool
+    )
+
+    # What the texts do with a kept family: the lines of the calls that may
+    # run a method of it, by path, line, and name, the names that a text gives
+    # to a call by name on it, and the classes and modules whose results have
+    # to stay in the app too for the answer to hold. objects says that the
+    # methods of the objects are meant, which a module's are only where it
+    # extends itself.
+    Kept = Data.define(
+      :calls, #: Set[[String, Integer, String]]
+      :named, #: Set[String]
+      :needs, #: Set[[String, String]]
+      :objects #: bool
+    )
+
+    # The methods by which Ruby or a library walks through the objects that
+    # another one holds, and the hooks that no call spells.
+    WALKED = /\A(?:to_\w+|as_json|encode_json|encode_with|init_with|marshal_dump|marshal_load|_dump|_load|pretty_print\w*|inspect|hash|eql\?|==|=~|method_missing|respond_to\w*|initialize_\w+|\w+_added|\w+_removed|\w+_undefined|inherited|included|extended|prepended|const_missing|deconstruct\w*|exception|instance_variables_to_inspect)\z/ #: Regexp
+
+    # What gives back its receiver.
+    SAME = %i[itself freeze dup clone presence].freeze #: Array[Symbol]
+
+    # What any object answers and keeps to itself.
+    ASKED = %i[! == != equal? eql? hash inspect to_s nil? is_a? kind_of? instance_of? respond_to? object_id __id__ frozen? blank? present? class
+               instance_variable_get instance_variable_set instance_variable_defined?].to_set.freeze #: Set[Symbol]
+    # What a class or a module answers beside them.
+    CLASS_ASKED = (ASKED | %i[name === < <= > >= method_defined? instance_methods public_instance_methods private_method_defined? public_method_defined?
+                              module_parent_name model_name]).freeze #: Set[Symbol]
+
+    # The macros of a class body that make a method of the class, or change who
+    # may call one, and hold the class no longer.
+    MACROS = %i[attr_reader attr_writer attr_accessor attr private public protected module_function private_class_method public_class_method private_constant
+                delegate mattr_accessor mattr_reader mattr_writer cattr_accessor cattr_reader cattr_writer class_attribute thread_mattr_accessor
+                alias_method undef_method remove_method autoload].to_set.freeze #: Set[Symbol]
+    # The modules of Ruby that a class may mix in, which hand self to no one.
+    MIXED = %w[Enumerable Comparable].freeze #: Array[String]
+
+    # Ruby's functions, which read no self.
+    FUNCTIONS = (Kernel.private_instance_methods(false) - %i[binding eval trace_var set_trace_func initialize_copy initialize_dup initialize_clone]).to_set.freeze #: Set[Symbol]
+
+    # The calls that take a value to compare it, and hand it on to no one.
+    COMPARED = %i[== != equal? eql? is_a? kind_of? instance_of? assert_equal refute_equal assert_not_equal assert_same refute_same assert_nil refute_nil assert_not_nil
+                  assert_instance_of assert_kind_of assert refute assert_not].to_set.freeze #: Set[Symbol]
+    # The calls of a test that keep a class to show its name, or put another
+    # value under a constant of it.
+    TOLD = %i[describe context stub_const instance_double class_double instance_spy class_spy].freeze #: Array[Symbol]
+    # What puts a stand-in where a method was, for the time of a test.
+    STUBS = %i[stub stubs expects unstub].freeze #: Array[Symbol]
+
+    # The iterators that throw away what their block gives.
+    DROPPED = %i[each each_with_index each_pair each_key each_value reverse_each each_with_object each_entry times step upto downto loop tap
+                 setup teardown before after test it specify scenario example describe context].to_set.freeze #: Set[Symbol]
+
+    # What gives the value of its block back.
+    THROUGH = %i[synchronize transaction].freeze #: Array[Symbol]
+
+    # A list that the text writes out holds its values as these kinds, and
+    # what the methods of a list do with one: give each to the block, give one
+    # back, give some back in a list, or look at them alone.
+    LISTS = { object: :objects, class: :classes }.freeze #: Hash[Symbol, Symbol]
+    EACH = %i[each each_with_index each_with_object each_entry reverse_each map flat_map filter_map select filter reject find detect find_index index any? all? none? one? count partition].to_set.freeze #: Set[Symbol]
+    ONE = %i[find detect first last sample [] fetch].to_set.freeze #: Set[Symbol]
+    SOME = %i[each each_with_index each_entry reverse_each select filter reject first last sample [] take drop compact uniq reverse rotate shuffle to_a freeze dup itself + -].to_set.freeze #: Set[Symbol]
+    LOOKED = %i[size length empty? any? none? count include? present? blank? nil?].to_set.freeze #: Set[Symbol]
+
+    # RSpec's macros that make a method of what their block gives.
+    LETS = %i[let let! subject subject!].freeze #: Array[Symbol]
+
+    # The files that hold a page, and no name that anything looks up.
+    PAGES = %w[.md .html .txt .svg .csv].freeze #: Array[String]
+
+    # The iterators whose block keeps the self around it.
+    ITERATORS = (EACH | %i[to_h index_by group_by sort_by min_by max_by sum each_slice each_cons each_pair each_key each_value transform_values times upto downto loop tap then fetch find_each]).freeze #: Set[Symbol]
+
+    # The calls that find a class by a name that the text may not show.
+    LOOKUPS = %i[constantize safe_constantize const_get].freeze #: Array[Symbol]
+    # The calls that hand out constants, objects, or what an object holds, all
+    # at once.
+    ALL_AT_ONCE = %i[constants each_object module_parent attached_object instance_values const_source_location].freeze #: Array[Symbol]
+
+    # A text with its tree, read once: where each node stands, and the nodes
+    # that may hold a value, by their names.
+    class Source
+      attr_reader :path #: String
+      attr_reader :tree #: Prism::Node
+      attr_reader :calls #: Hash[Symbol, Array[Prism::Node]]
+      attr_reader :reads #: Hash[Symbol, Array[Prism::Node]]
+      attr_reader :constants #: Hash[String, Array[Prism::Node]]
+      attr_reader :defs #: Hash[Symbol, Array[Prism::DefNode]]
+      attr_reader :bodies #: Array[Prism::ClassNode | Prism::ModuleNode]
+      attr_reader :words #: Array[String]
+
+      # @rbs @parents: Hash[Prism::Node, Prism::Node]
+      # @rbs @names: Hash[Prism::Node, String]
+
+      #: (String, Prism::Node) -> void
+      def initialize(path, tree)
+        @path = path
+        @tree = tree
+        @parents = Hash.new.compare_by_identity #: Hash[Prism::Node, Prism::Node]
+        @names = Hash.new.compare_by_identity #: Hash[Prism::Node, String]
+        @calls = {}
+        @reads = {}
+        @constants = {}
+        @defs = {}
+        @bodies = []
+        @words = []
+        pending = [tree] #: Array[Prism::Node]
+        while (node = pending.pop)
+          note(node)
+          node.compact_child_nodes.each do |child|
+            @parents[child] = node
+            pending << child
+          end
+        end
+      end
+
+      #: (Prism::Node) -> Prism::Node?
+      def parent(node) = @parents[node]
+
+      # The nearest block around a node.
+      #: (Prism::Node) -> Prism::BlockNode?
+      def block(node)
+        up = @parents[node]
+        return up if up.nil? || up.is_a?(Prism::BlockNode)
+
+        block(up)
+      end
+
+      # The def that a node stands in, nil in the body of a class or a file.
+      #: (Prism::Node) -> Prism::DefNode?
+      def def_of(node)
+        while (node = @parents[node])
+          return node if node.is_a?(Prism::DefNode)
+          return nil if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode)
+        end
+      end
+
+      # The node whose locals a node reads.
+      #: (Prism::Node) -> Prism::Node
+      def scope_of(node)
+        while (up = @parents[node])
+          node = up
+          return node if node.is_a?(Prism::DefNode) || node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode)
+        end
+        node
+      end
+
+      # The class or module whose body a node stands in, by its full name, ""
+      # at the top of the text.
+      #: (Prism::Node) -> String
+      def class_of(node)
+        while (up = @parents[node])
+          return name_of(up) if (up.is_a?(Prism::ClassNode) || up.is_a?(Prism::ModuleNode)) && !up.constant_path.equal?(node)
+
+          node = up
+        end
+        ""
+      end
+
+      #: (Prism::ClassNode | Prism::ModuleNode) -> String
+      def name_of(body)
+        @names[body] ||= begin
+          around = class_of(body)
+          own = body.constant_path.slice
+          own.start_with?("::") || around.empty? ? own.delete_prefix("::") : "#{around}::#{own}"
+        end
+      end
+
+      # Whether self there is a class or a module, and not an object.
+      #: (Prism::Node) -> bool
+      def on_class?(node)
+        method = nil #: Prism::DefNode?
+        while (up = @parents[node])
+          case up
+          when Prism::DefNode then method = up
+          when Prism::SingletonClassNode then return true
+          when Prism::ClassNode, Prism::ModuleNode then break
+          end
+          node = up
+        end
+        method.nil? || !method.receiver.nil?
+      end
+
+      private
+
+      #: (Prism::Node) -> void
+      def note(node)
+        case node
+        when Prism::CallNode, Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode
+          (@calls[node.is_a?(Prism::CallNode) ? node.name : node.read_name] ||= []) << node
+        when Prism::InstanceVariableReadNode, Prism::ClassVariableReadNode, Prism::GlobalVariableReadNode then (@reads[node.name] ||= []) << node
+        when Prism::ConstantReadNode then (@constants[node.name.to_s] ||= []) << node
+        when Prism::ConstantPathNode then (@constants[node.name.to_s] ||= []) << node
+        when Prism::DefNode then (@defs[node.name] ||= []) << node
+        when Prism::ClassNode, Prism::ModuleNode then @bodies << node
+        when Prism::SymbolNode, Prism::StringNode then @words << node.unescaped
+        end
+      end
+    end
+
+    # @rbs @texts: Hash[String, String]
+    # @rbs @sources: Hash[String, Array[Source]]
+    # @rbs @unparsed: Hash[String, String]
+    # @rbs @spelled: Set[String]
+    # @rbs @hidden: Set[[String, String]]
+    # @rbs @above: Set[String]
+    # @rbs @lookup: String?
+    # @rbs @family: Family
+    # @rbs @any: bool
+    # @rbs @itself: bool
+    # @rbs @given: Hash[[Symbol, Symbol], Array[^(Source, Prism::Node) -> void]]
+    # @rbs @called: Hash[[Symbol, Symbol], Array[[Source, Prism::Node]]]
+    # @rbs @last: Array[String]
+    # @rbs @todo: Array[[Source, Prism::Node, Symbol]]
+    # @rbs @later: Array[[Source, Prism::Node, Symbol]]
+    # @rbs @seen: Hash[Prism::Node, Array[Symbol]]
+    # @rbs @names: Set[[Symbol, String, Symbol]]
+    # @rbs @found: Kept
+
+    # spelled are the names that some text writes as a value, by which a macro
+    # may read a method that gives a kept object. hidden are the private
+    # methods of the app, by class and name, which no library calls by itself.
+    # above are the classes and modules that others of the app stand below.
+    #: (Hash[String, String], Set[String], Set[[String, String]], Set[String]) -> void
+    def initialize(texts, spelled, hidden, above)
+      @above = above
+      @spelled = spelled
+      @hidden = hidden
+      @sources = {}
+      @texts = texts
+      @unparsed = texts.select { |path, text| !path.end_with?(*PAGES) && Elsewhere.trees(path, text).empty? }
+      @any = false
+      @itself = false
+      @given = {}
+      @called = {}
+      @family = Family.new(names: [], objects: Set.new, classes: Set.new, module: false)
+      @last = []
+      @todo = []
+      @later = []
+      @seen = Hash.new.compare_by_identity #: Hash[Prism::Node, Array[Symbol]]
+      @names = Set.new
+      @found = Kept.new(calls: Set.new, named: Set.new, needs: Set.new, objects: false)
+    end
+
+    # The families that stay in the app's hands, each with what the texts do
+    # with it, and the reason for each other one. A result of a public method
+    # of another class counts as handed out unless that class is kept too.
+    #: (Array[Family]) -> [Hash[Family, Kept], Hash[Family, String]]
+    def of(families)
+      if (why = lookup)
+        return [{}, families.to_h { [_1, why] }]
+      end
+      lost = {} #: Hash[Family, String]
+      kept = {} #: Hash[Family, Kept]
+      families.each do |family|
+        found = follow(family)
+        found.is_a?(Kept) ? kept[family] = found : lost[family] = found
+      end
+      loop do
+        names = kept.keys.flat_map(&:names).to_set
+        fallen = {} #: Hash[Family, String]
+        kept.each do |family, found|
+          owner, name = found.needs.find { !names.include?(_1[0]) }
+          fallen[family] = "#{owner} gives it from #{name}, which other code may call" if owner
+        end
+        return [kept, lost] if fallen.empty?
+
+        fallen.each do |family, why|
+          kept.delete(family)
+          lost[family] = why
+        end
+      end
+    end
+
+    private
+
+    # What gives a family up, with the place.
+    class Handed < StandardError; end
+
+    # @rbs family: Family
+    # @rbs any: Array[[Source, Prism::Node]]? -- the values to follow that may be any class of the app
+    #: (Family, ?any: Array[[Source, Prism::Node]]?) -> (Kept | String)
+    def follow(family, any: nil)
+      @family = family
+      @last = family.names.map { _1.split("::").last.to_s }.uniq
+      @todo = []
+      @later = []
+      @seen = Hash.new.compare_by_identity #: Hash[Prism::Node, Array[Symbol]]
+      @names = Set.new
+      @found = Kept.new(calls: Set.new, named: Set.new, needs: Set.new, objects: !family.module)
+      @any = !any.nil?
+      @itself = false
+      @given = {}
+      @called = {}
+      begin
+        any ? any.each { |source, node| push(source, node, :class) } : start
+        sure = 0
+        loop do
+          while (source, node, kind = @todo.pop)
+            place(source, node, kind)
+          end
+          return @found if @later.empty?
+
+          # What answers a call may show only once its receiver has been
+          # followed. Where a turn followed nothing new, it never does.
+          moved = @seen.size > sure
+          sure = @seen.size
+          again = @later
+          @later = []
+          again.each { |source, node, kind| argument(source, node, kind, last: !moved) }
+        end
+      rescue Handed => e
+        e.message
+      end
+    end
+
+    #: (Source, Prism::Node, String) -> bot
+    def handed(source, node, how) = raise(Handed, "#{source.path}:#{node.location.start_line} #{how}")
+
+    # The texts that hold the word, read.
+    #: (String) -> Array[Source]
+    def holding(word)
+      @texts.flat_map { |path, text| text.include?(word) ? (@sources[path] ||= Elsewhere.trees(path, text).map { Source.new(path, _1) }) : [] }
+    end
+
+    # Every place that names the family or makes one of it.
+    #: () -> void
+    def start
+      if (path, = @unparsed.find { |file, text| tells?(file, text) })
+        raise Handed, "#{path} names it, and no one reads that file"
+      end
+      @last.each do |last|
+        holding(last).each do |source|
+          raise Handed, "#{source.path} spells its name in a string" if source.words.any? { @family.names.include?(_1.delete_prefix("::")) } || finds?(source, last)
+
+          source.constants.fetch(last, []).each { push(source, _1, :class) if named?(_1) }
+          source.bodies.each { body(source, _1) if @family.names.include?(source.name_of(_1)) }
+        end
+      end
+    end
+
+    # Whether a file that is no Ruby of the app's names one of the family for
+    # something that looks a class up: as a whole value of a file of data, or
+    # anywhere in code that no one reads.
+    #: (String, String) -> bool
+    def tells?(path, text)
+      text = text.scrub
+      return @last.any? { text.match?(/\b#{_1}\b/) } if code?(path)
+
+      @family.names.any? { |name| text.include?(name) && text.match?(/(?:^|[:\-\[,{]\s*|["'])(?:::)?#{name}(?=["']|\s*(?:$|[,\]}]))/) }
+    end
+
+    # Whether a file may hold Ruby, as its name says.
+    #: (String) -> bool
+    def code?(path) = path.end_with?(".rb", ".rake", ".erb", ".haml", ".slim", ".jbuilder", ".ru") || !File.basename(path).include?(".")
+
+    # Whether a text looks a constant up by a part of its name.
+    #: (Source, String) -> bool
+    def finds?(source, last)
+      LOOKUPS.any? do |name|
+        source.calls.fetch(name, []).any? do |call|
+          call.is_a?(Prism::CallNode) && [call.receiver, *call.arguments&.arguments].any? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && _1.unescaped.split("::").last == last }
+        end
+      end
+    end
+
+    # Whether a constant may be one of the family, by as much of its name as
+    # the text writes.
+    #: (Prism::Node) -> bool
+    def named?(node)
+      written = node.slice.delete_prefix("::")
+      @family.names.any? { _1 == written || _1.end_with?("::#{written}") }
+    end
+
+    # What a class found by a computed name does, which may be any class of
+    # the app: nil where the app keeps it to itself and builds none by it.
+    #: () -> String?
+    def lookup
+      ALL_AT_ONCE.each do |name|
+        holding(name.to_s).each { |source| source.calls.fetch(name, []).each { |call| return "#{source.path}:#{call.location.start_line} asks for #{name}" } }
+      end
+      found = LOOKUPS.flat_map do |name|
+        holding(name.to_s).flat_map do |source|
+          source.calls.fetch(name, []).filter_map do |call|
+            written = call.is_a?(Prism::CallNode) ? (name == :const_get ? call.arguments&.arguments&.first : call.receiver) : nil
+            next if written.is_a?(Prism::StringNode) || written.is_a?(Prism::SymbolNode)
+
+            pair = [source, call] #: [Source, Prism::Node]
+            pair
+          end
+        end
+      end
+      answer = follow(Family.new(names: [], objects: Set.new, classes: Set.new, module: false), any: found)
+      return "a class found by a name: #{answer}" if answer.is_a?(String)
+
+      owner, name = answer.needs.first
+      "a class found by a name: #{owner} gives it from #{name}" if owner
+    end
+
+    # What self does in a body of the family.
+    #: (Source, Prism::ClassNode | Prism::ModuleNode) -> void
+    def body(source, node)
+      if node.is_a?(Prism::ClassNode) && (above = node.superclass) && above.is_a?(Prism::CallNode) && !%w[Struct Data].include?(above.receiver&.slice.to_s.delete_prefix("::"))
+        handed(source, node, "derives it from a computed class")
+      end
+      if @family.module && extends_itself?(node)
+        @itself = true
+        @found = @found.with(objects: true)
+      end
+      pending = [node.body].compact #: Array[Prism::Node]
+      while (part = pending.pop)
+        next if part.is_a?(Prism::ClassNode) || part.is_a?(Prism::ModuleNode)
+
+        kind = source.on_class?(part) ? :class : :object
+        # An object of what mixes a module in is not the module's. Where a
+        # module extends itself, its methods run on it.
+        kind = :class if @itself
+        unless @family.module && kind == :object
+          push(source, part, kind) if part.is_a?(Prism::SelfNode) && !source.parent(part).is_a?(Prism::DefNode) && !source.parent(part).is_a?(Prism::SingletonClassNode)
+          called(source, part, kind) if part.is_a?(Prism::CallNode) && part.receiver.nil?
+        end
+        pending.concat(part.compact_child_nodes)
+      end
+    end
+
+    #: (Prism::ClassNode | Prism::ModuleNode) -> bool
+    def extends_itself?(node)
+      list = node.body
+      list.is_a?(Prism::StatementsNode) && list.body.any? { _1.is_a?(Prism::CallNode) && _1.name == :extend && _1.receiver.nil? && _1.arguments&.arguments&.all?(Prism::SelfNode) }
+    end
+
+    # Whether the app gives the value a method of the name.
+    #: (Symbol, String) -> bool
+    def own?(kind, name)
+      return true if @any
+
+      (kind == :object ? @family.objects : @family.classes).include?(name) || (@itself && @family.objects.include?(name))
+    end
+
+    #: (Source, Prism::Node, Symbol) -> void
+    def push(source, node, kind)
+      kinds = (@seen[node] ||= [])
+      return if kinds.include?(kind)
+
+      kinds << kind
+      @todo << [source, node, kind]
+    end
+
+    # Where the value of a node goes.
+    #: (Source, Prism::Node, Symbol) -> void
+    def place(source, node, kind)
+      up = source.parent(node)
+      case up
+      when nil, Prism::ProgramNode, Prism::EmbeddedStatementsNode, Prism::DefinedNode, Prism::ConstantPathNode then nil
+      # A class below it is of the family.
+      when Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode then nil
+      when Prism::DefNode then returned(source, up, kind)
+      when Prism::BlockNode then of_block(source, up, kind)
+      when Prism::LambdaNode then handed(source, node, "gives it from a lambda")
+      when Prism::InNode then ((case_of = source.parent(up)) && push(source, case_of, kind) if up.statements.equal?(node))
+      # A pattern asks for the parts of its value (WALKED).
+      when Prism::CaseMatchNode then (push(source, up, kind) unless up.predicate.equal?(node))
+      when Prism::StatementsNode
+        place(source, up, kind) if up.body.last.equal?(node)
+      when Prism::ParenthesesNode, Prism::BeginNode, Prism::ElseNode, Prism::RescueModifierNode, Prism::AndNode, Prism::OrNode then push(source, up, kind)
+      when Prism::RescueNode then (push(source, up, kind) if up.statements.equal?(node))
+      when Prism::IfNode, Prism::UnlessNode then (push(source, up, kind) unless up.predicate.equal?(node))
+      when Prism::WhileNode, Prism::UntilNode, Prism::EnsureNode then nil
+      when Prism::WhenNode
+        if up.statements.equal?(node) then (case_of = source.parent(up)) && push(source, case_of, kind)
+        elsif kind == :object then handed(source, node, "compares a value with it")
+        end
+      when Prism::CaseNode
+        up.predicate.equal?(node) ? tested(source, up) : push(source, up, kind)
+      when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
+        local(source, up, up.name, kind)
+        push(source, up, kind)
+      when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+           Prism::ClassVariableWriteNode, Prism::ClassVariableOrWriteNode, Prism::GlobalVariableWriteNode, Prism::GlobalVariableOrWriteNode
+        variable(up.name, kind)
+        push(source, up, kind)
+      when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode
+        constant(up.name.to_s, kind)
+      when Prism::OptionalParameterNode, Prism::OptionalKeywordParameterNode then local(source, up, up.name, kind)
+      when Prism::ArgumentsNode then jumps(source, up, kind) || argument(source, node, kind)
+      when Prism::ArrayNode
+        # `@room, @import = room, import`
+        return target(source, up, node, kind) if source.parent(up).is_a?(Prism::MultiWriteNode)
+
+        push(source, up, LISTS.fetch(kind) { handed(source, node, "puts it in a list of lists") })
+      when Prism::KeywordHashNode, Prism::AssocNode then argument(source, node, kind)
+      when Prism::CallNode, Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexOrWriteNode, Prism::IndexAndWriteNode
+        handed(source, node, "writes it to another object") unless up.receiver.equal?(node)
+        called(source, up, kind)
+      else handed(source, node, "puts it in a #{up.class.name.to_s.split("::").last.to_s.delete_suffix("Node")}")
+      end
+    end
+
+    # `return it` and its like.
+    #: (Source, Prism::ArgumentsNode, Symbol) -> bool
+    def jumps(source, list, kind)
+      up = source.parent(list)
+      case up
+      when Prism::ReturnNode
+        method = source.def_of(up) || handed(source, up, "returns it from no method")
+        handed(source, up, "returns it in a list") if list.arguments.size > 1
+        returned(source, method, kind)
+      when Prism::NextNode, Prism::BreakNode then handed(source, up, "gives it from a block")
+      else return false
+      end
+      true
+    end
+
+    # What a case tests its value with: a class, a literal.
+    #: (Source, Prism::CaseNode) -> void
+    def tested(source, node)
+      plain = node.conditions.all? do |each|
+        each.is_a?(Prism::WhenNode) && each.conditions.all? { |test| [Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::NilNode, Prism::SymbolNode, Prism::StringNode, Prism::IntegerNode, Prism::TrueNode, Prism::FalseNode].any? { test.is_a?(_1) } }
+      end
+      handed(source, node, "compares it with a value") unless plain
+    end
+
+    # What a multiple write with a value for each name writes the value to.
+    #: (Source, Prism::ArrayNode, Prism::Node, Symbol) -> void
+    def target(source, list, node, kind)
+      write = source.parent(list)
+      return unless write.is_a?(Prism::MultiWriteNode)
+
+      plain = write.rest.nil? && write.rights.empty? && write.lefts.size == list.elements.size && list.elements.none?(Prism::SplatNode)
+      taken = plain ? write.lefts[list.elements.index { _1.equal?(node) }.to_i] : nil
+      case taken
+      when Prism::InstanceVariableTargetNode then variable(taken.name, kind)
+      when Prism::LocalVariableTargetNode then local(source, taken, taken.name, kind)
+      end
+      handed(source, node, "writes it with others") unless taken.is_a?(Prism::InstanceVariableTargetNode) || taken.is_a?(Prism::LocalVariableTargetNode)
+      push(source, write, LISTS.fetch(kind) { handed(source, node, "puts it in a list of lists") })
+    end
+
+    #: (Source, Prism::Node, Symbol, Symbol) -> void
+    def local(source, node, name, kind)
+      scope = source.scope_of(node)
+      code = scope.slice
+      handed(source, node, "keeps it where a binding may read it") if code.match?(/\b(?:binding|local_variable_get|local_variables|eval)\b/)
+      pending = [scope] #: Array[Prism::Node]
+      while (part = pending.pop)
+        push(source, part, kind) if part.is_a?(Prism::LocalVariableReadNode) && part.name == name
+        push(source, part, kind) if (part.is_a?(Prism::LocalVariableOrWriteNode) || part.is_a?(Prism::LocalVariableAndWriteNode)) && part.name == name
+        handed(source, part, "passes it to super") if part.is_a?(Prism::ForwardingSuperNode)
+        inner = part.is_a?(Prism::DefNode) || part.is_a?(Prism::ClassNode) || part.is_a?(Prism::ModuleNode) || part.is_a?(Prism::SingletonClassNode)
+        pending.concat(part.compact_child_nodes) unless inner && !part.equal?(scope)
+      end
+    end
+
+    # A variable of an object counts by its name on every object, and a view
+    # reads the ones of its controller.
+    #: (Symbol, Symbol) -> void
+    def variable(name, kind)
+      return unless @names.add?([:variable, name.to_s, kind])
+
+      unparsed(name.to_s)
+      holding(name.to_s).each { |source| source.reads.fetch(name, []).each { push(source, _1, kind) } }
+      holding("instance_variable").each do |source|
+        source.calls.fetch(:instance_variables, []).each { handed(source, _1, "asks for the variables of an object") }
+        source.calls.fetch(:instance_variable_get, []).each do |call|
+          first = call.is_a?(Prism::CallNode) ? call.arguments&.arguments&.first : nil
+          handed(source, call, "reads a variable by a computed name") unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+          push(source, call, kind) if (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped == name.to_s
+        end
+      end
+      # A reader that Ruby or Rails makes gives the same value.
+      bare = name.to_s.delete("@$")
+      holding(bare).each do |source|
+        %i[attr_reader attr_accessor attr mattr_reader mattr_accessor cattr_reader cattr_accessor class_attribute].each do |macro|
+          source.calls.fetch(macro, []).each do |call|
+            next unless call.is_a?(Prism::CallNode) && (call.arguments&.arguments || []).any? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && _1.unescaped == bare }
+
+            result(source, call, source.class_of(call), bare, kind, singleton: source.on_class?(call) && call.receiver.nil? && source.parent(source.parent(call) || call).is_a?(Prism::SingletonClassNode))
+          end
+        end
+      end
+    end
+
+    #: (String, Symbol) -> void
+    def constant(name, kind)
+      return unless @names.add?([:constant, name, kind])
+
+      unparsed(name)
+      holding(name).each do |source|
+        raise Handed, "#{source.path} spells #{name}" if source.words.any? { _1 == name || _1.end_with?("::#{name}") }
+
+        source.constants.fetch(name, []).each { push(source, _1, kind) }
+      end
+    end
+
+    #: (String) -> void
+    def unparsed(word)
+      path, = @unparsed.find { |path, text| code?(path) && text.scrub.match?(/(?<![\w@])#{Regexp.escape(word)}(?!\w)/) }
+      raise Handed, "#{path} names #{word}, and no one reads that file" if path
+    end
+
+    # A def that gives the value.
+    #: (Source, Prism::DefNode, Symbol) -> void
+    def returned(source, method, kind)
+      return if method.name == :initialize
+
+      result(source, method, source.class_of(method), method.name.to_s, kind, singleton: source.on_class?(method.body || method))
+    end
+
+    # The calls of a method that gives the value. A library that calls it gets
+    # the value too, so its class has to be kept, or the method private.
+    #: (Source, Prism::Node, String, String, Symbol, singleton: bool) -> void
+    def result(source, node, owner, name, kind, singleton:)
+      return unless @names.add?([:method, "#{owner}#{singleton ? "." : "#"}#{name}", kind])
+
+      handed(source, node, "gives it from #{name}, which Ruby calls by itself") if name.match?(WALKED) || !name.match?(/\A[a-z_]\w*[?!]?\z/)
+      handed(source, node, "gives it from #{name}, which a text names") if @spelled.include?(name)
+      @found.needs << [owner, name] unless @family.names.include?(owner) || @hidden.include?([owner, name])
+      callers(name, owner, singleton) { |from, call| push(from, call, kind) }
+      holding(name).each do |from|
+        from.defs.fetch(name.to_sym, []).each do |method|
+          supers(method) { push(from, _1, kind) }
+        end
+      end
+    end
+
+    # Whether a call on self runs a method of the class around it, and not the
+    # one of the owner. No class of the app stands below it, so its self is
+    # an object of its own.
+    #: (Source, Prism::Node, String, String) -> bool
+    def answers_itself?(source, call, name, owner)
+      around = source.class_of(call)
+      return false if around.empty? || around == owner || @above.include?(around)
+
+      up = source.parent(call) #: Prism::Node?
+      until up.nil?
+        break if up.is_a?(Prism::DefNode)
+        return false if up.is_a?(Prism::BlockNode) && !((run = source.parent(up)).is_a?(Prism::CallNode) && ITERATORS.include?(run.name))
+
+        above = source.parent(up)
+        return false if above.nil?
+
+        up = above
+      end
+      return false if up.nil?
+
+      source.defs.fetch(name.to_sym, []).any? { source.class_of(_1) == around && source.on_class?(_1.body || _1) == source.on_class?(call) }
+    end
+
+    # The calls of the name that may run a method of the owner. Where the
+    # owner is of the family, they are the ones on a value that is followed.
+    #: (String, String, bool) { (Source, Prism::Node) -> void } -> void
+    def callers(name, owner, singleton, &found)
+      if @family.names.include?(owner)
+        at = [singleton || @itself ? :class : :object, name.to_sym] #: [Symbol, Symbol]
+        (@given[at] ||= []) << found
+        @called.fetch(at, []).dup.each { |source, call| found.call(source, call) }
+        return
+      end
+
+      unparsed(name) if @unparsed.any? { |path, _| path.end_with?(".erb", ".haml", ".slim", ".rb") }
+      last = owner.split("::").last.to_s
+      own = @hidden.include?([owner, name])
+      holding(name).each do |source|
+        source.calls.fetch(name.to_sym, []).each do |call|
+          receiver = call.receiver
+          constant = receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+          next if constant && (!singleton || receiver.slice.split("::").last != last)
+          next if own && receiver && !receiver.is_a?(Prism::SelfNode)
+          next if (receiver.nil? || receiver.is_a?(Prism::SelfNode)) && answers_itself?(source, call, name, owner)
+
+          found.call(source, call)
+        end
+      end
+    end
+
+    #: (Prism::DefNode) { (Prism::Node) -> void } -> void
+    def supers(method)
+      pending = [method.body].compact #: Array[Prism::Node]
+      while (part = pending.pop)
+        yield part if part.is_a?(Prism::SuperNode) || part.is_a?(Prism::ForwardingSuperNode)
+        pending.concat(part.compact_child_nodes) unless part.is_a?(Prism::DefNode)
+      end
+    end
+
+    # What the block of a call gives.
+    #: (Source, Prism::BlockNode, Symbol) -> void
+    def of_block(source, block, kind)
+      call = source.parent(block)
+      name = call.is_a?(Prism::CallNode) ? call.name : nil
+      return if name && DROPPED.include?(name)
+
+      if name && LETS.include?(name) && call.is_a?(Prism::CallNode)
+        first = call.arguments&.arguments&.first
+        made = first.is_a?(Prism::SymbolNode) ? first.unescaped : "subject"
+        holding(made).each { |from| from.calls.fetch(made.to_sym, []).each { push(from, _1, kind) if _1.receiver.nil? } }
+        handed(source, call, "gives it to an example that does not name it") if source.words.include?("is_expected") || !source.calls.fetch(:is_expected, []).empty?
+        return
+      end
+
+      if call.is_a?(Prism::CallNode) && @seen[call.receiver]&.any? { LISTS.value?(_1) }
+        # The value is one that the iterator tests, or one of a new list.
+        push(source, call, LISTS.fetch(kind) { handed(source, block, "puts it in a list of lists") }) if %i[map flat_map filter_map].include?(name)
+        return if EACH.include?(name)
+      end
+      methods = call.is_a?(Prism::CallNode) ? answering(source, call) : nil
+      return push(source, call, kind) if call && methods.nil? && THROUGH.include?(name)
+
+      handed(source, block, "gives it from the block of #{name || "a super"}") if methods.nil?
+      methods.each do |from, method|
+        handed(from, method, "hands its block on") if method.parameters&.block
+        yields(method) { push(from, _1, kind) }
+      end
+    end
+
+    #: (Prism::DefNode) { (Prism::YieldNode) -> void } -> void
+    def yields(method)
+      pending = [method.body].compact #: Array[Prism::Node]
+      while (part = pending.pop)
+        yield part if part.is_a?(Prism::YieldNode)
+        pending.concat(part.compact_child_nodes) unless part.is_a?(Prism::DefNode)
+      end
+    end
+
+    # A call on the value.
+    #: (Source, Prism::Node, Symbol) -> void
+    def called(source, call, kind)
+      index = call.is_a?(Prism::IndexOperatorWriteNode) || call.is_a?(Prism::IndexOrWriteNode) || call.is_a?(Prism::IndexAndWriteNode)
+      unless call.is_a?(Prism::CallNode)
+        name = index ? "[]" : (call.is_a?(Prism::CallOperatorWriteNode) || call.is_a?(Prism::CallOrWriteNode) || call.is_a?(Prism::CallAndWriteNode) ? call.read_name.to_s : "")
+        handed(source, call, "calls #{name} on it") unless !LISTS.value?(kind) && own?(kind, name) && own?(kind, "#{name}=")
+        [name, "#{name}="].each { @found.calls << [source.path, call.location.start_line, _1] }
+        ran(source, call, kind, name.to_sym)
+        return
+      end
+
+      name = call.name
+      return listed(source, call, kind) if LISTS.value?(kind)
+
+      implicit = call.receiver.nil?
+      @found.calls << [source.path, call.location.start_line, name.to_s]
+      if own?(kind, name.to_s) && !NOT_OWN.include?(name) && !(@any && carries?(name))
+        ran(source, call, kind, name)
+        return
+      end
+      return if STUBS.include?(name)
+
+      if SAME.include?(name) then push(source, call, kind)
+      elsif name == :tap || name == :then || name == :yield_self
+        push(source, call, kind) if name == :tap
+        given(source, call, 0, nil, kind)
+      elsif ClosedWorld::SENDS.include?(name) || ClosedWorld::TRIES.include?(name) || (name == :method && (implicit || kind == :object))
+        # What `method(:quote)` gives runs that one method.
+        first = call.arguments&.arguments&.first
+        handed(source, call, "calls a method of it by a computed name") unless first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+        handed(source, call, "calls #{first.unescaped} on it by its name") unless own?(kind, first.unescaped)
+        @found.named << first.unescaped
+        ran(source, call, kind, first.unescaped.to_sym)
+      elsif kind == :object
+        if name == :class then push(source, call, :class)
+        else handed(source, call, "calls #{name} on it") unless ASKED.include?(name) || (implicit && FUNCTIONS.include?(name))
+        end
+      elsif name == :new || name == :allocate || name == :any_instance
+        handed(source, call, "calls a new that it defines") if @any || own?(kind, name.to_s)
+        push(source, call, :object)
+      elsif implicit && %i[include extend].include?(name)
+        mixed = (call.arguments&.arguments || []).reject { @itself && _1.is_a?(Prism::SelfNode) }
+        handed(source, call, "mixes a module into it") unless mixed.all? { MIXED.include?(_1.slice.delete_prefix("::")) }
+      else
+        handed(source, call, "calls #{name} on it") unless CLASS_ASKED.include?(name) || (implicit && (FUNCTIONS.include?(name) || MACROS.include?(name)))
+      end
+    end
+
+    # A call on a list of the values.
+    #: (Source, Prism::CallNode, Symbol) -> void
+    def listed(source, call, kind)
+      name = call.name
+      one = LISTS.key(kind) || kind
+      handed(source, call, "calls #{name} on a list of it") unless EACH.include?(name) || ONE.include?(name) || SOME.include?(name) || LOOKED.include?(name)
+      push(source, call, one) if ONE.include?(name)
+      push(source, call, kind) if SOME.include?(name)
+      block = call.block
+      if block.is_a?(Prism::BlockArgumentNode)
+        named = block.expression
+        handed(source, call, "gives it to a block that the text does not show") unless named.is_a?(Prism::SymbolNode)
+        handed(source, call, "calls #{named.unescaped} on it") unless own?(one, named.unescaped) || ASKED.include?(named.unescaped.to_sym)
+        @found.named << named.unescaped
+        ran(source, call, one, named.unescaped.to_sym)
+      elsif block
+        given(source, call, 0, nil, one)
+      elsif EACH.include?(name) && !ONE.include?(name) && !LOOKED.include?(name)
+        handed(source, call, "keeps an enumerator of it")
+      end
+    end
+
+    NOT_OWN = %i[new allocate]
+    # Whether the call gives its receiver on, whatever the receiver is.
+    #: (Symbol) -> bool
+    def carries?(name) = SAME.include?(name) || ClosedWorld::SENDS.include?(name) || ClosedWorld::TRIES.include?(name) || %i[tap then yield_self method any_instance].include?(name)
+
+    # A call that runs a method of the family's own.
+    #: (Source, Prism::Node, Symbol, Symbol) -> void
+    def ran(source, call, kind, name)
+      at = [kind, name] #: [Symbol, Symbol]
+      (@called[at] ||= []) << [source, call]
+      @given.fetch(at, []).dup.each { _1.call(source, call) }
+    end
+
+    # The constants that a receiver is one of: itself, or for the parameter
+    # of a block the ones in the list that the block runs over.
+    #: (Source, Prism::Node) -> Array[String]?
+    def constants_of(source, node)
+      return [node.slice.delete_prefix("::")] if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+      return unless node.is_a?(Prism::ItLocalVariableReadNode) || node.is_a?(Prism::LocalVariableReadNode)
+
+      up = source.block(node)
+      return if up.nil?
+
+      list = up.parameters
+      return unless node.is_a?(Prism::ItLocalVariableReadNode) || (list.is_a?(Prism::BlockParametersNode) && (first = list.parameters&.requireds&.first).is_a?(Prism::RequiredParameterNode) && first.name == node.name && list.parameters&.requireds&.size == 1)
+
+      call = source.parent(up)
+      return unless call.is_a?(Prism::CallNode) && EACH.include?(call.name) && (made = call.receiver).is_a?(Prism::ArrayNode)
+
+      names = made.elements.filter_map { _1.slice.delete_prefix("::") if _1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode) }
+      names if names.size == made.elements.size
+    end
+
+    # The methods of the app that a call runs, nil where that is not sure.
+    #: (Source, Prism::CallNode) -> Array[[Source, Prism::DefNode]]?
+    def answering(source, call)
+      receiver = call.receiver
+      name = call.name
+      singleton = true
+      owners = if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+                 singleton = source.on_class?(call)
+                 if singleton && name == :new
+                   singleton = false
+                   name = :initialize
+                 end
+                 [source.class_of(call)]
+               elsif (written = constants_of(source, receiver))
+                 found = written.map { |one| holding(one.split("::").last.to_s).flat_map { |each| each.bodies.map { |body| each.name_of(body) } }.select { _1 == one || _1.end_with?("::#{one}") }.uniq }
+                 return nil if found.any?(&:empty?)
+
+                 found = found.flatten.uniq
+
+                 if name == :new
+                   singleton = false
+                   name = :initialize
+                 end
+                 found
+               elsif @seen[receiver]&.any?
+                 singleton = !@seen.fetch(receiver).include?(:object)
+                 @family.names
+               else return nil
+               end
+      found = holding(name.to_s).flat_map do |each|
+        each.defs.fetch(name, []).filter_map do |method|
+          next unless owners.include?(each.class_of(method)) && each.on_class?(method.body || method) == singleton
+
+          pair = [each, method] #: [Source, Prism::DefNode]
+          pair
+        end
+      end
+      # Each of the classes that the constant may name has to say.
+      return nil if found.empty? || (written && !(owners - found.map { |each, method| each.class_of(method) }).empty?)
+      return nil if name == :initialize && holding("new").any? { |each| each.defs.fetch(:new, []).any? { |method| owners.include?(each.class_of(method)) } }
+
+      found
+    end
+
+    # A value that a call or a yield takes.
+    #: (Source, Prism::Node, Symbol, ?last: bool) -> void
+    def argument(source, node, kind, last: false)
+      key = nil #: String?
+      top = node
+      up = source.parent(node)
+      if up.is_a?(Prism::AssocNode)
+        handed(source, node, "is a key of a hash") unless up.value.equal?(node)
+        key = up.key.is_a?(Prism::SymbolNode) ? up.key.unescaped : handed(source, node, "puts it in a hash")
+        top = up
+        up = source.parent(up)
+        handed(source, node, "puts it in a hash") unless up.is_a?(Prism::KeywordHashNode)
+        top = up
+        up = source.parent(up)
+      end
+      handed(source, node, "puts it in a list") unless up.is_a?(Prism::ArgumentsNode)
+      index = up.arguments.index { _1.equal?(top) }.to_i
+      handed(source, node, "passes it behind a splat") if up.arguments.first(index).any?(Prism::SplatNode)
+      call = source.parent(up)
+      case call
+      when Prism::YieldNode
+        method = source.def_of(call) || handed(source, node, "yields it from no method")
+        yielded(source, method, key ? nil : index, key, kind)
+      when Prism::CallNode
+        return if COMPARED.include?(call.name) || (kind == :class && TOLD.include?(call.name))
+        return if %i[expect allow expect_any_instance_of allow_any_instance_of].include?(call.name) && stubbed?(source, call)
+        return if @itself && call.name == :extend && call.receiver.nil? && node.is_a?(Prism::SelfNode)
+        return if index.zero? && stood_in(source, call, kind)
+
+        methods = answering(source, call)
+        if methods.nil?
+          handed(source, node, "passes it to #{call.name}") if last || call.receiver.nil?
+          @later << [source, node, kind]
+          return
+        end
+        methods.each { |from, method| parameter(from, method, key ? nil : index, key, kind) }
+      else handed(source, node, "passes it to super")
+      end
+    end
+
+    # `Cache.stubs(:current).returns(it)` and `receive(:current).and_return(it)`
+    # give the value to each call of the name.
+    #: (Source, Prism::CallNode, Symbol) -> bool
+    def stood_in(source, call, kind)
+      return false unless %i[returns and_return].include?(call.name)
+
+      first = nil #: Prism::Node?
+      chain(call.receiver) { first ||= _1.arguments&.arguments&.first if [*STUBS, :receive].include?(_1.name) }
+      return false unless first.is_a?(Prism::SymbolNode)
+
+      name = first.unescaped
+      handed(source, call, "stands in for #{name}, which Ruby calls by itself") if name.match?(WALKED)
+      holding(name).each { |from| from.calls.fetch(name.to_sym, []).each { push(from, _1, kind) } }
+      true
+    end
+
+    # Whether `expect(X)` only says which method of it a test replaces.
+    #: (Source, Prism::CallNode) -> bool
+    def stubbed?(source, call)
+      up = source.parent(call)
+      return false unless up.is_a?(Prism::CallNode) && %i[to not_to to_not].include?(up.name)
+
+      name = nil #: Symbol?
+      chain(up.arguments&.arguments&.first) { name = _1.name }
+      %i[receive have_received receive_messages].include?(name)
+    end
+
+    # The calls of a chain, the last one first.
+    #: (Prism::Node?) { (Prism::CallNode) -> void } -> void
+    def chain(node)
+      return unless node.is_a?(Prism::CallNode)
+
+      yield node
+      chain(node.receiver) { yield _1 }
+    end
+
+    # The parameter of a def that takes the value.
+    #: (Source, Prism::DefNode, Integer?, String?, Symbol) -> void
+    def parameter(source, method, index, key, kind)
+      list = method.parameters or handed(source, method, "takes no argument")
+      if key
+        taken = list.keywords.find { (_1.is_a?(Prism::RequiredKeywordParameterNode) || _1.is_a?(Prism::OptionalKeywordParameterNode)) && _1.name.to_s == key }
+      else
+        places = list.requireds + list.optionals
+        taken = places[index.to_i] if list.posts.empty?
+      end
+      handed(source, method, "takes it in a rest") unless taken.is_a?(Prism::RequiredParameterNode) || taken.is_a?(Prism::OptionalParameterNode) || taken.is_a?(Prism::RequiredKeywordParameterNode) || taken.is_a?(Prism::OptionalKeywordParameterNode)
+      local(source, taken, taken.name, kind)
+    end
+
+    # What a def yields goes to the block of each call of it.
+    #: (Source, Prism::DefNode, Integer?, String?, Symbol) -> void
+    def yielded(source, method, index, key, kind)
+      owner = source.class_of(method)
+      name = method.name.to_s
+      singleton = source.on_class?(method.body || method)
+      return unless @names.add?([:yield, "#{owner}#{singleton ? "." : "#"}#{name}", kind])
+
+      handed(source, method, "yields it from #{name}, which a text names") if @spelled.include?(name) || !name.match?(/\A[a-z_]\w*[?!]?\z/)
+      @found.needs << [owner, name] unless @family.names.include?(owner) || @hidden.include?([owner, name])
+      callers(name, owner, singleton) do |from, call|
+        given(from, call, index, key, kind) if call.is_a?(Prism::CallNode)
+      end
+      holding(name).each { |from| from.defs.fetch(method.name, []).each { |each| supers(each) { |node| handed(from, node, "hands a block to a super that yields it") } } }
+    end
+
+    # The parameter of the block that a call passes.
+    #: (Source, Prism::CallNode, Integer?, String?, Symbol) -> void
+    def given(source, call, index, key, kind)
+      block = call.block or return
+      handed(source, call, "yields it to a block that the text does not show") if key || !block.is_a?(Prism::BlockNode)
+      body = block.body or return
+      list = block.parameters
+      case list
+      when Prism::BlockParametersNode
+        taken = list.parameters
+        return if taken.nil?
+
+        each = (taken.requireds + taken.optionals)[index.to_i]
+        handed(source, call, "yields it to a rest") if taken.rest && each.nil? && !taken.rest.is_a?(Prism::ImplicitRestNode)
+        return if each.nil?
+
+        handed(source, call, "takes it apart") unless each.is_a?(Prism::RequiredParameterNode) || each.is_a?(Prism::OptionalParameterNode)
+        block_local(source, body, kind) { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == each.name }
+        local(source, each, each.name, kind)
+      when Prism::NumberedParametersNode
+        block_local(source, body, kind) { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == :"_#{index.to_i + 1}" }
+      when Prism::ItParametersNode
+        block_local(source, body, kind) { _1.is_a?(Prism::ItLocalVariableReadNode) }
+      end
+    end
+
+    #: (Source, Prism::Node, Symbol) { (Prism::Node) -> bool } -> void
+    def block_local(source, body, kind)
+      pending = [body] #: Array[Prism::Node]
+      while (part = pending.pop)
+        push(source, part, kind) if yield(part)
+        pending.concat(part.compact_child_nodes) unless part.is_a?(Prism::DefNode)
+      end
+    end
+  end
+end

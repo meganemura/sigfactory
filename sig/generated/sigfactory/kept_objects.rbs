@@ -1,0 +1,424 @@
+# Generated from lib/sigfactory/kept_objects.rb with RBS::Inline
+
+module Sigfactory
+  # The classes and modules of the app that stay in the app's own hands: no
+  # text gives one of them, or an object of the class, to a method of a
+  # library or of Ruby that may call back. A library that calls `write` on
+  # what it holds then never calls Import::Writer#write, and a symbol :write
+  # that some macro takes names no method of it either.
+  #
+  # It follows each value from where the texts make it: a constant that names
+  # the class, self in its body, a new, and from there each local, instance
+  # variable, parameter, block parameter, and result that may hold it. Every
+  # place such a value goes has to be on a list: the receiver of a method the
+  # class defines, a test, a string, a method of the app that takes it. The
+  # first other place gives the class up. A name that is not told apart (an
+  # instance variable, a method) counts wherever a text has it, so the answer
+  # can only be too careful.
+  #
+  # A library can still reach a kept object by walking through one that holds
+  # it, as Marshal, YAML, to_json, and inspect do. They call the methods of
+  # WALKED alone.
+  #
+  # It is pure: the app's texts and what defines each class in, the answer per
+  # class out. It knows Prism and nothing of Steep, files, or Rails' own code.
+  class KeptObjects
+    # A class with every class of the app above and below it, or a module:
+    # one of them is as well kept as all of them. objects and classes are the
+    # names of the methods the app gives their objects and themselves.
+    class Family < Data
+      attr_reader names(): Array[String]
+
+      attr_reader objects(): Set[String]
+
+      attr_reader classes(): Set[String]
+
+      attr_reader module(): bool
+
+      def self.new: (Array[String] names, Set[String] objects, Set[String] classes, bool module) -> instance
+                  | (names: Array[String], objects: Set[String], classes: Set[String], module: bool) -> instance
+
+      def self.members: () -> [ :names, :objects, :classes, :module ]
+
+      def members: () -> [ :names, :objects, :classes, :module ]
+    end
+
+    # What the texts do with a kept family: the lines of the calls that may
+    # run a method of it, by path, line, and name, the names that a text gives
+    # to a call by name on it, and the classes and modules whose results have
+    # to stay in the app too for the answer to hold. objects says that the
+    # methods of the objects are meant, which a module's are only where it
+    # extends itself.
+    class Kept < Data
+      attr_reader calls(): Set[[ String, Integer, String ]]
+
+      attr_reader named(): Set[String]
+
+      attr_reader needs(): Set[[ String, String ]]
+
+      attr_reader objects(): bool
+
+      def self.new: (Set[[ String, Integer, String ]] calls, Set[String] named, Set[[ String, String ]] needs, bool objects) -> instance
+                  | (calls: Set[[ String, Integer, String ]], named: Set[String], needs: Set[[ String, String ]], objects: bool) -> instance
+
+      def self.members: () -> [ :calls, :named, :needs, :objects ]
+
+      def members: () -> [ :calls, :named, :needs, :objects ]
+    end
+
+    # The methods by which Ruby or a library walks through the objects that
+    # another one holds, and the hooks that no call spells.
+    WALKED: Regexp
+
+    # What gives back its receiver.
+    SAME: Array[Symbol]
+
+    # What any object answers and keeps to itself.
+    ASKED: Set[Symbol]
+
+    # What a class or a module answers beside them.
+    CLASS_ASKED: Set[Symbol]
+
+    # The macros of a class body that make a method of the class, or change who
+    # may call one, and hold the class no longer.
+    MACROS: Set[Symbol]
+
+    # The modules of Ruby that a class may mix in, which hand self to no one.
+    MIXED: Array[String]
+
+    # Ruby's functions, which read no self.
+    FUNCTIONS: Set[Symbol]
+
+    # The calls that take a value to compare it, and hand it on to no one.
+    COMPARED: Set[Symbol]
+
+    # The calls of a test that keep a class to show its name, or put another
+    # value under a constant of it.
+    TOLD: Array[Symbol]
+
+    # What puts a stand-in where a method was, for the time of a test.
+    STUBS: Array[Symbol]
+
+    # The iterators that throw away what their block gives.
+    DROPPED: Set[Symbol]
+
+    # What gives the value of its block back.
+    THROUGH: Array[Symbol]
+
+    # A list that the text writes out holds its values as these kinds, and
+    # what the methods of a list do with one: give each to the block, give one
+    # back, give some back in a list, or look at them alone.
+    LISTS: Hash[Symbol, Symbol]
+
+    EACH: Set[Symbol]
+
+    ONE: Set[Symbol]
+
+    SOME: Set[Symbol]
+
+    LOOKED: Set[Symbol]
+
+    # RSpec's macros that make a method of what their block gives.
+    LETS: Array[Symbol]
+
+    # The files that hold a page, and no name that anything looks up.
+    PAGES: Array[String]
+
+    # The iterators whose block keeps the self around it.
+    ITERATORS: Set[Symbol]
+
+    # The calls that find a class by a name that the text may not show.
+    LOOKUPS: Array[Symbol]
+
+    # The calls that hand out constants, objects, or what an object holds, all
+    # at once.
+    ALL_AT_ONCE: Array[Symbol]
+
+    # A text with its tree, read once: where each node stands, and the nodes
+    # that may hold a value, by their names.
+    class Source
+      attr_reader path: String
+
+      attr_reader tree: Prism::Node
+
+      attr_reader calls: Hash[Symbol, Array[Prism::Node]]
+
+      attr_reader reads: Hash[Symbol, Array[Prism::Node]]
+
+      attr_reader constants: Hash[String, Array[Prism::Node]]
+
+      attr_reader defs: Hash[Symbol, Array[Prism::DefNode]]
+
+      attr_reader bodies: Array[Prism::ClassNode | Prism::ModuleNode]
+
+      attr_reader words: Array[String]
+
+      @names: Hash[Prism::Node, String]
+
+      @parents: Hash[Prism::Node, Prism::Node]
+
+      # : (String, Prism::Node) -> void
+      def initialize: (String, Prism::Node) -> void
+
+      # : (Prism::Node) -> Prism::Node?
+      def parent: (Prism::Node) -> Prism::Node?
+
+      # The nearest block around a node.
+      # : (Prism::Node) -> Prism::BlockNode?
+      def block: (Prism::Node) -> Prism::BlockNode?
+
+      # The def that a node stands in, nil in the body of a class or a file.
+      # : (Prism::Node) -> Prism::DefNode?
+      def def_of: (Prism::Node) -> Prism::DefNode?
+
+      # The node whose locals a node reads.
+      # : (Prism::Node) -> Prism::Node
+      def scope_of: (Prism::Node) -> Prism::Node
+
+      # The class or module whose body a node stands in, by its full name, ""
+      # at the top of the text.
+      # : (Prism::Node) -> String
+      def class_of: (Prism::Node) -> String
+
+      # : (Prism::ClassNode | Prism::ModuleNode) -> String
+      def name_of: (Prism::ClassNode | Prism::ModuleNode) -> String
+
+      # Whether self there is a class or a module, and not an object.
+      # : (Prism::Node) -> bool
+      def on_class?: (Prism::Node) -> bool
+
+      private
+
+      # : (Prism::Node) -> void
+      def note: (Prism::Node) -> void
+    end
+
+    @texts: Hash[String, String]
+
+    @sources: Hash[String, Array[Source]]
+
+    @unparsed: Hash[String, String]
+
+    @spelled: Set[String]
+
+    @hidden: Set[[ String, String ]]
+
+    @above: Set[String]
+
+    @lookup: String?
+
+    @family: Family
+
+    @any: bool
+
+    @itself: bool
+
+    @given: Hash[[ Symbol, Symbol ], Array[^(Source, Prism::Node) -> void]]
+
+    @called: Hash[[ Symbol, Symbol ], Array[[ Source, Prism::Node ]]]
+
+    @last: Array[String]
+
+    @todo: Array[[ Source, Prism::Node, Symbol ]]
+
+    @later: Array[[ Source, Prism::Node, Symbol ]]
+
+    @seen: Hash[Prism::Node, Array[Symbol]]
+
+    @names: Set[[ Symbol, String, Symbol ]]
+
+    @found: Kept
+
+    # spelled are the names that some text writes as a value, by which a macro
+    # may read a method that gives a kept object. hidden are the private
+    # methods of the app, by class and name, which no library calls by itself.
+    # above are the classes and modules that others of the app stand below.
+    # : (Hash[String, String], Set[String], Set[[String, String]], Set[String]) -> void
+    def initialize: (Hash[String, String], Set[String], Set[[ String, String ]], Set[String]) -> void
+
+    # The families that stay in the app's hands, each with what the texts do
+    # with it, and the reason for each other one. A result of a public method
+    # of another class counts as handed out unless that class is kept too.
+    # : (Array[Family]) -> [Hash[Family, Kept], Hash[Family, String]]
+    def of: (Array[Family]) -> [ Hash[Family, Kept], Hash[Family, String] ]
+
+    private
+
+    # What gives a family up, with the place.
+    class Handed < StandardError
+    end
+
+    # @rbs family: Family
+    # @rbs any: Array[[Source, Prism::Node]]? -- the values to follow that may be any class of the app
+    # : (Family, ?any: Array[[Source, Prism::Node]]?) -> (Kept | String)
+    def follow: (Family, ?any: Array[[ Source, Prism::Node ]]?) -> (Kept | String)
+
+    # : (Source, Prism::Node, String) -> bot
+    def handed: (Source, Prism::Node, String) -> bot
+
+    # The texts that hold the word, read.
+    # : (String) -> Array[Source]
+    def holding: (String) -> Array[Source]
+
+    # Every place that names the family or makes one of it.
+    # : () -> void
+    def start: () -> void
+
+    # Whether a file that is no Ruby of the app's names one of the family for
+    # something that looks a class up: as a whole value of a file of data, or
+    # anywhere in code that no one reads.
+    # : (String, String) -> bool
+    def tells?: (String, String) -> bool
+
+    # Whether a file may hold Ruby, as its name says.
+    # : (String) -> bool
+    def code?: (String) -> bool
+
+    # Whether a text looks a constant up by a part of its name.
+    # : (Source, String) -> bool
+    def finds?: (Source, String) -> bool
+
+    # Whether a constant may be one of the family, by as much of its name as
+    # the text writes.
+    # : (Prism::Node) -> bool
+    def named?: (Prism::Node) -> bool
+
+    # What a class found by a computed name does, which may be any class of
+    # the app: nil where the app keeps it to itself and builds none by it.
+    # : () -> String?
+    def lookup: () -> String?
+
+    # What self does in a body of the family.
+    # : (Source, Prism::ClassNode | Prism::ModuleNode) -> void
+    def body: (Source, Prism::ClassNode | Prism::ModuleNode) -> void
+
+    # : (Prism::ClassNode | Prism::ModuleNode) -> bool
+    def extends_itself?: (Prism::ClassNode | Prism::ModuleNode) -> bool
+
+    # Whether the app gives the value a method of the name.
+    # : (Symbol, String) -> bool
+    def own?: (Symbol, String) -> bool
+
+    # : (Source, Prism::Node, Symbol) -> void
+    def push: (Source, Prism::Node, Symbol) -> void
+
+    # Where the value of a node goes.
+    # : (Source, Prism::Node, Symbol) -> void
+    def place: (Source, Prism::Node, Symbol) -> void
+
+    # `return it` and its like.
+    # : (Source, Prism::ArgumentsNode, Symbol) -> bool
+    def jumps: (Source, Prism::ArgumentsNode, Symbol) -> bool
+
+    # What a case tests its value with: a class, a literal.
+    # : (Source, Prism::CaseNode) -> void
+    def tested: (Source, Prism::CaseNode) -> void
+
+    # What a multiple write with a value for each name writes the value to.
+    # : (Source, Prism::ArrayNode, Prism::Node, Symbol) -> void
+    def target: (Source, Prism::ArrayNode, Prism::Node, Symbol) -> void
+
+    # : (Source, Prism::Node, Symbol, Symbol) -> void
+    def local: (Source, Prism::Node, Symbol, Symbol) -> void
+
+    # A variable of an object counts by its name on every object, and a view
+    # reads the ones of its controller.
+    # : (Symbol, Symbol) -> void
+    def variable: (Symbol, Symbol) -> void
+
+    # : (String, Symbol) -> void
+    def constant: (String, Symbol) -> void
+
+    # : (String) -> void
+    def unparsed: (String) -> void
+
+    # A def that gives the value.
+    # : (Source, Prism::DefNode, Symbol) -> void
+    def returned: (Source, Prism::DefNode, Symbol) -> void
+
+    # The calls of a method that gives the value. A library that calls it gets
+    # the value too, so its class has to be kept, or the method private.
+    # : (Source, Prism::Node, String, String, Symbol, singleton: bool) -> void
+    def result: (Source, Prism::Node, String, String, Symbol, singleton: bool) -> void
+
+    # Whether a call on self runs a method of the class around it, and not the
+    # one of the owner. No class of the app stands below it, so its self is
+    # an object of its own.
+    # : (Source, Prism::Node, String, String) -> bool
+    def answers_itself?: (Source, Prism::Node, String, String) -> bool
+
+    # The calls of the name that may run a method of the owner. Where the
+    # owner is of the family, they are the ones on a value that is followed.
+    # : (String, String, bool) { (Source, Prism::Node) -> void } -> void
+    def callers: (String, String, bool) { (Source, Prism::Node) -> void } -> void
+
+    # : (Prism::DefNode) { (Prism::Node) -> void } -> void
+    def supers: (Prism::DefNode) { (Prism::Node) -> void } -> void
+
+    # What the block of a call gives.
+    # : (Source, Prism::BlockNode, Symbol) -> void
+    def of_block: (Source, Prism::BlockNode, Symbol) -> void
+
+    # : (Prism::DefNode) { (Prism::YieldNode) -> void } -> void
+    def yields: (Prism::DefNode) { (Prism::YieldNode) -> void } -> void
+
+    # A call on the value.
+    # : (Source, Prism::Node, Symbol) -> void
+    def called: (Source, Prism::Node, Symbol) -> void
+
+    # A call on a list of the values.
+    # : (Source, Prism::CallNode, Symbol) -> void
+    def listed: (Source, Prism::CallNode, Symbol) -> void
+
+    NOT_OWN: ::Array[::Symbol]
+
+    # Whether the call gives its receiver on, whatever the receiver is.
+    # : (Symbol) -> bool
+    def carries?: (Symbol) -> bool
+
+    # A call that runs a method of the family's own.
+    # : (Source, Prism::Node, Symbol, Symbol) -> void
+    def ran: (Source, Prism::Node, Symbol, Symbol) -> void
+
+    # The constants that a receiver is one of: itself, or for the parameter
+    # of a block the ones in the list that the block runs over.
+    # : (Source, Prism::Node) -> Array[String]?
+    def constants_of: (Source, Prism::Node) -> Array[String]?
+
+    # The methods of the app that a call runs, nil where that is not sure.
+    # : (Source, Prism::CallNode) -> Array[[Source, Prism::DefNode]]?
+    def answering: (Source, Prism::CallNode) -> Array[[ Source, Prism::DefNode ]]?
+
+    # A value that a call or a yield takes.
+    # : (Source, Prism::Node, Symbol, ?last: bool) -> void
+    def argument: (Source, Prism::Node, Symbol, ?last: bool) -> void
+
+    # `Cache.stubs(:current).returns(it)` and `receive(:current).and_return(it)`
+    # give the value to each call of the name.
+    # : (Source, Prism::CallNode, Symbol) -> bool
+    def stood_in: (Source, Prism::CallNode, Symbol) -> bool
+
+    # Whether `expect(X)` only says which method of it a test replaces.
+    # : (Source, Prism::CallNode) -> bool
+    def stubbed?: (Source, Prism::CallNode) -> bool
+
+    # The calls of a chain, the last one first.
+    # : (Prism::Node?) { (Prism::CallNode) -> void } -> void
+    def chain: (Prism::Node?) { (Prism::CallNode) -> void } -> void
+
+    # The parameter of a def that takes the value.
+    # : (Source, Prism::DefNode, Integer?, String?, Symbol) -> void
+    def parameter: (Source, Prism::DefNode, Integer?, String?, Symbol) -> void
+
+    # What a def yields goes to the block of each call of it.
+    # : (Source, Prism::DefNode, Integer?, String?, Symbol) -> void
+    def yielded: (Source, Prism::DefNode, Integer?, String?, Symbol) -> void
+
+    # The parameter of the block that a call passes.
+    # : (Source, Prism::CallNode, Integer?, String?, Symbol) -> void
+    def given: (Source, Prism::CallNode, Integer?, String?, Symbol) -> void
+
+    # : (Source, Prism::Node, Symbol) { (Prism::Node) -> bool } -> void
+    def block_local: (Source, Prism::Node, Symbol) { (Prism::Node) -> bool } -> void
+  end
+end

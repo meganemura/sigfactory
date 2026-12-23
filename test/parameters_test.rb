@@ -36,6 +36,10 @@ class ParametersTest < Minitest::Test
     assert_equal ["before_ship"], names.("before_ship STAMP")
     assert_equal ["after_ship"], names.("after_ship Stamp.new, if: :paid?")
     assert_empty names.("before_ship :stamp, if: :paid?")
+    assert_equal ["before_ship"], names.("Order.before_ship(STAMP)")
+    assert_equal ["before_ship"], names.("set_callback :ship, :before, STAMP")
+    assert_equal [nil], names.("set_callback name, :before, STAMP")
+    assert_empty names.("set_callback :ship, :before, :stamp")
     assert_equal %w[attribute_was _wasattribute _wasattribute_was], names.("attribute_method_suffix \"_was\"")
     assert_includes names.("attribute_method_affix prefix: \"reset_\", suffix: \"!\""), "reset_attribute!"
     assert_equal [nil], names.("attribute_method_prefix(*PREFIXES)")

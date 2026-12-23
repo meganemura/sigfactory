@@ -51,6 +51,7 @@ require_relative "renamed"
 require_relative "literal_constants"
 require_relative "literal_arguments"
 require_relative "placed_arguments"
+require_relative "kept_objects"
 require_relative "library_calls"
 require_relative "data_names"
 require_relative "self_arguments"
@@ -2750,6 +2751,22 @@ module Sigfactory
       write_wanted(needed(Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:, hypotheses: @hypotheses), facts, declared, outlines, decisions, written, project))
     end
 
+    # The classes and modules of the app that no text hands to a library
+    # (KeptObjects), by name and whether the methods are the class's own.
+    # @rbs writer: Signatures::Writer
+    # @rbs names: Array[Parameters::Name] -- what the checked files and the pages spell
+    # @rbs unseen: Hash[String, String]
+    #: (Signatures::Writer, Array[Parameters::Name], Hash[String, String]) -> Hash[[String, bool], KeptObjects::Kept]
+    def kept_objects(writer, names, unseen)
+      ruby, templates, rest = code_files
+      other = unseen.flat_map { |path, text| Parameters.names_in(path, text) }
+      spelled = (names + other).filter_map { _1.name if %w[symbol string run made].include?(_1.how) }.to_set
+      kept, = KeptObjects.new(ruby.merge(templates).merge(rest), spelled, writer.hidden_methods, writer.stood_on).of(writer.kept_families)
+      kept.flat_map do |family, found|
+        family.names.flat_map { |name| (found.objects ? [true, false] : [true]).map { |own| [["::#{name}", own], found] } }
+      end.to_h
+    end
+
     # The class that `self` is where a method of the app passes it on
     # (SelfArguments).
     # @rbs texts: Hash[String, String]
@@ -3428,6 +3445,8 @@ module Sigfactory
         names = DataNames.settled(names, lost)
         page_names = DataNames.settled(page_names, lost)
       end
+      kept = plainly && @closed_world ? kept_objects(writer, names + page_names, unseen) : {} #: Hash[[String, bool], KeptObjects::Kept]
+      publics = writer.own_publics(every: true, templates: project.reads_templates?, kept: kept.keys.to_set { |owner, own| [owner.delete_prefix("::"), own] }).reject { _1.parameters.equal?(TAG_PARAMETERS) } unless kept.empty?
       modules = writer.own_modules
       related = writer.related_classes(overrides.loose, overrides.unread)
       ancestors = writer.ancestor_classes
@@ -3497,6 +3516,8 @@ module Sigfactory
       reassigned = checked.to_h { |path| [path, Reassigned.scan(File.read(File.join(@root, path), encoding: "UTF-8"))] }
       reads = checked.flat_map { |path| Outline.variable_reads(File.read(File.join(@root, path), encoding: "UTF-8")).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = by_own_names(checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] })
+      # A key that a call computes may be one it spells too.
+      computed_keys = Hash.new { |found, path| found[path] = LiteralArguments.with_computed_keys(texts[path] || read_pages.find { _1.checked == path }&.text.to_s) } #: Hash[String, Set[[Integer, String]]]
       accessor_sites = if ENV["SIGFACTORY_ACCESSOR_CALLERS"] == "1" && project.failed.empty?
                          AccessorCallers.sites(texts, attributes, facts, closed_world_unread(checked))
                        end
@@ -3834,12 +3855,15 @@ module Sigfactory
           # read a break of the block type unsolved.
           if unfollowed_lines.include?([call.path, call.line])
             LiteralArguments.kept(call, (spelled_there[call.path] ||= LiteralArguments.of(texts.fetch(call.path, "")))[[call.line, call.name]] || LiteralArguments::NONE)
+          elsif !call.keywords.empty? && computed_keys[call.path].include?([call.line, call.name])
+            LiteralArguments.keyless(call)
           else
             call
           end
         end
         reached = reached.map { collections.arguments(_1) }
         paged = page_holds ? page_holds.calls(project.template_calls, project.template_local_writes) : [] #: Array[Parameters::Call]
+        paged = paged.map { !_1.keywords.empty? && computed_keys[_1.path].include?([_1.line, _1.name]) ? LiteralArguments.keyless(_1) : _1 }
         unless macro_sends.empty?
           by_macro = lambda do |call|
             first = call.arguments.first
@@ -3896,8 +3920,8 @@ module Sigfactory
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
           parameters: Parameters.decide(takers, reached + paged, names + page_names, elsewhere: unread_calls, unchecked: unchecked,
-                                                                     new_shape: ENV["SIGFACTORY_NEW_SHAPE"] == "1", fitted: fitted, defaults: (literals if @closed_world)) +
-                      (@closed_world ? Parameters.decide_public(publics, reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals) : []),
+                                                                     new_shape: ENV["SIGFACTORY_NEW_SHAPE"] == "1", fitted: fitted, defaults: (literals if @closed_world), kept: kept) +
+                      (@closed_world ? Parameters.decide_public(publics, reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals, kept: kept) : []),
           interfaces: []
         )
         found = found.with(methods: found.methods.map { |row| (takes = row.singleton ? nil : handing[[row.owner, row.name]]) ? row.with(takes:) : row },

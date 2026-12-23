@@ -14,6 +14,7 @@ require_relative "guards"
 require_relative "helper_self"
 require_relative "test_helper_self"
 require_relative "interfaces"
+require_relative "kept_objects"
 require_relative "late_changes"
 require_relative "outline"
 require_relative "parameters"
@@ -2736,10 +2737,13 @@ module Sigfactory
       # the libraries may call by its name counts, and the class methods are
       # there too. templates says whether the checker reads the app's
       # templates, so that a view's calls are among them.
+      # kept says of a class or module, and whether the method is one of its
+      # own, that no library holds what runs it (KeptObjects).
       # @rbs every: bool
       # @rbs templates: bool
-      #: (?every: bool, ?templates: bool) -> Array[Parameters::Method]
-      def own_publics(every: false, templates: false)
+      # @rbs kept: Set[[String, bool]]
+      #: (?every: bool, ?templates: bool, ?kept: Set[[String, bool]]) -> Array[Parameters::Method]
+      def own_publics(every: false, templates: false, kept: Set.new)
         own = @facts.namespaces.reject { outside?(_1.name) }.map(&:name)
         reach = own.to_h { |name| [name, lineage([name]) | lineage(namespace_of(name).extends)] }
         ran = (@facts.views || []).map(&:owner).to_set
@@ -2750,7 +2754,7 @@ module Sigfactory
 
             name = method.name
             callers = own.select { reach.fetch(_1).include?(owner) }
-            reason = library_runs(method, every) ||
+            reason = library_runs(method, every, kept: kept.include?([owner, false])) ||
                      if (runner = callers.find { ran.include?(_1) && !(every && raises_unasked?(method, _1)) }) then "Rails runs the public methods of #{runner} by name"
                      elsif helpers.include?(owner) && !(every && templates) then "a view mixes in #{owner}"
                      elsif every && (runner = callers.find { runs_by_name(_1) && !raises_unasked?(method, _1) }) then "#{runs_by_name(runner)}, which #{runner} inherits from, may run a public method by a name that the app's text does not hold"
@@ -2759,7 +2763,7 @@ module Sigfactory
             Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
                                    callers: callers.sort.map { "::#{_1}" }, open: reason, forwarders: [], above: [], unfollowed: {})
           end
-        end + (every ? own_class_publics(own) : [])
+        end + (every ? own_class_publics(own, kept) : [])
       end
 
       # Why something outside the app's text may call the method on any
@@ -2768,9 +2772,12 @@ module Sigfactory
       # signatures too, a library's text may run it with an argument.
       # @rbs method: Facts::Method
       # @rbs every: bool
-      #: (Facts::Method, bool) -> String?
-      def library_runs(method, every)
+      # @rbs kept: bool
+      #: (Facts::Method, bool, ?kept: bool) -> String?
+      def library_runs(method, every, kept: false)
         name = method.name
+        return if kept && !name.match?(KeptObjects::WALKED)
+
         if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
         elsif !every then ("a signature declares a method #{name}, which a library may call" if @declared.method_named?(name))
         elsif RubyCalls.may_run?(name, method.parameters.map(&:kind)) then "Ruby itself may call a method named #{name}"
@@ -2781,6 +2788,38 @@ module Sigfactory
           end
         end
       end
+
+      # The app's own modules, and its classes that stand on nothing but Ruby's
+      # Object, Struct, and Data, each with every class of the app below it.
+      #: () -> Array[KeptObjects::Family]
+      def kept_families
+        own = @facts.namespaces.reject { outside?(_1.name) || @declared.library?(_1.name) }
+        names = own.to_set(&:name)
+        plain = [nil, "Object", "Struct", "Data"] #: Array[String?]
+        roots = own.group_by do |space|
+          [space.name, *superclasses(space.name)].take_while { names.include?(_1) }.last || space.name
+        end
+        roots.filter_map do |root, spaces|
+          top = spaces.find { _1.name == root } or next
+          next unless plain.include?(top.superclass)
+          next unless spaces.all? { |space| (space.includes + space.prepends + space.extends).all? { names.include?(_1) || KeptObjects::MIXED.include?(_1) } }
+
+          singles, objects = spaces.flat_map(&:defined_methods).partition(&:singleton)
+          KeptObjects::Family.new(names: spaces.map(&:name).sort, objects: objects.to_set(&:name), classes: singles.to_set(&:name), module: top.kind == "module")
+        end
+      end
+
+      # The private methods of the app's own objects, by class and name.
+      #: () -> Set[[String, String]]
+      def hidden_methods
+        found = Set.new #: Set[[String, String]]
+        @facts.namespaces.each { |space| space.defined_methods.each { found << [space.name, _1.name] if _1.visibility == "private" && !_1.singleton } }
+        found
+      end
+
+      # The classes and modules that another one of the app stands below.
+      #: () -> Set[String]
+      def stood_on = @facts.namespaces.flat_map { [_1.superclass, *_1.includes, *_1.extends, *_1.prepends].compact }.to_set
 
       # The library's classes that the app's own may inherit from, whose code
       # runs a method of an object only by a name that the app gives it, or
@@ -2824,8 +2863,9 @@ module Sigfactory
       # override in either direction among the app's classes does too,
       # since a call the checker gives the one may run the other.
       # @rbs own: Array[String]
-      #: (Array[String]) -> Array[Parameters::Method]
-      def own_class_publics(own)
+      # @rbs kept: Set[[String, bool]]
+      #: (Array[String], Set[[String, bool]]) -> Array[Parameters::Method]
+      def own_class_publics(own, kept)
         below = own.to_h { |name| [name, own.select { superclasses(_1).include?(name) }] }
         own.sort.flat_map do |owner|
           namespace_of(owner).defined_methods.filter_map do |method|
@@ -2833,7 +2873,7 @@ module Sigfactory
 
             name = method.name
             heirs = below.fetch(owner)
-            reason = library_runs(method, true) ||
+            reason = library_runs(method, true, kept: kept.include?([owner, true])) ||
                      if (above = ancestors_of(owner, true).find { |ancestor, kind| answers?(ancestor, kind, name) }&.first)
                        "it overrides #{above}.#{name}"
                      elsif (other = heirs.find { |heir| namespace_of(heir).defined_methods.any? { _1.singleton && _1.name == name } })

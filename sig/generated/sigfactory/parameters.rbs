@@ -295,8 +295,9 @@ module Sigfactory
     # @rbs new_shape: bool
     # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
     # @rbs defaults: Hash[[String, String, String], String]? -- the type of each literal default, by owner, method, and parameter, where a call with no known receiver is weighed by what it passes
-    # : (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?new_shape: bool, ?fitted: Array[[Regexp, String]]?, ?defaults: Hash[[String, String, String], String]?) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?new_shape: bool, ?fitted: Array[[ Regexp, String ]]?, ?defaults: Hash[[ String, String, String ], String]?) -> Array[Decision]
+    # @rbs kept: Hash[[String, bool], KeptObjects::Kept] -- the classes whose objects no library holds, by name and whether the methods are the class's own
+    # : (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?new_shape: bool, ?fitted: Array[[Regexp, String]]?, ?defaults: Hash[[String, String, String], String]?, ?kept: Hash[[String, bool], KeptObjects::Kept]) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?new_shape: bool, ?fitted: Array[[ Regexp, String ]]?, ?defaults: Hash[[ String, String, String ], String]?, ?kept: Hash[[ String, bool ], KeptObjects::Kept]) -> Array[Decision]
 
     # Research, on only with SIGFACTORY_SPELLED_CALLERS=1: what the
     # parameters of a private method take for granted, which a run can
@@ -366,8 +367,24 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs unread: Hash[String, String]
     # @rbs defaults: Hash[[String, String, String], String] -- the type of each literal default, by owner, method, and parameter
-    # : (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String]) -> Array[Decision]
-    def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[ String, String, String ], String]) -> Array[Decision]
+    # @rbs kept: Hash[[String, bool], KeptObjects::Kept] -- as decide takes it
+    # : (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], KeptObjects::Kept]) -> Array[Decision]
+    def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[ String, String, String ], String], ?kept: Hash[[ String, bool ], KeptObjects::Kept]) -> Array[Decision]
+
+    # The parameters of a method whose object, or whose class for a method of
+    # its own, no library holds (KeptObjects). Only the calls on a value that
+    # the texts show to be one run it, so a name that some text spells, a send
+    # by a computed name, or a call of the name on an unknown value counts
+    # only where it is one of those.
+    # @rbs method: Method
+    # @rbs typed: Array[Facts::Parameter]
+    # @rbs held: KeptObjects::Kept
+    # @rbs calls: Array[Call]
+    # @rbs names: Array[Name]
+    # @rbs defaults: Hash[[String, String, String], String]
+    # @rbs public: bool
+    # : (Method, Array[Facts::Parameter], KeptObjects::Kept, Array[Call], Array[Name], Hash[[String, String, String], String], public: bool) -> Array[Decision]
+    def self.settle: (Method, Array[Facts::Parameter], KeptObjects::Kept, Array[Call], Array[Name], Hash[[ String, String, String ], String], public: bool) -> Array[Decision]
 
     # How many positional arguments a call of the send family hands the
     # method it names, when that count is plain: no splat, no keyword, and
@@ -746,7 +763,7 @@ module Sigfactory
 
     # The names that Rails makes of what a class macro takes and calls with
     # a value of its own: `before_ship STAMP` calls STAMP.before_ship(record)
-    # (ActiveModel::Callbacks), and `attribute_method_suffix "_was"` has a
+    # (ActiveModel::Callbacks), `set_callback :ship, :before, STAMP` does too, and `attribute_method_suffix "_was"` has a
     # record run attribute_was("code").
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> Array[String?]
