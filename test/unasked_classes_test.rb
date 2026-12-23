@@ -54,6 +54,34 @@ class UnaskedClassesTest < Minitest::Test
     end
   end
 
+  # An app with sigfactory in its Gemfile holds every class of it, and one of
+  # them gave `nil?` a parameter. The shop's bundle holds no checker, so the
+  # files that need one stay out. A model has the reader that Active Storage
+  # gives it, and a module has one of the name, so the reading asks every
+  # class and module whether that module is among its ancestors.
+  def test_an_app_that_loads_sigfactory_is_read_as_any_other
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/initializers/sigfactory.rb"), <<~RUBY)
+        module Scans
+          def attachment_reflections = {}
+        end
+        ActiveSupport.on_load(:active_record) { class_attribute :attachment_reflections, default: {} }
+        Dir[File.join(#{File.expand_path("../lib/sigfactory", __dir__).inspect}, "*.rb")].sort.each do |path|
+          require path unless path.end_with?("/runner.rb")
+        rescue LoadError
+          File.write(Rails.root.join("tmp/left_out.txt"), "\#{File.basename(path)}\\n", mode: "a")
+        end
+      RUBY
+      FileUtils.mkdir_p(File.join(dir, "tmp"))
+      status, _, err = Shop.sigfactory(dir, "facts")
+      assert_equal 0, status, err
+      assert_equal %w[cli.rb project.rb scarp_project.rb], File.readlines(File.join(dir, "tmp/left_out.txt"), chomp: true).uniq
+      models = ->(root) { JSON.parse(File.read(File.join(root, ".sigfactory/facts.json"))).fetch("models").map { _1.fetch("name") } }
+      assert_equal models.call(Shop::DIR), models.call(dir)
+    end
+  end
+
   # Active Support puts a Module in the place of a constant with a new name,
   # and that one hands every question to the new one and warns, or raises
   # where the app says so. The app's setting stays as it is.
