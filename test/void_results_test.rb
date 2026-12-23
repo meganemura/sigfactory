@@ -183,6 +183,8 @@ class VoidResultsTest < Minitest::Test
   def test_a_text_that_is_not_read_as_code_asks_an_object
     refute controller("", words: ["<%= ShopsController.new.show %>"])
     refute controller("", words: ["- page&.show"])
+    refute controller("", words: ["<%= PAGE.show %>"])
+    assert controller("", words: ["<%= Page.show %>"]), "a class, and an action is no method of one"
     assert controller("", words: ["show the list"])
     refute record("def go\n run\n 1\nend", words: ["run the list"])
   end

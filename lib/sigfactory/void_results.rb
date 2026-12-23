@@ -206,8 +206,13 @@ module Sigfactory
       end
       words.each do |text|
         text.scan(/[a-zA-Z_]\w*[?!]?/).uniq.each { |word| note(word.to_s, "read", nil, TOP) }
-        # Self is no controller there, and what a dot follows may be one.
-        text.scan(/\.\s*([a-zA-Z_]\w*[?!]?)/).flatten.uniq.each { |word| note(word.to_s, "read", nil, TOP.with(owner: ANY)) }
+        # Self is no controller there, and what stands before a dot may be
+        # one, but for a class, as in `Password.create`.
+        text.scan(/(\b[A-Z]\w*)?\s*\.\s*([a-zA-Z_]\w*[?!]?)/) do
+          before, word = $1.to_s, $2.to_s
+          held = before.match?(/[a-z]/) && !@assigned.include?(before)
+          note(word, "read", nil, TOP.with(owner: held ? "singleton(#{ANY})" : ANY))
+        end
       end
       @named = @found.group_by(&:name)
     end
