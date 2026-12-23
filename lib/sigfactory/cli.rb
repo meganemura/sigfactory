@@ -34,6 +34,7 @@ require_relative "settled_locals"
 require_relative "factory_names"
 require_relative "test_blocks"
 require_relative "library_gaps"
+require_relative "test_nils"
 require_relative "required_constants"
 require_relative "scarp_project"
 require_relative "stats"
@@ -1250,7 +1251,7 @@ module Sigfactory
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
       found = without_ranged_rand(project, in_other_forms(project, untyped, paths), paths)
-      found = without_nil_given(project, facts, without_set_up(project, found))
+      found = without_test_nils(project, without_nil_given(project, facts, without_set_up(project, found)))
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
         # Tests that the check leaves out run in no process of the app.
         files = ruby_texts(project)
@@ -1449,6 +1450,43 @@ module Sigfactory
         again
       end
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # How often the tests are read again for a nil that shows only once the
+    # one in front of it is ruled out, as in `Order.first.customer.name`. A
+    # nil that is left keeps its finding.
+    NILS_BEHIND = 4 #: Integer
+
+    # The diagnostics without the calls in a test that are refused for a nil
+    # alone (TestNils). The checker reads the files that hold one again, with
+    # the nil ruled out of each such receiver.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_test_nils(project, checked)
+      rows = checked.map(&:first).group_by(&:path)
+      refused = checked.map(&:first).select { TestNils.may?(_1) }.group_by(&:path)
+      return checked if refused.empty?
+
+      first = ruby_texts(project).slice(*refused.keys)
+      read = first.to_h { |path, text| [path, TestNils.new(text, refused.fetch(path))] }
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      after = {} #: Hash[String, Array[Diagnostic]]
+      rounds = NILS_BEHIND
+      until texts.empty? || rounds.zero?
+        rounds -= 1
+        again = project.telling({}, in_place: texts) do
+          found = project.diagnostics(texts.keys).map(&:first)
+          # A file the checker fails on has no refusal left, and shows none
+          # gone.
+          texts = texts.except(*project.failed.keys)
+          found
+        end
+        texts.each_key { |path| after[path] = again.select { _1.path == path } }
+        texts = texts.filter_map { |path, text| (more = TestNils.new(text, after.fetch(path).select { TestNils.may?(_1) }).written) && [path, more] }.to_h
+      end
+      gone = after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 

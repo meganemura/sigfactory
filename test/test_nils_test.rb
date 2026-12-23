@@ -1,0 +1,81 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# The nil that a test answers for itself: the rule on texts alone, and the
+# check of a booted shop.
+class TestNilsTest < Minitest::Test
+  def written(text, *places, path: "test/a.rb")
+    rows = places.map do |line, column, name|
+      Sigfactory::Diagnostic.new(path:, line:, column:, severity: "error", id: "Ruby::NoMethod", message: "Type `(::Order | nil)` does not have method `#{name}`",
+                                 model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
+    end
+    Sigfactory::TestNils.new(text, rows).written
+  end
+
+  def test_the_nil_is_ruled_out_of_the_receiver
+    assert_equal "(orders.first||raise).total", written("orders.first.total", [1, 13, "total"])
+    assert_equal "注文 = (orders\n  .first||raise)\n  .total + 1", written("注文 = orders\n  .first\n  .total + 1", [3, 3, "total"])
+    assert_equal "((orders.first||raise).customer||raise).name", written("orders.first.customer.name", [1, 13, "customer"], [1, 22, "name"])
+    assert_equal "(a||raise).x((b||raise).y)", written("a.x(b.y)", [1, 2, "x"], [1, 6, "y"])
+    assert_nil written("orders.first.total", [1, 13, "size"])
+  end
+
+  def test_which_refusals_a_test_answers_for
+    may = lambda do |message, path = "test/models/order_test.rb"|
+      Sigfactory::TestNils.may?(Sigfactory::Diagnostic.new(path:, line: 1, column: 0, severity: "error", id: "Ruby::NoMethod", message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil))
+    end
+    said = "Type `(::Order | nil)` does not have method `total`"
+    assert may.call(said)
+    assert may.call("Type `(nil | ::Order)` does not have method `total`")
+    assert may.call(said, "spec/models/order_spec.rb")
+    refute may.call(said, "app/models/order.rb")
+    refute may.call(said, "test/mailers/previews/order_preview.rb")
+    refute may.call("Type `nil` does not have method `total`")
+    assert may.call("Type `(::URI::FTP | ::URI::HTTP)` does not have method `origin`")
+    refute may.call("Type `(::Order | ::Coupon)` does not have method `total`")
+    refute may.call("Cannot pass a value of type `(::Order | nil)` as an argument of type `::Order`")
+  end
+
+  def test_the_check_reads_the_shops_tests
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      File.write(File.join(dir, "test/first_order_test.rb"), <<~RUBY)
+        require "test_helper"
+
+        class FirstOrderTest < ActiveSupport::TestCase
+          test "a call on what the test made" do
+            assert_equal 3, Order.first.total
+          end
+
+          test "a misspelled method on it" do
+            Order.first.totle
+          end
+
+          test "a misspelled method behind it" do
+            Order.first.customer.nmae
+          end
+
+          test "the address of a page" do
+            assert_equal "/a", URI.parse("https://shop.example/a").request_uri
+            assert_equal "https://shop.example", URI.join("https://shop.example", "/a").origin
+          end
+
+          test "a misspelled part of it" do
+            URI.parse("https://shop.example/a").reqest_uri
+          end
+
+          test "a nil given to a method" do
+            LineItem.new(sku: Customer.first&.email)
+          end
+        end
+      RUBY
+      FileUtils.mkdir_p(File.join(dir, "app/services"))
+      File.write(File.join(dir, "app/services/first_order.rb"), "class FirstOrder\n  def total = Order.first.total\nend\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      found = out.lines.filter_map { _1[/\A\S*?(\w+\.rb:\d+):/, 1] if _1.match?(/first_order/) }.uniq
+      assert_equal %w[first_order.rb:2 first_order_test.rb:9 first_order_test.rb:13 first_order_test.rb:22 first_order_test.rb:26], found, out + err
+    end
+  end
+end
