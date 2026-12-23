@@ -1949,6 +1949,9 @@ end
       # gives every class.
       FACTORY = %w[Class Module Object BasicObject].freeze #: Array[String]
 
+      # The calls that run their block on the class they are called on.
+      CLASS_BODIES = %i[class_eval module_eval class_exec module_exec].freeze #: Array[Symbol]
+
       # @rbs @below: Hash[String, Array[String]]
       # @rbs @modules: Set[String]
       # @rbs @missing: Set[String]
@@ -1976,6 +1979,10 @@ end
       # @rbs @assigned: Set[String]
       # The names of each class_methods block, by the module it stands in.
       # @rbs @class_blocks: Hash[String, Array[Array[String]?]]
+      # The body in which each argument is handed to a call on self.
+      # @rbs @bodies: Hash[Prism::Node, String]
+      # The constants that the receiver of a call in a block holds.
+      # @rbs @listed: Hash[Prism::Node, Array[String]]
 
       # @rbs trees: Array[Prism::Node]
       # @rbs handed: Hash[Prism::Node, Array[String]]
@@ -2000,6 +2007,8 @@ end
         @pending = []
         @busy = Set.new
         @class_blocks = {}
+        (@bodies = {}).compare_by_identity
+        (@listed = {}).compare_by_identity
         defined = Set.new #: Set[String]
         trees.each { read(_1, [], supers, answering, mixing) }
         trees.each { defined_modules(_1, [], defined) }
@@ -2185,6 +2194,12 @@ end
         owners.nil? || owners.any? { @missing.include?(_1) }
       end
 
+      # The class or module whose body hands the argument to a call on
+      # itself, or nil where another place does.
+      # @rbs argument: Prism::Node
+      #: (Prism::Node) -> String?
+      def body_of(argument) = @bodies[argument]
+
       # The owners and every class the texts derive from one of them.
       # @rbs owners: Array[String]
       #: (Array[String]) -> Array[String]
@@ -2259,8 +2274,14 @@ end
           elsif made && MIXES.include?(name)
             rooted ? arguments.each { @made << candidates(Outline.written(_1).to_s, nesting) } : @made << nil
           elsif !written && MIXES.include?(name) && GivenNames.whole? && rooted
-            # The receiver may be any module, but what it gains is named.
-            arguments.each { @strays << candidates(Outline.written(_1).to_s, nesting) }
+            gained = arguments.map { candidates(Outline.written(_1).to_s, nesting) }
+            listed = @listed.fetch(node, nil)
+            if listed
+              listed.flat_map { candidates(_1, nesting) }.each { (@mixed_into[_1] ||= []).concat(gained) }
+            else
+              # The receiver may be any module, but what it gains is named.
+              @strays.concat(gained)
+            end
           elsif !written
             @mixing_any = true
           elsif %i[append_features prepend_features].include?(name)
@@ -2434,8 +2455,43 @@ end
           @depth -= 1
           return
         end
-        mix(node, nesting) if node.is_a?(Prism::CallNode)
+        if node.is_a?(Prism::CallNode)
+          own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+          (node.arguments&.arguments || []).each { @bodies[_1] = nesting.last.to_s } if own && @depth.zero? && @singleton.zero? && !nesting.empty?
+          list(node)
+          mix(node, nesting)
+        end
         node.compact_child_nodes.each { read(_1, nesting, supers, answering, mixing) }
+      end
+
+      # Notes what the receiver of a call that stands right in a block
+      # holds: self in `Box.class_eval do include(Lid) end`, and the
+      # parameter of `[Box, Tin].each do |box|` at the `box.include(Lid)`
+      # that opens the block. A later statement does not count there: what
+      # runs before it may give the parameter another value.
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> void
+      def list(node)
+        array, block = node.receiver, node.block
+        return unless block.is_a?(Prism::BlockNode)
+
+        if CLASS_BODIES.include?(node.name) && array && (name = Outline.written(array))
+          body = block.body
+          statements = body.is_a?(Prism::StatementsNode) ? body.body : [] #: Array[Prism::Node]
+          statements.each { @listed[_1] = [name] if _1.is_a?(Prism::CallNode) && (_1.receiver.nil? || _1.receiver.is_a?(Prism::SelfNode)) }
+        end
+        return unless node.name == :each && array.is_a?(Prism::ArrayNode)
+
+        names = array.elements.filter_map { Outline.written(_1) }
+        parameters = block.parameters
+        inner = parameters.parameters if parameters.is_a?(Prism::BlockParametersNode)
+        only = inner&.requireds&.first
+        body = block.body
+        first = body.body.first if body.is_a?(Prism::StatementsNode)
+        return unless names.size == array.elements.size && only.is_a?(Prism::RequiredParameterNode) && inner&.compact_child_nodes&.one? && first.is_a?(Prism::CallNode)
+
+        receiver = first.receiver
+        @listed[first] = names if receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == only.name
       end
     end
 
@@ -2691,8 +2747,9 @@ end
               # A string macro defines what each literal argument makes of
               # its text, read as a literal string would be.
               evaluated = scope.with(nesting: inner, singleton: side, settled: false, instance: false, own: nil, space: "module")
-              expansions.each do |expanded|
-                Walk.new(@path, @tables, @found, @hierarchy, @at || node, @aliases, @pairs, @prepends, @assigned, @code, @macros, @interpolated).visit(expanded, evaluated)
+              expansions.each do |expanded, body|
+                made = body ? evaluated.with(nesting: nesting + [body], singleton: false) : evaluated
+                Walk.new(@path, @tables, @found, @hierarchy, @at || node, @aliases, @pairs, @prepends, @assigned, @code, @macros, @interpolated).visit(expanded, made)
               end
             else
               # Any other string may reopen any class (`class ::Other`) or
@@ -3170,14 +3227,16 @@ end
       end
 
       # The trees a string macro makes, one for each literal argument the
-      # texts pass, or nil where the call is no such macro. A macro is a
+      # texts pass, or nil where the call is no such macro, each with the
+      # class or module whose body calls the macro on itself, where one does:
+      # there the string runs on that one alone. A macro is a
       # class_eval statement written right in a def's body, of a string
       # whose interpolations each read one required positional parameter
       # the def never writes, in a def whose every call in the texts
       # passes a literal symbol or string there (Redefined.macro_calls).
       # @rbs node: Prism::CallNode
       # @rbs text: Prism::Node
-      #: (Prism::CallNode, Prism::Node) -> Array[Prism::Node]?
+      #: (Prism::CallNode, Prism::Node) -> Array[[Prism::Node, String?]]?
       def expansions(node, text)
         macros = @macros
         definition = @def
@@ -3213,7 +3272,7 @@ end
         calls = macros[definition.name]
         return unless index && calls
 
-        trees = [] #: Array[Prism::Node]
+        trees = [] #: Array[[Prism::Node, String?]]
         calls.each do |arguments|
           value = arguments[index]
           return unless value.is_a?(Prism::SymbolNode) || value.is_a?(Prism::StringNode)
@@ -3222,7 +3281,7 @@ end
           parsed = Prism.parse(source)
           return unless parsed.success?
 
-          trees << parsed.value
+          trees << [parsed.value, @hierarchy.body_of(value)]
         end
         trees
       end

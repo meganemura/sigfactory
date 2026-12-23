@@ -1542,7 +1542,8 @@ module Sigfactory
       libraries = chains.keys.to_set - own_classes(facts)
       made = facts.models.flat_map { |model| Signatures.made_classes(model.name) } + (facts.forms || []).map(&:name) +
         (facts.graphql&.family || []).flat_map { [_1, "#{_1}#{Signatures::SINGLETON}"] }
-      parents = [*made, *asked.map { _1[1] }].map { _1.delete_suffix(Signatures::SINGLETON) }.uniq.to_h { [_1, superclasses_of(_1, named, settled, libraries)] } #: Hash[String, Set[String]]
+      above = {} #: Hash[String, Set[String]]
+      parents = ->(name) { above[name] ||= superclasses_of(name, named, settled, libraries) } #: ^(String) -> Set[String]
       asked.group_by(&:first).each do |name, rows|
         giving = any | definitions.select { ClosedWorld.gives?(_1, name) }
         next if giving.empty?
@@ -1779,10 +1780,10 @@ module Sigfactory
     # @rbs owner: String
     # @rbs chains: Hash[String, Set[String]?]
     # @rbs kinds: Hash[String, String]
-    # @rbs parents: Hash[String, Set[String]] -- the classes that may stand above each owner
+    # @rbs parents: ^(String) -> Set[String] -- the classes that may stand above a class
     # @rbs boot: bool
     # @rbs ran: bool
-    #: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], Hash[String, Set[String]], boot: bool, ran: bool) -> bool
+    #: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], ^(String) -> Set[String], boot: bool, ran: bool) -> bool
     def replaces?(definition, owner, chains, kinds, parents, boot:, ran:)
       owners = definition.owners
       return true if owners.nil? || owners.include?(Redefined::ANY)
@@ -1804,8 +1805,10 @@ module Sigfactory
 
       # A contract's owner may be a class of the app, which has the method
       # from its superclass: a method that a class between them gets later
-      # answers in place of the library's.
-      extended || known.any? { chains.fetch(_1)&.include?(base) != false || parents.fetch(base).include?(_1) }
+      # answers in place of the library's. Whether a class stands above
+      # another is for the superclasses alone to say, and a mixin that the
+      # facts do not hold leaves those known.
+      extended || known.any? { (kinds[base] == "class" ? parents.(_1).include?(base) : chains.fetch(_1)&.include?(base) != false) || parents.(base).include?(_1) }
     end
 
     # The classes that may stand above a class, but Ruby's own roots: every
