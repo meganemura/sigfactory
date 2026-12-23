@@ -3778,6 +3778,7 @@ module Sigfactory
       decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) unless plain?
       decisions = with_literals(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LITERAL_RESULTS"] == "1"
       decisions = with_same(decisions, methods, opened, texts, writer, facts, &hinted) if check
+      decisions = with_lost_keys(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LOST_KEYS"] == "1"
       decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, &hinted) if check && ENV["SIGFACTORY_BLOCK_TYPES"] == "1"
       marked = write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
       project.reread_signatures(marked) unless marked.empty?
@@ -4314,6 +4315,34 @@ module Sigfactory
       ->(arm) { %w[nil bool].include?(arm) || (!open && (BlockTypes.whole?(arm) || (arm.match?(/\A(?:::[A-Z]\w*)+\z/) && writer.handed_whole?(arm.delete_prefix("::"), apart)))) }
     end
 
+    # The decisions with the methods that give a hash whose keys the checker
+    # does not keep (Results::KEYS_LOST) as the hash they give. It says
+    # nothing of the keys and the values: the callers may write others into
+    # it, and `takes(**row)` runs as before.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_lost_keys(decisions, methods, results, texts, &check)
+      place = ->(row) { [row.owner.to_s, row.name, row.singleton] } #: ^(Results::Method | Results::Result | Results::Decision | NewLines::Written) -> [String, String, bool]
+      lost = decisions.methods.select { _1.type.nil? && _1.reason.to_s.include?(Results::KEYS_LOST) }.to_set(&place)
+      return decisions if lost.empty?
+
+      types = results.select { lost.include?(place.call(_1)) }.group_by(&place).to_h { |key, rows| [key, Results.lost_hash(rows.flat_map { [_1.body, *_1.returns] })] }
+      given = decisions.methods.to_h { [place.call(_1), _1.type] }.merge(types.compact)
+      left = methods.filter_map do |method|
+        type = types[place.call(method)] or next
+        # A call on the class above may run any of the family.
+        next unless method.family.all? { given[[_1, method.name, method.singleton]] == type }
+        next if method.library && !method.bounds&.all? { Results.fits?(type, _1) }
+
+        NewLines::Written.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, values: [])
+      end
+      without_new_lines(decisions, left, texts.transform_values { NewLines.scopes(_1) }, &check)
+    end
+
     # The decisions with those of the narrower types that bring no new line of
     # a check (NewLines): the block gives what a check says, hints included,
     # with the signatures of the decisions.
@@ -4781,7 +4810,7 @@ module Sigfactory
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_ACCESSOR_CALLERS
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_BLOCK_TYPES SIGFACTORY_WIDENED_COLLECTIONS SIGFACTORY_LITERAL_RESULTS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_BLOCK_TYPES SIGFACTORY_LOST_KEYS SIGFACTORY_WIDENED_COLLECTIONS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

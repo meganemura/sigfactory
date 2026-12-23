@@ -649,6 +649,12 @@ module Sigfactory
     # : (String) -> bool
     def self.keys_lost?: (String) -> bool
 
+    # The hash of a method whose values are hashes with lost keys, with
+    # nothing said of what is in it, nil where one is anything else.
+    # @rbs types: Array[String]
+    # : (Array[String]) -> String?
+    def self.lost_hash: (Array[String]) -> String?
+
     # Why the type may not be written, as the words a reason ends with, or
     # nil when it may. selfs is true for a method's result, where
     # self is written: it means the object that the method is called on.

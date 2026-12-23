@@ -1094,6 +1094,18 @@ module Sigfactory
     #: (String) -> bool
     def self.keys_lost?(type) = arms(type).any? { _1.start_with?("::Hash[::Symbol,") }
     
+    # The hash of a method whose values are hashes with lost keys, with
+    # nothing said of what is in it, nil where one is anything else.
+    # @rbs types: Array[String]
+    #: (Array[String]) -> String?
+    def self.lost_hash(types)
+      all = types.flat_map { arms(_1) }.uniq - ["bot"]
+      hashes = all.select { _1.start_with?("::Hash[") }
+      return nil if hashes.empty? || (all - hashes - ["nil"]).any?
+
+      all.include?("nil") ? "::Hash[untyped, untyped] | nil" : "::Hash[untyped, untyped]"
+    end
+
     # Why the type may not be written, as the words a reason ends with, or
     # nil when it may. selfs is true for a method's result, where
     # self is written: it means the object that the method is called on.
