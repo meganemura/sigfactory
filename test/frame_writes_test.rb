@@ -143,6 +143,18 @@ class FrameWritesTest < Minitest::Test
     assert_empty scan("def a(x) = box.public_send(\"\#{name}=\", x)\n").defs
   end
 
+  # GivenNames says which names a local holds, by the offset of its read.
+  def test_a_send_by_a_name_that_every_caller_shows_is_read_by_that_name
+    text = "def a(name, x) = box.public_send(name, x)\ndef b = send(step)\n"
+    known = ->(names) { { "app/models/a.rb" => [text, { text.index("(name, x)\ndef b") + 1 => names }] } }
+    given = ->(names, &block) { Sigfactory::GivenNames.knowing(Sigfactory::GivenNames::Known.new(sent: known.(names), libraries: Set.new), &block) }
+    assert_equal "app/models/a.rb:2 and app/models/a.rb:1", anywhere(text)
+    assert_nil(given.(%w[load read]) { anywhere(text) })
+    assert_equal("app/models/a.rb:2 and app/models/a.rb:1", given.(%w[load local_variable_set]) { anywhere(text) })
+    assert_empty Sigfactory::FrameWrites.scan(text, nil, known.(%w[load])["app/models/a.rb"][1]).defs
+    assert_equal [1], Sigfactory::FrameWrites.scan(text, nil, known.(%w[load eval])["app/models/a.rb"][1]).defs.keys
+  end
+
   def test_the_block_of_a_memoized_helper_is_a_method
     text = "RSpec.describe Box do\n  let(:a) do\n    x = 1\n    x\n  end\n  let(:b) { 1 }\n  subject { |x = 1| x }\nend\n"
     assert_equal [2, 7], scan(text, "app/models/b.rb:3").defs.keys.sort

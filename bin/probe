@@ -449,7 +449,8 @@ module ProbeTool
   # (SHOP: "write" paths to texts, "insert" [path, anchor, text] put
   # before the anchor, "config" lines for config/sigfactory.rb), and each
   # case reads one row of the rounds' decisions: "Owner#name",
-  # "Owner.name", or "Owner@ivar", where the owner may hold a * for a
+  # "Owner.name", "Owner@ivar", or "Owner#name(parameter)" for the type
+  # of a parameter, where the owner may hold a * for a
   # class that sigfactory names itself, as an RSpec group
   # (Sigfactory::Specs::Group*L8 for the group opened on line 8). The
   # expression is the value the case gives
@@ -499,7 +500,8 @@ module ProbeTool
     owner, separator, member = target.partition(/[#@.]/)
     owner = "::#{owner.delete_prefix("::")}"
     rows =
-      if separator == "@" then results["variables"].select { _1["name"] == "@#{member}" }
+      if member.end_with?(")") then results["parameters"].select { _1["method"] == member[/\A[^(]+/] && _1["parameter"] == member[/\((\w+)\)/, 1] }
+      elsif separator == "@" then results["variables"].select { _1["name"] == "@#{member}" }
       else results["methods"].select { _1["name"] == member && _1["singleton"] == (separator == ".") }
       end
     rows.find { File.fnmatch?(owner, _1["owner"]) }
@@ -555,7 +557,8 @@ module ProbeTool
   # alone. Answered records them, and a miss is a HOLE.
   def instance_holds?(value, type, checker = nil)
     case type
-    when RBS::Types::Bases::Any, RBS::Types::Bases::Top then true
+    # A caller that reads no value takes any: RBS::Test says so of a plain value.
+    when RBS::Types::Bases::Any, RBS::Types::Bases::Top, RBS::Types::Bases::Void then true
     when RBS::Types::Optional then instance_holds?(value, type.type, checker)
     when RBS::Types::Union then type.types.any? { instance_holds?(value, _1, checker) }
     when RBS::Types::Intersection then type.types.all? { instance_holds?(value, _1, checker) }

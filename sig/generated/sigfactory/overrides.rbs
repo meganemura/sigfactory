@@ -16,6 +16,9 @@ module Sigfactory
   # still run later and make a class below one of the app's. No namespace
   # lists that class, so it is one of the unread here.
   class Overrides
+    # RSpec's calls that define a method of the name they take.
+    SPEC_DEFINERS: Array[Symbol]
+
     # A text without one of these words makes no such class and takes no method.
     HANDS: Regexp
 
@@ -96,6 +99,8 @@ module Sigfactory
     @taken_any: String?
 
     @taken: Hash[String, String]
+
+    @spec_words: Set[String]
 
     @made: Array[Made]
 

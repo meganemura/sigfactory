@@ -206,6 +206,14 @@ class AnyValueTest < Minitest::Test
     ["pick(x)", "pick(x).to_s", "far(x) ? 1 : 2", "y = pick(x)\ny.to_s", "[pick(x)]", "x.is_a?(String)\npick(1).name"].each { |body| assert takes.call("x", body), body }
   end
 
+  # Ruby gives what is assigned, whatever the method gives.
+  def test_the_value_of_an_assignment_that_calls_a_method
+    source = ->(body) { "class Q\n  def m(x, y = nil)\n#{body}\n  end\n  def put=(v)\n    1\n  end\n  def []=(at, v)\n    1\n  end\n  def ask(x) = self.put = x\nend\n" }
+    takes = ->(body) { any(source.call(body), { "put=": ["::Q#put="], "[]=": ["::Q#[]="], ask: ["::Q#ask"] }).takes?("::Q#m", 0) }
+    ["(self.put = x).name", "(self&.put = x).name", "y = self.put = x\ny.name", "y = self[1] = x\ny.name", "ask(x).name", "[1].map { self.put = x }", "(self.put ||= x).name", "(self[1] ||= x).name"].each { |body| refute takes.call(body), body }
+    ["self.put = x", "self[1] = x\n1", "(self.put = x).to_s", "ask(x)", "(self[x] = 1).succ"].each { |body| assert takes.call(body), body }
+  end
+
   # Where the other parameter is known to be true or false, only what runs
   # then counts.
   def test_where_a_flag_is_known

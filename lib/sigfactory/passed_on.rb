@@ -78,7 +78,7 @@ module Sigfactory
           next if known.typed.include?([owner, method, parameter.to_s]) || reads(definition, parameter).nil?
 
           Interfaces::Decision.new(owner:, method:, parameter: parameter.to_s, asks: [MARK], passes: [], body: "object", given: [], block: false,
-                                   path: definition.path, line: definition.node.location.start_line, reason: nil)
+                                   path: definition.path, line: definition.node.location.start_line, reason: nil, kept: false)
         end
       end
     end

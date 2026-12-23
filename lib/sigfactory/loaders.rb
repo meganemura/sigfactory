@@ -92,6 +92,14 @@ module Sigfactory
       (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && YAMLS.include?(node.slice.delete_prefix("::"))
     end
 
+    # Whether the call writes data with Marshal, which builds no object. The
+    # load that reads the data is another call.
+    #: (Prism::CallNode) -> bool
+    def self.dump?(call)
+      on = call.receiver
+      call.name == :dump && (on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode)) && on.slice.delete_prefix("::") == "Marshal"
+    end
+
     # owned holds what Loaders.owned gives for all of the app's texts.
     #: (Set[String?]) -> void
     def initialize(owned)
@@ -116,7 +124,7 @@ module Sigfactory
         told?(name, node.value)
       when Prism::ConstantReadNode, Prism::ConstantPathNode
         name = node.name.to_s
-        REVIVERS.include?(name) || (YAMLS.include?(name) && !@quiet.include?(node))
+        !@quiet.include?(node) && (REVIVERS.include?(name) || YAMLS.include?(name))
       when Prism::SymbolNode, Prism::StringNode
         text = node.unescaped.delete_suffix("=")
         !@quiet.include?(node) && (REVIVERS.include?(text) || YAMLS.include?(text) || WORDS.include?(Literal.symbol(text)))
@@ -129,7 +137,7 @@ module Sigfactory
     #: (Prism::CallNode) -> bool
     def called?(node)
       receiver = node.receiver
-      if receiver && (Loaders.load?(node) || (DUMPS.include?(node.name) && Loaders.yaml?(receiver)))
+      if receiver && (Loaders.load?(node) || (DUMPS.include?(node.name) && Loaders.yaml?(receiver)) || Loaders.dump?(node))
         @quiet << receiver
         return false
       end

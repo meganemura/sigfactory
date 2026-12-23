@@ -1,0 +1,34 @@
+# Generated from lib/sigfactory/literal_arguments.rb with RBS::Inline
+
+module Sigfactory
+  # The types of the arguments that a text writes as a literal. A rule that
+  # doubts what the checker says of a line, since a local there may hold
+  # another value by then, says nothing against `new(max_idle: 1)`: the
+  # argument is what the text spells.
+  #
+  # It is pure: a text in, and for each line and method name the types of the
+  # literals that every call of the name on that line passes, out. A call
+  # keeps its place only where no splat stands in front of it.
+  module LiteralArguments
+    NONE: [ Hash[Integer, String], Hash[String, String] ]
+
+    # @rbs text: String
+    # : (String) -> Hash[[Integer, String], [Hash[Integer, String], Hash[String, String]]]
+    def self.of: (String) -> Hash[[ Integer, String ], [ Hash[Integer, String], Hash[String, String] ]]
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> [Hash[Integer, String], Hash[String, String]]
+    def self.passed: (Prism::CallNode) -> [ Hash[Integer, String], Hash[String, String] ]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.type: (Prism::Node) -> String?
+
+    # The call with nothing left of what the checker said of its arguments
+    # but the literals.
+    # @rbs call: Parameters::Call
+    # @rbs literals: [Hash[Integer, String], Hash[String, String]]
+    # : (Parameters::Call, [Hash[Integer, String], Hash[String, String]]) -> Parameters::Call
+    def self.kept: (Parameters::Call, [ Hash[Integer, String], Hash[String, String] ]) -> Parameters::Call
+  end
+end

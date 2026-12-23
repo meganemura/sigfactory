@@ -132,6 +132,10 @@ module Sigfactory
     # relation's class declares untyped.
     GROUPED_UNKEPT: Array[String]
 
+    # The methods that read the records of a relation, which that class
+    # declares untyped too.
+    GROUPED_RECORD_READS: Array[String]
+
     # The registry's methods that a model's class defines itself, where
     # Active Record hands the others on to a relation (Querying).
     OWN_QUERIES: Array[String]
@@ -824,7 +828,7 @@ module Sigfactory
 
       @library: Hash[String, Facts::Outside]
 
-      @controller_tests: Set[String]
+      @column_tags: Hash[bool, Hash[String, Integer]]
 
       @view_helpers: Hash[Array[String], Set[String]]
 
@@ -835,8 +839,6 @@ module Sigfactory
       @tested: Hash[String, String]
 
       @mailer_forwards: bool
-
-      @mailer_redelivers: bool
 
       @delegates: bool
 
@@ -857,6 +859,8 @@ module Sigfactory
       @shipped_contract_names: Set[[ String, String ]]?
 
       @resting: Array[[ String, Contracts::Contract ]]
+
+      @controller_tests: Set[String]
 
       @tested_routes: Array[String]?
 
@@ -887,8 +891,6 @@ module Sigfactory
       @writer_chains: Array[[ Array[String], Array[String] ]]?
 
       @record_hosts: Set[String]?
-
-      @column_tags: Hash[bool, Hash[String, Integer]]
 
       attr_reader files: Hash[String, String]
 
@@ -1045,6 +1047,23 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> Array[String]
       def related: (String) -> Array[String]
+
+      # The classes and modules whose methods run on the objects of a class
+      # of the app's, itself among them. nil where one of them is a
+      # library's, whose code may read any of their variables.
+      # @rbs owner: String
+      # : (String) -> Set[String]?
+      def sharing: (String) -> Set[String]?
+
+      # The public instance methods that a class of the app's defines itself,
+      # by their keys.
+      # @rbs owner: String
+      # : (String) -> Array[String]
+      def publics: (String) -> Array[String]
+
+      # Modules of Ruby that ask an object for its methods and never for its
+      # variables.
+      RUBY_MIXINS: Array[String]
 
       # The classes below a class, those of the texts that nothing loads
       # among them.
@@ -1417,13 +1436,6 @@ module Sigfactory
       # : (String, Facts::Method) -> String
       def hypotheses_of: (String, Facts::Method) -> String
 
-      # Record only the first hop. A proxy may have a separate proof
-      # that its method forwards to a class method.
-      # @rbs owner: String
-      # @rbs method: Facts::Method
-      # : (String, Facts::Method) -> String
-      def delegate_link: (String, Facts::Method) -> String
-
       # The attributes of each subclass of ActiveSupport::CurrentAttributes
       # of the app's: a reader and a writer that Active Support generates on
       # the instance and on the class, for CurrentAttributes. A writer the
@@ -1603,6 +1615,18 @@ module Sigfactory
       # request or a command line, as Action Cable does for a channel.
       GIVEN_NAMES: Array[String]
 
+      # The library's classes that take a name from a request, or from the
+      # list of an object's own methods, and run the method with no argument:
+      # a controller an action, a test case a test.
+      UNASKED: Array[String]
+
+      # Whether Ruby refuses such a run of the method before its body, since
+      # the method needs an argument. An optional one would take its default.
+      # @rbs method: Facts::Method
+      # @rbs owner: String
+      # : (Facts::Method, String) -> bool
+      def raises_unasked?: (Facts::Method, String) -> bool
+
       # The library's class that an own class inherits from first, where it
       # may run the methods of its objects by names from elsewhere.
       # @rbs owner: String
@@ -1621,19 +1645,6 @@ module Sigfactory
       # @rbs own: Array[String]
       # : (Array[String]) -> Array[Parameters::Method]
       def own_class_publics: (Array[String]) -> Array[Parameters::Method]
-
-      # Research (SIGFACTORY_MAILER_PARAMETERS=1): the public actions of
-      # the app's own mailers, as Parameters takes them. Rails runs an
-      # action by name, but only from a delivery that a class call of the
-      # action's name built, with the arguments of that call: deliver_now
-      # hands them on as they came, and deliver_later hands them through
-      # Active Job, which gives back a plain value or a record as the same
-      # class only where Reflect says so (delivered_later) and the contract
-      # of the delivery job stands. So the class call, or the call on the
-      # mailer that `with` gives, counts as a call of the action; every
-      # other reason a public method stays open holds here too.
-      # : () -> Array[Parameters::Method]
-      def own_mailer_actions: () -> Array[Parameters::Method]
 
       # Why something other than a call of new that the checker sees may run
       # the initialize of the class or module named, nil when nothing can.
@@ -1684,11 +1695,15 @@ module Sigfactory
       # owners of the methods that the checker found, each with whether it is
       # a class method: a definition there is the one that the checker read. It
       # takes nil where no one says what the checker found, as for the `:to_s`
-      # of `map(&:to_s)`, and then looks for the first method itself.
+      # of `map(&:to_s)`, and then looks for the first method itself. given
+      # holds the last names of the modules that code gives to objects of
+      # classes that no fact names, or nil for any (ReplacedCalls#given): the
+      # class of such an object may answer any name first.
       # @rbs overrides: Overrides
       # @rbs ran: ^(Redefined::Definition) -> bool
-      # : (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, bool, String, Set[[String, bool]]?) -> String?
-      def answering_first: (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, bool, String, Set[[ String, bool ]]?) -> String?
+      # @rbs given: Set[String]?
+      # : (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[String, bool]]?) -> String?
+      def answering_first: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[ String, bool ]]?) -> String?
 
       # The classes and modules where Ruby looks for a method from a class or
       # module, itself first, and those where it looks as well on the objects of
@@ -1720,13 +1735,23 @@ module Sigfactory
       # : (String, String, Symbol) -> bool
       def meet?: (String, String, Symbol) -> bool
 
-      # Whether a class or module above the owner answers the method, the
-      # app's own aside: then a library may call it on the owner's objects.
+      # Whether a class or module outside the app's code answers the method
+      # on an object that runs the owner's: then a library may call it there.
+      # A module has none above it, so each class that holds it is asked, the
+      # library's own that mix it in and the views' of a helper among them,
+      # and one that no class is known to hold may stand below any.
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs method: String
       # : (String, bool, String) -> bool
       def library_above?: (String, bool, String) -> bool
+
+      # The classes and modules outside the app's code that mix the module
+      # in, each with the side it answers on, and the class of the views
+      # where it is a helper.
+      # @rbs owner: String
+      # : (String) -> Array[[String, Symbol]]
+      def mixed_outside: (String) -> Array[[ String, Symbol ]]
 
       # Whether no class or module under Kernel answers the names on an object
       # that runs the owner's methods, as far as the facts and the signatures
@@ -3494,29 +3519,29 @@ module Sigfactory
       # takes. pluck and pick, whose results differ by column, take READS.
       HASHES: Hash[String, String]
 
-      @model: Facts::Model
-
-      @facts: Facts
-
-      @skeleton: Skeleton
-
-      @name: String
-
-      @relation: String
-
-      @proxy: String
-
-      @associated: String
-
-      @grouped: String
-
-      @either: String
-
-      @joinless: bool
+      @key_reads: String
 
       @extended: ExtendedRelations
 
-      @key_reads: String
+      @joinless: bool
+
+      @either: String
+
+      @grouped: String
+
+      @associated: String
+
+      @proxy: String
+
+      @relation: String
+
+      @name: String
+
+      @skeleton: Skeleton
+
+      @facts: Facts
+
+      @model: Facts::Model
 
       @string_id: bool
 
@@ -3531,6 +3556,8 @@ module Sigfactory
       @scope_interfaces: Hash[String, String]
 
       @overloads: Hash[String, Hash[Registry::Entry, Array[String]]]
+
+      @infers: bool
 
       @supered: Hash[String, Array[String]]
 
@@ -3584,7 +3611,7 @@ module Sigfactory
 
       private
 
-      # Research (SIGFACTORY_SUPER_RESULT=1): Rails keeps a model's column
+      # Rails keeps a model's column
       # and association methods in modules of the model's own,
       # GeneratedAttributeMethods and GeneratedAssociationMethods, which
       # the class includes when it is made, so a def of the class body
@@ -3607,21 +3634,12 @@ module Sigfactory
       def supered_unsaved: (Array[String]) -> Array[String]
 
       # Keeps the line of a generated method that the model's own def
-      # replaces, where its super reaches Rails' own.
+      # replaces, where its super reaches Rails' own. Only the types read
+      # from bodies need it.
       # @rbs name: String
       # @rbs line: String
       # : (String, String) -> void
       def supered: (String, String) -> void
-
-      # Research (SIGFACTORY_UNSAVED_TO_PARAM=1): the model's own to_param
-      # on a record that may not be saved, as the record interface reads a
-      # column that is NOT NULL only once the row is written. A body that
-      # returns such a column gives nil on a record from `new`, and Rails
-      # calls to_param on any record. The saved record keeps the type the
-      # rounds decided.
-      # It is not marked pure: the body may compute more than a column.
-      # : () -> Array[String]
-      def unsaved_to_param: () -> Array[String]
 
       # The methods whose result can be the record itself, again on the
       # unsaved interface with that record unsaved. The checker gives a
