@@ -14,6 +14,7 @@ require_relative "diagnosis"
 require_relative "registry"
 require_relative "results"
 require_relative "nil_reads"
+require_relative "filled_parameters"
 require_relative "other_overloads"
 require_relative "overloads"
 require_relative "signatures"
@@ -3473,6 +3474,7 @@ module Sigfactory
       end
 
       arguments = node.type == :super ? node.children : node.children.drop(2)
+      return true if %i[send csend super].include?(node.type) && solved_without?(arguments, typing, holder || node)
       if %i[send csend super].include?(node.type) && arguments.any? { untyped_argument?(_1, typing) }
         call = begin
           typing.call_of(node: holder || node)
@@ -3482,8 +3484,64 @@ module Sigfactory
         decls = call.respond_to?(:method_decls) ? call.method_decls.to_a : [] #: Array[untyped]
         shape = call_shape(arguments, block)
         return true if decls.any? { |decl| !Overloads.agree?(overloads_of(decl.method_def.member, decl.method_name), shape) }
+        # `new` is written as an `initialize` that returns void: only the
+        # method the checker makes of it names what the class is made of.
+        return true if shape.keyword_splat && decls.any? { |decl| !Overloads.agree?(overload_values([decl.method_type]), shape) }
       end
       node.children.any? { overload_by_untyped?(_1, typing) }
+    end
+
+    # Whether Steep solved a type parameter of the result and left out a value
+    # of no known type that may fill it too (FilledParameters). Where that
+    # value counted, the result holds untyped, and nothing was left out.
+    # @rbs arguments: Array[untyped]
+    # @rbs typing: untyped
+    # @rbs holder: untyped -- the call, or the block node around it
+    #: (Array[untyped], untyped, untyped) -> bool
+    def solved_without?(arguments, typing, holder)
+      open = open_places(arguments, typing, holder)
+      return false if open.positionals.empty? && open.keywords.empty? && !open.splat && !open.keyword_splat && !open.block
+
+      call = typing.call_of(node: holder)
+      return false unless call.respond_to?(:method_decls) && !SteepJoins.open?(call.return_type)
+
+      call.method_decls.any? { |decl| FilledParameters.any?(decl.method_type, open) }
+    rescue Steep::Typing::UnknownNodeError
+      false
+    end
+
+    # The places of a call whose value is not known, as FilledParameters reads
+    # them. An anonymous `*`, `**`, or `&` has no type of its own to read.
+    # @rbs arguments: Array[untyped]
+    # @rbs typing: untyped
+    # @rbs holder: untyped
+    #: (Array[untyped], untyped, untyped) -> FilledParameters::Open
+    def open_places(arguments, typing, holder)
+      positionals = [] #: Array[Integer]
+      keywords = [] #: Array[String]
+      splat = nil #: Integer?
+      keyword_splat = false
+      block = %i[block numblock itblock].include?(holder.type) && !holder.children[2].nil? && untyped_value?(holder.children[2], typing)
+      arguments.each_with_index do |argument, index|
+        case argument.type
+        when :splat then splat ||= index if untyped_argument?(argument, typing)
+        when :forwarded_restarg then splat ||= index
+        when :forwarded_args
+          splat ||= index
+          keyword_splat = block = true
+        when :block_pass then block ||= argument.children.first.nil? || SteepJoins.open?(typing.type_of(node: argument.children.first))
+        when :kwargs
+          argument.children.each do |pair|
+            if pair.type != :pair then keyword_splat ||= pair.type != :kwsplat || untyped_argument?(pair, typing)
+            elsif !untyped_value?(pair.children[1], typing) then next
+            elsif %i[sym str].include?(pair.children[0].type) then keywords << pair.children[0].children[0].to_s
+            else keyword_splat = true
+            end
+          end
+        else positionals << index if untyped_argument?(argument, typing)
+        end
+      end
+      FilledParameters::Open.new(positionals:, splat:, keywords:, keyword_splat:, block:)
     end
 
     # What a call passes, as Overloads reads it.
