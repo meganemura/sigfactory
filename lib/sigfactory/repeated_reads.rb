@@ -156,6 +156,8 @@ module Sigfactory
       # @rbs @patterns: Array[Regexp]
       # @rbs @asked: Hash[Symbol, bool]
 
+      READERS = %w[attr attr_reader attr_accessor].freeze #: Array[String]
+
       # A definition whose name the text computes may give any that its text
       # spells.
       # @rbs texts: Hash[String, String]
@@ -164,7 +166,10 @@ module Sigfactory
         names = Set.new #: Set[Symbol]
         patterns = [] #: Array[Regexp]
         definitions = Redefined.definitions(texts)
-        definitions.each { |each| (each.names || []).each { |name| name.is_a?(Regexp) ? patterns << name : names << name.to_sym } }
+        definitions.each do |each|
+          # A reader that Ruby makes only gives a variable.
+          (each.names || []).each { |name| name.is_a?(Regexp) ? patterns << name : (names << name.to_sym unless READERS.include?(each.label) && !name.end_with?("=")) }
+        end
         computed = definitions.select { _1.names.nil? && !_1.label.start_with?("prepend", "extend", "load of") }.to_set(&:path)
         texts.each do |path, text|
           pending = [Prism.parse(text).value] #: Array[Prism::Node]

@@ -129,7 +129,7 @@ class RepeatedReadsTest < Minitest::Test
     ["define_method(:size) { clear }", "alias size clear", "alias_method :size, :clear", "delegate :size, to: :host", "define_method(\"si\#{1}\") { clear }", "class_eval \"def size = clear\"", "%w[size].each { |name| define_method(name) { clear } }"].each do |other|
       assert_equal 1, reasons(body, "class Other\n#{other}\nend\n").size, other
     end
-    ["define_method(:other) { clear }", "alias other size", "prepend Other", "note(:size)"].each { |other| assert_empty reasons(body, "class Other\n#{other}\nend\n"), other }
+    ["attr_reader :size", "define_method(:other) { clear }", "alias other size", "prepend Other", "note(:size)"].each { |other| assert_empty reasons(body, "class Other\n#{other}\nend\n"), other }
   end
 
   # Ruby calls these on the object with no call written.

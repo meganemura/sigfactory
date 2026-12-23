@@ -121,6 +121,8 @@ module Sigfactory
 
       @asked: Hash[Symbol, bool]
 
+      READERS: Array[String]
+
       # A definition whose name the text computes may give any that its text
       # spells.
       # @rbs texts: Hash[String, String]
