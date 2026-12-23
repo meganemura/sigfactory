@@ -77,6 +77,9 @@ module Sigfactory
 
     @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
 
+    # the shell scripts and the JSON that Ruby cannot read, whose lines may still start a job
+    @command_files: Hash[String, String]
+
     @linked: bool
 
     @all_definitions: [ Hash[String, String], Array[Redefined::Definition] ]?
@@ -401,6 +404,11 @@ module Sigfactory
     # finding of another rule away, so only this rule reads the wider one.
     # : () -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def code_files: () -> [ Hash[String, String], Hash[String, String], Hash[String, String] ]
+
+    # The texts of the app that are no Ruby and may name a class to be run:
+    # a schedule, a shell script, a line of a Procfile.
+    # : () -> Hash[String, String]
+    def spoken_files: () -> Hash[String, String]
 
     # Each file under a folder, through links to folders too, which a glob
     # does not follow: its path from the root as it is reached, and its real

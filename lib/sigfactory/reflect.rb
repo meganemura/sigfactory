@@ -6625,7 +6625,13 @@ def self.check_scripts = @check_scripts
         end
         return unless defined?(ActiveRecord::Base)
 
-        ActiveRecord::Base.descendants.filter_map { |model| displacing(Reflect.ask(model, :instance_method, :to_global_id), %w[globalid], wrapped: false) if found?(model, :to_global_id) }.first
+        ActiveRecord::Base.descendants.each do |model|
+          # A Global ID holds the name of the record's class.
+          why = displacing(Reflect.ask(model, :instance_method, :to_global_id), %w[globalid], wrapped: false) if found?(model, :to_global_id)
+          why ||= displacing(Reflect.ask(model, :instance_method, :class), [], wrapped: false) || displacing(Reflect.ask(model, :method, :name).unbind, [], wrapped: false)
+          return why if why
+        end
+        nil
       end
 
       # @rbs mod: untyped

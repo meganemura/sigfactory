@@ -171,6 +171,7 @@ module Sigfactory
     # @rbs @loaded_blocks: bool?
     # @rbs @replaced: String?
     # @rbs @code_files: [Hash[String, String], Hash[String, String], Hash[String, String]]?
+    # @rbs @command_files: Hash[String, String] -- the shell scripts and the JSON that Ruby cannot read, whose lines may still start a job
     # @rbs @linked: bool
     # @rbs @all_definitions: [Hash[String, String], Array[Redefined::Definition]]?
     # @rbs @replaced_halts: [Facts, Hash[String, String], Set[Symbol]]?
@@ -820,6 +821,7 @@ module Sigfactory
     def code_files
       @code_files ||= begin
         found = [{}, {}, {}] #: [Hash[String, String], Hash[String, String], Hash[String, String]]
+        @command_files = {} #: Hash[String, String]
         ruby, templates, rest = found
         each_file(@root) do |path, real|
           full = File.join(@root, path)
@@ -830,7 +832,9 @@ module Sigfactory
           elsif !WRITTEN.include?(path.split("/").first)
             text = File.read(full, encoding: "UTF-8")
             if ASSETS.include?(kind) || head.include?("\0") || head.match?(SHELL)
-              rest[real] = text if LiteralConstants.ruby?(text)
+              if LiteralConstants.ruby?(text) then rest[real] = text
+              elsif kind == ".json" || head.match?(SHELL) then @command_files[real] = text
+              end
             else
               # Rails runs a config file as an ERB template too.
               (TEMPLATES.include?(kind) || path.include?("views/") || text.include?("<%") ? templates : rest)[real] = text
@@ -839,6 +843,14 @@ module Sigfactory
         end
         found
       end
+    end
+
+    # The texts of the app that are no Ruby and may name a class to be run:
+    # a schedule, a shell script, a line of a Procfile.
+    #: () -> Hash[String, String]
+    def spoken_files
+      _ruby, _templates, rest = code_files
+      rest.merge(@command_files)
     end
 
     # Each file under a folder, through links to folders too, which a glob
@@ -3928,7 +3940,7 @@ module Sigfactory
       # (Performed), in a page as in a file.
       if deliveries && !(deliveries[:jobs] + deliveries[:mailers]).empty?
         performed = Performed.new(**deliveries, jobs: Workspace.following(bodies, deliveries[:jobs]), mailers: Workspace.following(bodies, deliveries[:mailers]), selves: writer.own_selves, records: Workspace.found_records(facts),
-          texts: texts.merge(read_pages.to_h { [_1.checked, _1.text] }), unread: unseen, spoken: code_files.last.except(*checked, *facts.templates.map(&:path)))
+          texts: texts.merge(read_pages.to_h { [_1.checked, _1.text] }), unread: unseen, spoken: spoken_files.except(*checked, *facts.templates.map(&:path)))
       end
       # A variable an attribute reader hands out, or one the texts read by
       # reflection, may hold a collection that code outside changes.
