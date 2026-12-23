@@ -4127,7 +4127,7 @@ module Sigfactory
               answer = answer_to(answers, guard.owner, name)
               member = Contracts::Member.new(owner: guard.owner, name:, gem: guard.gem, path: guard.path, shape:, type: "() -> untyped", defined_by: nil,
                                              statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, answered_by: nil, by: [], registry: nil,
-                                             partial: false, calls: [], closed: false, makes: [], core: [], core_as: {}, variables: [], alias_of: nil)
+                                             partial: false, calls: [], closed: false, makes: [], core: [], core_as: {}, variables: [], alias_of: nil, compiled: [])
               reason = method ? withheld(stood, member, method, answer)&.first : "#{guard.owner} does not define #{name} in the app"
               [name, [reason, answer]]
             end
@@ -4841,6 +4841,8 @@ module Sigfactory
           return "it reads #{answer.reads}, not #{member.reads}" unless answer.reads == member.reads
         elsif answer.reads
           return "it is an attribute reader of #{answer.reads}, not the method sigfactory checked"
+        elsif member.compiled.any?
+          return "its compiled code is not the one the type was checked for: it may return something else than what #{member.compiled.join(" or ")} gives" unless answer.defined_as == "batch"
         elsif (generator = member.generator)
           return "it is not made by #{generator.sub(/@\d+\z/, "")} of #{member.gem}/#{member.path}, which the type was checked for" unless answer.defined_as == "generated" && answer.defined_by == generator
         elsif aliased.nil? && member.defined_by

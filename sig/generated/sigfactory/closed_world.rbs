@@ -401,10 +401,35 @@ module Sigfactory
     # never whole, or an assignment to the constant. A `def` of a method's
     # name is Redefined's to read, and a name that a text computes is outside
     # what a library's type stands on (Contracts::LIBRARY_VALUES).
+    # held names the classes that the booted app holds, where a
+    # `delegate` is Active Support's in every text: a name that such a line
+    # in their body gives is a method the boot made (delegated), so it is no
+    # place here.
     # @rbs texts: Hash[String, String]
     # @rbs name: String
-    # : (Hash[String, String], String) -> String?
-    def self.spelled: (Hash[String, String], String) -> String?
+    # @rbs held: Set[String]
+    # : (Hash[String, String], String, ?held: Set[String]) -> String?
+    def self.spelled: (Hash[String, String], String, ?held: Set[String]) -> String?
+
+    # Whether a text may give classes a `delegate` of the app's own: it
+    # defines one, or it spells the name where a call may write it. The name
+    # of Ruby's library, which `require` or a Steepfile's `library` takes,
+    # is no such place.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Hash[String, String], Array[Redefined::Definition]) -> bool
+    def self.own_delegate?: (Hash[String, String], Array[Redefined::Definition]) -> bool
+
+    # The symbols that a `delegate` line gives as the names of the methods
+    # it makes, where it is a statement of the body of a class or module
+    # that the booted app holds, written at the top of a text or in the body
+    # of another such one. The boot ran that line, and the method it made is
+    # in what the app answers of the name and in Redefined's definitions.
+    # @rbs body: Prism::Node?
+    # @rbs held: Set[String]
+    # @rbs nesting: Array[String]
+    # : (Prism::Node?, Set[String], ?Array[String]) -> Hash[Prism::Node, true]
+    def self.delegated: (Prism::Node?, Set[String], ?Array[String]) -> Hash[Prism::Node, true]
 
     # Every name that a text spells as a symbol or a string, as spelled
     # looks for one, for a caller that asks about many. The label of a
