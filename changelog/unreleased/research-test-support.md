@@ -1,0 +1,1 @@
+- `sigfactory check` reads self in a method of a module that the tests define, such as a `sign_in` in `test/support`, as what the classes whose tests call it have in common, and no longer as the module alone. So `post` in it is right where only integration tests call it, and a call that one of the callers does not answer is still reported.

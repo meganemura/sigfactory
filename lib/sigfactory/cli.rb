@@ -11,6 +11,7 @@ require_relative "changed_reads"
 require_relative "guarded"
 require_relative "guards"
 require_relative "helper_self"
+require_relative "test_helper_self"
 require_relative "init"
 require_relative "joined_tables"
 require_relative "literal_constants"
@@ -1073,9 +1074,13 @@ module Sigfactory
     #: (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
     def mixed_code(project, facts, declared, sources)
       modules, known = Signatures.mixed_helpers(facts, declared, sources, @workspace.contracts)
-      return [] if modules.empty?
-
       checked = ruby_texts(project)
+      tests = checked.select { |path, _| TestHelperSelf.test?(path) }
+      if modules.empty?
+        project.mixed_at(by_line(test_helper_code(facts, declared, sources, tests, checked)))
+        return []
+      end
+
       read, unread = facts.templates.partition(&:code)
       texts = HelperSelf::Texts.new(
         checked:, others: @workspace.other_texts(checked.keys + facts.templates.map(&:path)),
@@ -1083,9 +1088,29 @@ module Sigfactory
       )
       views = facts.namespaces.select { _1.kind == "module" && _1.self_type == Signatures::VIEW }.to_set(&:name)
       notes = HelperSelf.notes(modules, texts, facts.routes, views, known)
-      project.mixed_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, _1.type] } })
+      project.mixed_at(by_line(notes + test_helper_code(facts, declared, sources, tests, checked)))
       notes
     end
+
+    # The defs of a module that the tests define and mix into their classes,
+    # each with what the classes of its callers have in common.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # @rbs tests: Hash[String, String]
+    # @rbs checked: Hash[String, String]
+    #: (Facts, Declarations, Array[Outline::Namespace], Hash[String, String], Hash[String, String]) -> Array[TestHelperSelf::Note]
+    def test_helper_code(facts, declared, sources, tests, checked)
+      return [] if tests.empty?
+
+      others = checked.except(*tests.keys).values + @workspace.other_texts(checked.keys).values
+      TestHelperSelf.notes(tests, others, Signatures.test_helpers(facts, declared, sources, @workspace.contracts))
+    end
+
+    # The types of self that the notes give, by path and line.
+    # @rbs notes: Array[HelperSelf::Note | TestHelperSelf::Note]
+    #: (Array[HelperSelf::Note | TestHelperSelf::Note]) -> Hash[String, Hash[Integer, String]]
+    def by_line(notes) = notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, _1.type] } }
 
     # The defs and blocks of the checked code that run before a model's row
     # is written, each where its opening line can take a note. The project

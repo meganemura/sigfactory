@@ -412,6 +412,21 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
     def mixed_code: (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
 
+    # The defs of a module that the tests define and mix into their classes,
+    # each with what the classes of its callers have in common.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # @rbs tests: Hash[String, String]
+    # @rbs checked: Hash[String, String]
+    # : (Facts, Declarations, Array[Outline::Namespace], Hash[String, String], Hash[String, String]) -> Array[TestHelperSelf::Note]
+    def test_helper_code: (Facts, Declarations, Array[Outline::Namespace], Hash[String, String], Hash[String, String]) -> Array[TestHelperSelf::Note]
+
+    # The types of self that the notes give, by path and line.
+    # @rbs notes: Array[HelperSelf::Note | TestHelperSelf::Note]
+    # : (Array[HelperSelf::Note | TestHelperSelf::Note]) -> Hash[String, Hash[Integer, String]]
+    def by_line: (Array[HelperSelf::Note | TestHelperSelf::Note]) -> Hash[String, Hash[Integer, String]]
+
     # The defs and blocks of the checked code that run before a model's row
     # is written, each where its opening line can take a note. The project
     # gets those lines, so the checker reads self there as a record that
