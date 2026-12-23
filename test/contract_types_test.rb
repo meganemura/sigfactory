@@ -298,12 +298,21 @@ class ContractTypesTest < Minitest::Test
       ::ActionMailer::Base#mail
       ::ActionMailer::Base#message
       ::ActionMailer::MessageDelivery#deliver_now
+      ::ActionView::Helpers::AssetTagHelper#image_tag
       ::ActionView::Helpers::ControllerHelper#flash
       ::ActionView::Helpers::ControllerHelper#session
+      ::ActionView::Helpers::FormHelper#form_with
+      ::ActionView::Helpers::OutputSafetyHelper#raw
+      ::ActionView::Helpers::OutputSafetyHelper#safe_join
+      ::ActionView::Helpers::TagHelper#content_tag
+      ::ActionView::Helpers::TagHelper#tag
+      ::ActionView::Helpers::UrlHelper#button_to
+      ::ActionView::Helpers::UrlHelper#link_to
       ::ActiveModel::Validations#errors
       ::Rails.application
       ::Rails.configuration
       ::Rails::Application#config
+      ::String#html_safe
       ::Time.current
       ::Time.zone
       ::Time.zone_default
