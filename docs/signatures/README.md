@@ -131,9 +131,61 @@ end
 - A parameter gets the union of the types of the values every call passes, and `nil` only when a call passes `nil` or a value that may be `nil`. A typed parameter types the body, so the next round can type more.
 - A parameter stays untyped when one call passes an untyped value, or leaves it to its default. All the parameters of the method stay untyped when a call passes a splat, a keyword splat, or forwarded arguments; when the method has no call the checker read; and when something may reach it without the checker saying so: a symbol or a string of its name anywhere in the checked code (`before_save :pack`), a `send` or `method` in its class whose name is no literal, a `send` on a receiver that may be one of its instances, a call of the name the checker could not resolve, or a method of the same name above or below it. A helper module's methods stay untyped while the check does not read the templates.
 - An `initialize` stays untyped where something may build the class without a call of `new` that the checker resolves: a `new` on an untyped receiver anywhere, `Class.new` of the class, `allocate`, a module's or a `Data` or `Struct` class's `initialize`, a class that inherits from a library class (a model, a controller, a job, an exception), a class that defines its own `new`, and a subclass's `initialize` that may reach it through `super`.
-- A rest, a keyword rest, and a block parameter stay untyped, and so do the parameters of public methods.
+- A rest, a keyword rest, and a block parameter stay untyped, and so do the parameters of public methods, unless [an interface](#parameters-with-an-interface-of-what-the-body-asks) says what they need.
 
 `sigfactory untyped` names each method and variable that stays untyped and why. The types are kept in `.sigfactory/results.json` with a key of what they depend on: the facts, the app's own signature files, the `Steepfile`, the collection's lock, each checked file, and sigfactory's own code. A run with none of them changed asks the checker nothing, and `sigfactory check --frozen` stops when the file does not match the code. Commit it with the facts. Each round is one type check of every checked file, with Steep, also where scarp checks the code: scarp does not yet give the type of the write in `@x ||= value`, or say which overload an untyped argument chose. On two open-source Rails apps the rounds took 34 seconds (3 rounds) and 171 seconds (5 rounds).
+
+### Parameters with an interface of what the body asks
+
+With types from bodies on, `SIGFACTORY_INTERFACES=1` gives a parameter that has no type an RBS interface of the methods its body needs. It is off by default while it is on trial.
+
+```ruby
+class Greeting
+  def heading(person) = "Dear #{person.name},"
+
+  def opening(person)
+    return "Hello," if person.nil?
+
+    "Hello #{person.name},"
+  end
+end
+```
+
+```rbs
+# sig/sigfactory/greeting.rbs
+class ::Greeting
+  def heading: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> ::String
+  def opening: (::Sigfactory::_Needs_name? person) ?{ (?) -> untyped } -> ::String
+end
+
+# sig/sigfactory/_needs.rbs
+module Sigfactory
+  interface _Needs_name
+    def name: (?) -> untyped
+  end
+end
+```
+
+The interface is a demand on the callers: a value that has no `name` makes `heading` raise. `Greeting.new.heading(Order.new)` is refused with ``Cannot pass a value of type `(::Order & ::Order::_Unsaved)` as an argument of type `::Sigfactory::_Needs_name` ``. It names no class and says nothing of what `person` is, and its methods take any arguments and return `untyped`, so no other value gains a type from it.
+
+- A method counts only where every run of the body that ends without an exception calls it on the value that was passed. A call in one branch, in the right side of `||=`, or under a `rescue` does not count, and nothing does after the parameter may hold another value. A call in a block counts only where Ruby or Rails runs the block one time before it returns: `tap`, `then`, `yield_self`, `Mutex#synchronize`, and Active Record's `transaction`.
+- `nil` and `false` are followed on their own. Where the body takes `nil`, as `opening` does, the type takes it too.
+- A parameter that the body only hands on to another method of the app needs what that method needs.
+- A method that every object answers, such as `to_s`, is left out. A parameter that is left with no method stays `untyped`: `top` would hold for it and say nothing. Where the body calls such a method beside the ones it needs, the type is `(::Sigfactory::_Needs_name & ::Object)`.
+- The body has to be right with the type as it stands. Where it asks more of the value on some ways, as in `person.name` and then `person.email if detailed`, the interface would make the checker refuse `person.email`, so the parameter stays `untyped`. Plain `steep check`, which reads these signatures without sigfactory, gives no new line in a body either.
+- The method must be one whose text settles what runs. Where something may define another method of its name, its parameters stay `untyped`, and where a method above or below it may answer, the interface holds only what all of them need.
+
+The callers have the last word. sigfactory checks the code without the interfaces and with them, and each line that is new has to be a call that surely raises when it runs. That takes all of these:
+
+- The value is `nil`, `true`, or `false`, or its class is the app's own, with no class below it and none of a library above it but `ActiveRecord::Base`. One that may be `nil` and may be an object is not sure.
+- The value is written at the call as a literal, `self`, an instance variable, `Order.new`, a call of the app's own method, or a local that holds only these. An element of a list or a hash is not sure, since the checker keeps the type it was written with.
+- Nothing in the code may give the value a method that the body asks for in a way the signatures do not show, such as `def row.name`, an `extend` while the code runs, or a `method_missing`.
+- The body calls the method before anything else, so nothing ends the run ahead of it.
+- The call is not in a test, under a `rescue` or an `ensure` that calls something, in a block of anything but the iterators of Ruby's own collections and of a relation, or of a mail or a job, which run later.
+
+Where one of these is missing, the interface goes and the parameter is `untyped` again. So a run of `sigfactory check` with the switch on reports such calls and nothing else that is new. The signatures are also checked by themselves, as plain `steep check` reads them, and a line that only this check gives takes the interface away.
+
+`.sigfactory/results.json` lists each parameter under `interfaces`, with the methods it needs or the reason it has none. `sigfactory untyped` still lists these parameters, since no class is known, and `sigfactory stats` counts the calls on them on a line of their own (`interface only`), not as typed.
 
 ### Tests and other non-autoloaded code
 

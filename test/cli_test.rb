@@ -133,7 +133,7 @@ class CLITest < Minitest::Test
   def test_check_frozen_fails_on_facts_it_cannot_read
     in_copy do |dir|
       File.write(File.join(dir, ".sigfactory/facts.json"), %({"sigfactory": 0}))
-      assert_equal [2, "", "sigfactory: .sigfactory/facts.json cannot be read (facts.sigfactory: format 0, but this sigfactory reads format 91); run sigfactory rbs\n"],
+      assert_equal [2, "", "sigfactory: .sigfactory/facts.json cannot be read (facts.sigfactory: format 0, but this sigfactory reads format 92); run sigfactory rbs\n"],
                    Shop.sigfactory(dir, "check", "--frozen")
     end
   end
@@ -204,7 +204,7 @@ class CLITest < Minitest::Test
       refute_match(/ReceiptMailer what its actions return/, out)
       assert_includes out, <<~TEXT
         Comment association commentable: a polymorphic association can hold a record of any model
-        Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error
+        Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one
           fix: declare the methods Comment hands to commentable in a signature file under sig/
         Comment::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Coupon attribute code: UpcaseString is a type sigfactory does not know
@@ -249,7 +249,7 @@ class CLITest < Minitest::Test
         CGI::EscapeExt added methods: libraries add methods to Ruby's module, and no signature declares 5 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Comment association commentable: a polymorphic association can hold a record of any model
-        Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error
+        Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one
           fix: declare the methods Comment hands to commentable in a signature file under sig/
         Comment::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Coupon attribute code: UpcaseString is a type sigfactory does not know

@@ -5,6 +5,7 @@ require "digest"
 require "fileutils"
 require "json"
 require "optparse"
+require_relative "answering_classes"
 require_relative "assigned"
 require_relative "changed_reads"
 require_relative "guarded"
@@ -13,6 +14,7 @@ require_relative "helper_self"
 require_relative "init"
 require_relative "joined_tables"
 require_relative "literal_constants"
+require_relative "wide_arguments"
 require_relative "workspace"
 require_relative "presented"
 require_relative "project"
@@ -230,7 +232,18 @@ module Sigfactory
       unsaved_code(project, facts)
       settled = Assigned.variables(ruby_texts(project), facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, ruby_texts(project).keys)).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
       answering = project.answering_results
-      done = @workspace.settle(answering, facts, declared, sources, settled: settled)
+      # The interfaces of parameters are asked for by the lines that a check
+      # gives, so the project reads the code as one does.
+      templates = facts.check_templates ? Templates.read(facts, @workspace.contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
+      done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain|
+        # What the checker says when it reads the signatures by itself.
+        next by_itself(facts).diagnostics(every: true).map(&:first) if plain
+
+        project.templating(templates) if facts.check_templates
+        note_code(project, facts, declared, sources, tried)
+        project.reread
+        project.diagnostics.map(&:first)
+      end
       said = [] #: Array[String]
       unless done.rounds.zero?
         methods = done.decisions.methods.count(&:type)
@@ -298,7 +311,7 @@ module Sigfactory
     #: (Project, Facts?) -> bool
     def read_as(project, facts)
       added = project.added_libraries
-      project.reading((facts&.libraries&.loaded || []).select { Signatures::STANDARD_LIBRARIES.include?(_1) })
+      project.reading(loaded_libraries(facts))
       tests = project.checking_tests(facts&.check_tests || false, apart: facts&.test_patches&.any? || false)
       db = project.checking_db(facts&.check_db || false)
       scripts = project.checking_scripts(facts&.check_scripts || false, tasks: facts&.check_tasks || false, config: facts&.check_config || false)
@@ -308,6 +321,18 @@ module Sigfactory
       project.running(facts&.file_owners || {})
       project.added_libraries != added || tests || db || scripts
     end
+
+    # The project as the checker reads it with nothing of sigfactory's but
+    # the signatures: the Steepfile's own files, with no note in them, and
+    # the standard libraries that `sigfactory init` says to name there.
+    # @rbs facts: Facts
+    #: (Facts) -> Project
+    def by_itself(facts) = Project.open(@workspace.root).tap { _1.reading(loaded_libraries(facts)) }
+
+    # The standard libraries the app can call that the signatures need.
+    # @rbs facts: Facts?
+    #: (Facts?) -> Array[String]
+    def loaded_libraries(facts) = (facts&.libraries&.loaded || []).select { Signatures::STANDARD_LIBRARIES.include?(_1) }
 
     # @rbs project: Project
     # @rbs declared: Declarations
@@ -401,7 +426,7 @@ module Sigfactory
       end
       wanted = scope(paths, project, facts) or return 2
       checked = checked(project, facts, wanted, untyped: !shelf.nil?)
-      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }))
+      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, AnsweringClasses.new(facts) { outlines(project, facts) }))
       found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
       report(result, json: json, shelf: !shelf.nil?, reads: reads)
@@ -883,11 +908,25 @@ module Sigfactory
       # config/sigfactory.rb turns the templates on; until then the checker
       # reads none of them, and a check prints what it printed before.
       project.templating(Templates.read(facts, @workspace.contracts) + Templates.routes(facts)) if facts.check_templates
+      unsaved = note_code(project, facts, declared, sources, decisions)
+      [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources, decisions]
+    end
+
+    # Gives the project what sigfactory writes into the code for the
+    # checker, and returns the lines of the code that runs before a row is
+    # written.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # @rbs decisions: Results::Decisions
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], Results::Decisions) -> Array[Unsaved::Note]
+    def note_code(project, facts, declared, sources, decisions)
       unsaved = unsaved_code(project, facts)
       guarded, = guarded_code(project, facts, declared, sources, unsaved)
       mixed_code(project, facts, declared, sources)
       held_code(project, facts, decisions, unsaved, guarded, declared, sources)
-      [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources, decisions]
+      unsaved
     end
 
     # Give the checker a narrower type only where it holds for every
@@ -1114,7 +1153,7 @@ module Sigfactory
     #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose(project, facts, denied, unsaved, paths, untyped:)
       checked = checked(project, facts, paths, untyped: untyped)
-      explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) })
+      explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, AnsweringClasses.new(facts) { outlines(project, facts) })
     end
 
     # What the checker says of the files, without the refusals of a call on an
@@ -1321,15 +1360,18 @@ module Sigfactory
     # @rbs unsaved: Array[Unsaved::Note]
     # @rbs paths: Array[String]
     # @rbs past: PastColumns
-    #: (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns) -> Array[Diagnostic]
-    def explained(checked, facts, denied, unsaved, paths, past)
+    # @rbs answering: AnsweringClasses
+    #: (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns, AnsweringClasses) -> Array[Diagnostic]
+    def explained(checked, facts, denied, unsaved, paths, past, answering)
       reached = unsaved.map(&:reached)
       required = RequiredConstants.new(facts, -> { @workspace.other_texts([]) }) { text_of(_1) }
       joined = JoinedTables.new(facts) { text_of(_1) }
       structs = OpenStructs.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
+      wide = WideArguments.new(facts) { text_of(_1) }
       kept = presented(checked, facts)
-             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) }
+             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || answering.answers?(diagnostic) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
+             .filter_map { |diagnostic, call| wide.settle(diagnostic, call) }
       found = kept.map do |diagnostic, call|
         call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
       end

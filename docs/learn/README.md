@@ -1,6 +1,6 @@
 # Learning pages
 
-Thirteen chats between two people, for someone who has written a little Rails and knows nothing yet about RBS or Lean.
+Thirteen chats between two people, for someone who has written a little Rails and knows nothing yet about RBS or Lean, and five extra chats for someone who wants more of RBS.
 They are at https://meganemura.github.io/sigfactory/learn/ in English, drawn in blue, and at https://meganemura.github.io/sigfactory/learn/ja/ in Japanese, drawn in green.
 
 | Chats | What the reader learns |
@@ -11,6 +11,7 @@ They are at https://meganemura.github.io/sigfactory/learn/ in English, drawn in 
 | 6 to 8 | Where a type comes from |
 | 9 to 11 | What a proof is, how to read a Lean theorem, and what sigfactory proves |
 | 12 and 13 | How far sigfactory is, and where it goes next |
+| Extras 1 to 5 | More types of RBS: `top`, `bot`, `void`, `boolish`, `interface`, `self`, tuples, and records |
 
 `en/` and `ja/` hold the sources, one Markdown file per chat with the same name in both, in the form that [dialogue](https://github.com/meganemura/dialogue) reads.
 The file names have no number: `dialogue.json` gives the order, so a new chat in the middle changes no address.
@@ -22,6 +23,7 @@ The file names have no number: `dialogue.json` gives the order, so a new chat in
 - Start from zero. Explain each word before you use it, and say a theorem in plain words before you show its symbols.
 - Change both languages in the same commit. Each one is written for its own reader, so a line need not match the other word for word, but it must claim the same.
 - Copy output from a real run: of the fixture shop, of Steep on the few lines a chat shows, or of Lean. Where a line is shortened, say so in the chat.
+- The extra chats teach RBS that a person writes by hand. Where sigfactory does not write a form yet, say so there, and change that line when it does.
 - Say what is not done or not proved as clearly as what is. Name the switch when a result needs one that is off by default.
 - Numbers stay in chat 12 (`how-far.md`), with the date and the commit they were measured at. Take them from an official run (see [metrics](../metrics.md)), and link to the project's page for newer ones.
 - Chat 13 (`the-road.md`) says what comes next as of a date. Read it again when [the goals](../goals.md) change or a step of it is done.

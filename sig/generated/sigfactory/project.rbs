@@ -468,11 +468,14 @@ module Sigfactory
     # sits on. Code Steep did not check comes as an error whatever the
     # Steepfile says, because Steep reports it as a hint or not at all and a
     # run that hides it looks clean. With untyped, each call Steep could not
-    # check because its receiver is untyped comes as a warning too.
+    # check because its receiver is untyped comes as a warning too. With
+    # every, so do the refusals that stand only on the overload the checker
+    # took for an untyped argument, as the checker itself gives them.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    # : (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def diagnostics: (?Array[String], ?untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+    # @rbs every: bool
+    # : (?Array[String], ?untyped: bool, ?every: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics: (?Array[String], ?untyped: bool, ?every: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # Where in the files the checker refused a call only because of the
     # overload it took for an untyped argument (OtherOverloads): the line,
@@ -1103,8 +1106,9 @@ module Sigfactory
 
     # @rbs path: Pathname
     # @rbs untyped: bool
-    # : (Pathname, untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def source_diagnostics: (Pathname, untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+    # @rbs every: bool
+    # : (Pathname, untyped: bool, every: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def source_diagnostics: (Pathname, untyped: bool, every: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # @rbs path: Pathname
     # @rbs target: untyped

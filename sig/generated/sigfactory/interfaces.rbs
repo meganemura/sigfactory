@@ -1,0 +1,376 @@
+# Generated from lib/sigfactory/interfaces.rb with RBS::Inline
+
+module Sigfactory
+  # The parameters whose class nothing settles, each with an interface of
+  # the methods that every run of the body calls on it (Needs). It is pure:
+  # the methods, the needs, and what the checker said of the callers in; the
+  # interfaces, and why a parameter has none, out. It knows Prism and
+  # nothing of the checker, files, or Rails.
+  #
+  # An interface is a claim about the callers alone: a value that has not
+  # these methods makes the method raise. It says nothing about what the
+  # value is, and each of its methods returns untyped, so no value gains a
+  # type from one, and none is given while the rounds decide types.
+  #
+  # The checker then has the last word. A line that it gives with the
+  # interfaces and not without them stays only where a caller passes a value
+  # that surely has not the methods; any other takes the interface away
+  # (refuted). A body that also calls a method on some ways only is such a
+  # line, so plain Steep reads what is written as sigfactory does.
+  module Interfaces
+    # The module that holds the interfaces in RBS alone.
+    NAMESPACE: String
+
+    PREFIX: String
+
+    # What was decided for one parameter of a method ("self.x" for a class
+    # method). asks holds the names of the methods it needs, and passes the
+    # values the body takes beside them ("nil", "false"). A parameter with
+    # no interface has an empty asks and the reason. object says that
+    # the body also calls what every object answers, such as nil?, so the
+    # type is Object as well. path and line say where the def is.
+    class Decision < Data
+      attr_reader owner(): String
+
+      attr_reader method(): String
+
+      attr_reader parameter(): String
+
+      attr_reader asks(): Array[String]
+
+      attr_reader passes(): Array[String]
+
+      attr_reader object(): bool
+
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader reason(): String?
+
+      def self.new: (String owner, String method, String parameter, Array[String] asks, Array[String] passes, bool object, String path, Integer line, String? reason) -> instance
+                  | (owner: String, method: String, parameter: String, asks: Array[String], passes: Array[String], object: bool, path: String, line: Integer, reason: String?) -> instance
+
+      def self.members: () -> [ :owner, :method, :parameter, :asks, :passes, :object, :path, :line, :reason ]
+
+      def members: () -> [ :owner, :method, :parameter, :asks, :passes, :object, :path, :line, :reason ]
+    end
+
+    # A decision with an interface, while the callers are asked. key names
+    # its method as the checker names what a call reaches, and last is the
+    # line its def ends on. first holds the methods of asks that the body
+    # calls before any call on something else, so nothing else ends the run
+    # ahead of them. later says that the body does not run at the call.
+    class Row < Data
+      attr_reader decision(): Decision
+
+      attr_reader key(): String
+
+      attr_reader last(): Integer
+
+      attr_reader first(): Array[String]
+
+      attr_reader later(): bool
+
+      def self.new: (Decision decision, String key, Integer last, Array[String] first, bool later) -> instance
+                  | (decision: Decision, key: String, last: Integer, first: Array[String], later: bool) -> instance
+
+      def self.members: () -> [ :decision, :key, :last, :first, :later ]
+
+      def members: () -> [ :decision, :key, :last, :first, :later ]
+    end
+
+    # What the candidates are read from. open gives, by a method's key, why
+    # its text does not settle what answers it. families gives the other
+    # methods that may answer where the checker names this one. typed holds
+    # the parameters that have a type. everyone, null, and falsy say whether
+    # every object, nil, and false answer a name in public. later names the
+    # methods that run at another time than their call, and makes the classes
+    # whose `new` is Ruby's own, which hands its arguments to initialize.
+    class Known < Data
+      attr_reader open(): Hash[String, String]
+
+      attr_reader families(): Hash[String, Array[String]]
+
+      attr_reader typed(): Set[[ String, String, String ]]
+
+      attr_reader everyone(): ^(String) -> bool
+
+      attr_reader null(): ^(String) -> bool
+
+      attr_reader falsy(): ^(String) -> bool
+
+      attr_reader later(): Set[String]
+
+      attr_reader makes(): Set[String]
+
+      def self.new: (Hash[String, String] open, Hash[String, Array[String]] families, Set[[ String, String, String ]] typed, ^(String) -> bool everyone, ^(String) -> bool null, ^(String) -> bool falsy, Set[String] later, Set[String] makes) -> instance
+                  | (open: Hash[String, String], families: Hash[String, Array[String]], typed: Set[[ String, String, String ]], everyone: ^(String) -> bool, null: ^(String) -> bool, falsy: ^(String) -> bool, later: Set[String], makes: Set[String]) -> instance
+
+      def self.members: () -> [ :open, :families, :typed, :everyone, :null, :falsy, :later, :makes ]
+
+      def members: () -> [ :open, :families, :typed, :everyone, :null, :falsy, :later, :makes ]
+    end
+
+    # The words an operator is spelled with in the name of an interface.
+    WORDS: Hash[String, String]
+
+    # How many methods the name of an interface spells.
+    SPELLED: Integer
+
+    # The types whose few values are known.
+    VALUES: Array[String]
+
+    # The checker's words for an argument that a parameter does not take.
+    REFUSED: Regexp
+
+    # The interface that each set of methods gets. Two sets that would be
+    # spelled alike are told apart by a number.
+    # @rbs decisions: Array[Decision]
+    # : (Array[Decision]) -> Hash[Array[String], String]
+    def self.names: (Array[Decision]) -> Hash[Array[String], String]
+
+    # @rbs name: String
+    # : (String) -> String
+    def self.word: (String) -> String
+
+    # The type of the parameter in RBS, nil where it has no interface.
+    # @rbs decision: Decision
+    # @rbs names: Hash[Array[String], String]
+    # : (Decision, Hash[Array[String], String]) -> String?
+    def self.type: (Decision, Hash[Array[String], String]) -> String?
+
+    # The RBS file of the interfaces, nil where there is none. `(?)` takes
+    # any arguments and any block: what the body passes is not claimed.
+    # @rbs names: Hash[Array[String], String]
+    # : (Hash[Array[String], String]) -> String?
+    def self.declarations: (Hash[Array[String], String]) -> String?
+
+    # @rbs name: String
+    # : (String) -> String
+    def self.spell: (String) -> String
+
+    # The calls as they are with no interface: one on a value known only by
+    # what is asked of it names no method of the app, and a value of such a
+    # type is untyped to whoever takes it.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Array[Parameters::Call]
+    def self.unsettled: (Array[Parameters::Call]) -> Array[Parameters::Call]
+
+    # What a call surely reaches, as Needs asks it: every method that the
+    # checker names for a call of the name on the line, and those that may
+    # answer in its place. Nothing where a call of the line is not resolved,
+    # where the checker does not follow the values on it (doubted), or where
+    # the text does not settle what one of the methods runs.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs doubted: Set[[String, Integer]]
+    # @rbs known: Known
+    # : (Array[Parameters::Call], Set[[String, Integer]], Known) -> (^(String, Prism::CallNode) -> Array[String])
+    def self.targets: (Array[Parameters::Call], Set[[ String, Integer ]], Known) -> ^(String, Prism::CallNode) -> Array[String]
+
+    # The methods of Ruby and Rails that run their block once, before they
+    # return, each with the owners the checker may name for it. A
+    # transaction may take an exception from the block, a Rollback, and goes
+    # on after it.
+    ONCE: Hash[String, Regexp]
+
+    # Whether a call surely runs one of them, and no text gives the name a
+    # method of its own.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # : (Array[Parameters::Call], Hash[String, String]) -> (^(String, Prism::CallNode) -> bool)
+    def self.once: (Array[Parameters::Call], Hash[String, String]) -> ^(String, Prism::CallNode) -> bool
+
+    # Whether each Rollback that the texts name is raised in the block of a
+    # transaction itself, where Needs reads it. Raised by a method that the
+    # block calls, or in a lambda or another block there, it would leave the
+    # transaction at a call that shows nothing.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.rolls_back_in_sight?: (Hash[String, String]) -> bool
+
+    # @rbs text: String
+    # : (String) -> bool
+    def self.rollbacks_in_sight?: (String) -> bool
+
+    # A call of new runs initialize with the same arguments, where the
+    # class has Ruby's own new.
+    # @rbs key: String
+    # @rbs makes: Set[String]
+    # : (String, Set[String]) -> String
+    def self.built: (String, Set[String]) -> String
+
+    # The parameters that every run of the body asks for something, before
+    # the callers are asked, and each other parameter with its reason.
+    # @rbs needs: Needs
+    # @rbs known: Known
+    # : (Needs, Known) -> [Array[Row], Array[Decision]]
+    def self.candidates: (Needs, Known) -> [ Array[Row], Array[Decision] ]
+
+    # What the bodies all ask for in one reading.
+    # @rbs asked: Array[Hash[Symbol, Hash[String, bool]]?]
+    # @rbs reading: Symbol
+    # : (Array[Hash[Symbol, Hash[String, bool]]?], Symbol) -> Hash[String, bool]
+    def self.common: (Array[Hash[Symbol, Hash[String, bool]]?], Symbol) -> Hash[String, bool]
+
+    # Whether an object may answer the name though its class shows no such
+    # method: some text gives the name to an owner it does not settle, as
+    # `def row.name`, or to the class or one above it after the boot, or
+    # gives a name it does not show, or gives the name to a module or a
+    # refinement, which may go into any object. A method_missing may answer
+    # every name. A prepend and a load of a computed path give no name that
+    # no other text holds. The classes are told by the last part of their
+    # names, since a text may write less of one.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> (^(String name, Array[String] lineage) -> bool)
+    def self.loose: (Hash[String, String]) -> ^(String name, Array[String] lineage) -> bool
+
+    # @rbs name: String
+    # : (String) -> String
+    def self.last: (String) -> String
+
+    # The names of the defs in a module, a singleton class, or a refinement.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def self.mixed_names: (Hash[String, String]) -> Set[String]
+
+    # A line that the checker gives with the interfaces and not without
+    # them, or the other way round (gone). plain says that only the checker
+    # by itself gives it, and sigfactory's check does not.
+    class Line < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader column(): Integer
+
+      attr_reader message(): String
+
+      attr_reader gone(): bool
+
+      attr_reader plain(): bool
+
+      def self.new: (String path, Integer line, Integer column, String message, bool gone, bool plain) -> instance
+                  | (path: String, line: Integer, column: Integer, message: String, gone: bool, plain: bool) -> instance
+
+      def self.members: () -> [ :path, :line, :column, :message, :gone, :plain ]
+
+      def members: () -> [ :path, :line, :column, :message, :gone, :plain ]
+    end
+
+    # The rows that the lines take away, each with the reason, and nil for a
+    # row whose body may be read well once its type is Object too (settle). A line stays,
+    # and its rows with it, only where it says that a call passes a value
+    # that surely has not a method which the body calls on it first.
+    # @rbs rows: Array[Row]
+    # @rbs lines: Array[Line]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs doubted: Set[[String, Integer]]
+    # @rbs texts: Hash[String, String]
+    # @rbs makes: Set[String]
+    # @rbs may: ^(String arm, String name) -> bool -- whether a value of the arm may answer the name in a way that no signature shows
+    # @rbs own: ^(String) -> bool -- whether the app defines the class or module
+    # : (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], makes: Set[String], may: ^(String, String) -> bool, own: ^(String) -> bool) -> Hash[Row, String?]
+    def self.refuted: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[ String, Integer ]], texts: Hash[String, String], makes: Set[String], may: ^(String, String) -> bool, own: ^(String) -> bool) -> Hash[Row, String?]
+
+    # The rows to ask the checker about next, and the decisions on those that
+    # it took away.
+    # @rbs rows: Array[Row]
+    # @rbs gone: Hash[Row, String?] -- what refuted gives
+    # : (Array[Row], Hash[Row, String?]) -> [Array[Row], Array[Decision]]
+    def self.settle: (Array[Row], Hash[Row, String?]) -> [ Array[Row], Array[Decision] ]
+
+    # Ruby's own new, as the checker names it for a class with no other.
+    NEW: String
+
+    # Ruby's own collections, numbers, and every object, and a relation, as
+    # the checker names the method that a call reaches. A block that one of
+    # their iterators takes hands on what it raises.
+    CORE: Regexp
+
+    # Whether every value of the type, which the checker refuses, surely
+    # makes the body raise ahead of anything else. The checker does not say
+    # which method is missing. For nil, true, and false it is known what
+    # they answer. For one class, the body has to ask for every method of
+    # the interface first, so the missing one is among them, and the value
+    # may have none of them by another way (may). In a union with a class,
+    # the checker may refuse for another arm.
+    # @rbs row: Row
+    # @rbs type: String -- as the checker prints it
+    # @rbs may: ^(String arm, String name) -> bool
+    # : (Row, String, ^(String, String) -> bool) -> bool
+    def self.refuses?: (Row, String, ^(String, String) -> bool) -> bool
+
+    # What stands around a place that the checker refuses.
+    class Around
+      # The values that are what their type says wherever they stand.
+      LITERALS: Array[singleton(Prism::Node)]
+
+      # The lines where the calls around the place start.
+      attr_reader starts: Array[Integer]
+
+      # Whether code around it may take an exception, since a call that
+      # raises there may be meant: a rescue, an ensure that may leave, or a
+      # block of anything but Ruby's own iterators.
+      attr_reader guarded: bool
+
+      @value: Prism::node?
+
+      @scope: Prism::node
+
+      # The checker counts a column in characters. The block says whether a
+      # call with a block is one of Ruby's own iterators.
+      # @rbs text: String?
+      # @rbs line: Integer
+      # @rbs column: Integer
+      # @rbs &plain: (Prism::CallNode) -> bool
+      # : (String?, Integer, Integer) { (Prism::CallNode) -> bool } -> Around
+      def self.of: (String?, Integer, Integer) { (Prism::CallNode) -> bool } -> Around
+
+      # @rbs tree: Prism::node
+      # @rbs line: Integer
+      # @rbs column: Integer
+      # @rbs &plain: (Prism::CallNode) -> bool
+      # : (Prism::node, Integer, Integer) { (Prism::CallNode) -> bool } -> void
+      def initialize: (Prism::node, Integer, Integer) { (Prism::CallNode) -> bool } -> void
+
+      # Whether the value passed at the place is what the checker says. It
+      # keeps the type that an element of a list or a hash was written with,
+      # though another may stand there now, so only a literal, a call that
+      # reaches the app's own methods (the block says so), and a local that
+      # holds nothing else count.
+      # @rbs &own: (Prism::CallNode) -> bool
+      # : () { (Prism::CallNode) -> bool } -> bool
+      def settled?: () { (Prism::CallNode) -> bool } -> bool
+
+      private
+
+      # @rbs node: Prism::ArgumentsNode
+      # @rbs place: [Integer, Integer]
+      # : (Prism::ArgumentsNode, [Integer, Integer]) -> Prism::node?
+      def argument: (Prism::ArgumentsNode, [ Integer, Integer ]) -> Prism::node?
+
+      # @rbs node: Prism::node
+      # @rbs place: [Integer, Integer]
+      # : (Prism::node, [Integer, Integer]) -> bool
+      def starts?: (Prism::node, [ Integer, Integer ]) -> bool
+
+      # @rbs node: Prism::node
+      # @rbs seen: Array[Symbol] -- the locals on the way
+      # @rbs &own: (Prism::CallNode) -> bool
+      # : (Prism::node, Array[Symbol]) { (Prism::CallNode) -> bool } -> bool
+      def value?: (Prism::node, Array[Symbol]) { (Prism::CallNode) -> bool } -> bool
+
+      # The values that the def writes to a local, nil for one that the text
+      # does not show, as a block's parameter. Its own parameters have the
+      # type that its callers give them.
+      # @rbs name: Symbol
+      # : (Symbol) -> Array[Prism::node?]
+      def writes: (Symbol) -> Array[Prism::node?]
+    end
+
+    # The files that call a method to see what it does, where a line that
+    # surely raises is there on purpose.
+    TESTS: Regexp
+  end
+end

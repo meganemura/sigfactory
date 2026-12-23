@@ -381,6 +381,9 @@ module Sigfactory
     # self through (Guards).
     GUARDS_PATH: String
 
+    # The interfaces of what a body asks of its parameters (Interfaces).
+    NEEDS_PATH: String
+
     # What a test helper's require mixes into a class that was there before
     # it, which holds in the test process only. Only the target that checks
     # the tests reads this folder (Project#with_tests). No class name maps
@@ -392,6 +395,9 @@ module Sigfactory
     APPLICATION_OBJECT_PATH: String
 
     ENDPOINTS_PATH: String
+
+    # Where the interface stands that a decimal attribute's writer takes.
+    FORMS_PATH: String
 
     # Where the params of each controller with keys its routes give as
     # text is declared.
@@ -711,17 +717,13 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @resting: Array[[ String, Contracts::Contract ]]
-
-      @late: Hash[String, Array[[ Regexp, String ]]]
-
-      @ahead_answers: Hash[[ Array[String], String ], String?]
-
       @routed: Set[String]
 
       @ahead: Hash[String, Array[[ Regexp, String ]]]
 
       @written: Hash[String, String]
+
+      @needs: Hash[Array[String], String]
 
       @guard_types: Hash[String, String]
 
@@ -757,9 +759,19 @@ module Sigfactory
 
       @entity_reads: Hash[String, Array[Facts::EntityRead]]?
 
+      @form_attributes: Hash[[ String, String ], Facts::FormAttribute]?
+
+      @form_rules: Array[Contracts::Contract]
+
+      @form_break: String?
+
+      @settled_inputs: Array[Facts::EndpointInput]?
+
       @endpoint_names: Array[String]?
 
       @relation_names: Array[String]?
+
+      @resting: Array[[ String, Contracts::Contract ]]
 
       @shipped_contract_names: Set[[ String, String ]]?
 
@@ -808,6 +820,10 @@ module Sigfactory
       @hypotheses: Array[String]
 
       @module_calls: Hash[String, Array[String]?]?
+
+      @late: Hash[String, Array[[ Regexp, String ]]]
+
+      @ahead_answers: Hash[[ Array[String], String ], String?]
 
       attr_reader files: Hash[String, String]
 
@@ -871,6 +887,79 @@ module Sigfactory
       # @rbs hypotheses: Array[String]
       # : (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
       def files_for: (Results::Decisions, ?hypotheses: Array[String]) -> Hash[String, String]
+
+      # Gives each parameter that has an interface the type of it, where no
+      # call gave it one.
+      # @rbs decisions: Array[Interfaces::Decision]
+      # : (Array[Interfaces::Decision]) -> void
+      def needing: (Array[Interfaces::Decision]) -> void
+
+      # What the parameters' interfaces are read from (Interfaces::Known):
+      # the methods the skeletons write from their bodies, and each
+      # initialize, with what may answer in its place and why the text does
+      # not settle that.
+      # @rbs methods: Array[Results::Method]
+      # @rbs decisions: Results::Decisions
+      # : (Array[Results::Method], Results::Decisions) -> Interfaces::Known
+      def asked: (Array[Results::Method], Results::Decisions) -> Interfaces::Known
+
+      # The classes whose `new` is Ruby's own, so that it hands what it is
+      # given to initialize: the app's own up to Object or the class of
+      # every model, where no definition may give a `new` to one of them.
+      # The instance method of a class is none, as an action of a
+      # controller.
+      # @rbs definitions: Array[Redefined::Definition]
+      # : (Array[Redefined::Definition]) -> Set[String]
+      def makers: (Array[Redefined::Definition]) -> Set[String]
+
+      # The classes whose methods run at another time than the call that
+      # asks for them.
+      LATER: Array[String]
+
+      # Whether every object, or nil or false as well, answers the name in
+      # public: what a signature declares on it, or what the booted app says
+      # that a library adds. RBS declares Ruby's private methods of Kernel
+      # beside the public ones, so Ruby itself is asked which those are.
+      # @rbs name: String
+      # @rbs on: String? -- "NilClass" or "FalseClass"
+      # : (String, ?on: String?) -> bool
+      def everyone_answers?: (String, ?on: String?) -> bool
+
+      # @rbs owner: String
+      # @rbs name: String
+      # : (String, String) -> bool
+      def added?: (String, String) -> bool
+
+      # Whether a value of the type may answer the name in a way that the
+      # checker does not know. Of nil, true, and false it is known what they
+      # answer. An object of a class of the app's own answers what its
+      # signature says, where no class of the app is below it, no class of
+      # a library above it but the one of every model, and none of the
+      # modules it mixes in has a method_missing. A model's own answers only
+      # the names that a query gives a record, which the caller asks for
+      # (QueryNames).
+      # @rbs type: String -- one arm of a union, as the checker prints it
+      # @rbs name: String
+      # : (String, String) -> bool
+      def may_answer?: (String, String) -> bool
+
+      # The class that an arm of a union names, with everything above it: the
+      # places where a definition gives a value of the type a method.
+      # @rbs type: String
+      # : (String) -> Array[String]
+      def lineage_of: (String) -> Array[String]
+
+      # Whether the app defines the class or module, or the one around it, as
+      # a model's relation stands in the model.
+      # @rbs name: String
+      # : (String) -> bool
+      def own?: (String) -> bool
+
+      # Whether the class and each one above it is the app's own, up to
+      # Object or the class of every model.
+      # @rbs owner: String
+      # : (String) -> bool
+      def closed?: (String) -> bool
 
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.
@@ -1199,6 +1288,41 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> bool
       def current_attribute?: (String, Facts::Method) -> bool
+
+      # The type of a reader or a writer that ActiveModel::Attributes made
+      # for an attribute of a class with no table (Forms), nil where the
+      # facts do not say what it reads or the checked code may change it. A
+      # writer takes what the cast reads: a value that only answers `to_i`
+      # with another value than an Integer would read as that value.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> { type: String, pure: bool }?
+      def form_method: (String, Facts::Method) -> { type: String, pure: bool }?
+
+      # What the cast of a decimal asks of a value that is no number and no
+      # String, where a class has such an attribute.
+      # : () -> String?
+      def form_interface: () -> String?
+
+      # Why the cast of an attribute may read as another class, where the
+      # app's code gives an object a conversion that may give one.
+      # @rbs attribute: Facts::FormAttribute
+      # : (Facts::FormAttribute) -> String?
+      def strange_conversion: (Facts::FormAttribute) -> String?
+
+      # What the types of the forms' attributes take for granted.
+      # : () -> void
+      def rest_forms: () -> void
+
+      # Why no attribute of a form class has a type, nil where they can: a
+      # body of Active Model that the types stand on is not the reviewed one,
+      # or code run after the boot may replace it.
+      # : () -> String?
+      def forms_unread: () -> String?
+
+      # Each attribute that has a type, by the class that declares it.
+      # : () -> Hash[[String, String], Facts::FormAttribute]
+      def form_attributes: () -> Hash[[ String, String ], Facts::FormAttribute]
 
       # Whether the class method is one Active Support writes on a subclass
       # of CurrentAttributes for a public instance method the subclass's
@@ -1808,6 +1932,11 @@ module Sigfactory
       # The routes whose block reads a param with a type.
       # : () -> Array[Facts::EndpointInput]
       def endpoint_inputs: () -> Array[Facts::EndpointInput]
+
+      # What the booted app says of each route's params, less what another
+      # text of the app may write.
+      # : () -> Array[Facts::EndpointInput]
+      def settled_inputs: () -> Array[Facts::EndpointInput]
 
       # The class of the endpoint of each such route, with the class its
       # params returns: Grape's own params, whose [] gives the type of a
@@ -2717,6 +2846,23 @@ module Sigfactory
     # @rbs declaration: String
     # : (String) -> String
     def self.pure: (String) -> String
+
+    # What Workspace names a write of the params of a Grape route by.
+    ENDPOINT_PARAMS: String
+
+    # The conversions that each type class calls on a value it does not
+    # know. A Boolean calls none.
+    FORM_CONVERSIONS: Hash[String, Array[String]]
+
+    # The method that a generated reader of ActiveModel::Attributes calls.
+    # The types of a form's attributes hold while the app holds the bodies
+    # that the contract of this method names.
+    FORM_READER: String
+
+    # What the writer of an attribute takes, by the type class it casts
+    # with: the values that the cast reads as Ruby's own do. Anything else
+    # reads as nil, raises, or reads as what its own `to_i` or `to_f` gives.
+    FORM_WRITES: Hash[String, String]
 
     # What a documented type of an entity lets the method give: what
     # looks like that type in JSON. Rails writes a date, a time, and a

@@ -9,6 +9,7 @@ require_relative "rake_files"
 require_relative "grouped_scopes"
 require_relative "guards"
 require_relative "helper_self"
+require_relative "interfaces"
 require_relative "late_changes"
 require_relative "outline"
 require_relative "parameters"
@@ -490,6 +491,8 @@ module Sigfactory
     # The interfaces a def that runs only after a library's guard reads
     # self through (Guards).
     GUARDS_PATH = "_guards.rbs" #: String
+    # The interfaces of what a body asks of its parameters (Interfaces).
+    NEEDS_PATH = "_needs.rbs" #: String
     # What a test helper's require mixes into a class that was there before
     # it, which holds in the test process only. Only the target that checks
     # the tests reads this folder (Project#with_tests). No class name maps
@@ -499,6 +502,9 @@ module Sigfactory
     # application object with methods of its own.
     APPLICATION_OBJECT_PATH = "_application_object.rbs" #: String
     ENDPOINTS_PATH = "_endpoints.rbs" #: String
+
+    # Where the interface stands that a decimal attribute's writer takes.
+    FORMS_PATH = "_forms.rbs" #: String
     # Where the params of each controller with keys its routes give as
     # text is declared.
     ROUTE_PARAMETERS_PATH = "_route_parameters.rbs" #: String
@@ -1139,6 +1145,10 @@ module Sigfactory
     class Writer
       # @rbs @relation_names: Array[String]?
       # @rbs @endpoint_names: Array[String]?
+      # @rbs @settled_inputs: Array[Facts::EndpointInput]?
+      # @rbs @form_break: String?
+      # @rbs @form_rules: Array[Contracts::Contract]
+      # @rbs @form_attributes: Hash[[String, String], Facts::FormAttribute]?
       # @rbs @entity_reads: Hash[String, Array[Facts::EntityRead]]?
       # @rbs @own_json: Array[String]?
       # @rbs @unextended: bool?
@@ -1156,6 +1166,7 @@ module Sigfactory
       # @rbs @registered: Hash[[String, String], String]
       # @rbs @answered_names: Hash[String, Array[[String, String]]]
       # @rbs @guard_types: Hash[String, String]
+      # @rbs @needs: Hash[Array[String], String]
       # @rbs @written: Hash[String, String]
       # @rbs @ahead: Hash[String, Array[[Regexp, String]]]
       # @rbs @routed: Set[String]
@@ -1243,6 +1254,8 @@ module Sigfactory
         @mailer_redelivers = Contracts.unforwarded(contracts, facts.bodies, "ActionMailer::MailDeliveryJob#perform").nil?
         @delegates = Contracts.unforwarded(contracts, facts.bodies, "Module#delegate").nil?
         @string_ids = Contracts.standing(contracts.select(&:string_ids), facts.bodies).any?(&:stands?)
+        @form_break = Contracts.unforwarded(contracts, facts.bodies, FORM_READER)
+        @form_rules = contracts.select { _1.forwards.include?(FORM_READER) }
         @relation_forwards = Contracts.unforwarded(contracts, facts.bodies, RELATION_FORWARD).nil?
         @tested = Signatures.helpers_under_test(facts, declared, outlines, held.flat_map(&:helper_tests), view_tests: untested.nil?)
         # A spec group is a class of our own. Including its helper here
@@ -1371,6 +1384,7 @@ module Sigfactory
           reason = decision.reason or next
           leave(decision.owner.delete_prefix("::"), "parameter #{decision.parameter} of method #{decision.method}", reason)
         end
+        needing(decisions.interfaces)
         decisions.methods.each do |decision|
           reason = decision.reason or next
           leave(decision.owner.delete_prefix("::"), "method #{"self." if decision.singleton}#{decision.name}", reason)
@@ -1379,6 +1393,7 @@ module Sigfactory
           reason = variable.reason or next
           leave(variable.owner.delete_prefix("::"), "instance variable #{variable.name}", reason)
         end
+        rest_forms
         @files = files ? write : {}
       end
 
@@ -1411,9 +1426,156 @@ module Sigfactory
           type = decision.type
           (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] = type if type
         end
+        needing(decisions.interfaces)
         @models = {}
         @shared = {}
         write
+      end
+
+      # Gives each parameter that has an interface the type of it, where no
+      # call gave it one.
+      # @rbs decisions: Array[Interfaces::Decision]
+      #: (Array[Interfaces::Decision]) -> void
+      def needing(decisions)
+        @needs = Interfaces.names(decisions) #: Hash[Array[String], String]
+        decisions.each do |decision|
+          type = Interfaces.type(decision, @needs) or next
+          (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] ||= type
+        end
+      end
+
+      # What the parameters' interfaces are read from (Interfaces::Known):
+      # the methods the skeletons write from their bodies, and each
+      # initialize, with what may answer in its place and why the text does
+      # not settle that.
+      # @rbs methods: Array[Results::Method]
+      # @rbs decisions: Results::Decisions
+      #: (Array[Results::Method], Results::Decisions) -> Interfaces::Known
+      def asked(methods, decisions)
+        open = {} #: Hash[String, String]
+        families = methods.to_h do |method|
+          side = method.singleton ? "." : "#"
+          key = "#{method.owner}#{side}#{method.name}"
+          open[key] = "another definition may answer in its place (#{method.replaced})" if method.replaced
+          [key, method.family.map { "#{_1}#{side}#{method.name}" }]
+        end #: Hash[String, Array[String]]
+        makers = own_parameters.select { _1.name == "initialize" }
+        makers.each do |method|
+          families["#{method.owner}#initialize"] = makers.filter_map { "#{_1.owner}#initialize" if _1.owner != method.owner && method.callers.include?(_1.owner) }
+        end
+        later = methods.filter_map do |method|
+          owner = method.owner.delete_prefix("::")
+          "#{method.owner}#{method.singleton ? "." : "#"}#{method.name}" if (superclasses(owner) | [owner]).any? { LATER.include?(_1) }
+        end
+        typed = Set.new #: Set[[String, String, String]]
+        decisions.parameters.each { typed << [_1.owner, _1.method, _1.parameter] if _1.type }
+        Interfaces::Known.new(open:, families:, typed:, later: later.to_set, makes: Set.new,
+                              everyone: ->(name) { everyone_answers?(name) }, null: ->(name) { everyone_answers?(name, on: "NilClass") }, falsy: ->(name) { everyone_answers?(name, on: "FalseClass") })
+      end
+
+      # The classes whose `new` is Ruby's own, so that it hands what it is
+      # given to initialize: the app's own up to Object or the class of
+      # every model, where no definition may give a `new` to one of them.
+      # The instance method of a class is none, as an action of a
+      # controller.
+      # @rbs definitions: Array[Redefined::Definition]
+      #: (Array[Redefined::Definition]) -> Set[String]
+      def makers(definitions)
+        none = Set.new #: Set[String]
+        found = Set.new #: Set[String]
+        definitions.each do |each|
+          next unless each.names.nil? ? each.singleton && each.owners : ClosedWorld.gives?(each, "new")
+
+          owners = each.owners or return none
+          settled = each.singleton || (owners.any? { namespace_named(_1)&.kind == "class" } && owners.none? { namespace_named(_1)&.kind == "module" || %w[Object BasicObject Class Module].include?(_1) })
+          return none unless settled
+
+          found.merge(owners) unless each.singleton == false
+        end
+        @facts.namespaces.select { _1.kind == "class" && closed?(_1.name) }.reject do |space|
+          below = holders.fetch([space.name, :singleton], nil)&.map { |holder, _| holder } || []
+          [space.name, *superclasses(space.name), *below].any? { found.include?(_1) }
+        end.to_set { "::#{_1.name}" }
+      end
+
+      # The classes whose methods run at another time than the call that
+      # asks for them.
+      LATER = %w[ActionMailer::Base ActiveJob::Base].freeze #: Array[String]
+
+      # Whether every object, or nil or false as well, answers the name in
+      # public: what a signature declares on it, or what the booted app says
+      # that a library adds. RBS declares Ruby's private methods of Kernel
+      # beside the public ones, so Ruby itself is asked which those are.
+      # @rbs name: String
+      # @rbs on: String? -- "NilClass" or "FalseClass"
+      #: (String, ?on: String?) -> bool
+      def everyone_answers?(name, on: nil)
+        return true if on && (@declared.answers?(on, :instance, name) || added?(on, name))
+
+        named = lineage(["Object"]) | OBJECT_ANCESTORS
+        named.any? { added?(_1, name) || answers?(_1, :instance, name) } && !Object.private_method_defined?(name)
+      end
+
+      # @rbs owner: String
+      # @rbs name: String
+      #: (String, String) -> bool
+      def added?(owner, name)
+        patch = patch_named(owner) or return false
+        (patch.defined_methods + patch.library_methods).any? { !_1.singleton && _1.name == name } ||
+          (patch.includes + patch.prepends).any? { answers?(_1, :instance, name) || added?(_1, name) }
+      end
+
+      # Whether a value of the type may answer the name in a way that the
+      # checker does not know. Of nil, true, and false it is known what they
+      # answer. An object of a class of the app's own answers what its
+      # signature says, where no class of the app is below it, no class of
+      # a library above it but the one of every model, and none of the
+      # modules it mixes in has a method_missing. A model's own answers only
+      # the names that a query gives a record, which the caller asks for
+      # (QueryNames).
+      # @rbs type: String -- one arm of a union, as the checker prints it
+      # @rbs name: String
+      #: (String, String) -> bool
+      def may_answer?(type, name)
+        return true if everyone_answers?(name)
+        return everyone_answers?(name, on: "NilClass") if type == "nil"
+        return %w[TrueClass FalseClass].any? { everyone_answers?(name, on: _1) } if %w[bool true false].include?(type)
+
+        # The mark of a record that may not be saved names no other method.
+        owner = (type[/\A(::[\w:]+) & \1::_Unsaved\z/, 1] || type).delete_prefix("::")
+        return true unless closed?(owner) && holders.fetch([owner, :instance], Set.new).size <= 1
+
+        [owner, *ancestors_of(owner, false).map(&:first)].uniq.any? do |each|
+          next false if OBJECT_ANCESTORS.include?(each) || each.start_with?("ActiveModel::", "ActiveRecord::")
+
+          answers?(each, :instance, "method_missing") || added?(each, "method_missing")
+        end
+      end
+
+      # The class that an arm of a union names, with everything above it: the
+      # places where a definition gives a value of the type a method.
+      # @rbs type: String
+      #: (String) -> Array[String]
+      def lineage_of(type)
+        owner = type[/\A::([\w:]+)/, 1] or return []
+        [owner, *ancestors_of(owner, false).map(&:first)].uniq
+      end
+
+      # Whether the app defines the class or module, or the one around it, as
+      # a model's relation stands in the model.
+      # @rbs name: String
+      #: (String) -> bool
+      def own?(name) = [name, name.rpartition("::").first].any? { (space = namespace_named(_1)) && !space.nil? && !outside?(_1) }
+
+      # Whether the class and each one above it is the app's own, up to
+      # Object or the class of every model.
+      # @rbs owner: String
+      #: (String) -> bool
+      def closed?(owner)
+        [owner, *superclasses(owner)].all? do |each|
+          space = namespace_named(each)
+          %w[Object BasicObject ActiveRecord::Base].include?(each) || (!space.nil? && space.kind == "class" && !outside?(each))
+        end
       end
 
       # Whether the signatures the app reads, sigfactory's own among them,
@@ -1936,6 +2098,85 @@ module Sigfactory
       #: (String, Facts::Method) -> bool
       def current_attribute?(owner, method)
         ENV["SIGFACTORY_CURRENT_ATTRIBUTES"] == "1" && !method.name.end_with?("=") && superclasses(owner).include?(CURRENT_ATTRIBUTES)
+      end
+
+      # The type of a reader or a writer that ActiveModel::Attributes made
+      # for an attribute of a class with no table (Forms), nil where the
+      # facts do not say what it reads or the checked code may change it. A
+      # writer takes what the cast reads: a value that only answers `to_i`
+      # with another value than an Integer would read as that value.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> { type: String, pure: bool }?
+      def form_method(owner, method)
+        return nil if method.singleton || method.visibility != "public"
+
+        attribute = form_attributes[[owner.delete_prefix("::"), method.name.delete_suffix("=")]] or return nil
+        reads = attribute.reads or return nil
+        return { type: "() -> #{Signatures.optional(reads)}", pure: true } unless method.name.end_with?("=")
+
+        { type: "(#{FORM_WRITES.fetch(attribute.cast.to_s)}) -> untyped", pure: false }
+      end
+
+      # What the cast of a decimal asks of a value that is no number and no
+      # String, where a class has such an attribute.
+      #: () -> String?
+      def form_interface
+        return if form_attributes.values.none? { _1.cast == "ActiveModel::Type::Decimal" }
+
+        "module Sigfactory\n  interface _ToDecimal\n    def to_d: () -> ::BigDecimal\n  end\nend\n"
+      end
+
+      # Why the cast of an attribute may read as another class, where the
+      # app's code gives an object a conversion that may give one.
+      # @rbs attribute: Facts::FormAttribute
+      #: (Facts::FormAttribute) -> String?
+      def strange_conversion(attribute)
+        name = FORM_CONVERSIONS.fetch(attribute.cast.to_s, []).find { @written.key?("#{FORM_READER} #{_1}") } or return
+        "#{@written.fetch("#{FORM_READER} #{name}")} gives an object a #{name} that may give another class than Ruby's own does, and the attribute would read as that"
+      end
+
+      # What the types of the forms' attributes take for granted.
+      #: () -> void
+      def rest_forms
+        form_attributes.each_key do |form, name|
+          @form_rules.each do |rule|
+            @resting << ["::#{form}##{name}", rule]
+            rule.assumed.each { @assumed << ["#{form}##{name}", _1] }
+          end
+        end
+      end
+
+      # Why no attribute of a form class has a type, nil where they can: a
+      # body of Active Model that the types stand on is not the reviewed one,
+      # or code run after the boot may replace it.
+      #: () -> String?
+      def forms_unread
+        return if @facts.forms.nil?
+
+        place = @written[FORM_READER]
+        return @form_break if @form_break
+
+        "#{place} may replace a method of Active Model that gives or casts the value" if place
+      end
+
+      # Each attribute that has a type, by the class that declares it.
+      #: () -> Hash[[String, String], Facts::FormAttribute]
+      def form_attributes
+        broken = forms_unread unless @form_attributes
+        @form_attributes ||= (@facts.forms || []).flat_map do |form|
+          between = %w[attribute _write_attribute].filter_map { late(form.name, false, _1) }.first
+          form.attributes.filter_map do |attribute|
+            place = between || late(form.name, false, attribute.name)
+            names = attribute.reads.to_s.scan(/::([A-Z]\w*)/).flatten
+            unknown = names.find { !known?(_1) }
+            reason = attribute.reason || broken #: String?
+            reason ||= "#{place} may give the attribute another reader, type, or value after the boot" if place
+            reason ||= "the signatures the app reads do not declare #{unknown}" if unknown
+            reason ||= strange_conversion(attribute)
+            reason ? leave(form.name, attribute.name, reason) : [[form.name, attribute.name], attribute]
+          end
+        end.to_h
       end
 
       # Whether the class method is one Active Support writes on a subclass
@@ -3268,7 +3509,22 @@ module Sigfactory
       def endpoint_inputs
         return [] if endpoint_names.empty? || !known?(MAPPING)
 
-        (@facts.endpoints&.inputs || []).select { |input| input.params.any?(&:type) }
+        settled_inputs.select { |input| input.params.any?(&:type) }
+      end
+
+      # What the booted app says of each route's params, less what another
+      # text of the app may write.
+      #: () -> Array[Facts::EndpointInput]
+      def settled_inputs
+        @settled_inputs ||= (@facts.endpoints&.inputs || []).map do |input|
+          any = @written["#{ENDPOINT_PARAMS} *"]
+          next input.with(reason: "#{any} may write any param", params: []) if any && input.reason.nil?
+
+          input.with(params: input.params.map do |param|
+            place = @written["#{ENDPOINT_PARAMS} #{param.name}"]
+            place && param.type ? param.with(type: nil, nil: true, reason: "#{place} writes it") : param
+          end)
+        end
       end
 
       # The class of the endpoint of each such route, with the class its
@@ -3292,7 +3548,7 @@ module Sigfactory
       # Each param with no type, where the app asks for the types.
       #: () -> void
       def leave_params
-        (@facts.endpoints&.inputs || []).each do |input|
+        settled_inputs.each do |input|
           place = "#{input.path}:#{input.line}"
           input.reason ? leave(place, "params", input.reason) : input.params.each { |param| leave(place, "params[:#{param.name}]", param.reason) if param.reason }
         end
@@ -3849,8 +4105,10 @@ module Sigfactory
         (options = config_options) && (texts[Signatures.path_of(CONFIGURATION)] ||= []) << options
         (views = view_classes) && texts[VIEWS_PATH] = [views]
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
+        (needs = Interfaces.declarations(@needs || {})) && texts[NEEDS_PATH] = [needs]
         (object = application_object) && texts[APPLICATION_OBJECT_PATH] = [object]
         (endpoints = endpoint_classes) && texts[ENDPOINTS_PATH] = [endpoints]
+        (forms = form_interface) && texts[FORMS_PATH] = [forms]
         (parameters = route_parameter_classes) && texts[ROUTE_PARAMETERS_PATH] = [parameters]
         extends = @facts.rake_files&.extends || []
         texts[RAKE_PATH] = [RakeFiles.signature(extends)] unless extends.empty?
@@ -4822,6 +5080,9 @@ module Sigfactory
           # An attribute's reader returns what every write stores, or nil,
           # where a research switch types it (CurrentAttributes).
           attribute = @writer.current_attribute?(@name, method)
+          if (typed = @writer.form_method(@name, method))
+            next "#{typed.fetch(:pure) ? "%a{pure} " : ""}def #{name}: #{typed.fetch(:type)}"
+          end
           result = (@writer.result_type(@name, method) if forwarded || attribute) || "untyped"
           "#{"private " if method.visibility == "private"}def #{"self." if method.singleton}#{name}: #{Signatures.parameters(method.parameters)} #{@writer.endpoint_block(@name, method) || BLOCK} -> #{result}"
         end
@@ -5244,6 +5505,34 @@ module Sigfactory
     # @rbs declaration: String
     #: (String) -> String
     def self.pure(declaration) = "%a{pure} #{declaration}"
+
+    # What Workspace names a write of the params of a Grape route by.
+    ENDPOINT_PARAMS = "Grape::Endpoint#params" #: String
+
+    # The conversions that each type class calls on a value it does not
+    # know. A Boolean calls none.
+    FORM_CONVERSIONS = {
+      "ActiveModel::Type::BigInteger" => %w[to_i], "ActiveModel::Type::Decimal" => %w[to_d to_s], "ActiveModel::Type::Float" => %w[to_f],
+      "ActiveModel::Type::ImmutableString" => %w[to_s], "ActiveModel::Type::Integer" => %w[to_i], "ActiveModel::Type::String" => %w[to_s]
+    }.freeze #: Hash[String, Array[String]]
+
+    # The method that a generated reader of ActiveModel::Attributes calls.
+    # The types of a form's attributes hold while the app holds the bodies
+    # that the contract of this method names.
+    FORM_READER = "ActiveModel::Attributes#attribute" #: String
+
+    # What the writer of an attribute takes, by the type class it casts
+    # with: the values that the cast reads as Ruby's own do. Anything else
+    # reads as nil, raises, or reads as what its own `to_i` or `to_f` gives.
+    FORM_WRITES = {
+      "ActiveModel::Type::BigInteger" => "::_ToI | bool | nil",
+      "ActiveModel::Type::Boolean" => "untyped",
+      "ActiveModel::Type::Decimal" => "::Numeric | ::String | ::Sigfactory::_ToDecimal | bool | nil",
+      "ActiveModel::Type::Float" => "::_ToF | bool | nil",
+      "ActiveModel::Type::ImmutableString" => "::_ToS",
+      "ActiveModel::Type::Integer" => "::_ToI | bool | nil",
+      "ActiveModel::Type::String" => "::_ToS"
+    }.freeze #: Hash[String, String]
 
     # What a documented type of an entity lets the method give: what
     # looks like that type in JSON. Rails writes a date, a time, and a
