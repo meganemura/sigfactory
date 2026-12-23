@@ -10,6 +10,8 @@ module Sigfactory
 
     @unanswered: Hash[String, String]
 
+    @built: Set[[ String, String ]]?
+
     @test_classes: TestHelperSelf::Known?
 
     @decisions: Results::Decisions?
@@ -368,6 +370,16 @@ module Sigfactory
     # : (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace]) -> void
     def held_code: (Project, Facts, Results::Decisions, Array[Unsaved::Note], Array[Guards::Note], Declarations, Array[Outline::Namespace]) -> void
 
+    # The variables whose type holds a nil only for an object that no `new`
+    # made: initialize writes each before any read, and the checker typed
+    # every value written to it without nil.
+    # @rbs facts: Facts
+    # @rbs files: Hash[String, String]
+    # @rbs variables: Array[[String, String, String]]
+    # @rbs written: Set[[String, Integer, String]]
+    # : (Facts, Hash[String, String], Array[[String, String, String]], Set[[String, Integer, String]]) -> Set[[String, String]]
+    def built: (Facts, Hash[String, String], Array[[ String, String, String ]], Set[[ String, Integer, String ]]) -> Set[[ String, String ]]
+
     # What lets a def start guarded beside what the text says: the public
     # methods that only calls on self the checker resolved can reach, and
     # the writes of an instance variable whose value the checker typed
@@ -621,7 +633,7 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps, MatchValues, TestedValues). The checker reads the files
+    # LibraryGaps, MatchValues, TestedValues, BuiltValues). The checker reads the files
     # that hold one again, with the nil ruled out of each such receiver, so a
     # misspelled call stays.
     # @rbs project: Project
@@ -629,6 +641,12 @@ module Sigfactory
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_ruled_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # What says whether a call is on a value that initialize wrote.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # : (Project, Facts) -> BuiltValues
+    def built_values: (Project, Facts) -> BuiltValues
 
     # What says whether a test in front of a call rules its nil out.
     # @rbs project: Project

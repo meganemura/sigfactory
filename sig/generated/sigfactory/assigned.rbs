@@ -119,6 +119,32 @@ module Sigfactory
     # : (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Array[Variable]
     def self.variables: (Hash[String, String], Array[Facts::Controller], ?plain: bool, ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Array[Variable]
 
+    # The variables that initialize writes before any read, for every object
+    # that `new` makes, by owner and name, each with the places that write
+    # one of its name in the class, its subclasses, or a module: whether one
+    # of them writes a nil is the caller's to say. An object that a loader
+    # or `allocate` makes is left out of the question here, and settled?
+    # never leaves it out: a type has to hold for that object too, but a
+    # finding that speaks of it alone tells a person nothing. A class that
+    # the texts allocate by name is not here, nor a variable whose name a
+    # call may write or remove. writers holds the variables that a writer
+    # such as `attr_writer` makes sets, by owner and name.
+    # @rbs files: Hash[String, String]
+    # @rbs writers: Array[[String, String]]
+    # @rbs models: Array[String]
+    # @rbs templates: Array[Facts::Template]
+    # @rbs library: Library
+    # : (Hash[String, String], ?writers: Array[[String, String]], ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Hash[[String, String], Array[[String, Integer]]]
+    def self.built: (Hash[String, String], ?writers: Array[[ String, String ]], ?models: Array[String], ?templates: Array[Facts::Template], ?library: Library) -> Hash[[ String, String ], Array[[ String, Integer ]]]
+
+    # Each write of an instance variable that stands in no class, such as one
+    # in a def of a module, which any class may mix in.
+    # @rbs node: Prism::Node
+    # @rbs in_class: bool
+    # @rbs &block: (Symbol, Integer) -> void
+    # : (Prism::Node, ?bool) { (Symbol, Integer) -> void } -> void
+    def self.outside_classes: (Prism::Node, ?bool) { (Symbol, Integer) -> void } -> void
+
     # A module alone has no one receiver. The booted controller gives
     # both the effective callback chain and the def reached by a symbol.
     # Keep the source of the write so a missing checker answer cannot
@@ -754,6 +780,14 @@ module Sigfactory
       # : (Prism::Node) -> Array[Symbol]
       def self.writes: (Prism::Node) -> Array[Symbol]
 
+      # The nodes in the node that write an instance variable.
+      # : (Prism::Node) -> Array[Prism::Node]
+      def self.write_nodes: (Prism::Node) -> Array[Prism::Node]
+
+      # The instance variable that each of the nodes itself writes.
+      # : (Array[Prism::Node]) -> Array[Symbol]
+      def self.written_names: (Array[Prism::Node]) -> Array[Symbol]
+
       # : (Prism::Node) -> void
       def fetches: (Prism::Node) -> void
 
@@ -816,6 +850,24 @@ module Sigfactory
       # allocate and init_with, so initialize does not run for that record.
       # : (bool, ?Set[String]) -> Variable
       def variable: (bool, ?Set[String]) -> Variable
+
+      # Whether an object that `new` made holds the variable before anything
+      # reads it.
+      # : (Set[String]) -> bool
+      def built?: (Set[String]) -> bool
+
+      # A descendant whose own initialize runs instead of this one may never
+      # write the variable, yet every method of the class reads it on that
+      # object, a generated reader or not. Its initialize stands only where
+      # it calls this one through super on every path before anything can
+      # read the variable.
+      # : (Def) -> bool
+      def passed_down?: (Def) -> bool
+
+      # Whether initialize writes the variable on every path, ahead of each
+      # read that it can reach.
+      # : (Def) -> bool
+      def writes_first?: (Def) -> bool
 
       # Whether the def that a call on self reaches from the class writes
       # the variable on every path that returns. With halts, a path that

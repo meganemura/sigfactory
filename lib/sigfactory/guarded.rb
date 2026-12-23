@@ -77,7 +77,9 @@ module Sigfactory
     # checker typed without nil. writes holds the values themselves, so
     # a def can exclude types written only in another action. replaced
     # holds the calls that end a request which a file of the app, checked or
-    # not, may define again.
+    # not, may define again. built holds the variables, by owner and name,
+    # that every object `new` makes holds with a value from the start: each
+    # def that reads one gets a note.
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
     # @rbs variables: Array[[String, String, String]]
@@ -88,8 +90,9 @@ module Sigfactory
     # @rbs truths: Set[[String, Integer, Integer, String]]
     # @rbs others: Hash[String, String]
     # @rbs replaced: Set[Symbol]?
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil)
+    # @rbs built: Set[[String, String]]
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]]) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new)
       code = Assigned::Code.new(files, replaced:)
       truths = library_only(truths, files, others)
       modules = module_defs(files)
@@ -103,6 +106,7 @@ module Sigfactory
         walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked:)
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
+        walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
         choices.filter_map do |found, chosen|
           place = place(found, files.fetch(found.path, ""), used[found.path] ||= Set.new) or next
           Note.new(path: found.path, line: place, owner: owner, name: name, type: chosen)
@@ -458,6 +462,10 @@ module Sigfactory
           found if walk.needed.positive? && walk.bare.empty?
         end
       end
+
+      # The defs of the class and its subclasses that read the variable.
+      #: () -> Array[Assigned::Def]
+      def reading = @code.family(@owner).flat_map { @code.classes.fetch(_1).defs.values }.select { mentions_read?(_1.node) }
 
       # A note covers a whole def. A direct write must precede every
       # read, with no other write or call that can change it afterwards.

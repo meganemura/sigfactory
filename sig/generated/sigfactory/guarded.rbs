@@ -78,7 +78,9 @@ module Sigfactory
     # checker typed without nil. writes holds the values themselves, so
     # a def can exclude types written only in another action. replaced
     # holds the calls that end a request which a file of the app, checked or
-    # not, may define again.
+    # not, may define again. built holds the variables, by owner and name,
+    # that every object `new` makes holds with a value from the start: each
+    # def that reads one gets a note.
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
     # @rbs variables: Array[[String, String, String]]
@@ -89,8 +91,9 @@ module Sigfactory
     # @rbs truths: Set[[String, Integer, Integer, String]]
     # @rbs others: Hash[String, String]
     # @rbs replaced: Set[Symbol]?
-    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> Array[Note]
-    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> Array[Note]
+    # @rbs built: Set[[String, String]]
+    # : (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]]) -> Array[Note]
+    def self.notes: (Hash[String, String], Array[Facts::Controller], Array[[ String, String, String ]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[ String, Symbol ]], ?written: Set[[ String, Integer, String ]], ?writes: Array[Results::Assignment], ?truths: Set[[ String, Integer, Integer, String ]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[ String, String ]]) -> Array[Note]
 
     # The defs of the app's modules, by name: a class that includes a
     # module runs them as its own, so a call on self that no class
@@ -250,6 +253,10 @@ module Sigfactory
       # guarded.
       # : () -> Array[Assigned::Def]
       def guarded: () -> Array[Assigned::Def]
+
+      # The defs of the class and its subclasses that read the variable.
+      # : () -> Array[Assigned::Def]
+      def reading: () -> Array[Assigned::Def]
 
       # A note covers a whole def. A direct write must precede every
       # read, with no other write or call that can change it afterwards.

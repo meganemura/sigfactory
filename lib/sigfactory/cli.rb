@@ -42,6 +42,7 @@ require_relative "test_blocks"
 require_relative "library_gaps"
 require_relative "match_values"
 require_relative "test_nils"
+require_relative "built_values"
 require_relative "tested_values"
 require_relative "required_constants"
 require_relative "scarp_project"
@@ -77,6 +78,7 @@ module Sigfactory
     # @rbs @steady_results: Hash[String, bool]?
     # @rbs @decisions: Results::Decisions?
     # @rbs @test_classes: TestHelperSelf::Known?
+    # @rbs @built: Set[[String, String]]?
     # @rbs @unanswered: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
 
@@ -1022,9 +1024,30 @@ module Sigfactory
       taken = (unsaved.map { [_1.path, _1.line] } + guarded.map { [_1.path, _1.line] }).group_by(&:first).transform_values { |rows| rows.to_set(&:last) } #: Hash[String, Set[Integer]]
       files = ruby_texts(project)
       seen, written, writes, truths = guard_starts(project, facts, declared, sources, files)
-      notes = Guarded.notes(files, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, others: @workspace.other_texts(files.keys + facts.templates.map(&:path)),
+      @built = made = built(facts, files, variables, written)
+      notes = Guarded.notes(files, facts.controllers, variables, taken:, seen:, written:, writes:, truths:, built: made, others: @workspace.other_texts(files.keys + facts.templates.map(&:path)),
                                                                       replaced: @workspace.replaced_halts(files, facts))
       project.held_at(notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, [_1.name, _1.type]] } })
+    end
+
+    # The variables whose type holds a nil only for an object that no `new`
+    # made: initialize writes each before any read, and the checker typed
+    # every value written to it without nil.
+    # @rbs facts: Facts
+    # @rbs files: Hash[String, String]
+    # @rbs variables: Array[[String, String, String]]
+    # @rbs written: Set[[String, Integer, String]]
+    #: (Facts, Hash[String, String], Array[[String, String, String]], Set[[String, Integer, String]]) -> Set[[String, String]]
+    def built(facts, files, variables, written)
+      maybe = variables.filter_map { |owner, name, type| [owner, name] if Results.arms(type).include?("nil") } #: Array[[String, String]]
+      return Set.new if maybe.empty?
+
+      writers = files.each_value.flat_map { Outline.attribute_writers(_1, hooks: Workspace::HOOKS) }
+      places = Assigned.built(files, writers:, models: facts.models.map(&:name), templates: facts.templates, library: @workspace.library(facts, files.keys))
+      maybe.select do |owner, name|
+        at = places[[owner, name]] or next false
+        at.all? { |path, line| written.include?([path, line, name]) }
+      end.to_set
     end
 
     # What lets a def start guarded beside what the text says: the public
@@ -1660,7 +1683,7 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps, MatchValues, TestedValues). The checker reads the files
+    # LibraryGaps, MatchValues, TestedValues, BuiltValues). The checker reads the files
     # that hold one again, with the nil ruled out of each such receiver, so a
     # misspelled call stays.
     # @rbs project: Project
@@ -1673,8 +1696,9 @@ module Sigfactory
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       defines = writers(facts)
       matched = MatchValues.new(-> { defines.call("=~", nil) }) { text_of(_1) }
+      built = built_values(project, facts)
       tested = tested_values(project, facts, checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq)
-      refused = checked.map(&:first).select { TestNils.may?(_1) || (TestNils.nil?(_1) && (settled.settled?(_1) || gaps.known?(_1) || matched.given?(_1) || tested.given?(_1))) }.group_by(&:path)
+      refused = checked.map(&:first).select { TestNils.may?(_1) || (TestNils.nil?(_1) && (settled.settled?(_1) || gaps.known?(_1) || matched.given?(_1) || tested.given?(_1) || built.given?(_1))) }.group_by(&:path)
       return checked if refused.empty?
 
       first = ruby_texts(project).slice(*refused.keys)
@@ -1696,6 +1720,23 @@ module Sigfactory
       end
       gone = after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }.to_set
       checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # What says whether a call is on a value that initialize wrote.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Project, Facts) -> BuiltValues
+    def built_values(project, facts)
+      built = @built || Set.new
+      return BuiltValues.new(Set.new, {}, []) { nil } if built.empty?
+
+      files = ruby_texts(project)
+      readers = files.each_value.flat_map { Outline.attribute_readers(_1, hooks: Workspace::HOOKS) }.to_h { |owner, name, variable| ["#{owner}##{name}", [owner, variable]] } #: Hash[String, [String, String]]
+      ReaderTests.single_defs(files).each do |name, (_, node)|
+        variable = BuiltValues.read_in(node)
+        readers[name] ||= [name.split("#").first.to_s, variable] if variable
+      end
+      BuiltValues.new(built, readers, project.calls(files.keys)) { text_of(_1) }
     end
 
     # What says whether a test in front of a call rules its nil out.
