@@ -3161,7 +3161,10 @@ module Sigfactory
         alone = Signatures.of(facts, declared, own, @contracts, decisions, written:, calls: module_calls(checked))
         files = files.filter_map { |path, text| opened.include?(path) ? ([path, alone.fetch(path)] if alone.key?(path)) : [path, text] }.to_h
       end
-      NeededFiles.of(files, places)
+      # A check says in a module which classes hold it, and an initializer
+      # that no check reads may name one of a library.
+      selves = [false, true].flat_map { |typed| Signatures.module_selves(facts, declared, own, @contracts, typed:).values }
+      NeededFiles.of(files, places, selves)
     end
 
     # Writes the generated signature files that changed, removes ones no
