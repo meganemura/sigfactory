@@ -340,6 +340,8 @@ class ContractsTest < Minitest::Test
       activejob/enqueued_jobs: ActiveJob::Enqueuing::ClassMethods#perform_later
       activemodel/error_messages: ActiveModel::Errors#full_messages
       activemodel/model_errors: ActiveModel::Validations#errors
+      activerecord/signed_tokens: ActiveRecord::SignedId#signed_id
+      activerecord/signed_tokens: ActiveRecord::TokenFor#generate_token_for
       activesupport/made_texts: ActiveSupport::Digest::<<self#hexdigest
       activesupport/made_texts: ActiveSupport::JSON::<<self#encode
       activesupport/made_texts: ActiveSupport::MessageVerifier#generate

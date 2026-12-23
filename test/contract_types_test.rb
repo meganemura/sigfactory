@@ -524,14 +524,21 @@ class ContractTypesTest < Minitest::Test
       ::ActiveJob::Core::ClassMethods#set
       ::ActiveJob::Enqueuing::ClassMethods#perform_later
       ::ActiveModel::Validations#errors
+      ::ActiveRecord::SignedId#signed_id
+      ::ActiveRecord::TokenFor#generate_token_for
       ::ActiveSupport::CachingKeyGenerator#generate_key
+      ::ActiveSupport::Digest.hexdigest
       ::ActiveSupport::EnvironmentInquirer#development?
       ::ActiveSupport::EnvironmentInquirer#local?
       ::ActiveSupport::EnvironmentInquirer#production?
       ::ActiveSupport::EnvironmentInquirer#test?
+      ::ActiveSupport::JSON.encode
+      ::ActiveSupport::MessageVerifier#generate
+      ::ActiveSupport::TimeWithZone#-
       ::ActiveSupport::TimeWithZone#after?
       ::ActiveSupport::TimeWithZone#before?
       ::ActiveSupport::TimeWithZone#between?
+      ::ActiveSupport::TimeWithZone#change
       ::ActiveSupport::TimeWithZone#day
       ::ActiveSupport::TimeWithZone#future?
       ::ActiveSupport::TimeWithZone#hour
@@ -567,6 +574,9 @@ class ContractTypesTest < Minitest::Test
       ::ActiveSupport::TimeWithZone#yesterday?
       ::ActiveSupport::TimeZone#at
       ::ActiveSupport::TimeZone#now
+      ::Array#compact_blank
+      ::Array#to_sentence
+      ::Hash#compact_blank
       ::Rails.application
       ::Rails.configuration
       ::Rails.env
@@ -577,7 +587,14 @@ class ContractTypesTest < Minitest::Test
       ::Rails::Application#message_verifier
       ::Rails::Engine::Configuration#root
       ::Shop::Application#routes
+      ::String#demodulize
       ::String#html_safe
+      ::String#parameterize
+      ::String#remove
+      ::String#singularize
+      ::String#squish
+      ::String#truncate
+      ::String#underscore
       ::Time.current
       ::Time.zone
       ::Time.zone_default
