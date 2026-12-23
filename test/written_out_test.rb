@@ -100,6 +100,11 @@ class WrittenOutTest < Minitest::Test
       "a second def of the name" => { "again.rb" => "class Page\n  def self.placed_in(parent, through:) = nil\nend\n" },
       "a write of the parameter" => { "placed.rb" => PLACED.sub("    define_method :place do", "    parent = :other; define_method :place do") },
       "a constant of the module" => { "placed.rb" => PLACED.sub("send(parent)", "SIZE") },
+      "a constant of the module in a string" => { "placed.rb" => PLACED.sub("define_method :place do\n      send(parent)\n    end", "class_eval \"def place = Size.new\", __FILE__, __LINE__") },
+      "a local of the block among its parameters" => { "placed.rb" => PLACED.sub("|*others|", "|*others; place|") },
+      "a call in a template" => { "_leaf.html.erb" => "def template\nLeaf.placed_in(:other, through: :leaves)\nend\n" },
+      "a call in a template that is not read" => { "_leaf.html.haml" => "%p\n  = Leaf.placed_in(:other, through: :leaves)\n" },
+      "a send in a template that is not read" => { "_leaf.html.haml" => "%p\n  = Leaf.send(name, :other)\n" },
       "a definer under a condition" => { "placed.rb" => PLACED.sub("    private :place", "    define_method(:other) { 1 } if parent") }
     }.each do |why, texts|
       assert_empty written({ "placed.rb" => PLACED, "leaf.rb" => LEAF }.merge(texts)), why

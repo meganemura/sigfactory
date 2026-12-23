@@ -3178,7 +3178,10 @@ module Sigfactory
 
       checked = project.checked_files.select { _1.end_with?(".rb") && File.file?(File.join(@root, _1)) }
       placed = ->(owner, name) { facts.model(owner)&.unsaved&.defined&.fetch(name, nil) } #: ^(String, String) -> Facts::Place?
-      texts = other_texts(checked).merge(checked.to_h { [_1, code_text(_1)] })
+      others, compiled, uncompiled = other_code(checked, facts)
+      # A template's Ruby may yield, which stands in a method alone.
+      templates = compiled.transform_values { "def template\n#{_1}\nend" }
+      texts = others.merge(templates, uncompiled, uncompiled_code(uncompiled), checked.to_h { [_1, code_text(_1)] })
       written = WrittenOut.of(texts, facts.library_calls, placed)
       return yield if written.empty?
 

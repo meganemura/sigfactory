@@ -90,6 +90,9 @@ module Sigfactory
     # A text that may hold a macro.
     MAKES = /\b(?:class_eval|module_eval|define_method)\b/ #: Regexp
 
+    # What a text may run a method with whose name it does not spell.
+    COMPUTES = /\b(?:send|__send__|public_send|try!?|method|public_method|instance_method|eval|\w+_eval|\w+_exec|inject|reduce|to_proc)\b|[(,]\s*&[a-z@]/ #: Regexp
+
     # The macros of the texts, each as `Box.load`: the ones whose callers in
     # the libraries `of` has to know.
     # @rbs texts: Array[String]
@@ -101,7 +104,9 @@ module Sigfactory
       end.uniq
     end
 
-    # The texts that change, by path. texts are all of the app's Ruby.
+    # The texts that change, by path. texts are all of the app's Ruby, with
+    # each template as the Ruby it compiles to, or as it is where nothing
+    # says that.
     # placed gives where Ruby says an instance method of a class is written,
     # and callers what the libraries pass to each of the macros `asked`.
     # @rbs texts: Hash[String, String]
@@ -113,7 +118,13 @@ module Sigfactory
 
       texts = texts.reject { |path, _| path.start_with?("test/", "spec/") }
       trees = texts.filter_map { |path, text| (result = Prism.parse(text)).success? ? [path, result.value] : nil } #: Array[[String, Prism::Node]]
-      macros = trees.flat_map { |path, tree| macros_in(tree, path) }.select { |macro| told_by_name?(macro) || callers[macro.asked]&.none? { fits?(macro.def, _1) } }
+      # A template that is not read as Ruby may call a macro by its name, or
+      # by one that it computes.
+      unread = texts.except(*trees.map(&:first)).values.map(&:scrub)
+      return {} if unread.any?(COMPUTES)
+
+      macros = trees.flat_map { |path, tree| macros_in(tree, path) }
+      macros = macros.select { |macro| unread.none?(/\b#{Regexp.escape(macro.def.name.to_s)}/) && (told_by_name?(macro) || callers[macro.asked]&.none? { fits?(macro.def, _1) }) }
       return {} if macros.empty?
 
       known = Redefined.macro_calls(trees)
@@ -333,7 +344,11 @@ module Sigfactory
 
       defs = result.value.statements.body
       return unless !defs.empty? && defs.all? { |made| made.is_a?(Prism::DefNode) && made.receiver.nil? && made.name.match?(DEFINABLE) }
-      return if each_node(result.value).any? { _1.is_a?(Prism::SourceLineNode) || _1.is_a?(Prism::SourceFileNode) }
+      nodes = each_node(result.value)
+      return if nodes.any? { _1.is_a?(Prism::SourceLineNode) || _1.is_a?(Prism::SourceFileNode) }
+      # Ruby looks for a constant in the module around the macro ahead of
+      # the ancestors of the class, and never in what stands around the call.
+      return if nodes.any? { |inner| inner.is_a?(Prism::ConstantReadNode) || (inner.is_a?(Prism::ConstantPathNode) && !inner.slice.start_with?("::")) }
 
       line = one_line(code) or return
       [defs.filter_map { |made| made.name.to_s if made.is_a?(Prism::DefNode) }, line]
@@ -349,7 +364,8 @@ module Sigfactory
       block = node.block
       name = spelled(node.arguments&.arguments&.first, values)
       return unless name&.match?(DEFINABLE) && block.is_a?(Prism::BlockNode)
-      return unless block.parameters.nil? || block.parameters.is_a?(Prism::BlockParametersNode)
+      # A def has no local of its own among its parameters (`|x; y|`).
+      return unless block.parameters.nil? || (block.parameters.is_a?(Prism::BlockParametersNode) && block.parameters.locals.empty?)
 
       edits = [] #: Array[Edit]
       return unless moved(block, -1, values, edits)

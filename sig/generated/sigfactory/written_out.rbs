@@ -113,13 +113,18 @@ module Sigfactory
     # A text that may hold a macro.
     MAKES: Regexp
 
+    # What a text may run a method with whose name it does not spell.
+    COMPUTES: Regexp
+
     # The macros of the texts, each as `Box.load`: the ones whose callers in
     # the libraries `of` has to know.
     # @rbs texts: Array[String]
     # : (Array[String]) -> Array[String]
     def self.asked: (Array[String]) -> Array[String]
 
-    # The texts that change, by path. texts are all of the app's Ruby.
+    # The texts that change, by path. texts are all of the app's Ruby, with
+    # each template as the Ruby it compiles to, or as it is where nothing
+    # says that.
     # placed gives where Ruby says an instance method of a class is written,
     # and callers what the libraries pass to each of the macros `asked`.
     # @rbs texts: Hash[String, String]
