@@ -14,7 +14,8 @@ module Sigfactory
   #
   # A need holds for every run of the body that ends without an exception.
   # So it is what all the ways out of the body have in common: the normal
-  # end, each `return`, and each `throw`. A way that ends with `raise` asks
+  # end, each `return`, each `throw`, and each place that may run the block of
+  # the caller, where a `break` ends the call. A way that ends with `raise` asks
   # for nothing, since no such run ends. A value that has not the methods of
   # a need therefore raises, or meets an exception first.
   #
@@ -148,6 +149,7 @@ module Sigfactory
       # @rbs @jumps: Array[Way]
       # @rbs @shared: Set[Symbol]
       # @rbs @through: Through?
+      # @rbs @block: Symbol?
 
       # The variables that hold the parameter on every run that ends.
       attr_reader :kept #: Set[Symbol]
@@ -177,6 +179,9 @@ module Sigfactory
         Prism::InterpolatedSymbolNode, Prism::InterpolatedXStringNode, Prism::MatchWriteNode, Prism::MultiWriteNode, Prism::RangeNode, Prism::SplatNode, Prism::SuperNode,
         Prism::XStringNode, Prism::YieldNode
       ].freeze #: Array[singleton(Prism::Node)]
+
+      # Those of them that may run the block that the caller gave.
+      RUNNING = [Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode].freeze #: Array[singleton(Prism::Node)]
 
       # Those that take their value only where the variable is empty, or
       # only where it is not.
@@ -210,6 +215,7 @@ module Sigfactory
         @ends = [] #: Array[Way]
         @jumps = [] #: Array[Way]
         @shared = Set.new #: Set[Symbol]
+        @block = nil
       end
 
       # @rbs definition: Prism::DefNode
@@ -219,6 +225,7 @@ module Sigfactory
         # A block that writes a local may run at any later call, so such a
         # name never holds the parameter for sure.
         @shared = Needs.written_in_blocks(definition)
+        @block = definition.parameters&.block&.then { _1.name if _1.is_a?(Prism::BlockParameterNode) }
         way = Way.new({}, Set[name] - @shared, true, passing: @through&.passing || Set.new)
         # A default runs only where no argument came, so it asks nothing for
         # sure, but it may write the parameter and may end the run.
@@ -245,6 +252,7 @@ module Sigfactory
         return read_stored(node, way) if @through&.stored&.written(node)&.any?
 
         if STILL.any? { node.is_a?(_1) }
+          @ends << way.copy if node.is_a?(Prism::ForwardingArgumentsNode) || (node.is_a?(Prism::LocalVariableReadNode) && node.name == @block)
           read_children(node, way)
           # A constant may load its file, and a hash asks a key for its hash.
           way.stir if node.is_a?(Prism::ConstantReadNode) || (node.is_a?(Prism::HashNode) && !node.elements.all? { _1.is_a?(Prism::AssocNode) && plain_key?(_1.key) })
@@ -257,6 +265,8 @@ module Sigfactory
           @some << "to_s" if node.is_a?(Prism::EmbeddedStatementsNode) && (last = node.statements&.body&.last) && holds?(last, way)
           way.names -= written(node)
           way.quiet = false
+          # The block of the caller may leave with a `break`.
+          @ends << way.copy if RUNNING.any? { node.is_a?(_1) }
           return
         end
         if MAYBE.any? { node.is_a?(_1) }
@@ -502,6 +512,7 @@ module Sigfactory
         end
         block = node.block
         (node.arguments&.arguments || []).each { read(_1, way) }
+        @ends << way.copy if block.is_a?(Prism::BlockArgumentNode) && block.expression.nil? && !way.ended?
         if block.is_a?(Prism::BlockArgumentNode) && (value = block.expression)
           read(value, way)
           ask(:to_proc, way, sure: !stale?(value, way)) if holds?(value, way) && @reading != :null

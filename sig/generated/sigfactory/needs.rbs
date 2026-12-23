@@ -9,7 +9,8 @@ module Sigfactory
   #
   # A need holds for every run of the body that ends without an exception.
   # So it is what all the ways out of the body have in common: the normal
-  # end, each `return`, and each `throw`. A way that ends with `raise` asks
+  # end, each `return`, each `throw`, and each place that may run the block of
+  # the caller, where a `break` ends the call. A way that ends with `raise` asks
   # for nothing, since no such run ends. A value that has not the methods of
   # a need therefore raises, or meets an exception first.
   #
@@ -125,6 +126,8 @@ module Sigfactory
 
     # Reads one def's body for one parameter and one of the three values.
     class Reading
+      @block: Symbol?
+
       @through: Through?
 
       @shared: Set[Symbol]
@@ -161,6 +164,9 @@ module Sigfactory
       # Those whose parts all run, once, in order, and that may then call
       # something the text does not show, such as a conversion.
       CALLING: Array[singleton(Prism::Node)]
+
+      # Those of them that may run the block that the caller gave.
+      RUNNING: Array[singleton(Prism::Node)]
 
       # Those that take their value only where the variable is empty, or
       # only where it is not.
