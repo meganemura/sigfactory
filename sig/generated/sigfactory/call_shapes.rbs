@@ -38,18 +38,8 @@ module Sigfactory
     end
 
     # @rbs text: String
-    # : (String, ?direct: bool, ?bare: bool) -> Array[Found]
-    def self.scan: (String, ?direct: bool, ?bare: bool) -> Array[Found]
-
-    # Only the first statement binds the local. A field edit may change
-    # the contents of Parameters, but cannot replace that binding.
-    # : (Prism::DefNode, Prism::Node?) -> Prism::CallNode?
-    def self.through_local: (Prism::DefNode, Prism::Node?) -> Prism::CallNode?
-
-    # List expressions with no local targets, exits, blocks or access to
-    # the current binding. Even an assignment nested in an argument counts.
-    # : (Prism::Node) -> bool
-    def self.unchanged?: (Prism::Node) -> bool
+    # : (String) -> Array[Found]
+    def self.scan: (String) -> Array[Found]
 
     # The one value a def ends with, through statements alone: nil when a
     # return, a rescue, or an ensure gives it another way out.

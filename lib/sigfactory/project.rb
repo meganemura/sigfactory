@@ -220,8 +220,6 @@ module Sigfactory
     # @rbs @tests: bool
     # @rbs @apart: bool
     # @rbs @db: bool
-    # @rbs @tasks: bool
-    # @rbs @config_files: bool
     # @rbs @scripts: bool
     # @rbs @known: ^(String) -> bool
     # @rbs @self_of: ^(String) -> String?
@@ -336,8 +334,6 @@ module Sigfactory
       @tests = false
       @apart = false
       @db = false
-      @tasks = false
-      @config_files = false
       @scripts = false
       @tests_unread = nil
       @known = ->(_) { false } #: ^(String) -> bool
@@ -380,7 +376,7 @@ module Sigfactory
       shared = plain.targets.any? { _1.target_options.nil? } ? missing.call(plain.global_options) : [] #: Array[String]
       own = plain.targets.select(&:target_options).to_h { [_1.name.to_s, missing.call(_1.target_options)] }
       @steepfile = Steepfile.with_libraries(written, shared, own)
-      @steepfile = with_tests(@steepfile) if @tests || @db || @tasks || @scripts || @config_files
+      @steepfile = with_tests(@steepfile) if @tests || @db || @scripts
       @steep = steep_of(@steepfile)
       @service = nil
       @loaded = false
@@ -429,16 +425,12 @@ module Sigfactory
     # as the tests, as config/sigfactory.rb's check_scripts says. Whether it
     # changed what the checker reads.
     # @rbs on: bool
-    # @rbs config: bool
-    # @rbs tasks: bool
-    #: (bool, ?tasks: bool, ?config: bool) -> bool
-    def checking_scripts(on, tasks: false, config: false)
-      return false if on == @scripts && tasks == @tasks && config == @config_files
+    #: (bool) -> bool
+    def checking_scripts(on)
+      return false if on == @scripts
 
       before = @steepfile
-      @tasks = tasks
       @scripts = on
-      @config_files = config
       @tests_unread = nil
       reading(@libraries)
       @steepfile != before
@@ -718,14 +710,7 @@ module Sigfactory
       wanted = [*(%w[test spec] if tests), *("db" if db)] #: Array[String]
       folders = wanted.select { |folder| File.directory?(File.join(@root, folder)) && checked.values.flatten.none? { _1.start_with?("#{folder}/") } }
       read = checked.values.flatten.to_set
-      files = if scripts
-                self.scripts
-              else
-                selected = @tasks ? self.scripts("lib/tasks/**/*.rake") : [] #: Array[String]
-                selected.concat(self.scripts("config/**/*.rb").reject { _1 == "config/routes.rb" }) if @config_files
-                selected
-              end
-      files = files.reject { read.include?(_1) }
+      files = scripts ? self.scripts.reject { read.include?(_1) } : [] #: Array[String]
       tests = folders & %w[test spec]
       return [Steepfile.with_checks(text, app.first, folders + files), nil] if tests.empty? || !@apart
 
@@ -1068,21 +1053,6 @@ module Sigfactory
     #: (?Array[String]) -> Array[Results::Assignment]
     def assignments(paths = [])
       checked_sources(paths).flat_map { source_assignments(_1) }
-    end
-
-    # Compiled templates have virtual paths. Keep their stores separate
-    # from assignments, whose owners are classes of the app.
-    #: () -> Array[Results::Assignment]
-    def template_assignments
-      load unless @loaded
-      @templates.keys.flat_map do |name|
-        path = Pathname(name)
-        target = @steep.target_for_source_path(path)
-        next [] unless target && service.source_files.key?(path)
-
-        typecheck(path, target)
-        @failed.key?(name) ? [] : source_assignments(path)
-      end
     end
 
     # Every write to a local variable Steep type checked in the given files,
@@ -2091,7 +2061,6 @@ module Sigfactory
     #: (String, Integer, String?, String, bool, untyped, untyped, Hash[untyped, untyped]) -> Results::Result
     def body_result(path, line, owner, name, singleton, body_node, typing, parents)
       body = body_node ? body_type(body_node, typing, parents) : "nil"
-      body = "::String" if body == "untyped" && string_index_write?(body_node)
       body = "untyped" if partial_result?(body_node, parents, ->(n, bottom) { bottom ? type_of(n, typing) == "bot" && !raising?(n, typing) : partial_call?(n, typing) }, ->(n) { untyped_value?(n, typing) })
       input = if body == "untyped"
                 unknown_input(body_node, ->(part) {
@@ -2242,7 +2211,6 @@ module Sigfactory
         when :forwarded_args, :forwarded_restarg, :forwarded_kwrestarg then spread ||= "forwarded arguments"
         else
           type = read_from_lossy_hash?(argument, typing, parents) ? "untyped" : type_of(argument, typing)
-          type = "::String" if type == "untyped" && node.type == :send && node.children.size == 3 && string_index_write?(argument)
           arguments << [argument.type.to_s, type]
         end
       end
@@ -3122,20 +3090,6 @@ module Sigfactory
       %i[or_asgn and_asgn].include?(node.type) && %i[lvasgn ivasgn gvasgn].include?(node.children[0].type) ? value_type(node.children[0], typing, parents) : value_type(node, typing, parents)
     end
 
-    # Ruby evaluates the literal once and keeps it as the assignment
-    # value on normal completion. An explicit call of []= has no such
-    # operator and can return whatever the writer chooses.
-    # @rbs node: untyped
-    #: (untyped) -> bool
-    def string_index_write?(node)
-      return false unless ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1" && node
-
-      node = node.children.last while node && node.type == :begin
-      return false unless node && node.type == :send && node.children[1] == :[]=
-
-      node.location.dot.nil? && node.location.operator&.source == "=" && node.children.last.type == :str
-    end
-
     # The type Steep gives a value, or untyped when a call in it chose one
     # of several overloads by an untyped argument: Steep takes the first
     # overload an untyped argument fits, so the type would hold for that
@@ -3379,14 +3333,6 @@ module Sigfactory
     def overload_by_untyped?(node, typing, block: false, holder: nil)
       return false unless node.is_a?(::Parser::AST::Node)
       return false if LOCAL_SCOPES.include?(node.type) || lambda_block?(node)
-      # A statement before the last gives the value nothing of its own: the
-      # overload it chose reaches a later statement only through a local it
-      # writes, as Steep narrows no other variable. A research switch until
-      # the scarp that sigfactory pins reads the same.
-      if ENV["SIGFACTORY_LAST_STATEMENT"] == "1" && %i[begin kwbegin].include?(node.type)
-        *earlier, last = node.children
-        return overload_by_untyped?(last, typing) || earlier.any? { writes_local?(_1) && overload_by_untyped?(_1, typing) }
-      end
       if %i[block numblock itblock].include?(node.type)
         return overload_by_untyped?(node.children[0], typing, block: true, holder: node) || node.children.drop(1).any? { overload_by_untyped?(_1, typing) }
       end
@@ -3403,18 +3349,6 @@ module Sigfactory
         return true if decls.any? { |decl| !Overloads.agree?(overloads_of(decl.method_def.member, decl.method_name), shape) }
       end
       node.children.any? { overload_by_untyped?(_1, typing) }
-    end
-
-    # Whether the node writes a local variable outside a nested def, class,
-    # or module, a write in a block included: the block may run before the
-    # next statement.
-    # @rbs node: untyped
-    #: (untyped) -> bool
-    def writes_local?(node)
-      return false unless node.is_a?(::Parser::AST::Node)
-      return false if LOCAL_SCOPES.include?(node.type)
-
-      node.type == :lvasgn || node.children.any? { writes_local?(_1) }
     end
 
     # What a call passes, as Overloads reads it.

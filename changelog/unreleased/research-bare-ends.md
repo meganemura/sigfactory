@@ -1,1 +1,0 @@
-- With `SIGFACTORY_BARE_ENDS=1`, a method can return the Parameters it saved from `params.require(:key).permit(...)` after editing fields. The shipped contract must stand, the checker must confirm the receiver, and the local must keep its one binding through the only exit. The switch is off by default.

@@ -1,0 +1,8 @@
+- `sigfactory check` no longer refuses the block of a call on what `Array(ids)` gives for an untyped `ids`, as in `Array(ids).map(&:to_i)`. The checker took the overload for nil there. A block that no overload of the call makes right is still refused.
+- `sigfactory check` no longer refuses what a match gave where the code runs only behind the match, as in `return unless line =~ /(\w+): /` and `$1.upcase`. A group that a match may leave out is still refused.
+- With `Sigfactory.check_tests = true`, `fixtures :all` and the other settings that `rails/test_help` gives the class of the tests are known.
+- `sigfactory check` no longer refuses a list whose length nothing gives, as in `fetch(url, *rest)`, where the method has a place left for its elements. A method that takes nothing there still refuses it.
+- `sigfactory check` reads the condition a controller hands to a macro of a library, as in `caches_page :index, if: -> { params[:page].blank? }`, on the controller. A name that no controller answers is still refused.
+- `sigfactory check` takes any number as the distance in `assert_in_delta 60, seconds, 2` and its like, as Minitest does.
+- `sigfactory check` knows Rake's `task`, `namespace`, and `desc` at the top level of a `.rb` file that defines tasks, as it does in a Rake file.
+- What a view answers now holds the helpers that a library defines while the routes load, as Devise does with `user_signed_in?`, so `sigfactory check` knows them in a helper module.
