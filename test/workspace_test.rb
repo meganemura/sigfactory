@@ -117,7 +117,8 @@ class WorkspaceTest < Minitest::Test
 
   # The text does not say whether a class the checked code defines is a
   # new one or one of a library that the code reopens, so the booted app
-  # is asked about each that no signature declares, from the top. The
+  # is asked about each that no library's signature declares, from the
+  # top: the app's own may give a few methods of a library's class. The
   # request follows from the files alone, whatever facts were read before.
   def test_the_booted_app_is_asked_about_each_class_the_checked_code_defines
     Dir.mktmpdir do |dir|
@@ -131,7 +132,9 @@ class WorkspaceTest < Minitest::Test
       assert_equal %w[::Customer ::OrderTest ::SupportNote], opened.call.map(&:path) & %w[::Customer ::OrderTest ::SupportNote]
 
       Probe.write(dir, "sig/order_test.rbs", "class OrderTest\nend\n")
-      assert_equal %w[::Customer ::SupportNote], opened.call.map(&:path) & %w[::Customer ::OrderTest ::SupportNote]
+      Probe.write(dir, "app/string_note.rb", "class String\nend\n")
+      checked += ["app/string_note.rb"]
+      assert_equal %w[::Customer ::OrderTest ::SupportNote], opened.call.map(&:path) & %w[::Customer ::OrderTest ::String ::SupportNote]
     end
   end
 

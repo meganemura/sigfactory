@@ -409,6 +409,9 @@ module Sigfactory
     # declares: the text does not say whether `class ActiveSupport::TestCase`
     # in a test helper opens a class of a library or makes a new one, and
     # the booted app does.
+    # So is every class and module that only the app's own signature files
+    # declare: they may give a few methods of a library's class, and the
+    # booted app knows the rest.
     # So is every class and module that a contract's type names: the type
     # can be written only where the signatures know them. And so is the
     # owner of each method a contract types: a module that answers the

@@ -658,6 +658,24 @@ module Sigfactory
       end.uniq.sort
     end
 
+    # The classes and modules outside the app's code that sigfactory writes
+    # a skeleton of: the ones no signature declares, and the ones a library
+    # defines and only the app's own signature files declare, with the
+    # members those leave out. A declaration of the other kind, or of what
+    # a standard library of RBS's declares, leaves its name to the app: RBS
+    # takes no second one beside it.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    #: (Facts, Declarations) -> Array[Facts::Outside]
+    def self.outside(facts, declared)
+      (facts.outside || []).select do |found|
+        name = found.namespace.name
+        next true unless declared.declared?(name)
+
+        declared.own?(name) && !found.library.nil? && !STANDARD_LIBRARIES.include?(found.library) && declared.module?(name) == (found.namespace.kind == "module")
+      end
+    end
+
     # Whether the library named is a standard library of RBS's whose
     # signatures were not read when the facts were. A class of one that
     # was read, and that is still not declared, has no signature anywhere.
@@ -793,7 +811,7 @@ module Sigfactory
       names = Set.new([*facts.namespaces.map(&:name), *facts.models.map(&:name), *outlines.map(&:name)])
       known = ->(name) { names.include?(name) || declared.declared?(name) } #: ^(String) -> bool
       namespaces = facts.namespaces.to_h { [_1.name, _1] }
-      outside = (facts.outside || []).select { _1.library && !declared.declared?(_1.namespace.name) }.to_h { [_1.namespace.name, _1] }
+      outside = outside(facts, declared).select(&:library).to_h { [_1.namespace.name, _1] }
       mixins = mixins_of(facts)
       # A module of the checked code may mix in another as well.
       outlines.each { mixins[_1.name] = mixins.fetch(_1.name, []) | _1.includes.map { |found| resolve(found, known) } }
@@ -889,7 +907,7 @@ module Sigfactory
     def self.patched_base(facts, declared, read)
       return nil unless read.kind == "module" && facts.namespaces.none? { _1.mixes_in?(read.name) }
 
-      outside = (facts.outside || []).map(&:namespace).reject { declared.declared?(_1.name) }.to_h { [_1.name, _1] }
+      outside = outside(facts, declared).map(&:namespace).to_h { [_1.name, _1] }
       chains = facts.patches.select { (_1.includes + _1.prepends).include?(read.name) }.map(&:superclasses)
       chains += outside.each_value.select { _1.kind == "class" && _1.mixes_in?(read.name) }.map { superclasses(_1, outside) }
       first, *rest = chains
@@ -1297,7 +1315,7 @@ module Sigfactory
         # of RBS's declares, where the check does not read that library, is
         # the Steepfile's to name: a skeleton would stand in the way of the
         # real signature.
-        outside, @standard = (merged.outside || []).reject { declared.declared?(_1.namespace.name) || merged.namespace(_1.namespace.name) }
+        outside, @standard = Signatures.outside(merged, declared).reject { merged.namespace(_1.namespace.name) }
                                                    .partition { !Signatures.unread_library?(merged, _1.library) }
         @outside = outside.to_set { _1.namespace.name } #: Set[String]
         @library = outside.to_h { [_1.namespace.name, _1] } #: Hash[String, Facts::Outside]
@@ -4614,7 +4632,8 @@ module Sigfactory
       # @rbs patch: Facts::Patch
       #: (Facts::Patch) -> String?
       def patched(patch)
-        return nil unless @declared.declared?(patch.name)
+        # The skeleton of one that sigfactory writes has all of it.
+        return nil if !@declared.declared?(patch.name) || outside?(patch.name)
 
         # A declared module is written only where the signatures leave the
         # mixin out, and only without a self type, which the library class

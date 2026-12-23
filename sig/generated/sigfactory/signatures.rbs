@@ -541,6 +541,17 @@ module Sigfactory
     # : (Facts, Declarations) -> Array[String]
     def self.standard_libraries: (Facts, Declarations) -> Array[String]
 
+    # The classes and modules outside the app's code that sigfactory writes
+    # a skeleton of: the ones no signature declares, and the ones a library
+    # defines and only the app's own signature files declare, with the
+    # members those leave out. A declaration of the other kind, or of what
+    # a standard library of RBS's declares, leaves its name to the app: RBS
+    # takes no second one beside it.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # : (Facts, Declarations) -> Array[Facts::Outside]
+    def self.outside: (Facts, Declarations) -> Array[Facts::Outside]
+
     # Whether the library named is a standard library of RBS's whose
     # signatures were not read when the facts were. A class of one that
     # was read, and that is still not declared, has no signature anywhere.

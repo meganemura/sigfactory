@@ -530,10 +530,14 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # found: less what the library's signature declares where one
       # declares it as a plain class, and around the methods the booted app
       # reports on it where no signature declares it.
-      library = declared ? ActiveRecord::Base.descendants.select { library_model?(_1, root, declared) }.sort_by(&:name) : [] #: Array[untyped]
+      referenced = asked["referenced"] #: Array[Hash[String, untyped]]?
+      # sigfactory asks about a declared name only where the app's own
+      # signature files alone declare it.
+      partial = (referenced || []).map { _1.fetch("path") }.select { _1.start_with?("::") }.to_set { _1.delete_prefix("::") } & (declared || [])
+      library = declared ? ActiveRecord::Base.descendants.select { library_model?(_1, root, declared - partial) }.sort_by(&:name) : [] #: Array[untyped]
       own += library
       models += library
-      reader = Namespaces.new(root, roots)
+      reader = Namespaces.new(root, roots, partial)
       namespaces = reader.read
       # A model stands on its nearest superclass that sigfactory reads or a
       # signature declares, such as ActionText::Record under a model the
@@ -547,7 +551,6 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # Last of all, because it defines the attribute methods of the
       # models it is asked about, as their first record would.
       answers = Answers.new(asked.fetch("answers")).read
-      referenced = asked["referenced"] #: Array[Hash[String, untyped]]?
       # What the checked code names that the booted app does not answer yet.
       old_names = (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting"), old: true) }.uniq
       unresolved = (referenced || []).reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) || reader.resolve(_1.fetch("path"), _1.fetch("nesting"), old: true) }
@@ -3477,7 +3480,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
     def self.library_model?(klass, root, declared)
       name = Namespaces::MODULE_NAME.bind_call(klass)
       return false unless name && !own?(klass, root) && !klass.abstract_class?
-      # A signature that gives the model its relation types it as a model.
+      # A library's signature that gives the model its relation types it as
+      # a model. The app's own may give only some of its methods.
       return false if declared.include?("#{name}::ActiveRecord_Relation")
 
       klass.table_exists?
@@ -5220,6 +5224,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
     # under those directories.
     class Namespaces
       # @rbs @files: Set[String]
+      # @rbs @partial: Set[String]
       # @rbs @dirs: Array[String]
       # @rbs @read: Hash[String, untyped]
       # @rbs @root: String
@@ -5238,9 +5243,13 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # The self of a helper module, which Rails mixes into every view.
       VIEW = "ActionView::Base" #: String
 
+      # partial names the classes and modules that only the app's own
+      # signature files declare.
       # @rbs root: String
       # @rbs roots: Array[String]
-      def initialize(root, roots) #: void
+      # @rbs partial: Set[String]
+      def initialize(root, roots, partial = Set.new) #: void
+        @partial = partial
         @files = roots.flat_map { |dir| Dir.glob("#{dir}/**/*.rb", base: root).filter_map { Reflect.real(File.join(root, _1)) } }.to_set #: Set[String]
         @dirs = roots.map { File.join(root, _1) } #: Array[String]
         @root = root
@@ -5365,7 +5374,9 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # ones mix in, descend from, or take as their self type, and in turn
       # theirs and the ones that hold them, leaving out what declared
       # names. Each comes with the library that defines it.
-      # named adds the classes and modules the app's code names.
+      # named adds the classes and modules the app's code names. A partial
+      # one is left in where a library defines it: only the app's own
+      # signature files declare it, and they may give a few of its methods.
       # @rbs read: Array[Hash[Symbol, untyped]]
       # @rbs declared: Set[String]
       # @rbs named: Array[String]
@@ -5375,9 +5386,11 @@ def self.graphql_type_arguments = @graphql_type_arguments
         queue = read.flat_map { [_1[:superclass], *_1[:includes], *_1[:extends], _1[:self_type]] }.compact + named
         found = {} #: Hash[String, Hash[Symbol, untyped]]
         while (name = queue.shift)
-          next if own.include?(name) || declared.include?(name) || found.key?(name) || app_module?(name, @dirs)
+          next if own.include?(name) || (declared.include?(name) && !@partial.include?(name)) || found.key?(name) || app_module?(name, @dirs)
 
           mod = lookup(name) or next
+          next if declared.include?(name) && (library(mod).nil? || made_inside?(name, own))
+
           described = namespace(mod, outside: true)
           found[name] = { library: library(mod), namespace: described, app_methods: defined_methods([mod], app: true) }
           parts = name.split("::")
@@ -5385,6 +5398,21 @@ def self.graphql_type_arguments = @graphql_type_arguments
           queue.concat((1...parts.size).map { parts.take(_1).join("::") })
         end
         found.sort.map(&:last)
+      end
+
+      # Whether a library made the class or module inside a class of the
+      # app's or inside a model, as Active Record makes a model's relation
+      # and the modules of its attribute methods. What such a one holds is
+      # written on the class it was made for.
+      # @rbs name: String
+      # @rbs own: Set[String]
+      #: (String, Set[String]) -> bool
+      def made_inside?(name, own)
+        outer = name.rpartition("::").first
+        return false if outer.empty?
+
+        holder = lookup(outer)
+        own.include?(outer) || (holder.is_a?(Class) && holder < ActiveRecord::Base)
       end
 
       # The library classes the app's classes stand on, and the view its
@@ -6422,6 +6450,9 @@ def self.graphql_type_arguments = @graphql_type_arguments
       def reply(mod, name, singleton, below)
         holder = singleton ? mod.singleton_class : mod
         visibility = %w[public protected private].find { holder.public_send(:"#{_1}_method_defined?", name) }
+        if visibility.nil? && !singleton && (model = relation_model(mod)) && model.singleton_class.public_method_defined?(name)
+          return Reflect.method_fact(name, false, "public", model.singleton_class.instance_method(name))
+        end
         unless visibility
           return below?(mod, name, singleton, below) ? "below" : nil
         end
@@ -6429,6 +6460,18 @@ def self.graphql_type_arguments = @graphql_type_arguments
         method = Reflect.ask(holder, :instance_method, name)
         method = Reflect.ask(mod, :instance_method, :initialize) if singleton && name == "new" && method.owner.equal?(Class)
         Reflect.method_fact(name, singleton, visibility, method)
+      end
+
+      # The model whose relations mix the module in: Active Record defines
+      # each public class method of the model there when a relation is first
+      # asked for it, so the module holds the ones that a run has called.
+      # @rbs mod: untyped
+      #: (untyped) -> untyped
+      def relation_model(mod)
+        return nil unless defined?(ActiveRecord::Delegation) && mod.instance_of?(ActiveRecord::Delegation.const_get(:GeneratedRelationMethods))
+
+        model = lookup(name_of(mod).to_s.rpartition("::").first)
+        model if model.is_a?(Class) && model < ActiveRecord::Base && model.const_get(:GeneratedRelationMethods, false).equal?(mod)
       end
 
       # Whether a class or module that descends from the given one or
