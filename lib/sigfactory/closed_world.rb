@@ -241,7 +241,7 @@ module Sigfactory
         found = late_calls(path, text).select { |node, own| !own && late_mixin?(node, given) }.map(&:first)
         # A name that every caller writes is no hidden one.
         hidden = found.select { computed_name?(_1) && !given.key?(_1.arguments&.arguments&.first&.location&.start_offset || -1) }
-        hidden.clear unless in_sight && Outline.spelled_names(Prism.parse(text).value, MIXERS.map(&:to_s)).empty?
+        hidden.clear unless hidden.empty? || (in_sight && Outline.spelled_names(Prism.parse(text).value, MIXERS.map(&:to_s)).empty?)
         (found - hidden).map { "#{path}:#{_1.location.start_line}" }
       end
     end

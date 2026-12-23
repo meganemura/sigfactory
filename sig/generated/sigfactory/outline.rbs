@@ -383,7 +383,8 @@ module Sigfactory
     def self.spelled_names: (Prism::Node, Array[String]) -> Array[String]
 
     # What a name must match to be one that holds a given value (GIVEN), or
-    # nothing where no more than the @ is written.
+    # nothing where no more than the @ is written, or where a written part is
+    # of bytes that are not UTF-8, which no name of a library's holds.
     # @rbs name: String
     # : (String) -> Array[Regexp]
     def self.fitting: (String) -> Array[Regexp]

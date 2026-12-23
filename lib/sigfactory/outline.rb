@@ -746,11 +746,12 @@ module Sigfactory
     end
 
     # What a name must match to be one that holds a given value (GIVEN), or
-    # nothing where no more than the @ is written.
+    # nothing where no more than the @ is written, or where a written part is
+    # of bytes that are not UTF-8, which no name of a library's holds.
     # @rbs name: String
     #: (String) -> Array[Regexp]
     def self.fitting(name)
-      return [] unless name.include?(GIVEN) && name.gsub(GIVEN, "").match?(/\w/)
+      return [] unless name.valid_encoding? && name.include?(GIVEN) && name.gsub(GIVEN, "").match?(/\w/)
 
       [/\A#{Regexp.escape(name).gsub(GIVEN, ".*")}\z/m]
     end
