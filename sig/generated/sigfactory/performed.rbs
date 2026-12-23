@@ -93,6 +93,10 @@ module Sigfactory
     # The parts of Rails between the call of a job or a mail and its method.
     RAILS: Regexp
 
+    # The parts that hold the methods between a job and its arguments: a module
+    # of another name in their namespace is the one who wrote it's own.
+    HOLDERS: Regexp
+
     # What the code of an app calls on them without a change of what a job or
     # a mail gets. Any other call may be one.
     STEADY: Set[Symbol]
@@ -232,33 +236,33 @@ module Sigfactory
       def members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :opened, :mixed, :added, :module_defs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines ]
     end
 
-    @jobs: Array[Parameters::Method]
-
-    @mailers: Array[Parameters::Method]
-
-    @below: Hash[String, Array[String]]
-
-    @homes: Hash[String, Set[String]]
-
-    @family: Hash[String, Array[String]]
-
-    @lent: Hash[[ String, String ], String]
-
-    @others: Hash[String, Text]
-
-    @defines: Set[Symbol]
-
-    @loose: String?
-
-    @run: String?
-
-    @lent_job: String?
-
-    @free: Set[Parameters::Method]
+    @records: Hash[String, Set[String]]
 
     @actions: Set[String]
 
-    @records: Hash[String, Set[String]]
+    @free: Set[Parameters::Method]
+
+    @lent_job: String?
+
+    @run: String?
+
+    @loose: String?
+
+    @defines: Set[Symbol]
+
+    @others: Hash[String, Text]
+
+    @lent: Hash[[ String, String ], String]
+
+    @family: Hash[String, Array[String]]
+
+    @homes: Hash[String, Set[String]]
+
+    @below: Hash[String, Array[String]]
+
+    @mailers: Array[Parameters::Method]
+
+    @jobs: Array[Parameters::Method]
 
     @selves: Hash[String, String?]
 

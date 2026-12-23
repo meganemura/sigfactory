@@ -102,6 +102,10 @@ module Sigfactory
     # The parts of Rails between the call of a job or a mail and its method.
     RAILS = /\A(?:::)?(?:ActiveJob|ActionMailer|AbstractController|GlobalID)(?:::|\z)(?!QueueAdapters)(?!.*(?:Error|Test\w*|Preview|Railtie|LogSubscriber|VERSION)\z)/ #: Regexp
 
+    # The parts that hold the methods between a job and its arguments: a module
+    # of another name in their namespace is the one who wrote it's own.
+    HOLDERS = /\A(?:ActiveJob::(?:Base|Core|Arguments|Enqueuing|Execution|Callbacks|Exceptions|Serializers|ConfiguredJob|Continuable)|ActionMailer::(?:Base|MessageDelivery|MailDeliveryJob|Parameterized)|AbstractController::(?:Base|Callbacks)|GlobalID::(?:Locator|Identification))\b/ #: Regexp
+
     # What the code of an app calls on them without a change of what a job or
     # a mail gets. Any other call may be one.
     STEADY = [*CALLBACKS, *%i[queue_adapter queue_adapter= queue_adapter_name logger logger= deliveries default_url_options default_url_options= delivery_method
@@ -877,7 +881,7 @@ module Sigfactory
         name = node.constant_path.slice
         nesting = name.start_with?("::") ? [name.delete_prefix("::")] : frame.nesting + [name]
         inner = Frame.new(nesting:, kind: node.is_a?(Prism::ClassNode) ? "class" : "module", me: false, body: true, block: false, own: false, late: false, jobs: [], call: nil, to: nil, scopes: [])
-        if RAILS.match?(nesting.join("::")) && !boot?(path, frame) && !path.start_with?("db/") && node.body && nesting.join("::").include?("::")
+        if HOLDERS.match?(nesting.join("::")) && !boot?(path, frame) && node.body
           found.uses << late(path, line)
         end
         inner = inner.with(late: frame.late)
