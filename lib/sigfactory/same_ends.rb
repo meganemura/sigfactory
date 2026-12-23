@@ -15,7 +15,9 @@ module Sigfactory
   # a type parameter for a value that is never nil, and would call the other
   # branch unreachable. A def that raises unless it has a value then takes
   # the nil away, as `(Value?) -> Value`, where the checker accepts its body
-  # so.
+  # so. The branch that has no value must then end by the raise or a return in
+  # each of its paths: RBS says that `loop` and `sleep` never return, and they
+  # do, on a StopIteration and when the thread is woken.
   #
   # The body may do nothing else with the parameter but test it alone.
   # `list << :b` leaves the class of the value and changes what is in it,
@@ -78,6 +80,7 @@ module Sigfactory
       tests = inside.filter_map { |each| each.predicate if each.is_a?(Prism::IfNode) || each.is_a?(Prism::UnlessNode) }
       allowed = reads + tests
       return nil if inside.any? { |each| touches?(each, name.to_s, own, allowed) }
+      return nil if !exits.include?(:nil) && inside.any? { |each| passes?(each, name.to_s) }
 
       Found.new(line: node.location.start_line, name: node.name.to_s, parameter: name.to_s, nils: exits.include?(:nil), raises: raises?(exits, inside), tested: tests.any? { named(_1) == name.to_s })
     end
@@ -88,6 +91,20 @@ module Sigfactory
     # @rbs inside: Array[Prism::Node]
     #: (Array[Prism::LocalVariableReadNode | Symbol], Array[Prism::Node]) -> bool
     def self.raises?(exits, inside) = exits.include?(:raise) || inside.any? { |each| each.is_a?(Prism::CallNode) && each.receiver.nil? && TupleEnds::RAISES.include?(each.name) }
+
+    # Whether the node tests the parameter and has a branch for no value that
+    # may go on after it.
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    #: (Prism::Node, String) -> bool
+    def self.passes?(node, name)
+      case node
+      when Prism::IfNode then branch = node.subsequent
+      when Prism::UnlessNode then branch = node.statements
+      else return false
+      end
+      named(node.predicate) == name && !branch.nil? && ends(branch).any? { _1 != :raise }
+    end
 
     # Whether the node may write the parameter, hand it on, or read it for
     # anything but an exit or a test. A name in a closure counts whatever it

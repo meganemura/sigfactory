@@ -10,7 +10,9 @@ module Sigfactory
   # a type parameter for a value that is never nil, and would call the other
   # branch unreachable. A def that raises unless it has a value then takes
   # the nil away, as `(Value?) -> Value`, where the checker accepts its body
-  # so.
+  # so. The branch that has no value must then end by the raise or a return in
+  # each of its paths: RBS says that `loop` and `sleep` never return, and they
+  # do, on a StopIteration and when the thread is woken.
   #
   # The body may do nothing else with the parameter but test it alone.
   # `list << :b` leaves the class of the value and changes what is in it,
@@ -62,6 +64,13 @@ module Sigfactory
     # @rbs inside: Array[Prism::Node]
     # : (Array[Prism::LocalVariableReadNode | Symbol], Array[Prism::Node]) -> bool
     def self.raises?: (Array[Prism::LocalVariableReadNode | Symbol], Array[Prism::Node]) -> bool
+
+    # Whether the node tests the parameter and has a branch for no value that
+    # may go on after it.
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # : (Prism::Node, String) -> bool
+    def self.passes?: (Prism::Node, String) -> bool
 
     # Whether the node may write the parameter, hand it on, or read it for
     # anything but an exit or a test. A name in a closure counts whatever it

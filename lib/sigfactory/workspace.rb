@@ -3764,15 +3764,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         end
       end
       hidden = facts.namespaces.flat_map { |space| space.defined_methods.select { _1.visibility == "private" }.map { |one| ["::#{space.name.delete_prefix("::")}", one.name, one.singleton] } }.to_set
-      wide = Set.new #: Set[[String, String, bool]]
       asked = methods.filter_map do |method|
         key = [method.owner, method.name, method.singleton] #: [String, String, bool]
-        # One with a type is asked about too, since it may give the value of
-        # one without, and nothing is written of it.
-        next unless !method.declared && method.replaced.nil? && method.taken.nil?
+        next unless untyped.include?(key) && !method.declared && method.replaced.nil? && method.taken.nil?
+        next unless method.family.all? { untyped.include?([_1, method.name, method.singleton]) }
         next if declared.interface_method?(method.name)
-
-        wide << key if untyped.include?(key) && method.family.all? { untyped.include?([_1, method.name, method.singleton]) }
 
         name = method.owner.delete_prefix("::")
         found = places.fetch(key, []) #: Array[[String, Integer]]
@@ -3796,7 +3792,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         near, far = [one, other].map { _1.delete_prefix("::") } #: [String, String]
         %i[instance singleton].any? { |kind| writer.meet?(near, far, kind) }
       end
-      dropped = reader.dropped(asked, related).to_set { [_1.owner, _1.name, _1.singleton] } & wide
+      dropped = reader.dropped(asked, related).to_set { [_1.owner, _1.name, _1.singleton] }
       decisions.with(methods: decisions.methods.map { |row| dropped.include?([row.owner, row.name, row.singleton]) ? row.with(type: "void", reason: nil) : row })
     end
 

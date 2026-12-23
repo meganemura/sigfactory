@@ -6,7 +6,7 @@ require "test_helper"
 
 class VoidResultsShopTest < Minitest::Test
   FILES = {
-    "config/routes.rb" => "Rails.application.routes.draw do\n  resources :crates, only: %i[index show create update destroy]\n  get \"pallets\", to: \"pallets#index\"\nend\n",
+    "config/routes.rb" => "Rails.application.routes.draw do\n  resources :crates, only: %i[index show create update destroy]\n  resources :barrels, only: %i[create destroy]\n  get \"pallets\", to: \"pallets#index\"\nend\n",
     "app/controllers/crates_controller.rb" => <<~SRC,
       class CratesController < ActionController::Base
         before_action :load_crate, if: :wanted?, only: :show
@@ -57,6 +57,37 @@ class VoidResultsShopTest < Minitest::Test
     "app/models/parcel_text.rb" => "module ParcelText\n  def log(text) = Rails.logger.then { |one| one.info(text) }\nend\n",    # An action of the parent's that one below reads. Its own action has the
     # same name, so it stays too.
     "app/controllers/pallets_controller.rb" => "class PalletsController < CratesController\n  def index\n    given = super\n    logger.info(given)\n  end\nend\n",
+    # What Rails runs and drops in other places than a symbol: a lambda, a
+    # block, and a format of respond_to.
+    "app/controllers/barrels_controller.rb" => <<~SRC,
+      class BarrelsController < ActionController::Base
+        rate_limit to: 10, within: 60, by: -> { counted }, with: -> { slow_down }
+        before_action { note_it }
+
+        def create
+          respond_to do |format|
+            format.html { refused }
+            format.json { head :ok }
+          end
+          return stopped if params[:stopped]
+
+          "done"
+        end
+
+        def destroy
+          params[:a].destroy.to_s
+          params[:a]
+        end
+
+        private
+
+        def slow_down = params[:a]
+        def counted = params[:a]
+        def note_it = params[:a]
+        def refused = params[:a]
+        def stopped = nil || params[:a]
+      end
+    SRC
     "app/models/crate.rb" => <<~SRC
       class Crate < ApplicationRecord
         self.table_name = "orders"
@@ -77,7 +108,7 @@ class VoidResultsShopTest < Minitest::Test
     SRC
   }.freeze
   VOID = {
-    "crates_controller" => %w[create destroy kept load_crate refuse show timed], "crate" => %w[right tell], "pallets_controller" => [], "keyed" => %w[aside], "parcel_text" => []
+    "crates_controller" => %w[create destroy kept load_crate refuse show timed], "barrels_controller" => %w[create destroy note_it refused slow_down stopped], "crate" => %w[right tell], "pallets_controller" => [], "keyed" => %w[aside], "parcel_text" => []
   }.freeze
 
   def test_the_methods_whose_value_nobody_reads_are_void

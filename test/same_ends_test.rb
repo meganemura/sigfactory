@@ -30,6 +30,14 @@ class SameEndsTest < Minitest::Test
     ].each { assert_empty found(_1), _1 }
   end
 
+  # RBS says that loop and sleep never return, and each may.
+  def test_the_branch_with_no_value_ends_by_the_raise_or_a_return
+    ["raise \"no\" unless x", "unless x\n log\n raise \"no\"\n end", "if x\n log\n else\n y ? raise(\"a\") : fail\n end", "sleep if x", "sleep if y", "loop { log }"].each { |line| refute_empty found("def one(x, y)\n #{line}\n x\nend"), line }
+    ["sleep unless x", "loop { log } unless x", "log unless x", "if x\n 1\n else\n sleep\n end", "unless x\n y ? raise(\"a\") : sleep\n end", "unless x\n raise(\"a\") if y\n end", "if x\n 1\n elsif y\n sleep\n else\n raise \"a\"\n end"]
+      .each { |line| assert_empty found("def one(x, y)\n #{line}\n x\nend"), line }
+    refute_empty found("def one(x)\n  sleep unless x\n  return if x\n  x\nend"), "the result holds nil"
+  end
+
   # Each def the rule takes gives the object it was handed, or nil.
   def test_the_def_gives_back_the_same_object
     exits = ["x", "nil", "return x", "return", "(x)", "(return x if x; nil)", "(x if y)", "(y ? x : nil)", "(x unless x)", "(case y when true then x end)"]
