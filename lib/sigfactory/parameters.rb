@@ -1157,6 +1157,7 @@ module Sigfactory
         publishes(node).each { note.(_1, "published") }
         run_words(node).each { note.(_1, "run") }
         page_words(node).each { note.(_1, "run") }
+        rails_words(node).each { note.(_1, "run") }
         taken = (blocked || []) | [ITERATORS.include?(node.name.to_s) ? node.name.to_s : ANY_CALL]
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
         (given_names(node) & ITERATORS).each { note.(_1, "defines") }
@@ -1367,6 +1368,29 @@ module Sigfactory
       code = node.arguments&.arguments&.first or return []
       code_words(code)
     end
+
+    # The names that Rails makes of what a class macro takes and calls with
+    # a value of its own: `before_ship STAMP` calls STAMP.before_ship(record)
+    # (ActiveModel::Callbacks), and `attribute_method_suffix "_was"` has a
+    # record run attribute_was("code").
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String?]
+    def self.rails_words(node)
+      return [] unless node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+
+      given = node.arguments&.arguments || [] #: Array[Prism::Node]
+      # A symbol names a method itself, and is read as a name already.
+      return given.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::KeywordHashNode) } ? [] : [node.name.to_s] if node.name.match?(/\A(?:before|after|around)_/)
+      return [] unless ATTRIBUTE_MACROS.include?(node.name)
+
+      parts = given.flat_map { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::HashNode) ? _1.elements.reject { |pair| pair.is_a?(Prism::AssocNode) && pair.key.slice == "parameters:" }.map { |pair| pair.is_a?(Prism::AssocNode) ? pair.value : pair } : [_1] }
+      return [nil] unless parts.all?(Prism::StringNode)
+
+      words = parts.filter_map { _1.unescaped if _1.is_a?(Prism::StringNode) }
+      [*words.map { "attribute#{_1}" }, *words.map { "#{_1}attribute" }, *words.product(words).map { |before, after| "#{before}attribute#{after}" }].uniq
+    end
+
+    ATTRIBUTE_MACROS = %i[attribute_method_prefix attribute_method_suffix attribute_method_affix].freeze #: Array[Symbol]
 
     # The words of a value that is run as code, with nil where the text does
     # not give the whole string. true, false, and nil are no code.

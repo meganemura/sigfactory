@@ -743,6 +743,16 @@ module Sigfactory
     # : (Prism::CallNode) -> Array[String?]
     def self.run_words: (Prism::CallNode) -> Array[String?]
 
+    # The names that Rails makes of what a class macro takes and calls with
+    # a value of its own: `before_ship STAMP` calls STAMP.before_ship(record)
+    # (ActiveModel::Callbacks), and `attribute_method_suffix "_was"` has a
+    # record run attribute_was("code").
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String?]
+    def self.rails_words: (Prism::CallNode) -> Array[String?]
+
+    ATTRIBUTE_MACROS: Array[Symbol]
+
     # The words of a value that is run as code, with nil where the text does
     # not give the whole string. true, false, and nil are no code.
     # @rbs code: Prism::Node

@@ -2755,9 +2755,11 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs defs: Hash[String, Array[Needs::Method]]
     # @rbs facts: Facts
+    # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
-    #: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Array[Outline::Namespace]) -> Hash[[String, Integer, String], String?]
-    def passed_selves(texts, defs, facts, outlines)
+    # @rbs iterators: Array[String] -- the ones no text of the app defines
+    #: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String]) -> Hash[[String, Integer, String], SelfArguments::Passed?]
+    def passed_selves(texts, defs, facts, declared, outlines, iterators)
       kinds = (facts.namespaces + outlines).group_by { _1.name.delete_prefix("::") }.transform_values { |rows| rows.map(&:kind).uniq }
       owners = {} #: Hash[[String, Integer], String]
       defs.each do |key, found|
@@ -2766,12 +2768,12 @@ module Sigfactory
         next if owner.nil? || owner == "Object"
 
         type = if key.delete_prefix("::#{owner}").start_with?(".") then "singleton(::#{owner})"
-               elsif kinds[owner] == ["class"] then "::#{owner}"
+               # No text says what an object of a generic class holds.
+               elsif kinds[owner] == ["class"] && declared.type_params(owner).empty? then "::#{owner}"
                end
         found.each { owners[[_1.path, _1.node.location.start_offset]] = type } if type
       end
-      definitions = Redefined.definitions(texts)
-      SelfArguments.of(texts, owners, Parameters::ITERATORS.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } })
+      SelfArguments.of(texts, owners, iterators)
     end
 
     # The signature files that stay when the rounds are over. A class of a
@@ -3647,7 +3649,10 @@ module Sigfactory
       moved = Set.new #: Set[[String, Integer]]
       before = written_signatures.to_h { [_1, held_text(_1)] } #: Hash[String, String?]
       rounds = 0
-      selves = passed_selves(texts, defs, facts, outlines)
+      definitions = Redefined.definitions(texts)
+      iterators = Parameters::ITERATORS.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }
+      selves = passed_selves(texts, defs, facts, declared, outlines, iterators)
+      own_roots = (facts.namespaces + outlines).filter_map { _1.name.delete_prefix("::")[/\A\w+/] }.to_set
       placed_there = {} #: Hash[String, Hash[[Integer, String], PlacedArguments::Placed]]
       core_hypotheses = {} #: Hash[String, Array[String]]
       bounded = false
@@ -3712,8 +3717,10 @@ module Sigfactory
         if rounds.zero? && ENV["SIGFACTORY_OVERRIDES_ALIASES"] == "1"
           methods = methods.map { |method| (library = method.library) ? method.with(bounds: project.declared_bounds(library, method.name, method.singleton)) : method }
         end
-        observed = project.calls(typed).map do |found|
-          call = SelfArguments.named(found, selves[[found.path, found.line, found.name]])
+        found_calls = project.calls(typed)
+        keeping = SelfArguments.kept(found_calls, iterators, own_roots)
+        observed = found_calls.map do |found|
+          call = SelfArguments.named(found, SelfArguments.type(selves[[found.path, found.line, found.name]], found.path, keeping))
           # An if keeps the block one value, as below.
           if call.spread
             call.with(placed: (placed_there[call.path] ||= PlacedArguments.of(texts.fetch(call.path, "")))[[call.line, call.name]])

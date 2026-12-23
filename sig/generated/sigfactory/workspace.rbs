@@ -1221,9 +1221,11 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs defs: Hash[String, Array[Needs::Method]]
     # @rbs facts: Facts
+    # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
-    # : (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Array[Outline::Namespace]) -> Hash[[String, Integer, String], String?]
-    def passed_selves: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Array[Outline::Namespace]) -> Hash[[ String, Integer, String ], String?]
+    # @rbs iterators: Array[String] -- the ones no text of the app defines
+    # : (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String]) -> Hash[[String, Integer, String], SelfArguments::Passed?]
+    def passed_selves: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String]) -> Hash[[ String, Integer, String ], SelfArguments::Passed?]
 
     # The signature files that stay when the rounds are over. A class of a
     # file that no check reads, or one of a library that only such files

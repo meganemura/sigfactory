@@ -13,7 +13,7 @@ class SelfArgumentsTest < Minitest::Test
       owners[["a.rb", node.location.start_offset]] = node.receiver ? "singleton(::Order)" : "::Order" if node.is_a?(Prism::DefNode)
       pending.concat(node.compact_child_nodes)
     end
-    Sigfactory::SelfArguments.of({ "a.rb" => text }, owners, iterators).to_h { |(_, _, name), type| [name, type] }
+    Sigfactory::SelfArguments.of({ "a.rb" => text }, owners, iterators).to_h { |(_, _, name), passed| [name, passed&.type] }
   end
 
   def test_self_in_a_def_of_a_class_is_an_object_of_the_class
@@ -28,6 +28,27 @@ class SelfArgumentsTest < Minitest::Test
     assert_nil types("class Order\n  def close\n    lines.run { |line| line.note(self) }\n  end\nend\n").fetch("note")
     assert_nil types("class Order\n  def close = -> { Ledger.note(self) }\nend\n").fetch("note")
     assert_nil types("class Order\n  def close\n    lines.run { lines.each { |line| line.note(self) } }\n  end\nend\n").fetch("note")
+  end
+
+  # A builder that answers any name may run the block on itself, so the call
+  # of the iterator has to reach a method of Ruby or Rails.
+  def test_an_iterator_keeps_self_only_where_the_checker_reached_it
+    owners = { ["a.rb", 12] => "::Order" }
+    passed = Sigfactory::SelfArguments.of({ "a.rb" => "class Order;def close = lines.each { note(self) };end" }, owners, %w[each]).fetch(["a.rb", 1, "note"])
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "each", kind: "typed", receiver: nil, receiver_type: nil, reached: ["::Array#each"], arguments: [], keywords: {}, spread: nil)
+    type = ->(*calls, own: Set.new) { Sigfactory::SelfArguments.type(passed, "a.rb", Sigfactory::SelfArguments.kept(calls, %w[each], own)) }
+    assert_equal "::Order", type.(call)
+    assert_equal "::Order", type.(call.with(reached: ["::Order::Relation#each"]), own: Set["Order"])
+    assert_nil type.(call.with(kind: "untyped", reached: []))
+    assert_nil type.(call.with(reached: ["::Nokogiri::XML::Builder#each"]))
+    assert_nil type.(call, call.with(kind: "untyped", reached: []))
+    assert_nil type.()
+  end
+
+  def test_a_default_value_reads_the_self_of_its_method
+    assert_equal "::Order", types("class Order\n  def close(by = Ledger.note(self)) = by\nend\n").fetch("note")
+    text = "class Order\n  def close(o) = (def o.shut(n = Ledger.note(self)) = n; Ledger.note(self))\nend\n"
+    assert_nil types(text).fetch("note")
   end
 
   def test_no_class_is_known_outside_of_a_def_of_a_class
