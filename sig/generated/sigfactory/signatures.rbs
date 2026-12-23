@@ -1551,6 +1551,34 @@ module Sigfactory
       # : (?Overrides?) -> Array[Results::Method]
       def own_methods: (?Overrides?) -> Array[Results::Method]
 
+      # The classes and modules, each with its side, whose ancestry holds one of
+      # the names.
+      # @rbs names: Set[String]
+      # : (Set[String]) -> Set[[String, Symbol]]
+      def held_by: (Set[String]) -> Set[[ String, Symbol ]]
+
+      # Where another body may answer a method on an object that runs the methods
+      # of a class or module, ahead of the method that the checker finds from
+      # there: a method of a class or module of the app's own that stands below it
+      # or beside it on some object, or a body that no namespace lists. The
+      # checker looks the method up from the type alone, and Ruby from the object.
+      # ran says of a definition whether the boot ran it. The answer takes the
+      # owners of the methods that the checker found, each with whether it is
+      # a class method: a definition there is the one that the checker read. It
+      # takes nil where no one says what the checker found, as for the `:to_s`
+      # of `map(&:to_s)`, and then looks for the first method itself.
+      # @rbs overrides: Overrides
+      # @rbs ran: ^(Redefined::Definition) -> bool
+      # : (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, bool, String, Set[[String, bool]]?) -> String?
+      def answering_first: (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, bool, String, Set[[ String, bool ]]?) -> String?
+
+      # The classes and modules where Ruby looks for a method from a class or
+      # module, itself first, and those where it looks as well on the objects of
+      # what stands below that, each with whether it looks for a class method.
+      # @rbs own: [String, Symbol]
+      # : ([String, Symbol]) -> [Set[[String, bool]], Set[[String, bool]]]
+      def surroundings: ([ String, Symbol ]) -> [ Set[[ String, bool ]], Set[[ String, bool ]] ]
+
       # The classes and modules, each with its side, whose ancestry holds
       # another's.
       # : () -> Hash[[String, Symbol], Set[[String, Symbol]]]

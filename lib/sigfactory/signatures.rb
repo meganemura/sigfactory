@@ -2657,7 +2657,7 @@ module Sigfactory
         add_holders(overrides.unread) if overrides
         # What stands in one ancestry with a loose class is loose too.
         given = overrides&.loose || Set.new #: Set[String]
-        shared = given.flat_map { |each| %i[instance singleton].flat_map { |side| holders.fetch([each, side], Set.new).to_a } }.to_set
+        shared = held_by(given)
         modules = @facts.namespaces.select { _1.kind == "module" }.to_set(&:name)
         loose = found.keys.map(&:first).uniq.select { |each| given.include?(each) || %i[instance singleton].any? { |side| holders.fetch([each, side], Set.new).intersect?(shared) } }.to_set | given
         found.keys.sort_by { [_1[0], _1[1] ? 1 : 0, _1[2]] }.map do |key|
@@ -2683,6 +2683,67 @@ module Sigfactory
                               family: family.sort.map { "::#{_1}" }, library: library, bounds: nil, replaced: replaced,
                               taken: (overrides&.taken(name) if !singleton && modules.include?(owner)))
         end
+      end
+
+      # The classes and modules, each with its side, whose ancestry holds one of
+      # the names.
+      # @rbs names: Set[String]
+      #: (Set[String]) -> Set[[String, Symbol]]
+      def held_by(names) = names.flat_map { |each| %i[instance singleton].flat_map { |side| holders.fetch([each, side], Set.new).to_a } }.to_set
+
+      # Where another body may answer a method on an object that runs the methods
+      # of a class or module, ahead of the method that the checker finds from
+      # there: a method of a class or module of the app's own that stands below it
+      # or beside it on some object, or a body that no namespace lists. The
+      # checker looks the method up from the type alone, and Ruby from the object.
+      # ran says of a definition whether the boot ran it. The answer takes the
+      # owners of the methods that the checker found, each with whether it is
+      # a class method: a definition there is the one that the checker read. It
+      # takes nil where no one says what the checker found, as for the `:to_s`
+      # of `map(&:to_s)`, and then looks for the first method itself.
+      # @rbs overrides: Overrides
+      # @rbs ran: ^(Redefined::Definition) -> bool
+      #: (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, bool, String, Set[[String, bool]]?) -> String?
+      def answering_first(overrides, ran)
+        loose = held_by(overrides.loose) #: Set[[String, Symbol]]
+        %i[instance singleton].each { |side| overrides.loose.each { loose << [_1, side] } }
+        listed = ->(owner, singleton, name) { (namespace_named(owner)&.defined_methods || []).any? { _1.name == name && _1.singleton == singleton } } #: ^(String, bool, String) -> bool
+        around = {} #: Hash[[String, bool], [Set[[String, bool]], Set[[String, bool]]]]
+        answers = {} #: Hash[[String, bool, String, Set[[String, bool]]?], String?]
+        lambda do |owner, singleton, name, seen|
+          asked = [owner, singleton, name, seen] #: [String, bool, String, Set[[String, bool]]?]
+          answers.fetch(asked) do
+            own = [owner, singleton ? :singleton : :instance] #: [String, Symbol]
+            above, beside = around[[owner, singleton]] ||= surroundings(own)
+            nearest = above.find { |one, side| listed.(one, side, name) } if seen.nil?
+            first = beside.find { |one, side| !outside?(one) && listed.(one, side, name) }
+            answers[asked] =
+              if nearest && !outside?(nearest[0])
+                # The family of a method of the app's own decides its type.
+                nil
+              elsif first
+                "#{first[0]}#{first[1] ? "." : "#"}#{name}"
+              else
+                found = seen || Set.new #: Set[[String, bool]]
+                open = loose.include?(own) || holders.fetch(own, Set.new).intersect?(loose)
+                overrides.unlisted(name, above | beside, ->(one, side) { listed.(one, side, name) || found.include?([one, side]) }, ran) || (overrides.anywhere(name) if open)
+              end
+          end
+        end
+      end
+
+      # The classes and modules where Ruby looks for a method from a class or
+      # module, itself first, and those where it looks as well on the objects of
+      # what stands below that, each with whether it looks for a class method.
+      # @rbs own: [String, Symbol]
+      #: ([String, Symbol]) -> [Set[[String, bool]], Set[[String, bool]]]
+      def surroundings(own)
+        above, whole = [[own], holders.fetch(own, Set.new).to_a].map do |each|
+          places = each.flat_map { |name, side| [[name, side], *ancestors_of(name, side == :singleton)] } #: Array[[String, Symbol]]
+          places.to_set { |name, side| [name, side == :singleton] } #: Set[[String, bool]]
+        end
+        none = Set.new #: Set[[String, bool]]
+        [above || none, (whole || none) - (above || none)]
       end
 
       # The classes and modules, each with its side, whose ancestry holds

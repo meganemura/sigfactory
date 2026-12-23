@@ -29,6 +29,7 @@ require_relative "repeated_reads"
 require_relative "overrides"
 require_relative "parameters"
 require_relative "plain"
+require_relative "overridden_calls"
 require_relative "plain_shadows"
 require_relative "query_names"
 require_relative "raises"
@@ -2532,19 +2533,56 @@ module Sigfactory
     # @rbs variables: Array[Results::Variable]
     # A call on self in a class's def (Outline.own_variable_sets) reaches
     # the class and the classes that share its objects (related) alone.
-    # @rbs sets: [Hash[String, String], String?, Hash[[String, String], String]]
+    # by names what makes the writes, for the reason.
+    # @rbs sets: [Hash[String, String], String?, Hash[[String, String?], String]]
     # @rbs related: Hash[String, Array[String]]
-    #: (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String], String]], ?Hash[String, Array[String]]) -> Array[Results::Variable]
-    def self.set_writes(variables, sets, related = {})
+    # @rbs by: String
+    #: (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String?], String]], ?Hash[String, Array[String]], ?by: String) -> Array[Results::Variable]
+    def self.set_writes(variables, sets, related = {}, by: "instance_variable_set")
       names, all, own = sets
       variables.map do |variable|
         family = [variable.owner, *related.fetch(variable.owner, [])]
-        place = all || names[variable.name] || family.filter_map { own[[_1, variable.name]] }.first
+        place = all || names[variable.name] || family.filter_map { own[[_1, variable.name]] || own[[_1, nil]] }.first
         next variable unless place && variable.type
 
-        what = all ? "a call at #{place} #{WRITES_ANY}" : "instance_variable_set at #{place} writes #{variable.name}"
+        what = all ? "a call at #{place} #{WRITES_ANY}" : "#{by} at #{place} writes #{variable.name}"
         variable.with(type: nil, reason: "#{what} on an object the checker does not follow, so sigfactory leaves it untyped")
       end
+    end
+
+    # The attribute writers that no outline shows, as variable_sets gives the
+    # writes by a name: `attr_accessor(*FIELDS)` may make a writer of any
+    # variable of its class, and `Order.attr_writer :note` stands outside the
+    # class. A variable of nil stands for any. attributes are the writers that
+    # the outlines show. Where the boot ran the call, the facts name the
+    # writers it made.
+    # @rbs texts: Hash[String, String]
+    # @rbs attributes: Array[[String, String]]
+    # @rbs facts: Facts
+    # @rbs ran: ^(Redefined::Definition) -> bool
+    #: (Hash[String, String], Array[[String, String]], Facts, ^(Redefined::Definition) -> bool) -> [Hash[String, String], String?, Hash[[String, String?], String]]
+    def self.made_writers(texts, attributes, facts, ran)
+      names = {} #: Hash[String, String]
+      all = nil #: String?
+      own = {} #: Hash[[String, String?], String]
+      shown = attributes.to_set
+      Redefined.definitions(texts).each do |definition|
+        next if definition.singleton || !%w[attr_writer attr_accessor].include?(definition.label)
+
+        place = "#{definition.path}:#{definition.line}"
+        variables = definition.names&.filter_map { |name| name.is_a?(Regexp) ? nil : (name.end_with?("=") ? "@#{name.delete_suffix("=")}" : next) } || [nil] #: Array[String?]
+        variables = [nil] if definition.names&.any?(Regexp)
+        (definition.owners || [nil]).product(variables).each do |owner, variable|
+          if owner.nil?
+            variable ? names[variable] ||= place : all ||= place
+            next
+          end
+          owner = "::#{owner.delete_prefix("::")}"
+          made = variable.nil? && ran.(definition) ? facts.namespaces.select { "::#{_1.name}" == owner }.flat_map(&:defined_methods).filter_map { "@#{_1.name.delete_suffix("=")}" if !_1.singleton && _1.name.match?(/\w=\z/) } : [variable]
+          made.each { |each| own[[owner, each]] ||= place unless shown.include?([owner, each.to_s]) }
+        end
+      end
+      [names, all, own]
     end
 
     # What a call does that leaves every variable untyped, as a reason says
@@ -3004,6 +3042,11 @@ module Sigfactory
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
                                     booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_set(&:name) } unless plain?))
+      # A class below may override a library's method that the checker reads
+      # from the type above it (OverriddenCalls).
+      every_text = apart.merge(texts)
+      at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, facts.load_hooks.to_set(&:name), Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
+      overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot))
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition. A
       # file that the check leaves out may define it again after the boot.
@@ -3018,6 +3061,7 @@ module Sigfactory
         redefined = static
       end
       sets = Workspace.variable_sets(apart.merge(texts), responders: responders(texts, facts))
+      unshown = Workspace.made_writers(every_text, attributes, facts, at_boot)
       sets[0].merge!(overrides.written_anywhere) { |_, first, _| first }
       overrides.written_on.each { |(owner, name), place| sets[2][["::#{owner}", name]] ||= place }
       # A Binding writes a local by its name, from any file (FrameWrites).
@@ -3156,7 +3200,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           other_lines.merge(affected)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
-        replaced_calls, on_lines = elsewhere.affected(observed)
+        replaced_calls, on_lines = elsewhere.affected(observed, below: overridden.found(results, observed))
         unless on_lines.empty?
           reasons = reasons.merge(replaced_calls) { |_, held, _| held }
           unfollowed_lines.merge(on_lines)
@@ -3220,6 +3264,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         # A view's variable takes its controllers' types, so the writes the
         # checker does not see withhold the controllers' rows first.
         variables = Workspace.set_writes(variables, sets, related)
+        variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
         if rounds == 1 && ENV["SIGFACTORY_TEMPLATE_WRITES"] == "1" && facts.check_templates
           # A separate checker keeps virtual sources out of the app's
           # rounds. Literal types need no feedback from inferred signatures.
@@ -3234,6 +3279,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         variables += view_variables(texts, facts, variables, assignments + template_stores)
         variables = foreign_writes(variables)
         variables = Workspace.set_writes(variables, sets, related)
+        variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules)
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, in_blocks: in_blocks, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
