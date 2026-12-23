@@ -79,8 +79,10 @@ module Sigfactory
     # each load hook ran its blocks on, whether its Psych loads YAML with no
     # class but its own plain ones, whether code outside the texts may call
     # them, as it may a plain project's, the source of each template that
-    # sigfactory reads no Ruby of, and the app's files with code that the
-    # texts leave out, by path, whose calls are callers like the texts' own.
+    # sigfactory reads no Ruby of, the app's files with code that the texts
+    # leave out, by path, whose calls are callers like the texts' own, and
+    # what the calls of its libraries pass to the methods that GivenNames
+    # asks about.
     class Library < Data
       attr_reader hooks(): Hash[String, String]
 
@@ -92,12 +94,14 @@ module Sigfactory
 
       attr_reader others(): Hash[String, String]
 
-      def self.new: (Hash[String, String] hooks, bool safe_yaml, bool plain, Array[String] unread, Hash[String, String] others) -> instance
-                  | (hooks: Hash[String, String], safe_yaml: bool, plain: bool, unread: Array[String], others: Hash[String, String]) -> instance
+      attr_reader callers(): Hash[String, Array[Array[String?]?]]
 
-      def self.members: () -> [ :hooks, :safe_yaml, :plain, :unread, :others ]
+      def self.new: (Hash[String, String] hooks, bool safe_yaml, bool plain, Array[String] unread, Hash[String, String] others, Hash[String, Array[Array[String?]?]] callers) -> instance
+                  | (hooks: Hash[String, String], safe_yaml: bool, plain: bool, unread: Array[String], others: Hash[String, String], callers: Hash[String, Array[Array[String?]?]]) -> instance
 
-      def members: () -> [ :hooks, :safe_yaml, :plain, :unread, :others ]
+      def self.members: () -> [ :hooks, :safe_yaml, :plain, :unread, :others, :callers ]
+
+      def members: () -> [ :hooks, :safe_yaml, :plain, :unread, :others, :callers ]
     end
 
     UNREAD: Library

@@ -12,10 +12,11 @@ module Sigfactory
   # names out, or nil where a caller the texts do not show may give another.
   #
   # Only a class method qualifies, and only of a class that no text hands on.
-  # Code outside the texts then never holds the class, so each call of the
-  # method is one the texts write. An instance travels to a library too
-  # easily (a job's perform, a Rack app's call), so an instance method's
-  # callers are never all known.
+  # Code outside the texts then holds the class only through one of its
+  # objects, by `object.class`, and the calls that the app's libraries write
+  # of the name come with the texts (LibraryCalls). An instance travels to a
+  # library too easily (a job's perform, a Rack app's call), so an instance
+  # method's callers are never all known.
   #
   # It knows Prism and nothing of Rails or files.
   class GivenNames
@@ -66,12 +67,47 @@ module Sigfactory
     # @rbs @unread: Array[String]
     # @rbs @partly: Array[Regexp]
 
+    # The class methods of the texts that call by a name a parameter holds,
+    # each as `Box.load`: the ones whose callers in the libraries this class
+    # has to know.
+    #: (Array[String]) -> Array[String]
+    def self.asked(texts)
+      by_name = ClosedWorld::SENDS + ClosedWorld::TRIES + ClosedWorld::METHOD_OBJECTS
+      written = /\b(?:#{Regexp.union(by_name.map(&:to_s)).source})\b/
+      texts.flat_map do |text|
+        next [] unless text.match?(/\bdef self\./) && text.match?(written)
+
+        found = [] #: Array[String]
+        pending = [[Prism.parse(text).value, "", nil]] #: Array[[Prism::Node, String, Prism::DefNode?]]
+        while (entry = pending.pop)
+          node, owner, method = entry
+          case node
+          when Prism::ClassNode, Prism::ModuleNode then owner = node.name.to_s
+          when Prism::DefNode then method = node
+          when Prism::CallNode
+            read = node.arguments&.arguments&.first
+            taken = method&.receiver.is_a?(Prism::SelfNode) ? method&.parameters&.requireds || [] : [] #: Array[Prism::Node]
+            if by_name.include?(node.name) && read.is_a?(Prism::LocalVariableReadNode) && taken.any? { _1.is_a?(Prism::RequiredParameterNode) && _1.name == read.name }
+              found << "#{owner}.#{method&.name}"
+            end
+          end
+          node.compact_child_nodes.each { pending << [_1, owner, method] }
+        end
+        found
+      end.uniq.sort
+    end
+
+    # @rbs @callers: Hash[String, Array[Array[String?]?]]
+
     # Unread are sources that hold Ruby no one parsed, such as a template
     # with no handler sigfactory reads. Others are the trees of files the
     # check leaves out: a script that spells `:load` for its own ends names no
-    # method of a class it never mentions.
-    #: (Array[Prism::Node], ?Array[String], ?Array[Prism::Node]) -> void
-    def initialize(trees, unread = [], others = [])
+    # method of a class it never mentions. Callers are what the calls that
+    # may reach each method from the app's libraries pass (LibraryCalls), by
+    # the method as `asked` gives it. No method that it lacks is settled.
+    #: (Array[Prism::Node], ?Array[String], ?Array[Prism::Node], ?Hash[String, Array[Array[String?]?]]) -> void
+    def initialize(trees, unread = [], others = [], callers = {})
+      @callers = callers
       @unread = unread
       @calls = {}
       @above = Set.new
@@ -112,8 +148,14 @@ module Sigfactory
       calls = @calls.fetch(method.name, []).reject { short?(_1, index) }
       return nil if calls.empty?
 
-      names = calls.map { |call| given(call, index) }
-      names.include?(nil) ? nil : names.compact.uniq
+      outside = @callers["#{owner}.#{method.name}"] or return nil
+      names = calls.map { |call| given(call, index) }.uniq
+      return nil if names.include?(nil)
+      # The readers of the texts judge a name where a text spells it, so one
+      # that only a library writes is left open.
+      return nil unless outside.select { fits?(method, _1) }.all? { |passed| passed && names.include?(passed[index]&.to_sym) }
+
+      names.compact
     end
 
     # The names the sends of the texts call by, where a class method reads
@@ -265,6 +307,16 @@ module Sigfactory
 
       parents = @parents[owner] or return false
       parents.all? { _1.nil? || CORE.include?(_1) } && @parents.none? { |_, above| above.include?(owner) }
+    end
+
+    # Whether a call from a library runs the method: Ruby raises on one that
+    # passes more or fewer arguments than it takes.
+    #: (Prism::DefNode, Array[String?]?) -> bool
+    def fits?(method, passed)
+      return true if passed.nil? || (taken = method.parameters).nil?
+
+      least = taken.requireds.size + taken.posts.size
+      passed.size >= least && (!taken.rest.nil? || passed.size <= least + taken.optionals.size)
     end
 
     # A call that passes too few arguments to give the parameter one never

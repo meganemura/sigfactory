@@ -11,9 +11,9 @@ class GivenNamesTest < Minitest::Test
   BOX = "class Box\n  def x = 1\nend\n"
   CALLS = "Page.load(rows, :first, 2)\nPage.load(rows, :last, 2)\n"
 
-  def names(texts, others = {}, unread = [])
+  def names(texts, others = {}, unread = [], callers: Sigfactory::GivenNames.asked(texts.values).to_h { [_1, []] })
     trees = ->(each) { each.values.map { Prism.parse(_1).value } }
-    Sigfactory::GivenNames.new(trees.(texts), unread, trees.(others)).sent(others.merge(texts))
+    Sigfactory::GivenNames.new(trees.(texts), unread, trees.(others), callers).sent(others.merge(texts))
   end
 
   def known(texts, libraries: [], **)
@@ -32,6 +32,18 @@ class GivenNamesTest < Minitest::Test
     end
     assert_empty held({ "page.rb" => PAGE, "calls.rb" => CALLS }, {}, ["Page.load(rows, side, 2)"])
     assert_empty held({ "page.rb" => PAGE })
+  end
+
+  # A library calls the method through an object of the class. Ruby raises on
+  # a call that passes more or fewer arguments than the method takes.
+  def test_what_the_calls_of_the_libraries_pass
+    texts = { "page.rb" => PAGE, "calls.rb" => CALLS }
+    assert_equal ["Page.load"], Sigfactory::GivenNames.asked(texts.values)
+    assert_equal({ "page.rb" => [%w[first last]] }, held(texts, callers: { "Page.load" => [[], [nil], [nil, "x"], [nil, nil, nil, nil]] }))
+    assert_equal({ "page.rb" => [%w[first last]] }, held(texts, callers: { "Page.load" => [[nil, "first", nil], [nil, "last", nil]] }))
+    [[[nil, nil, nil]], [nil], [[nil, "last", nil], [nil, "take", nil]]].each { assert_empty held(texts, callers: { "Page.load" => _1 }), _1.inspect }
+    # No one asked the libraries for this one.
+    assert_empty held(texts, callers: {})
   end
 
   # A name in a file apart counts only where that file mentions the class.

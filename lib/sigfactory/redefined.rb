@@ -506,11 +506,14 @@ module Sigfactory
       end
       # A gem's executable by literal names is settled only where nothing
       # may give Gem another bin_path.
-      if gem_bin_reopened?(found, trees)
+      # The names of each prepend say whether that one may.
+      named = prepended(found, prepends, hierarchy)
+      if gem_bin_reopened?(named, trees)
         places = found.to_set { [_1.path, _1.offset] }
         found.concat(runners(trees, templates, aliases:, procs:, gem_bin: false).reject { places.include?([_1.path, _1.offset]) })
+        named = prepended(found, prepends, hierarchy)
       end
-      [prepended(found, prepends, hierarchy), aliases, wild]
+      [named, aliases, wild]
     end
 
     # The place of each def ("path", line) that another definition may
@@ -555,11 +558,28 @@ module Sigfactory
     # @rbs static: bool
     #: (Array[Definition], Array[[Definition, Array[String]?]], Hierarchy, ?static: bool) -> Array[Definition]
     def self.prepended(found, prepends, hierarchy, static: false)
+      # A module gets another by `Class.new.include(M)` only once `new` has
+      # been replaced. So the first text that replaces it does so with the
+      # names that hold while it is Ruby's own.
+      named = named_prepends(found, prepends, hierarchy, static:)
+      return named if hierarchy.keeps_new?(named)
+
+      hierarchy.replaced_new!
+      named_prepends(found, prepends, hierarchy, static:)
+    end
+
+    # @rbs found: Array[Definition]
+    # @rbs prepends: Array[[Definition, Array[String]?]]
+    # @rbs hierarchy: Hierarchy
+    # @rbs static: bool
+    #: (Array[Definition], Array[[Definition, Array[String]?]], Hierarchy, static: bool) -> Array[Definition]
+    def self.named_prepends(found, prepends, hierarchy, static:)
       # A mixer of the app's own on a module may put any module in.
       mixers = ClosedWorld::MIXERS.map(&:to_s)
       replaced = !static && found.any? do |each|
         each.names&.any? { |name| name.is_a?(Regexp) ? mixers.any? { name.match?(_1) } : mixers.include?(name) } && (each.owners.nil? || each.owners.any? { hierarchy.module_like?(_1) })
       end
+
       named = prepends.to_h do |definition, modules|
         own = modules && !replaced ? hierarchy.own_modules(modules, static:) : nil
         held = own && found.select { |each| each.singleton != true && each.owners&.any? { own.include?(_1) } }
@@ -1895,6 +1915,10 @@ end
       # The calls that put the modules they are given into their receiver.
       MIXES = %i[include prepend].freeze #: Array[Symbol]
 
+      # The classes whose own objects answer ahead of the methods that Class
+      # gives every class.
+      FACTORY = %w[Class Module Object BasicObject].freeze #: Array[String]
+
       # @rbs @below: Hash[String, Array[String]]
       # @rbs @modules: Set[String]
       # @rbs @missing: Set[String]
@@ -1912,6 +1936,12 @@ end
       # @rbs @assigned_any: bool
       # The modules a text mixes into a receiver it does not name.
       # @rbs @strays: Array[Array[String]]
+      # The same for a receiver that is a class `Class.new` just made, where
+      # that `new` is Ruby's own.
+      # @rbs @made: Array[Array[String]?]
+      # @rbs @plain_new: bool
+      # The modules a text extends an object with that may be Class.
+      # @rbs @given: Array[Array[String]]
       # @rbs @handed: Hash[Prism::Node, Array[String]]
       # @rbs @assigned: Set[String]
       # The names of each class_methods block, by the module it stands in.
@@ -1923,6 +1953,9 @@ end
       def initialize(trees, handed = {})
         @handed = handed
         @strays = []
+        @made = []
+        @plain_new = true
+        @given = []
         @below = {}
         supers = {} #: Hash[String, Array[String]]
         answering = Set.new #: Set[String]
@@ -2023,12 +2056,12 @@ end
       # @rbs static: bool
       #: (Array[String], ?static: bool) -> Array[String]?
       def own_modules(names, static: false)
-        return nil if @mixing_any && !static
+        return nil if (@mixing_any || (!@plain_new && @made.include?(nil))) && !static
 
         reached = named(names)
         return nil if reached.empty?
 
-        strays = static ? nil : @strays
+        strays = static ? nil : @strays + (@plain_new ? [] : @made.compact)
         reached.each do |name|
           return nil if (@unknown_into.include?(name) || @busy.include?(name) || GivenNames.library?(name)) && !static
 
@@ -2041,6 +2074,33 @@ end
         end
         reached
       end
+
+      # Whether `Class.new` gives a new class in the texts, which goes into
+      # nothing: Class names Ruby's own, and nothing that a class answers
+      # holds another `new`.
+      # @rbs found: Array[Definition]
+      #: (Array[Definition]) -> bool
+      def keeps_new?(found)
+        return true if @made.empty?
+        # A module that the texts do not define may hold one, and extends one
+        # of them.
+        given = @given + @pending.filter_map { |name, targets, modules| modules if name == :extend && targets.intersect?(FACTORY) }
+        return false if assigned?("Class") || given.any? { named(_1).empty? }
+
+        # Class has its own `new`, so only its own methods and the objects
+        # that its object derives from are ahead of that one. A module that
+        # the texts define may extend them.
+        found.none? do |each|
+          (each.names.nil? || each.names.any? { _1 === "new" }) && (each.owners.nil? || each.owners.any? do |owner|
+            name = owner.delete_prefix("::")
+            name == "Class" || (each.singleton != false && FACTORY.include?(name)) || (each.singleton != true && module_named?(name))
+          end)
+        end
+      end
+
+      # Counts what each `Class.new` is given as any module's.
+      #: () -> void
+      def replaced_new! = @plain_new = false
 
       # @rbs name: String
       #: (String) -> bool
@@ -2150,13 +2210,21 @@ end
           # `Box.singleton_class.prepend(M)` mixes into a singleton class,
           # which no module of the texts is.
           singleton_of = receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class && receiver.receiver && Outline.written(receiver.receiver)
-          # A class, as `Class.new` makes one, goes into nothing.
-          made = receiver.is_a?(Prism::CallNode) && receiver.name == :new && receiver.receiver && Outline.written(receiver.receiver)&.delete_prefix("::") == "Class"
-          if singleton_of || made
-            nil
-          elsif SINGLETON_MIXERS.include?(name)
-            nil
-          elsif !written && MIXES.include?(name) && GivenNames.whole? && !arguments.empty? && arguments.all? { (each = Outline.written(_1)) && (nesting.empty? || each.start_with?("::")) }
+          # Inside a class the name may be another class's.
+          factory = Outline.written(receiver.receiver) if receiver.is_a?(Prism::CallNode) && receiver.name == :new && receiver.receiver
+          made = factory == "::Class" || (factory == "Class" && nesting.empty?)
+          rooted = !arguments.empty? && arguments.all? { (each = Outline.written(_1)) && (nesting.empty? || each.start_with?("::")) }
+          # What the call gives a method to on its own side: `M.extend_object(Box)`
+          # names it as the argument.
+          into, lent = if singleton_of then [[singleton_of.to_s], arguments]
+                       elsif name == :extend_object then [arguments.map { Outline.written(_1) }, [receiver].compact]
+                       elsif name == :extend then [[written], arguments]
+                       end
+          if into && lent
+            lent.each { @given << candidates(Outline.written(_1) || Redefined::NONE, nesting) } if into.any? { _1.nil? || FACTORY.include?(_1.delete_prefix("::")) }
+          elsif made && MIXES.include?(name)
+            rooted ? arguments.each { @made << candidates(Outline.written(_1).to_s, nesting) } : @made << nil
+          elsif !written && MIXES.include?(name) && GivenNames.whole? && rooted
             # The receiver may be any module, but what it gains is named.
             arguments.each { @strays << candidates(Outline.written(_1).to_s, nesting) }
           elsif !written
@@ -2254,6 +2322,9 @@ end
         if node.is_a?(Prism::CallNode) && node.name == :class_methods
           own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
           (@class_blocks[(nesting.last if own) || Redefined::ANY] ||= []) << (Redefined.names_of_block(node.block) if own)
+          # Active Support makes the module that holds them, and a text may
+          # mix another into it by that name.
+          found << "#{nesting.last}::ClassMethods" if own && nesting.last
         end
         node.compact_child_nodes.each { defined_modules(_1, nesting, found) }
       end

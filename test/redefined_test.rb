@@ -511,6 +511,34 @@ class RedefinedTest < Minitest::Test
     end
   end
 
+  # A text may mix a module into the one that Active Support makes for the
+  # class_methods block.
+  def test_a_module_mixed_into_the_class_methods_of_a_concern
+    text = "class Box\n  def self.x = 1\nend\nmodule Kit\n  def x = 2\nend\nmodule M\n  extend ActiveSupport::Concern\n  class_methods do\n    def y = 2\n  end\nend\nBox.prepend(M)\n"
+    assert_empty whole { places(text) }
+    ["M::ClassMethods.include(Kit)", "def go = ::M::ClassMethods.include(::Kit)", "M::ClassMethods.prepend(Lib)", "module M\n  ClassMethods.include(Kit)\nend"].each do |code|
+      assert_equal [[PATH, 2]], whole { places("#{text}#{code}\n") }.keys, code
+    end
+  end
+
+  # A new class goes into nothing, so what it includes reaches no other one.
+  # Another `new` may give back a module that is put ahead of the class.
+  def test_a_new_class_that_includes_a_module
+    text = "class Box\n  def x = 1\nend\nmodule Kit\n  def x = 2\nend\nmodule M\n  def y = 2\nend\npick.prepend(M)\n"
+    ["Class.new.include(Kit)", "def go = ::Class.new(Box).include(::Kit)", "Class.new.include(Lib)", "class Pages\n  def new = 1\n  def self.new = super\nend\nClass.new.include(Kit)",
+     "module F\n  def self.new = 1\nend\nClass.new.include(Kit)", "load Gem.bin_path(\"rake\", \"rake\")\nClass.new.include(Kit)", "hook { extend M }\nClass.new.include(Kit)",
+     # Class has a `new` of its own, ahead of what every object gets.
+     "include Lib\nClass.new.include(Kit)", "class Module\n  def new = M\nend\nClass.new.include(Kit)", "def new = M\nClass.new.include(Kit)"].each { |code| refute_includes whole { places("#{text}#{code}\n") }.keys, [PATH, 2], code }
+    ["class Pages\n  class Class\n    def self.new = M\n  end\n  def go = Class.new.include(::Kit)\nend", "class Pages < Lib\n  def go = Class.new.include(::Kit)\nend", "Other.new.include(Kit)"].each do |code|
+      assert_includes whole { places("#{text}#{code}\n") }.keys, [PATH, 2], code
+    end
+    ["module F\n  def new = M\nend\n::Class.singleton_class.prepend(F)", "module F\n  def new = M\nend\nClass.extend(F)", "class Class\n  def new = M\nend", "class Module\n  def self.new = M\nend", "def Class.new = M", "def Object.new = M", "Class.prepend(Lib)",
+     "Class = Other", "Class.extend(Lib)", "class Class\n  extend Lib\nend", "class Object\n  extend Lib\nend", "hook { extend Lib }", "Class.singleton_class.include(Lib)", "Lib.extend_object(Class)", "row.extend(Lib)", "Class.define_singleton_method(:new) { M }", "class << Class\n  alias new itself\nend"].each do |code|
+      assert_includes whole { places("#{text}#{code}\nClass.new.include(Kit)\n") }.keys, [PATH, 2], code
+      assert_includes whole { places("#{text}#{code}\nClass.new.include(row)\n") }.keys, [PATH, 2], code
+    end
+  end
+
   # A gem's module that the text opens again has names the text does not
   # show, and no booted app says which modules those are.
   def test_a_prepend_on_an_unknown_receiver_puts_any_name_ahead_outside_an_app

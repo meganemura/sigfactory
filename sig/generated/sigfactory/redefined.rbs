@@ -361,6 +361,13 @@ module Sigfactory
     # : (Array[Definition], Array[[Definition, Array[String]?]], Hierarchy, ?static: bool) -> Array[Definition]
     def self.prepended: (Array[Definition], Array[[ Definition, Array[String]? ]], Hierarchy, ?static: bool) -> Array[Definition]
 
+    # @rbs found: Array[Definition]
+    # @rbs prepends: Array[[Definition, Array[String]?]]
+    # @rbs hierarchy: Hierarchy
+    # @rbs static: bool
+    # : (Array[Definition], Array[[Definition, Array[String]?]], Hierarchy, static: bool) -> Array[Definition]
+    def self.named_prepends: (Array[Definition], Array[[ Definition, Array[String]? ]], Hierarchy, static: bool) -> Array[Definition]
+
     # The names that Active Support puts ahead in the singleton class of what
     # one of the modules is prepended to: those of its ClassMethods and of
     # its class_methods blocks, or nil where the texts do not settle them.
@@ -923,6 +930,10 @@ module Sigfactory
       # The calls that put the modules they are given into their receiver.
       MIXES: Array[Symbol]
 
+      # The classes whose own objects answer ahead of the methods that Class
+      # gives every class.
+      FACTORY: Array[String]
+
       @below: Hash[String, Array[String]]
 
       @modules: Set[String]
@@ -955,6 +966,12 @@ module Sigfactory
 
       @strays: Array[Array[String]]
 
+      @made: Array[Array[String]?]
+
+      @plain_new: bool
+
+      @given: Array[Array[String]]
+
       @handed: Hash[Prism::Node, Array[String]]
 
       @assigned: Set[String]
@@ -984,6 +1001,17 @@ module Sigfactory
       # @rbs static: bool
       # : (Array[String], ?static: bool) -> Array[String]?
       def own_modules: (Array[String], ?static: bool) -> Array[String]?
+
+      # Whether `Class.new` gives a new class in the texts, which goes into
+      # nothing: Class names Ruby's own, and nothing that a class answers
+      # holds another `new`.
+      # @rbs found: Array[Definition]
+      # : (Array[Definition]) -> bool
+      def keeps_new?: (Array[Definition]) -> bool
+
+      # Counts what each `Class.new` is given as any module's.
+      # : () -> void
+      def replaced_new!: () -> void
 
       # @rbs name: String
       # : (String) -> bool

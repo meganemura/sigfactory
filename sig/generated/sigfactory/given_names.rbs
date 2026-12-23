@@ -7,10 +7,11 @@ module Sigfactory
   # names out, or nil where a caller the texts do not show may give another.
   #
   # Only a class method qualifies, and only of a class that no text hands on.
-  # Code outside the texts then never holds the class, so each call of the
-  # method is one the texts write. An instance travels to a library too
-  # easily (a job's perform, a Rack app's call), so an instance method's
-  # callers are never all known.
+  # Code outside the texts then holds the class only through one of its
+  # objects, by `object.class`, and the calls that the app's libraries write
+  # of the name come with the texts (LibraryCalls). An instance travels to a
+  # library too easily (a job's perform, a Rack app's call), so an instance
+  # method's callers are never all known.
   #
   # It knows Prism and nothing of Rails or files.
   class GivenNames
@@ -44,6 +45,8 @@ module Sigfactory
     # : (Symbol) -> bool
     def self.rubys?: (Symbol) -> bool
 
+    @unread: Array[String]
+
     @looked_up: bool
 
     @parents: Hash[String, Array[String?]]
@@ -64,16 +67,24 @@ module Sigfactory
 
     @calls: Hash[Symbol, Array[Prism::CallNode]]
 
-    @unread: Array[String]
-
     @partly: Array[Regexp]
+
+    # The class methods of the texts that call by a name a parameter holds,
+    # each as `Box.load`: the ones whose callers in the libraries this class
+    # has to know.
+    # : (Array[String]) -> Array[String]
+    def self.asked: (Array[String]) -> Array[String]
+
+    @callers: Hash[String, Array[Array[String?]?]]
 
     # Unread are sources that hold Ruby no one parsed, such as a template
     # with no handler sigfactory reads. Others are the trees of files the
     # check leaves out: a script that spells `:load` for its own ends names no
-    # method of a class it never mentions.
-    # : (Array[Prism::Node], ?Array[String], ?Array[Prism::Node]) -> void
-    def initialize: (Array[Prism::Node], ?Array[String], ?Array[Prism::Node]) -> void
+    # method of a class it never mentions. Callers are what the calls that
+    # may reach each method from the app's libraries pass (LibraryCalls), by
+    # the method as `asked` gives it. No method that it lacks is settled.
+    # : (Array[Prism::Node], ?Array[String], ?Array[Prism::Node], ?Hash[String, Array[Array[String?]?]]) -> void
+    def initialize: (Array[Prism::Node], ?Array[String], ?Array[Prism::Node], ?Hash[String, Array[Array[String?]?]]) -> void
 
     # The names a local of the def can hold where the text reads it, nil
     # where that is not settled. Owner is the last name of the class whose
@@ -158,6 +169,11 @@ module Sigfactory
     # above it is a library's, whose inherited hook would hold it.
     # : (String) -> bool
     def closed?: (String) -> bool
+
+    # Whether a call from a library runs the method: Ruby raises on one that
+    # passes more or fewer arguments than it takes.
+    # : (Prism::DefNode, Array[String?]?) -> bool
+    def fits?: (Prism::DefNode, Array[String?]?) -> bool
 
     # A call that passes too few arguments to give the parameter one never
     # runs the method: Ruby raises on it.

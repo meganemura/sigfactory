@@ -492,7 +492,7 @@ def self.grape_check_entities = @grape_check_entities
       object = application_object
       endpoints = endpoints(root)
       facts = {
-        sigfactory: 91,
+        sigfactory: 94,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -559,6 +559,7 @@ def self.grape_check_entities = @grape_check_entities
       facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:rake_files] = declared && rake_files(asked["rake_files"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:required_constants] = (_ = required_constants(asked["requires"] || [], reader, declared ? missing : []))
+      facts[:library_calls] = (_ = library_calls(asked["library_calls"] || [], root))
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       File.write(path, JSON.generate(facts))
     end
@@ -2935,6 +2936,69 @@ def self.grape_check_entities = @grape_check_entities
         return "#{at}:#{line}"
       end
       nil
+    end
+
+    # What the calls in the app's libraries pass that may reach each asked
+    # class method, given as `Box.load` (LibraryCalls). Every Ruby file of
+    # the bundle and of Ruby counts, loaded or not. So does one from outside
+    # them that the boot loaded, and each that such a file, or the app,
+    # requires by a path it writes.
+    # @rbs asked: Array[String]
+    # @rbs root: String
+    #: (Array[String], String) -> Hash[String, Array[Array[String?]?]]
+    def self.library_calls(asked, root)
+      return {} if asked.empty?
+
+      require_relative "library_calls"
+      names = asked.map { _1.split(".", 2) }.group_by(&:last).transform_values { |pairs| pairs.map(&:first) }
+      selves = Class.ancestors.filter_map { Namespaces::MODULE_NAME.bind_call(_1)&.split("::")&.last }.to_set
+      found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
+      add = ->(text) { LibraryCalls.in(text, names, selves).each { |name, passed| found.fetch(name).merge(passed) } } #: ^(String) -> void
+      own = "#{File.realpath("../..", __dir__ || ".")}/"
+      bundled = bundled(root).reject { |file, _| file.start_with?(own) }
+      bundled.each { |file, runs| add.(File.read(file, encoding: "UTF-8")) if runs }
+      queue = [*$LOADED_FEATURES.select { _1.end_with?(".rb") }, *Dir.glob("#{root}/**/*.rb")].filter_map { real(_1) }
+      read = Set.new #: Set[String]
+      while (file = queue.shift)
+        next if bundled[file] || !read.add?(file) || file.start_with?(own)
+
+        text = File.read(file, encoding: "UTF-8")
+        add.(text) unless file.start_with?("#{root}/") && !bundled.key?(file)
+        LibraryCalls.requires(text).each { |kind, path| queue.concat(required_files(kind, path, file, root)) }
+      end
+      asked.to_h { |method| [method, found.fetch(method.split(".", 2).last.to_s).sort_by(&:to_json)] }
+    end
+
+    # Each Ruby file of the bundle and of Ruby, with whether a process that
+    # runs the app may load it: a gem's own tests run in none. sigfactory
+    # runs beside the app, whichever copy of it the bundle holds.
+    # @rbs root: String
+    #: (String) -> Hash[String, bool]
+    def self.bundled(root)
+      gems = Gem.loaded_specs.values.reject { _1.name == "sigfactory" }.filter_map { real(_1.full_gem_path) } - [root]
+      paths = [*RbConfig::CONFIG.values_at("rubylibdir", "vendorlibdir", "sitelibdir").compact, *$LOAD_PATH.map(&:to_s)].filter_map { real(_1) }
+      dirs = gems | paths.reject { |path| "#{path}/".start_with?("#{root}/") || path == "/" }
+      # A checkout of several gems is a gem's folder too: the inner one says
+      # what a file is.
+      found = {} #: Hash[String, bool]
+      dirs.sort_by { -_1.size }.each do |dir|
+        Dir.glob("**/*.rb", base: dir) do |path|
+          found["#{dir}/#{path}"] = !path.match?(%r{\A(?:test|spec|features)/}) unless found.key?("#{dir}/#{path}")
+        end
+      end
+      found
+    end
+
+    # The files that a require of a written path may run, among the ones
+    # that are there.
+    # @rbs kind: Symbol
+    # @rbs path: String
+    # @rbs file: String
+    # @rbs root: String
+    #: (Symbol, String, String, String) -> Array[String]
+    def self.required_files(kind, path, file, root)
+      from = kind == :require_relative ? [File.dirname(file)] : [root, *$LOAD_PATH.map(&:to_s)]
+      from.flat_map { |dir| [path, "#{path}.rb"].map { File.expand_path(_1, dir) } }.uniq.select { File.file?(_1) && !_1.end_with?(".so") }.filter_map { real(_1) }
     end
 
     # Each module with no name that extends ActiveSupport::Concern and has

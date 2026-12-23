@@ -372,6 +372,12 @@ module Sigfactory
     # : (Array[String]) -> Array[String]
     def own_requires: (Array[String]) -> Array[String]
 
+    # The class methods of the checked files that call by a name a parameter
+    # holds: the libraries may call one through an object of its class.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> Array[String]
+    def sent_by_parameter: (Array[String]) -> Array[String]
+
     # The test helpers that load the libraries of the tests, from the root.
     TEST_HELPERS: Array[String]
 
