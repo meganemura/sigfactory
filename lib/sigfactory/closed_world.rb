@@ -589,7 +589,7 @@ module Sigfactory
       pending = [[Prism.parse(text).value, !held.nil?, false]] #: Array[[Prism::Node, bool, bool]]
       until pending.empty?
         node, deferred, fresh = pending.pop || break
-        values.merge([node.receiver, *node.arguments&.arguments].compact) if spec && node.is_a?(Prism::CallNode)
+        values.merge([node.receiver].compact + (node.arguments&.arguments || [])) if spec && node.is_a?(Prism::CallNode)
         late << [node, (fresh || values.include?(node)) && node.receiver.nil?, deferred || (!boot.nil? && unsure?(node))] if node.is_a?(Prism::CallNode)
         fresh = !held.include?(node.name.to_s) if held && node.is_a?(Prism::ClassNode)
         fresh &&= node.expression.is_a?(Prism::SelfNode) if node.is_a?(Prism::SingletonClassNode)

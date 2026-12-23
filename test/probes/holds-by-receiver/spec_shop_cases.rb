@@ -16,8 +16,8 @@ WAYS = {
 SHOP = {
   "write" => WAYS.flat_map do |name, spec|
     under, loud = name.downcase, name.sub("Low", "Loud")
-    [["app/models/#{under}_above.rb", "class #{name}Above\n  def one = 1\nend\n"], ["app/models/#{under}.rb", "class #{name} < #{name}Above\n  def said = one\nend\n"],
-     ["app/models/#{loud.downcase}.rb", "module #{loud}\n  def one = \"x\"\nend\n"], ["spec/models/#{under}_spec.rb", "require \"rails_helper\"\n#{spec}"]]
+    [["app/models/#{under}_above.rb", "class #{name}Above\n  def one_#{under} = 1\nend\n"], ["app/models/#{under}.rb", "class #{name} < #{name}Above\n  def said = one_#{under}\nend\n"],
+     ["app/models/#{loud.downcase}.rb", "module #{loud}\n  def one_#{under} = \"x\"\nend\n"], ["spec/models/#{under}_spec.rb", "require \"rails_helper\"\n#{spec}"]]
   end.to_h.merge("Steepfile" => "target :app do\n  signature \"sig\"\n  check \"app\", \"spec\"\nend\n")
 }.freeze
 CASES = WAYS.keys.map { |name| [name, nil, %w[Low00 Low01].include?(name) ? "1" : "\"x\"", "#{name}#said"] }.freeze
