@@ -1335,6 +1335,10 @@ module Sigfactory
         place = sources.find { |_, text| text.match?(words) }&.first
         found[member.method_name] ||= place if place
       end
+      typed.select { CONFIGURATION_READERS.include?(_1.method_name) }.each do |member|
+        place = sources.find { |_, text| Workspace.configures?(text) }&.first
+        found[member.method_name] ||= place if place
+      end
       # The module that the application's url_helpers gives has no name, so
       # no contract's own keys find a text that changes it.
       typed.select { _1.type.include?("::#{Signatures::APPLICATION_ROUTES}") }.each do |member|
@@ -1949,24 +1953,35 @@ module Sigfactory
     # request's writer of it, defines a cookie_jar, or hands that name on
     # may put any object there. Neither is a variable or a method that the
     # type's own def reads by a name, so the words say it.
-    #
-    # A configuration that code makes by itself holds the root it was
-    # given, or none. A text says the class with its namespace, or by its last
-    # name inside of Rails or of a class below Rails' own. Rails.env is made
-    # with a class that a text which names it may replace, or give another
-    # `new`.
+    # Rails.env is made with a class that a text which names it may replace,
+    # or give another `new`.
     JAR_WRITES = /action_dispatch\.cookies\b|\bcookie_jar\s*=(?![=~])|["':]cookie_jar\b|\bdef\s+(?:\w+\.)?cookie_jar\b/ #: Regexp
-    CONFIGURATIONS = /\b(?:Engine|Application)::Configuration\b|\A(?=.*\b(?:module|class)\s+(?:::)?Rails\b|.*\bRails::(?:Application|Engine)\b)(?=.*(?<!::)\bConfiguration\b)/m #: Regexp
     SPELLED = {
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
       "Rails::Application#key_generator" => /@key_generators\b/,
-      "Rails::Engine::Configuration#root" => CONFIGURATIONS,
-      "Rails::<<self#root" => CONFIGURATIONS,
       "Rails::<<self#env" => /\bEnvironmentInquirer\b/,
       "ActionController::Cookies#cookies" => JAR_WRITES,
       "ActionView::Helpers::ControllerHelper#cookies" => JAR_WRITES,
       "ActionController::Base::HelperMethods#cookies" => JAR_WRITES
     }.freeze #: Hash[String, Regexp]
+
+    # A configuration that code makes by itself holds the root it was given,
+    # or none. A text says the class with its namespace, or by its last name
+    # inside of Rails or of a class below Rails' own. The comments of a new
+    # application's config/application.rb hold that word, so the tree says
+    # whether it is a constant.
+    CONFIGURATION_READERS = ["Rails::Engine::Configuration#root", "Rails::<<self#root"].freeze #: Array[String]
+    CONFIGURATIONS = /\b(?:Engine|Application)::Configuration\b/ #: Regexp
+    IN_RAILS = /\b(?:module|class)\s+(?:::)?Rails\b|\bRails::(?:Application|Engine)\b/ #: Regexp
+
+    # @rbs text: String
+    #: (String) -> bool
+    def self.configures?(text)
+      return true if text.match?(CONFIGURATIONS)
+      return false unless text.include?("Configuration") && text.match?(IN_RAILS)
+
+      text.match?(/\bclass\s+Configuration\b/) || !Prism.parse_success?(text) || Outline.references(text).any? { _1.path == "Configuration" }
+    end
 
     # The writers that Ruby cannot run without an argument, as a mailer's
     # `process(method_name, *args)`: the def of each type's owner, as the

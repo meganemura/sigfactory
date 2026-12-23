@@ -53,14 +53,14 @@ class ApplicationValuesTest < Minitest::Test
   end
 
   def test_the_root
-    assert_kept(ROOT, "module Rails\n  module ConsoleMethods\n    def admin = 1\n  end\nend", "def label = Rails.root.join(\"a\")", "class Late\n  def initialize(root) = @root = root\n  def root = @root\nend", "class Configuration\n  def root = 7\nend\nROOT = Configuration.new.root")
+    assert_kept(ROOT, "module Later\n  class Application < Rails::Application\n    # Configuration for the application, engines, and railties goes here.\n    config.x = 1\n  end\nend", "module Rails\n  module ConsoleMethods\n    def admin = 1\n  end\nend", "def label = Rails.root.join(\"a\")", "class Late\n  def initialize(root) = @root = root\n  def root = @root\nend", "class Configuration\n  def root = 7\nend\nROOT = Configuration.new.root")
     assert_withheld(ROOT,
                     "Rails.application = Late.new", "Rails.application.config = Late.new", "def swap = Rails.instance_variable_set(:@application, 7)",
                     "def swap = Rails.application.config.instance_variable_set(:@root, 7)", "def swap = Rails.application.config.instance_eval { @root = 7 }",
                     "def swap(config) = config.method(:instance_variable_set).call(:@root, 7)",
                     "def swap(config) = config.define_singleton_method(:root) { 7 }", "def swap(config)\n  def config.root = 7\nend",
                     "def Rails.root = 7", "Rails.singleton_class.send(:define_method, :root) { 7 }", "module Rails\n  def self.root = 7\nend",
-                    "Rails::Engine::Configuration.new.root", "module Rails\n  class Application\n    OWN = Configuration.new(7).root\n  end\nend", "class Late < Rails::Application\n  OWN = Configuration.new(7).root\nend", "module Loud\n  def root = 7\nend\nRails.extend(Loud)",
+                    "Rails::Engine::Configuration.new.root", "Shop::Application::Configuration.new(7).root", "module Rails\n  class Application\n    OWN = Configuration.new(7).root\n  end\nend", "class Late < Rails::Application\n  OWN = Configuration.new(7).root\nend", "module Loud\n  def root = 7\nend\nRails.extend(Loud)",
                     { "config/initializers/root.rb" => "Rails::Engine::Configuration.new.root" })
   end
 
