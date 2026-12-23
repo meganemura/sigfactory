@@ -27,8 +27,11 @@ class DeclarationCoverage
 
   def initialize(files)
     @methods = Hash.new { |hash, key| hash[key] = Set.new }
+    @delegates = Set.new
     files.each do |path, text|
       raise ArgumentError, "invalid Ruby in #{path}" unless Prism.parse(text).success?
+
+      Sigfactory::Outline.delegations(text, hooks: Sigfactory::Workspace::HOOKS).each { |owner, name, *| @delegates << "#{owner.delete_prefix("::")}##{name}" }
 
       Sigfactory::Outline.of(text, hooks: Sigfactory::Workspace::HOOKS).each do |ns|
         ns.defined_methods.each do |method|
@@ -70,11 +73,11 @@ class DeclarationCoverage
     @methods.each do |key, shapes|
       # Count each binding position once. A reopening with another shape
       # or an incompatible overload supplies no reliable correspondence.
-      slots = shapes.reduce(:|)
-      parameters += slots.size
-      next unless shapes.size == 1 && !methods[key].empty?
-
       mappings = methods[key].map { |function| parameter_types(function) }
+      slots = slots(key, shapes, mappings)
+      parameters += slots.size
+      next unless shapes.size == 1 && !mappings.empty?
+
       next unless mappings.all? { |mapping| mapping.keys.to_set == slots }
 
       given = slots.map { |slot| mappings.map { |mapping| mapping.fetch(slot) } }.select { |types| types.all? { concrete?(_1) } }
@@ -101,6 +104,15 @@ class DeclarationCoverage
 
   def unavailable(reason)
     { results: nil, parameters: nil, ivars: nil, total: nil, reason: reason }
+  end
+
+  # The parameters of a method. A delegate has the ones of the method it
+  # calls where its signature gives them: `(...)` is what the line spells, and
+  # for a reader there is then nothing to type.
+  def slots(key, shapes, mappings)
+    return shapes.reduce(:|) unless @delegates.include?(key) && shapes.size == 1 && !mappings.empty?
+
+    mappings.map { _1.keys.to_set }.reduce(:|)
   end
 
   # A slot whose type is only the methods it needs is counted under

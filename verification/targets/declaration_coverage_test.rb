@@ -124,6 +124,15 @@ class DeclarationCoverageTest < Minitest::Test
     assert_equal 0, report[:parameters][:typed]
   end
 
+  def test_a_delegate_has_the_parameters_that_its_signature_gives
+    data = inventory("class A; delegate :name, :find, to: :user; def pass(...) = user.name(...); end")
+    count = ->(name, pass) { data.measure(["class A\n  def name: #{name} -> untyped\n  def find: (::Integer id) -> untyped\n  def pass: #{pass} -> untyped\nend\n"])[:parameters].values_at(:typed, :total) }
+    assert_equal [1, 5], count.("(*untyped, **untyped)", "(*untyped, **untyped)")
+    assert_equal [1, 3], count.("()", "(*untyped, **untyped)")
+    # Only a line of `delegate` says that the parameters are another method's.
+    assert_equal [1, 3], count.("()", "()")
+  end
+
   def test_unknown_is_distinct_from_zero
     data = inventory("class A; def f; end; end")
     assert_nil data.measure(["class A\nend"])[:parameters][:percentage]
