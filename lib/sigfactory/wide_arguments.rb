@@ -144,13 +144,36 @@ module Sigfactory
 
       value = hash_value(argument.type, call.method, receiver) or return same
       shown = ShownValues.of([*path, *[(_ = node).arguments, written]])
-      wrong = shown.keys.reject { |name, empty| (accepted = taken[name]) && !(empty && fit("nil", accepted).nil?) }
+      wrong = shown.keys.select { |name, one| (accepted = taken[name]).nil? || !holds?(one, accepted) }
       return if wrong.empty? && fits?(shown, value, taken)
       return same if wrong.empty? && shown.keys.size > 1
 
       wrong = shown.keys if wrong.empty?
-      written = wrong.map { |name, empty| Argument.new(keyword: name, symbol: nil, type: empty ? "nil" : value, at: argument.value_at, value_at: argument.value_at, inside: []) }
+      written = wrong.map { |name, one| Argument.new(keyword: name, symbol: nil, type: type_of(one, value), at: argument.value_at, value_at: argument.value_at, inside: []) }
       [diagnostic, call.with(arguments: written)]
+    end
+
+    # Whether what the text shows of a value may go where the type is taken:
+    # not nil where none is, and no name where names are listed or no text is.
+    # @rbs shown: ShownValues::Shown
+    # @rbs accepted: String
+    #: (ShownValues::Shown, String) -> bool
+    def holds?(shown, accepted)
+      return !fit("nil", accepted).nil? if shown == ShownValues::NOTHING
+      return true if shown.names.empty? || accepted.match?(/\buntyped\b|::(?:String|Symbol)\b/)
+
+      shown.names.all? { literals(accepted).include?(_1) }
+    end
+
+    # The type to name for a value that a key does not take.
+    # @rbs shown: ShownValues::Shown
+    # @rbs value: String
+    #: (ShownValues::Shown, String) -> String
+    def type_of(shown, value)
+      return "nil" if shown == ShownValues::NOTHING
+      return value if shown.names.empty?
+
+      Diagnosis.members(value).find { %w[::String ::Symbol].include?(_1) } || value
     end
 
     # Whether each type that the Hash's value has may be the value of a key

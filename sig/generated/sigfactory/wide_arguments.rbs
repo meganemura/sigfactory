@@ -86,6 +86,19 @@ module Sigfactory
     # : (Diagnostic, Call, Hash[String, String], Symbol?) -> [Diagnostic, (Call | Read)?]?
     def queried: (Diagnostic, Call, Hash[String, String], Symbol?) -> [ Diagnostic, (Call | Read)? ]?
 
+    # Whether what the text shows of a value may go where the type is taken:
+    # not nil where none is, and no name where names are listed or no text is.
+    # @rbs shown: ShownValues::Shown
+    # @rbs accepted: String
+    # : (ShownValues::Shown, String) -> bool
+    def holds?: (ShownValues::Shown, String) -> bool
+
+    # The type to name for a value that a key does not take.
+    # @rbs shown: ShownValues::Shown
+    # @rbs value: String
+    # : (ShownValues::Shown, String) -> String
+    def type_of: (ShownValues::Shown, String) -> String
+
     # Whether each type that the Hash's value has may be the value of a key
     # that the text shows. A key that the text does not show may hold any.
     # @rbs shown: ShownValues::Shown

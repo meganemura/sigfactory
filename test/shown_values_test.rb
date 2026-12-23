@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "active_support"
+require "active_support/core_ext/hash"
 require "hegel"
 require "sigfactory/shown_values"
 
@@ -25,7 +27,7 @@ class ShownValuesTest < Minitest::Test
     found
   end
 
-  def keys(text) = shown(text).map { _1.keys.keys }
+  def keys(text) = shown(text).map { _1.keys.keys.sort }
 
   def names(text) = shown(text).map(&:names)
 
@@ -78,6 +80,22 @@ class ShownValuesTest < Minitest::Test
     }.each { |text, expected| assert_equal [expected], keys(text), text }
   end
 
+  def test_the_value_under_a_key_is_the_one_that_is_left
+    {
+      "take({ a: \"x\" }.merge(a: \"y\"))" => %w[y],
+      "take({ a: \"x\" }.reverse_merge(a: \"y\"))" => %w[x],
+      "take({ a: \"x\", **{ a: \"y\" } })" => %w[y],
+      "row = { a: \"x\" }\nrow[:a] = \"y\"\ntake(row)" => %w[y],
+      "row = { a: \"x\" }\nrow[:a] ||= \"y\"\ntake(row)" => %w[x],
+      "row = { a: \"x\" }\nrow = { a: \"y\" } if text\ntake(row)" => %w[x y],
+      "row = { a: \"X\" }\nrow.transform_values!(&:downcase)\ntake(row)" => [],
+      "take({ a: \"X\" }.transform_values(&:downcase))" => [],
+      "take({ a: \"X\".downcase })" => %w[x],
+      "take({ a: %w[x y] })" => %w[x y],
+      "take({ a: text })" => []
+    }.each { |text, expected| assert_equal [expected], shown(text).map { _1.keys.fetch("a").names }, text }
+  end
+
   def test_the_names_a_text_spells
     {
       "take(\"PAID\".downcase)" => %w[paid],
@@ -103,8 +121,8 @@ class ShownValuesTest < Minitest::Test
 
   # Statements that change a Hash, and the ways that lead to them.
   STEPS = [
-    "row = { a: 1 }", "row = { b: 1 }", "row = row.merge(c: 1)", "row[:d] = 1", "row.delete(:a)", "row = other.dup", "other = { e: 1 }", "other = row.dup",
-    "row, other = other.dup, row.dup", "row ||= { f: 1 }", "take(row, :line)", "take(row, :line)",
+    "row = { a: \"r\" }", "row = { b: \"s\" }", "row = row.merge(c: \"t\")", "row = row.reverse_merge(c: \"u\", a: \"v\")", "row[:d] = \"w\"", "row[:d] ||= \"x\"", "row.delete(:a)",
+    "row = other.dup", "other = { e: \"y\" }", "other = row.dup", "row, other = other.dup, row.dup", "row ||= { f: \"z\" }", "take(row, :line)", "take(row, :line)",
     "if text", "else", "[1, 2, 3].each do", "begin", "rescue Stop", "stop", "break", "end", "end"
   ].freeze
 
@@ -124,7 +142,7 @@ class ShownValuesTest < Minitest::Test
       end
       step
     end
-    ["row = { a: 1 }", "other = { b: 1 }", *lines, *open.map { "end" }, "take(row, :line)"].each_with_index.map { |line, index| line.sub(":line", (index + 1).to_s) }.join("\n")
+    ["row = { a: \"p\" }", "other = { b: \"q\" }", *lines, *open.map { "end" }, "take(row, :line)"].each_with_index.map { |line, index| line.sub(":line", (index + 1).to_s) }.join("\n")
   end
 
   # Runs the text once, each `text` with the next bit.
@@ -139,7 +157,7 @@ class ShownValuesTest < Minitest::Test
 
     def text = (@bits.shift || false)
     def stop = (raise Stop if text)
-    def take(row, line) = (@taken[line] ||= []) << row.keys.map(&:to_s)
+    def take(row, line) = (@taken[line] ||= []) << row.transform_keys(&:to_s)
 
     # `text` in the program is the method above.
     def run(program)
@@ -154,13 +172,17 @@ class ShownValuesTest < Minitest::Test
   def test_the_keys_shown_are_the_keys_that_some_run_gives
     Hegel.test(test_cases: 400, seed: 11) do |tc|
       text = program(tc.draw(arrays(sampled_from(STEPS), min_size: 1, max_size: 12)))
-      taken = {} #: Hash[Integer, Array[Array[String]]]
+      taken = {} #: Hash[Integer, Array[Hash[String, String]]]
       (0...256).each { |bits| Runner.new(Array.new(8) { bits[_1] == 1 }, taken).run(text) }
       lines = text.lines.each_with_index.filter_map { |line, index| index + 1 if line.start_with?("take") }
       lines.zip(shown(text)) do |line, one|
-        given = (taken[line] || next).flatten.uniq
+        rows = taken[line] || next
+        given = rows.flat_map(&:keys).uniq
         assert_empty given - one.keys.keys, "missed at #{line}:\n#{text}" if one.whole
-        assert_empty one.keys.keys - given, "too many at #{line}:\n#{text}" unless text.match?(/each|begin/)
+        next if text.match?(/each|begin/)
+
+        assert_empty one.keys.keys - given, "too many at #{line}:\n#{text}"
+        one.keys.each { |key, held| assert_empty held.names - rows.map { _1[key] }, "too many under #{key} at #{line}:\n#{text}" }
       end
     end
   end

@@ -22,12 +22,12 @@ module Sigfactory
   # It is pure: a node with the nodes around it in. It knows Prism and
   # nothing of types, files, or Rails.
   class ShownValues
-    # keys are the keys of a Hash, or of the Hashes of a list, each with
-    # whether the text writes nil under it. whole says that the text shows
+    # keys are the keys of a Hash, or of the Hashes of a list, each with what
+    # the text shows of the value under it. whole says that the text shows
     # every key and name, list that the value is an Array, and none that it
     # may be nil.
     Shown = Data.define(
-      :keys, #: Hash[String, bool]
+      :keys, #: Hash[String, Shown]
       :names, #: Array[String]
       :whole, #: bool
       :list, #: bool
@@ -39,22 +39,24 @@ module Sigfactory
     UNKNOWN = Shown.new(keys: {}, names: [], whole: false, list: false, none: true).freeze #: Shown
 
     # Calls that give back what their receiver holds.
-    SAME = %i[dup clone freeze to_h to_a to_s to_sym symbolize_keys stringify_keys with_indifferent_access itself presence tap transform_values deep_dup].freeze #: Array[Symbol]
+    SAME = %i[dup clone freeze to_h to_a to_s to_sym symbolize_keys stringify_keys with_indifferent_access itself presence tap deep_dup].freeze #: Array[Symbol]
     # Calls of a String or a Symbol that Ruby answers the same for the same
     # text.
     TEXTS = %i[strip lstrip rstrip chomp downcase upcase capitalize swapcase].freeze #: Array[Symbol]
     # Calls that add the names of their arguments.
-    ADDS = %i[merge reverse_merge with_defaults deep_merge + |].freeze #: Array[Symbol]
+    ADDS = %i[merge deep_merge + |].freeze #: Array[Symbol]
+    # Calls that add what their receiver lacks.
+    DEFAULTS = %i[reverse_merge with_defaults reverse_merge! with_defaults!].freeze #: Array[Symbol]
     # Calls whose block gets each element of a list as its first parameter.
     EACH = %i[each map collect flat_map filter_map each_with_index each_with_object index_with index_by to_h select filter reject find detect any? all? none? sum group_by partition
               each_entry].freeze #: Array[Symbol]
 
     # Changes of a local: what adds its arguments, what adds them to a list,
     # what takes names away, and any other that may do either.
-    MERGED = %i[update merge! reverse_merge! with_defaults! deep_merge!].freeze #: Array[Symbol]
+    MERGED = %i[update merge! deep_merge!].freeze #: Array[Symbol]
     PUSHED = %i[<< push append prepend unshift concat].freeze #: Array[Symbol]
     TAKEN = %i[delete except! extract!].freeze #: Array[Symbol]
-    KEPT = %i[transform_values! symbolize_keys! stringify_keys!].freeze #: Array[Symbol]
+    KEPT = %i[symbolize_keys! stringify_keys!].freeze #: Array[Symbol]
     CHANGES = /!\z|\A(?:delete|delete_if|keep_if|shift|pop|clear|replace|concat|<<|push|append|insert|prepend|unshift|store|update|\[\]=)\z/ #: Regexp
 
     # Calls with no receiver that do not come back.
@@ -125,8 +127,8 @@ module Sigfactory
     # @rbs all: Array[Shown]
     #: (Array[Shown]) -> Shown
     def join(all)
-      keys = {} #: Hash[String, bool]
-      all.each { |one| keys.update(one.keys) { |_, before, after| before && after } }
+      keys = {} #: Hash[String, Shown]
+      all.each { |one| keys.update(one.keys) { |_, before, after| join([before, after]) } }
       Shown.new(keys: keys, names: all.flat_map(&:names).uniq, whole: all.all?(&:whole), list: all.any?(&:list), none: all.any?(&:none))
     end
 
@@ -146,11 +148,14 @@ module Sigfactory
     # @rbs seen: Array[Prism::Node]
     #: (Array[Prism::Node], Array[Prism::Node], Array[Prism::Node]) -> Shown
     def hash(path, elements, seen)
-      join(elements.map do |pair|
-        next pair.is_a?(Prism::AssocSplatNode) && pair.value ? below(path + [pair], pair.value, seen) : UNKNOWN unless pair.is_a?(Prism::AssocNode)
-
-        key(path + [pair], pair.key, pair.value, seen)
-      end).with(none: false)
+      pairs = elements.map do |pair|
+        case pair
+        when Prism::AssocNode then key(path + [pair], pair.key, pair.value, seen)
+        when Prism::AssocSplatNode then pair.value ? below(path + [pair], pair.value, seen) : UNKNOWN
+        else UNKNOWN
+        end
+      end
+      added(NONE, pairs).with(none: false)
     end
 
     # A Hash with the value under the key, whose names are those the key
@@ -163,7 +168,8 @@ module Sigfactory
     def key(path, key, value, seen)
       shown = below(path, key, seen)
       names = shown.names.reject { _1.include?(".") }
-      Shown.new(keys: names.to_h { [_1, value.is_a?(Prism::NilNode)] }, names: [], whole: shown.whole && names.any? && names.size == shown.names.size, list: false, none: false)
+      held = below(path, value, seen)
+      Shown.new(keys: names.to_h { [_1, held] }, names: [], whole: shown.whole && names.any? && names.size == shown.names.size, list: false, none: false)
     end
 
     # @rbs path: Array[Prism::Node]
@@ -177,16 +183,18 @@ module Sigfactory
       given = arguments(path, node, seen)
       block = node.block
       name = node.name
-      return block.nil? || %i[tap transform_values].include?(name) ? held : UNKNOWN if SAME.include?(name)
+      return revalued(held) if name == :transform_values
+      return block.nil? || name == :tap ? held : UNKNOWN if SAME.include?(name)
       return block.nil? && given.empty? && !held.list ? held.with(keys: {}, names: held.names.map { _1.public_send(name) }) : UNKNOWN if TEXTS.include?(name)
       return added(held, given).with(none: false) if ADDS.include?(name)
+      return added(join(given), [held]).with(none: false) if DEFAULTS.include?(name)
 
       case name
       when :compact then compacted(held)
       when :slice then only(held, given)
       when :except then without(held, given)
       when :map, :collect then mapped(path, held, block, seen)
-      when :index_with then held.list ? Shown.new(keys: held.names.to_h { [_1, false] }, names: [], whole: held.whole, list: false, none: false) : UNKNOWN
+      when :index_with then held.list ? Shown.new(keys: held.names.to_h { [_1, UNKNOWN] }, names: [], whole: held.whole, list: false, none: false) : UNKNOWN
       when :sample then given.empty? && held.list ? held.with(list: false) : UNKNOWN
       when :first, :last then given.empty? && held.list && held.whole && held.keys.empty? ? held.with(names: [held.names.public_send(name)].compact, list: false) : UNKNOWN
       else UNKNOWN
@@ -219,25 +227,33 @@ module Sigfactory
       TEXTS.include?(name) ? held.with(keys: {}, names: held.names.map { _1.public_send(name) }) : UNKNOWN
     end
 
+    # The same keys with values that the text does not show.
     # @rbs held: Shown
     #: (Shown) -> Shown
-    def compacted(held) = left(held, held.keys.reject { _2 })
+    def revalued(held) = held.with(keys: held.keys.transform_values { UNKNOWN })
+
+    # @rbs held: Shown
+    #: (Shown) -> Shown
+    def compacted(held) = left(held, held.keys.reject { _2 == NOTHING })
 
     # Some keys of a Hash. The checker's type of it still speaks of the
     # values that went away, so it is no longer whole.
     # @rbs held: Shown
-    # @rbs keys: Hash[String, bool]
-    #: (Shown, Hash[String, bool]) -> Shown
+    # @rbs keys: Hash[String, Shown]
+    #: (Shown, Hash[String, Shown]) -> Shown
     def left(held, keys) = held.with(keys: keys, whole: held.whole && keys.size == held.keys.size)
 
-    # A Hash with more keys. One that is written again takes a value away.
+    # A Hash with more keys, or a list with more elements. A key that is
+    # written again loses its value, which the checker's type still holds.
     # @rbs held: Shown
     # @rbs given: Array[Shown]
     #: (Shown, Array[Shown]) -> Shown
     def added(held, given)
       all = join([held, *given])
-      again = !all.list && all.keys.size < [held, *given].sum { _1.keys.size }
-      again ? all.with(whole: false) : all
+      return all if all.list
+
+      again = all.keys.size < [held, *given].sum { _1.keys.size }
+      all.with(keys: given.reduce(held.keys) { |keys, one| keys.merge(one.keys) }, whole: all.whole && !again)
     end
 
     # @rbs held: Shown
@@ -308,14 +324,22 @@ module Sigfactory
 
       name = node.is_a?(Prism::CallNode) ? node.name : :[]=
       return compacted(held) if name == :compact!
+      return revalued(held) if name == :transform_values!
 
       list = (_ = node).arguments #: Prism::ArgumentsNode?
       return UNKNOWN unless list
 
-      return added(held, [key(path + [list], list.arguments.fetch(0), list.arguments[1], seen)]).with(none: false) if %i[[]= store].include?(name)
+      if %i[[]= store].include?(name)
+        index = list.arguments.fetch(0)
+        return added(held, [key(path + [list], index, list.arguments[1], seen)]).with(none: false) if node.is_a?(Prism::CallNode)
+
+        # `row[:name] ||= text` leaves what is there.
+        return added(key(path, index, (_ = node).value, seen), [held]).with(none: false)
+      end
 
       given = arguments(path, _ = node, seen)
       if MERGED.include?(name) then added(held, given)
+      elsif DEFAULTS.include?(name) then added(join(given), [held])
       elsif PUSHED.include?(name) then held.list ? join([held, *given]) : UNKNOWN
       elsif TAKEN.include?(name) then without(held, given)
       elsif name == :slice! then only(held, given)

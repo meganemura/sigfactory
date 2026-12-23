@@ -19,12 +19,12 @@ module Sigfactory
   # It is pure: a node with the nodes around it in. It knows Prism and
   # nothing of types, files, or Rails.
   class ShownValues
-    # keys are the keys of a Hash, or of the Hashes of a list, each with
-    # whether the text writes nil under it. whole says that the text shows
+    # keys are the keys of a Hash, or of the Hashes of a list, each with what
+    # the text shows of the value under it. whole says that the text shows
     # every key and name, list that the value is an Array, and none that it
     # may be nil.
     class Shown < Data
-      attr_reader keys(): Hash[String, bool]
+      attr_reader keys(): Hash[String, Shown]
 
       attr_reader names(): Array[String]
 
@@ -34,8 +34,8 @@ module Sigfactory
 
       attr_reader none(): bool
 
-      def self.new: (Hash[String, bool] keys, Array[String] names, bool whole, bool list, bool none) -> instance
-                  | (keys: Hash[String, bool], names: Array[String], whole: bool, list: bool, none: bool) -> instance
+      def self.new: (Hash[String, Shown] keys, Array[String] names, bool whole, bool list, bool none) -> instance
+                  | (keys: Hash[String, Shown], names: Array[String], whole: bool, list: bool, none: bool) -> instance
 
       def self.members: () -> [ :keys, :names, :whole, :list, :none ]
 
@@ -57,6 +57,9 @@ module Sigfactory
 
     # Calls that add the names of their arguments.
     ADDS: Array[Symbol]
+
+    # Calls that add what their receiver lacks.
+    DEFAULTS: Array[Symbol]
 
     # Calls whose block gets each element of a list as its first parameter.
     EACH: Array[Symbol]
@@ -165,6 +168,11 @@ module Sigfactory
     # : (Array[Prism::Node], Shown, Prism::Node?, Array[Prism::Node]) -> Shown
     def mapped: (Array[Prism::Node], Shown, Prism::Node?, Array[Prism::Node]) -> Shown
 
+    # The same keys with values that the text does not show.
+    # @rbs held: Shown
+    # : (Shown) -> Shown
+    def revalued: (Shown) -> Shown
+
     # @rbs held: Shown
     # : (Shown) -> Shown
     def compacted: (Shown) -> Shown
@@ -172,11 +180,12 @@ module Sigfactory
     # Some keys of a Hash. The checker's type of it still speaks of the
     # values that went away, so it is no longer whole.
     # @rbs held: Shown
-    # @rbs keys: Hash[String, bool]
-    # : (Shown, Hash[String, bool]) -> Shown
-    def left: (Shown, Hash[String, bool]) -> Shown
+    # @rbs keys: Hash[String, Shown]
+    # : (Shown, Hash[String, Shown]) -> Shown
+    def left: (Shown, Hash[String, Shown]) -> Shown
 
-    # A Hash with more keys. One that is written again takes a value away.
+    # A Hash with more keys, or a list with more elements. A key that is
+    # written again loses its value, which the checker's type still holds.
     # @rbs held: Shown
     # @rbs given: Array[Shown]
     # : (Shown, Array[Shown]) -> Shown

@@ -43,6 +43,12 @@ class WideArgumentsTest < Minitest::Test
     "attributes = { customer: Coupon.new, total: 3 }; Order.new(attributes)" => "Cannot find compatible overloading",
     "attributes = { customer: Coupon.new, total: 3 }; attributes.delete(:customer); Order.new(attributes)" => nil,
     "attributes = { customer: Vip.new, total: 3 }; Order.new(attributes)" => nil,
+    "attributes = { status: \"padi\" }; Order.new(attributes)" => "Order.status takes",
+    "attributes = { status: \"padi\", note: text }; Order.new(attributes)" => "Order.status takes",
+    "attributes = { status: \"padi\" }.merge(status: \"paid\"); Order.new(attributes)" => nil,
+    "attributes = { status: \"paid\" }.merge(status: \"padi\"); Order.new(attributes)" => "Order.status takes",
+    "attributes = { total: \"x\", note: text }; Order.new(attributes)" => "Order.total takes Money or Integer, not String.",
+    "filters = { status: %w[paid padi] }; Order.where(filters)" => "Order.status takes",
     "attributes = { quantity: 3 }; Customer.new(attributes)" => "Customer has no column quantity."
   }.freeze
 
