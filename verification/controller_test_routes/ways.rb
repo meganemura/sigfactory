@@ -50,8 +50,13 @@ class DemandingController < ShelvesController
 end
 class BareController < ActionController::Metal
 end
+class GuessingController < ActionController::Metal
+  def method_missing(name, ...) = name.end_with?("_path") ? 3 : super
+  def respond_to_missing?(...) = true
+end
 
 require "rails/test_help"
+require "minitest/spec"
 GIVEN = {} # rubocop:disable Style/MutableConstant
 
 # What the call gave, kept under the row's name.
@@ -108,6 +113,14 @@ CASES = {
   # its own, and the name of the second names none.
   "a class below with another controller" => ["tests ShelvesController", "nil", nil, nil, "tests BareController"],
   "a class below a test named after its controller" => ["", "nil", "ROWController = Class.new(ShelvesController)", nil, ""],
+  # Not asked by the second text of the rule.
+  "an accessor of @controller" => ["tests ShelvesController\nattr_accessor :controller\nsetup { self.controller = CountingController.new }", "see { shelf_path(3) }"],
+  "a stand-in written under a computed name" => ["tests ShelvesController\nsetup { { controller: CountingController.new }.each { |k, v| instance_variable_set(\"@\#{k}\", v) } }", "see { shelf_path(3) }"],
+  "let of the name" => ["extend Minitest::Spec::DSL\ntests ShelvesController\nlet(:shelf_path) { 3 }", "see { shelf_path }"],
+  "a def at the top of a file" => ["tests ShelvesController", "see { shelf_path(3) }", "class Object; private def shelf_path(*) = 3; end", "class Object; remove_method :shelf_path; end"],
+  "a def on the test object" => ["tests ShelvesController", "Stub.on(self)\nsee { shelf_path(3) }", "module Stub; def self.on(test) = test.define_singleton_method(:shelf_path) { |*| 3 }; end"],
+  "a hook that runs before the callback" => ["tests ShelvesController\ninclude Hooked\ndef setup_fixtures = see { shelf_path(3) }", "nil", "module Hooked; def before_setup = [setup_fixtures, super]; end"],
+  "a method_missing of the controller" => ["tests GuessingController", "see { shelf_path(3) }"],
   "a local variable of the name" => ["tests ShelvesController", "shelf_path = 3\nsee { shelf_path }"]
 }.freeze
 

@@ -1,6 +1,6 @@
 # The route helpers of a controller test
 
-A test below `ActionController::TestCase` answers `shelf_path(3)` through `method_missing` of `RoutingAssertions`: where the test has a `@controller`, and its `@routes` name the helper, it sends the name to the controller with `public_send`. No signature says so, and the check refuses each such call today. A rule that declares the helpers for such a test takes those findings away. `ways.rb` runs 35 tests on Rails 8.1.4.1 and says what each call gave: 9 give a text, and 26 raise or give another value.
+A test below `ActionController::TestCase` answers `shelf_path(3)` through `method_missing` of `RoutingAssertions`: where the test has a `@controller`, and its `@routes` name the helper, it sends the name to the controller with `public_send`. No signature says so, and the check refuses each such call today. A rule that declares the helpers for such a test takes those findings away. `ways.rb` runs 42 tests on Rails 8.1.4.1 and says what each call gave: 9 give a text, 23 raise, and 10 give another value.
 
 An integration test hands a name to its session, which holds every helper that Rails makes. A controller test does not, so the declarations of the one are too wide for the other.
 
@@ -19,6 +19,17 @@ Each condition is asked of what decides it.
 7. **Each class below the test holds the same.** It inherits the declaration. A class below with `tests BareController` has another controller, and a class below a test that has no `tests` looks for a controller by its own name and finds none.
 
 A missing part of a path is no concern of the declaration. `shelf_path` with no id raises before a request and gives `/shelves/1` after one, in a controller test as in an integration test, and the helpers take any arguments.
+
+## Which conditions the type stands on
+
+A call that raises gives no value, so `String` is not wrong there: the check only no longer reports it. The 10 rows with another value are the ones where a wrong type, and a false finding from it, can come.
+In nine of them something other than the module of the routes answers the name or stands in for a missing method: a def in the controller, above the test, at the top of a file, or on the test object, a `let`, or a `method_missing`. In two of these the test got another controller through an accessor or a computed name. The tenth is a local variable, which is no call.
+
+So one condition settles the type, whatever controller stands in `@controller`:
+
+> For the name of the helper, the booted app holds no method of that name outside the modules of the routes, no text defines or spells the name as a method's (a def, a symbol, or a string), and no class of the app below `ActionController::Metal` or above the test has a `method_missing`.
+
+Conditions 4 to 7 then say which calls surely answer. Where one of them reads too little, the check loses a true finding and writes no wrong type.
 
 ## The same in an integration test today
 
