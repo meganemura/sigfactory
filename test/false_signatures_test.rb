@@ -229,6 +229,9 @@ class FalseSignaturesComparisonTest < Minitest::Test
     ["    MAX: Integer\n", "    def self.all: () -> untyped\n", "    module Deep end\n"].each do |line|
       assert_includes aside(ASIDE.sub("    include Reading\n") { "#{_1}#{line}" }), missing
     end
+    # An interface gives the class its methods too, and none of them is held
+    # against the app.
+    assert_includes aside("#{ASIDE.sub("    include Reading\n") { "#{_1}    include _Packed\n" }}interface _Packed\n  def pack: () -> untyped\nend\n"), missing
     assert_includes aside(ASIDE.sub("  include Aliases\n", "")), missing
     assert_equal ["sig/crate.rbs:2:2: The signature declares module Crate::Reading, but the app defines no class or module Crate::Reading"],
                  aside("class Crate\n  module Reading\n  end\n  include Reading\nend\n")

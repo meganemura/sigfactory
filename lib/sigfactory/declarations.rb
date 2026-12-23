@@ -244,7 +244,9 @@ module Sigfactory
     #: (?^(String) -> bool) -> FalseSignatures::Claims
     def claims(known = ->(_) { false })
       relations = @written.map do |owner, how, written, context, at, directives|
-        name = directives && !written.absolute? ? nil : resolve(written, context, known)
+        # An interface is no class or module of the app's, so its relation
+        # has no name: it says only that the one who includes it holds more.
+        name = written.interface? || (directives && !written.absolute?) ? nil : resolve(written, context, known)
         FalseSignatures::Claims::Relation.new(owner: owner, how: how, name: name, at: at)
       end
       FalseSignatures::Claims.new(namespaces: @namespaces, relations: relations, constants: @constants, methods: @methods)
@@ -466,8 +468,6 @@ module Sigfactory
           # anywhere, so it claims only that the method is there.
           claim_method(owner, member.new_name.to_s, member.kind == :singleton, nil, [], member)
         when RBS::AST::Members::Include, RBS::AST::Members::Extend, RBS::AST::Members::Prepend
-          next if member.name.interface?
-
           how = { RBS::AST::Members::Include => "include", RBS::AST::Members::Extend => "extend" }.fetch(member.class, "prepend")
           @written << [owner, how, member.name, context, place(member.location), directives]
         when RBS::AST::Declarations::Base
