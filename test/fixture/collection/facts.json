@@ -2638,6 +2638,18 @@
   {"path":"WORD","nesting":["ReceiptStamp"]}
  ],
  "indexed": {},
+ "lineages": {
+  "ActionCable::Channel::Base": ["Object","BasicObject"],
+  "ActionCable::Connection::Base": ["Object","BasicObject"],
+  "ActionMailer::Base": ["AbstractController::Base","Object","BasicObject"],
+  "ActiveModel::Type::String": ["ActiveModel::Type::ImmutableString","ActiveModel::Type::Value","Object","BasicObject"],
+  "ActiveModel::Type::Value": ["Object","BasicObject"],
+  "ActiveRecord::Base": ["Object","BasicObject"],
+  "ActiveSupport::CurrentAttributes": ["Object","BasicObject"],
+  "Data": ["Object","BasicObject"],
+  "KeyError": ["IndexError","StandardError","Exception","Object","BasicObject"],
+  "Struct": ["Object","BasicObject"]
+ },
  "delegate_links": {},
  "installations": {},
  "libraries": {
