@@ -18,6 +18,9 @@ module Sigfactory
     # The kind of such a diagnostic. Baseline shelves none that has one.
     KIND = "needs" #: String
 
+    # The receiver of a call that no overload takes, as the checker prints it.
+    RECEIVER = /\ACannot find compatible overloading of method `.+?` of type `(.+)`/ #: Regexp
+
     INTERFACE = /::#{Interfaces::NAMESPACE}::(#{Interfaces::PREFIX}\w+)/ #: Regexp
 
     # @rbs @decisions: Hash[String, Array[Interfaces::Decision]]
@@ -41,9 +44,9 @@ module Sigfactory
 
         said(diagnostic, "Cannot pass `#{Diagnosis.plain(refused[1].to_s)}` as `#{decision.parameter}`: #{method(decision)} needs #{needs(decision)}", decision)
       elsif (name = diagnostic.message[Interfaces::UNFIT, 1])
-        found = @decisions.fetch(name, []).group_by { [_1.owner, _1.method] }.values
-        decisions = found.first if found.one?
-        return diagnostic unless decisions
+        type = diagnostic.message[RECEIVER, 1].to_s
+        decisions = @decisions.fetch(name, []).select { on?(_1, type) }
+        return diagnostic if decisions.empty?
 
         said(diagnostic, "#{method(decisions.fetch(0))} takes no such call: #{decisions.map { "`#{_1.parameter}` has to be #{needs(_1)}" }.join("; ")}", decisions.fetch(0))
       else diagnostic
@@ -57,6 +60,19 @@ module Sigfactory
     # @rbs decision: Interfaces::Decision
     #: (Diagnostic, String, Interfaces::Decision) -> Diagnostic
     def said(diagnostic, message, decision) = diagnostic.with(message:, kind: KIND, name: decision.parameter)
+
+    # Whether a receiver of the type surely has the method from the class of
+    # the decision. A class below it may have a method of its own, and the
+    # line does not say, so only the class itself counts.
+    # @rbs decision: Interfaces::Decision
+    # @rbs type: String
+    #: (Interfaces::Decision, String) -> bool
+    def on?(decision, type)
+      single = decision.method == "initialize" || decision.method.start_with?("self.")
+      return type == "singleton(#{decision.owner})" if single
+
+      type.delete_prefix("(").delete_suffix(")").split(" & ").first == decision.owner && !type.include?(" | ")
+    end
 
     # @rbs decision: Interfaces::Decision
     # @rbs interface: String

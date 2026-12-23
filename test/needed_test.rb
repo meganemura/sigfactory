@@ -58,8 +58,16 @@ class NeededTest < Minitest::Test
     assert_equal message, said(message, 5, 0, [heading]).message
     assert_equal refused("::String"), said(refused("::String"), 2, 17, [heading]).message
     assert_equal "Type `::Order` does not have method `nme`", said("Type `::Order` does not have method `nme`", 2, 17, [heading]).message
-    overload = "Cannot find compatible overloading of method `heading` of type `::Greeting`"
-    assert_equal overload, said(overload, 2, 0, [heading, other]).message
-    assert_equal overload, said(overload, 2, 0, []).message
+    overload = ->(name, type) { "Cannot find compatible overloading of method `#{name}` of type `#{type}`" }
+    assert_equal overload.("heading", "::Greeting"), said(overload.("heading", "::Greeting"), 2, 0, [other]).message
+    # Another class has a `new` and a `heading` of its own, and so may one below.
+    made = decision("::Card", "initialize", ["name"])
+    built = decision("::Card", "self.titled", ["name"])
+    { "new" => ["singleton(::Order)", "singleton(::Card::Note)", "::Card"], "heading" => ["::Order", "singleton(::Card)", "(::Card | ::Order)"], "titled" => ["::Card", "singleton(::Order)"] }.each do |name, types|
+      types.each { |type| assert_equal overload.(name, type), said(overload.(name, type), 1, 0, [made, other, built]).message, type }
+    end
+    { "new" => ["singleton(::Card)", "Card#initialize"], "heading" => ["(::Card & ::Card::_Unsaved)", "Card#heading"], "titled" => ["singleton(::Card)", "Card.titled"] }.each do |name, (type, called)|
+      assert_equal "`#{called}` takes no such call: `person` has to be a value that answers `name`", said(overload.(name, type), 1, 0, [made, other, built]).message
+    end
   end
 end
