@@ -2584,6 +2584,38 @@ module Sigfactory
       # : (String) -> String?
       def params_scope: (String) -> String?
 
+      # Whether the rounds type the reader of an attribute of a subclass of
+      # ActiveSupport::CurrentAttributes: the reader's type comes from its
+      # writes (CurrentAttributes), through a decision the rounds hold, so
+      # generated_methods takes it from result_type. The writer takes no
+      # value and is untyped.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> bool
+      def current_attribute?: (String, Facts::Method) -> bool
+
+      # The attributes of every subclass of ActiveSupport::CurrentAttributes
+      # the app defines, each as a reader Rails generates on the instance
+      # and on the class. The rounds type the reader from its writes
+      # (CurrentAttributes), under a hidden signature alone.
+      # @rbs stated: Hash[String, CurrentAttributes::Stated]
+      # : (Hash[String, CurrentAttributes::Stated]) -> Array[CurrentAttributes::Attribute]
+      def current_attributes: (Hash[String, CurrentAttributes::Stated]) -> Array[CurrentAttributes::Attribute]
+
+      # The names of the methods that the app's files define on the class.
+      # @rbs owner: String
+      # : (String) -> Array[String]
+      def own_names: (String) -> Array[String]
+
+      # Why the texts do not show every write of an attribute, nil where they
+      # may: what its class, a class below, or a module of either defines.
+      # @rbs space: Facts::Namespace
+      # @rbs name: String
+      # @rbs stated: CurrentAttributes::Stated
+      # @rbs spaces: Array[Facts::Namespace]
+      # : (Facts::Namespace, String, CurrentAttributes::Stated, Array[Facts::Namespace]) -> String?
+      def current_open: (Facts::Namespace, String, CurrentAttributes::Stated, Array[Facts::Namespace]) -> String?
+
       private
 
       # Adds the methods the view class of the name declares for the views
