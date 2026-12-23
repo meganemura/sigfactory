@@ -1,1 +1,0 @@
-- With `SIGFACTORY_INITIALIZE_ARGUMENTS=1`, an unresolved constructor call whose arguments cannot bind need not keep an initializer's parameters untyped. The switch requires a single class, direct construction and known values at every matching call. It also withholds types where indirect construction, allocation or revival is possible. It is off by default.
