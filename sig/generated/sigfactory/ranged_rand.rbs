@@ -33,10 +33,15 @@ module Sigfactory
 
     # Whether a text may put another method in place of Ruby's: it defines
     # one of the name, or holds a string that is the name or is code that
-    # may give it to a method. A sentence with the word in it does not.
+    # may give it to a method. A sentence with the word in it does not, and
+    # neither does the key of `params[:rand]`.
     # @rbs text: String
     # : (String) -> bool
     def self.replaced?: (String) -> bool
+
+    # @rbs arguments: Prism::ArgumentsNode?
+    # : (Prism::ArgumentsNode?) -> bool
+    def self.key?: (Prism::ArgumentsNode?) -> bool
 
     # Whether the checker may have refused the code for the nil of a `rand`.
     # @rbs diagnostic: Diagnostic

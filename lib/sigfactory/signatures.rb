@@ -685,6 +685,20 @@ module Sigfactory
       [writer.mixed_helpers, ->(name) { writer.known?(name) }]
     end
 
+    # What self is in the defs of each module that RBS can give no self type,
+    # by the module (ModuleSelf). With typed, each module that has one and is
+    # held by more than one class: the self type is what those classes have
+    # in common, and each of them may answer more.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs contracts: Array[Contracts::Contract]
+    # @rbs typed: bool
+    #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract], ?typed: bool) -> Hash[String, String]
+    def self.module_selves(facts, declared, outlines, contracts, typed: false)
+      Writer.new(facts, declared, outlines, contracts, files: false).module_selves(typed)
+    end
+
     # What TestHelperSelf asks of the classes that hold a module of the
     # tests.
     # @rbs facts: Facts
@@ -929,6 +943,15 @@ module Sigfactory
         else
           namespaces[name] = read.with(self_type: patched_base(facts, declared, read))
         end
+      end
+      # `URLS = Rails.application.routes.url_helpers` gives that module the
+      # constant's name. No text opens it, so the booted app's word is all
+      # there is, and a module inherits nothing from a parent.
+      facts.route_extensions.each do |name|
+        named = namespaces.fetch(name, nil) or next
+        next unless named.kind == "module" && outlines.none? { _1.name == name }
+
+        namespaces[name] = named.with(extends: named.extends | [Outline::ROUTES])
       end
       # A module of the source that Object or Kernel mixes in cannot have
       # Object for its self, which RBS gives a module that names none: the
@@ -2086,6 +2109,31 @@ module Sigfactory
             methods: namespace_of(name).defined_methods.reject(&:singleton).to_h { [_1.name, _1.parameters] }
           )
         end
+      end
+
+      # The union of the objects that hold each module of the app with no
+      # self type: an instance of a class that includes it, and a class or
+      # module that extends itself with it. A holder below another adds
+      # nothing. A helper of the views has its own notes (HelperSelf).
+      # @rbs typed: bool
+      #: (bool) -> Hash[String, String]
+      def module_selves(typed)
+        spaces = @facts.namespaces + @facts.patches
+        lines = spaces.map(&:name).uniq.to_h { [_1, lineage([_1])] }
+        classes = spaces.select { _1.kind == "class" }.map(&:name).uniq
+        extended = spaces.to_h { [_1.name, lineage(_1.extends)] }
+        @facts.namespaces.select { _1.kind == "module" }.map(&:name).uniq.filter_map do |name|
+          next if outside?(name) || !known?(name) || self_typed?(name) != typed || @declared.self_type?(name) || mixed_helper?(name)
+
+          held = [
+            [classes.select { lines.fetch(_1).include?(name) }, ->(each) { "::#{each}" }],
+            [extended.select { |_, all| all.include?(name) }.keys, ->(each) { "singleton(::#{each})" }]
+          ] #: Array[[Array[String], ^(String) -> String]]
+          types = held.flat_map do |holders, written|
+            holders.reject { |each| ((lines.fetch(each) - [each]) & holders).any? || !known?(each) }.map { "#{written.call(_1)} & ::#{name}" }
+          end
+          [name, types.join(" | ")] if types.size > (typed ? 1 : 0)
+        end.to_h
       end
 
       #: () -> TestHelperSelf::Known

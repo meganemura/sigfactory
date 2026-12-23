@@ -4,7 +4,9 @@
 require "prism"
 require_relative "closed_world"
 require_relative "diagnosis"
+require_relative "outline"
 require_relative "parameters"
+require_relative "redefined"
 
 module Sigfactory
   # Finds the refusals that speak of the elements of `Array(value)` where
@@ -61,6 +63,7 @@ module Sigfactory
     # @rbs @untyped: Hash[String, bool]
     # @rbs @code: Hash[String, String]
     # @rbs @replaced: Hash[Symbol, bool]
+    # @rbs @definitions: Array[Redefined::Definition]?
     # @rbs @text: ^(String) -> String?
     # @rbs @programs: Hash[String, Prism::Node]
 
@@ -190,16 +193,33 @@ module Sigfactory
       node.name == WRAPS.to_sym && @untyped.fetch("#{path}:#{node.location.start_line}", false)
     end
 
-    # Whether the app may give the method another body while it runs, on any
-    # class: a module with the name may be mixed into a list.
+    # Whether the app gives the method another body in sight, on any class: a
+    # module with the name may be mixed into a list. A name that the text
+    # computes, as `class_eval` of a string does, counts where the same text
+    # spells the method's name: the checker refuses a right call on `bot` and
+    # a wrong one alike, so a place that only might define the name is no
+    # reason to print either.
     # @rbs name: Symbol
     #: (Symbol) -> bool
-    def replaced?(name) = @replaced.fetch(name) { @replaced[name] = ClosedWorld.may_replace?(@code, name.to_s) }
+    def replaced?(name)
+      @replaced.fetch(name) do
+        @replaced[name] = definitions.any? { |definition| ClosedWorld.gives_in_sight?(definition, name.to_s) { Outline.spelled_names(Prism.parse(@code.fetch(definition.path)).value, [name.to_s]).to_set } }
+      end
+    end
+
+    # The definitions of the texts that may give a name, without the ones
+    # whose module holds only names that another text defines
+    # (ClosedWorld.may_replace?).
+    #: () -> Array[Redefined::Definition]
+    def definitions
+      @definitions ||= Redefined.definitions(@code).reject { _1.names.nil? && _1.label.start_with?("prepend", "load of a computed path") }
+    end
 
     # Whether the code does nothing but call the locals named and what their
     # calls give, with literals. It writes no local, leaves no block early,
     # and calls nothing on self, as `binding` is, or on a name from outside,
-    # which may be the list that is walked.
+    # which may be the list that is walked, but for a reader that no list
+    # has, as `room.id`.
     # @rbs node: Prism::Node?
     # @rbs locals: Array[Symbol]
     #: (Prism::Node?, Array[Symbol]) -> bool
@@ -207,9 +227,17 @@ module Sigfactory
       case node
       when nil, Prism::ItLocalVariableReadNode then true
       when Prism::LocalVariableReadNode then locals.include?(node.name) || node.name.match?(/\A_[1-9]\z/)
-      when Prism::CallNode then !node.receiver.nil? && !node.attribute_write? && (node.block.nil? || plain?(node.block)) && [node.receiver, node.arguments].all? { quiet?(_1, locals) }
+      when Prism::CallNode then asks?(node) || !node.receiver.nil? && !node.attribute_write? && (node.block.nil? || plain?(node.block)) && [node.receiver, node.arguments].all? { quiet?(_1, locals) }
       else QUIET.include?(node.class) && node.compact_child_nodes.all? { quiet?(_1, locals) }
       end
+    end
+
+    # Whether the call only asks a local for something that no list answers:
+    # with no argument, no block, and a name that says no change.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def asks?(node)
+      node.receiver.is_a?(Prism::LocalVariableReadNode) && node.arguments.nil? && node.block.nil? && node.name.match?(/\A[a-z]\w*\??\z/) && !Array.method_defined?(node.name)
     end
 
     # Whether the block is a name alone, `&:name`.

@@ -201,8 +201,8 @@ class ImplementsTest < Minitest::Test
             printable.count
           end
 
-          def short = printable.first
-        end
+          def short ; printable.first # @type self: singleton(::Order)
+      end;end
       end
 
       module Plain
@@ -305,7 +305,7 @@ class ImplementsTest < Minitest::Test
   def test_the_methods_of_a_module_one_model_includes_run_on_the_model
     self_of = ->(name) { name == "Rankable" ? "::Order" : nil }
     assert_equal <<~RUBY, annotate(<<~RUBY, self_of: self_of)
-      module Rankable
+      module Rankable # @type instance: ::Order
         def rank # @type self: ::Order
           siblings.count
         end

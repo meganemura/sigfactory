@@ -36,7 +36,8 @@ module Sigfactory
 
     # Whether a text may put another method in place of Ruby's: it defines
     # one of the name, or holds a string that is the name or is code that
-    # may give it to a method. A sentence with the word in it does not.
+    # may give it to a method. A sentence with the word in it does not, and
+    # neither does the key of `params[:rand]`.
     # @rbs text: String
     #: (String) -> bool
     def self.replaced?(text)
@@ -48,10 +49,17 @@ module Sigfactory
         when Prism::DefNode then return true if node.name == :rand
         when Prism::SymbolNode, Prism::StringNode then return true if NAMED.match?(node.unescaped.scrub)
         end
-        waiting.concat(node.compact_child_nodes)
+        inner = node.compact_child_nodes
+        inner = inner.reject { _1.equal?(node.arguments) } if node.is_a?(Prism::CallNode) && node.name == :[] && key?(node.arguments)
+        waiting.concat(inner)
       end
       false
     end
+
+    # @rbs arguments: Prism::ArgumentsNode?
+    #: (Prism::ArgumentsNode?) -> bool
+    def self.key?(arguments) = (arguments&.arguments || []).all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+    private_class_method :key?
 
     # Whether the checker may have refused the code for the nil of a `rand`.
     # @rbs diagnostic: Diagnostic
