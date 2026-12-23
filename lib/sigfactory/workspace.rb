@@ -4274,7 +4274,7 @@ module Sigfactory
       sent_names = CollectionFlow.named(texts.values) | (directive ? [CollectionFlow::ANY_NAME] : [])
       unheld = CollectionFlow.held_hashes(texts.values).last
       made = CollectionFlow::UNTYPED
-      collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1")
+      collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1")
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
       # A def that reads a changed collection keeps its types where the
       # checker can be told that the elements are in doubt.
@@ -4406,7 +4406,7 @@ module Sigfactory
         grown = made.with_more(now)
         if grown != made
           made = grown
-          collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1", typed: grown)
+          collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, texts:, result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1", typed: grown)
           filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
         end
         bases = collections.doubtful.keys.map(&:first).uniq.to_h { [_1, project.noted_text(_1)] } #: Hash[String, String]

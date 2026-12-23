@@ -5705,8 +5705,11 @@ module Sigfactory
         end
         unsaid_methods.each { |name, text| (texts[Signatures.path_of(name)] ||= []) << text }
         if @facts.reads_tests?
+          # What a contract types on the class stands beside the app's code
+          # already, and the tests read that file too.
+          told = @facts.patches.to_set(&:name)
           @facts.test_patches.each do |patch|
-            text = patched(patch)
+            text = patched(patch, answers: !told.include?(patch.name))
             (texts[File.join(TESTS_PATH, Signatures.path_of(patch.name))] ||= []) << text if text
           end
         end
@@ -5895,8 +5898,9 @@ module Sigfactory
       # add to it. A module that takes type arguments cannot be mixed in
       # without them, and one no signature knows has no skeleton to mix in.
       # @rbs patch: Facts::Patch
-      #: (Facts::Patch) -> String?
-      def patched(patch)
+      # @rbs answers: bool
+      #: (Facts::Patch, ?answers: bool) -> String?
+      def patched(patch, answers: true)
         # The skeleton of one that sigfactory writes has all of it.
         return nil if !@declared.declared?(patch.name) || outside?(patch.name)
 
@@ -5928,7 +5932,7 @@ module Sigfactory
           end
         end
         lines = patch.includes.select(&mixable.(:include)).map { "include ::#{_1}" } + patch.extends.select(&mixable.(:extend)).map { "extend ::#{_1}" } +
-                patch.prepends.select(&mixable.(:prepend)).map { "prepend ::#{_1}" } + patched_methods(patch) + library_methods(patch)
+                patch.prepends.select(&mixable.(:prepend)).map { "prepend ::#{_1}" } + patched_methods(patch) + library_methods(patch, answers:)
         # Every declaration of a class gives the same type parameters.
         params = @declared.type_params(patch.name)
         lines.empty? ? nil : "#{patch.kind} ::#{name}#{"[#{params.join(", ")}]" unless params.empty?}\n#{Signatures.indent(lines)}\nend\n"
@@ -5961,9 +5965,12 @@ module Sigfactory
       # The methods the library defines on the class itself that no signature
       # declares, here or where Ruby would find them, untyped, so a call to one
       # is not a missing method. One the app also defines is the app's.
+      # What a contract types on a method the class only inherits is left out
+      # without answers.
       # @rbs patch: Facts::Patch
-      #: (Facts::Patch) -> Array[String]
-      def library_methods(patch)
+      # @rbs answers: bool
+      #: (Facts::Patch, answers: bool) -> Array[String]
+      def library_methods(patch, answers:)
         # A model's own signature writes what Rails defines on it, such as
         # its scopes.
         return [] if @facts.model(patch.name)
@@ -5993,7 +6000,8 @@ module Sigfactory
         end
         # What a contract types on the class of an ancestor's def says more
         # than the ancestor, whose own signature holds for every other class.
-        written += answered(patch.name).filter_map do |name, type|
+        typed_here = answers ? answered(patch.name) : [] #: Array[[String, String]]
+        written += typed_here.filter_map do |name, type|
           next if @declared.member?(patch.name, :instance, name) || [*patch.library_methods, *patch.defined_methods].any? { _1.name == name && !_1.singleton }
 
           typed += 1
