@@ -281,7 +281,7 @@ module Sigfactory
           words.each do |word|
             next unless word.include?("\0") && word.match?(/[^\0]/)
 
-            found << [/\A#{word.split("\0", -1).map { Regexp.escape(_1) }.join("\\w*")}\z/, "#{path}:#{node.location.start_line}"]
+            found << [/\A#{word.split("\0", -1).map { Regexp.escape(_1) }.join(".*")}\z/, "#{path}:#{node.location.start_line}"]
           end
         end
         found

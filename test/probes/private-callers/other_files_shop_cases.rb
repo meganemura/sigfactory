@@ -5,7 +5,7 @@
 # crontab, a workflow, or a list of jobs hands to a program, and a name with
 # a letter outside ASCII. Each writes :odd where the class writes 1.
 # Bin00 has no other caller, and keeps its type.
-writer = ->(name) { "class #{name}\n  def one = self.held_#{name.downcase} = 1\n\n  private\n\n  attr_accessor :held_#{name.downcase}\nend\n" }
+writer = ->(name) { "class #{name}\n  def one\n    self.held_#{name.downcase} = 1\n  end\n\n  private\n\n  def held_#{name.downcase}=(item)\n    @kept = item\n  end\nend\n" }
 built = ->(name) { "class #{name}\n  attr_reader :held_#{name.downcase}\n\n  def self.one = new(1)\n\n  def initialize(item)\n    @held_#{name.downcase} = item\n  end\nend\n" }
 write = ->(name) { "#{name}.new.instance_eval { self.held_#{name.downcase} = :odd }" }
 CLASSES = {
