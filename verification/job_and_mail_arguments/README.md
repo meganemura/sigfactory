@@ -23,3 +23,11 @@ At commit d0505ec133835579ba4e4dcf2180d7c00df0b68e with scarp, the 12 wrong form
 - `new("wide").enqueue` in a block that the job runs on itself: `j_own_block_new`, `j_own_block_class`.
 - The name `perform` handed on by `delegate`, `inject`, `to_enum`, and `:perform.to_proc`: `j_delegated`, `j_name_folded`, `j_name_enum`, `j_name_proc`.
 - The list taken from `instance_values`: `j_values_key`, `j_values_fetch`, `j_values_each`.
+
+`late_forms.rb` writes 46 more, around what counts as a change after the boot. At commit c7845975e13926a68fe9906914d511cb1ba1103d with scarp, 23 are untyped, `m_def_on_class` has a type that holds the value, 8 reach the class with no constant (`j_above_*`, `j_record_above_late`), which is the stated premise on a library's values, and 14 are wrong:
+
+- Rails' class under another constant that the boot sets: `j_held_constant`, `j_held_top`, `j_held_arguments`, `j_held_arguments_block`, `j_held_record`.
+- Code that is taken for the boot and runs later: a block of the app's own `configure`, `setup`, or `each`, a load hook of the app's own, and a file below `config/` that a method loads (`j_configure_later`, `j_setup_later`, `j_each_later`, `j_hook_later`, `j_loaded_later`).
+- `ActiveRecord::Relation.prepend` in a method: `j_relation_late`.
+- `Module.include(*[Widens])`: `j_roots_splat`.
+- `job.with(arguments: ["wide"]) { ... }`: `j_with_attributes`, `j_with_self`.
