@@ -1903,3 +1903,4 @@ CASES.merge!({
   R
 })
 load File.join(__dir__, "overloads.rb")
+load File.join(__dir__, "maybe.rb")

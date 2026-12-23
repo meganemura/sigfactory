@@ -122,6 +122,23 @@ puts Label.shown(customer, detail)   # kind: "error", no method_decls
 
 Condition: the trial reads the files of `steepfile_for_renames`, or a parameter takes no interface where a text outside the check calls a method of the name. The measure is one number an app: the calls of kind `error` in that document, without the interfaces and with them.
 
+## The fifth head: a caller that may pass nil
+
+0fe43818a lets nil through (`Interfaces::LET`) where a caller may pass it, in place of taking the interface away. `maybe.rb` has the cases.
+
+| family | cases | what they try | findings |
+| --- | --- | --- | --- |
+| `maybe` | 76 | `Order.first`, `find_by`, `[0]`, `&.`, an `if` with no else, a memo, a result, an instance variable, a rescue, a splat, a second parameter, a flag, a struct, `method_missing`, a method defined on one object | none, 64 typed |
+| `maybe_wrong` | 9 | a class without the methods, nil alone, a number, a text, with a caller that may pass nil beside it | 4 reported, 5 untyped, none let through |
+
+**One line takes every interface of the app away.** `&method(:shown)` in a block's place is refused with the words "as a block-pass-argument", which `REFUSED` does not read, and `refuted` finds no row for the line, so all rows go:
+
+```ruby
+[Order.first].each(&method(:shown))   # Cannot pass a value of type `^(::Sigfactory::_Needs_total) ...` as a block-pass-argument of type ...
+```
+
+With this line in the shop, `ReceiptPrinter`, `Restock`, `ShippingQuote`, and `ReceiptMailer` lose their interfaces too. Condition: a line that names an interface takes only the parameters with that interface away, and only a line that names none and calls no method of a row takes all of them.
+
 ## Run
 
 ```bash
