@@ -1,0 +1,1 @@
+- `sigfactory check` no longer reports a nil on an instance variable that `initialize` sets in every object, as `@errors = []`, or on what its reader gives. The type still holds the nil where some call of the app may build an object without `initialize`.
