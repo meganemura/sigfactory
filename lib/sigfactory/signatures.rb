@@ -2723,6 +2723,35 @@ module Sigfactory
         holders.fetch([owner, kind], Set.new).intersect?(holders.fetch([other, kind], Set.new))
       end
 
+      # Whether a class or module above the owner answers the method, the
+      # app's own aside: then a library may call it on the owner's objects.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      #: (String, bool, String) -> bool
+      def library_above?(owner, singleton, method)
+        ancestors_of(owner, singleton).any? { |name, kind| outside?(name) && answers?(name, kind, method) }
+      end
+
+      # Whether the class or module named holds a library's module.
+      # @rbs owner: String
+      # @rbs above: String
+      #: (String, String) -> bool
+      def holds?(owner, above) = ancestors_of(owner, false).any? { |name, _| name == above }
+
+      # The same of a module of the app: whether each class that holds it
+      # holds the other, since the module's own text runs on those alone.
+      # @rbs owner: String
+      # @rbs above: String
+      #: (String, String) -> bool
+      def held_with?(owner, above)
+        return true if holds?(owner, above)
+        return false unless namespace_named(owner)&.kind == "module"
+
+        classes = holders.fetch([owner, :instance], Set.new).filter_map { |name, side| name if side == :instance && namespace_named(name)&.kind == "class" }
+        classes.any? && classes.all? { holds?(_1, above) }
+      end
+
       # The modules of the app's own, as the pure step names owners.
       #: () -> Array[String]
       def own_modules = @facts.namespaces.select { _1.kind == "module" && !outside?(_1.name) }.map { "::#{_1.name}" }

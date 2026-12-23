@@ -450,6 +450,15 @@ module Sigfactory
     # : (Declarations, Facts, Array[Outline::Namespace]) -> Array[Diagnostic]
     def denied_claims: (Declarations, Facts, Array[Outline::Namespace]) -> Array[Diagnostic]
 
+    # The claims of a gem's own signature files that nothing in the gem
+    # defines. A method that only a test or a tool of the repository
+    # defines is none that the gem has, and an extension's methods are in
+    # no Ruby text.
+    # @rbs declared: Declarations
+    # @rbs claims: FalseSignatures::Claims
+    # : (Declarations, FalseSignatures::Claims) -> Array[FalseSignatures::Finding]
+    def undefined_claims: (Declarations, FalseSignatures::Claims) -> Array[FalseSignatures::Finding]
+
     # Every diagnostic of the files, each rewritten in the model's words
     # when the facts explain it, and what the app denies of the signature
     # files among them. With untyped, each call Steep could not check for
