@@ -2958,6 +2958,8 @@ module Sigfactory
           replaced ||= "#{extender.first}.#{name}" if extender
           mixed = library_ahead(owner, singleton, name)
           replaced ||= "#{mixed}#{singleton ? "." : "#"}#{name}" if mixed
+          handed = spread_ahead(owner, name, overrides) if overrides
+          replaced ||= handed
           library, how = above.find { |ancestor, how| !found.key?([ancestor, how == :singleton, name]) && answers?(ancestor, how, name) }
           # Where no signature declares the method this one overrides and no
           # contract types it, only the untyped skeleton sigfactory writes
@@ -3173,6 +3175,30 @@ module Sigfactory
         nil
       end
 
+      # A method of the name in a module that a text mixes into a value: the
+      # value may be a class below the owner, or an object of it.
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs overrides: Overrides
+      #: (String, String, Overrides) -> String?
+      def spread_ahead(owner, name, overrides)
+        return if overrides.spread.empty?
+
+        own = [owner, *ancestors_of(owner, false).map(&:first)].to_set { last_name(_1) }
+        any = overrides.spread.fetch(nil, nil)
+        found = overrides.spread.find do |mixed, _|
+          next if mixed.nil? || own.include?(mixed)
+
+          places = namespaces_by_last.fetch(mixed, [mixed])
+          lineage(places).any? { |each| !OBJECT_ANCESTORS.include?(each) && last_name(each) != last_name(owner) && answers?(each, :instance, name) }
+        end
+        return "#{found[0]}##{name}, which #{found[1]} mixes into a value," if found
+        return unless any
+
+        other = (@from_body || {}).each_key.find { |each, singleton, named| named == name && !singleton && each != owner && namespace_named(each)&.kind == "module" }
+        other && "#{other[0]}##{name}, which #{any} may mix into a value,"
+      end
+
       # What the texts mix into the class or module where no outline holds it.
       # @rbs name: String
       #: (String) -> Array[Overrides::Mixin]
@@ -3198,10 +3224,13 @@ module Sigfactory
         open = line.find { |held, _| loose.include?(held) }
         return "what #{open[0]} mixes in or inherits" if open
 
+        handed = spread_ahead(owner, name, overrides)
+        return handed.delete_suffix(",") if handed
+
         late = line.find { |held, kind| late_mixins(held).any? { (_1.how == :extend) == (kind == :singleton) } }
         return "what #{late[0]} mixes in" if late
 
-          back = BACK[name]
+        back = BACK[name]
         return "#{name}, which gives back what #{back} of the project's own gives" if back && (@from_body || {}).any? { |(other, side, called), _| called == back && !side && (other != owner || back != name) }
         return "#{name} of a class with no name, which is nil" if singleton && name == "name"
 
@@ -3216,7 +3245,6 @@ module Sigfactory
         root && "#{root}##{name}"
       end
 
-      # @rbs name: String
       # Whether an object of some class or module may answer with a method of
       # either owner: one stands above the other, or a class has both, as one
       # that inherits a class and includes a module does.

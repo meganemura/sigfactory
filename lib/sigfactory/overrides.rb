@@ -125,6 +125,7 @@ module Sigfactory
     # @rbs @spec_words: Set[String]
     # @rbs @taken: Hash[String, String]
     # @rbs @taken_any: String?
+    # @rbs @spread: Hash[String?, String]
 
     # The classes and modules of the unread texts.
     attr_reader :unread #: Array[Space]
@@ -132,6 +133,12 @@ module Sigfactory
     # What the texts mix in where no outline holds it, but for what goes into a
     # class or module whose ancestry the booted app gave.
     attr_reader :mixins #: Array[Mixin]
+
+    # The modules that a text mixes into what no constant names, as
+    # `low.include(Loud)` and `Class.new(Box) { include Loud }` do, by the last
+    # name, each with the place. That class or object may be any. The key is
+    # nil for a module that no constant names either.
+    attr_reader :spread #: Hash[String?, String]
 
     # The variables that an unread text writes, each with the place: by the
     # class and the name where the write is on self in a class statement, and
@@ -167,6 +174,8 @@ module Sigfactory
       @mixins = trees.each_value.flat_map { mixins_in(_1, [], false) }.uniq.reject do |each|
         settled.include?(each.host) || (!each.host.include?("::") && !held.include?(each.host) && known.include?(each.host)) || told.dig(each.host, each.how)&.include?(each.mixed)
       end
+      @spread = {}
+      trees.each { |path, tree| spread_in(path, tree, nil, false) }
       # The constant may hold any module.
       aliased = @mixins.select { written.include?(_1.mixed) }.to_set { last(_1.host) } #: Set[String]
       @loose.merge(outlines.map(&:name).select { aliased.include?(last(_1)) && !settled.include?(_1) })
@@ -517,6 +526,39 @@ module Sigfactory
         end
       end
       found + node.compact_child_nodes.flat_map { mixins_in(_1, nesting, false) }
+    end
+
+    # Records what the calls of include, extend, and prepend mix into a value.
+    # self is one but in the body of a class or module, where it is the class
+    # around (mixins_in). home is the last name of that class, and moved says
+    # that a def or a block stands between the call and its body. In the block
+    # of a hook that runs for each class that includes the module, such as
+    # `included do`, self stands below the module as any other host does.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs home: String?
+    # @rbs moved: bool
+    #: (String, Prism::Node, String?, bool) -> void
+    def spread_in(path, node, home, moved)
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        home = last(node.constant_path.slice)
+        moved = false
+      when Prism::DefNode, Prism::BlockNode, Prism::LambdaNode
+        moved = true
+      when Prism::CallNode
+        receiver = node.receiver
+        given = node.arguments&.arguments || [] #: Array[Prism::Node]
+        sent = Redefined::SENDS.include?(node.name) && (first = given.first).is_a?(Prism::SymbolNode) && Outline::MIXERS.include?(first.unescaped.to_sym)
+        own = receiver.nil? || receiver.is_a?(Prism::SelfNode)
+        if sent || (Outline::MIXERS.include?(node.name) && (own ? moved || home.nil? : !CONSTANT.match?(receiver&.slice.to_s)))
+          (sent ? given.drop(1) : given).each do |each|
+            named = each.is_a?(Prism::SelfNode) ? home : (last(each.slice) if CONSTANT.match?(each.slice))
+            @spread[named] ||= "#{path}:#{node.location.start_line}"
+          end
+        end
+      end
+      node.compact_child_nodes.each { spread_in(path, _1, home, moved) }
     end
 
     # The classes whose superclass is a struct made where they are opened, each

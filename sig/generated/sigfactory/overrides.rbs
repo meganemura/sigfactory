@@ -150,6 +150,8 @@ module Sigfactory
 
     @definitions: Array[Redefined::Definition]
 
+    @spread: Hash[String?, String]
+
     @taken_any: String?
 
     @taken: Hash[String, String]
@@ -162,6 +164,12 @@ module Sigfactory
     # What the texts mix in where no outline holds it, but for what goes into a
     # class or module whose ancestry the booted app gave.
     attr_reader mixins: Array[Mixin]
+
+    # The modules that a text mixes into what no constant names, as
+    # `low.include(Loud)` and `Class.new(Box) { include Loud }` do, by the last
+    # name, each with the place. That class or object may be any. The key is
+    # nil for a module that no constant names either.
+    attr_reader spread: Hash[String?, String]
 
     # The variables that an unread text writes, each with the place: by the
     # class and the name where the write is on self in a class statement, and
@@ -304,6 +312,19 @@ module Sigfactory
     # @rbs body: bool
     # : (Prism::Node, Array[String], bool) -> Array[Mixin]
     def mixins_in: (Prism::Node, Array[String], bool) -> Array[Mixin]
+
+    # Records what the calls of include, extend, and prepend mix into a value.
+    # self is one but in the body of a class or module, where it is the class
+    # around (mixins_in). home is the last name of that class, and moved says
+    # that a def or a block stands between the call and its body. In the block
+    # of a hook that runs for each class that includes the module, such as
+    # `included do`, self stands below the module as any other host does.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs home: String?
+    # @rbs moved: bool
+    # : (String, Prism::Node, String?, bool) -> void
+    def spread_in: (String, Prism::Node, String?, bool) -> void
 
     # The classes whose superclass is a struct made where they are opened, each
     # with that call as written.
