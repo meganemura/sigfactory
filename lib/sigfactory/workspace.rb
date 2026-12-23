@@ -3356,7 +3356,9 @@ module Sigfactory
         @hypotheses = [STATIC_HYPOTHESIS] if static.size < redefined.size
         redefined = static
       else
-        redefined = OtherBodies.reasons(every_text, late, elsewhere.given, hierarchy.modules).merge(redefined)
+        # A module's own defs count where the boot ran them too: code may mix
+        # it in later.
+        redefined = OtherBodies.reasons(every_text, plain? ? late : Redefined.definitions(every_text), elsewhere.given).merge(redefined)
       end
       sets = Workspace.variable_sets(apart.merge(texts), responders: responders(texts, facts))
       everywhere = Workspace.on_every_object(hierarchy, facts)

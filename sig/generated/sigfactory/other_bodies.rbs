@@ -30,20 +30,38 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs mixed: Set[String]? -- the last names of the modules mixed in late, nil for any
-    # @rbs modules: Set[String] -- the full names of the modules
-    # : (Hash[String, String], Array[Redefined::Definition], Set[String]?, Set[String]) -> Hash[[String, Integer], String]
-    def self.reasons: (Hash[String, String], Array[Redefined::Definition], Set[String]?, Set[String]) -> Hash[[ String, Integer ], String]
+    # : (Hash[String, String], Array[Redefined::Definition], Set[String]?) -> Hash[[String, Integer], String]
+    def self.reasons: (Hash[String, String], Array[Redefined::Definition], Set[String]?) -> Hash[[ String, Integer ], String]
+
+    # Whether code puts a module into a class that the text does not name. The
+    # class methods of a concern go where the concern goes.
+    # @rbs owner: String
+    # @rbs mixed: Set[String]?
+    # @rbs placed: Set[String]
+    # : (String, Set[String]?, Set[String]) -> bool
+    def self.put?: (String, Set[String]?, Set[String]) -> bool
+
+    # The modules mixed in late with those that they hold, nil for any: a
+    # module takes the ones of its own along.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs mixed: Set[String]
+    # : (Hash[String, Prism::Node], Set[String]) -> Set[String]?
+    def self.held: (Hash[String, Prism::Node], Set[String]) -> Set[String]?
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def self.constant: (Prism::Node?) -> String?
 
     # The last names of the modules that the texts read only to mix them into
     # a class that stands there: one written before the call, by a name that
-    # no text gives another class, or the one whose body holds the call. The
+    # no text gives another class or a module, or the one whose body holds the call. The
     # call is a statement of that body, or of the top of a text: one in a def
     # runs after the signatures are read.
-    # @rbs texts: Hash[String, String]
+    # @rbs trees: Hash[String, Prism::Node]
     # @rbs renamed: Array[String]
     # @rbs any: Set[String]?
-    # : (Hash[String, String], Array[String], Set[String]?) -> Set[String]
-    def self.placed: (Hash[String, String], Array[String], Set[String]?) -> Set[String]
+    # : (Hash[String, Prism::Node], Array[String], Set[String]?) -> Set[String]
+    def self.placed: (Hash[String, Prism::Node], Array[String], Set[String]?) -> Set[String]
 
     # @rbs receiver: Prism::Node?
     # @rbs place: Symbol?
@@ -69,7 +87,7 @@ module Sigfactory
     # that may be any class, and nil for one that is none of the project's.
     # @rbs value: Prism::Node
     # : (Prism::Node) -> Set[String]?
-    def self.held: (Prism::Node) -> Set[String]?
+    def self.named: (Prism::Node) -> Set[String]?
 
     # @rbs name: String
     # : (String) -> String
