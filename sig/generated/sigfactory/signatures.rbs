@@ -1605,11 +1605,15 @@ module Sigfactory
       # owners of the methods that the checker found, each with whether it is
       # a class method: a definition there is the one that the checker read. It
       # takes nil where no one says what the checker found, as for the `:to_s`
-      # of `map(&:to_s)`, and then looks for the first method itself.
+      # of `map(&:to_s)`, and then looks for the first method itself. given
+      # holds the last names of the modules that code gives to objects of
+      # classes that no fact names, or nil for any (ReplacedCalls#given): the
+      # class of such an object may answer any name first.
       # @rbs overrides: Overrides
       # @rbs ran: ^(Redefined::Definition) -> bool
-      # : (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, bool, String, Set[[String, bool]]?) -> String?
-      def answering_first: (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, bool, String, Set[[ String, bool ]]?) -> String?
+      # @rbs given: Set[String]?
+      # : (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[String, bool]]?) -> String?
+      def answering_first: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[ String, bool ]]?) -> String?
 
       # The classes and modules where Ruby looks for a method from a class or
       # module, itself first, and those where it looks as well on the objects of
