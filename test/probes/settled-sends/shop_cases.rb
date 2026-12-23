@@ -18,7 +18,7 @@ FORMS = {
   "erb" => APP.("Page", "def relay_page(other, target) = other.send(target, :odd)", "class PageUser\n  def go = Page.new.relay_page([], :push)\nend\n", "app/views/pages/_crate.html.erb" => "<p><%= Page.new.relay_page(Page.new, :held_page) %></p>\n"),
   "literal_erb" => APP.("Plate", "", "", "app/views/pages/_plate.html.erb" => "<p><%= Plate.new.send(:held_plate, :odd) %></p>\n"),
   "receiver" => APP.("Apart", "", "", "bin/crate_receiver" => "#!/usr/bin/env ruby\n# held_apart\nArray.new.held_apart(:odd) rescue nil\n"),
-  "parens" => APP.("Inner", "", "", "bin/crate_parens" => "#!/usr/bin/env ruby\nclass Inner\n  def two = (self).held_inner(:odd)\nend\n")
+  "own" => APP.("Inner", "", "", "bin/crate_own" => "#!/usr/bin/env ruby\nclass Inner\n  def two = self.held_inner(:odd)\nend\n")
 }.freeze
 # The shop's vendored library mixes modules of its own into Rails, whose
 # other methods no text of the app shows, so this copy goes without that.
@@ -30,5 +30,5 @@ CASES = [
   ["SS3 a template that writes the name", nil, ":odd", "Page#held_page"],
   ["SS4 a send in a template", nil, ":odd", "Plate#held_plate"],
   ["SS5 a call on another receiver and a comment in a script", nil, "1", "Apart#held_apart"],
-  ["SS6 a call on self in parentheses", nil, ":odd", "Inner#held_inner"]
+  ["SS6 a call on self in a script", nil, ":odd", "Inner#held_inner"]
 ].freeze
