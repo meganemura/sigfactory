@@ -7,8 +7,8 @@ A row is a claim on the callers: a value without what the row asks for makes the
 ## The files
 
 - `candidates.rb` reads the core signatures of the rbs gem and lists the places. A signature is where a claim comes from and never why it holds.
-- `samples.rb` holds the receivers and some eighty values, among them objects that answer one conversion alone.
-- `conformance.rb` calls each method with each value at each place, with a block and without, and with every other argument at values that may end the call early (nil, a place past the end, an empty text), each method in a process of its own. It writes which calls came back, by the shape of the call: how many arguments, and whether a block.
+- `samples.rb` holds the receivers and some 270 values, among them objects that answer one conversion alone, texts and symbols that name something (a date, a signal, a place to seek from), numbers that answer `coerce`, and proxies that answer everything.
+- `conformance.rb` calls each method with each value at each place, with a block and without, and with every other argument at values that may end the call early (nil, a place past the end, an empty text), each method in a process of its own. A value on which a call does not end counts as one that the place takes. It writes which calls came back, by the shape of the call: how many arguments, and whether a block.
 - `rows.rb` joins the candidates with what each Ruby said. A place is kept where every value that came back on some Ruby fits the row. A row names the shapes of the call it was seen with, and shapes that ask for different things get a row each: `5.upto(value)` with no block gives an Enumerator and reads nothing, and `text.rindex(part, at)` returns before it reads `part` where `at` is outside the text. A row that a plain object fits is left out unless it is on the list of places that take any value, which was read by hand from Ruby's sources.
 
 ```sh
