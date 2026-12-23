@@ -229,6 +229,10 @@ module Sigfactory
 
     ANY_MODULE: String
 
+    # What an example of RSpec's begins an expectation with. An example
+    # answers it, and no class does.
+    EXPECTING: Array[Symbol]
+
     # What the boot ran of the blocks that a text hands to a call: the load
     # hooks it ran, each with the one class it ran on or nil for several,
     # and the names of the calls with a block and of the constants, of those

@@ -36,6 +36,16 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[String, String]
     def self.named: (Hash[String, String]) -> Hash[String, String]
 
+    # The paths of the constants whose blocks a text gives to a loader.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.paths: (String) -> Array[String]
+
+    # The path that a call gives a loader's on_load, nil for any other node.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.path: (Prism::Node) -> String?
+
     # The text with its blocks changed, nil where it has none.
     # @rbs text: String
     # : (String) -> String?
