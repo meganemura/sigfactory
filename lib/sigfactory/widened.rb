@@ -69,7 +69,7 @@ module Sigfactory
 
     # Ruby's own classes, whose methods make each collection they give anew,
     # but for the ones that give back the receiver or an element of it.
-    OWN = /\A::(?:Array|Hash|Set|String|Symbol|Integer|Float|Range|Enumerable|Enumerator(?:::Lazy)?|MatchData|Regexp)[#.]/ #: Regexp
+    OWN = /\A::(?:Array|Hash|Set|String|Symbol|Integer|Float|Range|Enumerable|Enumerator(?:::Lazy)?|MatchData|Regexp|Random|Time|Date|Math|SecureRandom)[#.]/ #: Regexp
 
     # What a call of Kernel's raise reached: it gives no value.
     ENDS = [["::Kernel#raise"], ["::Kernel#fail"], ["::Object#raise"], ["::Object#fail"]].freeze #: Array[Array[String]]
@@ -506,6 +506,17 @@ module Sigfactory
       !found.empty? && found.all? { |row| (type = row.receiver_type) && !type.include?("untyped") && type.scan(/::[A-Z][\w:]*/).all? { PLAIN.include?(_1) } } ? :none : :typed
     end
 
+    # What becomes of a value that another one holds or may be, by the use of
+    # that one: its type there has the type of the value in it.
+    # @rbs outer: Prism::Node
+    # @rbs above: Hash[Prism::Node, Prism::Node]
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # @rbs writes: Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]
+    #: (Prism::Node, Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]) -> (:none | :named | :typed)
+    def within(outer, above, rows, writes)
+      use(outer, above, rows, writes) == :typed ? :typed : :named
+    end
+
     # What becomes of a value: none where it holds no collection whose
     # elements have a type, or nothing takes it; named where it only goes to
     # a name or out of the def, which a note or type widens; and typed where
@@ -543,17 +554,19 @@ module Sigfactory
         pairs = above.fetch(outer, nil)
         call = pairs.is_a?(Prism::KeywordHashNode) && (around = above.fetch(pairs, nil)) && above.fetch(around, nil)
         key = outer.key
+        return within(outer, above, rows, writes) if pairs.is_a?(Prism::HashNode)
         return :typed unless call.is_a?(Prism::CallNode) && key.is_a?(Prism::SymbolNode) && outer.value.equal?(node)
 
         found = rows.fetch([call.location.start_line, call.name.to_s], [])
         taken(found.map { |row| row.keywords.fetch(key.unescaped, nil) if row.spread.nil? })
+      when Prism::ArrayNode, Prism::HashNode, Prism::OrNode, Prism::AndNode then within(outer, above, rows, writes)
       when Prism::LocalVariableWriteNode
         found = writes.fetch([outer.location.start_line, outer.location.start_character_column], [])
         taken = taken(found.map(&:type))
         return taken unless taken == :typed && !found.empty? && found.none? { wide?(_1.type) }
 
         above.fetch(outer, nil).is_a?(Prism::StatementsNode) ? :named : :typed
-      when Prism::InstanceVariableWriteNode then above.fetch(outer, nil).is_a?(Prism::StatementsNode) ? :named : :typed
+      when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode then above.fetch(outer, nil).is_a?(Prism::StatementsNode) ? :named : :typed
       when Prism::StatementsNode
         return :none unless outer.body.last.equal?(node)
 
