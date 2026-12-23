@@ -94,6 +94,25 @@ class NeedsTest < Minitest::Test
     assert_equal({ "title" => true }, needs("x&.title", reading: :falsy))
   end
 
+  # `x || other` is x where x is neither nil nor false, and `x && other` is
+  # x where it is one of them. Every other value there is not the caller's.
+  def test_a_value_that_stands_in_for_nil_is_asked_nothing_of_the_parameter
+    asked = ->(body) { %i[value null falsy].select { |reading| needs(body, reading:).key?("title") } }
+
+    assert_equal %i[value], asked.("(x || other).title")
+    assert_equal %i[value], asked.("y = x || other\ny.title")
+    assert_equal %i[value], asked.("(x || other || 1).title")
+    assert_equal %i[null falsy], asked.("(x && other).title")
+    assert_empty asked.("(other || x).title")
+    assert_empty asked.("(other && x).title")
+    assert_empty asked.("(x || (y = x)).name")
+
+    targets = ->(_, call) { call.name == :keep ? ["::Q#keep"] : [] }
+    text = "class Q\n  def m(x) = keep(x || 1, a: x || 2)\n  def keep(one, a:) = [one.title, a.size]\nend\n"
+    found = Needs.new({ "q.rb" => text }, targets).of("::Q#m", 0)
+    assert_equal({ value: %w[size title], null: [], falsy: [] }, found.transform_values { _1.keys.sort })
+  end
+
   # A write may put another value in the name, and code that runs later may
   # write it at any time.
   def test_a_name_that_may_hold_another_value_is_not_the_parameter

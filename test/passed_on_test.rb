@@ -36,10 +36,13 @@ class PassedOnTest < Minitest::Test
     assert_equal %w[x y k], marked("keep(x, y)\nkeep(k:)")
     assert_equal %w[x y], marked("keep(a: x)\nif rand > 1\n  keep(x)\nend\n[1].each { keep(y) }")
     assert_equal %w[x], marked("keep((1), x)")
+    assert_equal %w[x], marked("keep(x || 1)")
+    assert_equal %w[x], marked("keep(a: x || y || 1, b: y)\nkeep(x)")
   end
 
   def test_a_body_that_does_another_thing_with_the_value
-    ["x", "keep(x)\nx", "keep(x.name)", "keep(x)\nx.name", "keep(\"\#{x}\")", "keep([x])", "keep(*x)", "keep(**x)", "keep(&x)", "keep(x) if x", "@x = x\nkeep(x)", "x = 1\nkeep(x)", "keep(x)\nsuper",
+    ["keep(1 || x)", "keep(x && 1)", "keep(x || x)", "keep(x || x.name)", "keep([x || 1])", "x || 1",
+     "x", "keep(x)\nx", "keep(x.name)", "keep(x)\nx.name", "keep(\"\#{x}\")", "keep([x])", "keep(*x)", "keep(**x)", "keep(&x)", "keep(x) if x", "@x = x\nkeep(x)", "x = 1\nkeep(x)", "keep(x)\nsuper",
      "super(x)", "[1].each { |x| keep(x) }", "yield x", "keep(x => 1)", "keep(\"a\" => x)", "1", "keep(x, y = 1)"].each { |body| refute_includes marked(body), "x", body }
     assert_empty marked("keep(y)", "x = 1, y = x").grep("x")
     assert_empty marked("keep(x)", "x", typed: Set[["::Q", "m", "x"]])

@@ -115,5 +115,12 @@ module Sigfactory
     # @rbs parameter: Symbol
     # : (Prism::DefNode, Symbol) -> Array[[Prism::CallNode, Needs::place]]?
     def handed: (Prism::DefNode, Symbol) -> Array[[ Prism::CallNode, Needs::place ]]?
+
+    # Whether a node is a read of the parameter. In `parameter || other` the
+    # test does nothing with the value.
+    # @rbs node: Prism::node
+    # @rbs parameter: Symbol
+    # : (Prism::node, Symbol) -> bool
+    def named?: (Prism::node, Symbol) -> bool
   end
 end

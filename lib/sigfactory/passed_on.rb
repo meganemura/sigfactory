@@ -189,7 +189,7 @@ module Sigfactory
     #: (Prism::DefNode, Symbol) -> Array[[Prism::CallNode, Needs::place]]?
     def handed(node, parameter)
       found = [] #: Array[[Prism::CallNode, Needs::place]]
-      holds = ->(value) { value.is_a?(Prism::LocalVariableReadNode) && value.name == parameter } #: ^(Prism::node) -> bool
+      holds = ->(value) { named?(value, parameter) } #: ^(Prism::node) -> bool
       count = 0
       queue = [node.parameters, node.body].compact #: Array[Prism::node]
       while (current = queue.pop)
@@ -203,6 +203,19 @@ module Sigfactory
         queue.concat(current.compact_child_nodes)
       end
       found if count == found.size && !found.empty?
+    end
+
+    # Whether a node is a read of the parameter. In `parameter || other` the
+    # test does nothing with the value.
+    # @rbs node: Prism::node
+    # @rbs parameter: Symbol
+    #: (Prism::node, Symbol) -> bool
+    def named?(node, parameter)
+      case node
+      when Prism::OrNode then named?(node.left, parameter)
+      when Prism::LocalVariableReadNode then node.name == parameter
+      else false
+      end
     end
   end
 end
