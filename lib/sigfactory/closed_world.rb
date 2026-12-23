@@ -210,6 +210,8 @@ module Sigfactory
 
     # Calls that put a module's methods ahead of a class's own.
     MIXERS = [:include, :prepend, :extend, *MIXES_INTO].freeze #: Array[Symbol]
+    # A text with none of these words mixes nothing in.
+    MIXING = /\b(?:#{[*MIXERS, *SENDS, *METHOD_OBJECTS].join("|")})\b/ #: Regexp
 
     # Whether, after the app booted, something in the texts may answer the
     # name ahead of the method a library defines: a definition of the name

@@ -8,6 +8,7 @@ require_relative "folds"
 require_relative "given_names"
 require_relative "literal"
 require_relative "outline"
+require_relative "app_paths"
 require_relative "own_scripts"
 require_relative "redefined"
 
@@ -67,9 +68,8 @@ module Sigfactory
     READERS = %i[const_get const_defined? const_source_location autoload? private_constant public_constant deprecate_constant remove_const].freeze #: Array[Symbol]
     # The calls that only ask what class a value is of.
     KINDS = %i[is_a? kind_of? instance_of? === == !=].freeze #: Array[Symbol]
-    # What stands for the app's root in a path. No file name holds it, so
-    # what is put together from another folder never looks like the app's.
-    ROOT = "\0" #: String
+    # What stands for a part of a string that the text does not show.
+    ROOT = AppPaths::ROOT #: String
     # The calls that keep an argument, which may change it in place later.
     KEEPERS = %i[<< push append unshift prepend insert concat store []=].freeze #: Array[Symbol]
     # The constants Ruby itself sets when a script runs.
@@ -183,7 +183,7 @@ module Sigfactory
       # @rbs @linked: bool
       # @rbs @path: String?
       # @rbs @own: Set[String]?
-      # @rbs @following: Set[Symbol]
+
       # @rbs @known: Set[Prism::Node]
       # @rbs @spelled: Set[String]
       # @rbs @writes: Array[Write]
@@ -225,7 +225,7 @@ module Sigfactory
         @linked = linked
         @path = nil
         @own = nil
-        @following = Set.new
+
         @known = Set.new.compare_by_identity
         @spelled = Set.new(RUBYS)
         @defined = Set.new
@@ -634,7 +634,7 @@ module Sigfactory
         return unless node.name == :each && block.is_a?(Prism::BlockNode)
 
         given = globs(node.receiver)
-        return unless given.size == 1 && whole?(resolve(given.first))
+        return unless given.size == 1 && whole?(paths.resolve(given.first))
 
         nodes = [block.body].compact #: Array[Prism::Node]
         nodes.each { nodes.concat(_1.compact_child_nodes) }
@@ -670,117 +670,24 @@ module Sigfactory
         at = pattern&.scrub&.index(/[*?\[{\\]/)
         return false if @linked || pattern.nil? || !pattern.valid_encoding? || at.nil? || !pattern.end_with?(".rb")
 
-        folder = cleaned("#{pattern[0...at].to_s.rpartition("/").first}/")
+        folder = paths.cleaned("#{pattern[0...at].to_s.rpartition("/").first}/")
         return false if folder.nil? || folder == "." || folder.start_with?("..") || pattern[at..].to_s.include?("..")
 
         @skipped.none? { "#{_1}/".start_with?("#{folder}/") || folder.start_with?("#{_1}/") }
       end
 
-      # The path from the app's root that a value gives, nil where the text
-      # does not settle it. A path that starts at no known folder depends on
-      # where the process runs, or on Ruby's load path.
+      # The path from the app's root that a value gives (AppPaths).
       #: (Prism::Node?) -> String?
-      def placed(node) = cleaned(resolve(node))
+      def placed(node) = paths.placed(node)
 
-      #: (String?) -> String?
-      def cleaned(path)
-        path && path.valid_encoding? && path.start_with?("#{ROOT}/") && path.count(ROOT) == 1 ? Pathname(path.delete_prefix("#{ROOT}/").squeeze("/")).cleanpath.to_s : nil
-      end
-
-      # The text of a path, with ROOT for the app's root, nil where a part of
-      # it is not shown, or starts at the root of the file system or at home.
-      #: (Prism::Node?) -> String?
-      def resolve(node)
-        case node
-        when Prism::StringNode then node.unescaped.valid_encoding? && !node.unescaped.start_with?("/", "~") ? node.unescaped : nil
-        when Prism::InterpolatedStringNode then together(node.parts.each_with_index.map { |part, index| index.positive? && part.is_a?(Prism::StringNode) ? part.unescaped : resolve(part) })&.join
-        when Prism::EmbeddedStatementsNode
-          body = node.statements&.body || []
-          resolve(body.first) if body.size == 1
-        when Prism::LocalVariableReadNode
-          # `path = "#{path}/x"` reads itself.
-          return nil unless @following.add?(node.name)
-
-          values = local_values(node.name) || []
-          found = resolve(values.first) if values.size == 1
-          @following.delete(node.name)
-          found
-        # A file run through a link has the path of the link, and a script's
-        # own path may start at the folder it was started from.
-        when Prism::SourceFileNode then @linked || @path.nil? || moves? ? nil : "#{ROOT}/#{@path}"
-        when Prism::CallNode then node.block || node.safe_navigation? ? nil : joined(node)
-        end
-      end
-
-      # The path that a call puts together.
-      #: (Prism::CallNode) -> String?
-      def joined(node)
-        given = node.arguments&.arguments || []
-        receiver = node.receiver
-        return given.empty? && root?(receiver) ? ROOT : nil if node.name == :root
-        return node.name == :__dir__ && (path = @path) ? "#{ROOT}/#{File.dirname(path)}" : nil if receiver.nil?
-
-        paths = together(given.map { resolve(_1) })
-        return nil if paths.nil?
-
-        if %w[File ::File].include?(receiver&.slice) then own?("File") ? nil : of_file(node.name, paths)
-        elsif %i[to_s to_path].include?(node.name) then paths.empty? ? resolve(receiver) : nil
-        elsif node.name == :join
-          base = resolve(receiver)
-          # Pathname#join starts again at an argument that is a whole path.
-          paths.inject(base) { |path, part| part.start_with?(ROOT) ? part : "#{path}/#{part}" } if base&.start_with?(ROOT)
-        end
-      end
-
-      # What a method of File makes of paths.
-      #: (Symbol, Array[String]) -> String?
-      def of_file(name, paths)
-        case name
-        when :join then paths.join("/") unless paths.empty?
-        when :dirname then "#{paths.first}/.." if paths.size == 1 && paths.first&.start_with?(ROOT)
-        when :expand_path
-          path, base = paths
-          path && (path.start_with?(ROOT) ? path : base && "#{base}/#{path}")
-        end
-      end
-
-      # The parts, nil where one of them is not known.
-      #: (Array[String?]) -> Array[String]?
-      def together(parts) = parts.include?(nil) ? nil : parts.compact
-
-      # Whether `root` on the receiver is the folder of the app: `Rails.root`,
-      # or `root` in the body of the application's class.
-      #: (Prism::Node?) -> bool
-      def root?(receiver)
-        return false if own?("root=") || own?("find_root")
-
-        receiver.nil? ? @path == "config/application.rb" && !own?("root") : %w[Rails ::Rails].include?(receiver.slice) && !own?("Rails")
-      end
-
-      # Whether the text goes to another folder while it runs.
-      #: () -> bool
-      def moves?
-        nodes = [@program].compact #: Array[Prism::Node]
-        nodes.each { nodes.concat(_1.compact_child_nodes) }
-        nodes.any? { _1.is_a?(Prism::CallNode) && %i[chdir cd].include?(_1.name) }
-      end
+      #: () -> AppPaths
+      def paths = AppPaths.new(@path, @program, own: ->(name) { own?(name) }, linked: @linked, locals: ->(name) { local_values(name) })
 
       # Whether a text defines a method or a constant of the name, or calls
       # a writer of it.
       #: (String) -> bool
       def own?(name)
-        own = @own ||= begin
-          nodes = [*@trees.values, *@unplaced]
-          nodes.each { nodes.concat(_1.compact_child_nodes) }
-          nodes.filter_map do |node|
-            case node
-            when Prism::DefNode, Prism::ConstantWriteNode, Prism::ConstantTargetNode then node.name.to_s
-            when Prism::ClassNode, Prism::ModuleNode then node.constant_path.slice.split("::").last
-            when Prism::CallNode then node.name.to_s if node.attribute_write?
-            when Prism::CallTargetNode then node.name.to_s
-            end
-          end.to_set
-        end
+        own = @own ||= AppPaths.defined([*@trees.values, *@unplaced])
         own.include?(name)
       end
 

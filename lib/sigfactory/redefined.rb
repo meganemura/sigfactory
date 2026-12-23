@@ -3,6 +3,7 @@
 
 require_relative "literal"
 require "prism"
+require_relative "app_paths"
 require_relative "block_symbols"
 require_relative "closed_world"
 require_relative "folds"
@@ -786,6 +787,7 @@ module Sigfactory
       found = [] #: Array[Definition]
       paths = trees.map { |path, _| File.expand_path(path, "/") }
       code = RUNNERS + CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
+      own = defined_names(trees.map(&:last))
       trees.each do |path, tree|
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
@@ -814,7 +816,8 @@ module Sigfactory
                   when :result, :run, :result_with_hash, :def_method, :def_class, :def_module then "#{name} of a template" if template?(node.receiver, templates, path)
                   when :load
                     if kernel?(node.receiver) && computed?(arguments.first) && !(gem_bin && gem_bin?(arguments.first)) &&
-                       !(aliases && !procs && script_load?(arguments.first, tree, path, paths, aliases))
+                       !(aliases && !procs && script_load?(arguments.first, tree, path, paths, aliases)) &&
+                       !(arguments.first.is_a?(Prism::CallNode) && (file = AppPaths.new(path, tree, linked: true, own:).placed(arguments.first)) && paths.include?("/#{file}"))
                       COMPUTED_LOAD
                     end
                   end
@@ -841,6 +844,42 @@ module Sigfactory
       end
     end
     private_class_method :unnamed_procs
+
+    # Whether one of the trees defines a name (AppPaths.defined), read when
+    # the first is asked for.
+    # @rbs trees: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> ^(String) -> bool
+    def self.defined_names(trees)
+      own = nil #: Set[String]?
+      ->(name) { (own ||= AppPaths.defined(trees)).include?(name) }
+    end
+
+    # The files among the texts that a load in one of them runs, by a path
+    # that the text settles (AppPaths). A load of any other path is a
+    # definition of its own (COMPUTED_LOAD).
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]
+    def self.loaded(texts)
+      found = Set.new #: Set[String]
+      calls = texts.filter_map { |path, text| [path, Prism.parse(text).value] if text.match?(/\bload\b/) } #: Array[[String, Prism::Node]]
+      own = defined_names([]) #: ^(String) -> bool
+      calls.each do |path, tree|
+        nodes = [tree] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::CallNode)
+
+          given = node.arguments&.arguments || []
+          given = given.drop(1) if %i[send __send__ public_send].include?(node.name) && literal_name(given.first) == :load
+          next unless given.size < (node.arguments&.arguments || []).size || node.name == :load
+
+          argument = given.first
+          named = argument.is_a?(Prism::StringNode) ? argument.unescaped.delete_prefix("./") : argument && AppPaths.new(path, tree, linked: true, own:).placed(argument)
+          found << named if named && texts.key?(named)
+        end
+      end
+      found
+    end
 
     # The name a node makes a proc of: a block argument of a literal
     # symbol, or to_proc called on one.

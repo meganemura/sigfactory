@@ -1398,9 +1398,12 @@ module Sigfactory
       # A name that a text computes and does not spell counts for each type
       # but the ones that rest on the premise of a library's values.
       resting = resting_members(expanded)
-      late = [true, false].to_h { |in_sight| [in_sight, closed.empty? ? nil : ClosedWorld.late_mixins(texts, in_sight:).first] } #: Hash[bool, String?]
-      inventory = [] #: Array[Redefined::Definition]
-      inventory = Redefined.definitions(texts) unless closed.empty? || late.values.all?
+      # A file that a load runs is code of the checked files too. All of it
+      # runs after the boot, so a mixin anywhere in it is a late one.
+      loaded = closed.empty? ? Set.new : Redefined.loaded(whole) - texts.keys #: Set[String]
+      mixing = loaded.sort.find { whole.fetch(_1).match?(ClosedWorld::MIXING) }
+      late = [true, false].to_h { |in_sight| [in_sight, closed.empty? ? nil : ClosedWorld.late_mixins(texts, in_sight:).first || mixing] } #: Hash[bool, String?]
+      inventory = closed.empty? || late.values.all? ? [] : definitions.select { texts.key?(_1.path) || loaded.include?(_1.path) } #: Array[Redefined::Definition]
       lines = closed.empty? ? {} : ancestries(facts, texts) #: Hash[String, Set[String]]
       closed.each do |member|
         reached = [[member.owner, member.name], *[*member.calls, *member.core].map { _1.split("#", 2) }]
