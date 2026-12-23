@@ -15,6 +15,10 @@ class AssignedConsumer < Minitest::Test
         source = source.sub("pick", selector)
         source = source.sub("obj.class.#{selector}(host,", "obj.class.send(:public_send, :#{selector}, host,") if ENV["NESTED"] == "1"
         case ENV["SPELL"]
+        when "path", "parallel", "single", "set"
+          source = source.sub("obj.class.send(:public_send, :dispatch_parcel_for,", "obj.class.public_send(NAME,")
+          write = {"set" => "const_set(:NAME, :dispatch_parcel_for)", "path" => "LiveDispatcher::NAME = :dispatch_parcel_for", "parallel" => "NAME, X = :dispatch_parcel_for, 1", "single" => "NAME = :dispatch_parcel_for"}.fetch(ENV["SPELL"])
+          source << "; module LiveDispatcher; #{write}; end"
         when "selector"
           source = source.sub("obj.class.send(:public_send, :dispatch_parcel_for,", "(name = :dispatch_parcel_for; obj.class.public_send(name,").sub(":allocate);", ":allocate));")
         when "multi"
