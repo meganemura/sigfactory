@@ -15,6 +15,10 @@ class AssignedConsumer < Minitest::Test
         source = source.sub("pick", selector)
         source = source.sub("obj.class.#{selector}(host,", "obj.class.send(:public_send, :#{selector}, host,") if ENV["NESTED"] == "1"
         case ENV["SPELL"]
+        when "selector"
+          source = source.sub("obj.class.send(:public_send, :dispatch_parcel_for,", "(name = :dispatch_parcel_for; obj.class.public_send(name,").sub(":allocate);", ":allocate));")
+        when "multi"
+          source = source.sub(":dispatch_parcel_for") { %q{:"dispatch_parcel_\u{66 6f 72}"} }
         when "escaped"
           source = source.sub(":dispatch_parcel_for") { %q{:"dispatch_parcel_\x66or"} }
         when "local"
