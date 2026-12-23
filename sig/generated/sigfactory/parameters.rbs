@@ -339,6 +339,19 @@ module Sigfactory
     # : (Method, Integer?) -> bool
     def self.accepts?: (Method, Integer?) -> bool
 
+    # Whether a call written with these arguments can run the method, as
+    # Ruby 3 binds them: the positional count fits the required, optional,
+    # and rest parameters, each keyword written is one the method names or
+    # a keyword rest takes, and each required keyword is written. Keywords
+    # to a method with no keyword parameter arrive as one more positional
+    # hash. A splat, a keyword splat, or forwarded arguments may fit
+    # anything. A call that cannot bind raises before the body runs, so it
+    # passes the parameters nothing.
+    # @rbs method: Method
+    # @rbs call: Call
+    # : (Method, Call) -> bool
+    def self.takes?: (Method, Call) -> bool
+
     # The first reason a call the checker did not resolve may reach the
     # public method, nil when every call of its name is resolved and one
     # reaches it.

@@ -387,6 +387,40 @@ module Sigfactory
       count >= required && (kinds.include?("rest") || count <= required + kinds.count("opt"))
     end
 
+    # Whether a call written with these arguments can run the method, as
+    # Ruby 3 binds them: the positional count fits the required, optional,
+    # and rest parameters, each keyword written is one the method names or
+    # a keyword rest takes, and each required keyword is written. Keywords
+    # to a method with no keyword parameter arrive as one more positional
+    # hash. A splat, a keyword splat, or forwarded arguments may fit
+    # anything. A call that cannot bind raises before the body runs, so it
+    # passes the parameters nothing.
+    # @rbs method: Method
+    # @rbs call: Call
+    #: (Method, Call) -> bool
+    def self.takes?(method, call)
+      return true if call.spread
+
+      parameters = method.parameters
+      kinds = parameters.map(&:kind)
+      written = call.keywords.keys
+      positional = call.arguments.size
+      keyed = kinds.any? { %w[key keyreq keyrest].include?(_1) }
+      return false if kinds.include?("nokey") && !written.empty?
+
+      unless keyed
+        positional += 1 unless written.empty?
+        written = [] #: Array[String]
+      end
+      required = kinds.count("req")
+      return false unless positional >= required && (kinds.include?("rest") || positional <= required + kinds.count("opt"))
+
+      named = parameters.select { %w[key keyreq].include?(_1.kind) }.map { _1.name.to_s }
+      return false if !kinds.include?("keyrest") && !(written - named).empty?
+
+      parameters.select { _1.kind == "keyreq" }.all? { written.include?(_1.name.to_s) }
+    end
+
     # The first reason a call the checker did not resolve may reach the
     # public method, nil when every call of its name is resolved and one
     # reaches it.
