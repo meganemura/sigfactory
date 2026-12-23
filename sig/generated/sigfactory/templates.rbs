@@ -121,13 +121,33 @@ module Sigfactory
     # the same line of the template writes the name, the template's on some
     # other line (:file) when another line does, and the handler's own
     # (:handler), such as its output buffer, when the template never writes
-    # it. A handler keeps the line of the code a template writes.
+    # it. A handler keeps the line of the code a template writes. A literal
+    # starts with no name. Where it is an argument that a call does not
+    # take, the call says whose it is; what else the checker says of one, as
+    # that `[]` has no type of its own, no line of the template settles.
     # @rbs read: Read
     # @rbs source: String
     # @rbs line: Integer
     # @rbs column: Integer
-    # : (Read, String, Integer, Integer) -> (:line | :file | :handler)
-    def self.written: (Read, String, Integer, Integer) -> (:line | :file | :handler)
+    # @rbs argument: bool -- whether the checker refused an argument there
+    # : (Read, String, Integer, Integer, ?argument: bool) -> (:line | :file | :handler)
+    def self.written: (Read, String, Integer, Integer, ?argument: bool) -> (:line | :file | :handler)
+
+    # A name, with the marks of a variable or a method.
+    NAME: Regexp
+
+    # The values that a text writes with no name in front.
+    LITERALS: Array[Class]
+
+    # The name of the innermost call around the literal that starts at a
+    # place of a text, or nil. An operator has no name of its own, so the
+    # call around it counts, and what the checker says of the operator
+    # itself stays the handler's: a handler writes operators too.
+    # @rbs text: String
+    # @rbs line: Integer
+    # @rbs column: Integer
+    # : (String, Integer, Integer) -> String?
+    def self.caller_of: (String, Integer, Integer) -> String?
 
     # The template's own place for a place the checker gave in the text it
     # read: the same line, which the handler kept, and column 0, because

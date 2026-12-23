@@ -1039,7 +1039,7 @@ module Sigfactory
 
         source = File.read(File.join(@root, template.path), encoding: "UTF-8")
         placed = in_template(diagnostic)
-        case Templates.written(template, source, diagnostic.line, diagnostic.column)
+        case Templates.written(template, source, diagnostic.line, diagnostic.column, argument: ARGUMENT_DIAGNOSTICS.include?(diagnostic.id))
         when :handler then next
         when :file then placed = placed.with(line: 0, message: "#{placed.message} #{Templates::MOVED}")
         end

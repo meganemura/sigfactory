@@ -114,7 +114,7 @@ jobs:
     env:
       # renamable.rb asks tydy at a pinned commit, so a change in the
       # numbers comes from sigfactory or the target, not from tydy.
-      TYDY_COMMIT: d0a028ce3bc9ca2b19343d32ba2a7df078c0b221
+      TYDY_COMMIT: 00f6129f4d50f72bae6822a6e5f905e3d9096124
       SIGFACTORY_TARGET_WORK: /home/runner/sigfactory-targets
       SIGFACTORY_POSTGRES_URL: postgres://postgres:password@localhost:5432/postgres
       CONFORMANCE_RESULTS: /home/runner/sigfactory-conformances/${{ inputs.target }}
