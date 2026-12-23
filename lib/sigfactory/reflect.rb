@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "json"
+require "pathname"
 require "ripper"
 require "yaml"
 require_relative "inputs"
@@ -6372,10 +6373,10 @@ def self.check_scripts = @check_scripts
         end
       end
 
-      # The classes whose value a literal writes.
-      PLAIN = [Integer, Float, String, Symbol, Regexp, Range, Array, Hash, TrueClass, FalseClass].freeze #: Array[Class]
+      # The classes whose value a literal, or a call on one, writes.
+      PLAIN = [Integer, Float, String, Symbol, Regexp, Range, Array, Hash, Set, Pathname, TrueClass, FalseClass].freeze #: Array[Class]
       # What the types of a literal stand on: Ruby's own, not a gem's.
-      LITERAL_METHODS = { Array => %i[freeze], Hash => %i[freeze], String => %i[freeze], Integer => %i[+ - *] }.freeze #: Hash[Class, Array[Symbol]]
+      LITERAL_METHODS = { Array => %i[freeze + -], Hash => %i[freeze merge keys values], String => %i[freeze], Integer => %i[+ - *], Float => %i[+ - *] }.freeze #: Hash[Class, Array[Symbol]]
 
       # The constants the app's files set in the classes and modules read,
       # by path, with the class of the value, where it is one of PLAIN with
@@ -6394,11 +6395,12 @@ def self.check_scripts = @check_scripts
         ask = Kernel.instance_method(:method)
         return none unless around.all? { |mod| (missing = ask.bind_call(mod, :const_missing)).owner.equal?(Module) && missing.source_location.nil? }
 
+        duration = lookup("ActiveSupport::Duration")
         found = {} #: Hash[String, [Symbol, String]]
         @read.each do |path, mod|
           loadable(mod).each do |name, value|
             kind = Kernel.instance_method(:class).bind_call(value)
-            next unless PLAIN.include?(kind) && Kernel.instance_method(:singleton_methods).bind_call(value).empty?
+            next unless (PLAIN.include?(kind) || kind.equal?(duration)) && Kernel.instance_method(:singleton_methods).bind_call(value).empty?
 
             found["#{path}::#{name}"] = [name, kind.name.to_s] if app_constant?(mod, name)
           end

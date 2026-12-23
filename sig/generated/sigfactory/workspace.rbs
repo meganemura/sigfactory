@@ -392,8 +392,9 @@ module Sigfactory
     # constant, as a test that stubs it does. It stands on
     # LiteralConstants::PREMISE.
     # @rbs held: Hash[String, String]
-    # : (Hash[String, String]) -> Hash[String, String]
-    def literal_constants: (Hash[String, String]) -> Hash[String, String]
+    # @rbs beside: Hash[String, Array[String]] -- as Facts#beside_constants
+    # : (Hash[String, String], ?Hash[String, Array[String]]) -> Hash[String, String]
+    def literal_constants: (Hash[String, String], ?Hash[String, Array[String]]) -> Hash[String, String]
 
     # The same constants, less each that shares its name with one of a library
     # where a read may give that one: a text reads the name in a place that

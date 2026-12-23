@@ -2651,7 +2651,7 @@ module Sigfactory
       # : () -> Array[String]
       def values: () -> Array[String]
 
-      # The classes whose value a literal writes.
+      # The classes whose value a literal, or a call on one, writes.
       PLAIN: Array[Class]
 
       # What the types of a literal stand on: Ruby's own, not a gem's.
