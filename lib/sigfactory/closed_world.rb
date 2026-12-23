@@ -620,7 +620,7 @@ module Sigfactory
       block = node.block if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode)
       later = block && node.is_a?(Prism::CallNode) && !(boot ? runs_block?(node, boot) : (BOOT_BLOCKS + IMMEDIATE_BLOCKS).include?(node.name))
       node.compact_child_nodes.flat_map do |child|
-        next again(child, left) if child.is_a?(Prism::BlockNode) && child.equal?(block) && boot && node.is_a?(Prism::CallNode) && hook(node, boot)
+        next again(child, left) if child.is_a?(Prism::BlockNode) && child.equal?(block) && boot && node.is_a?(Prism::CallNode) && (named = hook(node, boot)) && boot.hooks.fetch(named).nil?
 
         part = [child, left || (later == true && child.equal?(block))] #: [Prism::Node, bool]
         left ||= !boot.nil? && leaves?(child)
