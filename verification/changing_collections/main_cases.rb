@@ -1,0 +1,27 @@
+go = ->(body, more = "") { "class Q\n#{more}  def go(c = false)\n#{body.gsub(/^(?=.)/, "    ")}\n  end\nend\n" }
+CASES = [
+  ["control typed", go.("x = [1]\nx.size"), "Q.new.go", "Q#go"],
+  ["held", go.("x = [1]\nx << \"a\"\nx.last"), "Q.new.go", "Q#go"],
+  ["nil", go.("if c\n  x = [1]\n  x << \"a\"\nend\nx"), "Q.new.go", "Q#go"],
+  ["assignment each", go.("(x = [1]).each { x << \"a\" if x.size < 2 }.last"), "Q.new.go", "Q#go"],
+  ["assignment tap", go.("(x = [1]).tap { x << \"a\" }.last"), "Q.new.go", "Q#go"],
+  ["ARGV", go.("x = ARGV\nx << 1\nARGV.last"), "Q.new.go", "Q#go"],
+  ["ARGV elsewhere", "class Q\n  def go = ARGV.last\n  def fill\n    x = ARGV\n    x << 1\n  end\nend\n", "Q.new.fill; Q.new.go", "Q#go"],
+  ["global", go.("x = $LOADED_FEATURES\nx << 1\n$LOADED_FEATURES.last"), "Q.new.go", "Q#go"],
+  ["constant with a signature", { "probe.rb" => "class P\nend\n" + go.("x = P::LIST\nx << \"a\"\nP::LIST.last"), "p_list.rb" => "class P\n  LIST = [1]\nend\n", "sig/p.rbs" => "class P\n  LIST: ::Array[::Integer]\nend\n" }, "require 'p_list'; Q.new.go", "Q#go"],
+  ["attribute", "class B\n  def initialize = @list = [1]\n  def list = @list\nend\n" + go.("b = B.new\nx = b.list\nx << \"a\"\nb.list.last"), "Q.new.go", "Q#go"],
+  ["attribute, singleton", "class B\n  def self.list = @list ||= [1]\nend\n" + go.("x = B.list\nx << \"a\"\nB.list.last"), "Q.new.go", "Q#go"],
+  ["singleton def", go.("x = [1]\nx << \"a\"\ndef x.size = :odd\nx.size"), "Q.new.go", "Q#go"],
+  ["singleton def, no change", go.("x = [1]\ndef x.size = :odd\nx.size"), "Q.new.go", "Q#go"],
+  ["class <<", go.("x = [1]\nx << \"a\"\nclass << x\n  def size = :odd\nend\nx.size"), "Q.new.go", "Q#go"],
+  ["class <<, no change", go.("x = [1]\nclass << x\n  def size = :odd\nend\nx.size"), "Q.new.go", "Q#go"],
+  ["extend_object", go.("x = [1]\nx << \"a\"\nModule.new { def size = :odd }.send(:extend_object, x)\nx.size"), "Q.new.go", "Q#go"],
+  ["extended by another", "module M\n  def size = :odd\nend\n" + go.("x = [1]\nx << \"a\"\nmark(x)\nx.size", "  def mark(x) = x.extend(M)\n"), "Q.new.go", "Q#go"],
+  ["own overload", { "probe.rb" => go.("x = [1]\nx[0] = \"a\"\nP.new.pick(x)"), "p_pick.rb" => "class P\n  def pick(x) = x.first.is_a?(String) ? :text : 1\nend\n", "sig/p.rbs" => "class P\n  def pick: (::Array[::Integer]) -> ::Integer | (::Array[::String]) -> ::Symbol\nend\n" }, "require 'p_pick'; Q.new.go", "Q#go"],
+  ["own overload, open list", { "probe.rb" => "class Q\n  def go(all) = P.new.pick(all.to_a)\n  def self.one = new.go(Set[\"a\"])\n  def two(x) = P.new.pick([x])\nend\n", "p_pick.rb" => "class P\n  def pick(x) = x.first.is_a?(String) ? :text : 1\nend\n", "sig/p.rbs" => "class P\n  def pick: (::Array[::Integer]) -> ::Integer | (::Array[::String]) -> ::Symbol\nend\n" }, "require 'p_pick'; Q.new.two('a')", "Q#two"],
+  ["it", go.("[[1]].each { it << \"a\" }.first.last"), "Q.new.go", "Q#go"],
+  ["double splat", go.("x = { a: 1 }\nx[:a] = \"a\"\n{ b: 1, **x }[:a]"), "Q.new.go", "Q#go"],
+  ["push to a literal", go.("x = [1]\nx[0] = \"a\"\n[2].push(x.first).last"), "Q.new.go", "Q#go"],
+  ["enumerator", go.("e = [1].each\nx = e.each { 1 }\nx[0] = \"a\"\ne.next"), "Q.new.go", "Q#go"],
+  ["headers", go.("h = Net::HTTPHeader\n1"), "Q.new.go", "Q#go"]
+].freeze

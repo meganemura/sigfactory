@@ -1,0 +1,17 @@
+^(control|tidied (ahead|in a default|in a keyword default|beside|in the receiver|in a key|in a block|by a chain|above|under))
+^(tidied in (or|an ivar|defined|a text|a regexp|a range|a case|a when|a pin|a guard|a loop|a mult|an ens|a flip)|tidied by (an index|a safe|yield))
+^(tidied by a key|tidied by a hash|tidied by a const)
+^(in |inside|retried|two places|a query|enum|email|create)
+^(doubt: (control|self|tapped|reassigned|next|helper|local|subclass))
+^(create|no doubt: binding)$
+^(create|doubt: binding)$
+^(create|binding handed on)$
+^(create|a block's binding)$
+^(create|eval)$
+^(create|binding eval)$
+^(create|binding, self call)$
+^(create|doubt: def on self)$
+^(create|doubt: singleton)$
+^(create|doubt: extend)$
+^(create|doubt: extended object)$
+^(create|doubt: instance_exec)$
