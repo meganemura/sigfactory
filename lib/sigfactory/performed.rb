@@ -103,7 +103,7 @@ module Sigfactory
     RAILS = /\A(?:::)?(?:ActiveJob|ActionMailer|AbstractController|GlobalID)(?:::|\z)(?!QueueAdapters)(?!.*(?:Error|Test\w*|Preview|Railtie|LogSubscriber|VERSION)\z)/ #: Regexp
 
     # The parts that hold the methods between a job and its arguments: a module
-    # of another name in their namespace is the one who wrote it's own.
+    # of another name there belongs to the library that wrote it.
     HOLDERS = /\A(?:ActiveJob::(?:Base|Core|Arguments|Enqueuing|Execution|Callbacks|Exceptions|Serializers|ConfiguredJob|Continuable)|ActionMailer::(?:Base|MessageDelivery|MailDeliveryJob|Parameterized)|AbstractController::(?:Base|Callbacks)|GlobalID::(?:Locator|Identification))\b/ #: Regexp
 
     # What the code of an app calls on them without a change of what a job or
@@ -280,12 +280,12 @@ module Sigfactory
       @closed = {} #: Hash[String, String]
       run, = pages.find { |_, text| text.scrub.match?(PAGE_RUNS) }
       run &&= "#{run} may run a job or change its arguments, and the check does not read that file"
-      @run = run #: String?
-      by_name = every.find { |_, text| !text.performs.empty? }
       late = added(every)
       run ||= "#{late} may change what Active Job hands on" if late
+      @run = run #: String?
+      by_name = every.find { |_, text| !text.performs.empty? }
       run ||= "#{by_name.first}:#{by_name.last.performs.first} takes perform as the name of a method, and may run any job" if by_name
-      jobs.each { |job| (why = handed(job, spoken) || unread_run(job) || run) && @closed[job.owner] = why }
+      jobs.each { |job| (why = handed(job, spoken) || unread_run(job) || run || changed_late(job)) && @closed[job.owner] = why }
       @free = mailers.reject { handed(_1, spoken) || lent?(_1) }.to_set #: Set[Parameters::Method]
     end
 
@@ -884,6 +884,8 @@ module Sigfactory
         if HOLDERS.match?(nesting.join("::")) && !boot?(path, frame) && node.body
           found.uses << late(path, line)
         end
+        # A file that the boot leaves out may open a class of the app again.
+        found.opened << [last(name), line] if !boot?(path, frame) && node.body && node.body.slice.scan(/\bdef (?:self\.)?([a-z_]\w*[!?=]?)/).any? { |word,| BETWEEN.include?(word) }
         inner = inner.with(late: frame.late)
         walk(node.superclass, node, frame, path, wraps, found) if node.is_a?(Prism::ClassNode) && node.superclass && !constant?(node.superclass)
         walk(node.body, node, inner, path, wraps, found) if node.body

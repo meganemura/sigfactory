@@ -1,0 +1,131 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require "sigfactory/performed"
+
+# What a text may do after the boot to a job, a mailer, a model, or the parts
+# of Rails between them, which the booted app does not show. No boot here:
+# performed_test.rb has the types that a booted app gives, and
+# test/probes/job-arguments the values.
+class PerformedLateTest < Minitest::Test
+  P = Sigfactory::Parameters
+  SENDER = "class Sender\n  def go(any)\n    PackJob.perform_later(1)\n    PackMailer.packed(1).deliver_later\n    CrateJob.perform_later(Crate.first!)\n    %s\n  end\nend\n"
+  TYPED = { "PackJob" => "::Integer", "PackMailer" => "::Integer", "CrateJob" => "::Crate" }.freeze
+
+  # [the line in a method of the app, what keeps its type]
+  LATE = [
+    ["ActiveJob::Base.prepend(Wide)", []],
+    ["ActiveJob::Arguments.singleton_class.prepend(Wide)", []],
+    ["def (ActiveJob::Arguments).deserialize(all) = all", []],
+    ["base = ActiveJob::Base", []],
+    ["GlobalID::Locator.use(\"shop\") { |_| any }", []],
+    ["ActionMailer::Base.prepend(Wide)", []],
+    ["PackMailer.delivery_job = WideJob", []],
+    ["ActiveSupport.on_load(:active_job) { prepend Wide }", []],
+    ["any.extend(Between)", []],
+    ["any.define_singleton_method(:arguments) { [\"wide\"] }", []],
+    ["any.instance_values", []],
+    ["any.fold([1], :perform)", ["PackMailer"]],
+    [":perform.to_proc", ["PackMailer"]],
+    ["any.each_of(:perform, 1)", ["PackMailer"]],
+    ["PackMailer.prepend(Wide)", %w[CrateJob PackJob]],
+    ["Crate.define_singleton_method(:find) { |*| any }", %w[PackJob PackMailer]],
+    ["def Crate.find(*) = any", %w[PackJob PackMailer]],
+    ["ApplicationRecord.extend(Wide)", %w[PackJob PackMailer]],
+    ["Crate.public_send(:extend, Wide)", %w[PackJob PackMailer]]
+  ].freeze
+
+  def test_a_change_after_the_boot_takes_the_types_it_reaches
+    LATE.each do |line, kept|
+      assert_equal TYPED.slice(*kept), types({ "app/models/sender.rb" => format(SENDER, line) }).compact, line
+    end
+  end
+
+  # What an app says of these classes without a change of them.
+  PLAIN = [
+    "ActionMailer::Base.deliveries.clear",
+    "ActiveJob::Base.queue_adapter = :test",
+    "ActionMailer::Base.delivery_method ||= :smtp",
+    "ActiveJob.perform_all_later([])",
+    "GlobalID::Locator.locate(any, only: Crate)",
+    "rescue ActiveJob::DeserializationError",
+    "any.is_a?(ActiveJob::Base)",
+    "Crate.where(id: 1).find_each { |crate| crate.save }",
+    "any.extend(Wide)",
+    "Crate.public_send(:recent)",
+    "any.tagged(perform: 1)"
+  ].freeze
+
+  def test_a_plain_use_keeps_the_types
+    PLAIN.each { |line| assert_equal TYPED, types({ "app/models/sender.rb" => format(SENDER, line) }), line }
+  end
+
+  # The booted app shows what the boot did.
+  def test_what_runs_at_the_boot_keeps_the_types
+    ["ActiveJob::Base.prepend(Wide)", "Rails.application.config.to_prepare { ActionMailer::Base.include(Wide) }",
+     "ActiveSupport.on_load(:active_job) { include Wide }"].each do |line|
+      assert_equal TYPED, types({ "app/models/sender.rb" => format(SENDER, ""), "config/initializers/wide.rb" => "#{line}\n" }), line
+    end
+    later = "config/initializers/wide.rb"
+    assert_empty types({ "app/models/sender.rb" => format(SENDER, ""), later => "Bus.subscribe(\"wide\") { ActiveJob::Base.prepend(Wide) }\n" }).compact
+    own = "module ActiveJob\n  module Tracked\n    def track = 1\n  end\nend\n"
+    assert_equal TYPED, types({ "app/models/sender.rb" => format(SENDER, ""), "vendor/tracked.rb" => own })
+    assert_empty types({ "app/models/sender.rb" => format(SENDER, ""), "vendor/tracked.rb" => own.sub("Tracked", "Arguments") }).compact
+  end
+
+  def test_a_class_that_a_file_outside_the_boot_opens_again
+    { "Crate" => %w[PackJob PackMailer], "PackJob" => %w[PackMailer CrateJob], "PackMailer" => %w[PackJob CrateJob] }.each do |name, kept|
+      text = "class #{name}\n  def self.find(*) = 1\n  def process(*) = 1\nend\n"
+      assert_equal TYPED.slice(*kept), types({ "app/models/sender.rb" => format(SENDER, ""), "lib/again.rb" => text }).compact, name
+      assert_equal TYPED, types({ "app/models/sender.rb" => format(SENDER, ""), "lib/again.rb" => text.gsub(/find|process/, "weigh") }), name
+    end
+  end
+
+  # A bare call in what every class answers may run on the class of a job.
+  def test_a_bare_call_in_what_every_class_answers_counts_for_every_job
+    sender = { "app/models/sender.rb" => format(SENDER, "") }
+    ["class Class\n  def widen = perform_later(\"wide\")\nend\n", "module Kernel\n  def widen = perform_later(\"wide\")\nend\n",
+     "module Widens\n  def widen = perform_later(\"wide\")\nend\nModule.include(Widens)\n",
+     "module Widens\n  def widen = perform_later(\"wide\")\nend\nclass Module\n  include Widens\nend\n",
+     "module Widens\n  def widen = perform_later(\"wide\")\nend\nmodule Both\n  include Widens\nend\nObject.include(Both)\n"].each do |text|
+      assert_equal TYPED.slice("PackMailer"), types(sender.merge("lib/widen.rb" => text), [bare("perform_later", "lib/widen.rb")]).compact, text
+    end
+    other = "class Parcel\n  def widen = perform_later(\"wide\")\nend\n"
+    assert_equal TYPED, types(sender.merge("lib/widen.rb" => other), [bare("perform_later", "lib/widen.rb")])
+  end
+
+  def test_a_new_in_a_block_that_a_job_runs_counts_for_every_job
+    text = "class Parcel\n  def widen = %s { new(\"wide\").enqueue }\nend\n"
+    sender = { "app/models/sender.rb" => format(SENDER, "") }
+    assert_equal TYPED.slice("PackMailer"), types(sender.merge("lib/widen.rb" => format(text, "PackJob.run")), [bare("new", "lib/widen.rb")]).compact
+    assert_equal TYPED, types(sender.merge("lib/widen.rb" => format(text, "Parcel.run")), [bare("new", "lib/widen.rb")])
+  end
+
+  private
+
+  def bare(name, path)
+    P::Call.new(path: path, line: 2, name: name, kind: "untyped", receiver: nil, receiver_type: nil, reached: [], arguments: [["str", "::String"]], keywords: {}, spread: nil)
+  end
+
+  def named(line, name, klass, type, reached)
+    P::Call.new(path: "app/models/sender.rb", line: line, name: name, kind: "typed", receiver: "const", receiver_type: "singleton(::#{klass})",
+                reached: [reached], arguments: [["x", type]], keywords: {}, spread: nil)
+  end
+
+  # The type of the parameter of each job and mailer, nil where it has none.
+  def types(texts, more = [])
+    size = [Sigfactory::Facts::Parameter.new(kind: "req", name: "size")]
+    runs = ->(name) { P::Method.new(owner: "::#{name}", name: "perform", parameters: size, callers: ["::#{name}"], open: nil) }
+    mailer = P::Method.new(owner: "::PackMailer", name: "packed", parameters: size, callers: ["::PackMailer"], open: nil, forwarders: ["::PackMailer.packed"])
+    family = lambda do |names|
+      Sigfactory::Performed::Family.new(below: names.to_h { ["::#{_1}", ["::#{_1}"]] }, homes: names.to_h { ["::#{_1}", Set["::#{_1}"]] })
+    end
+    names = %w[PackJob CrateJob PackMailer Sender Parcel Widens Class Kernel]
+    wide = "module Wide\n  def weigh = 1\nend\nmodule Between\n  def arguments = []\nend\n"
+    performed = Sigfactory::Performed.new(jobs: [runs.("PackJob"), runs.("CrateJob")], mailers: [mailer], jobs_of: family.(%w[PackJob CrateJob]), mailers_of: family.(%w[PackMailer]),
+      lent: {}, selves: names.to_h { ["::#{_1}", "::#{_1}"] }, records: { "::Crate" => Set["Crate", "ApplicationRecord"] }, texts: texts.merge("app/models/wide.rb" => wide), unread: {}, spoken: {})
+    calls = [named(3, "perform_later", "PackJob", "::Integer", "::PackJob.perform_later"), named(4, "packed", "PackMailer", "::Integer", "::PackMailer.packed"),
+             named(5, "perform_later", "CrateJob", "::Crate", "::CrateJob.perform_later"), *more]
+    performed.decide(calls, [], {}, {}, {}).to_h { [_1.owner.delete_prefix("::"), _1.type] }
+  end
+end

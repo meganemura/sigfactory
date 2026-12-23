@@ -94,7 +94,7 @@ module Sigfactory
     RAILS: Regexp
 
     # The parts that hold the methods between a job and its arguments: a module
-    # of another name in their namespace is the one who wrote it's own.
+    # of another name there belongs to the library that wrote it.
     HOLDERS: Regexp
 
     # What the code of an app calls on them without a change of what a job or
