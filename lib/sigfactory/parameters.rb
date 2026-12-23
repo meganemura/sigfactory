@@ -105,7 +105,8 @@ module Sigfactory
     # A "super" name is the method a super hands its arguments up from, where
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
-    # whose self may be any object. A "run" name is a word of a string that
+    # whose self may be any object. A "made" name is one that Rails makes of
+    # what a class macro takes. A "run" name is a word of a string that
     # is run as code, or of one given to ERB, nil where the text does not
     # give the string. A "partly" name
     # is one of which the text gives the start and the end, with a null
@@ -769,7 +770,9 @@ module Sigfactory
     def self.in_a_string(method, names)
       # A class that the string makes may call an initialize through super.
       asked = [called_as(method), method.name]
-      name = names.find { _1.how == "run" && (_1.name.nil? || asked.include?(_1.name)) } or return
+      name = names.find { %w[run made].include?(_1.how) && (_1.name.nil? || asked.include?(_1.name)) } or return
+      return "Rails makes a name of what the macro at #{name.path}:#{name.line} takes, and may call it by that" if name.how == "made"
+
       "the string run as code at #{name.path}:#{name.line} may call it"
     end
 
@@ -1157,7 +1160,7 @@ module Sigfactory
         publishes(node).each { note.(_1, "published") }
         run_words(node).each { note.(_1, "run") }
         page_words(node).each { note.(_1, "run") }
-        rails_words(node).each { note.(_1, "run") }
+        rails_words(node).each { note.(_1, "made") }
         taken = (blocked || []) | [ITERATORS.include?(node.name.to_s) ? node.name.to_s : ANY_CALL]
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
         (given_names(node) & ITERATORS).each { note.(_1, "defines") }

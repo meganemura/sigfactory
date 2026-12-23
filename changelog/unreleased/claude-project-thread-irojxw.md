@@ -6,3 +6,6 @@
 - With `Sigfactory.infer_types = true`, a call that passes `self` types the parameter as the class the call is written in, as `(::Order order)` for `Ledger.note(self)` in `Order`. A call with a splat types the parameters whose place the text settles, as `size` in `pack(1, *rest, size: 2)`. A `new` in a method of `Point = Data.define(:x) do ... end` no longer holds back every other `initialize` of the project.
 - With `SIGFACTORY_CLOSED_WORLD=1`, a method with a required keyword, as `def write(key:)`, gets its types though Ruby itself calls methods of that name: such a call passes no keyword, so it raises before the body.
 - The first `sigfactory rbs` of an app reads the texts of its gems once, not twice.
+- With `SIGFACTORY_SEEN_CALLERS=1`, a symbol or a string that its call takes as plain data, as `:status` in `params[:status]`, no longer counts as a call of a method of that name, so it holds no parameter's type back.
+- `sigfactory rbs` stops once the types it reads from bodies only go back and forth between two rounds, and keeps out the ones that do. It ran all 12 rounds before.
+- With `Sigfactory.infer_types = true`, a parameter of a method that Rails calls by a name it makes stays untyped: `before_ship(order)` of an object given to `before_ship STAMP`, and the methods of `attribute_method_prefix`, `attribute_method_suffix`, and `attribute_method_affix`.

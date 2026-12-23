@@ -32,7 +32,7 @@ class ParametersTest < Minitest::Test
   # Rails calls an object given to a callback, and an attribute's method, by a
   # name that it makes, with a value that no text shows.
   def test_the_names_that_rails_makes_of_a_macro
-    names = ->(code) { P.names_in(PATH, "class Order\n  #{code}\nend\n").select { _1.how == "run" }.map(&:name) }
+    names = ->(code) { P.names_in(PATH, "class Order\n  #{code}\nend\n").select { _1.how == "made" }.map(&:name) }
     assert_equal ["before_ship"], names.("before_ship STAMP")
     assert_equal ["after_ship"], names.("after_ship Stamp.new, if: :paid?")
     assert_empty names.("before_ship :stamp, if: :paid?")
