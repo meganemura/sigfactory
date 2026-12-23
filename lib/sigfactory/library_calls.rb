@@ -19,8 +19,9 @@ module Sigfactory
   # arguments tells most of those calls apart: Ruby raises on a call that
   # passes more or fewer than the method takes. So a call is its arguments
   # by place, each the symbol that is written there or nil. A call by a name
-  # that the library computes in whole shows nothing here. A name that a send
-  # hands to another send is written, so it counts as the call it makes.
+  # that the library computes in whole shows nothing here. A name that is
+  # written counts where a send may run it: as the argument of one, and
+  # anywhere in a text that spells a send's name as a value.
   #
   # It knows Prism and nothing of gems, files, or the booted app.
   module LibraryCalls
@@ -37,11 +38,29 @@ module Sigfactory
     # they hold. No call of the name stands in the text for either.
     PASSING = (%i[delegate def_delegator def_delegators def_instance_delegator def_instance_delegators instance_delegate enum_for to_enum] + Folds::NAMES).freeze #: Array[Symbol]
 
+    # What may stand between two characters of a name: the end of a literal
+    # and the next one beside it, or a line that a backslash carries on.
+    CARRIED = "(?:[\"'][ \\\\\\n]+[\"']|\\\\\\n)?" #: String
+
+    # The ways a text may write a name, as a pattern: each character as it
+    # is or by an escape that gives it.
+    # @rbs name: String
+    #: (String) -> String
+    def self.spelled(name)
+      name.each_char.map do |char|
+        next Regexp.escape(char) unless char.ascii_only?
+
+        hex, octal = char.ord.to_s(16), char.ord.to_s(8)
+        "(?:\\\\?#{Regexp.escape(char)}|(?i:\\\\x#{hex}|\\\\u00#{hex}|\\\\u\\{0*#{hex}\\})|\\\\#{octal})"
+      end.join(CARRIED)
+    end
+    private_class_method :spelled
+
     # A call by a name written in part.
     PARTLY = /\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS + PASSING).map(&:to_s)).source})[ (,]*:?"[^"\n]*#\{/n #: Regexp
 
-    # A second name for a send.
-    RENAMES = /\balias(?:_method)?[ (]+:?["']?(\w+[?!]?)["']?,?\s+:?["']?(?:#{SENDS.map { Regexp.escape(_1.to_s) }.join("|")})(?![\w?!])/n #: Regexp
+    # A second name for a method: an alias, or a method made of the first.
+    RENAMES = /\balias(?:_method)?[ (]+:?["']?(\w+[?!]?)["']?,?\s+:?["']?(\w+[?!]?)|\bdefine_method[ (]+:?["']?(\w+[?!]?)["']?\s*,([^\n]*)/n #: Regexp
 
     # The calls of a callable.
     CALLS = %i[call bind_call [] === yield curry].freeze #: Array[Symbol]
@@ -78,13 +97,16 @@ module Sigfactory
       # A template of a generator, which no process runs as it is.
       return found unless result.success?
 
-      # Where the text hands out a send, each name that it writes may be
-      # what runs. A callable of `method` is common, as
-      # `Kernel.instance_method(:method)`, and takes the name where it is
-      # called.
-      handed = [] #: Array[Symbol]
+      # Where the text spells the name of a send as a value, the send may
+      # run anywhere, so each name that the text writes may be what runs. A
+      # callable of `method` is common, as `Kernel.instance_method(:method)`,
+      # and takes the name where it is called; an eval takes it in a code.
+      handed = Set.new #: Set[Symbol]
       written = Set.new #: Set[String]
       calls = Set.new #: Set[String]
+      codes = Set.new #: Set[[String, passed]]
+      # The names of sends that the call around them settles.
+      settled = Set.new.compare_by_identity #: Set[Prism::Node]
       queue = [[result.value, Place.new(method: nil, host: nil, open: true)]] #: Array[[Prism::Node, Place]]
       while (node, place = queue.shift)
         case node
@@ -96,23 +118,44 @@ module Sigfactory
         when Prism::DefNode then place = place.with(method: node, open: place.open || !(node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)))
         # A block may run with any object as self.
         when Prism::BlockNode, Prism::LambdaNode then place = Place.new(method: nil, host: nil, open: true)
-        when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode then written.merge(named(node, names))
+        when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode
+          written.merge(named(node, names))
+          handed.merge(spells(node, sends)) unless settled.include?(node)
+          codes.merge(names.keys.select { mentions([_1]).match?(node.unescaped.b) }.map { [_1, node.unescaped.strip == _1 ? [] : nil] }) if node.is_a?(Prism::StringNode)
         when Prism::CallNode
-          handed.concat(handed(node, sends))
+          settled.merge(relayed(node, sends))
+          handed << node.name if ClosedWorld::METHOD_OBJECTS.include?(node.name) && node.arguments && !literal(node.arguments.arguments.first)
           (node.arguments&.arguments || []).each { calls.merge(named(_1, names)) } if CALLS.include?(node.name)
           called(node, names, place, sends).each { |name, passed| (found[name] ||= []).concat(passed) }
         end
         node.compact_child_nodes.each { queue << [_1, place] }
       end
-      open = handed.any? { sends.include?(_1) } ? written : calls
-      open.each { (found[_1] ||= []) << nil } unless handed.empty?
+      open = Set.new #: Set[String]
+      open.merge(written) if handed.any? { sends.include?(_1) }
+      open.merge(calls) unless handed.empty?
+      open.each { (found[_1] ||= []) << nil }
+      codes.each { |name, passed| (found[name] ||= []) << passed } if handed.any? { ClosedWorld::STRING_EVALS.include?(_1) }
       found.transform_values(&:uniq)
     end
 
-    # The names that a text gives to a send. Any other text may call by one.
-    # @rbs text: String
-    #: (String) -> Array[Symbol]
-    def self.renames(text) = text.b.scan(RENAMES).flatten.filter_map { Literal.symbol(_1) }
+    # The names that the texts give to a send, or to one that has such a
+    # name. Any text may call by one.
+    # @rbs texts: Enumerable[String]
+    #: (Enumerable[String]) -> Array[Symbol]
+    def self.renames(texts)
+      given = Hash.new { |all, name| all[name] = [] } #: Hash[String, Array[String]]
+      texts.each do |text|
+        text.b.scan(RENAMES) do |name, first, made, from|
+          first ? given[first] << name.to_s : from.to_s.scan(/[:"'](\w+[?!]?)/n) { |each| given[each.first.to_s] << made.to_s }
+        end
+      end
+      queue = SENDS.map(&:to_s)
+      found = queue.to_set
+      while (name = queue.shift)
+        given.fetch(name, []).each { queue << _1 if found.add?(_1) }
+      end
+      found.filter_map { Literal.symbol(_1) } - SENDS
+    end
 
     # The files that a text runs by a path it writes, each with the call.
     # @rbs text: String
@@ -146,7 +189,7 @@ module Sigfactory
 
     # @rbs names: Array[String]
     #: (Array[String]) -> Regexp
-    def self.mentions(names) = Regexp.new("(?<![a-zA-Z0-9_])(?:#{names.map { Regexp.escape(_1) }.join("|")})(?![a-zA-Z0-9_])".b, Regexp::NOENCODING)
+    def self.mentions(names) = Regexp.new("(?<![a-zA-Z0-9_])(?:#{names.map { spelled(_1) }.join("|")})(?![a-zA-Z0-9_])".b, Regexp::NOENCODING)
     private_class_method :mentions
 
     # What one call passes to each of the names that it may call.
@@ -166,7 +209,10 @@ module Sigfactory
         code = arguments.map(&:slice).join("\n").b
         names.each_key { found[_1] = [nil] if code.match?(mentions([_1])) }
       elsif ClosedWorld::METHOD_OBJECTS.include?(call) then named(arguments.first, names).each { found[_1] = [nil] if reached.(_1) }
-      elsif sends.include?(call) then named(arguments.first, names).each { found[_1] = passed(arguments.drop(1), nil) if reached.(_1) }
+      elsif sends.include?(call)
+        named(arguments.first, names).each { found[_1] = passed(arguments.drop(1), nil) if reached.(_1) }
+        # What the first one gives may be a send, which takes the name next.
+        arguments.drop(1).flat_map { named(_1, names) }.each { found[_1] = [nil] if reached.(_1) } unless literal(arguments.first)
       elsif PASSING.include?(call) then arguments.flat_map { named(_1, names) }.each { found[_1] = [nil] }
       elsif names.key?(name = call.to_s) && reached.(name)
         method = place.method
@@ -192,22 +238,29 @@ module Sigfactory
     end
     private_class_method :sent
 
-    # The calls by a name that a call hands out, to be called elsewhere:
-    # `each(&:send)`, `method(:public_send)`.
+    # The names of sends that a call hands to a send, one to the next.
     # @rbs node: Prism::CallNode
     # @rbs sends: Array[Symbol]
-    #: (Prism::CallNode, Array[Symbol]) -> Array[Symbol]
-    def self.handed(node, sends)
-      block = node.block
-      call, arguments = sent(node, sends)
-      given = if ClosedWorld::METHOD_OBJECTS.include?(call) then arguments.first(1)
-              elsif PASSING.include?(call) then arguments
-              else []
-              end #: Array[Prism::Node?]
-      given += [block.expression] if block.is_a?(Prism::BlockArgumentNode)
-      given.filter_map { by_name(_1, sends) }
+    #: (Prism::CallNode, Array[Symbol]) -> Array[Prism::Node]
+    def self.relayed(node, sends)
+      arguments = unpacked(node.arguments&.arguments || [])
+      arguments.first(arguments.size - sent(node, sends).last.size)
     end
-    private_class_method :handed
+    private_class_method :relayed
+
+    # The sends whose name a literal may give. One written in part says so
+    # by two letters, since many texts put a `_` beside a value.
+    # @rbs node: Prism::Node
+    # @rbs sends: Array[Symbol]
+    #: (Prism::Node, Array[Symbol]) -> Array[Symbol]
+    def self.spells(node, sends)
+      name = by_name(node, sends)
+      return [name] if name
+      return [] unless node.slice.gsub(/\#\{.*\}/m, "").match?(/[a-z]{2}/)
+
+      sends.select { partly?(node, _1.to_s) }
+    end
+    private_class_method :spells
 
     # The call that a node spells, where that one runs what it is given.
     # @rbs node: Prism::Node?

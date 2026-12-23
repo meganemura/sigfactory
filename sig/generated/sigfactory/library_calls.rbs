@@ -13,8 +13,9 @@ module Sigfactory
   # arguments tells most of those calls apart: Ruby raises on a call that
   # passes more or fewer than the method takes. So a call is its arguments
   # by place, each the symbol that is written there or nil. A call by a name
-  # that the library computes in whole shows nothing here. A name that a send
-  # hands to another send is written, so it counts as the call it makes.
+  # that the library computes in whole shows nothing here. A name that is
+  # written counts where a send may run it: as the argument of one, and
+  # anywhere in a text that spells a send's name as a value.
   #
   # It knows Prism and nothing of gems, files, or the booted app.
   module LibraryCalls
@@ -28,10 +29,20 @@ module Sigfactory
     # they hold. No call of the name stands in the text for either.
     PASSING: Array[Symbol]
 
+    # What may stand between two characters of a name: the end of a literal
+    # and the next one beside it, or a line that a backslash carries on.
+    CARRIED: String
+
+    # The ways a text may write a name, as a pattern: each character as it
+    # is or by an escape that gives it.
+    # @rbs name: String
+    # : (String) -> String
+    def self.spelled: (String) -> String
+
     # A call by a name written in part.
     PARTLY: Regexp
 
-    # A second name for a send.
+    # A second name for a method: an alias, or a method made of the first.
     RENAMES: Regexp
 
     # The calls of a callable.
@@ -72,10 +83,11 @@ module Sigfactory
     # : (String, Hash[String, Array[String]], Set[String], ?Array[Symbol]) -> Hash[String, Array[passed]]
     def self.in: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol]) -> Hash[String, Array[passed]]
 
-    # The names that a text gives to a send. Any other text may call by one.
-    # @rbs text: String
-    # : (String) -> Array[Symbol]
-    def self.renames: (String) -> Array[Symbol]
+    # The names that the texts give to a send, or to one that has such a
+    # name. Any text may call by one.
+    # @rbs texts: Enumerable[String]
+    # : (Enumerable[String]) -> Array[Symbol]
+    def self.renames: (Enumerable[String]) -> Array[Symbol]
 
     # The files that a text runs by a path it writes, each with the call.
     # @rbs text: String
@@ -107,12 +119,18 @@ module Sigfactory
     # : (Prism::CallNode, Array[Symbol]) -> [Symbol, Array[Prism::Node]]
     def self.sent: (Prism::CallNode, Array[Symbol]) -> [ Symbol, Array[Prism::Node] ]
 
-    # The calls by a name that a call hands out, to be called elsewhere:
-    # `each(&:send)`, `method(:public_send)`.
+    # The names of sends that a call hands to a send, one to the next.
     # @rbs node: Prism::CallNode
     # @rbs sends: Array[Symbol]
-    # : (Prism::CallNode, Array[Symbol]) -> Array[Symbol]
-    def self.handed: (Prism::CallNode, Array[Symbol]) -> Array[Symbol]
+    # : (Prism::CallNode, Array[Symbol]) -> Array[Prism::Node]
+    def self.relayed: (Prism::CallNode, Array[Symbol]) -> Array[Prism::Node]
+
+    # The sends whose name a literal may give. One written in part says so
+    # by two letters, since many texts put a `_` beside a value.
+    # @rbs node: Prism::Node
+    # @rbs sends: Array[Symbol]
+    # : (Prism::Node, Array[Symbol]) -> Array[Symbol]
+    def self.spells: (Prism::Node, Array[Symbol]) -> Array[Symbol]
 
     # The call that a node spells, where that one runs what it is given.
     # @rbs node: Prism::Node?

@@ -23,7 +23,9 @@ class LibraryCallsTest < Minitest::Test
   # `send(:public_send, :load, row)` runs load with row.
   def test_a_name_that_one_send_hands_to_another
     { "x.send(:public_send, :load, rows, :last)" => [[nil, "last"]], "x.class.send(:__send__, :try, \"load\", :last)" => [["last"]], "x.send(*[:public_send, :load, rows])" => [[nil]],
-      "x.send(:method, :load)" => [nil], "x.send(:class_eval, \"load(1)\")" => [nil], "x.send(:public_send, name, :load)" => [], "x.send(:puts, :load)" => [] }.each { |text, found| assert_equal found, passed(text), text }
+      "x.send(:method, :load)" => [nil], "x.send(:class_eval, \"load(1)\")" => [nil], "x.send(:puts, :load)" => [],
+      # The name that is computed may be a send's, which takes the next one.
+      "x.send(name, :load, rows)" => [nil], "x.send(:public_send, name, :load)" => [nil], "x.send(name, rows)" => [] }.each { |text, found| assert_equal found, passed(text), text }
   end
 
   # A callable of a send, a macro, and a fold run the name where no call shows it.
@@ -33,9 +35,23 @@ class LibraryCallsTest < Minitest::Test
     ["x.method(:public_send).call(name, row)", "x.respond_to?(:load)", "alias_method :read, :load", "Kernel.instance_method(:method).bind_call(x, name)\ngo([:load, row])", "rows.map(&:method)\ngo(:load)", "defaults :load, mode: 1", "delegate :size, to: :load"].each { assert_empty passed(_1), _1 }
   end
 
+  # The name of a send may be a value for a while, and an eval's too.
+  def test_a_send_that_the_text_holds_as_a_value
+    ["op = :public_send\nx.send(op, :load, rows)", "op = :public_send\ngo(op, :load)", "OPS = %i[send try]\ngo(OPS.first, [:load, rows])", "go(\"public_\#{x}\", :load)", "op = :method\ngo(op).call(:load, rows)",
+     "m = x.method(op)\nm.call(:load, rows)", "op = :class_eval\nx.send(op, \"load(1, 2)\")", "op = :\"public_\\x73end\"\ngo(op, :load)"].each { assert_equal [nil], passed(_1), _1 }
+    assert_equal [[]], passed("op = :eval\ngo(op, 'load')")
+    ["op = :public_send\nx.send(op, name, rows)", "op = :method\ngo(op, :load)", "op = :eval\ngo(op, :load)", "go(\"_\#{x}\", :load)", "go(\"\#{x}\", :load)", "send(:public_send, :size)\ngo(:load)"].each { assert_empty passed(_1), _1 }
+  end
+
+  # An escape in a literal gives a character of the name.
+  def test_the_ways_a_text_writes_a_name
+    ['"lo\x61d"', ':"l\157ad"', '"\u006coad"', '"\u{6c}oad"', '"\u{6C}\x6Fad"', '"\load"', '"lo" "ad"', "\"lo\" \\\n \"ad\"", "\"lo\\\nad\""].each { assert_equal [[nil, nil]], passed("x.send(#{_1}, rows, side)"), _1 }
+    ['"lo\x62d"', '"lo", "ad"', '"\u{6d}oad"'].each { assert_empty passed("x.send(#{_1}, rows, side)"), _1 }
+  end
+
   # A gem may call a send by a name that another gem gives it.
   def test_a_second_name_for_a_send
-    assert_equal %i[send_action hand run], Sigfactory::LibraryCalls.renames("alias send_action send\nalias_method :hand, :public_send\nalias_method(\"run\", \"__send__\")\nalias sent sender\nalias_method :send, :old_send")
+    assert_equal %i[hand made pass run send_action], Sigfactory::LibraryCalls.renames(["alias pass run\nalias send_action send\nalias_method :hand, :public_send", "alias_method(\"run\", \"__send__\")\nalias sent sender\nalias_method :send, :old_send\ndefine_method(:made, instance_method(:try))\ndefine_method(:other, instance_method(:size))"]).sort
     assert_equal [[nil, "last"]], Sigfactory::LibraryCalls.in("x.hand(:load, rows, :last)", { "load" => ["Page"] }, Set["Object"], %i[send hand]).fetch("load")
   end
 

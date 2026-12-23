@@ -2990,16 +2990,16 @@ def self.active_model_type_attributes = @active_model_type_attributes
       names = asked.map { _1.split(".", 2) }.group_by(&:last).transform_values { |pairs| pairs.map(&:first) }
       selves = Class.ancestors.filter_map { Namespaces::MODULE_NAME.bind_call(_1)&.split("::")&.last }.to_set
       found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
-      own = "#{File.realpath("../..", __dir__ || ".")}/"
-      bundled = bundled(root).reject { |file, _| file.start_with?(own) }
+      own = [File.realpath("../..", __dir__ || "."), real(Gem.loaded_specs["sigfactory"]&.full_gem_path.to_s)].compact.map { "#{_1}/" }
+      bundled = bundled(root).reject { |file, _| file.start_with?(*own) }
       run = bundled.select { |_, runs| runs }.keys
-      sends = LibraryCalls::SENDS | run.flat_map { LibraryCalls.renames(File.read(_1, encoding: "UTF-8")) }
+      sends = LibraryCalls::SENDS | LibraryCalls.renames(run.lazy.map { File.read(_1, encoding: "UTF-8") })
       add = ->(text) { LibraryCalls.in(text, names, selves, sends).each { |name, passed| found.fetch(name).merge(passed) } } #: ^(String) -> void
       run.each { add.(File.read(_1, encoding: "UTF-8")) }
       queue = [*$LOADED_FEATURES.select { _1.end_with?(".rb") }, *Dir.glob("#{root}/**/*.rb")].filter_map { real(_1) }
       read = Set.new #: Set[String]
       while (file = queue.shift)
-        next if bundled[file] || !read.add?(file) || file.start_with?(own)
+        next if bundled[file] || !read.add?(file) || file.start_with?(*own)
 
         text = File.read(file, encoding: "UTF-8")
         add.(text) unless file.start_with?("#{root}/") && !bundled.key?(file)
