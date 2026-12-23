@@ -76,10 +76,9 @@ class GenericTailsTest < Minitest::Test
     assert_equal 2, found.text.scan(";v").size
   end
 
-  # The checker reads the last call against `-> untyped` where the rule is
-  # off, and takes the element from there.
-  def test_the_rule_is_on_unless_the_switch_turns_it_off
-    kept = ENV.delete("SIGFACTORY_GENERIC_TAIL")
+  # The checker reads the last call against the skeleton's `-> untyped`
+  # and takes the element from there, unless the text hands it a local.
+  def test_a_result_takes_what_the_block_of_the_last_call_gives
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))
       File.write(File.join(root, "probe.gemspec"), "Gem::Specification.new { |s| s.name = %(probe) }")
@@ -87,15 +86,10 @@ class GenericTailsTest < Minitest::Test
       status, _, err = Shop.sigfactory(root, "init")
       assert_equal 0, status, err
       File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
-      types = [nil, "0"].map do |switch|
-        ENV["SIGFACTORY_GENERIC_TAIL"] = switch
-        status, _, err = Shop.sigfactory(root, "rbs")
-        assert_equal 0, status, err
-        JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods").to_h { [_1["name"], _1["type"]] }
-      end
-      assert_equal [{ "names" => "::Array[::String]", "early" => nil }, { "names" => "::Array[untyped]", "early" => nil }], types
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      types = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods").to_h { [_1["name"], _1["type"]] }
+      assert_equal({ "names" => "::Array[::String]", "early" => nil }, types)
     end
-  ensure
-    ENV["SIGFACTORY_GENERIC_TAIL"] = kept
   end
 end
