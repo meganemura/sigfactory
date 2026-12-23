@@ -509,20 +509,16 @@ class TemplatesTest < Minitest::Test
     end
   end
 
-  # The check prints what the checker finds in a template only where
-  # config/sigfactory.rb turns templates on, and untyped names a template
+  # The check prints what the checker finds in a template unless
+  # config/sigfactory.rb turns templates off, and untyped names a template
   # no handler compiled.
-  def test_the_check_reads_templates_only_when_the_app_turns_them_on
+  def test_the_check_reads_templates_unless_the_app_turns_them_off
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       CHECKED.merge(VIEWS.slice("app/views/receipt_mailer/receipt.text.broken", "config/initializers/broken_handler.rb")).each do |path, text|
         FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
         File.write(File.join(dir, path), text)
       end
-      _, off, = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_empty off.lines.grep(%r{\Aapp/views/})
-
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = true\n", mode: "a")
       _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_equal ["app/views/receipt_mailer/receipt.html.erb:1:0"], on.lines.grep(%r{\Aapp/views/}).map { _1[/\A[^:]+:\d+:\d+/] }
       assert_includes on, "store_nmae"
@@ -534,6 +530,10 @@ class TemplatesTest < Minitest::Test
       status, untyped, = Shop.sigfactory(dir, "untyped")
       assert_equal 0, status
       assert_includes untyped.lines, "app/views/receipt_mailer/receipt.text.broken template: its handler (broken) raised ArgumentError: this handler compiles nothing, so the checker does not read it\n"
+
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = false\n", mode: "a")
+      _, off, = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_empty off.lines.grep(%r{\A(app/views|config/routes)})
     end
   end
 
@@ -670,10 +670,11 @@ class TemplatesTest < Minitest::Test
   # The checker reads some Ruby files with notes that a tool running it
   # on the plain files never sees. The checked command writes those texts,
   # which keep every line and column and add only comments, with their
-  # calls, and the compiled templates only where the app turns them on.
+  # calls, and the compiled templates unless the app turns them off.
   def test_the_checked_command_writes_the_noted_texts_and_their_calls
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = false\n", mode: "a")
       status, out, err = Shop.sigfactory(dir, "checked", "tmp/checked")
       assert_equal [0, ""], [status, err]
       folder = File.join(dir, "tmp/checked")
@@ -682,7 +683,7 @@ class TemplatesTest < Minitest::Test
       assert_equal written, File.read(File.join(dir, "Steepfile"))
       assert_includes File.read(File.join(folder, "Steepfile")), 'check "app"'
       listed = JSON.parse(File.read(File.join(folder, "templates.json")))
-      assert_empty listed.fetch("templates"), "the shop does not turn the templates on"
+      assert_empty listed.fetch("templates"), "the shop turns the templates off"
       assert_empty listed.fetch("routes")
       assert_empty listed.fetch("unsettled_routes")
       noted = listed.fetch("noted")

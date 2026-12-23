@@ -110,7 +110,7 @@ class RequiredConstantsTest < Minitest::Test
       File.write(File.join(dir, "app/models/mocked.rb"), "class Mocked\n  def space = RSpec::Mocks.space\nend\n")
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
       found = out.lines.grep(/constant/).map { "#{_1[/\A[^:]+:\d+/]} #{_1[/constant: `(\w+)`/, 1]}" }
-      assert_equal ["app/models/mocked.rb:2 RSpec", "db/seeds.rb:5 RSpec", "db/seeds.rb:6 RSpc"], found, out
+      assert_equal ["config/routes.rb:4 OrdersController", "app/models/mocked.rb:2 RSpec", "db/seeds.rb:5 RSpec", "db/seeds.rb:6 RSpc"], found, out
 
       facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       assert_equal [["RSpec::Mocks"], []], facts.required_constants.values_at("rspec/mocks", "sigfactory_has_no_such_file")

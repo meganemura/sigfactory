@@ -187,6 +187,11 @@ module Sigfactory
     # : (Facts, Array[String]) -> Assigned::Library
     def library: (Facts, Array[String]) -> Assigned::Library
 
+    # Whether a gem holds a native extension, whose code defines methods
+    # that no Ruby text shows.
+    # : () -> bool
+    def extension?: () -> bool
+
     # A file of a bundle installed inside the app, as under vendor/bundle:
     # a library's code, where the rest of vendor/ is the app's to load.
     INSTALLED_GEMS: Regexp
@@ -202,6 +207,15 @@ module Sigfactory
     # @rbs read: Array[String]
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
+
+    # The files of other_texts whose code runs with the checked files. The
+    # tests, scripts, and examples of a plain project run apart from what a
+    # user of the gem loads, and a user's own code can do the same things
+    # unseen. A file beside the checked ones, which the Steepfile ignores or
+    # no target names, is a part of the gem like them.
+    # @rbs read: Array[String]
+    # : (Array[String]) -> Hash[String, String]
+    def left_out: (Array[String]) -> Hash[String, String]
 
     # The secret that Rails writes for one machine and reads as a string. A
     # secret of letters alone parses as Ruby.
@@ -378,6 +392,12 @@ module Sigfactory
     # : (Array[String]) -> Array[String]
     def sent_by_parameter: (Array[String]) -> Array[String]
 
+    # The files outside the app that one of its files requires by a path it
+    # writes, as seen from the root. The calls in them are a library's, which
+    # Reflect reads, and it makes each an input.
+    # : () -> Array[String]
+    def outside_requires: () -> Array[String]
+
     # The test helpers that load the libraries of the tests, from the root.
     TEST_HELPERS: Array[String]
 
@@ -549,6 +569,16 @@ module Sigfactory
     # @rbs mixed: Set[String]?
     # : (Hash[String, String], Hash[String, String], Facts, ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
     def changed_forms: (Hash[String, String], Hash[String, String], Facts, ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+
+    # What the app's code may hand to a GraphQL resolver or an input object
+    # beside what graphql-ruby does (GraphqlUses), keyed by the kind.
+    # @rbs texts: Hash[String, String]
+    # @rbs uncompiled: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs boot: ClosedWorld::Boot
+    # @rbs mixed: Set[String]?
+    # : (Hash[String, String], Hash[String, String], Facts, ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+    def graphql_uses: (Hash[String, String], Hash[String, String], Facts, ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
 
     # The app's files that the check leaves out (other_texts): the Ruby
     # ones, the templates whose handler gave the facts their Ruby, as that
@@ -1235,6 +1265,51 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
     def rounds: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
 
+    # The decisions with `void` for each untyped method whose value nobody
+    # reads (VoidResults). It comes after the rounds, since it stands on no
+    # type and gives none to a caller.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
+    def with_void: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
+
+    # The methods typed as an Array whose def gives a new list of one fixed
+    # length and that were not asked about before, each with that length
+    # and its type. A method with a family keeps its Array type: the family
+    # gets one type, and two lists of different lengths share an Array
+    # type and no tuple. So does an override of a method that a signature
+    # declares.
+    # @rbs listed: Hash[[String, Integer, String], Integer]
+    # @rbs results: Array[Results::Result]
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs asked: Set[[String, String, bool]]
+    # : (Hash[[String, Integer, String], Integer], Array[Results::Result], Results::Decisions, Array[Results::Method], Set[[String, String, bool]]) -> Hash[[String, String, bool], [Integer, String]]
+    def lists_to_ask: (Hash[[ String, Integer, String ], Integer], Array[Results::Result], Results::Decisions, Array[Results::Method], Set[[ String, String, bool ]]) -> Hash[[ String, String, bool ], [ Integer, String ]]
+
+    # The tuple the checker gave each asked method, where it says of the
+    # elements what the Array type says.
+    # @rbs results: Array[Results::Result]
+    # @rbs wanted: Hash[[String, String, bool], [Integer, String]]
+    # : (Array[Results::Result], Hash[[String, String, bool], [Integer, String]]) -> Hash[[String, String, bool], String]
+    def tuples_given: (Array[Results::Result], Hash[[ String, String, bool ], [ Integer, String ]]) -> Hash[[ String, String, bool ], String]
+
+    # The results of a round with one tuple for each method typed as one.
+    # A method that lost its type this round keeps the reason it has. One
+    # whose list may change after a caller has it goes back to its Array
+    # type, and is not asked about again.
+    # @rbs results: Array[Results::Result]
+    # @rbs tuples: Hash[[String, String, bool], [Integer, String]]
+    # @rbs changed: ^(String) -> bool
+    # : (Array[Results::Result], Hash[[String, String, bool], [Integer, String]], ^(String) -> bool) -> Array[Results::Result]
+    def as_tuples: (Array[Results::Result], Hash[[ String, String, bool ], [ Integer, String ]], ^(String) -> bool) -> Array[Results::Result]
+
     # The interface of each parameter that has no type and that every run of
     # the body asks for a method (Interfaces), after the callers were asked:
     # the block gives what a check says with the signatures of the
@@ -1253,6 +1328,11 @@ module Sigfactory
     # @rbs &check: (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]]
     # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
     def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Hash[[ String, Integer ], String]) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
+
+    # What the signatures that sigfactory wrote declare, in the files that
+    # may give a method a block it cannot do without.
+    # : () -> Declarations
+    def written_blocks: () -> Declarations
 
     # What a check says, line by line. The checkers number the type
     # variables they could not solve, and the numbers differ between runs, as

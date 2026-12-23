@@ -112,6 +112,10 @@ jobs:
         if: matrix.shard == 0
       - run: bundle exec ruby verification/grape/entities_conformance.rb
         if: matrix.shard == 0
+      # The arguments of a GraphQL mutation and an input object, held to real
+      # queries on the graphql of this bundle.
+      - run: bundle exec ruby verification/graphql/arguments_conformance.rb
+        if: matrix.shard == 0
 
   # What an installed RBS collection changes for the shop. The collection
   # of test/fixture/collection is installed there, the tests lay it over

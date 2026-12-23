@@ -52,6 +52,10 @@ module Sigfactory
     # committed facts that failed there would be read again for nothing.
     RUBY = RUBY_VERSION[/\A\d+\.\d+/].to_s #: String
 
+    # A pattern that begins so names files of a library that no lock pins,
+    # from the app's root: a gem of a path, or a file that is in no gem.
+    LIBRARY = "." #: String
+
     # sigfactory's own output is never an input.
     OUTPUT = "sig/sigfactory/" #: String
 
@@ -84,12 +88,22 @@ module Sigfactory
     # its path, with no wildcard, and is no directory.
     # @rbs path: String
     #: (String) -> bool
-    def autoloaded?(path) = (patterns - FACTS - PLAIN - SIGNATURES).any? { _1.include?("*") && File.fnmatch?(_1, path, File::FNM_PATHNAME) }
+    def autoloaded?(path) = (patterns - FACTS - PLAIN - SIGNATURES).any? { _1.include?("*") && !_1.start_with?(LIBRARY) && File.fnmatch?(_1, path, File::FNM_PATHNAME) }
 
     # The same patterns, read again from the app root.
     # @rbs root: String
     #: (String) -> Inputs
     def reread(root) = Inputs.read(root, patterns)
+
+    # The same with the files of more patterns.
+    # @rbs root: String
+    # @rbs more: Array[String]
+    #: (String, Array[String]) -> Inputs
+    def and(root, more)
+      added = Inputs.read(root, more - patterns)
+      all = added.files.merge(files).sort.to_h
+      with(digest: Inputs.digest_of(all), patterns: patterns | more, files: all)
+    end
 
     # Every file, in path order, that the two disagree on: changed, added,
     # or removed.

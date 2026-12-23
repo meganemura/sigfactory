@@ -6,6 +6,7 @@ require_relative "declarations"
 require_relative "extended_relations"
 require_relative "facts"
 require_relative "rake_files"
+require_relative "graphql_uses"
 require_relative "grouped_scopes"
 require_relative "guards"
 require_relative "helper_self"
@@ -149,6 +150,20 @@ module Sigfactory
     # body the checker never reads. What it costs: a method object of two
     # parameters or more handed over with `&` gets that warning.
     LIBRARY_BLOCK = "?{ (untyped) -> untyped }" #: String
+
+    # graphql-ruby runs the block of these with instance_exec on the field,
+    # the argument, or the enum's value it makes, so a call in it with no
+    # receiver is not one on the class around it. Which class that object
+    # has is a setting of the app (`field_class`), and it may differ from
+    # one type to the next, so self answers what any of them does. An
+    # untyped self would refuse every call: the checkers look up a call
+    # with no receiver on it as on a type with no methods.
+    GRAPHQL_MACROS = %w[field argument value].freeze #: Array[String]
+    GRAPHQL_DEFINITIONS = %w[GraphQL::Schema::Field GraphQL::Schema::Argument GraphQL::Schema::EnumValue].freeze #: Array[String]
+    GRAPHQL_DEFINITION = "Sigfactory::GraphqlDefinition" #: String
+    GRAPHQL_BLOCK = "?{ (untyped) [self: ::#{GRAPHQL_DEFINITION}] -> untyped }" #: String
+    GRAPHQL_MEMBERS = "GraphQL::Schema" #: String
+    GRAPHQL_PATH = "_graphql.rbs" #: String
 
     # Finders that can load a partial record from the current scope.
     RECORD_FINDERS = %w[find find_by find_by! find_signed first first! last last! take take! sole].freeze #: Array[String]
@@ -1144,11 +1159,15 @@ module Sigfactory
     # the two never disagree.
     class Writer
       # @rbs @relation_names: Array[String]?
+      # @rbs @graphql_names: Array[String]?
       # @rbs @endpoint_names: Array[String]?
       # @rbs @settled_inputs: Array[Facts::EndpointInput]?
       # @rbs @form_break: String?
       # @rbs @form_rules: Array[Contracts::Contract]
       # @rbs @form_attributes: Hash[[String, String], Facts::FormAttribute]?
+      # @rbs @graphql_break: String?
+      # @rbs @graphql_rules: Array[Contracts::Contract]
+      # @rbs @graphql_types: Hash[[String, String], Hash[String, String]]?
       # @rbs @entity_reads: Hash[String, Array[Facts::EntityRead]]?
       # @rbs @own_json: Array[String]?
       # @rbs @unextended: bool?
@@ -1167,6 +1186,7 @@ module Sigfactory
       # @rbs @answered_names: Hash[String, Array[[String, String]]]
       # @rbs @guard_types: Hash[String, String]
       # @rbs @needs: Hash[Array[String], String]
+      # @rbs @overloads: Hash[[String, String], Array[Interfaces::Overload]]
       # @rbs @written: Hash[String, String]
       # @rbs @ahead: Hash[String, Array[[Regexp, String]]]
       # @rbs @routed: Set[String]
@@ -1257,6 +1277,8 @@ module Sigfactory
         @string_ids = Contracts.standing(contracts.select(&:string_ids), facts.bodies).any?(&:stands?)
         @form_break = Contracts.unforwarded(contracts, facts.bodies, FORM_READER)
         @form_rules = contracts.select { _1.forwards.include?(FORM_READER) }
+        @graphql_break = Contracts.unforwarded(contracts, facts.bodies, GRAPHQL)
+        @graphql_rules = contracts.select { _1.forwards.include?(GRAPHQL) }
         @relation_forwards = Contracts.unforwarded(contracts, facts.bodies, RELATION_FORWARD).nil?
         @tested = Signatures.helpers_under_test(facts, declared, outlines, held.flat_map(&:helper_tests), view_tests: untested.nil?)
         # A spec group is a class of our own. Including its helper here
@@ -1395,6 +1417,7 @@ module Sigfactory
           leave(variable.owner.delete_prefix("::"), "instance variable #{variable.name}", reason)
         end
         rest_forms
+        rest_graphql
         @files = files ? write : {}
       end
 
@@ -1439,6 +1462,7 @@ module Sigfactory
       #: (Array[Interfaces::Decision]) -> void
       def needing(decisions)
         @needs = Interfaces.names(decisions) #: Hash[Array[String], String]
+        @overloads = decisions.group_by { [_1.owner, _1.method] }.transform_values { Interfaces.overloads(_1, @needs) } #: Hash[[String, String], Array[Interfaces::Overload]]
         decisions.each do |decision|
           type = Interfaces.type(decision, @needs) or next
           (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] ||= type
@@ -1525,6 +1549,12 @@ module Sigfactory
         (patch.defined_methods + patch.library_methods).any? { !_1.singleton && _1.name == name } ||
           (patch.includes + patch.prepends).any? { answers?(_1, :instance, name) || added?(_1, name) }
       end
+
+      # The names of the methods that a signature gives a block in every
+      # overload: those declared, and those of the signatures written.
+      # @rbs written: Declarations
+      #: (Declarations) -> Set[String]
+      def taking_blocks(written) = @declared.taking_blocks | written.taking_blocks
 
       # Whether a value of the type may answer the name in a way that the
       # checker does not know. Of nil, true, and false it is known what they
@@ -2190,6 +2220,144 @@ module Sigfactory
         end.to_h
       end
 
+      # Why no argument of a GraphQL resolver or an input object has a type,
+      # nil where they can: a schema says so, a body of graphql-ruby that the
+      # types stand on is not the reviewed one, or code run after the boot
+      # may change a declaration or a body.
+      # @rbs graphql: Facts::Graphql
+      #: (Facts::Graphql) -> String?
+      def graphql_unread(graphql)
+        return graphql.broken if graphql.broken
+        return @graphql_break if @graphql_break
+
+        place = @written["#{GRAPHQL} #{GraphqlUses::ANY}"]
+        return "#{place} may declare an argument, or run a GraphQL query, in a way the booted app does not show" if place
+
+        place = @written["#{GRAPHQL} #{GraphqlUses::UNSEEN}"]
+        return "#{place} may hide an argument from a query after the boot" if place
+
+        place = @written[GRAPHQL]
+        place ||= [*@graphql_rules.flat_map(&:premises).map { _1.key[/[#.]([^#.@]+)@/, 1].to_s }, "visible?"].uniq.lazy.filter_map { graphql_late(_1) }.first
+        "#{place} may replace a method of graphql-ruby between the query and the method" if place
+      end
+
+      # Where code run after the boot may give a class that a declaration
+      # sits on a method of the name, nil where none does.
+      # @rbs name: String
+      #: (String) -> String?
+      def graphql_late(name) = (@facts.graphql&.family || []).lazy.filter_map { |owner| late(owner, false, name) || late(owner, true, name) }.first
+
+      # The type of each argument, by the class or module and the method
+      # that takes it: `resolve`, or the reader's own name.
+      #: () -> Hash[[String, String], Hash[String, String]]
+      def graphql_types = @graphql_types ||= read_graphql
+
+      # @rbs return: Hash[[String, String], Hash[String, String]]
+      def read_graphql
+        types = {} #: Hash[[String, String], Hash[String, String]]
+        graphql = @facts.graphql or return types
+        broken = graphql_unread(graphql)
+        nils = graphql.unchecked || @written["#{GRAPHQL} #{GraphqlUses::NIL}"]&.then { "#{_1} may run a query with no validation" }
+        (graphql.arguments + graphql.readers).each_with_index do |row, index|
+          reader = index >= graphql.arguments.size
+          reason = broken || row.reason || graphql_reason(row, reader)
+          reads, given = graphql_reads(row, reader) unless reason
+          reason ||= given
+          empty = row.empty || reads.to_a.include?("nil")
+          # With a nil among its values the check would refuse each use of an
+          # argument that the app declares as required.
+          reason ||= "a query may give it nil: #{nils}" if nils && !empty
+          next leave(row.owner, reader ? row.name : "parameter #{row.name} of method resolve", reason) if reason
+
+          type = (reads.to_a - ["nil"]).join(" | ")
+          type = "(#{type})" if type.include?(" | ")
+          type = Signatures.optional(type) if empty
+          (types[[row.owner, reader ? row.name : "resolve"]] ||= {})[row.name] = type
+        end
+        types
+      end
+
+      # Why the app's code may hand the argument another value, nil where it
+      # does not.
+      # @rbs row: Facts::GraphqlArgument
+      # @rbs reader: bool
+      #: (Facts::GraphqlArgument, bool) -> String?
+      def graphql_reason(row, reader)
+        found = ->(kind) { @written["#{GRAPHQL} #{kind}"] }
+        if (place = found.("#{GraphqlUses::ARGUMENT} #{row.name}"))
+          return "#{place} may declare the argument after the boot"
+        end
+        if !reader && (place = graphql_late("load_#{row.name}"))
+          return "#{place} may load another value for the argument after the boot"
+        end
+        if (place = found.(GraphqlUses::ENUMS)) && row.enum
+          return "#{place} may add a value to an enum after the boot"
+        end
+        if reader
+          return "#{found.(GraphqlUses::INPUTS)} may make or write an input object itself" if found.(GraphqlUses::INPUTS)
+
+          place = [row.name, "[]", "initialize"].filter_map { late(row.owner, false, _1) }.first
+          return place && "#{place} may give the argument another reader after the boot"
+        end
+        if (place = found.("#{GraphqlUses::RESOLVE} #{row.name}") || found.("#{GraphqlUses::RESOLVE} #{GraphqlUses::ANY}"))
+          return "#{place} may call resolve with a value of its own"
+        end
+        if (above = row.ahead.find { !found.("#{GraphqlUses::DEFINED} #{_1}") })
+          return "#{above} has a resolve that no text of the app shows, and it answers before this one"
+        end
+
+        place = found.("#{GraphqlUses::WRITTEN} #{row.owner}##{row.name}")
+        "#{place} writes the parameter itself, and the checker would refuse a value of another class" if place
+      end
+
+      # The classes of the values, with the ones of the default that a def
+      # gives a keyword left out, or why that is not known.
+      # @rbs row: Facts::GraphqlArgument
+      # @rbs reader: bool
+      #: (Facts::GraphqlArgument, bool) -> [Array[String]?, String?]
+      def graphql_reads(row, reader)
+        reads = row.reads or return [nil, "the booted app does not say what it gives"]
+        unknown = reads.flat_map { _1.scan(/::([A-Z][\w:]*)/) }.flatten.find { !known?(_1) }
+        return [nil, "the signatures the app reads do not declare #{unknown}"] if unknown
+        return [reads, nil] if reader || !row.default
+
+        # A keyword left out takes the default of the def. The query may leave
+        # it out, or a call of the app's own.
+        called = @written["#{GRAPHQL} #{GraphqlUses::CALLED}"]
+        return [reads, nil] unless row.absent || called
+
+        default = @written["#{GRAPHQL} #{GraphqlUses::DEFAULT} #{row.owner}##{row.name}"]
+        left = row.absent ? "a query" : called
+        return [nil, "#{left} may leave it out, and the default that the method gives it then is no literal"] if default.to_s.empty?
+        # A nil that only such a call brings would refuse right code.
+        return [nil, "#{left} may leave it out, and the method then gives it nil"] if default == "nil" && !row.absent && !row.empty
+
+        [GraphqlUses.with_default(reads, default.to_s), nil]
+      end
+
+      # The type of a reader that graphql-ruby made for an argument of an
+      # input object.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String?
+      def graphql_reader(owner, method)
+        return if method.singleton || method.visibility != "public"
+
+        type = graphql_types.dig([owner.delete_prefix("::"), method.name], method.name)
+        type && "() -> #{type}"
+      end
+
+      # What the types of the arguments take for granted.
+      #: () -> void
+      def rest_graphql
+        graphql_types.each_key do |owner, name|
+          @graphql_rules.each do |rule|
+            @resting << ["::#{owner}##{name}", rule]
+            rule.assumed.each { @assumed << ["#{owner}##{name}", _1] }
+          end
+        end
+      end
+
       # Whether the class method is one Active Support writes on a subclass
       # of CurrentAttributes for a public instance method the subclass's
       # own files define, which calls that method on the class's instance.
@@ -2225,7 +2393,27 @@ module Sigfactory
       #: (String, Facts::Method) -> Hash[String, String]
       def parameter_types(owner, method)
         none = {} #: Hash[String, String]
-        @parameters.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none)
+        decided = @parameters.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none)
+        return decided if method.singleton || method.name != "resolve"
+
+        decided.merge(graphql_types.fetch([owner.delete_prefix("::"), "resolve"], none))
+      end
+
+      # The overloads of a method that one signature does not describe, as
+      # its parameters are written and the block each takes. A parameter
+      # that has a class by its callers has it in each.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # @rbs block: String
+      #: (String, Facts::Method, String) -> Array[String]
+      def overloads(owner, method, block)
+        none = [] #: Array[Interfaces::Overload]
+        all = @overloads.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none)
+        asked = all.flat_map { _1.types.keys }.uniq
+        all.map do |overload|
+          parameters = method.parameters.map { _1.name == overload.passed ? _1.with(kind: { "opt" => "req", "key" => "keyreq" }.fetch(_1.kind, _1.kind)) : _1 }
+          "#{Signatures.parameters(parameters, types: parameter_types(owner, method).except(*asked).merge(overload.types))} #{overload.alone ? Interfaces::OPEN : block}"
+        end
       end
 
       # Notes a method of a class or module of the app's own whose parameters
@@ -2536,6 +2724,35 @@ module Sigfactory
       #: (String, String, Symbol) -> bool
       def meet?(owner, other, kind)
         holders.fetch([owner, kind], Set.new).intersect?(holders.fetch([other, kind], Set.new))
+      end
+
+      # Whether a class or module above the owner answers the method, the
+      # app's own aside: then a library may call it on the owner's objects.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      #: (String, bool, String) -> bool
+      def library_above?(owner, singleton, method)
+        ancestors_of(owner, singleton).any? { |name, kind| outside?(name) && answers?(name, kind, method) }
+      end
+
+      # Whether the class or module named holds a library's module.
+      # @rbs owner: String
+      # @rbs above: String
+      #: (String, String) -> bool
+      def holds?(owner, above) = ancestors_of(owner, false).any? { |name, _| name == above }
+
+      # The same of a module of the app: whether each class that holds it
+      # holds the other, since the module's own text runs on those alone.
+      # @rbs owner: String
+      # @rbs above: String
+      #: (String, String) -> bool
+      def held_with?(owner, above)
+        return true if holds?(owner, above)
+        return false unless namespace_named(owner)&.kind == "module"
+
+        classes = holders.fetch([owner, :instance], Set.new).filter_map { |name, side| name if side == :instance && namespace_named(name)&.kind == "class" }
+        classes.any? && classes.all? { holds?(_1, above) }
       end
 
       # The modules of the app's own, as the pure step names owners.
@@ -3058,6 +3275,41 @@ module Sigfactory
                     elsif method.name == "params" && params_scope(owner) then PARAMS_SCOPE
                     end
         self_type && "?{ (?) [self: ::#{self_type}] -> untyped }"
+      end
+
+      # The block of a macro of graphql-ruby, on its own class or module or
+      # on a class of the app's that wraps the macro. A resolver method of
+      # the app may have the name `value` too, and that one is no macro.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String?
+      def graphql_block(owner, method)
+        return unless GRAPHQL_MACROS.include?(method.name) && !graphql_names.empty?
+        return GRAPHQL_BLOCK if owner.start_with?(GRAPHQL_MEMBERS)
+
+        GRAPHQL_BLOCK if (method.singleton || method.name == "argument") && superclasses(owner).any? { _1.start_with?(GRAPHQL_MEMBERS) }
+      end
+
+      # The names that a field, an argument, or an enum's value answers, of
+      # graphql-ruby's own classes and the app's.
+      #: () -> Array[String]
+      def graphql_names
+        @graphql_names ||= begin
+          classes = (@facts.namespaces + (@facts.outside || []).map(&:namespace)).map(&:name).select { |name| [name, *superclasses(name)].intersect?(GRAPHQL_DEFINITIONS) }
+          classes.flat_map { lineage([_1]) }.uniq.flat_map { |name| (found = namespace_named(name)) ? found.defined_methods + found.generated_methods : [] }
+            .reject(&:singleton).map(&:name).uniq.sort
+        end #: Array[String]
+      end
+
+      # What the block of such a macro runs on.
+      #: () -> String?
+      def graphql_definition
+        return if graphql_names.empty?
+
+        lines = (graphql_names - ["initialize"]).reject { _1.include?("`") }.map do |name|
+          "def #{Signatures.method_name(name)}: (*untyped, **untyped) #{GRAPHQL_MACROS.include?(name) ? GRAPHQL_BLOCK : BLOCK} -> untyped"
+        end
+        "class ::#{GRAPHQL_DEFINITION}\n#{Signatures.indent(lines)}\nend\n"
       end
 
       # The self of a params block in the body of an API or a helper module
@@ -4112,9 +4364,10 @@ module Sigfactory
         (options = config_options) && (texts[Signatures.path_of(CONFIGURATION)] ||= []) << options
         (views = view_classes) && texts[VIEWS_PATH] = [views]
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
-        (needs = Interfaces.declarations(@needs || {})) && texts[NEEDS_PATH] = [needs]
+        (needs = Interfaces.declarations(@needs || {}, opened: @overloads.any? { |_, each| each.any?(&:alone) })) && texts[NEEDS_PATH] = [needs]
         (object = application_object) && texts[APPLICATION_OBJECT_PATH] = [object]
         (endpoints = endpoint_classes) && texts[ENDPOINTS_PATH] = [endpoints]
+        (definition = graphql_definition) && texts[GRAPHQL_PATH] = [definition]
         (forms = form_interface) && texts[FORMS_PATH] = [forms]
         (parameters = route_parameter_classes) && texts[ROUTE_PARAMETERS_PATH] = [parameters]
         extends = @facts.rake_files&.extends || []
@@ -4161,9 +4414,9 @@ module Sigfactory
         ["module ::Sigfactory\nend\n", "module ::#{CONCERNS}\nend\n", *modules].join("\n")
       end
 
-      # A class that answers any call through method_missing, written as an
-      # untyped constant, since a skeleton would refuse the calls that
-      # work. Nothing is written where a signature declares the name, or
+      # A class that answers any call through method_missing, or the old name
+      # of a constant that has a new one, written as an untyped constant,
+      # since a skeleton would refuse the calls that work. Nothing is written where a signature declares the name, or
       # where RBS cannot spell it because nothing declares the namespace
       # around it.
       # @rbs name: String
@@ -4171,10 +4424,13 @@ module Sigfactory
       def untyped_constant(name)
         return nil if known?(name) || !name.match?(CONSTANT_PATH)
 
-        around = name.rpartition("::").first
+        around, _, last = name.rpartition("::")
         return nil unless around.empty? || known?(around)
+        # Written among the app's own constants, or in the skeleton of the
+        # class or module around it.
+        return nil if around.empty? ? @facts.constants.include?(name) : @facts.namespace(around)&.constants&.include?(last)
 
-        leave(name, "constant #{name}", "#{name} answers any call through method_missing, so sigfactory writes the constant untyped")
+        leave(name, "constant #{name}", "#{name} answers any call through method_missing, or is an old name of another constant, so sigfactory writes it untyped")
         "::#{name}: untyped\n"
       end
 
@@ -5007,6 +5263,7 @@ module Sigfactory
           next "#{head}#{contracted}" if contracted
 
           block = @writer.library_method?(@name, method.singleton, method.name) ? LIBRARY_BLOCK : BLOCK
+          block = @writer.graphql_block(@name, method) || block
           # The gem's own methods of a module the app opens are no app's
           # methods to decide, though the skeleton declares them.
           own = !@writer.outside?(@name) && !@namespace.gem_method?(method)
@@ -5019,7 +5276,9 @@ module Sigfactory
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own
           result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
-          written = "#{head}#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block} -> #{result}"
+          shapes = @writer.overloads(@name, method, block)
+          shapes = ["#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block}"] if shapes.empty?
+          written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"
           written = Signatures.pure(written) if visibility.empty? && @writer.pure_result?(@name, method)
           own ? "#{@writer.delegate_link(@name, method)}#{@writer.hypotheses_of(@name, method)}#{written}" : written
         end
@@ -5077,6 +5336,9 @@ module Sigfactory
           attribute = @writer.current_attribute?(@name, method)
           if (typed = @writer.form_method(@name, method))
             next "#{typed.fetch(:pure) ? "%a{pure} " : ""}def #{name}: #{typed.fetch(:type)}"
+          end
+          if (typed = @writer.graphql_reader(@name, method))
+            next "%a{pure} def #{name}: #{typed}"
           end
           result = (@writer.result_type(@name, method) if forwarded || attribute) || "untyped"
           "#{"private " if method.visibility == "private"}def #{"self." if method.singleton}#{name}: #{Signatures.parameters(method.parameters)} #{@writer.endpoint_block(@name, method) || BLOCK} -> #{result}"
@@ -5515,6 +5777,9 @@ module Sigfactory
     # The types of a form's attributes hold while the app holds the bodies
     # that the contract of this method names.
     FORM_READER = "ActiveModel::Attributes#attribute" #: String
+    # The way of graphql-ruby from a query to the method of a resolver, which
+    # the types of its keywords and of an input object's readers stand on.
+    GRAPHQL = "GraphQL::Schema::Resolver#call_resolve" #: String
 
     # What the writer of an attribute takes, by the type class it casts
     # with: the values that the cast reads as Ruby's own do. Anything else

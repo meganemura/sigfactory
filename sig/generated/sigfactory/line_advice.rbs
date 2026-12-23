@@ -10,6 +10,9 @@ module Sigfactory
   # a call behind the parameter may meet the next untyped value. A class it
   # suggests has the methods the code calls on the value. How a value is used
   # never proves its class, so a suggestion stays out of the line to write.
+  # With what the tests passed (PassedValues), a row that a person can answer
+  # with a yes comes before one to choose in, and that before one to think
+  # about, and says which test to look at.
   class LineAdvice
     # One method to write a line for. count is how many calls with an untyped
     # receiver lead back to its parameters, use how the code calls it, and
@@ -35,13 +38,26 @@ module Sigfactory
 
       attr_reader candidates(): Hash[String, Array[String]]
 
-      def self.new: (Integer count, String method, String path, Integer line, Array[String] parameters, String use, String passes, String signature, Hash[String, Array[String]] asks, Hash[String, Array[String]] candidates) -> instance
-                  | (count: Integer, method: String, path: String, line: Integer, parameters: Array[String], use: String, passes: String, signature: String, asks: Hash[String, Array[String]], candidates: Hash[String, Array[String]]) -> instance
+      attr_reader passed(): Hash[String, Array[PassedValues::Shape]]
 
-      def self.members: () -> [ :count, :method, :path, :line, :parameters, :use, :passes, :signature, :asks, :candidates ]
+      attr_reader answer(): String
 
-      def members: () -> [ :count, :method, :path, :line, :parameters, :use, :passes, :signature, :asks, :candidates ]
+      attr_reader line_if_yes(): String?
+
+      def self.new: (Integer count, String method, String path, Integer line, Array[String] parameters, String use, String passes, String signature, Hash[String, Array[String]] asks, Hash[String, Array[String]] candidates, Hash[String, Array[PassedValues::Shape]] passed, String answer, String? line_if_yes) -> instance
+                  | (count: Integer, method: String, path: String, line: Integer, parameters: Array[String], use: String, passes: String, signature: String, asks: Hash[String, Array[String]], candidates: Hash[String, Array[String]], passed: Hash[String, Array[PassedValues::Shape]], answer: String, line_if_yes: String?) -> instance
+
+      def self.members: () -> [ :count, :method, :path, :line, :parameters, :use, :passes, :signature, :asks, :candidates, :passed, :answer, :line_if_yes ]
+
+      def members: () -> [ :count, :method, :path, :line, :parameters, :use, :passes, :signature, :asks, :candidates, :passed, :answer, :line_if_yes ]
     end
+
+    # What a person has to do, least first.
+    ANSWERS: Array[String]
+
+    # A test passes one to read what the code prints, where the program
+    # passes an IO.
+    STAND_IN: String
 
     class Row
       # What a person can do about it, by who calls the method. A method made
@@ -55,6 +71,17 @@ module Sigfactory
 
       # : () -> String
       def to_s: () -> String
+
+      private
+
+      # What the calls of the run gave a parameter, as a question.
+      # : (String) -> String?
+      def seen: (String) -> String?
+
+      # The classes that have what the code calls on a parameter: a question
+      # where no test says more, else what the tests may not show.
+      # : (String) -> String?
+      def fitting: (String) -> String?
     end
 
     # A def of the checked code.
@@ -143,9 +170,12 @@ module Sigfactory
     # : () -> Integer
     def untyped_calls: () -> Integer
 
+    # The rows a yes settles come first, then most calls first.
     # @rbs classes: Hash[Array[String], Array[String]] -- for each group of names in asks, the classes that have them all
-    # : (?Hash[Array[String], Array[String]]) -> Array[Row]
-    def rows: (?Hash[Array[String], Array[String]]) -> Array[Row]
+    # @rbs passed: PassedValues -- what the calls of a run gave the parameters
+    # @rbs plain: Set[String] -- the classes that a signature declares with no type parameter, whose name alone is a type
+    # : (?Hash[Array[String], Array[String]], ?passed: PassedValues, ?plain: Set[String]) -> Array[Row]
+    def rows: (?Hash[Array[String], Array[String]], ?passed: PassedValues, ?plain: Set[String]) -> Array[Row]
 
     # The methods the code calls on the value of each parameter, by the
     # parameter's method and name.
@@ -160,8 +190,22 @@ module Sigfactory
     # @rbs definition: Def
     # @rbs names: Hash[String, Integer]
     # @rbs classes: Hash[Array[String], Array[String]]
-    # : (Def, Hash[String, Integer], Hash[Array[String], Array[String]]) -> Row
-    def row: (Def, Hash[String, Integer], Hash[Array[String], Array[String]]) -> Row
+    # @rbs passed: PassedValues
+    # @rbs plain: Set[String]
+    # : (Def, Hash[String, Integer], Hash[Array[String], Array[String]], PassedValues, Set[String]) -> Row
+    def row: (Def, Hash[String, Integer], Hash[Array[String], Array[String]], PassedValues, Set[String]) -> Row
+
+    # What is left for a person to say about a parameter, and its type where
+    # a yes says it: the type its calls pass, where no test says otherwise, the one class the tests
+    # passed, or, where no test reached it, the one class that has what the
+    # code calls. A class whose name alone is no type, as Hash, and one that
+    # no signature declares, as a test's own, is not a yes.
+    # @rbs known: String?
+    # @rbs shapes: Array[PassedValues::Shape]?
+    # @rbs fitting: Array[String]?
+    # @rbs plain: Set[String]
+    # : (String?, Array[PassedValues::Shape]?, Array[String]?, Set[String]) -> [String, String?]
+    def answer: (String?, Array[PassedValues::Shape]?, Array[String]?, Set[String]) -> [ String, String? ]
 
     # @rbs definition: Def
     # : (Def) -> Array[Parameters::Call]

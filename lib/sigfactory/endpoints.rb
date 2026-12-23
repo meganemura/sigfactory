@@ -405,8 +405,8 @@ module Sigfactory
     #: (Array[untyped]) -> Array[untyped]
     def self.included_elsewhere(modules)
       own = %w[Grape::Endpoint Grape::Middleware::Base].map { Object.const_get(_1) } #: Array[untyped]
-      classes = ObjectSpace.each_object(Class).reject { |klass| own.any? { klass <= _1 } }
-      modules.select { |mod| classes.any? { _1 < mod } }
+      classes = ObjectSpace.each_object(Class).reject { |klass| own.any? { |api| Module.instance_method(:<=).bind_call(klass, api) } }
+      modules.select { |mod| classes.any? { |klass| Module.instance_method(:<).bind_call(klass, mod) } }
     end
 
     # The helper modules two endpoints share. Grape runs `helpers do` again

@@ -1,0 +1,436 @@
+# Generated from lib/sigfactory/void_results.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: the app's Ruby texts in, the methods whose value no code reads,
+  # out. `-> void` says that much and no more: it names no class, and it
+  # takes the place of an untyped result alone.
+  #
+  # The rule is an allowlist (SIGFACTORY_VOID_RESULTS=1, off by default),
+  # over each place that names the method, on any receiver. The value is
+  # dropped where the call is a statement with another after it, where it is
+  # what a def gives whose own value is dropped, and where the method is a
+  # plain symbol of a callback macro of Rails. Every other place reads it:
+  # a condition, an argument, a variable, the end of a block, a string or a
+  # symbol of the name, a template. A name that is computed may be any
+  # method that the call can run, by its class, its arguments, and whether
+  # it is private, but for a parameter whose callers all spell it.
+  #
+  # Rails drops what an action gives, so an action needs no caller, and only
+  # the places that can reach it on the controller itself count, since
+  # `create` and `update` are names that every app reads somewhere. It asks
+  # the caller for the methods and for which owners share an object, and
+  # knows Prism and nothing of Steep or files.
+  class VoidResults
+    # A place that names a method. how is "dropped", "read", "given" (it is
+    # what the def at line gives), or "symbol". owner is the class self is
+    # of there, or the one the checker gave the receiver, NONE for a value
+    # that is no object of the app's, and ANY where nothing shows it. counts
+    # is how many positional arguments the call may pass, nil where that is
+    # not shown, and open says that it reaches public methods alone.
+    class Place < Data
+      attr_reader name(): String
+
+      attr_reader how(): String
+
+      attr_reader path(): String
+
+      attr_reader line(): Integer?
+
+      attr_reader owner(): String?
+
+      attr_reader counts(): Array[Integer]?
+
+      attr_reader open(): bool
+
+      def self.new: (String name, String how, String path, Integer? line, String? owner, Array[Integer]? counts, bool open) -> instance
+                  | (name: String, how: String, path: String, line: Integer?, owner: String?, counts: Array[Integer]?, open: bool) -> instance
+
+      def self.members: () -> [ :name, :how, :path, :line, :owner, :counts, :open ]
+
+      def members: () -> [ :name, :how, :path, :line, :owner, :counts, :open ]
+    end
+
+    # A method the caller asks about: where its defs open, whether it may be
+    # void as far as its types and its family go, whether it is private or
+    # protected, and whether Rails runs it as an action, and inside which
+    # around callbacks.
+    class Asked < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader places(): Array[[ String, Integer ]]
+
+      attr_reader hidden(): bool
+
+      attr_reader action(): bool
+
+      attr_reader arounds(): Array[String]
+
+      def self.new: (String owner, String name, bool singleton, Array[[ String, Integer ]] places, bool hidden, bool action, Array[String] arounds) -> instance
+                  | (owner: String, name: String, singleton: bool, places: Array[[ String, Integer ]], hidden: bool, action: bool, arounds: Array[String]) -> instance
+
+      def self.members: () -> [ :owner, :name, :singleton, :places, :hidden, :action, :arounds ]
+
+      def members: () -> [ :owner, :name, :singleton, :places, :hidden, :action, :arounds ]
+    end
+
+    # The macros of Rails that run each symbol they take and drop its value,
+    # by the module that a class holds where they are Rails' own.
+    ACTION: String
+
+    RECORD: String
+
+    JOB: String
+
+    MACROS: Hash[String, Array[String]]
+
+    HOSTS: Hash[String, String]
+
+    # The options of those macros that name actions and run nothing.
+    ACTIONS: Array[String]
+
+    # The calls whose first argument names a template or an action.
+    RENDERS: Array[String]
+
+    SENDS: Array[String]
+
+    ANY: String
+
+    NONE: String
+
+    # Of those, the ones that reach no private method.
+    OPEN: Array[String]
+
+    # More arguments than a call writes.
+    MANY: Integer
+
+    # Those that hand the method on, to be called with any arguments.
+    HANDED: Array[String]
+
+    # The classes that say nothing of an object.
+    ROOTS: Array[String]
+
+    EVALS: Array[String]
+
+    # The calls whose block runs on another self.
+    MOVES: Array[String]
+
+    # The methods of a library that take a method's name besides the sends.
+    NAMED: Array[String]
+
+    # What the walk is in: the class or module written around it, the line
+    # of the def, its name, the def, whether it is directly in a class body, and
+    # whether a block is around it in the def.
+    class Frame < Data
+      attr_reader owner(): String?
+
+      attr_reader line(): Integer?
+
+      attr_reader name(): String?
+
+      attr_reader node(): Prism::DefNode?
+
+      attr_reader body(): bool
+
+      attr_reader block(): bool
+
+      def self.new: (String? owner, Integer? line, String? name, Prism::DefNode? node, bool body, bool block) -> instance
+                  | (owner: String?, line: Integer?, name: String?, node: Prism::DefNode?, body: bool, block: bool) -> instance
+
+      def self.members: () -> [ :owner, :line, :name, :node, :body, :block ]
+
+      def members: () -> [ :owner, :line, :name, :node, :body, :block ]
+    end
+
+    TOP: Frame
+
+    @path: String
+
+    @found: Array[Place]
+
+    @kept: Set[Integer]
+
+    @defined: Set[String]
+
+    @computed: Array[Place]
+
+    @parts: Set[Regexp]
+
+    @texts: Hash[String, String]
+
+    @holds: ^(String, String) -> bool
+
+    @types: Hash[[ String, Integer, String ], Array[String]]
+
+    @shapes: Hash[[ String, Integer ], Range[Integer]]
+
+    @calls: Hash[String, Array[Prism::CallNode]]
+
+    @words: Set[String]
+
+    @prose: Set[String]
+
+    @spelled: Array[[ Prism::DefNode, String?, Place ]]
+
+    @opened: Hash[[ String, Integer ], Integer]
+
+    @jobs: Array[String]
+
+    @named: Hash[String, Array[Place]]
+
+    @yields: Hash[String, Array[String]]
+
+    @above: Hash[String, String?]
+
+    # texts are the app's Ruby, checked or not; pages the Ruby that its
+    # templates compile to; words the texts that are not read as code; holds says whether a class of the app
+    # holds a module of Rails.
+    # @rbs texts: Hash[String, String]
+    # @rbs pages: Hash[String, String]
+    # @rbs words: Array[String]
+    # @rbs holds: ^(String, String) -> bool
+    # @rbs types: Hash[[String, Integer, String], Array[String]] -- by the path, line, and name of a call, what the checker gave its receivers
+    # : (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]]) -> void
+    def initialize: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[ String, Integer, String ], Array[String]]) -> void
+
+    # The methods whose value nobody reads: the largest set in which each
+    # one is only read by another of the set, since a ring of methods that
+    # give each other's value gives it to nobody.
+    # @rbs asked: Array[Asked]
+    # @rbs related: ^(String?, String) -> bool
+    # : (Array[Asked], ^(String?, String) -> bool) -> Array[Asked]
+    def dropped: (Array[Asked], ^(String?, String) -> bool) -> Array[Asked]
+
+    private
+
+    # Whether every place but those at the end of a def drops the value.
+    # @rbs method: Asked
+    # @rbs related: ^(String?, String) -> bool
+    # : (Asked, ^(String?, String) -> bool) -> bool
+    def candidate?: (Asked, ^(String?, String) -> bool) -> bool
+
+    # Takes the names that a def's callers spell away where a computed name
+    # may call that def too, with another name.
+    # @rbs related: ^(String?, String) -> bool
+    # : (^(String?, String) -> bool) -> void
+    def unspelled: (^(String?, String) -> bool) -> void
+
+    # Whether the call may run the method: a call with a receiver runs no
+    # private one, and Ruby raises where the arguments are too many or few.
+    # @rbs method: Asked
+    # @rbs place: Place
+    # : (Asked, Place) -> bool
+    def takes?: (Asked, Place) -> bool
+
+    # How many positional arguments a def takes.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Range[Integer]
+    def shape: (Prism::DefNode) -> Range[Integer]
+
+    # The places that may be a call of the method. Those of an action are
+    # the ones where an object of its class may stand,
+    # super in a def under it, and the symbols there: what an order answers
+    # by the name `create` says nothing of it.
+    # @rbs method: Asked
+    # @rbs related: ^(String?, String) -> bool
+    # : (Asked, ^(String?, String) -> bool) -> Array[Place]
+    def places: (Asked, ^(String?, String) -> bool) -> Array[Place]
+
+    # Whether self may be a controller at the place: outside every class and
+    # def, and in a template, it is none.
+    # @rbs place: Place
+    # : (Place) -> bool
+    def at_home?: (Place) -> bool
+
+    # Whether self may answer with the owner's methods in the class or
+    # module named. One that the caller does not know, as in a test, may
+    # where the class it is written under does.
+    # @rbs name: String?
+    # @rbs owner: String
+    # @rbs related: ^(String?, String) -> bool
+    # @rbs seen: Array[String]
+    # : (String?, String, ^(String?, String) -> bool, ?Array[String]) -> bool
+    def reaches?: (String?, String, ^(String?, String) -> bool, ?Array[String]) -> bool
+
+    # Whether an around callback of the app drops what the action gives it,
+    # or gives it back to Rails, which drops it.
+    # @rbs name: String
+    # : (String) -> bool
+    def handed?: (String) -> bool
+
+    # The same of an override of Rails' own method that runs an action.
+    # @rbs name: String
+    # : (String) -> bool
+    def passed?: (String) -> bool
+
+    # Whether a text makes a method's name out of parts, as
+    # a prefix and a value, that may give this one.
+    # @rbs name: String
+    # : (String) -> bool
+    def built?: (String) -> bool
+
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # : (String, Prism::Node) -> void
+    def defined_in: (String, Prism::Node) -> void
+
+    # @rbs name: String
+    # @rbs how: String
+    # @rbs line: Integer?
+    # @rbs frame: Frame
+    # @rbs counts: Array[Integer]?
+    # @rbs open: bool
+    # : (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?open: bool) -> void
+    def note: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?open: bool) -> void
+
+    # Reads a node whose value has the fate that how says.
+    # @rbs node: Prism::Node?
+    # @rbs how: String
+    # @rbs frame: Frame
+    # : (Prism::Node?, String, Frame) -> void
+    def walk: (Prism::Node?, String, Frame) -> void
+
+    # A name written as a symbol or a string, in a class or a def, may be
+    # sent to an object of any class.
+    # @rbs name: String
+    # @rbs frame: Frame
+    # : (String, Frame) -> void
+    def literal: (String, Frame) -> void
+
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs how: String
+    # @rbs frame: Frame
+    # : (Array[Prism::Node], String, Frame) -> void
+    def all: (Array[Prism::Node], String, Frame) -> void
+
+    # The statements of a body whose value nobody takes.
+    # @rbs node: Prism::Node?
+    # @rbs frame: Frame
+    # : (Prism::Node?, Frame) -> void
+    def body: (Prism::Node?, Frame) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs how: String
+    # @rbs frame: Frame
+    # : (Prism::CallNode, String, Frame) -> void
+    def call: (Prism::CallNode, String, Frame) -> void
+
+    # The frames that say whose method a call by the name may run: self's,
+    # one for each class the checker gave the receivers of that name on the
+    # line, or ANY.
+    # @rbs receiver: Prism::Node?
+    # @rbs name: String
+    # @rbs line: Integer
+    # @rbs frame: Frame
+    # : (Prism::Node?, String, Integer, Frame) -> Array[Frame]
+    def places_of: (Prism::Node?, String, Integer, Frame) -> Array[Frame]
+
+    # The classes a type names, ANY for one that may be an object of any.
+    # @rbs type: String
+    # : (String) -> Array[String]
+    def classes: (String) -> Array[String]
+
+    # A name that is no plain symbol or string, given to a send. One with a
+    # part that the text writes may be any that fits it, on any object, and
+    # another any method of the receiver.
+    # @rbs node: Prism::Node
+    # @rbs on: Array[Frame]
+    # @rbs counts: Array[Integer]?
+    # @rbs open: bool
+    # @rbs frame: Frame
+    # : (Prism::Node, Array[Frame], Array[Integer]?, bool, Frame) -> void
+    def named: (Prism::Node, Array[Frame], Array[Integer]?, bool, Frame) -> void
+
+    # How many positional arguments a call may pass: keywords are one where
+    # the method takes none, and nil where a splat is among them.
+    # @rbs given: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Array[Integer]?
+    def counted: (Array[Prism::Node]) -> Array[Integer]?
+
+    # The names that a parameter holds where each call of its def in the
+    # texts, on any receiver, spells one as a symbol, and nothing else names
+    # the def. nil for any other value.
+    # @rbs node: Prism::Node
+    # @rbs frame: Frame
+    # : (Prism::Node, Frame) -> Array[String]?
+    def spelled: (Prism::Node, Frame) -> Array[String]?
+
+    # The value of a keyword of a call, nil where the text does not show it.
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> Prism::Node?
+    def passed: (Prism::Node?, Symbol) -> Prism::Node?
+
+    # Reads each word of a text that is run as code as a call. One with a
+    # part that its def's callers do not spell may call anything.
+    # @rbs node: Prism::Node?
+    # @rbs frame: Frame
+    # : (Prism::Node?, Frame) -> void
+    def run: (Prism::Node?, Frame) -> void
+
+    # Every text that a string can be, nil where the code does not show it.
+    # @rbs node: Prism::Node
+    # @rbs frame: Frame
+    # : (Prism::Node, Frame) -> Array[String]?
+    def written: (Prism::Node, Frame) -> Array[String]?
+
+    # @rbs text: String
+    # @rbs frame: Frame
+    # : (String, Frame) -> void
+    def said: (String, Frame) -> void
+
+    # The pattern of a text that is put together, with `.*` for each part
+    # that the code computes.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String
+    def pieces: (Prism::Node?) -> String
+
+    # Whether the call is Rails' own macro, in a class or in a def that a
+    # class runs, as a concern's `allow_everyone`. No object of those classes
+    # answers the names but `validate`, which takes no method.
+    # @rbs name: String
+    # @rbs frame: Frame
+    # : (String, Frame) -> bool
+    def callbacks?: (String, Frame) -> bool
+
+    # @rbs frame: Frame
+    # @rbs host: String
+    # : (Frame, String) -> bool
+    def holds?: (Frame, String) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs frame: Frame
+    # : (Prism::Node, Frame) -> void
+    def registered: (Prism::Node, Frame) -> void
+
+    # An option of a macro. A symbol of one that names an action or a
+    # handler is no place that reads a value.
+    # @rbs node: Prism::Node
+    # @rbs quiet: Array[String]
+    # @rbs frame: Frame
+    # : (Prism::Node, Array[String], Frame) -> void
+    def option: (Prism::Node, Array[String], Frame) -> void
+
+    # Notes the strings put together that a method of a library takes for
+    # its text, as `create!(name: "#{a}_#{b}")`: it runs no method by them.
+    # A send does, a method of the app may, and so may a macro in the body
+    # of a class. `[]` and `Array` give what they take back.
+    # @rbs node: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    # : (Prism::CallNode, Array[Prism::Node]) -> void
+    def kept: (Prism::CallNode, Array[Prism::Node]) -> void
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def constant?: (Prism::Node?) -> bool
+
+    # The names that a text put together may spell. One with a space or a
+    # mark in a fixed part is no name.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def made: (Prism::Node) -> void
+  end
+end

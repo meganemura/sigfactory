@@ -9,6 +9,8 @@ If you want to try it now, read chat 1 and go on to chat 4.
 
 The five extra chats at the end say more about RBS, such as what `bot` is short for. Read them at any time after chat 5.
 
+If you already use RBS, there is also an article in plain prose: [sigfactory for people who use RBS](for-rbs-users.md).
+
 Each chat takes about five minutes.
 
 [日本語](ja/) · [sigfactory's numbers today](../) · [GitHub](https://github.com/meganemura/sigfactory)

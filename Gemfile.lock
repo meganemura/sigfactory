@@ -58,6 +58,7 @@ GEM
     ffi (1.17.4-x86_64-darwin)
     ffi (1.17.4-x86_64-linux-gnu)
     ffi (1.17.4-x86_64-linux-musl)
+    fiber-storage (1.0.1)
     fileutils (1.8.1)
     grape (4.1.0)
       activesupport (>= 7.2)
@@ -68,6 +69,10 @@ GEM
       zeitwerk (>= 2.6)
     grape-entity (1.1.0)
       activesupport (>= 3.0.0)
+    graphql (2.6.16)
+      base64
+      fiber-storage
+      logger
     hegeltest (0.5.8)
       ffi (~> 1.17, >= 1.17.4)
     hegeltest (0.5.8-aarch64-linux)
@@ -161,6 +166,7 @@ DEPENDENCIES
   bigdecimal (= 4.1.3)
   grape (= 4.1.0)
   grape-entity (= 1.1.0)
+  graphql (= 2.6.16)
   hegeltest (= 0.5.8)
   minitest (= 6.0.6)
   rbs-inline (= 0.14.0)
@@ -194,9 +200,11 @@ CHECKSUMS
   ffi (1.17.4-x86_64-darwin) sha256=aa70390523cf3235096cf64962b709b4cfbd5c082a2cb2ae714eb0fe2ccda496
   ffi (1.17.4-x86_64-linux-gnu) sha256=9d3db14c2eae074b382fa9c083fe95aec6e0a1451da249eab096c34002bc752d
   ffi (1.17.4-x86_64-linux-musl) sha256=3fdf9888483de005f8ef8d1cf2d3b20d86626af206cbf780f6a6a12439a9c49e
+  fiber-storage (1.0.1) sha256=f48e5b6d8b0be96dac486332b55cee82240057065dc761c1ea692b2e719240e1
   fileutils (1.8.1) sha256=2d541a1ee34a9ed5c4f054be8fb819a26b5d654488a31dc8806917cf448b9cc3
   grape (4.1.0) sha256=6d10e21c441cb9985d1eb3967f7e43e729de3324f03186dc3a62248c2a753f85
   grape-entity (1.1.0) sha256=ab6a1004e57791834e8497d5e85a3c101b72144d8ca31462a26e6d0a380c3d89
+  graphql (2.6.16) sha256=585d81937b3946a5da212d486de277eea48c4954ac29d3fbfa33581ee722c246
   hegeltest (0.5.8) sha256=2f9b9811023fbe94b4eff3aac836dfae6e225770e85a60ac00cc89ca4a0b665c
   hegeltest (0.5.8-aarch64-linux) sha256=db0f00e2611170404a9dd23a0a259684e3ae6935ed5d4b5b590950b9bd08ab54
   hegeltest (0.5.8-arm64-darwin) sha256=77f30ae374644da8f19d9fa5a70e73d534c3ab3f3536f3d776bd0ea6bba379e4

@@ -90,6 +90,25 @@ module Sigfactory
     # parameters or more handed over with `&` gets that warning.
     LIBRARY_BLOCK: String
 
+    # graphql-ruby runs the block of these with instance_exec on the field,
+    # the argument, or the enum's value it makes, so a call in it with no
+    # receiver is not one on the class around it. Which class that object
+    # has is a setting of the app (`field_class`), and it may differ from
+    # one type to the next, so self answers what any of them does. An
+    # untyped self would refuse every call: the checkers look up a call
+    # with no receiver on it as on a type with no methods.
+    GRAPHQL_MACROS: Array[String]
+
+    GRAPHQL_DEFINITIONS: Array[String]
+
+    GRAPHQL_DEFINITION: String
+
+    GRAPHQL_BLOCK: String
+
+    GRAPHQL_MEMBERS: String
+
+    GRAPHQL_PATH: String
+
     # Finders that can load a partial record from the current scope.
     RECORD_FINDERS: Array[String]
 
@@ -717,13 +736,9 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @resting: Array[[ String, Contracts::Contract ]]
-
-      @routed: Set[String]
-
-      @ahead: Hash[String, Array[[ Regexp, String ]]]
-
       @written: Hash[String, String]
+
+      @overloads: Hash[[ String, String ], Array[Interfaces::Overload]]
 
       @needs: Hash[Array[String], String]
 
@@ -761,6 +776,12 @@ module Sigfactory
 
       @entity_reads: Hash[String, Array[Facts::EntityRead]]?
 
+      @graphql_types: Hash[[ String, String ], Hash[String, String]]?
+
+      @graphql_rules: Array[Contracts::Contract]
+
+      @graphql_break: String?
+
       @form_attributes: Hash[[ String, String ], Facts::FormAttribute]?
 
       @form_rules: Array[Contracts::Contract]
@@ -771,7 +792,11 @@ module Sigfactory
 
       @endpoint_names: Array[String]?
 
+      @graphql_names: Array[String]?
+
       @relation_names: Array[String]?
+
+      @resting: Array[[ String, Contracts::Contract ]]
 
       @shipped_contract_names: Set[[ String, String ]]?
 
@@ -826,6 +851,10 @@ module Sigfactory
       @late: Hash[String, Array[[ Regexp, String ]]]
 
       @ahead_answers: Hash[[ Array[String], String ], String?]
+
+      @routed: Set[String]
+
+      @ahead: Hash[String, Array[[ Regexp, String ]]]
 
       attr_reader files: Hash[String, String]
 
@@ -931,6 +960,12 @@ module Sigfactory
       # @rbs name: String
       # : (String, String) -> bool
       def added?: (String, String) -> bool
+
+      # The names of the methods that a signature gives a block in every
+      # overload: those declared, and those of the signatures written.
+      # @rbs written: Declarations
+      # : (Declarations) -> Set[String]
+      def taking_blocks: (Declarations) -> Set[String]
 
       # Whether a value of the type may answer the name in a way that the
       # checker does not know. Of nil, true, and false it is known what they
@@ -1334,6 +1369,53 @@ module Sigfactory
       # : () -> Hash[[String, String], Facts::FormAttribute]
       def form_attributes: () -> Hash[[ String, String ], Facts::FormAttribute]
 
+      # Why no argument of a GraphQL resolver or an input object has a type,
+      # nil where they can: a schema says so, a body of graphql-ruby that the
+      # types stand on is not the reviewed one, or code run after the boot
+      # may change a declaration or a body.
+      # @rbs graphql: Facts::Graphql
+      # : (Facts::Graphql) -> String?
+      def graphql_unread: (Facts::Graphql) -> String?
+
+      # Where code run after the boot may give a class that a declaration
+      # sits on a method of the name, nil where none does.
+      # @rbs name: String
+      # : (String) -> String?
+      def graphql_late: (String) -> String?
+
+      # The type of each argument, by the class or module and the method
+      # that takes it: `resolve`, or the reader's own name.
+      # : () -> Hash[[String, String], Hash[String, String]]
+      def graphql_types: () -> Hash[[ String, String ], Hash[String, String]]
+
+      # @rbs return: Hash[[String, String], Hash[String, String]]
+      def read_graphql: () -> Hash[[ String, String ], Hash[String, String]]
+
+      # Why the app's code may hand the argument another value, nil where it
+      # does not.
+      # @rbs row: Facts::GraphqlArgument
+      # @rbs reader: bool
+      # : (Facts::GraphqlArgument, bool) -> String?
+      def graphql_reason: (Facts::GraphqlArgument, bool) -> String?
+
+      # The classes of the values, with the ones of the default that a def
+      # gives a keyword left out, or why that is not known.
+      # @rbs row: Facts::GraphqlArgument
+      # @rbs reader: bool
+      # : (Facts::GraphqlArgument, bool) -> [Array[String]?, String?]
+      def graphql_reads: (Facts::GraphqlArgument, bool) -> [ Array[String]?, String? ]
+
+      # The type of a reader that graphql-ruby made for an argument of an
+      # input object.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def graphql_reader: (String, Facts::Method) -> String?
+
+      # What the types of the arguments take for granted.
+      # : () -> void
+      def rest_graphql: () -> void
+
       # Whether the class method is one Active Support writes on a subclass
       # of CurrentAttributes for a public instance method the subclass's
       # own files define, which calls that method on the class's instance.
@@ -1360,6 +1442,15 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> Hash[String, String]
       def parameter_types: (String, Facts::Method) -> Hash[String, String]
+
+      # The overloads of a method that one signature does not describe, as
+      # its parameters are written and the block each takes. A parameter
+      # that has a class by its callers has it in each.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # @rbs block: String
+      # : (String, Facts::Method, String) -> Array[String]
+      def overloads: (String, Facts::Method, String) -> Array[String]
 
       # Notes a method of a class or module of the app's own whose parameters
       # the calls may type: a private instance method, or an initialize.
@@ -1472,6 +1563,27 @@ module Sigfactory
       # @rbs kind: Symbol
       # : (String, String, Symbol) -> bool
       def meet?: (String, String, Symbol) -> bool
+
+      # Whether a class or module above the owner answers the method, the
+      # app's own aside: then a library may call it on the owner's objects.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      # : (String, bool, String) -> bool
+      def library_above?: (String, bool, String) -> bool
+
+      # Whether the class or module named holds a library's module.
+      # @rbs owner: String
+      # @rbs above: String
+      # : (String, String) -> bool
+      def holds?: (String, String) -> bool
+
+      # The same of a module of the app: whether each class that holds it
+      # holds the other, since the module's own text runs on those alone.
+      # @rbs owner: String
+      # @rbs above: String
+      # : (String, String) -> bool
+      def held_with?: (String, String) -> bool
 
       # The modules of the app's own, as the pure step names owners.
       # : () -> Array[String]
@@ -1764,6 +1876,23 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> String?
       def endpoint_block: (String, Facts::Method) -> String?
+
+      # The block of a macro of graphql-ruby, on its own class or module or
+      # on a class of the app's that wraps the macro. A resolver method of
+      # the app may have the name `value` too, and that one is no macro.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def graphql_block: (String, Facts::Method) -> String?
+
+      # The names that a field, an argument, or an enum's value answers, of
+      # graphql-ruby's own classes and the app's.
+      # : () -> Array[String]
+      def graphql_names: () -> Array[String]
+
+      # What the block of such a macro runs on.
+      # : () -> String?
+      def graphql_definition: () -> String?
 
       # The self of a params block in the body of an API or a helper module
       # whose `params` is Grape's own.
@@ -2138,9 +2267,9 @@ module Sigfactory
       # : () -> String?
       def anonymous_concerns: () -> String?
 
-      # A class that answers any call through method_missing, written as an
-      # untyped constant, since a skeleton would refuse the calls that
-      # work. Nothing is written where a signature declares the name, or
+      # A class that answers any call through method_missing, or the old name
+      # of a constant that has a new one, written as an untyped constant,
+      # since a skeleton would refuse the calls that work. Nothing is written where a signature declares the name, or
       # where RBS cannot spell it because nothing declares the namespace
       # around it.
       # @rbs name: String
@@ -2869,6 +2998,10 @@ module Sigfactory
     # The types of a form's attributes hold while the app holds the bodies
     # that the contract of this method names.
     FORM_READER: String
+
+    # The way of graphql-ruby from a query to the method of a resolver, which
+    # the types of its keywords and of an input object's readers stand on.
+    GRAPHQL: String
 
     # What the writer of an attribute takes, by the type class it casts
     # with: the values that the cast reads as Ruby's own do. Anything else
