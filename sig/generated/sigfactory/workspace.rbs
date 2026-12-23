@@ -1274,6 +1274,12 @@ module Sigfactory
     # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
     def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Hash[[ String, Integer ], String]) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
 
+    # The overloads of each method in signatures, by its name as the checker
+    # spells it.
+    # @rbs files: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, Array[RBS::MethodType]]
+    def overloads: (Hash[String, String]) -> Hash[String, Array[RBS::MethodType]]
+
     # The class that Active Record takes at each place of a call, nothing
     # where the app does not hold the bodies that raise for another one, or
     # where code of the app may answer the question they ask, `is_a?`, with

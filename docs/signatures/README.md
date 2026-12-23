@@ -212,6 +212,28 @@ Here the class is known. `Order` says `belongs_to :customer`, and its writer rai
 - Where a caller takes the class away, the interface of the methods that the body calls is asked about again.
 - Such a parameter has a class, so its calls count as typed, and `sigfactory rbs` prints how many there are.
 
+#### The type of the place it is handed on to
+
+```ruby
+class Signup
+  def generate!(name:, email: nil) = Customer.create!(name: name, email: email)
+end
+```
+
+```rbs
+def generate!: (name: ::String, ?email: ::String?) ?{ (?) -> untyped } -> (::Customer & ::Customer::_Unsaved)
+```
+
+`generate!` does nothing with `name` but hand it on, so what `Customer.create!` takes for `name:` is what `generate!` takes. With `SIGFACTORY_HANDED_ON=1` beside `SIGFACTORY_INTERFACES=1`, such a parameter gets the type of that place. The switch is one of its own, since the demand is another one: a call without the methods of an interface raises, and `create!(name: :aki)` runs, because Active Record makes a String of the Symbol. `sigfactory check` refuses that call of `create!` all the same, and the type says no more of `generate!`. [A proof in Lean](../../verification/interface_parameters/HandedOn.lean) shows that the callers of the method then keep to the callee's signature exactly where the value is one that the callee takes, and that no wider type does it.
+
+- Every read of the parameter has to be an argument of a call, whether positional or under a keyword, and nothing may write it. A body that also calls a method on it, tests it, puts it in a string, a list, or a hash, or gives it back gets no such type, since the type says what the callers may pass and not what the body holds.
+- Every run of the body has to hand it to a place of that type. Where the places take different types, the parameter gets the one that all the others take too, if there is one.
+- The type is the checker's own word for the place, and for a method of a model, the union of what the overloads take that the call may fit. A place whose type holds `untyped`, a type variable, a proc, or a record says nothing.
+- A default has to be a literal of that type: `def generate!(name: nil)` hands `nil` to a place that takes none, so `name` stays `untyped`.
+- A caller that the checker refuses, one that may pass `nil` among them, takes the type away. So `sigfactory check` says nothing that it did not say before.
+- In a project that is no Rails app nothing gets one, since the callers of a gem are not there to show where a library's signature refuses a value that runs.
+- `sigfactory rbs` prints how many there are, and `.sigfactory/results.json` gives the type with an `=` in front among what the parameter asks for.
+
 #### A body that asks for more on some ways
 
 ```ruby

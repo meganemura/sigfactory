@@ -116,7 +116,11 @@ module Sigfactory
 
     # @rbs classes: Array[String]
     #: (Array[String]) -> String
-    def of(classes) = "of class #{listed(classes.map { _1.delete_prefix("::") })}"
+    def of(classes)
+      types, classes = classes.partition { Interfaces.wanted?(_1) }
+      [("of class #{listed(classes.map { _1.delete_prefix("::") })}" unless classes.empty?),
+       ("of type #{listed(types.map { Diagnosis.plain(_1.delete_prefix(Needs::WANTED)) })}" unless types.empty?)].compact.join(" and ")
+    end
 
     # @rbs names: Array[String]
     #: (Array[String]) -> String

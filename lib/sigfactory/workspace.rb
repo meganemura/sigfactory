@@ -29,6 +29,7 @@ require_relative "next_values"
 require_relative "repeated_reads"
 require_relative "overrides"
 require_relative "parameters"
+require_relative "passed_on"
 require_relative "plain"
 require_relative "plain_shadows"
 require_relative "query_names"
@@ -3307,7 +3308,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     #: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
     def interfaces(decisions, writer, facts, methods, texts, apart, calls, doubted, replaceable, &check)
       known = writer.asked(methods, decisions)
-      Needs.new(texts, ->(_, _) { [] }).methods.each do |key, found|
+      methods_of = Needs.new(texts, ->(_, _) { [] }).methods
+      methods_of.each do |key, found|
         why = found.filter_map { replaceable[[_1.path, _1.node.location.start_line]] }.first
         known.open[key] ||= why if why
       end
@@ -3317,15 +3319,29 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       held = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
       targets = Interfaces.targets(calls, doubted, known)
       replaced = Interfaces.replaced(definitions, whole, held)
-      needs = Needs.new(texts, targets, once: Interfaces.once(calls, whole), replaced:, takes: association_writes(facts, writer, definitions, replaced, whole))
+      once = Interfaces.once(calls, whole)
+      takes = association_writes(facts, writer, definitions, replaced, whole)
+      handed = PassedOn.new(methods_of, targets, -> { overloads(writer.files_for(decisions, hypotheses: @hypotheses)) })
+      # The signatures of Ruby and of the gems refuse some values that run,
+      # as a number where to_s is all that is called. In an app the callers
+      # show it, and a gem has callers that nobody reads.
+      hand = ENV["SIGFACTORY_HANDED_ON"] == "1" && !plain?
+      marked = hand ? handed.marked(known) : [] #: Array[Interfaces::Decision]
+      handed.hear(check.call(decisions.with(interfaces: marked)).fetch(1)) unless marked.empty?
+      needs = Needs.new(texts, targets, once:, replaced:, takes:, wants: ->(path, call, places) { hand ? handed.types(path, call, places) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
                                                  narrowed: Interfaces.narrowed(calls, doubted), classes: Interfaces.classes(facts.namespaces.map(&:name), replaced))
-      rows, refused = Interfaces.candidates(needs, known, any, answers: ->(type, name) { writer.shows?(type, name) })
+      only = lambda do |key, place|
+        found = methods_of.fetch(key, [])
+        !found.empty? && found.all? { |each| (name = Needs.places(each.node)[place]) && handed.only?(each, name) }
+      end #: ^(String, Needs::place) -> bool
+      rows, refused = Interfaces.candidates(needs, known, any, answers: ->(type, name) { writer.shows?(type, name) }, only:)
       return refused if rows.empty?
 
       # Read only where a caller is refused, since it reads all of the code.
       loose = nil #: [^(String, Array[String]) -> bool, Array[String], Set[String]]?
       may = lambda do |arm, name|
+        next true if Interfaces.wanted?(name)
         next writer.may_be?(arm, name) if name.start_with?("::")
 
         given, queried, blocks = loose ||= [Interfaces.loose(whole), QueryNames.of(whole.values, facts).to_a, writer.taking_blocks(written_blocks)]
@@ -3348,6 +3364,28 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         refused.concat(taken)
       end
       rows.map(&:decision) + refused
+    end
+
+    # The overloads of each method in signatures, by its name as the checker
+    # spells it.
+    # @rbs files: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, Array[RBS::MethodType]]
+    def overloads(files)
+      found = {} #: Hash[String, Array[RBS::MethodType]]
+      files.each do |path, text|
+        queue = Declarations.parse(RBS::Buffer.new(name: Pathname(path), content: text)).last.map { ["", _1] } #: Array[[String, untyped]]
+        while (entry = queue.pop)
+          namespace, member = entry
+          case member
+          when RBS::AST::Declarations::Class, RBS::AST::Declarations::Module
+            name = member.name.absolute? ? member.name.to_s : "#{namespace}::#{member.name}"
+            queue.concat(member.members.map { [name, _1] })
+          when RBS::AST::Members::MethodDefinition
+            found["#{namespace}#{member.singleton? ? "." : "#"}#{member.name}"] = member.overloads.map(&:method_type)
+          end
+        end
+      end
+      found
     end
 
     # The class that Active Record takes at each place of a call, nothing
@@ -3589,7 +3627,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     
     KEYED_SWITCHES = %w[
       SIGFACTORY_ATTRIBUTE_WRITER SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
-      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MATTR_WRITER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
@@ -3814,13 +3852,14 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       names = Interfaces.names(decisions.interfaces)
       needed = decisions.interfaces.select { Interfaces.at_every_call?(_1) }.filter_map { |each| (type = Interfaces.type(each, names)) && [[each.owner, each.method, each.parameter], type] }.to_h #: Hash[[String, String, String], String?]
       free = decisions.interfaces.select { Interfaces.any?(_1) }.to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
+      handed = decisions.interfaces.select { Interfaces.handed_on?(_1) }.to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
       # A row that the calls gave no type keeps its reason beside the
       # interface, or beside the mark that it takes any value: no call
       # decided it.
       parameters = decisions.parameters.map do |each|
         spot = [each.owner, each.method, each.parameter] #: [String, String, String]
         type = needed[spot]
-        if type then each.to_h.merge(interface: type)
+        if type then each.to_h.merge(interface: type, **(handed.include?(spot) ? { handed_on: true } : {}))
         elsif each.type.nil? && free.include?(spot) then each.to_h.merge(any: true)
         else each.to_h
         end

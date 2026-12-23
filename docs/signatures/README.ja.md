@@ -325,6 +325,33 @@ def place: (::Customer customer) ?{ (?) -> untyped } -> (::Order & ::Order::_Uns
 - 呼び出し側の都合でクラスを外すときは、本体が呼ぶメソッドの interface を改めて確かめます。
 - クラスがついた引数なので、その引数への呼び出しは型のある呼び出しとして数えます。`sigfactory rbs` は、こうした引数の数も出力します。
 
+#### 渡した先が受け取る型
+
+```ruby
+class Signup
+  def generate!(name:, email: nil) = Customer.create!(name: name, email: email)
+end
+```
+
+```rbs
+def generate!: (name: ::String, ?email: ::String?) ?{ (?) -> untyped } -> (::Customer & ::Customer::_Unsaved)
+```
+
+`generate!` は `name` をそのまま渡すだけなので、`Customer.create!` が `name:` に受け取るものが、`generate!` の受け取るものです。
+`SIGFACTORY_INTERFACES=1` に加えて `SIGFACTORY_HANDED_ON=1` を指定すると、こうした引数に、渡した先の型をつけます。
+設定を分けているのは、要求の中身が違うからです。
+interface のメソッドを持たない値を渡した呼び出しは例外になりますが、`create!(name: :aki)` は、Active Record が Symbol を String に変えるので動きます。
+それでも `sigfactory check` は `create!` のこの呼び出しをエラーにします。`generate!` につく型は、それと同じことを述べるだけです。
+[Lean の証明](../../verification/interface_parameters/HandedOn.lean)では、値が渡した先の受け取るものであるとき、かつそのときに限り、メソッドの呼び出しが渡した先のシグネチャを守ることと、それより広い型では守れないことを示しています。
+
+- 引数の読み取りはすべて、呼び出しの引数でなければなりません。位置引数でもキーワード引数でもかまいません。変数への書き込みがあってもいけません。引数にメソッドを呼ぶ、条件にする、文字列・配列・ハッシュに入れる、そのまま返す本体には、この型はつきません。型が述べるのは呼び出し側が渡してよいもので、本体が持っているものではないからです。
+- 本体のどの実行でも、その型の場所へ渡さなければなりません。渡す場所によって型が違うときは、ほかのすべてが受け取る型があれば、それをつけます。
+- 型は、その場所について検査器が述べたものです。モデルのメソッドでは、呼び出しの形が合いうるオーバーロードが受け取る型の和です。`untyped`、型変数、Proc、レコード型を含む場所からは、型をつけません。
+- 既定値は、その型のリテラルでなければなりません。`def generate!(name: nil)` は、`nil` を受け取らない場所へ `nil` を渡すので、`name` は `untyped` のままです。
+- 検査器がエラーにする呼び出しがあれば、型を外します。`nil` を渡しうる呼び出しも同じです。このため、`sigfactory check` の報告は増えません。
+- Rails アプリではないプロジェクトでは、つけません。ライブラリのシグネチャが、動く値までエラーにすることがあります。アプリならそれが呼び出し側に出ますが、gem の呼び出し側は手元にないからです。
+- `sigfactory rbs` はこうした引数の数を出力します。`.sigfactory/results.json` では、引数が必要とするものの中に、先頭に `=` をつけた型が入ります。
+
 #### ある道でだけ多くを求める本体
 
 ```ruby

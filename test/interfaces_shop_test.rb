@@ -149,7 +149,7 @@ class InterfacesShopTest < Minitest::Test
       with_interfaces do
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
-        assert_match(/^gave \d+ parameters? an interface of what the body needs, and 4 the class that Active Record takes; \d+ more take any value$/, out)
+        assert_match(/^gave \d+ parameters? an interface of what the body needs, 4 the class that Active Record takes; \d+ more take any value$/, out)
         # The writer takes nil and false too, and a value that answers the
         # methods on every way is neither. A polymorphic writer takes any
         # record, a query takes keys and lists, and what tried takes comes
@@ -161,6 +161,79 @@ class InterfacesShopTest < Minitest::Test
         assert_equal ["app/models/basket_start.rb:8:35: [error] Cannot pass `Coupon` as `customer`: `Basket#swap` needs a value of class `Customer`"], after.lines.grep(/basket/).map(&:chomp)
       end
     end
+  end
+
+  # A body that only hands its parameter on keeps its callers to what the
+  # place takes, as create! and find_by say it of their own calls.
+  SIGNUP = <<~RUBY
+    class Signup
+      def generate!(name:, email: nil) = Customer.create!(name: name, email: email)
+
+      def found(code) = Coupon.find_by(code: code)
+
+      def twice(name) = [found(name), Customer.create!(name: name)]
+
+      def loud(name)
+        Customer.create!(name: name)
+        name.upcase
+      end
+
+      def maybe(name)
+        Customer.create!(name: name) if rand > 0.5
+      end
+
+      def logged(name) = Rails.logger.info(name)
+
+      def whose(customer) = Order.create!(customer: customer)
+
+      def symbol!(name) = Customer.create!(name: name)
+
+      def nothing!(name) = Customer.create!(name: name)
+
+      def spare!(name = "Aki") = Customer.create!(name: name)
+
+      def blank!(name = nil) = Customer.create!(name: name)
+
+      def again!(name) = generate!(name: name)
+    end
+  RUBY
+  SIGNUP_START = <<~RUBY
+    class SignupStart
+      def self.right = Signup.new.generate!(name: "Aki", email: nil)
+
+      def self.symbol = Signup.new.symbol!(:aki)
+
+      def self.none = Signup.new.nothing!(Customer.first!.email)
+    end
+  RUBY
+
+  def test_a_parameter_that_is_only_handed_on_takes_what_the_place_takes
+    shop do |dir|
+      Probe.write(dir, "app/models/signup.rb", SIGNUP)
+      Probe.write(dir, "app/models/signup_start.rb", SIGNUP_START)
+      with_interfaces do
+        status, _out, err = Shop.sigfactory(dir, "rbs")
+        assert_equal 0, status, err
+        # The switch is its own.
+        assert_includes File.read(File.join(dir, "sig/sigfactory/signup.rbs")), "def generate!: (name: untyped, ?email: untyped)"
+        ENV["SIGFACTORY_HANDED_ON"] = "1"
+        status, out, err = Shop.sigfactory(dir, "rbs")
+        assert_equal 0, status, err
+        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 the class that Active Record takes, 9 the type of the place it is handed on to; \d+ more take any value$/, out)
+        # A code has a type of the app's own, so its place says nothing. One
+        # caller passes a Symbol and one may pass nil, which create! refuses
+        # there too: no caller gets a line that it did not have. blank! hands
+        # its default on, and create! takes no nil for a name.
+        assert_equal({ "generate!" => "name: ::String, ?email: ::String?", "again!" => "::String name", "twice" => "::String name", "spare!" => "?::String name",
+                       "whose" => "::Customer? customer", "loud" => "::Sigfactory::_Needs_upcase name", "found" => "untyped code", "maybe" => "untyped name",
+                       "logged" => "untyped name", "blank!" => "?untyped name", "symbol!" => "untyped name", "nothing!" => "untyped name" },
+                     File.read(File.join(dir, "sig/sigfactory/signup.rbs")).scan(/def ([\w!]+): \((.*?)\) \?\{/).to_h)
+        _status, after, = Shop.sigfactory(dir, "check", "--no-baseline")
+        assert_empty after.lines.grep(/signup/)
+      end
+    end
+  ensure
+    ENV.delete("SIGFACTORY_HANDED_ON")
   end
 
   def shop

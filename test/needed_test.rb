@@ -65,6 +65,12 @@ class NeededTest < Minitest::Test
     assert_equal "a value of class `Customer` that answers `size` when `full` is true", needs.(given("false", ["::Customer"]), given("true", %w[::Customer size]))
   end
 
+  def test_the_type_of_a_place_is_said_as_a_type
+    text = ->(type, *asks) { said(refused(type), 2, 17, [decision("::Greeting", "heading", asks)]).message }
+    assert_equal "Cannot pass `Order` as `person`: `Greeting#heading` needs a value of type `Integer | String`", text.("(::Integer | ::String)", "=::Integer | ::String")
+    assert_equal "Cannot pass `Order` as `person`: `Greeting#heading` needs a value of type `String` that answers `shoe_size`", text.("(::String & ::Sigfactory::_Needs_shoe_size)", "=::String", "shoe_size")
+  end
+
   def test_the_words_of_the_checker_stay_where_the_method_is_not_known
     heading = decision("::Greeting", "heading", ["name"])
     other = decision("::Card", "heading", ["name"])

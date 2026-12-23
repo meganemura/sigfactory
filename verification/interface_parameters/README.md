@@ -100,10 +100,10 @@ Two later changes, on the three applications that were not altered: an interface
 
 | application | parameters | with an interface | of these counted | takes any value | the rest |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Writebook | 259 | 64 | 62 | 53 | 142 |
-| Lobsters | 426 | 175 | 173 | 52 | 199 |
-| CodeTriage | 181 | 47 | 43 | 28 | 106 |
-| all | 866 | 286 | 278 | 133 | 447 |
+| Writebook | 259 | 64 | 62 | 37 | 158 |
+| Lobsters | 426 | 175 | 173 | 48 | 203 |
+| CodeTriage | 181 | 47 | 43 | 18 | 116 |
+| all | 866 | 286 | 278 | 103 | 477 |
 
 `sigfactory check` printed the same lines with the switch on and off in each: 40, 176, and 73.
 
@@ -111,10 +111,21 @@ With the class that a `belongs_to` takes, 11 parameters have a class: 6 on Write
 
 | application | parameters | with a class | with an interface | takes any value | the rest |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Writebook | 259 | 6 | 64 | 53 | 136 |
-| Lobsters | 426 | 5 | 173 | 52 | 196 |
-| CodeTriage | 181 | 0 | 47 | 28 | 106 |
-| all | 866 | 11 | 284 | 133 | 438 |
+| Writebook | 259 | 6 | 64 | 37 | 152 |
+| Lobsters | 426 | 5 | 173 | 48 | 200 |
+| CodeTriage | 181 | 0 | 47 | 18 | 116 |
+| all | 866 | 11 | 284 | 103 | 468 |
+
+With `SIGFACTORY_HANDED_ON=1` too, 51 more have the type of the place that they are handed on to, as `Oauth::AccessToken.generate!(scope:)` has the `::String` of `create!(scope:)`. None of them had anything before, and one of them, in a method that takes a block, is not counted with the typed ones. The check prints the same lines with the switches on and off in each.
+
+| application | parameters | with a class | of the place | with an interface | takes any value | the rest |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Writebook | 259 | 6 | 14 | 64 | 37 | 138 |
+| Lobsters | 426 | 5 | 28 | 173 | 48 | 172 |
+| CodeTriage | 181 | 0 | 9 | 47 | 18 | 107 |
+| all | 866 | 11 | 51 | 284 | 103 | 417 |
+
+A caller whose value the checker refuses took it away from 4 parameters: `GithubFetcher::CommitSha#initialize` of CodeTriage (2), `Leaf::Searchable#unique_matching_terms` of Writebook, and `InboxMailbox#forcibly_convert_to_utf8` of Lobsters.
 
 ## One loaded class
 

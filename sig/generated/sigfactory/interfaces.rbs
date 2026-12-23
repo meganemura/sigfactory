@@ -200,18 +200,39 @@ module Sigfactory
     # : (Array[Decision]) -> Hash[Array[String], String]
     def self.names: (Array[Decision]) -> Hash[Array[String], String]
 
-    # The classes among what a parameter is asked for. Every other name is
-    # one of a method.
+    # The types among what a parameter is asked for: the classes that a
+    # library raises without, and the types of the places it is handed on to
+    # (wanted?). Every other name is one of a method.
     # @rbs asks: Array[String]
     # : (Array[String]) -> Array[String]
     def self.taken: (Array[String]) -> Array[String]
 
+    # Whether an ask is the type of a place that the body hands the value on
+    # to (PassedOn). `==` and its like are names of methods.
+    # @rbs ask: String
+    # : (String) -> bool
+    def self.wanted?: (String) -> bool
+
+    # Such an ask as RBS writes it.
+    # @rbs ask: String
+    # : (String) -> String
+    def self.written: (String) -> String
+
     # Whether a library says the class of the parameter at every call. Such
-    # a parameter is counted with a class, and any other one that has asks
-    # with an interface alone.
+    # a parameter is counted with a class, one that has the type of the
+    # places it is handed on to on its own (handed_on?), and any other one
+    # that has asks with an interface alone.
     # @rbs decision: Decision
     # : (Decision) -> bool
     def self.taken?: (Decision) -> bool
+
+    # @rbs decision: Decision
+    # : (Decision) -> bool
+    def self.handed_on?: (Decision) -> bool
+
+    # @rbs decision: Decision
+    # : (Decision) -> Array[Array[String]]
+    def self.ways: (Decision) -> Array[Array[String]]
 
     # What stands in the checker's words for the type of a parameter: the
     # name of its interface, or of its class where it has no interface.
@@ -409,8 +430,9 @@ module Sigfactory
     # @rbs known: Known
     # @rbs any: AnyValue? -- the parameters that take any value
     # @rbs answers: ^(String, String) -> bool -- whether the signature of a class shows a method
-    # : (Needs, Known, ?AnyValue?, ?answers: ^(String, String) -> bool) -> [Array[Row], Array[Decision]]
-    def self.candidates: (Needs, Known, ?AnyValue?, ?answers: ^(String, String) -> bool) -> [ Array[Row], Array[Decision] ]
+    # @rbs only: ^(String, Needs::place) -> bool -- whether the bodies of a method only hand the parameter on (PassedOn)
+    # : (Needs, Known, ?AnyValue?, ?answers: ^(String, String) -> bool, ?only: ^(String, Needs::place) -> bool) -> [Array[Row], Array[Decision]]
+    def self.candidates: (Needs, Known, ?AnyValue?, ?answers: ^(String, String) -> bool, ?only: ^(String, Needs::place) -> bool) -> [ Array[Row], Array[Decision] ]
 
     # What is asked beside a class: the methods that its signature shows are
     # said by its name.
@@ -418,6 +440,24 @@ module Sigfactory
     # @rbs answers: ^(String, String) -> bool
     # : (Hash[String, bool], ^(String, String) -> bool) -> Hash[String, bool]
     def self.shown: (Hash[String, bool], ^(String, String) -> bool) -> Hash[String, bool]
+
+    # Whether a default is a literal that the type of a place takes. There
+    # may be none.
+    # @rbs default: Prism::node?
+    # @rbs wanted: String
+    # @rbs passes: Array[String] -- what the place takes beside the type
+    # : (Prism::node?, String, Array[String]) -> bool
+    def self.fits?: (Prism::node?, String, Array[String]) -> bool
+
+    # What the bodies ask, with one type at most of the places they hand the
+    # value on to: the one that all the others take. There is none where a
+    # body does another thing with the value, which the block says. Where a
+    # library raises without a class, the class says more, and a place of
+    # that class says beside it that it does not take false, or nil.
+    # @rbs asked: Array[Hash[Symbol, Hash[String, bool]]?]
+    # @rbs &only: () -> bool
+    # : (Array[Hash[Symbol, Hash[String, bool]]?]) { () -> bool } -> Array[Hash[Symbol, Hash[String, bool]]?]
+    def self.agreed: (Array[Hash[Symbol, Hash[String, bool]]?]) { () -> bool } -> Array[Hash[Symbol, Hash[String, bool]]?]
 
     # What all the bodies ask of a value, but what every object answers, and
     # which of nil and false they take beside it.
@@ -511,7 +551,9 @@ module Sigfactory
     # alone, where the body does not take nil. A caller that may pass nil
     # says nothing of the other callers, so the parameter takes nil then,
     # and a value of a class without the methods is refused as before. The
-    # body reads such a parameter untyped, since nil has none of them.
+    # body reads such a parameter untyped, since nil has none of them. The
+    # type of a place that a value is handed on to does not take nil so: the
+    # callee refuses that nil too.
     # @rbs row: Row
     # @rbs type: String -- as the checker prints it
     # : (Row, String) -> bool

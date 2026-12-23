@@ -48,6 +48,10 @@ module Sigfactory
 
     NOTHING = {} #: Hash[String, bool]
 
+    # What stands ahead of a type among the names of methods: the type that
+    # a place takes which the value is handed on to.
+    WANTED = "=" #: String
+
     # The exception that a transaction takes without a word.
     ROLLBACK = "Rollback" #: String
 
@@ -641,6 +645,7 @@ module Sigfactory
     # @rbs @once: ^(String, Prism::CallNode) -> bool
     # @rbs @replaced: ^(Symbol) -> bool
     # @rbs @takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]]
+    # @rbs @wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]]
     # @rbs @asked: Hash[[String, place, Symbol], Hash[String, bool]]
     # @rbs @callers: Hash[String, Set[String]]
 
@@ -658,10 +663,12 @@ module Sigfactory
     # @rbs once: ^(String, Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
     # @rbs replaced: ^(Symbol) -> bool -- whether the app may give a name of Ruby's own a method of its own
     # @rbs takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]] -- the class that a library raises without, for each place of a call that takes one, and nil and false beside it
-    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]]) -> void
-    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, takes: ->(_, _) { {} })
+    # @rbs wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]] -- the types that the places of a call take, without nil, and whether they take it too (PassedOn)
+    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]]) -> void
+    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, takes: ->(_, _) { {} }, wants: ->(_, _, _) { [] })
       @targets = targets
       @takes = takes
+      @wants = wants
       @once = once
       @methods = {}
       @replaced = replaced
@@ -782,6 +789,21 @@ module Sigfactory
       Reading.new(reading, ->(call, holds) { passed(definition, call, holds, reading) }, @replaced, ->(call) { @once.call(definition.path, call) }, flags:).of(definition.node, name)
     end
 
+    # What a parameter is where a call leaves it out, nil where a call may
+    # not.
+    # @rbs node: Prism::DefNode
+    # @rbs place: place
+    #: (Prism::DefNode, place) -> Prism::node?
+    def self.default(node, place)
+      name = places(node)[place]
+      [*node.parameters&.optionals, *node.parameters&.keywords].each do |parameter|
+        case parameter
+        when Prism::OptionalParameterNode, Prism::OptionalKeywordParameterNode then return parameter.value if parameter.name == name
+        end
+      end
+      nil
+    end
+
     # The argument of a call that a place gets, where the text shows which.
     #: (Prism::CallNode call, place place) -> Prism::node?
     def self.argument(call, place)
@@ -820,6 +842,9 @@ module Sigfactory
       end)
       # Nil and false are taken beside the class.
       asked = asked.merge(@takes.call(call, reached).slice(*places).values.to_h) { |_, a, b| a || b } if reading == :value
+      # No type of a place says that another value raises there, so none
+      # comes first.
+      @wants.call(definition.path, call, places).each { |type, null| asked = { "#{WANTED}#{type}" => false, **asked } unless null && reading == :null }
       call.block ? asked.select { |_, first| first } : asked
     end
 

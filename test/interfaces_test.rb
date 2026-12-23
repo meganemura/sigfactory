@@ -61,6 +61,49 @@ class InterfacesTest < Minitest::Test
     assert_equal [[%w[name size]], [[]]], [left.map { _1.decision.asks }, gone.map(&:asks)]
   end
 
+  # The type of a place that the body hands the value on to. The others say
+  # nothing where one place takes less than all of them.
+  def test_the_type_of_the_places_that_a_value_is_handed_on_to
+    asks = ->(value, null = value, only: true) { Interfaces.agreed([{ value: value.to_h { [_1, false] }, null: null.to_h { [_1, false] } }]) { only }.first.transform_values(&:keys) }
+    assert_equal({ value: ["=::String"], null: ["=::String"] }, asks.call(["=::String"]))
+    assert_equal({ value: ["=::String", "size"], null: [] }, asks.call(["=::String | ::Symbol", "=::String", "size"], ["=::String | ::Symbol"]))
+    assert_equal({ value: ["size"], null: [] }, asks.call(["=::String", "=::Integer", "size"], ["=::String"]))
+    assert_equal({ value: ["size"], null: [] }, asks.call(["=::String", "size"], ["=::String"], only: false))
+    # A library raises without the class, and the place says that it does
+    # not take nil.
+    assert_equal({ value: ["::User"], null: ["=::User"] }, asks.call(["::User", "=::User"], ["=::User"]))
+    assert_equal({ value: ["::User"], null: [] }, asks.call(["::User", "=::User | ::Guest"], ["=::User | ::Guest"]))
+
+    handed = decision(["=::Integer | ::String"]).with(passes: ["nil"])
+    names = Interfaces.names([handed])
+    assert_empty names
+    assert_equal "(::Integer | ::String)?", Interfaces.type(handed, names)
+    assert_equal "(::String & ::Sigfactory::_Needs_x)", Interfaces.type(decision(["=::String", "x"]), { ["x"] => "_Needs_x" })
+    assert Interfaces.handed_on?(handed)
+    refute Interfaces.taken?(handed)
+    refute Interfaces.handed_on?(decision(["::User"]))
+    refute Interfaces.handed_on?(decision(["==", "=~"]))
+    assert_match Interfaces.mark(["=::Integer | ::String"], {}), "(::Integer | ::String | nil)"
+    refute_match Interfaces.mark(["=::String"], {}), "::StringScanner"
+  end
+
+  # What a call leaves out is a value that no checker reads against the type.
+  def test_a_default_is_a_literal_of_the_type
+    fits = ->(default, wanted, passes = []) { Interfaces.fits?(default && Prism.parse(default).value.statements.body.first, "=#{wanted}", passes) }
+    [[nil, "::String"], ['"a"', "::String"], ['"a"', '"a" | "b"'], [":a", "::Symbol | ::String"], [":a", ":a | :b"], ["1", "::Integer"], ["1", "1 | 2"], ["1.5", "::Float"],
+     ["true", "bool"], ["false", "bool"], ["false", "false | ::String"], ["nil", "::String", ["nil"]], ["false", "::String", ["false"]]].each { |each| assert fits.call(*each), each.inspect }
+    [["nil", "::String"], [":a", "::String"], ['"a"', "::Symbol"], ['"c"', '"a" | "b"'], [":c", ":a | :b"], ["3", "1 | 2"], ["1", "::Float"], ["1.5", "::Integer"], ["true", "false"], ["false", "::String", ["nil"]],
+     ["other", "::String"], ["NAME", "::String"], ["[]", "::Array[::String]"], ['"a#{b}"', "::String"], ["1", "::Numeric"]].each { |each| refute fits.call(*each), each.inspect }
+  end
+
+  # The callee refuses the nil too, so the type goes in place of taking it.
+  def test_a_value_that_may_be_nil_takes_the_type_of_a_place_away
+    row = ->(asks) { Interfaces::Row.new(decision: decision(asks), key: "::Q#m", last: 3, first: [], later: false, place: 0, flag: nil, cases: {}, always: nil) }
+    assert Interfaces.let(row.call(%w[name]), "(::String | nil)")
+    refute Interfaces.let(row.call(["=::String"]), "(::String | nil)")
+    refute Interfaces.let(row.call(["=::String", "name"]), "(::String | nil)")
+  end
+
   # Whatever the methods are called, rbs reads the file.
   def test_every_name_is_written_as_rbs_reads_it
     asks = %w[[] []= + -@ =~ self class def name= empty? save! end !]
