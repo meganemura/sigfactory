@@ -578,9 +578,12 @@ module Sigfactory
     # The methods where one line of RBS would settle the most calls, with
     # the line to start from. The tests count as callers and get no line.
     # A parameter that has a type is not where a call lost its own.
+    # passed is a file that `sigtap report --json` wrote: what the tests gave
+    # each parameter then stands beside the question.
     # @rbs json: bool
-    # : (json: bool) -> Integer
-    def lines: (json: bool) -> Integer
+    # @rbs passed: String?
+    # : (json: bool, ?passed: String?) -> Integer
+    def lines: (json: bool, ?passed: String?) -> Integer
 
     # @rbs claim: FalseSignatures::Claims::Method
     # : (FalseSignatures::Claims::Method) -> String
