@@ -755,7 +755,7 @@ end
       :readers #: Array[GraphqlArgument]
     )
 
-    # A Grape entity, where the app asks to check them (grape_check_entities):
+    # A Grape entity, where the app asks for types from the code (infer_types):
     # the names it surely sends to its object, or why that is not known.
     Entity = Data.define(
       :name, #: String

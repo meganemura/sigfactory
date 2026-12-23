@@ -158,9 +158,8 @@ Elsewhere the statements are not declared, and each one would be a check line, s
 With `infer_types` on, sigfactory types `params[:key]` in the routes of a [Grape](https://github.com/ruby-grape/grape) API from the `params do` block above them: `requires :id, type: Integer` makes `params[:id]` an `Integer`, or nil where a request may leave it blank.
 A key stays untyped where sigfactory sees that code may write it after Grape's check, and `sigfactory untyped` says why.
 
-`Sigfactory.grape_check_entities = true` holds the object in `present order, with: OrderEntity` to the entity: each name the entity exposes must be a method of the object, and a type written in `documentation: { type: Integer }` must agree with what the method gives.
+With `infer_types` on, `check` also holds the object in `present order, with: OrderEntity` to the entity: each name the entity exposes must be a method of the object, and a type written in `documentation: { type: Integer }` must agree with what the method gives.
 The check says `OrderEntity` exposes `nmae`, but `Order` has no such method.
-It is off by default.
 
 With `infer_types` on, sigfactory types the attributes of a class with no table, such as a form object, from what it declares with `ActiveModel::Attributes`: `attribute :quantity, :integer` makes `quantity` an `Integer` or nil, and the check refuses `form.quantity = Date.today`, which the cast cannot read.
 It types integers, floats, decimals, booleans, and strings. A date or a time stays untyped, since its cast hands back a value it does not know.

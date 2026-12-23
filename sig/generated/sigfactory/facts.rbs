@@ -1114,7 +1114,7 @@ module Sigfactory
       def members: () -> [ :broken, :unchecked, :schemas, :family, :declaring, :arguments, :readers ]
     end
 
-    # A Grape entity, where the app asks to check them (grape_check_entities):
+    # A Grape entity, where the app asks for types from the code (infer_types):
     # the names it surely sends to its object, or why that is not known.
     class Entity < Data
       attr_reader name(): String

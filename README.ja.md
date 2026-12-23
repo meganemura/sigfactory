@@ -200,10 +200,9 @@ sigfactory は、同じターゲットで `db/` のマイグレーションと�
 `requires :id, type: Integer` があれば `params[:id]` は `Integer` になり、リクエストが空にできる場合は nil も含みます。
 Grape の検査のあとでコードが書き換えるかもしれないキーは型なしのままで、理由は `sigfactory untyped` が示します。
 
-`Sigfactory.grape_check_entities = true` は、`present order, with: OrderEntity` に渡すオブジェクトを entity と照合します。
+`infer_types` をオンにすると、`check` は`present order, with: OrderEntity` に渡すオブジェクトを entity と照合します。
 entity が expose する名前はオブジェクトのメソッドでなければならず、`documentation: { type: Integer }` に書いた型はそのメソッドが返す型と合っていなければなりません。
 たとえば、`OrderEntity` は `nmae` を expose しているが `Order` にそのメソッドはない、と指摘します。
-既定ではオフです。
 
 `infer_types` をオンにすると、フォームオブジェクトのようにテーブルを持たないクラスの属性に、`ActiveModel::Attributes` の宣言から型をつけます。
 `attribute :quantity, :integer` があれば `quantity` は `Integer` か nil になり、変換できない値を渡す `form.quantity = Date.today` は検査の行になります。
