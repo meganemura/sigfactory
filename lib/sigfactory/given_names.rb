@@ -102,8 +102,8 @@ module Sigfactory
     # For each class of the texts by its last name, the ones that may stand
     # above it as the texts write them, with a `?` after a class that no text
     # opens, which a library has to show (ClassesAbove). A module, and a class
-    # where the texts compute a superclass or give one of the names a value,
-    # has none.
+    # where the texts compute a superclass, give one of the names a value, or
+    # open it in a string, has none.
     # @rbs owners: Array[String]
     # @rbs texts: Array[String]
     #: (Array[String], Array[String]) -> Hash[String, Array[String]]
@@ -122,6 +122,11 @@ module Sigfactory
           name = superclass.slice.gsub(/\s/, "") if superclass.is_a?(Prism::ConstantReadNode) || superclass.is_a?(Prism::ConstantPathNode)
           written = above[node.name.to_s] ||= []
           written << name unless superclass.nil?
+        # `Shelf = Class.new(Visitor)` makes a class, and HeldConstants takes
+        # its name for its own.
+        elsif node.is_a?(Prism::ConstantWriteNode) then (above[node.name.to_s] ||= []) << nil
+        elsif node.is_a?(Prism::ConstantPathWriteNode) then (above[node.target.name.to_s] ||= []) << nil
+        elsif node.is_a?(Prism::StringNode) then node.unescaped.scrub.scan(/\bclass\s+(?:\w*::)*([A-Z]\w*)/) { (above[$1.to_s] ||= []) << nil }
         end
       end
       owners.to_h do |owner|

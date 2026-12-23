@@ -172,8 +172,8 @@ module Sigfactory
     # Stands among the owners of a name for a private method of the app's
     # objects: the self of any method of a library may be such an object,
     # since a class of the app may inherit it or mix it in. The method of a
-    # class is none where that class stands above no such object's
-    # (ClassesAbove).
+    # class is none where that class stands neither above nor below such an
+    # object's (ClassesAbove).
     OBJECTS = "#" #: String
 
     # The calls by a name that run a public method alone. The block that Ruby
@@ -200,8 +200,8 @@ module Sigfactory
     # @rbs sends: Array[Symbol]
     # @rbs values: LibraryValues
     # @rbs about: Array[Regexp] -- the texts to read, which many calls share
-    # @rbs above: Hash[String, Set[String]?] -- the classes above the objects that have a private method of the name, nil for any
-    #: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Hash[String, Set[String]?]) -> Hash[String, Array[passed]]
+    # @rbs above: Hash[String, ClassesAbove::Related?] -- the classes whose objects may have the private method of the name, nil for any
+    #: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
     def self.in(text, names, selves, sends = SENDS, values = LibraryValues.none(names.keys), about = about(values), above = {})
       found = {} #: Hash[String, Array[passed]]
       raw = text.b
@@ -413,8 +413,8 @@ module Sigfactory
     # @rbs names: Hash[String, Array[String]]
     # @rbs place: Place
     # @rbs sends: Array[Symbol]
-    # @rbs above: Hash[String, Set[String]?]
-    #: (Prism::CallNode, Hash[String, Array[String]], Place, Array[Symbol], Hash[String, Set[String]?]) -> Hash[String, Array[passed]]
+    # @rbs above: Hash[String, ClassesAbove::Related?]
+    #: (Prism::CallNode, Hash[String, Array[String]], Place, Array[Symbol], Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
     def self.called(node, names, place, sends, above)
       call, arguments = sent(node, sends)
       found = {} #: Hash[String, Array[passed]]
@@ -607,8 +607,8 @@ module Sigfactory
     # @rbs receiver: Prism::Node?
     # @rbs owners: Array[String]
     # @rbs place: Place
-    # @rbs above: Set[String]?
-    #: (Prism::Node?, Array[String], Place, Set[String]?) -> bool
+    # @rbs above: ClassesAbove::Related?
+    #: (Prism::Node?, Array[String], Place, ClassesAbove::Related?) -> bool
     def self.reaches?(receiver, owners, place, above)
       case receiver
       when nil, Prism::SelfNode then place.open || (owners.include?(OBJECTS) && (above.nil? || (of = place.of).nil? || above.include?(of)))

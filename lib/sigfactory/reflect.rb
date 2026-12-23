@@ -3233,13 +3233,10 @@ def self.graphql_type_arguments = @graphql_type_arguments
       sends = LibraryCalls::SENDS | LibraryCalls.renames(texts)
       values = LibraryValues.of(texts, names.keys)
       about = LibraryCalls.about(values)
-      above = {} #: Hash[String, Set[String]?]
+      above = {} #: Hash[String, ClassesAbove::Related?]
       if lines.each_value.any? { |each| each.all? { _1.size > 1 } }
         classes = ClassesAbove.new(texts, superclasses)
-        above = lines.transform_values { |each| begin
-          asked, own = each.flatten.uniq.partition { _1.end_with?("?") }
-          classes.of(asked.map { _1.delete_suffix("?") }, own)&.to_set { (_ = _1.split("::")).last } if each.all? { _1.size > 1 }
-        end }
+        above = lines.transform_values { classes.related(_1) }
       end
       texts.each do |text|
         LibraryCalls.in(text, names, selves, sends, values, about, above).each { |name, passed| found.fetch(name).merge(passed) }
