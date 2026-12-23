@@ -94,6 +94,21 @@ class RedefinedTest < Minitest::Test
     assert_empty places("#{box}Box.define_method(:size) { 2 }\nclass Crate\n  define_method(:body) { 2 }\nend\n")
   end
 
+  def test_a_splat_of_a_list_that_nothing_can_have_changed_gives_its_names
+    at = [PATH, 2]
+    lists = ["LIST = %i[size name]\n  attr_accessor *LIST", "LIST = %w[size].freeze\n  LIMIT = 3\n  attr_reader :id, *LIST\n  attr_writer *LIST", "attr_accessor *%i[size]",
+             "LIST = %i[size].freeze\n  include Notes\n  attr_accessor *LIST"]
+    lists.each do |text|
+      assert_empty places("class Box\n  def body = 1\nend\nclass Box\n  #{text}\nend\n"), text
+      assert_equal [at], places("class Box\n  def size = 1\nend\nclass Box\n  #{text}\nend\n").keys, text unless text.include?("attr_writer")
+    end
+    ["LIST = %i[size]\n  LIST << name\n  attr_accessor *LIST", "LIST = %i[size]\n  grow\n  attr_accessor *LIST", "LIST ||= %i[size]\n  attr_accessor *LIST",
+     "LIST = [name]\n  attr_accessor *LIST", "LIST = %i[size]\n  attr_accessor *LIST.push(name)", "LIST = %i[size]\n  attr_accessor(*LIST) { 1 }\n  attr_accessor *names",
+     "LIST = %i[size]\n  class << self\n    attr_accessor *LIST\n  end\n  attr_accessor *Other::LIST"].each do |text|
+      assert_equal [at], places("class Box\n  def body = 1\nend\nclass Box\n  #{text}\nend\n").keys, text
+    end
+  end
+
   def test_another_file_counts_whatever_the_order
     first = "class Box\n  def x = 1\nend\n"
     second = "class Box\n  attr_writer :x\n  attr_accessor :x\nend\n"
