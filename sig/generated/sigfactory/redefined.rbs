@@ -34,6 +34,10 @@ module Sigfactory
     # : (Array[String]?, bool?) -> bool?
     def self.side: (Array[String]?, bool?) -> bool?
 
+    # What stands among the owners of a method put on one object that is no
+    # module: it answers ahead of the methods of the object's class.
+    OBJECT: String
+
     # Calls an object answers itself that put a method ahead of its class's.
     OBJECT_DEFINERS: Array[Symbol]
 
@@ -1010,7 +1014,9 @@ module Sigfactory
       # The calls that run their block on the class they are called on.
       CLASS_BODIES: Array[Symbol]
 
-      @busy: Set[String]
+      @on_objects: Array[String]?
+
+      @handed_makers: Set[String]
 
       @mixing_any: bool
 
@@ -1039,6 +1045,8 @@ module Sigfactory
       @modules: Set[String]
 
       @below: Hash[String, Array[String]]
+
+      @busy: Set[String]
 
       @assigned_any: bool
 
@@ -1077,6 +1085,28 @@ module Sigfactory
       # @rbs path: String
       # : (String) -> Array[String]
       def ending: (String) -> Array[String]
+
+      # What a method put on a literal or on a new object of one of MADE
+      # takes the place of: a method of Ruby's classes that the texts open,
+      # or one of any module they define.
+      # : () -> Array[String]
+      def on_objects: () -> Array[String]
+
+      # The classes of the literals that OBJECTS leaves out.
+      LITERAL_CLASSES: Array[String]
+
+      # The classes whose new objects are told from every other one.
+      MADE: Array[String]
+
+      # What a text may do with one of MADE beside a new object: nothing that
+      # gives `new` another answer.
+      ASKS: Array[Symbol]
+
+      # Whether `name.new` gives a plain new object of the class: no text
+      # opens the class, writes a constant of its name, or hands it on.
+      # @rbs name: String
+      # : (String) -> bool
+      def makes_plain?: (String) -> bool
 
       # Whether the texts leave Active Support's class_methods as it is.
       attr_reader blocks: bool
@@ -1273,7 +1303,7 @@ module Sigfactory
 
       @at: Prism::Node?
 
-      @objects: Set[Symbol]
+      @objects: Hash[Symbol, Array[Prism::Location]]
 
       @hierarchy: Hierarchy
 
@@ -1494,8 +1524,13 @@ module Sigfactory
       # match), or a def that may write locals by name (binding, eval),
       # holds none.
       # @rbs node: Prism::DefNode
-      # : (Prism::DefNode) -> Set[Symbol]
-      def objects: (Prism::DefNode) -> Set[Symbol]
+      # : (Prism::DefNode) -> Hash[Symbol, Array[Prism::Location]]
+      def objects: (Prism::DefNode) -> Hash[Symbol, Array[Prism::Location]]
+
+      # Whether the value is a plain new object of a class of Ruby's.
+      # @rbs value: Prism::Node
+      # : (Prism::Node) -> bool
+      def made?: (Prism::Node) -> bool
 
       # The nodes that run code: a call, explicit or implicit (an operator
       # write, a `when` or a pattern's `===`, a rescue's match, a range's

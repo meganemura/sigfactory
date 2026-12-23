@@ -39,7 +39,11 @@ module Sigfactory
     # @rbs owners: Array[String]?
     # @rbs singleton: bool?
     #: (Array[String]?, bool?) -> bool?
-    def self.side(owners, singleton) = owners.nil? ? nil : singleton
+    def self.side(owners, singleton) = owners.nil? || owners.include?(OBJECT) ? nil : singleton
+
+    # What stands among the owners of a method put on one object that is no
+    # module: it answers ahead of the methods of the object's class.
+    OBJECT = "<object>" #: String
 
     # Calls an object answers itself that put a method ahead of its class's.
     OBJECT_DEFINERS = %i[define_singleton_method extend].freeze #: Array[Symbol]
@@ -2075,6 +2079,8 @@ end
       # @rbs @mixed_into: Hash[String, Array[Array[String]]]
       # @rbs @unknown_into: Set[String]
       # @rbs @mixing_any: bool
+      # @rbs @handed_makers: Set[String]
+      # @rbs @on_objects: Array[String]?
       # @rbs @busy: Set[String]
       # @rbs @assigned_any: bool
       # The modules a text mixes into a receiver it does not name.
@@ -2112,6 +2118,30 @@ end
         return [] if path.match?(/\A::\w+\z/)
 
         (@endings ||= (@defined | @classes).group_by { _1.split("::").last.to_s }).fetch(path.split("::").last.to_s, [])
+      end
+
+      # What a method put on a literal or on a new object of one of MADE
+      # takes the place of: a method of Ruby's classes that the texts open,
+      # or one of any module they define.
+      #: () -> Array[String]
+      def on_objects = @on_objects ||= [Redefined::OBJECT, *OBJECTS, *LITERAL_CLASSES, *MADE, *@defined].uniq.freeze
+
+      # The classes of the literals that OBJECTS leaves out.
+      LITERAL_CLASSES = %w[Symbol Integer Float Rational Complex Regexp NilClass TrueClass FalseClass Proc].freeze #: Array[String]
+
+      # The classes whose new objects are told from every other one.
+      MADE = %w[Object OpenStruct].freeze #: Array[String]
+
+      # What a text may do with one of MADE beside a new object: nothing that
+      # gives `new` another answer.
+      ASKS = %i[new is_a? kind_of? instance_of?].freeze #: Array[Symbol]
+
+      # Whether `name.new` gives a plain new object of the class: no text
+      # opens the class, writes a constant of its name, or hands it on.
+      # @rbs name: String
+      #: (String) -> bool
+      def makes_plain?(name)
+        MADE.include?(name) && !assigned?(name) && !@handed_makers.include?(name) && !@classes.include?("Class") && ending("::Object::#{name}").empty?
       end
 
       # Whether the texts leave Active Support's class_methods as it is.
@@ -2153,9 +2183,20 @@ end
         @defined = defined
         @assigned = Set.new
         @assigned_any = false
+        @handed_makers = Set.new
+        asked = Set.new #: Set[Integer]
         nodes = trees.dup
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
+          node.compact_child_nodes.each do |each|
+            next unless (each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)) && MADE.include?(each.name.to_s)
+
+            kept = node.is_a?(Prism::ConstantPathNode) || (node.is_a?(Prism::ClassNode) && each.equal?(node.superclass)) ||
+                   (node.is_a?(Prism::CallNode) && each.equal?(node.receiver) && node.name == :new) ||
+                   (node.is_a?(Prism::ArgumentsNode) && asked.include?(node.object_id))
+            @handed_makers << each.name.to_s unless kept
+          end
+          asked << node.arguments.object_id if node.is_a?(Prism::CallNode) && ASKS.drop(1).include?(node.name)
           case node
           when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
             @assigned << node.name.to_s
@@ -2694,7 +2735,7 @@ end
       # @rbs @tables: Hash[Symbol, Prism::ArrayNode]
       # @rbs @found: Array[Definition]
       # @rbs @at: Prism::Node?
-      # @rbs @objects: Set[Symbol]
+      # @rbs @objects: Hash[Symbol, Array[Prism::Location]]
       # @rbs @hierarchy: Hierarchy
       # @rbs @forwarding: [Symbol, Symbol?, Symbol?]?
       # @rbs @guard: Guard
@@ -2763,7 +2804,7 @@ end
         @at = at
         @macros = macros
         @forwarding = nil
-        @objects = Set.new
+        @objects = {}
         @guard = Guard.new(exposures: [], statements: [], loops: false)
         @guards = {}
         @module_function = false
@@ -3149,8 +3190,8 @@ end
         # A module extended onto an object the texts do not name answers
         # ahead of the instance methods of the object's class, any name.
 
-        if name == :extend && !on_self && owners_of(receiver, scope).nil?
-          add(node, scope, nil, false, nil, Redefined::EXTENDED)
+        if name == :extend && !on_self && ((extended = owners_of(receiver, scope)).nil? || extended.include?(Redefined::OBJECT))
+          add(node, scope, extended, false, nil, Redefined::EXTENDED)
           return
         end
         if name == :define_singleton_method
@@ -3580,9 +3621,9 @@ end
       # match), or a def that may write locals by name (binding, eval),
       # holds none.
       # @rbs node: Prism::DefNode
-      #: (Prism::DefNode) -> Set[Symbol]
+      #: (Prism::DefNode) -> Hash[Symbol, Array[Prism::Location]]
       def objects(node)
-        held = Set.new #: Set[Symbol]
+        held = {} #: Hash[Symbol, Array[Prism::Location]]
         other = Set.new #: Set[Symbol]
         nodes = [node.parameters, node.body].compact #: Array[Prism::Node]
         nodes.each do |each|
@@ -3590,7 +3631,7 @@ end
           when Prism::DefNode then next
           when Prism::LocalVariableWriteNode
             value = each.value
-            LITERALS.any? { value.is_a?(_1) } ? held << each.name : other << each.name
+            LITERALS.any? { value.is_a?(_1) } || made?(value) ? (held[each.name] ||= []) << value.location : other << each.name
           when Prism::LocalVariableTargetNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode,
                Prism::LocalVariableAndWriteNode, Prism::RequiredParameterNode, Prism::OptionalParameterNode,
                Prism::RequiredKeywordParameterNode, Prism::OptionalKeywordParameterNode, Prism::BlockLocalVariableNode
@@ -3601,7 +3642,17 @@ end
           end
           nodes.concat(each.compact_child_nodes)
         end
-        held - other
+        held.except(*other.to_a)
+      end
+
+      # Whether the value is a plain new object of a class of Ruby's.
+      # @rbs value: Prism::Node
+      #: (Prism::Node) -> bool
+      def made?(value)
+        return false unless value.is_a?(Prism::CallNode) && value.name == :new && value.block.nil?
+
+        name = Outline.written(value.receiver)&.delete_prefix("::") if value.receiver
+        !name.nil? && @hierarchy.makes_plain?(name)
       end
 
       # The nodes that run code: a call, explicit or implicit (an operator
@@ -3691,7 +3742,12 @@ end
         call = @call
         statements = guard.statements
         line = statement(read, statements)
+        # What runs inside the value of the local's one write ends before
+        # the local holds the value.
+        made = read.is_a?(Prism::LocalVariableReadNode) ? @objects[read.name] : nil
+        made = made&.one? ? made.first : nil
         guard.exposures.all? do |each|
+          next true if made && each.location.start_offset >= made.start_offset && each.location.end_offset <= made.end_offset && read.location.start_offset > made.end_offset
           # The receiver and the arguments are read before the call runs.
           next true if call && each.equal?(call)
           # A statement of the body runs after the ones before it.
@@ -3827,8 +3883,11 @@ end
           return scope.instance && classes ? @hierarchy.descendants(classes) : nil
         end
 
-        # A local that only ever holds a literal holds no module.
-        return [] if receiver.is_a?(Prism::LocalVariableReadNode) && @objects.include?(receiver.name) && unexposed?(receiver, @guard)
+        # A local that only ever holds a literal, or a new object of a plain
+        # class of Ruby's, holds no module, and no object of the app's own
+        # classes.
+        return @hierarchy.on_objects if receiver.is_a?(Prism::LocalVariableReadNode) && @objects.key?(receiver.name) && unexposed?(receiver, @guard)
+
         # A receiver the text does not name may hold any class: a hook's
         # argument, a local, a parameter, or what a call returns.
         name = Outline.written(receiver) or return nil
