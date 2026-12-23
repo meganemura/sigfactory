@@ -48,6 +48,7 @@ require_relative "controller_tests"
 require_relative "redefined"
 require_relative "renamed"
 require_relative "literal_constants"
+require_relative "literal_arguments"
 require_relative "library_calls"
 require_relative "settled_sends"
 require_relative "library_files"
@@ -3589,11 +3590,13 @@ module Sigfactory
           end
         end
         counted = [] #: Array[[String, String]]
+        spelled_there = {} #: Hash[String, Hash[[Integer, String], [Hash[Integer, String], Hash[String, String]]]]
         reached = observed.map do |call|
+          # What the text spells stands, whatever became of the locals.
           # An if keeps the block one value; `next call` made the checkers
           # read a break of the block type unsolved.
           if unfollowed_lines.include?([call.path, call.line])
-            call.with(arguments: call.arguments.map { [_1[0], "untyped"] }, keywords: call.keywords.transform_values { "untyped" }, spread: call.spread && "untyped")
+            LiteralArguments.kept(call, (spelled_there[call.path] ||= LiteralArguments.of(texts.fetch(call.path, "")))[[call.line, call.name]] || LiteralArguments::NONE)
           else
             call
           end
