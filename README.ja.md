@@ -274,6 +274,7 @@ sigfactory は bundle 内の `require "scarp"` からのみ scarp を探すた�
 - `lib/sigfactory/outline.rb`: テストなど、オートローダーが読み込まない検査対象コードを Prism でソースから解析します。
 - `lib/sigfactory/signatures.rb`: facts、型宣言、アウトラインから RBS を生成します。
 - `lib/sigfactory/false_signatures.rb`: アプリ自身の RBS の宣言内容と、起動したアプリの実態を照合します。
+- `lib/sigfactory/undefined_claims.rb`: gem の RBS が宣言しているのに、gem のどこにも定義がないメソッドを見つけます。
 - `lib/sigfactory/project.rb` と `lib/sigfactory/scarp_project.rb`: Steep および scarp との橋渡しを担います。
 - `lib/sigfactory/results.rb`: `config/sigfactory.rb` でオンにしたとき、アプリ自身のメソッドの本体に型検査器がつけた型を、そのメソッドの結果の型にします(既定ではオフです。[メソッドの本体から結果の型を書く](docs/signatures/README.ja.md#メソッドの本体から結果の型を書く)を見てください)。
 
