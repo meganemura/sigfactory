@@ -244,14 +244,14 @@ module Sigfactory
       # The interfaces of parameters are asked for by the lines that a check
       # gives, so the project reads the code as one does.
       templates = facts.check_templates ? Templates.read(facts, @workspace.contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
-      done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain|
+      done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain, hints|
         # What the checker says when it reads the signatures by itself.
-        next by_itself(facts).diagnostics(every: true).map(&:first) if plain
+        next by_itself(facts).diagnostics(every: true, hints: hints || false).map(&:first) if plain
 
         project.templating(templates) if facts.check_templates
         note_code(project, facts, declared, sources, tried)
         project.reread
-        project.diagnostics.map(&:first)
+        project.diagnostics(hints: hints || false).map(&:first)
       end
       said = [] #: Array[String]
       unless done.rounds.zero?

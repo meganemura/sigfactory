@@ -51,6 +51,16 @@ module Sigfactory
       def members: () -> [ :parents, :modules, :mixins, :closed, :open, :hosts, :views, :lineages ]
     end
 
+    # Every object runs the methods of these, whatever parents says of its
+    # class: a class right below Object has nil there.
+    ROOTS: Array[String]
+
+    # A class or a module is itself an object of these.
+    OF_CLASSES: Array[String]
+
+    # How the owner of a method of a class's or a module's own object ends.
+    SINGLETON: String
+
     # The class Rails makes each view class a subclass of.
     VIEW: String
 
@@ -84,7 +94,9 @@ module Sigfactory
     # class this hierarchy does not hold, a subclass of the writer can mix
     # it in, so the write is left out only when the writer and every class
     # below it are closed and mix in nothing but known modules that are
-    # not the reader. An unknown link keeps the write.
+    # not the reader. An unknown link keeps the write. A reader of a class's
+    # own object (`Owner::<<self`) shares with the class methods of what
+    # writes, which a writer's name does not tell from its other methods.
     # @rbs hierarchy: Hierarchy
     # @rbs reader: String
     # @rbs writer: String

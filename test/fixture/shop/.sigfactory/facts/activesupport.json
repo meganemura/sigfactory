@@ -1942,6 +1942,16 @@
   },
   {
    "owner": "ActiveSupport::TimeWithZone",
+   "name": "between?",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
    "name": "blank?",
    "state": "defined",
    "path": "lib/active_support/time_with_zone.rb",
@@ -1952,7 +1962,467 @@
   },
   {
    "owner": "ActiveSupport::TimeWithZone",
+   "name": "day",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "statement",
+   "defined_by": "0d3ed5364d5db0e968bcfe4ce7b52907264d16b11b2f10ea53db115417dfa64f",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "future?",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "get_period_and_ensure_valid_local_time",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "getlocal",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "library",
+   "defined_by": "ActiveSupport::TimeWithZone#localtime",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "hour",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "statement",
+   "defined_by": "0d3ed5364d5db0e968bcfe4ce7b52907264d16b11b2f10ea53db115417dfa64f",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "httpdate",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "incorporate_utc_offset",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "iso8601",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "generated",
+   "defined_by": "ActiveSupport::TimeWithZone#xmlschema@0",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "iso8601",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "library",
+   "defined_by": "ActiveSupport::TimeWithZone#xmlschema",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "mday",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "statement",
+   "defined_by": "0d3ed5364d5db0e968bcfe4ce7b52907264d16b11b2f10ea53db115417dfa64f",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "min",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "statement",
+   "defined_by": "0d3ed5364d5db0e968bcfe4ce7b52907264d16b11b2f10ea53db115417dfa64f",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "mon",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "statement",
+   "defined_by": "0d3ed5364d5db0e968bcfe4ce7b52907264d16b11b2f10ea53db115417dfa64f",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "month",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "statement",
+   "defined_by": "0d3ed5364d5db0e968bcfe4ce7b52907264d16b11b2f10ea53db115417dfa64f",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "next_day?",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "statement",
+   "defined_by": "619b5201c262cf89a76730927db3cee6c066636c84a977c39b1c1a6ac69f558e",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "next_day?",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "library",
+   "defined_by": "ActiveSupport::TimeWithZone#tomorrow?",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "nsec",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "statement",
+   "defined_by": "0d3ed5364d5db0e968bcfe4ce7b52907264d16b11b2f10ea53db115417dfa64f",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "past?",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
    "name": "present?",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "prev_day?",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "statement",
+   "defined_by": "b880a5a49e009904f431be4f5e88cfd51479f5de4ae7f825562858231468f253",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "prev_day?",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "library",
+   "defined_by": "ActiveSupport::TimeWithZone#yesterday?",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "rfc2822",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "rfc3339",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "generated",
+   "defined_by": "ActiveSupport::TimeWithZone#xmlschema@0",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "rfc3339",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "library",
+   "defined_by": "ActiveSupport::TimeWithZone#xmlschema",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "rfc822",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "generated",
+   "defined_by": "ActiveSupport::TimeWithZone#rfc2822@0",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "rfc822",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "library",
+   "defined_by": "ActiveSupport::TimeWithZone#rfc2822",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "sec",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "statement",
+   "defined_by": "0d3ed5364d5db0e968bcfe4ce7b52907264d16b11b2f10ea53db115417dfa64f",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "strftime",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "time",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "to_date",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "statement",
+   "defined_by": "0d3ed5364d5db0e968bcfe4ce7b52907264d16b11b2f10ea53db115417dfa64f",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "to_f",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "to_formatted_s",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "generated",
+   "defined_by": "ActiveSupport::TimeWithZone#to_fs@0",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "to_formatted_s",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "library",
+   "defined_by": "ActiveSupport::TimeWithZone#to_fs",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "to_fs",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "to_i",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "to_s",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "today?",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "tomorrow?",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "transfer_time_values_to_utc_constructor",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "tv_sec",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "generated",
+   "defined_by": "ActiveSupport::TimeWithZone#to_i@0",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "tv_sec",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "library",
+   "defined_by": "ActiveSupport::TimeWithZone#to_i",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "usec",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "statement",
+   "defined_by": "0d3ed5364d5db0e968bcfe4ce7b52907264d16b11b2f10ea53db115417dfa64f",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "utc",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "wday",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "statement",
+   "defined_by": "0d3ed5364d5db0e968bcfe4ce7b52907264d16b11b2f10ea53db115417dfa64f",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "xmlschema",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "yday",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "statement",
+   "defined_by": "0d3ed5364d5db0e968bcfe4ce7b52907264d16b11b2f10ea53db115417dfa64f",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "year",
+   "state": "defined",
+   "path": "lib/active_support/time_with_zone.rb",
+   "defined_as": "statement",
+   "defined_by": "0d3ed5364d5db0e968bcfe4ce7b52907264d16b11b2f10ea53db115417dfa64f",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::TimeWithZone",
+   "name": "yesterday?",
    "state": "defined",
    "path": "lib/active_support/time_with_zone.rb",
    "defined_as": "def",
@@ -2122,6 +2592,16 @@
   },
   {
    "owner": "Time",
+   "name": "+",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/time/calculations.rb",
+   "defined_as": "library",
+   "defined_by": "Time#plus_with_duration",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Time",
    "name": "blank?",
    "state": "defined",
    "path": "lib/active_support/core_ext/object/blank.rb",
@@ -2132,11 +2612,71 @@
   },
   {
    "owner": "Time",
+   "name": "future?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/date_and_time/calculations.rb",
+   "defined_as": "library",
+   "defined_by": "DateAndTime::Calculations#future?",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Time",
+   "name": "past?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/date_and_time/calculations.rb",
+   "defined_as": "library",
+   "defined_by": "DateAndTime::Calculations#past?",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Time",
    "name": "present?",
    "state": "defined",
    "path": "lib/active_support/core_ext/object/blank.rb",
    "defined_as": "def",
    "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Time",
+   "name": "to_fs",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/time/conversions.rb",
+   "defined_as": "library",
+   "defined_by": "Time#to_fs",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Time",
+   "name": "today?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/date_and_time/calculations.rb",
+   "defined_as": "library",
+   "defined_by": "DateAndTime::Calculations#today?",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Time",
+   "name": "tomorrow?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/date_and_time/calculations.rb",
+   "defined_as": "library",
+   "defined_by": "DateAndTime::Calculations#tomorrow?",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "Time",
+   "name": "yesterday?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/date_and_time/calculations.rb",
+   "defined_as": "library",
+   "defined_by": "DateAndTime::Calculations#yesterday?",
    "reads": null,
    "ahead": []
   },
@@ -2231,6 +2771,41 @@
    "path": "lib/active_support/core_ext/date/blank.rb",
    "key": "Date#present?@0",
    "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/date_and_time/calculations.rb",
+   "key": "DateAndTime::Calculations#future?@0",
+   "digest": "183e7ccde434a7858e150868957c2dd1844be49b3876351d589630484c70a469",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/date_and_time/calculations.rb",
+   "key": "DateAndTime::Calculations#past?@0",
+   "digest": "1400cfc55aa1292b6bc4431398371c06889b967e059ff1a4081526e33f7dd86a",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/date_and_time/calculations.rb",
+   "key": "DateAndTime::Calculations#today?@0",
+   "digest": "854fda6cd912166d3c044a5da90249f9978eeefd179bba0bf9415cac62f6cde3",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/date_and_time/calculations.rb",
+   "key": "DateAndTime::Calculations#tomorrow?@0",
+   "digest": "d79272f54d5b04ed23b26f60f0c5a970b76c20713a786cf79497ec07ffd55c19",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/date_and_time/calculations.rb",
+   "key": "DateAndTime::Calculations#yesterday?@0",
+   "digest": "1156108095f5868ed8e5f3e66a8fd7a30a27c430e663042454b08ec874d3c6a2",
    "state": "active",
    "detail": null
   },
@@ -2390,8 +2965,36 @@
   },
   {
    "path": "lib/active_support/core_ext/time/calculations.rb",
+   "key": "Time#advance@0",
+   "digest": "cd5dbf59ca9adff7e2a51e6f77496686f591a5a972404a4d1687114640404a5f",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/time/calculations.rb",
+   "key": "Time#plus_with_duration@0",
+   "digest": "f7f3984e5d76272b4427cabf643574ed81753272c392c55ea14fae4b79c2af35",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/time/calculations.rb",
+   "key": "Time#since@0",
+   "digest": "f5b2f2acecf0bab47fe27c213f81225b2cfde508eb175e555663b5b11609982d",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/time/calculations.rb",
    "key": "Time::<<self#current@0",
    "digest": "c18dc28745e4a6e2876c2ee6d1ee93d3faa3a6293bf5b5068248138fa2f8deab",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/time/conversions.rb",
+   "key": "Time#to_fs@0",
+   "digest": "37d4a35e2b6fdbbede6864ff37c4d2dec03b0ca5000d08f7af429b68a789fc58",
    "state": "active",
    "detail": null
   },
@@ -2445,6 +3048,20 @@
    "detail": null
   },
   {
+   "path": "lib/active_support/duration.rb",
+   "key": "ActiveSupport::Duration#since@0",
+   "digest": "f413ed4733a66d91c4260353f8d9ed7ecabfad4b1d2ac33fafe3ddcdc78512c9",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/duration.rb",
+   "key": "ActiveSupport::Duration#sum@0",
+   "digest": "56673e1813e35229df36e46199414515c521bd14af38a27892b84a983f5438cb",
+   "state": "active",
+   "detail": null
+  },
+  {
    "path": "lib/active_support/notifications/instrumenter.rb",
    "key": "ActiveSupport::Notifications::Instrumenter#instrument@0",
    "digest": "b1d9b4ed0c2ac75ffe8271afab0d8f912bd09456062061adb9fa00b23de4990c",
@@ -2474,8 +3091,45 @@
   },
   {
    "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#<=>@0",
+   "digest": "1c55e4bf69bc240fdc7b3fcc68de5ed4fbe7fae31def3324c148f6dbdc99109c",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#between?@0",
+   "digest": "d9906a13bbb94a214a6bd77a74d261b72a6cf27e26d6d9ca82b384b55f322e07",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
    "key": "ActiveSupport::TimeWithZone#blank?@0",
    "digest": "fe1d4c4e9a81f51124d0c76e011d50374f142a4d9370f82eda0d13f371495548",
+   "state": "active",
+   "detail": null
+  },
+  {"path":"lib/active_support/time_with_zone.rb","key":"ActiveSupport::TimeWithZone#day@0","digest":null,"state":"unwritten","detail":"the file has no such def"},
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#future?@0",
+   "digest": "cb8e8ce723cf9cb45303c57d172c55cfd183528acc6d2da6f8e669e41add8dc5",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#get_period_and_ensure_valid_local_time@0",
+   "digest": "c8da3a966bea4ed0b57bd0c51d3712137fdb5e24ec95962af109d16db36fcbfb",
+   "state": "active",
+   "detail": null
+  },
+  {"path":"lib/active_support/time_with_zone.rb","key":"ActiveSupport::TimeWithZone#hour@0","digest":null,"state":"unwritten","detail":"the file has no such def"},
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#httpdate@0",
+   "digest": "be815a4a3811ff68e033ef84aef979d3276d83f84603f77286157cf0a5246bc8",
    "state": "active",
    "detail": null
   },
@@ -2488,8 +3142,40 @@
   },
   {
    "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#initialize@0",
+   "digest": "48fbacf5a9109a2b837c94af3157ec52939b3a1a7e2d8a9809c9b865bef68386",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#localtime@0",
+   "digest": "ba46bece7e4ea48b853b5ba81ec9f91146310ac4d2761acfcd3cbf517884d21d",
+   "state": "active",
+   "detail": null
+  },
+  {"path":"lib/active_support/time_with_zone.rb","key":"ActiveSupport::TimeWithZone#mday@0","digest":null,"state":"unwritten","detail":"the file has no such def"},
+  {
+   "path": "lib/active_support/time_with_zone.rb",
    "key": "ActiveSupport::TimeWithZone#method_missing@0",
    "digest": "91ef2fd9233a57033f7db0981194fa108b90e72df6a97efb64c0ddba617068c7",
+   "state": "active",
+   "detail": null
+  },
+  {"path":"lib/active_support/time_with_zone.rb","key":"ActiveSupport::TimeWithZone#min@0","digest":null,"state":"unwritten","detail":"the file has no such def"},
+  {"path":"lib/active_support/time_with_zone.rb","key":"ActiveSupport::TimeWithZone#mon@0","digest":null,"state":"unwritten","detail":"the file has no such def"},
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#month@0",
+   "digest": null,
+   "state": "unwritten",
+   "detail": "the file has no such def"
+  },
+  {"path":"lib/active_support/time_with_zone.rb","key":"ActiveSupport::TimeWithZone#nsec@0","digest":null,"state":"unwritten","detail":"the file has no such def"},
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#past?@0",
+   "digest": "26afe1ef671b04344a4f953b5ddfa377d07cef927b366a0d5dc047dfc8897d49",
    "state": "active",
    "detail": null
   },
@@ -2502,8 +3188,104 @@
   },
   {
    "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#rfc2822@0",
+   "digest": "0b1924c7ffacc80f3ebaa4a964a5731b4ebada76344dd3624cf1c4a18834d716",
+   "state": "active",
+   "detail": null
+  },
+  {"path":"lib/active_support/time_with_zone.rb","key":"ActiveSupport::TimeWithZone#sec@0","digest":null,"state":"unwritten","detail":"the file has no such def"},
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#strftime@0",
+   "digest": "5a1dbc36bc75b96f7fdd54909db8332d06e1fb8e8b323111a7600dfcd2c7fd25",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
    "key": "ActiveSupport::TimeWithZone#time@0",
    "digest": "1d928eb969e0a9915dcba3fdd2c1591f9f19bb655fbcb52238a32f8e602ac796",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#to_date@0",
+   "digest": null,
+   "state": "unwritten",
+   "detail": "the file has no such def"
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#to_f@0",
+   "digest": "406e1f3edd2ec09528a5ac565f1efce4ac4436593b096a0c9e07d211d63359e6",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#to_fs@0",
+   "digest": "be6a7ba5be6fed21e0d8c65392d363779f18a5176ccb18c7a4fd9ee0eb50a454",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#to_i@0",
+   "digest": "e416c051c125366d19d4627753dcd7a9f78523f6a18d74a1eafa8e4b08cd11d6",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#to_s@0",
+   "digest": "6fb69724d039577d4f3dc31f9fbea27cc80d63046a31a853a3a88996714d95a6",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#today?@0",
+   "digest": "2117d4db027b039dc4a08259ceb7325eab7b0bdc4fabf06d3c6c312659b6e516",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#tomorrow?@0",
+   "digest": "8c77d8ff31c9ad72ea647faa7bdcf223f7752fb0e07a0180b0bc6a7923a89a93",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#transfer_time_values_to_utc_constructor@0",
+   "digest": "13de37e38568e28a15e648032e09098b937c03b600e6e3738981d85006412738",
+   "state": "active",
+   "detail": null
+  },
+  {"path":"lib/active_support/time_with_zone.rb","key":"ActiveSupport::TimeWithZone#usec@0","digest":null,"state":"unwritten","detail":"the file has no such def"},
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#utc@0",
+   "digest": "d87c2bcc75d59f615ebaeaea189f5e0acd936e79b1e8231a055d129c4eb72c7a",
+   "state": "active",
+   "detail": null
+  },
+  {"path":"lib/active_support/time_with_zone.rb","key":"ActiveSupport::TimeWithZone#wday@0","digest":null,"state":"unwritten","detail":"the file has no such def"},
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#xmlschema@0",
+   "digest": "002b5bfb7988deac0450ae23f707d1abb055a02c60a7169eae159d7d9076ab63",
+   "state": "active",
+   "detail": null
+  },
+  {"path":"lib/active_support/time_with_zone.rb","key":"ActiveSupport::TimeWithZone#yday@0","digest":null,"state":"unwritten","detail":"the file has no such def"},
+  {"path":"lib/active_support/time_with_zone.rb","key":"ActiveSupport::TimeWithZone#year@0","digest":null,"state":"unwritten","detail":"the file has no such def"},
+  {
+   "path": "lib/active_support/time_with_zone.rb",
+   "key": "ActiveSupport::TimeWithZone#yesterday?@0",
+   "digest": "09d228f9a7bd99f4ae349bb55644e43d551104e6a1a47ffbffbfe7c4bac1bacc",
    "state": "active",
    "detail": null
   },

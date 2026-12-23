@@ -578,13 +578,15 @@ def self.graphql_type_arguments = @graphql_type_arguments
       endpoints = endpoints(root)
       forms = forms(root)
       graphql = graphql()
+      helpers_of_routes = route_helpers
       facts = {
         sigfactory: 102,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
         inputs: inputs.to_h,
-        route_helpers: route_helpers,
+        route_helpers: helpers_of_routes,
+        route_overrides: route_overrides(helpers_of_routes),
         route_extensions: reader.route_extensions.sort,
         routes: routes(root),
         namespaces: namespaces,
@@ -1356,6 +1358,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       "controller_renders" => %w[controller partials templates],
       "attachment_names" => %w[names],
       "default_time_zone" => [], #: Array[String]
+      "current_time" => [], #: Array[String]
+      "zoned_times" => [], #: Array[String]
       "whole_responses" => [] #: Array[String]
     }.freeze #: Hash[String, Array[String]]
 
@@ -1532,6 +1536,26 @@ def self.graphql_type_arguments = @graphql_type_arguments
         Subclasses.none?("Time", but: ["TZInfo::TimeWithOffset"], texts: /IsolatedExecutionState|active_support_execution_state/) ? [{}] : [] #: Array[Hash[String, String]]
       rescue NameError
         [] #: Array[Hash[String, String]]
+      end,
+      # Time.current reads the zone of Time itself, whatever class it is
+      # called on, so it needs no more than the default zone there, and
+      # that no class below Time answers the name with a method of its own.
+      # The value is a gate.
+      "current_time" => lambda do
+        next [] unless Object.const_defined?(:ActiveSupport) && Time.respond_to?(:zone_default)
+
+        zone = (_ = Time).zone_default #: untyped
+        next [] unless zone.instance_of?(Object.const_get("ActiveSupport::TimeZone"))
+        next [] unless ObjectSpace.each_object(Time.singleton_class).all? { Kernel.instance_method(:method).bind_call(_1, :current).owner == Time.singleton_class }
+
+        Subclasses.unspelled?(/IsolatedExecutionState|active_support_execution_state/) ? [{}] : [] #: Array[Hash[String, String]]
+      rescue NameError
+        [] #: Array[Hash[String, String]]
+      end,
+      # A class below TimeWithZone may make its objects hold another value
+      # than a Time. The value is a gate.
+      "zoned_times" => lambda do
+        Subclasses.none?("ActiveSupport::TimeWithZone") ? [{}] : [] #: Array[Hash[String, String]]
       end,
       # A response makes its headers in initialize, which a subclass may
       # leave out or read before. The value is a gate.
@@ -2441,13 +2465,27 @@ def self.graphql_type_arguments = @graphql_type_arguments
 
           below.concat(made)
         end
-        root = Rails.root.to_s #: String
-        Dir.glob("{app,lib,config,db,test,spec}/**/*.{rb,rake}", base: root).none? do |path|
-          text = File.read(File.join(root, path), encoding: "UTF-8")
-          (texts && text.b.match?(texts)) || makes?(text, [name, *but], values:)
-        end
+        self.texts.none? { |text| (texts && text.b.match?(texts)) || makes?(text, [name, *but], values:) }
       rescue StandardError, ScriptError
         false
+      end
+
+      # Whether no text of the app holds what the pattern matches.
+      # @rbs pattern: Regexp
+      #: (Regexp) -> bool
+      def self.unspelled?(pattern)
+        return false unless defined?(Rails.root)
+
+        texts.none? { _1.b.match?(pattern) }
+      rescue StandardError
+        false
+      end
+
+      # The app's Ruby texts.
+      #: () -> Array[String]
+      def self.texts
+        root = Rails.root.to_s #: String
+        Dir.glob("{app,lib,config,db,test,spec}/**/*.{rb,rake}", base: root).map { File.read(File.join(root, _1), encoding: "UTF-8") }
       end
 
       # Whether a text may make a subclass of one of the classes: one is
@@ -3042,7 +3080,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       return nil unless request
 
       require_relative "definitions"
-      Definitions.typed(request, root)
+      who, what = request.partition { _1["core"] }
+      Definitions.typed(what, root) + Definitions.answering(who, root)
     end
 
     # Each name ActiveSupport.on_load has run blocks for on one named class
@@ -3437,6 +3476,37 @@ def self.graphql_type_arguments = @graphql_type_arguments
       app.routes.named_routes.helper_names.map(&:to_s).uniq.sort
     end
 
+    # The names of route helpers that a method of the process has besides
+    # the ones a set of routes makes, each with the modules that hold it:
+    # "" for one that a controller, a test, or any object has now. A class
+    # that is above or below neither a controller nor a test never answers
+    # for one, and neither does an object's own class. A module can be mixed
+    # in later, so its name is kept for the texts to be asked.
+    # @rbs names: Array[String]
+    #: (Array[String]) -> Hash[String, Array[String]]
+    def self.route_overrides(names)
+      made = {} #: Hash[untyped, bool]
+      made.compare_by_identity
+      ObjectSpace.each_object(ActionDispatch::Routing::RouteSet) do |set|
+        made[set.named_routes.path_helpers_module] = true
+        made[set.named_routes.url_helpers_module] = true
+      end
+      wanted = names.map(&:to_sym)
+      bases = [ActionController::Metal, ActiveSupport::TestCase]
+      every = modules
+      answering = {} #: Hash[untyped, bool]
+      answering.compare_by_identity
+      [*bases, *every.select { |mod| Class === mod && bases.any? { ask(mod, :<=, _1) } }].each { |klass| ancestors_of(klass).each { answering[_1] = true } }
+      found = {} #: Hash[String, Array[String]]
+      every.each do |mod|
+        next if made.key?(mod) || (Class === mod && !answering.key?(mod))
+
+        own = wanted & (ask(mod, :instance_methods, false) + ask(mod, :private_instance_methods, false))
+        own.each { (found[_1.to_s] ||= []) << (answering.key?(mod) ? "" : Namespaces::MODULE_NAME.bind_call(mod).to_s) }
+      end
+      found.sort.to_h { |name, held| [name, held.uniq.sort] }
+    end
+
     # Loads every class the app's autoloaders know, or, where one of the
     # gems' classes cannot load, the app's own.
     # @rbs root: String
@@ -3669,8 +3739,91 @@ def self.graphql_type_arguments = @graphql_type_arguments
         accessors: accessors(klass, untyped),
         unsaved: { callbacks: callbacks(klass, root), defined: defined(klass, root), copiers: copiers(klass) },
         untyped: untyped,
-        supers: supers(klass, root)
+        supers: supers(klass, root),
+        replaced: replaced(klass, dirs),
+        takers: takers(klass)
       }
+    end
+
+    # The methods Rails makes for an association, by its name, whose types
+    # the signatures give.
+    ASSOCIATION_METHODS = %w[%s %s= reload_%s reset_%s build_%s create_%s create_%s! %s_changed? %s_previously_changed?].freeze #: Array[String]
+    # The methods that hand on the attributes a caller gives a record, up to
+    # their writers, on the record and on its class.
+    TAKERS = %i[initialize assign_attributes _assign_attributes _assign_attribute].freeze #: Array[Symbol]
+    CLASS_TAKERS = %i[new create create!].freeze #: Array[Symbol]
+
+    # The methods Rails makes for the model's columns, associations, and enums
+    # that a record answers with another method: one of a module the model
+    # includes or prepends, of a class above it, or that a library puts on
+    # the model. Rails' type says nothing of it. A def of the app on the model
+    # itself is left out, since the model's namespace has it.
+    # @rbs klass: untyped
+    # @rbs dirs: Array[String]
+    #: (untyped, Array[String]) -> Hash[String, String]
+    def self.replaced(klass, dirs)
+      names = attribute_method_names(klass)
+      klass.reflect_on_all_associations.each do |association|
+        ASSOCIATION_METHODS.each { names << format(_1, association.name) }
+        names.merge(["#{association.name.to_s.singularize}_ids", "#{association.name.to_s.singularize}_ids="])
+      end
+      made = Reflect.ask(klass, :send, :_enum_methods_module) if Reflect.ask(klass, :respond_to?, :_enum_methods_module, true)
+      names.merge(Reflect.ask(made, :instance_methods, false).map(&:to_s)) if made
+      names.sort.filter_map do |name|
+        next unless Reflect.ask(klass, :method_defined?, name) || Reflect.ask(klass, :private_method_defined?, name)
+
+        method = Reflect.ask(klass, :instance_method, name)
+        next if records_own?(method) || (method.owner.equal?(klass) && !outside?(method, dirs))
+
+        [name, definer(method.owner)]
+      end.to_h
+    end
+
+    # The methods on the way of the attributes a caller gives that are not
+    # Rails' and may change them (FirstSuper).
+    # @rbs klass: untyped
+    #: (untyped) -> Hash[String, String]
+    def self.takers(klass)
+      asked = TAKERS.to_h { [_1.to_s, Reflect.ask(klass, :instance_method, _1)] } #: Hash[String, untyped]
+      CLASS_TAKERS.each { asked["self.#{_1}"] = Reflect.ask(klass, :method, _1) }
+      asked.filter_map do |name, method|
+        # Ruby's own, which has no file, ends the way: Rails may also put
+        # Class#new on the model's class itself.
+        method = method.super_method while method&.source_location && (records_own?(method) || first_super?(method))
+        [name, definer(method.owner)] if method&.source_location
+      end.to_h
+    end
+
+    # @rbs self.@record_folders: Array[String]?
+
+    # Whether Active Record's or Active Model's own files define the method.
+    # @rbs method: untyped
+    #: (untyped) -> bool
+    def self.records_own?(method)
+      file = method.source_location&.first
+      folders = (@record_folders ||= %w[activerecord activemodel].filter_map { |gem| real(Gem.loaded_specs[gem]&.full_gem_path.to_s) }) #: Array[String]
+      path = file && real(file)
+      !path.nil? && folders.any? { path.start_with?("#{_1}/") }
+    end
+
+    # Whether the def hands on what it was given before it does anything.
+    # @rbs method: untyped
+    #: (untyped) -> bool
+    def self.first_super?(method)
+      require_relative "first_super"
+      file, line = method.source_location
+      path = file && real(file)
+      !path.nil? && FirstSuper.first?(File.read(path, encoding: "UTF-8"), method.name.to_s, line)
+    end
+
+    # What defines a method, for a reason a person reads.
+    # @rbs owner: untyped
+    #: (untyped) -> String
+    def self.definer(owner)
+      name = Namespaces::MODULE_NAME.bind_call(owner)
+      return name if name
+
+      owner.singleton_class? ? "a class method" : "a module with no name"
     end
 
     # The instance methods the model's own class body defines in the app
@@ -5884,7 +6037,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       #: (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
       def views(helpers, own, declared)
         holders = helped
-        generated = holders.map(&:_helpers).to_set
+        generated = Set.new.compare_by_identity #: Set[untyped]
+        holders.each { generated << _1._helpers }
         gem = ->(name) { declared && !own.include?(name) && !declared.include?(name) && !name.start_with?("Sigfactory::") }
         # Rails mixes the app's helpers into a gem's controller too, as
         # into any class that inherits from ActionController::Base, but the
@@ -6351,7 +6505,9 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # @rbs mod: untyped
       #: (untyped) -> bool
       def helper?(mod)
-        helpers = @helpers ||= helped.flat_map { _1._helpers.ancestors }.to_set
+        # By identity: a set asks a module its own eql? where two hashes
+        # are alike, and the app may have given it another meaning.
+        helpers = @helpers ||= helped.flat_map { _1._helpers.ancestors }.each_with_object(Set.new.compare_by_identity) { |held, all| all << held }
         helpers.include?(mod)
       end
 

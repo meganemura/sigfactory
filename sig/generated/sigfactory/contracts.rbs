@@ -119,6 +119,22 @@ module Sigfactory
     # checked code may do that, and the premise is checked on every run in
     # place of being assumed.
     #
+    # core names the methods, as `Owner#name`, that the bodies of by call on a
+    # value of Ruby's own class, as TimeWithZone#hour calls Time#hour. Ruby
+    # defines them, or Active Support does in front of Ruby, so no gem's file
+    # holds the premise. The booted app says who answers each, and it must be
+    # Ruby or a def of by; the app's texts are read for each as for calls.
+    # core_as names the defs of by that answer one of them under another
+    # name, as Active Support's plus_with_duration answers Time#+.
+    #
+    # variables names the instance variables, as "@time", that the bodies
+    # read the value from and that no reader of the library's makes: a write
+    # of the app's on such an object takes the type away, as for reaches.
+    #
+    # alias_of is the name of the method that this one is an alias of, as
+    # `alias_method :iso8601, :xmlschema` makes it: Ruby then runs that
+    # method's body, a def of by, or one of Ruby's own as Comparable's `<`.
+    #
     # makes names the classes whose `new` gives the value the type names, as
     # respond_to yields what Collector.new gives. An object or a module of the
     # app's may answer `new` in place of Ruby's own, on the class itself, in
@@ -172,12 +188,20 @@ module Sigfactory
 
       attr_reader makes(): Array[String]
 
-      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands, String? answered_by, Array[String] by, String? registry, bool partial, Array[String] calls, bool closed, Array[String] makes) -> instance
-                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, answered_by: String?, by: Array[String], registry: String?, partial: bool, calls: Array[String], closed: bool, makes: Array[String]) -> instance
+      attr_reader core(): Array[String]
 
-      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes ]
+      attr_reader core_as(): Hash[String, String]
 
-      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes ]
+      attr_reader variables(): Array[String]
+
+      attr_reader alias_of(): String?
+
+      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands, String? answered_by, Array[String] by, String? registry, bool partial, Array[String] calls, bool closed, Array[String] makes, Array[String] core, Hash[String, String] core_as, Array[String] variables, String? alias_of) -> instance
+                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, answered_by: String?, by: Array[String], registry: String?, partial: bool, calls: Array[String], closed: bool, makes: Array[String], core: Array[String], core_as: Hash[String, String], variables: Array[String], alias_of: String?) -> instance
+
+      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes, :core, :core_as, :variables, :alias_of ]
+
+      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes, :core, :core_as, :variables, :alias_of ]
     end
 
     class Member
@@ -201,11 +225,15 @@ module Sigfactory
       # @rbs calls: Array[String]
       # @rbs closed: bool
       # @rbs makes: Array[String]
-      # : (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String]) -> void
-      def initialize: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String]) -> void
+      # @rbs core: Array[String]
+      # @rbs core_as: Hash[String, String]
+      # @rbs variables: Array[String]
+      # @rbs alias_of: String?
+      # : (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?) -> void
+      def initialize: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?) -> void
 
-      # The member as the shipped file writes it: makes only where it names a
-      # class.
+      # The member as the shipped file writes it: the fields that few have
+      # only where they say something.
       # : () -> Hash[Symbol, untyped]
       def to_row: () -> Hash[Symbol, untyped]
 
@@ -522,6 +550,13 @@ module Sigfactory
     # @rbs contracts: Array[Contract]
     # : (Array[Contract]) -> Array[[String, String, String?]]
     def self.typed: (Array[Contract]) -> Array[[ String, String, String? ]]
+
+    # The methods, as `Owner#name`, that the app is asked who answers: the
+    # ones of Ruby's own classes that the members' bodies call, and the
+    # members that are aliases.
+    # @rbs contracts: Array[Contract]
+    # : (Array[Contract]) -> Array[[String, String]]
+    def self.core: (Array[Contract]) -> Array[[ String, String ]]
 
     # The module or class whose def each template owner answers with, by
     # the owner and name the contracts type: the booted app is asked about

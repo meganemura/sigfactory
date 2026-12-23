@@ -40,6 +40,16 @@ module Sigfactory
       :lineages #: Hash[String, Array[String]]
     )
 
+    # Every object runs the methods of these, whatever parents says of its
+    # class: a class right below Object has nil there.
+    ROOTS = %w[Object BasicObject].freeze #: Array[String]
+
+    # A class or a module is itself an object of these.
+    OF_CLASSES = %w[Module Class].freeze #: Array[String]
+
+    # How the owner of a method of a class's or a module's own object ends.
+    SINGLETON = "::<<self" #: String
+
     # The class Rails makes each view class a subclass of.
     VIEW = "ActionView::Base" #: String
 
@@ -93,14 +103,22 @@ module Sigfactory
     # class this hierarchy does not hold, a subclass of the writer can mix
     # it in, so the write is left out only when the writer and every class
     # below it are closed and mix in nothing but known modules that are
-    # not the reader. An unknown link keeps the write.
+    # not the reader. An unknown link keeps the write. A reader of a class's
+    # own object (`Owner::<<self`) shares with the class methods of what
+    # writes, which a writer's name does not tell from its other methods.
     # @rbs hierarchy: Hierarchy
     # @rbs reader: String
     # @rbs writer: String
     # @rbs seen: Set[String]
     #: (Hierarchy, String, String, ?Set[String]) -> bool
     def self.shared?(hierarchy, reader, writer, seen = Set.new)
-      return true if writer == reader
+      return true if writer == reader || ROOTS.include?(writer)
+
+      if reader.end_with?(SINGLETON)
+        return true if OF_CLASSES.include?(writer)
+
+        return shared?(hierarchy, reader.delete_suffix(SINGLETON), writer, seen)
+      end
 
       parents = hierarchy.parents
       # A view object is an instance of its view class, which nothing
@@ -137,6 +155,8 @@ module Sigfactory
     # @rbs writer: String
     #: (Hierarchy, String, String) -> bool
     def self.related?(hierarchy, reader, writer)
+      return true if ROOTS.include?(writer)
+
       down, rooted_down = lineage(hierarchy, reader)
       up, rooted_up = lineage(hierarchy, writer)
       down.include?(writer) || up.include?(reader) || !rooted_down || !rooted_up
