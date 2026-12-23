@@ -1,0 +1,48 @@
+q = ->(b, more = "", sig = "*list", top = "", below = "") { "#{top}class Q\n  def go(#{sig})\n    #{b.gsub("\n", "\n    ")}\n  end\n#{more.gsub(/^/, "  ")}\nend\n#{below}" }
+V = "Q.new.go(value)"
+f = ->(n, b, r = V, more = "", sig = "*list", top = "", below = "", key = "Q#go") { [n, q.(b, more, sig, top, below), key, sig[/\*\*?(\w+)/, 1], r] }
+EA = "list.each { |x| x.name }\n1"
+FORMS = [
+  # what a splat hands on and gets back
+  f.("back: splat to an optional one", "put(**o).name", "Q.new.go(k: value)", "def put(k: 1) = k", "**o"),
+  f.("back: splat, first of map itself", "put(*list).first.name", V, "def put(*all) = all.map(&:itself)"),
+  f.("back: splat, kept by the callee", "put(*list)\n@kept.first.name", V, "def put(*all) = @kept = all"),
+  f.("back: splat, each kept", "@kept = put(*list)\n@kept.first.name", V, "def put(*all) = all.each { |x| x.to_s }"),
+  f.("back: splat, dropped, held in an ivar", "@kept = put(*list)\n1", "q = Q.new; q.go(value); q.instance_variable_get(:@kept).first.name", "def put(*all) = all.each { |x| x.to_s }"),
+  f.("back: block, handed and given back", "list.each { |x| put(x).name }\n1", V, "def put(y) = y"),
+  f.("back: ordinary, handed and given back", "put(x).name", V, "def put(y) = y", "x").then { |a| a[3] = "x"; a },
+  f.("back: each, chained", "list.each { |x| x.to_s }.first.name", V),
+  f.("back: each, multiple write", "a, = list.each { |x| x.to_s }\na.name", V),
+  f.("back: map tap", "z = list.map { |x| x.tap { 1 } }\nz.first.name", V),
+  f.("back: map itself", "z = list.map(&:itself)\nz.first.name", V),
+  f.("back: map itself, straight", "list.map(&:itself).first.name", V),
+  f.("back: map dup", "list.map(&:dup).first.name", V),
+  f.("back: flat_map tap", "list.flat_map(&:tap).first.name", V),
+  f.("back: filter_map itself", "list.filter_map(&:itself).each { |y| y.name }\n1", V),
+  f.("back: map instance_eval", "list.map(&:freeze).first.name", V),
+  f.("back: map method", "list.map { |x| x.method(:to_s) }.first.receiver.name", V),
+  f.("back: map then", "list.map { |x| x.then { _1 } }.first.name", V),
+  f.("back: map if", "list.map { |x| x if x }.first.name", V),
+  f.("back: map next", "list.map { |x| next x if 1\n 2 }.first.name", V),
+  f.("back: map put", "list.map { |x| put(x) }.first.name", V, "def put(y) = y"),
+  f.("back: map or", "list.map { |x| x || 1 }.first.name", V),
+  f.("back: map literal", "list.map { |x| { a: x } }.first[:a].name", V),
+  f.("back: to_enum", "list.map(&:to_enum).first.each { 1 }", V),
+  f.("back: sum itself", "list.sum(&:itself)", V),
+  f.("back: map &method", "list.each(&method(:put))\n1", V, "def put(y) = y.name"),
+  f.("counts any?", "list.any?", V),
+  f.("count == by", "list.count", V),
+  # code that ends the loop from a callee
+  f.("a fiber", "Fiber.new { list.each { |x| x.name\n Fiber.yield } }.resume\n1", "Q.new.go(Named.new, value)"),
+  f.("Thread exit in a callee", "Thread.new { list.each { |x| x.name; stop } }.join\n1", "Q.new.go(Named.new, value)", "def stop = Thread.exit"),
+  f.("callee throws, caller's thread", "list.each { |x| x.name\n stop }\n1", "Thread.new { Q.new.go(Named.new, value) }.join", "def stop = Thread.exit"),
+  f.("a fiber around", "list.each { |x| x.name\n Fiber.yield }\n1", "Fiber.new { Q.new.go(Named.new, value) }.resume"),
+  f.("exit in the block", "list.each { |x| x.name\n exit if list.size > 1 }\n1", "Q.new.go(Named.new, value)"),
+  f.("a retry in rescue", "begin\n  put(*list)\nrescue IndexError\n  retry\nend\n1", V, "def put(*all) = all.each { |x| x.name }"),
+  f.("respond_to?", "list.each { |x| x.name if x.respond_to?(:name) }\n1", V),
+  f.("is_a?", "list.each { |x| x.name if x.is_a?(Named) }\n1", V),
+  f.("empty early return", "return 1 if list.empty?\nlist.each { |x| x.name }\n1", V),
+  f.("raise if size", "raise if list.size > 1\nlist.each { |x| x.name }\n1", "Q.new.go(Named.new, value) rescue 1"),
+  f.("unless any", "list.each { |x| x.name } if list.any?\n1", V),
+  f.("a String", EA.sub("name", "bytesize"), "Q.new.go(:a, value)"),
+]

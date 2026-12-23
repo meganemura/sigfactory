@@ -1,0 +1,25 @@
+A1 = "class A\n  def title = \"t\"\n  def label = title\nend\n"
+CASES = [
+  ["Comparable below, clamp of library name", "class Id < Struct.new(:x)\n  def ==(other) = :same\n  def label = self == 1\nend\nclass Sub < Id\n  include Comparable\nend\n", "Sub.new(1).label", "::Id#label"],
+  ["Enumerable below, to_set of a list class", "class Id\n  def to_enum = :e\n  def label = to_enum\nend\nclass Sub < Id\n  include Enumerable\n  def each = yield(1)\nend\n", "Sub.new.label", "::Id#label"],
+  ["Singleton below, dup", "require \"singleton\"\nclass Id\n  def clone = :c\n  def dup = :d\n  def label = (dup rescue nil)\nend\nclass Sub < Id\n  include Singleton\nend\n", "Sub.instance.label", "::Id#label"],
+  ["Enumerable extended below, a library class name", "class Id\n  def self.select = :many\n  def self.label = select\nend\nclass Sub < Id\n  extend Enumerable\n  def self.each = yield(1)\nend\n", "Sub.label", "::Id.label"],
+  ["Comparable by a module of the project below", "module Ordered\n  include Comparable\nend\nclass Id\n  def ==(other) = :same\n  def label = self == 1\nend\nclass Sub < Id\n  include Ordered\nend\n", "Sub.new.label", "::Id#label"],
+  ["Comparable below, read by a caller", "class Id\n  def ==(other) = :same\nend\nclass Sub < Id\n  include Comparable\nend\nclass Go\n  def go = [Id.new, Sub.new].last == 1\nend\n", "Go.new.go", "::Go#go"],
+  ["Comparable below, called on the sub", "class Id\n  def ==(other) = :same\nend\nclass Sub < Id\n  include Comparable\n  def two = self == 1\nend\n", "Sub.new.two", "::Sub#two"],
+  ["Comparable in the class, module of project behind", "module Same\n  def ==(other) = :same\nend\nclass Rows\n  include Same\n  include Comparable\n  def two = self == 1\nend\n", "Rows.new.two", "::Rows#two"],
+  ["module with select, Enumerable later", "module Picks\n  def select = :s\n  def label = select\nend\nclass Rows\n  include Picks\n  include Enumerable\n  def each = yield(1)\nend\n", "Rows.new.label.class", "::Picks#label"],
+  ["return above the class in a loaded file", {"probe.rb" => "require_relative 'extra'\n#{A1}class B < A\n  def two = title\nend\nrequire_relative 'extra'\n", "extra.rb" => "return if RUBY_VERSION >= \"3\"\nclass B < A\n  def title = 1\nend\n"}, "B.new.two", "::B#two"],
+  ["return, library name", {"probe.rb" => "require_relative 'extra'\nclass Id\n  def label = to_s\nend\n", "extra.rb" => "return if RUBY_VERSION >= \"3\"\nclass Id\n  def to_s = :id\nend\n"}, "Id.new.label", "::Id#label"],
+  ["exit of a class body by a break of a raise", "#{A1}begin\n  class B < A\n    def two = title\n    raise \"x\" if true\n    def title = 1\n  end\nrescue RuntimeError\n  nil\nend\n", "B.new.two", "::B#two"],
+  ["constant called before the def, library name", "class Id\n  FIRST = new.to_s\n  def to_s = :id\nend\n", "Id::FIRST", "::Id#to_s"],
+  ["module: conditional include, C, class above holds it", "module M\n  def to_s = \"t\"\nend\nclass C\n  def to_s = 1\n  def two = to_s\nend\nclass D < C\n  include M if true\nend\nclass C\n  include M\nend\n", "D.new.two", "::C#two"],
+  ["raises above, only one below is conditional", "class A\n  def title = raise(NotImplementedError)\n  def label = title\nend\nclass B < A\n  def title = 1\nend\nclass C < A\n  def title = :c if true\nend\n", "C.new.label", "::A#label"],
+  ["raises above, define_method below", "class A\n  def title = raise(NotImplementedError)\n  def label = title\nend\nclass B < A\n  def title = 1\nend\nclass C < A\n  define_method(:title) { :c }\nend\n", "C.new.label", "::A#label"],
+  ["raises above, method_missing-like respond", "class A\n  def title = raise(NotImplementedError)\n  def label = title\nend\nclass B < A\n  def title = 1\nend\nclass C < A\n  attr_reader(*%i[title])\nend\n", "C.new.label", "::A#label"],
+  ["raises above, a struct below by a module", "module T\n  def title = raise(NotImplementedError)\n  def label = title\nend\nclass B\n  include T\n  def title = 1\nend\nclass C < Struct.new(:title)\nend\nclass D < C\n  include T\nend\n", "B.new.label", "::T#label"],
+  ["module raises, a class's superclass answers", "module T\n  def title = raise(NotImplementedError)\n  def label = title\nend\nclass B\n  include T\n  def title = 1\nend\nclass P\n  def title = :p\nend\nclass D < P\n  prepend T\n  def title = :d\nend\n", "B.new.label", "::T#label"],
+  ["three kinds with a list", "class A\n  def title = [\"t\"]\n  def label = title\nend\nclass B < A\n  def title = [1]\nend\nclass C < A\n  def title = {a: 1}\nend\n", "C.new.label", "::A#label"],
+  ["a mutated result of another", "class A\n  def all = @all ||= [\"t\"]\n  def add = all << \"x\"\n  def label = all\nend\nclass B < A\n  def all = @rows ||= [1]\nend\n", "B.new.tap(&:add).all", "::B#all"],
+  ["true and false below", "class A\n  def on? = true\n  def label = on?\nend\nclass B < A\n  def on? = false\nend\nclass C < A\n  def on? = 1 > 2\nend\n", "B.new.label", "::A#label"]
+].freeze

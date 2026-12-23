@@ -1,0 +1,48 @@
+q = ->(b, more = "", sig = "*list", top = "") { "#{top}class Q\n  def go(#{sig})\n    #{b.gsub("\n", "\n    ")}\n  end\n#{more.gsub(/^/, "  ")}\nend\n" }
+V = "Q.new.go(value)"; N = "Q.new.go(Named.new, value)"
+f = ->(n, b, r = V, more = "", sig = "*list", top = "", par = nil) { [n, q.(b, more, sig, top), "Q#go", par || sig[/\*\*?(\w+)/, 1], r] }
+EA = "list.each { |x| x.name }\n1"; SY = "list.map(&:name)\n1"; UN = "list.each { |x| x.to_s }\n1"
+AS = "def put(*all) = all.each { |x| x.name }"
+KW = "Q.new.go(k: value)"
+FORMS = [
+  f.("ordinary: yield ahead", "yield\nx.name\n1", "Q.new.go(value) { break }", "", "x", "", "x"),
+  f.("ordinary: yield behind", "x.name\nyield\n1", "Q.new.go(value) { break }", "", "x", "", "x"),
+  f.("yield ahead of the loop", "yield\n#{EA}", "Q.new.go(value) { break }"),
+  f.("any control", UN),
+  f.("each reopened", EA, V, "", "*list", "class Array\n  def each = self\nend\n"),
+  f.("each prepended", EA, V, "", "*list", "module Quiet\n  def each = self\nend\nArray.prepend(Quiet)\n"),
+  f.("each refined", EA, V, "", "*list", "module Quiet\n  refine Array do\n    def each = self\n  end\nend\nusing Quiet\n"),
+  f.("each by a computed name", EA, V, "", "*list", "%w[each].each { |n| Array.define_method(n) { self } }\n"),
+  f.("each by an alias", EA, V, "", "*list", "class Array\n  alias_method :each, :itself\nend\n"),
+  f.("each by include in Enumerable", EA, V, "", "*list", "module Enumerable\n  def map = []\nend\n"),
+  f.("to_proc of Symbol", SY, V, "", "*list", "class Symbol\n  def to_proc = proc { 1 }\nend\n"),
+  f.("to_proc of Symbol prepended", SY, V, "", "*list", "module Calm\n  def to_proc = proc { 1 }\nend\nSymbol.prepend(Calm)\n"),
+  f.("any: each asks more", UN, V, "", "*list", "class Array\n  def each\n    size.times { |i| self[i].name }\n    self\n  end\nend\n"),
+  f.("any: size asks more", "list.size", V, "", "*list", "class Array\n  def size = sum { |x| x.name.size }\nend\n"),
+  f.("any: to_s asks more", "list.to_s\n1", V, "", "*list", "class Array\n  def to_s = map { |x| x.name }.first\nend\n"),
+  f.("name undefined on nil", SY, V, "", "*list", "class NilClass\n  def name = \"\"\nend\n"),
+  f.("name on Object", SY, V, "", "*list", "class Object\n  def name = \"\"\nend\n"),
+  f.("name in Kernel", SY, V, "", "*list", "module Kernel\n  def name = \"\"\nend\n"),
+  f.("binding of a block, by a helper", "keep { 1 }\n#{EA}", V, "def keep(&b) = b.binding.local_variable_get(:list).clear"),
+  f.("binding of a block, by eval", "keep { 1 }\n#{EA}", V, "def keep(&b) = eval(\"list.clear\", b.binding)"),
+  f.("TracePoint", "keep\n#{EA}", V, "def keep = 1"),
+  f.("default takes one out", EA, V, "", "*list, n: list.shift"),
+  f.("interpolated shift", "z = \"\#{list.shift}\"\n#{EA}"),
+  f.("a splat copy is cleared", "put(*list)\n#{EA}", V, "def put(*all) = all.clear"),
+  f.("splat into an array's push", "[].push(*list)\n#{EA}"),
+  f.("splat control", "put(*list)\n1", V, AS),
+  f.("splat with a hash at the end", "put(*list)\n1", V, "def put(*all, **o) = all.each { |x| x.name }"),
+  f.("ruby2_keywords go", "put(*list)\n1", "Q.new.go(k: value)", "def put(*all, **o) = all.each { |x| x.name }\nruby2_keywords(:go)"),
+  f.("ruby2_keywords go, prefix form", "put(*list)\n1", "Q.new.go(Named.new, k: 1)", "def put(*all, k: 1) = all.each { |x| x.name }\nruby2_keywords :go"),
+  f.("optional ahead", "put(1, *list)\n1", V, "def put(a, b = 2, *all) = all.each { |x| x.name }"),
+  f.("optional filled", "put(1, 2, *list)\n1", V, "def put(a, b = 2, *all) = all.each { |x| x.name }"),
+  f.("required behind", "put(*list)\n1", V, "def put(*all, z) = all.each { |x| x.name }"),
+  f.("two splats", "put(*[Named.new], *list)\n1", V, AS),
+  f.("a value behind", "put(*list, Named.new)\n1", V, AS),
+  f.("put raises for more", "put(*list)\n1", V, "def put(*all)\n  return 1 if all.size == 1\n  all.each { |x| x.name }\nend"),
+  f.("put yields and go gives a block", "put(*list) { break }\n1", V, "def put(*all)\n  yield\n  all.each { |x| x.name }\nend"),
+  f.("put yields to go's caller", "put(*list) { yield }\n1", "Q.new.go(value) { break }", "def put(*all)\n  yield\n  all.each { |x| x.name }\nend"),
+  f.("put &block", "put(*list, &block)\n1", "Q.new.go(Named.new, value) { break }", "def put(*all) = all.each { |x| yield x.name }", "*list, &block"),
+  f.("safe splat", "@o&.put(*list)\n1", V, AS),
+  f.("super", "super(*list)", "R.new.go(value)", ""),
+]

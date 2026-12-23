@@ -1,0 +1,4 @@
+# frozen_string_literal: true
+TRACKING = File.read("test/fixture/shop/vendor/tracking/tracking.rb").lines.grep_v(/on_load\(:action_mailer\)/).join
+SHOP = { "write" => {"app/models/ck1.rb" => "class Ck1\n  def one = held_ck1(1)\n\n  def relay_ck1(target) = send(target, :odd)\n\n  private\n\n  def held_ck1(item) = @kept = item\nend\n", "app/models/ck1_user.rb" => "class Ck1User\n  def go = Ck1.new.relay_ck1(:size)\nend\n", "app/models/cd3.rb" => "class Cd3\n  def one = held_cd3(1)\n\n  def relay_cd3(target, name, item) = send(target, name, item)\n\n  private\n\n  def held_cd3(item) = @kept = item\nend\n", "app/models/cd3_user.rb" => "class Cd3User\n  def go = Cd3.new.relay_cd3(:to_enum, [:held, :cd3].join(\"_\").to_sym, :odd).each { 1 }\nend\n"}.merge("vendor/tracking/tracking.rb" => TRACKING) }.freeze
+CASES = [["k1 control", nil, "1", "Ck1#held_ck1(item)"], ["d3 to_enum through the relay", nil, ":odd", "Cd3#held_cd3(item)"]].freeze

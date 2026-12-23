@@ -1,0 +1,4 @@
+# frozen_string_literal: true
+TRACKING = File.read("test/fixture/shop/vendor/tracking/tracking.rb").lines.grep_v(/on_load\(:action_mailer\)/).join
+SHOP = { "write" => {"app/models/ck1.rb" => "class Ck1\n  def one = held_ck1(1)\n\n  def relay_ck1(target) = send(target, :odd)\n\n  private\n\n  def held_ck1(item) = @kept = item\nend\n", "app/models/ck1_user.rb" => "class Ck1User\n  def go = Ck1.new.relay_ck1(:size)\nend\n", "app/models/cb2.rb" => "class Cb2\n  def one = held_cb2(1)\n\n  def relay_cb2(target)\n    instance_eval(\"target = [:held, :cb2].join('_').to_sym\")\n    send(target, :odd)\n  end\n\n  private\n\n  def held_cb2(item) = @kept = item\nend\n", "app/models/cb2_user.rb" => "class Cb2User\n  def go = Cb2.new.relay_cb2(:size)\nend\n"}.merge("vendor/tracking/tracking.rb" => TRACKING) }.freeze
+CASES = [["k1 control", nil, "1", "Ck1#held_ck1(item)"], ["b2 instance_eval of a literal writes the parameter", nil, ":odd", "Cb2#held_cb2(item)"]].freeze

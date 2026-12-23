@@ -1,0 +1,30 @@
+R = "class A\n  def title = raise(NotImplementedError)\n  def label = title\nend\nclass B < A\n  def title = 1\nend\n"
+MC = "module M\n  def title = \"t\"\nend\n"
+CASES = [
+  ["raises, Class.new below", "#{R}C = Class.new(A) { def title = :c }\n", "C.new.label", "::A#label"],
+  ["raises, Class.new in a def", "#{R}class Go\n  def go = Class.new(A) { def title = :c }.new\nend\n", "Go.new.go.label", "::A#label"],
+  ["raises, class_eval below", "#{R}class C < A\nend\nC.class_eval do\n  def title = :c\nend\n", "C.new.label", "::A#label"],
+  ["raises, a singleton def", "#{R}class Go\n  def go\n    x = A.new\n    def x.title = :c\n    x\n  end\nend\n", "Go.new.go.label", "::A#label"],
+  ["raises, struct member below by a module", "module A\n  def title = raise(NotImplementedError)\n  def label = title\nend\nclass B\n  include A\n  def title = 1\nend\nclass C < Struct.new(:title)\n  prepend(Module.new)\n  include A\nend\n", "C.new(:c).label", "::A#label"],
+  ["raises, a struct with a block that includes", "module A\n  def title = raise(NotImplementedError)\n  def label = title\nend\nclass B\n  include A\n  def title = 1\nend\nC = Struct.new(:title) do\n  include A\nend\n", "C.new(:c).label", "::A#label"],
+  ["raises, def self in a condition below", "class A\n  def self.title = raise(NotImplementedError)\n  def self.label = title\nend\nclass B < A\n  def self.title = 1\nend\nclass C < A\n  def self.title = :c if true\nend\n", "C.label", "::A.label"],
+  ["raises, a loose superclass", "#{R}def pick = A\nclass C < pick\n  def title = :c\nend\n", "C.new.label", "::A#label"],
+  ["raises, a conditional include", "#{R}module N\n  def title = :c\nend\nclass C < A\n  include N if true\nend\n", "C.new.label", "::A#label"],
+  ["raises, a def in a def", "#{R}class C < A\n  def setup\n    def title = :c\n    self\n  end\nend\n", "C.new.setup.label", "::A#label"],
+  ["raises, a delegate below", "require \"forwardable\"\n#{R}class C < A\n  extend Forwardable\n  def initialize = @row = [:c]\n  def_delegator :@row, :first, :title\nend\n", "C.new.label", "::A#label"],
+  ["raises, only the conditional def below", "class A\n  def title = raise(NotImplementedError)\n  def label = title\nend\nclass C < A\n  def title = :c if true\nend\n", "C.new.label", "::A#label"],
+  ["raises, the conditional def in the class itself", "class A\n  def title = raise(NotImplementedError)\n  def title = :a if true\n  def label = title\nend\nclass B < A\n  def title = 1\nend\n", "A.new.label", "::A#label"],
+  ["raises, reopened with another def", "class A\n  def title = raise(NotImplementedError)\n  def label = title\nend\nclass B < A\n  def title = 1\nend\nclass A\n  def title = :a\nend\n", "A.new.label", "::A#label"],
+  ["raises, conditional def in unless", "#{R}class C < A\n  unless method_defined?(:nope)\n    def title = :c\n  end\nend\n", "C.new.label", "::A#label"],
+  ["raises, fail with a message", "class A\n  def title\n    raise NotImplementedError, \"no title\"\n  end\n  def label = title\nend\nclass B < A\n  def title = 1\nend\nclass C < A\n  if true\n    def title = :c\n  end\nend\n", "C.new.label", "::A#label"],
+  ["raises, attr below in a condition", "#{R}class C < A\n  attr_reader :title if true\n  def initialize = @title = :c\nend\n", "C.new.label", "::A#label"],
+  ["raises, attr below", "#{R}class C < A\n  attr_reader :title\n  def initialize = @title = :c\nend\n", "C.new.label", "::A#label"],
+  ["raises, library name", "class A\n  def to_s = raise(NotImplementedError)\n  def label = to_s\nend\nclass B < A\n  def to_s = 1\nend\nclass C < A\n  def to_s = :c if true\nend\n", "C.new.label", "::A#label"],
+  ["C ctl, an include statement below first", "#{MC}class C\n  def title = 1\n  def two = title\nend\nclass D < C\n  include M\nend\nclass C\n  include M\nend\n", "D.new.two", "::C#two"],
+  ["C, conditional include above, plain below", "#{MC}class C\n  def title = 1\n  def two = title\nend\nclass D < C\n  include M\nend\nclass C\n  include M if true\nend\n", "D.new.two", "::C#two"],
+  ["C, conditional include alone below", "#{MC}class C\n  def title = 1\n  def two = title\nend\nclass D < C\n  include M if true\nend\n", "D.new.two", "::C#two"],
+  ["C, conditional prepend of a holder", "#{MC}module N\n  include M\nend\nclass C\n  include M\n  def title = 1\n  def two = title\nend\nclass D < C\n  prepend N if true\nend\n", "D.new.two", "::C#two"],
+  ["C, holder gets M under if", "#{MC}module N\n  include M if true\nend\nclass C\n  def title = 1\n  def two = title\nend\nclass D < C\n  include N\nend\nclass C\n  include M\nend\n", "D.new.two", "::C#two"],
+  ["C, a file of two statements in another order", {"probe.rb" => "#{MC}class C\n  def title = 1\n  def two = title\nend\nrequire_relative 'd'\nclass C\n  include M\nend\n", "d.rb" => "class D < C\n  include M\nend\n"}, "D.new.two", "::C#two"],
+  ["C, the def comes after, a value before", "#{MC}class C\n  include M\n  FIRST = new.title\n  def title = 1\nend\n", "C::FIRST", "::C#title"]
+].freeze

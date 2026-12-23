@@ -1,0 +1,21 @@
+c = ->(name, get, calls, run = "Q.new.one; Q.new.two", more = "") { [name, "class Q\n#{calls.map { |n, b| "  def #{n} = #{b}\n" }.join}#{more.gsub(/^/, "  ")}\n  private\n  #{get.gsub("\n", "\n  ")}\nend\n", run] }
+FORMS = [
+  c.("control wrong", "def get(*list) = list.each { |x| x.nope }", { one: "get(\"a\")", two: "get(1)" }),
+  c.("ljust", "def get(*list) = \"a\".ljust(*list)", { one: "get(10, \"b\")", two: "get(5)" }),
+  c.("Time.new", "def get(*list) = Time.new(*list)", { one: "get(2026, \"jan\")", two: "get(2026, 1)" }),
+  c.("format", "def get(*list) = format(*list)", { one: "get(\"%d\", 1)", two: "get(\"a\")" }),
+  c.("round", "def get(**o) = 1.5.round(**o)", { one: "get(half: :up)", two: "get" }),
+  c.("Integer", "def get(*list, **o) = Integer(*list, **o)", { one: "get(\"10\", 2)", two: "get(\"5\", exception: false)" }),
+  c.("kw into own", "def get(**o) = put(**o)", { one: "get(a: 1, b: \"x\")", two: "get(a: 2, b: \"y\")" }, "Q.new.one; Q.new.two", "def put(a:, b:) = [a + 1, b.upcase]"),
+  c.("list into own", "def get(*o) = put(*o)", { one: "get(1, \"x\")", two: "put(2, \"y\")" }, "Q.new.one; Q.new.two", "def put(a, b) = [a + 1, b.upcase]"),
+  c.("kw into Struct", "def get(**o) = ROW.new(**o)", { one: "get(a: 1, b: \"x\")", two: "get(a: 2, b: \"y\")" }, "Q.new.one; Q.new.two", "ROW = Struct.new(:a, :b, keyword_init: true)"),
+  c.("kw into Data", "def get(**o) = ROW.new(**o)", { one: "get(a: 1, b: \"x\")", two: "get(a: 2, b: \"y\")" }, "Q.new.one; Q.new.two", "ROW = Data.define(:a, :b)"),
+  c.("puts", "def get(*list) = puts(*list)", { one: "get(1, \"b\")", two: "get(:a)" }),
+  c.("push", "def get(*list) = [\"a\"].push(*list)", { one: "get(1, \"b\")", two: "get(:a)" }),
+  c.("File.join", "def get(*list) = File.join(*list)", { one: "get(\"a\", \"b\")", two: "get(\"a\")" }),
+  c.("sum strings", "def get(*list) = list.sum { |x| x.size }", { one: "get(\"a\", \"b\")", two: "get(\"a\")" }),
+  c.("each writes the block name", "def get(*list) = list.map { |x| x = x.to_s if x.is_a?(Integer)\n x.upcase }", { one: "get(1, \"b\")", two: "get(\"a\")" }),
+  c.("compact by map", "def get(*list) = list.map { |x| x.nil? ? 1 : x.size }", { one: "get(nil, \"b\")", two: "get(\"a\")" }),
+  c.("first is another kind", "def get(*list) = list.each_with_index { |x, i| i == 0 ? x.upcase : x + 1 }", { one: "get(\"a\", 1)", two: "get(\"b\", 2)" }),
+  c.("nil by index", "def get(*list) = list.each_with_index { |x, i| i.zero? ? 1 : x.upcase }", { one: "get(nil, \"a\")", two: "get(nil, \"b\")" }),
+]
