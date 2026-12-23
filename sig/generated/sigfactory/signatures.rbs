@@ -1659,13 +1659,23 @@ module Sigfactory
       # : (String, String, Symbol) -> bool
       def meet?: (String, String, Symbol) -> bool
 
-      # Whether a class or module above the owner answers the method, the
-      # app's own aside: then a library may call it on the owner's objects.
+      # Whether a class or module outside the app's code answers the method
+      # on an object that runs the owner's: then a library may call it there.
+      # A module has none above it, so each class that holds it is asked, the
+      # library's own that mix it in and the views' of a helper among them,
+      # and one that no class is known to hold may stand below any.
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs method: String
       # : (String, bool, String) -> bool
       def library_above?: (String, bool, String) -> bool
+
+      # The classes and modules outside the app's code that mix the module
+      # in, each with the side it answers on, and the class of the views
+      # where it is a helper.
+      # @rbs owner: String
+      # : (String) -> Array[[String, Symbol]]
+      def mixed_outside: (String) -> Array[[ String, Symbol ]]
 
       # Whether no class or module under Kernel answers the names on an object
       # that runs the owner's methods, as far as the facts and the signatures
@@ -3551,16 +3561,6 @@ module Sigfactory
       # @rbs line: String
       # : (String, String) -> void
       def supered: (String, String) -> void
-
-      # Research (SIGFACTORY_UNSAVED_TO_PARAM=1): the model's own to_param
-      # on a record that may not be saved, as the record interface reads a
-      # column that is NOT NULL only once the row is written. A body that
-      # returns such a column gives nil on a record from `new`, and Rails
-      # calls to_param on any record. The saved record keeps the type the
-      # rounds decided.
-      # It is not marked pure: the body may compute more than a column.
-      # : () -> Array[String]
-      def unsaved_to_param: () -> Array[String]
 
       # The methods whose result can be the record itself, again on the
       # unsaved interface with that record unsaved. The checker gives a

@@ -1,0 +1,38 @@
+name: Newest rbs
+
+# Runs the shop once a day with the newest rbs the gemspec allows
+# (test/newest_rbs/Gemfile). A release of rbs moves and renames classes of
+# Ruby, and one such move can leave every file of an app unchecked. It is a
+# workflow of its own so that a release of another project fails this run
+# and no pull request.
+on:
+  schedule:
+    - cron: "17 18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shop:
+    runs-on: ubuntu-latest
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/test/newest_rbs/Gemfile
+      SIGFACTORY_CHECKER: steep
+      SIGFACTORY_FIXTURE: required
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+        with:
+          ruby-version: "4.0"
+      - run: bundle install
+      - run: bundle list | grep -E ' (rbs|steep) '
+      - name: Install the fixture's bundle
+        working-directory: test/fixture/shop
+        run: bundle install
+        env:
+          BUNDLE_GEMFILE: Gemfile
+          BUNDLE_FROZEN: "true"
+      - run: bundle exec bin/test test/ruby_patch_test.rb test/declarations_test.rb test/check_test.rb
