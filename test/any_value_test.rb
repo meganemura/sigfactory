@@ -33,6 +33,39 @@ class AnyValueTest < Minitest::Test
     "raise x", "if y\n  x = x.to_s\nend\nx.strip", "instance_exec(1) { 2 }", "\"\#{x.name}\"", "x.to_s(&x)", "Q.new(x)", "y.name = x", "y ||= x\ny.name", "[1].each { next x }"
   ].freeze
 
+  # An answer that everyone gives, called with more than everyone takes, or
+  # with an argument that not every object is.
+  MISFITS = [
+    "x.to_s(16)", "x.to_s(:db)", "x.to_s(a: 1)", "x.to_s(*[16])", "x.inspect(1)", "x.nil?(1)", "x.frozen?(1)", "x.hash(1)", "x.itself(1)", "x.freeze(1)", "x.presence(1)", "x.==", "x.==(1, 2)",
+    "x.respond_to?", "x.respond_to?(y)", "x.respond_to?(:a, true, 1)", "x.is_a?(\"String\")", "x.is_a?(y)", "x.is_a?(String, 1)", "x.instance_of?(:String)", "x.try", "x.try(y)", "x.try(:upcase, 1)"
+  ].freeze
+
+  # What `try` gives is what a method of the value gives, or nil.
+  TRIED = ["x.try(:upcase).size", "x.try(:size) + 1", "x.try(:to_a)[0]", "1 + x.try(:size)", "y = x.try(:upcase)\ny.size"].freeze
+
+  # A body that refuses values itself, so that a type could be written there.
+  REFUSES = [
+    "raise ArgumentError, \"no\" unless x.is_a?(String)\n1", "fail \"no\" if x.nil?\nx.to_s", "case x\nwhen String then 1\nelse raise \"no\"\nend", "x || raise(\"no\")", "throw :no unless x\n1", "exit if x.nil?",
+    "Kernel.abort(\"no\") if x.nil?", "[1].each { raise \"no\" if x.nil? }", "refuse unless x\n1", "check(x)\n1"
+  ].freeze
+
+  def test_an_answer_called_with_what_some_object_does_not_take
+    assert_equal [], MISFITS.select { takes?(_1) }
+    fits = ["x.respond_to?(:a)", "x.respond_to?(\"a\", true)", "x.is_a?(String)", "x.is_a?(::Array)", "x.eql?(y)", "x.try(\"name\")", "x.try(:name) ? 1 : 2"]
+    assert_equal fits, fits.select { takes?(_1) }
+  end
+
+  def test_what_try_gives_is_the_values_own
+    assert_equal [], TRIED.select { takes?(_1) }
+  end
+
+  def test_a_body_that_refuses_a_value_itself
+    source = ->(body) { "class Q\n  def m(x, y = nil)\n#{body}\n  end\n  def refuse = deny\n  def deny = raise(\"no\")\n  def check(z) = z || refuse\nend\n" }
+    reached = { refuse: ["::Q#refuse"], deny: ["::Q#deny"], check: ["::Q#check"] }
+    assert_equal [], REFUSES.select { any(source.call(_1), reached).takes?("::Q#m", 0) }
+    assert any(source.call("x.to_s"), reached).takes?("::Q#m", 0)
+  end
+
   def test_what_every_object_answers_asks_nothing
     assert_equal FREE, FREE.select { takes?(_1) }
   end

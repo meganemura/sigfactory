@@ -21,12 +21,22 @@ module Sigfactory
   # until a read says no.
   class AnyValue
     # Methods whose answer needs nothing of the value but to be an object,
-    # and does not hold it. `try` asks first whether the value has the method.
-    ANSWERS = %i[! nil? is_a? kind_of? instance_of? respond_to? to_s inspect == != equal? eql? === hash object_id frozen? blank? present? try].to_set.freeze #: Set[Symbol]
+    # and does not hold it, each called with what every object takes there
+    # (fits?): `to_s(16)` asks for a number.
+    ANSWERS = %i[! nil? is_a? kind_of? instance_of? respond_to? to_s inspect == != equal? eql? === hash object_id frozen? blank? present?].to_set.freeze #: Set[Symbol]
 
     # Methods that give the value back, so what is done with their answer is
-    # done with the value.
-    KEEPS = %i[presence itself freeze].to_set.freeze #: Set[Symbol]
+    # done with the value. `try` asks first whether the value has the method,
+    # and what it answers is what a method of the value gives.
+    KEEPS = %i[presence itself freeze try].to_set.freeze #: Set[Symbol]
+
+    # Tests of the value's class.
+    KINDS = %i[is_a? kind_of? instance_of?].to_set.freeze #: Set[Symbol]
+
+    # Calls that end the run. A body with one may refuse a value itself, as
+    # `raise ArgumentError unless x.is_a?(String)` does, and then a type
+    # could be written there.
+    ENDS = %i[raise fail throw exit exit! abort].to_set.freeze #: Set[Symbol]
 
     # Comparisons, which take any object on the right where the receiver's
     # are Ruby's or Active Record's.
@@ -61,6 +71,7 @@ module Sigfactory
     # @rbs @alone: Symbol?
     # @rbs @handed: Set[[String, Needs::place]]
     # @rbs @path: String
+    # @rbs @ending: Set[String]
 
     # @rbs methods: Hash[String, Array[Needs::Method]]
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
@@ -80,6 +91,7 @@ module Sigfactory
       @alone = nil
       @handed = Set.new
       @path = ""
+      @ending = ending
       reads = {} #: Hash[[String, Needs::place], Set[[String, Needs::place]]?]
       methods.each do |key, defs|
         places = defs.map { Needs.places(_1.node) }
@@ -100,12 +112,46 @@ module Sigfactory
 
     private
 
+    # The methods that may end the run themselves, by a call of ENDS in them
+    # or in a method of the app that they surely call.
+    #: () -> Set[String]
+    def ending
+      callers = Hash.new { |hash, key| hash[key] = Set.new } #: Hash[String, Set[String]]
+      waiting = [] #: Array[String]
+      @methods.each do |key, defs|
+        defs.each do |each|
+          calls_in(each.node).each do |call|
+            waiting << key if ENDS.include?(call.name)
+            @targets.call(each.path, call).each { callers[_1] << key if @methods.key?(_1) }
+          end
+        end
+      end
+      found = Set.new #: Set[String]
+      while (key = waiting.pop)
+        waiting.concat(callers.fetch(key, Set.new).to_a) if found.add?(key)
+      end
+      found
+    end
+
+    #: (Prism::DefNode node) -> Array[Prism::CallNode]
+    def calls_in(node)
+      found = [] #: Array[Prism::CallNode]
+      queue = node.compact_child_nodes #: Array[Prism::node]
+      while (current = queue.pop)
+        next if current.is_a?(Prism::DefNode)
+
+        found << current if current.is_a?(Prism::CallNode)
+        queue.concat(current.compact_child_nodes)
+      end
+      found
+    end
+
     # The parameters of other methods that a def hands one of its own to, nil
     # where a read asks something of it.
     #: (Needs::Method definition, Symbol name) -> Set[[String, Needs::place]]?
     def read(definition, name)
       node = definition.node
-      return nil if frames?(node)
+      return nil if frames?(node) || @ending.include?(definition.key)
 
       @path = definition.path
       @alone = Needs.rewritten?(node, name) ? nil : name
@@ -251,10 +297,24 @@ module Sigfactory
     def call?(node, free)
       receiver = node.receiver
       answered = KEEPS.include?(node.name) ? free : ANSWERS.include?(node.name)
-      return false unless told?(node, nil, receiver) || fine?(receiver, answered && node.block.nil? && @everyone.call(node.name.to_s))
-
       arguments = node.arguments&.arguments || [] #: Array[Prism::node]
+      return false unless told?(node, nil, receiver) || fine?(receiver, answered && node.block.nil? && @everyone.call(node.name.to_s) && fits?(node.name, arguments))
+
       arguments?(node, arguments) && fine?(node.block, false)
+    end
+
+    # Whether every object takes the arguments of a method of ANSWERS or
+    # KEEPS.
+    #: (Symbol name, Array[Prism::node] arguments) -> bool
+    def fits?(name, arguments)
+      first = arguments.first
+      return arguments.empty? unless name == :=== || name == :respond_to? || name == :try || COMPARES.include?(name) || KINDS.include?(name)
+      return false if first.nil? || arguments.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+
+      spelled = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+      return spelled && arguments.size < 3 if name == :respond_to?
+
+      arguments.one? && (name == :try ? spelled : !KINDS.include?(name) || class?(first))
     end
 
     # Whether a node is nothing but a read of the value.
