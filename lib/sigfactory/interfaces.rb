@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "closed_world"
+require_relative "interface_flags"
 require_relative "needs"
 require_relative "parameters"
 require_relative "results"
@@ -30,35 +31,71 @@ module Sigfactory
     NAMESPACE = "Sigfactory" #: String
     PREFIX = "_Needs_" #: String
 
+    # What a body asks of a parameter where another one, the flag, is known to
+    # be true ("true") or to be false or nil ("false"), as in `person.title if
+    # detail`. omitted says that a call without the flag is such a one. An
+    # empty asks says nothing of the value.
+    Given = Data.define(
+      :flag, #: String
+      :truth, #: String
+      :omitted, #: bool
+      :asks, #: Array[String]
+      :passes #: Array[String]
+    )
+
     # What was decided for one parameter of a method ("self.x" for a class
     # method). asks holds the names of the methods it needs, and passes the
     # values the body takes beside them ("nil", "false"). A parameter with
-    # no interface has an empty asks and the reason. object says that
-    # the body also calls what every object answers, such as nil?, so the
-    # type is Object as well. path and line say where the def is.
+    # no interface has an empty asks and the reason. body says how the body
+    # reads it (BODIES). given is empty, or says what the body asks where a
+    # flag is true and where it is not; asks then holds both, for a flag
+    # that a call does not settle. block says that the method takes a block.
+    # path and line say where the def is.
     Decision = Data.define(
       :owner, #: String
       :method, #: String
       :parameter, #: String
       :asks, #: Array[String]
       :passes, #: Array[String]
-      :object, #: bool
+      :body, #: String
+      :given, #: Array[Given]
+      :block, #: bool
       :path, #: String
       :line, #: Integer
       :reason #: String?
     )
+
+    # How a body reads its parameter: by the interface; by that and Object,
+    # where it also calls what every object answers; or untyped, where it asks
+    # for more on some ways. A type cannot say on which way a body asks, so
+    # such a method gets an overload that takes anything (OPEN).
+    BODIES = %w[interface object untyped].freeze #: Array[String]
+
+    # The block of that overload. The checkers give a body the union of what
+    # the overloads take, and a caller the first overload that its arguments
+    # fit. No block that returns is of this type, so a caller is held to the
+    # interface. The alias of bot says so where the signature is read.
+    ALONE = "for_the_body_alone" #: String
+    OPEN = "{ (?) -> ::#{NAMESPACE}::#{ALONE} }" #: String
 
     # A decision with an interface, while the callers are asked. key names
     # its method as the checker names what a call reaches, and last is the
     # line its def ends on. first holds the methods of asks that the body
     # calls before any call on something else, so nothing else ends the run
     # ahead of them. later says that the body does not run at the call.
+    # place is the parameter's, as Needs has it. flag is the place of the
+    # flag of its given, cases what is first by the flag's truth, and always
+    # the row without a flag, nil where not every way asks for something.
     Row = Data.define(
       :decision, #: Decision
       :key, #: String
       :last, #: Integer
       :first, #: Array[String]
-      :later #: bool
+      :later, #: bool
+      :place, #: Needs::place
+      :flag, #: Needs::place?
+      :cases, #: Hash[String, Array[String]]
+      :always #: Row?
     )
 
     # What the candidates are read from. open gives, by a method's key, why
@@ -93,13 +130,19 @@ module Sigfactory
     # The checker's words for an argument that a parameter does not take.
     REFUSED = /\ACannot pass a value of type `(.+)` as an argument of type `(.+)`/ #: Regexp
 
+    # Its words for a method that a value has not.
+    MISSING = /\AType `.+` does not have method `(.+)`/ #: Regexp
+
+    # Its words for a call that no overload takes, which name no argument.
+    UNFIT = /\ACannot find compatible overloading of method `(.+?)` of type / #: Regexp
+
     # The interface that each set of methods gets. Two sets that would be
     # spelled alike are told apart by a number.
     # @rbs decisions: Array[Decision]
     #: (Array[Decision]) -> Hash[Array[String], String]
     def self.names(decisions)
       taken = {} #: Hash[String, Integer]
-      decisions.map(&:asks).reject(&:empty?).uniq.sort.to_h do |asks|
+      decisions.flat_map { |each| [each.asks, *each.given.map(&:asks)] }.reject(&:empty?).uniq.sort.to_h do |asks|
         words = asks.first(SPELLED).map { word(_1) }
         words << "#{asks.size - SPELLED}_more" if asks.size > SPELLED
         name = "#{PREFIX}#{words.join("_and_")}"
@@ -118,25 +161,97 @@ module Sigfactory
     # @rbs decision: Decision
     # @rbs names: Hash[Array[String], String]
     #: (Decision, Hash[Array[String], String]) -> String?
-    def self.type(decision, names)
-      return nil if decision.asks.empty?
+    def self.type(decision, names) = spelled(decision.asks, decision.passes, decision.body, names)
 
-      name = "::#{NAMESPACE}::#{names.fetch(decision.asks)}"
-      name = "(#{name} & ::Object)" if decision.object
-      name = "(#{name} | false)" if decision.passes.include?("false")
-      decision.passes.include?("nil") ? "#{name}?" : name
+    # Whether a checker holds every call to an interface. A parameter that
+    # is asked for something only where a flag is true takes any value at the
+    # other calls. And the overload for the body takes any value beside a
+    # block that gives an untyped value, which means something where the
+    # method takes a block. Such a parameter has its interface, and is
+    # counted with those that have no type.
+    # @rbs decision: Decision
+    #: (Decision) -> bool
+    def self.at_every_call?(decision) = decision.asks.any? && decision.given.none? { _1.asks.empty? } && !(decision.block && decision.body == BODIES.last)
+
+    # Whether the text of a def takes a block, or hands its own on.
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> bool
+    def self.takes_block?(node)
+      queue = [node.parameters, node.body].compact #: Array[Prism::node]
+      while (current = queue.pop)
+        case current
+        when Prism::BlockParameterNode, Prism::ForwardingParameterNode, Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode then return true
+        when Prism::CallNode then return true if current.name == :block_given? && current.receiver.nil?
+        when Prism::DefNode then next
+        end
+        queue.concat(current.compact_child_nodes)
+      end
+      false
+    end
+
+    # @rbs asks: Array[String]
+    # @rbs passes: Array[String]
+    # @rbs body: String
+    # @rbs names: Hash[Array[String], String]
+    #: (Array[String], Array[String], String, Hash[Array[String], String]) -> String?
+    def self.spelled(asks, passes, body, names)
+      return nil if asks.empty?
+
+      name = "::#{NAMESPACE}::#{names.fetch(asks)}"
+      name = "(#{name} & ::Object)" if body == "object"
+      name = "(#{name} | false)" if passes.include?("false")
+      passes.include?("nil") ? "#{name}?" : name
+    end
+
+    # One overload of a method: the types of its parameters by name, those of
+    # no interface left out, the flag that a call has to pass for it, if any,
+    # and whether it is there for the body alone.
+    Overload = Data.define(
+      :types, #: Hash[String, String]
+      :passed, #: String?
+      :alone #: bool
+    )
+
+    # The types a flag has in the overloads that say what it asks. A value of
+    # any other class is true in a test, and the overload for any flag takes
+    # it.
+    FLAGS = { "false" => "(false | nil)", "true" => "true" }.freeze #: Hash[String, String]
+
+    # The overloads of a method whose decisions need more than one, in the
+    # order a checker tries them; none where one signature says it all.
+    # @rbs decisions: Array[Decision] -- those of one method
+    # @rbs names: Hash[Array[String], String]
+    #: (Array[Decision], Hash[Array[String], String]) -> Array[Overload]
+    def self.overloads(decisions, names)
+      full = decisions.filter_map { |each| (type = type(each, names)) && [each.parameter, type] }.to_h #: Hash[String, String]
+      told = FLAGS.filter_map do |truth, written|
+        given = decisions.to_h { |each| [each.parameter, each.given.find { _1.truth == truth }] }
+        types = decisions.filter_map do |each|
+          known = given[each.parameter]
+          type = known ? spelled(known.asks, known.passes, each.body, names) : full[each.parameter]
+          [each.parameter, type] if type
+        end.to_h #: Hash[String, String]
+        flag = given.each_value.find { !_1.nil? }
+        Overload.new(types: types.merge(flag.flag => written), passed: (flag.flag unless flag.omitted), alone: false) if flag && types != full
+      end
+      all = told + [Overload.new(types: full, passed: nil, alone: false)]
+      opened = decisions.select { _1.body == BODIES.last }.map(&:parameter).select { |name| all.all? { _1.types.key?(name) } }
+      all << Overload.new(types: full.except(*opened), passed: nil, alone: true) unless opened.empty?
+      all.size == 1 ? [] : all
     end
 
     # The RBS file of the interfaces, nil where there is none. `(?)` takes
     # any arguments and any block: what the body passes is not claimed.
     # @rbs names: Hash[Array[String], String]
-    #: (Hash[Array[String], String]) -> String?
-    def self.declarations(names)
+    # @rbs opened: bool -- whether some method has the overload for its body
+    #: (Hash[Array[String], String], opened: bool) -> String?
+    def self.declarations(names, opened:)
       return nil if names.empty?
 
       body = names.sort_by(&:last).map do |asks, name|
         "  interface #{name}\n#{asks.map { "    def #{spell(_1)}: (?) -> untyped\n" }.join}  end\n"
       end
+      body.unshift(BODY_ALONE) if opened
       "module #{NAMESPACE}\n#{body.join("\n")}end\n"
     end
 
@@ -209,6 +324,61 @@ module Sigfactory
       end
     end
 
+    # Whether the app may give a name of Ruby's or Rails' a method of its
+    # own on any class: Needs reads what a `raise`, a `nil?`, or a `!` does
+    # only where nothing does. That is a definition of the texts, a method
+    # that the booted app holds on a class of its own, and a text that spells
+    # the name where a call may take it, since a macro of any library may
+    # make a method of it, as `config_accessor :raise` does.
+    # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
+    # @rbs texts: Hash[String, String] -- all of the app's code
+    # @rbs held: Set[String] -- the names of the methods on the classes of the booted app
+    #: (Array[Redefined::Definition], Hash[String, String], Set[String]) -> (^(Symbol) -> bool)
+    def self.replaced(definitions, texts, held)
+      open = definitions.any? { _1.names.nil? && !_1.label.start_with?("prepend", "load of a computed path") }
+      found = {} #: Hash[Symbol, bool]
+      spelled = nil #: Set[String]?
+      lambda do |name|
+        found.fetch(name) do
+          found[name] = open || held.include?(name.to_s) || definitions.any? { |each| ClosedWorld.gives?(each, name.to_s) } ||
+                        (spelled ||= texts.each_value.flat_map { handed_on(_1) }.to_set).include?(name.to_s)
+        end
+      end
+    end
+
+    # The calls that a symbol or a string names a method for, which run it
+    # and make none.
+    RUNS = %i[send public_send __send__ try try! respond_to? assert_predicate refute_predicate assert_not_predicate].freeze #: Array[Symbol]
+
+    # The names that a text spells, as a symbol or a string, where a macro
+    # may take one for a method to make. `&:name`, an argument of RUNS, the
+    # value of a setting (`config.on_error = :raise`), and the key of an
+    # option that is true or false (`skip_before_action :a, raise: false`)
+    # make none.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.handed_on(text)
+      found = [] #: Array[String]
+      queue = [[Prism.parse(text).value, true]] #: Array[[Prism::node, bool]]
+      while (entry = queue.pop)
+        node, takes = entry
+        spelled = Outline.spelled(node)
+        if spelled
+          found << spelled if takes
+        else
+          within = case node
+                   when Prism::BlockArgumentNode, Prism::InterpolatedStringNode then false
+                   when Prism::AssocNode then !node.value.is_a?(Prism::TrueNode) && !node.value.is_a?(Prism::FalseNode)
+                   when Prism::CallNode then !RUNS.include?(node.name) && !node.attribute_write?
+                   when Prism::ArgumentsNode then takes
+                   else true
+                   end
+          node.compact_child_nodes.each { queue << [_1, within] }
+        end
+      end
+      found
+    end
+
     # Whether each Rollback that the texts name is raised in the block of a
     # transaction itself, where Needs reads it. Raised by a method that the
     # block calls, or in a lambda or another block there, it would leave the
@@ -257,10 +427,12 @@ module Sigfactory
         owner, side, name = key.partition(/[.#]/)
         method = side == "." ? "self.#{name}" : name
         location = definition.node.location
+        here = [] #: Array[Row]
+        silent = [] #: Array[Row]
         Needs.places(definition.node).each do |place, parameter|
           next if known.typed.include?([owner, method, parameter.to_s])
 
-          decision = Decision.new(owner:, method:, parameter: parameter.to_s, asks: [], passes: [], object: false, path: definition.path, line: location.start_line, reason: known.open[key])
+          decision = Decision.new(owner:, method:, parameter: parameter.to_s, asks: [], passes: [], body: BODIES.fetch(0), given: [], block: takes_block?(definition.node), path: definition.path, line: location.start_line, reason: known.open[key])
           next refused << decision if decision.reason
 
           asked = [key, *family].map { needs.of(_1, place) }
@@ -269,17 +441,36 @@ module Sigfactory
             next refused << decision.with(reason: "#{other} may answer in its place, and takes no such parameter that the text shows")
           end
 
-          value = common(asked, :value).reject { |each, _| known.everyone.call(each) }
-          next refused << decision.with(reason: "no method is called on it on every way through the body") if value.empty?
+          value, passes = asks(asked, known)
+          row = Row.new(decision: decision.with(asks: value.keys.sort, passes:), key:, last: location.end_line, first: value.select { |_, first| first }.keys,
+                        later: known.later.include?(key), place:, flag: nil, cases: {}, always: nil)
+          next here << row unless value.empty?
 
-          passes = [] #: Array[String]
-          passes << "nil" if common(asked, :null).keys.all? { known.null.call(_1) }
-          passes << "false" if common(asked, :falsy).keys.all? { known.falsy.call(_1) }
-          rows << Row.new(decision: decision.with(asks: value.keys.sort, passes:), key:, last: location.end_line,
-                          first: value.select { |_, first| first }.keys, later: known.later.include?(key))
+          silent << row.with(decision: decision.with(reason: "no method is called on it on every way through the body"))
         end
+        here, silent = InterfaceFlags.told(definition.node, here, silent) do |place, flag, truth|
+          asked = [key, *family].map { needs.given(_1, place, flag, truth) }
+          asks(asked, known) unless asked.any?(&:nil?)
+        end
+        rows.concat(here)
+        refused.concat(silent.map(&:decision))
       end
       [rows, refused]
+    end
+
+    # What all the bodies ask of a value, but what every object answers, and
+    # which of nil and false they take beside it.
+    # @rbs asked: Array[Hash[Symbol, Hash[String, bool]]?]
+    # @rbs known: Known
+    #: (Array[Hash[Symbol, Hash[String, bool]]?], Known) -> [Hash[String, bool], Array[String]]
+    def self.asks(asked, known)
+      value = common(asked, :value).reject { |each, _| known.everyone.call(each) }
+      passes = [] #: Array[String]
+      return [value, passes] if value.empty?
+
+      passes << "nil" if common(asked, :null).keys.all? { known.null.call(_1) }
+      passes << "false" if common(asked, :falsy).keys.all? { known.falsy.call(_1) }
+      [value, passes]
     end
 
     # What the bodies all ask for in one reading.
@@ -353,21 +544,34 @@ module Sigfactory
       :plain #: bool
     )
 
-    # The rows that the lines take away, each with the reason, and nil for a
-    # row whose body may be read well once its type is Object too (settle). A line stays,
-    # and its rows with it, only where it says that a call passes a value
-    # that surely has not a method which the body calls on it first.
+    BODY_ALONE = <<~RBS.gsub(/^/, "  ") #: String
+      # An overload with a block of this type is there for the body of the method,
+      # which asks more of the value on some ways than on every way. The type
+      # checker reads the body with what all the overloads take, so the body may do
+      # that, and holds each caller to the overload it fits. A block that returns
+      # never fits this one, so a caller has to pass what the first one asks for.
+      type #{ALONE} = bot
+    RBS
+
+    # The rows that the lines take away, each with the reason, and the ones
+    # whose body reads the parameter in another way, each with that way
+    # (BODIES). A line stays, and its rows with it, only where it says that a
+    # call passes a value that surely has not a method which the body calls
+    # on it first.
     # @rbs rows: Array[Row]
     # @rbs lines: Array[Line]
     # @rbs calls: Array[Parameters::Call]
     # @rbs doubted: Set[[String, Integer]]
     # @rbs texts: Hash[String, String]
     # @rbs makes: Set[String]
+    # @rbs everyone: ^(String) -> bool -- whether every object answers the name
     # @rbs may: ^(String arm, String name) -> bool -- whether a value of the arm may answer the name in a way that no signature shows
     # @rbs own: ^(String) -> bool -- whether the app defines the class or module
-    #: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], makes: Set[String], may: ^(String, String) -> bool, own: ^(String) -> bool) -> Hash[Row, String?]
-    def self.refuted(rows, lines, calls:, doubted:, texts:, makes:, may:, own:)
-      return {} if lines.empty?
+    #: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool) -> [Hash[Row, String], Hash[Row, String]]
+    def self.refuted(rows, lines, calls:, doubted:, texts:, makes:, everyone:, may:, own:)
+      found = {} #: Hash[Row, String]
+      looser = {} #: Hash[Row, String]
+      return [found, looser] if lines.empty?
 
       names = names(rows.map(&:decision))
       asked = ->(row, text) { text.to_s.match?(/::#{names.fetch(row.decision.asks)}(?!\w)/) } #: ^(Row, String?) -> bool
@@ -376,7 +580,7 @@ module Sigfactory
       plain = Parameters::ITERATORS.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }
       by_line = calls.group_by { [_1.path, _1.line] }
       reached = by_line.transform_values { |group| group.flat_map(&:reached).map { built(_1, makes) }.to_set }
-      found = {} #: Hash[Row, String?]
+      unfit = lines.reject(&:gone).to_h { [[_1.path, _1.line], _1.message[UNFIT, 1]] }
       lines.each do |line|
         place = "#{line.path}:#{line.line}"
         # Every method that the checker names for the calls of the name there
@@ -386,43 +590,62 @@ module Sigfactory
           group = by_line.fetch([line.path, (node.message_loc || node.location).start_line], []).select { called.include?(_1.name) }
           !group.empty? && group.all? { |call| call.kind == "typed" && !call.reached.empty? && call.reached.all? { wanted.call(_1) } }
         end #: ^(Prism::CallNode, ^(String) -> bool) -> bool
+        # A new object, or what a method of the app gives.
+        given = ->(node) { reaches.call(node, ->(key) { key == NEW || own.call(key[/\A::([\w:]+)[#.]/, 1].to_s) }) } #: ^(Prism::CallNode) -> bool
         around = Around.of(texts[line.path], line.line, line.column) { |call| plain.include?(call.name.to_s) && reaches.call(call, ->(key) { key.match?(CORE) }) }
         here = rows.select { |row| around.starts.any? { reached.fetch([line.path, _1], nil)&.include?(row.key) } }
-        inside = rows.select { |row| row.decision.path == line.path && line.line.between?(row.decision.line, row.last) }
+        inside = rows.select { |row| row.decision.path == line.path && line.line.between?(row.decision.line, row.last) && row.decision.body != BODIES.last }
         passed, taken = line.message.match(REFUSED)&.captures
         # The body itself asks more of the value than every run does.
         beyond = inside.select { asked.call(_1, passed || line.message) }
         if !beyond.empty?
-          beyond.each { |row| found[row] ||= row.decision.object ? "the body also uses it, at #{place}, in a way that the methods it always calls do not show" : nil }
+          extra = line.message[MISSING, 1]
+          beyond.each { |row| looser[row] = !extra.nil? && everyone.call(extra) && looser.fetch(row, "object") == "object" && row.decision.body != "object" ? "object" : "untyped" }
         elsif passed && taken && !line.gone
           named = rows.select { asked.call(_1, taken) }
           next named.each { found[_1] ||= "the checker does not say what the call at #{place} reaches" } if (named & here).empty?
 
-          sure = !line.plain && !around.guarded && !line.path.match?(TESTS) && around.starts.none? { doubted.include?([line.path, _1]) } &&
-                 around.settled? { |call| reaches.call(call, ->(key) { key == NEW || own.call(key[/\A::([\w:]+)[#.]/, 1].to_s) }) } &&
-                 (named & here).all? { !_1.later && refuses?(_1, passed.to_s, may) }
+          sure = (named & here).all? { _1.flag.nil? } && !line.plain && !around.guarded && !line.path.match?(TESTS) && around.starts.none? { doubted.include?([line.path, _1]) } &&
+                 around.settled?(&given) &&
+                 (named & here).all? { !_1.later && refuses?(_1.decision.asks, _1.first, passed.to_s, may) }
           (named & here).each { found[_1] ||= "the value passed at #{place} may have what the body asks for, though its type does not show it" } unless sure
+        elsif (name = line.message[UNFIT, 1]) && !line.gone && !(named = here.select { !_1.decision.given.empty? || _1.decision.body == BODIES.last }).empty?
+          node = around.called(name)
+          called = name == "new" ? %w[new initialize] : [name]
+          group = by_line.fetch([line.path, (node&.message_loc || node&.location)&.start_line.to_i], []).select { called.include?(_1.name) }
+          sure = !line.plain && !around.guarded && !line.path.match?(TESTS) && !node.nil? && group.one? && around.starts.none? { doubted.include?([line.path, _1]) } &&
+                 named.all? { |row| !row.later && raises?(row, node, group.fetch(0), may) { |value| around.value?(value, &given) } }
+          named.each { found[_1] ||= "the value passed at #{place} may have what the body asks for, though its type does not show it" } unless sure
+        elsif !inside.empty?
+          inside.each { looser[_1] = "untyped" }
         else
-          near = here | inside
+          # A call that no overload takes says the name, though the checker
+          # says nothing of what the call reaches. It may have said another
+          # thing of the call before, which is gone.
+          called = [line.message[UNFIT, 1], *around.starts.map { unfit[[line.path, _1]] }].compact
+          called << "initialize" if called.include?("new")
+          near = here.empty? ? rows.select { called.include?(_1.decision.method.delete_prefix("self.")) } : here
           near = rows if near.empty?
           near.each { found[_1] ||= "the checker reads #{place} in another way with it" }
         end
       end
-      found
+      [found, looser]
     end
 
     # The rows to ask the checker about next, and the decisions on those that
     # it took away.
     # @rbs rows: Array[Row]
-    # @rbs gone: Hash[Row, String?] -- what refuted gives
-    #: (Array[Row], Hash[Row, String?]) -> [Array[Row], Array[Decision]]
-    def self.settle(rows, gone)
+    # @rbs gone: Hash[Row, String] -- what refuted gives
+    # @rbs looser: Hash[Row, String]
+    #: (Array[Row], Hash[Row, String], Hash[Row, String]) -> [Array[Row], Array[Decision]]
+    def self.settle(rows, gone, looser)
       left = rows.filter_map do |row|
-        if !gone.key?(row) then row
-        elsif gone[row].nil? then row.with(decision: row.decision.with(object: true))
+        if gone.key?(row) then row.always
+        elsif looser.key?(row) then row.with(decision: row.decision.with(body: looser.fetch(row)))
+        else row
         end
       end
-      [left, gone.filter_map { |row, why| row.decision.with(asks: [], passes: [], object: false, reason: why) if why }]
+      [left, gone.filter_map { |row, why| row.decision.with(asks: [], passes: [], body: BODIES.fetch(0), given: [], reason: why) unless row.always }]
     end
 
     # Ruby's own new, as the checker names it for a class with no other.
@@ -440,16 +663,36 @@ module Sigfactory
     # the interface first, so the missing one is among them, and the value
     # may have none of them by another way (may). In a union with a class,
     # the checker may refuse for another arm.
-    # @rbs row: Row
+    # @rbs asks: Array[String]
+    # @rbs first: Array[String] -- those that the body calls ahead of anything else
     # @rbs type: String -- as the checker prints it
     # @rbs may: ^(String arm, String name) -> bool
-    #: (Row, String, ^(String, String) -> bool) -> bool
-    def self.refuses?(row, type, may)
+    #: (Array[String], Array[String], String, ^(String, String) -> bool) -> bool
+    def self.refuses?(asks, first, type, may)
       arms = Results.arms(type)
-      return arms.all? { |arm| row.first.any? { |name| !may.call(arm, name) } } if arms.all? { VALUES.include?(_1) }
+      return arms.all? { |arm| first.any? { |name| !may.call(arm, name) } } if arms.all? { VALUES.include?(_1) }
 
-      asks = row.decision.asks
-      arms.one? && (asks - row.first).empty? && asks.none? { may.call(arms.first.to_s, _1) }
+      arms.one? && (asks - first).empty? && asks.none? { may.call(arms.first.to_s, _1) }
+    end
+
+    # Whether a call that no overload takes surely makes the body raise for
+    # this parameter, if the parameter is why. The block says whether an
+    # argument is what the checker says.
+    # @rbs row: Row
+    # @rbs node: Prism::CallNode
+    # @rbs call: Parameters::Call -- the same call, as the checker read it with no interface
+    # @rbs may: ^(String arm, String name) -> bool
+    # @rbs &settled: (Prism::node) -> bool
+    #: (Row, Prism::CallNode, Parameters::Call, ^(String, String) -> bool) { (Prism::node) -> bool } -> bool
+    def self.raises?(row, node, call, may, &settled)
+      value = Needs.argument(node, row.place)
+      type = row.place.is_a?(Integer) ? call.arguments[row.place]&.last : call.keywords[row.place]
+      return false if value.nil? || type.nil? || call.spread || !settled.call(value)
+      return refuses?(row.decision.asks, row.first, type, may) if row.flag.nil?
+
+      flag = Needs.argument(node, row.flag)
+      given = row.decision.given.find { flag ? _1.truth == InterfaceFlags.truth(flag) : _1.omitted }
+      !given.nil? && !given.asks.empty? && refuses?(given.asks, row.cases.fetch(given.truth), type, may)
     end
 
     # What stands around a place that the checker refuses.
@@ -467,6 +710,8 @@ module Sigfactory
 
       # @rbs @value: Prism::node?
       # @rbs @scope: Prism::node
+      # @rbs @place: [Integer, Integer]
+      # @rbs @calls: Array[Prism::CallNode]
 
       # The checker counts a column in characters. The block says whether a
       # call with a block is one of Ruby's own iterators.
@@ -487,24 +732,24 @@ module Sigfactory
         @guarded = false
         @scope = tree
         @value = nil
-        place = [line, column] #: [Integer, Integer]
+        @place = [line, column] #: [Integer, Integer]
+        @calls = [] #: Array[Prism::CallNode]
         queue = [tree] #: Array[Prism::node]
         while (node = queue.pop)
           location = node.location
-          next if (place <=> [location.start_line, location.start_character_column]).to_i.negative?
-          next if (place <=> [location.end_line, location.end_character_column]).to_i.positive?
+          next unless within?(location)
 
           case node
           when Prism::CallNode
             @starts << location.start_line
-            block = node.block&.location
-            @guarded ||= !block.nil? && line.between?(block.start_line, block.end_line) && !plain.call(node)
+            @calls << node
+            @guarded ||= !node.block.nil? && within?(node.block.location) && !plain.call(node)
           when Prism::LambdaNode then @guarded = true
           when Prism::SuperNode, Prism::ForwardingSuperNode then @starts << location.start_line
           when Prism::BeginNode then @guarded ||= !node.rescue_clause.nil? || Needs.escapes?(node.ensure_clause)
           when Prism::RescueModifierNode then @guarded = true
           when Prism::DefNode then @scope = node
-          when Prism::ArgumentsNode then @value ||= argument(node, place)
+          when Prism::ArgumentsNode then @value ||= argument(node, @place)
           end
           queue.concat(node.compact_child_nodes)
         end
@@ -521,10 +766,31 @@ module Sigfactory
       #: () { (Prism::CallNode) -> bool } -> bool
       def settled?(&own)
         value = @value
-        !value.nil? && value?(value, [], &own)
+        !value.nil? && value?(value, &own)
       end
 
+      # The one call of the name that starts at the place.
+      # @rbs name: String
+      #: (String) -> Prism::CallNode?
+      def called(name)
+        found = @calls.select { _1.name.to_s == name && starts?(_1, @place) }
+        found.first if found.one?
+      end
+
+      # Whether a value is what the checker says, where the block says it of
+      # a call: see settled?.
+      # @rbs node: Prism::node
+      # @rbs &own: (Prism::CallNode) -> bool
+      #: (Prism::node) { (Prism::CallNode) -> bool } -> bool
+      def value?(node, &own) = holds?(node, [], &own)
+
       private
+
+      # @rbs location: Prism::Location
+      #: (Prism::Location) -> bool
+      def within?(location)
+        (@place <=> [location.start_line, location.start_character_column]).to_i >= 0 && (@place <=> [location.end_line, location.end_character_column]).to_i <= 0
+      end
 
       # @rbs node: Prism::ArgumentsNode
       # @rbs place: [Integer, Integer]
@@ -548,20 +814,20 @@ module Sigfactory
       # @rbs seen: Array[Symbol] -- the locals on the way
       # @rbs &own: (Prism::CallNode) -> bool
       #: (Prism::node, Array[Symbol]) { (Prism::CallNode) -> bool } -> bool
-      def value?(node, seen, &own)
+      def holds?(node, seen, &own)
         return true if LITERALS.any? { node.is_a?(_1) }
 
         case node
-        when Prism::ImplicitNode then value?(node.value, seen, &own)
+        when Prism::ImplicitNode then holds?(node.value, seen, &own)
         when Prism::ParenthesesNode
           body = node.body
-          body.is_a?(Prism::StatementsNode) && body.body.size == 1 && value?(body.body.fetch(0), seen, &own)
+          body.is_a?(Prism::StatementsNode) && body.body.size == 1 && holds?(body.body.fetch(0), seen, &own)
         when Prism::CallNode then own.call(node)
         when Prism::LocalVariableReadNode
           return false if seen.include?(node.name)
 
           writes = writes(node.name)
-          writes.none?(&:nil?) && writes.compact.all? { value?(_1, seen + [node.name], &own) }
+          writes.none?(&:nil?) && writes.compact.all? { holds?(_1, seen + [node.name], &own) }
         else false
         end
       end
