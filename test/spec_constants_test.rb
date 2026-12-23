@@ -14,9 +14,9 @@ class SpecConstantsTest < Minitest::Test
       Dir.mkdir(File.join(root, "spec"))
       File.write(File.join(root, FILE), SOURCE)
       workspace = Sigfactory::Workspace.new(root)
-      off = Shop.facts.with(check_tests: true)
+      off = Shop.facts.with(check_tests: false)
       refute_includes workspace.with_checked(off, [FILE], Shop.declarations).constants, "SHOP_LABEL"
-      on = off.with(spec_constants: true)
+      on = off.with(check_tests: true)
       found = workspace.with_checked(on, [FILE], Shop.declarations)
       assert_includes found.constants, "SHOP_LABEL"
       assert_empty Probe.check(SOURCE, facts: found)

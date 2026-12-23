@@ -1,2 +1,1 @@
 - A controller action that Ruby code can call directly keeps nil for a variable that only a callback initializes. A direct call skips the callback chain, even if the action is in the filter's `only:` list. A call with an unknown receiver can also withhold the non-nil type from an action of the same name.
-- Set `SIGFACTORY_CALLBACK_SYMBOLS=1` to let private parameter inference ignore an action symbol in a literal `before_action` list when the booted callback agrees. Other uses of the same name still count.

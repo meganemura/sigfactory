@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
-# Only the application's configure block gets this receiver. Files outside
-# the dedicated switch and calls outside that block keep their old meaning.
+# Only the application's configure block gets this receiver. Calls
+# outside that block keep their own receiver.
 require "test_helper"
 
-class CheckConfigTest < Minitest::Test
+class ConfiguredApplicationTest < Minitest::Test
   def test_replacing_instance_eval_changes_the_block_receiver
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      File.open(File.join(dir, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.check_config = true" }
+      File.open(File.join(dir, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.check_scripts = true" }
       File.write(File.join(dir, "config/initializers/parcel.rb"), <<~SOURCE)
         shop = Rails.application
         def shop.instance_eval(*args, &block)
@@ -25,7 +25,7 @@ class CheckConfigTest < Minitest::Test
   def test_the_inherited_signature_keeps_the_application_object
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      File.open(File.join(dir, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.check_config = true" }
+      File.open(File.join(dir, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.check_scripts = true" }
       File.write(File.join(dir, "config/initializers/parcel.rb"), <<~SOURCE)
         shop = Rails.application
         def shop.shipments = []
@@ -48,11 +48,10 @@ class CheckConfigTest < Minitest::Test
     end
   end
 
-  def test_the_config_switch_checks_the_block_on_the_application
+  def test_check_scripts_reads_the_block_on_the_application
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      # The routes are read with the templates, on by default.
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_config = true\nSigfactory.check_templates = false\n", mode: "a")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_scripts = true\nSigfactory.check_templates = false\n", mode: "a")
       path = "config/environments/parcel.rb"
       FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
       File.write(File.join(dir, path), <<~SOURCE)
@@ -70,7 +69,6 @@ class CheckConfigTest < Minitest::Test
       assert_includes lines[0], "Configuration"
       assert_includes lines[1], "Shop::Application"
       assert_includes lines[2], "Object"
-      refute_match(/^config\/routes.rb:/, out)
       refute_match(/^config\/sigfactory.rb:/, out)
     end
   end
@@ -78,7 +76,7 @@ class CheckConfigTest < Minitest::Test
   def test_a_replacement_cannot_lend_the_application_its_receiver
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
-      File.open(File.join(dir, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.check_config = true" }
+      File.open(File.join(dir, "config/sigfactory.rb"), "a") { _1.puts "\nSigfactory.check_scripts = true" }
       File.write(File.join(dir, "config/initializers/parcel.rb"), <<~SOURCE)
         shop = Rails.application
         def shop.configure(&block)
@@ -91,27 +89,6 @@ class CheckConfigTest < Minitest::Test
       assert_empty facts.expansions.fetch("configured_application")
       notes = Sigfactory::Signatures.untyped(facts, Shop.declarations, Shop.outlines, Sigfactory::Contracts.shipped)
       assert notes.any? { |owner, note| owner == "Rails" && note.subject == "application.configure" && note.reason.include?("receiver") }
-    end
-  end
-
-  def test_the_config_switch_and_scripts_read_a_file_once
-    Dir.mktmpdir do |dir|
-      Shop.copy(dir)
-      FileUtils.mkdir_p(File.join(dir, "lib/tasks"))
-      File.write(File.join(dir, "lib/tasks/pack.rake"), "task :pack\n")
-      project = Shop.project(dir)
-      project.checking_scripts(false, config: true)
-      assert_includes project.checked_files, "config/application.rb"
-      refute_includes project.checked_files, "config/routes.rb"
-      refute_includes project.checked_files, "config/sigfactory.rb"
-      refute_includes project.checked_files, "lib/tasks/pack.rake"
-      project.checking_scripts(false, config: true, tasks: true)
-      assert_includes project.checked_files, "lib/tasks/pack.rake"
-      assert_includes project.checked_files, "config/application.rb"
-      refute_includes project.checked_files, "config/routes.rb"
-      project.checking_scripts(true, config: true)
-      assert_equal 1, project.checked_files.count("config/application.rb")
-      assert_includes project.checked_files, "config/routes.rb"
     end
   end
 end

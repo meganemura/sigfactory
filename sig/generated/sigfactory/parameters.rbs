@@ -241,22 +241,6 @@ module Sigfactory
     # rest, and a block stay untyped.
     TYPED_KINDS: Array[String]
 
-    # An arity mismatch can exclude a direct new only when every route
-    # to initialize is visible. The same construction proof that protects
-    # an ivar read excludes allocation, revival and class reopening here.
-    # A selector passed as data alone does not invoke a constructor.
-    # : (Array[Method], Assigned::Code, Set[String], Hash[String, String]) -> Array[Method]
-    def self.initializers: (Array[Method], Assigned::Code, Set[String], Hash[String, String]) -> Array[Method]
-
-    # A selector can travel through a method object or a block conversion.
-    # Read the original syntax even for sends on self in another class.
-    # : (Hash[String, String]) -> String?
-    def self.indirect_construction: (Hash[String, String]) -> String?
-
-    # send(:send, selector, ...) can still call a constructor.
-    # : (String) -> bool
-    def self.harmless_selector?: (String) -> bool
-
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
@@ -334,23 +318,6 @@ module Sigfactory
     # @rbs unread: Hash[String, String]
     # : (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Array[Decision]
     def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Array[Decision]
-
-    # The classes Active Job gives back as themselves, or as a class that
-    # the same type holds: nil, true, and false, Integer and Float, which
-    # it keeps; Symbol, which its own serializer writes; and String, which
-    # it gives back as a String for a subclass too. A model's record comes
-    # back as the record of its class that the Global ID locator finds.
-    CARRIED: Array[String]
-
-    # Research (SIGFACTORY_MAILER_PARAMETERS=1): the decisions of a
-    # mailer's actions where deliver_later may run them, with each type
-    # that Active Job could give back as another class left untyped.
-    # records holds the models whose class method find is Active Record's,
-    # which the Global ID locator calls.
-    # @rbs decisions: Array[Decision]
-    # @rbs records: Set[String]
-    # : (Array[Decision], Set[String]) -> Array[Decision]
-    def self.carried: (Array[Decision], Set[String]) -> Array[Decision]
 
     # How many positional arguments a call of the send family hands the
     # method it names, when that count is plain: no splat, no keyword, and
@@ -538,22 +505,6 @@ module Sigfactory
     # @rbs call: Call
     # : (Array[Facts::Parameter], Call) -> Hash[String, String?]?
     def self.match: (Array[Facts::Parameter], Call) -> Hash[String, String?]?
-
-    # Only a bare, top-level filter registration on a reflected controller
-    # can lend its action list. The same symbol elsewhere, even on the
-    # same line, must still be counted. Keep the selector itself too.
-    # @rbs texts: Hash[String, String]
-    # @rbs controllers: Array[Facts::Controller]
-    # @rbs names: Array[Name]
-    # : (Hash[String, String], Array[Facts::Controller], Array[Name]) -> Array[Name]
-    def self.without_action_lists: (Hash[String, String], Array[Facts::Controller], Array[Name]) -> Array[Name]
-
-    # The live callback chain must agree with the source. Refuse
-    # conditions, splats, multiple options and computed values.
-    # @rbs call: Prism::CallNode
-    # @rbs host: Facts::Controller
-    # : (Prism::CallNode, Facts::Controller) -> Array[Prism::SymbolNode]
-    def self.action_list: (Prism::CallNode, Facts::Controller) -> Array[Prism::SymbolNode]
 
     # The names in a text that something may call: each symbol and each
     # plain string written as an argument of a call or as a value, and each

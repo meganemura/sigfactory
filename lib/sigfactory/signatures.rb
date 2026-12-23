@@ -191,6 +191,10 @@ module Sigfactory
     # relation's class declares untyped.
     GROUPED_UNKEPT = %w[minimum maximum count size sum average calculate or].freeze #: Array[String]
 
+    # The methods that read the records of a relation, which that class
+    # declares untyped too.
+    GROUPED_RECORD_READS = %w[to_a records count size length empty? any? many? none? one? sole].freeze #: Array[String]
+
     # The registry's methods that a model's class defines itself, where
     # Active Record hands the others on to a relation (Querying).
     OWN_QUERIES = %w[find_signed new create create!].freeze #: Array[String]
@@ -1019,7 +1023,7 @@ module Sigfactory
         name: outline.name, kind: outline.kind, superclass: superclass,
         includes: includes, extends: outline.extends.map { resolve(_1, known) }.uniq,
         self_type: nil, constants: (outline.constants | outline.private_constants).sort, defined_methods: outline.defined_methods, record: record,
-        url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], delivered_later: nil
+        url_helpers: routes ? "paths" : nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: []
       )
     end
 
@@ -1258,7 +1262,6 @@ module Sigfactory
       # @rbs @mixed_helper_holders: Hash[String, Array[String]]?
       # @rbs @tested: Hash[String, String]
       # @rbs @mailer_forwards: bool
-      # @rbs @mailer_redelivers: bool
       # @rbs @delegates: bool
       # @rbs @string_ids: bool
       # @rbs @relation_forwards: bool
@@ -1323,7 +1326,6 @@ module Sigfactory
         held = Contracts.standing(group_rules, libraries.flat_map(&:group_bodies)).select(&:stands?).map(&:contract)
         untested = Contracts.untested(contracts, facts.bodies, VIEW_TEST_CASE)
         @mailer_forwards = Contracts.unforwarded(contracts, facts.bodies, "ActionMailer::Base::<<self#method_missing").nil?
-        @mailer_redelivers = Contracts.unforwarded(contracts, facts.bodies, "ActionMailer::MailDeliveryJob#perform").nil?
         @delegates = Contracts.unforwarded(contracts, facts.bodies, "Module#delegate").nil?
         @string_ids = Contracts.standing(contracts.select(&:string_ids), facts.bodies).any?(&:stands?)
         @form_break = Contracts.unforwarded(contracts, facts.bodies, FORM_READER)
@@ -2075,7 +2077,7 @@ module Sigfactory
       def namespace_of(name)
         namespace_named(name) || Facts::Namespace.new(
           name: name, kind: "class", superclass: @facts.model(name)&.superclass, includes: [], extends: [], self_type: nil,
-          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: [], delivered_later: nil
+          constants: [], defined_methods: [], record: nil, url_helpers: nil, generated_methods: [], mailer_prefixes: [], mailer_actions: [], prepends: [], gem_methods: []
         )
       end
 
@@ -2178,7 +2180,7 @@ module Sigfactory
       # @rbs owner: String
       #: (String) -> bool
       def configured_application?(owner)
-        @facts.check_config && !!@facts.expansions&.fetch("configured_application", nil)&.any? { _1["application"] == owner }
+        @facts.check_scripts && !!@facts.expansions&.fetch("configured_application", nil)&.any? { _1["application"] == owner }
       end
 
       # Whether the contract's type of the method is written pure: the
@@ -2216,31 +2218,6 @@ module Sigfactory
         return "" if @hypotheses.empty? || result_type(owner, method).nil?
 
         @hypotheses.map { "%a{hypothesis: #{_1}} " }.join
-      end
-
-      # Record only the first hop. A proxy may have a separate proof
-      # that its method forwards to a class method.
-      # @rbs owner: String
-      # @rbs method: Facts::Method
-      #: (String, Facts::Method) -> String
-      def delegate_link(owner, method)
-        return "" unless @delegates && !method.singleton && method.visibility == "public"
-
-        link = @facts.delegate_links["#{owner}##{method.name}"] or return ""
-        to, _, name = link.partition("#")
-        return "" unless name.match?(/\A[a-z_]\w*[!?]?\z/) && !@declared.answers?(owner, :instance, to)
-
-        model = @facts.model(owner) or return ""
-        associations = model.associations.select { _1.name == to }
-        reader = associations.first
-        return "" unless associations.size == 1 && reader && reader.collection && reader.extensions.empty?
-
-        target = reader.model or return ""
-        record = @facts.model(target) or return ""
-        return "" unless record.proxy_methods.any? { _1.name == name }
-        return "" if @declared.answers?("#{target}::ActiveRecord_Associations_CollectionProxy", :instance, name)
-
-        "%a{delegates_to: ::#{target}::ActiveRecord_Associations_CollectionProxy##{name}} "
       end
 
       # The attributes of each subclass of ActiveSupport::CurrentAttributes
@@ -2653,44 +2630,6 @@ module Sigfactory
                       forwarders.map { _1.split("#").fetch(0) } + %w[::Class ::Module]
             Parameters::Method.new(owner: "::#{owner}", name: "self.#{name}", parameters: method.parameters,
                                    callers: callers.sort, open: reason, forwarders: forwarders.sort, above: [])
-          end
-        end
-      end
-
-      # Research (SIGFACTORY_MAILER_PARAMETERS=1): the public actions of
-      # the app's own mailers, as Parameters takes them. Rails runs an
-      # action by name, but only from a delivery that a class call of the
-      # action's name built, with the arguments of that call: deliver_now
-      # hands them on as they came, and deliver_later hands them through
-      # Active Job, which gives back a plain value or a record as the same
-      # class only where Reflect says so (delivered_later) and the contract
-      # of the delivery job stands. So the class call, or the call on the
-      # mailer that `with` gives, counts as a call of the action; every
-      # other reason a public method stays open holds here too.
-      #: () -> Array[Parameters::Method]
-      def own_mailer_actions
-        return [] unless @mailer_forwards
-
-        own = @facts.namespaces.reject { outside?(_1.name) }.map(&:name)
-        reach = own.to_h { |name| [name, lineage([name]) | lineage(namespace_of(name).extends)] }
-        own.sort.flat_map do |owner|
-          namespace = namespace_of(owner)
-          next [] if namespace.mailer_actions.empty? || model?(owner)
-
-          namespace.mailer_actions.filter_map do |action|
-            name = action.name
-            method = namespace.defined_methods.find { !_1.singleton && _1.visibility == "public" && _1.name == name } or next
-            callers = own.select { reach.fetch(_1).include?(owner) }
-            late = callers.map { namespace_of(_1) }.find { _1.delivered_later != "exact" }
-            reason = if !name.match?(/\A[a-z_][a-zA-Z0-9_]*[?!]?\z/) then "Ruby or a library calls #{name} by its form"
-                     elsif @declared.method_named?(name) then "a signature declares a method #{name}, which a library may call"
-                     elsif !@mailer_redelivers then "the contract of Action Mailer's delivery job does not stand, so deliver_later may hand the action other arguments"
-                     elsif late then "#{late.delivered_later || "Reflect did not read the delivery"} for #{late.name}, so deliver_later may hand the action other arguments"
-                     else overridden(owner, name, callers)
-                     end
-            forwarders = callers.flat_map { ["::#{_1}.#{name}", "::#{_1}::_Parameterized##{name}"] }
-            Parameters::Method.new(owner: "::#{owner}", name: name, parameters: method.parameters,
-                                   callers: callers.flat_map { ["::#{_1}", "singleton(::#{_1})"] }.sort, open: reason, forwarders: forwarders.sort, above: [])
           end
         end
       end
@@ -3993,7 +3932,7 @@ module Sigfactory
           next if source.nil? || member.generator || !(expansions&.fetch(source, nil) || []).empty?
           # A replaced receiver leaves no owner to fill the template.
           if source == "configured_application"
-            leave("Rails", "application.configure", UNFILLED.fetch(source)) if @facts.check_config
+            leave("Rails", "application.configure", UNFILLED.fetch(source)) if @facts.check_scripts
             next
           end
 
@@ -5778,7 +5717,7 @@ module Sigfactory
           shapes = ["#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block}"] if shapes.empty?
           written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"
           written = Signatures.pure(written) if visibility.empty? && @writer.pure_result?(@name, method)
-          own ? "#{@writer.delegate_link(@name, method)}#{@writer.hypotheses_of(@name, method)}#{written}" : written
+          own ? "#{@writer.hypotheses_of(@name, method)}#{written}" : written
         end
       end
 
@@ -6615,6 +6554,7 @@ module Sigfactory
       # @rbs @unsaved: Hash[String, String]
       # @rbs @scope_interfaces: Hash[String, String]
       # @rbs @overloads: Hash[String, Hash[Registry::Entry, Array[String]]]
+      # @rbs @infers: bool
       # @rbs @supered: Hash[String, Array[String]]
       # @rbs @supered_unsaved: Array[String]
       # @rbs @parts: [Array[String], Array[String], Array[String], Array[String]]?
@@ -6664,6 +6604,7 @@ module Sigfactory
         @overloads = {} #: Hash[String, Hash[Registry::Entry, Array[String]]]
         # The generated methods the model's own defs replace and reach with
         # super, by the kind of Rails' module that holds them.
+        @infers = facts.infer_types #: bool
         @supered = {} #: Hash[String, Array[String]]
         @supered_unsaved = [] #: Array[String]
       end
@@ -6785,7 +6726,7 @@ module Sigfactory
 
       private
 
-      # Research (SIGFACTORY_SUPER_RESULT=1): Rails keeps a model's column
+      # Rails keeps a model's column
       # and association methods in modules of the model's own,
       # GeneratedAttributeMethods and GeneratedAssociationMethods, which
       # the class includes when it is made, so a def of the class body
@@ -6820,14 +6761,21 @@ module Sigfactory
       end
 
       # Keeps the line of a generated method that the model's own def
-      # replaces, where its super reaches Rails' own.
+      # replaces, where its super reaches Rails' own. Only the types read
+      # from bodies need it.
       # @rbs name: String
       # @rbs line: String
       #: (String, String) -> void
       def supered(name, line)
-        return unless ENV["SIGFACTORY_SUPER_RESULT"] == "1"
+        return unless @infers
 
         kind = @model.supers[name] or return
+        # Rails' own column writer gives back the value it was handed, cast or
+        # not: `super("7")` on an Integer column gives "7", and the writer's
+        # line says what the column takes. An association's writer raises for
+        # a value of another class, so its line holds.
+        return if kind == "attribute" && name.end_with?("=")
+
         # A saved record's column or association reader keeps its type, but
         # one that may not be saved can read nil before the row is written,
         # and the def may give anything from that nil, so the unsaved
@@ -7396,7 +7344,7 @@ module Sigfactory
         typed << define("count", count, owner: owner)
         related = owner_of(:relation)
         names = [*@skeleton.relation_names, *GROUPED_UNKEPT, *scope_names, *@model.relation_methods.map(&:name),
-                 *@skeleton.answered(related).map(&:first), *@skeleton.unanswered(related), *Registry::RELATION_READS.map(&:name), "each"]
+                 *@skeleton.answered(related).map(&:first), *@skeleton.unanswered(related), *GROUPED_RECORD_READS, "each"]
         held = (names.uniq - entries.map(&:name) - ["count"]).sort.map { define(_1, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], owner: owner) }
         "\n\nclass #{@grouped}\n#{indent(["include ::Enumerable[#{@name}]"])}\n\n#{indent([*typed, *held].compact)}\nend"
       end
@@ -7509,7 +7457,6 @@ module Sigfactory
         end
 
         methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + withheld + ["in_batches"]) + before_enumerable(receiver)
-
       end
 
       # Whether a module that extends the relation may answer the query
@@ -7733,8 +7680,6 @@ module Sigfactory
         when :record_or_nil then "#{@name}?"
         when :bool then "bool"
         when :bool_or_nil then "bool?"
-        when :integer then "::Integer"
-        when :records then "::Array[#{@name}]"
         when :true then "true"
         when :true_or_nil then "true?"
         when :void then "void"
