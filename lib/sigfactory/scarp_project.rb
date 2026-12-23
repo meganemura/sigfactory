@@ -154,7 +154,7 @@ module Sigfactory
           inner.concat(child.compact_child_nodes)
           case child
           when Prism::LocalVariableWriteNode
-            writes << [child.name, child.name_loc.start_line, child.name_loc.start_column]
+            writes << [child.name, child.name_loc.start_line, child.name_loc.start_character_column]
           when Prism::CallNode
             receiver = child.receiver
             handed << receiver.name if receiver.is_a?(Prism::LocalVariableReadNode) && untyped.include?([child.location.start_line, child.name.to_s])
@@ -302,7 +302,7 @@ module Sigfactory
         Parameters::Call.new(
           path: path, line: entry.dig("start", "line"), name: entry.fetch("method_name"), kind: kind,
           receiver: receiver && receiver["node"], receiver_type: receiver && entry["receiver_type"],
-          reached: kind == "typed" ? (entry["method_decls"] || []).uniq.sort : [],
+          reached: kind == "typed" ? Parameters.answered((entry["method_decls"] || []).uniq.sort, entry.fetch("method_name"), entry["receiver_type"]) : [],
           arguments: arguments, keywords: (entry["keywords"] || {}).transform_values { _1 || "untyped" }, spread: spread
         )
       end
