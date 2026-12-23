@@ -59,6 +59,10 @@ module Shop
   # load it.
   def self.outlines = @outlines ||= Sigfactory::Workspace.new(DIR).outlines(facts, checked)
 
+  # The facts of a run: with what sigfactory reads from the shop's texts, such
+  # as the types of constants written with a literal.
+  def self.run_facts = @run_facts ||= Sigfactory::Workspace.new(DIR).with_checked(facts, checked, declarations)
+
   # What each module of the shop can call on its self, as sigfactory reads
   # it from the checked files.
   def self.module_calls = @module_calls ||= Sigfactory::Workspace.new(DIR).module_calls(checked)

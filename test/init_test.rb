@@ -20,7 +20,7 @@ class InitTest < Minitest::Test
 
   # The diagnostics the first baseline shelves for the shop with no
   # collection.
-  NO_COLLECTION_BASELINE = 36
+  NO_COLLECTION_BASELINE = 31
 
   NEXT = <<~TEXT
     From here, sigfactory check prints what is new since the baseline, and sigfactory unchecked lists the query calls sigfactory could not check.
@@ -154,7 +154,7 @@ class InitTest < Minitest::Test
         # Sigfactory.attribute_type "TypedId::Type", reads: <class a read returns>, writes: [<classes an assignment accepts>]
         # Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
       RUBY
-      assert_equal 36, Sigfactory::Workspace.new(dir).baseline&.size
+      assert_equal 33, Sigfactory::Workspace.new(dir).baseline&.size
       assert_equal [0, "", "0 diagnostics (33 in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
 
       before = tree(dir)
