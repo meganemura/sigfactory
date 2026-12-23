@@ -123,7 +123,7 @@ class ResultsTest < Minitest::Test
   end
 
   def test_a_type_that_means_another_in_each_class_is_not_written
-    %w[self instance class top void].each do |word|
+    %w[instance class top void].each do |word|
       assert_equal [["it", nil, "the value its body ends with is #{word}, which sigfactory does not write as a type (the def at app/models/parcel.rb:3), so sigfactory leaves its result untyped"]],
                    decide([method_of("it")], [result("it", word)])
     end
@@ -187,11 +187,10 @@ class ResultsTest < Minitest::Test
                  decide(methods, results, forwards: forwards)
   end
 
-  def test_self_is_written_where_the_switch_says_so
+  def test_a_method_that_gives_its_own_object_is_typed_as_self
     methods = [method_of("me"), method_of("maybe"), method_of("all")]
     results = [result("me", "self"), result("maybe", "self | nil"), result("all", "::Array[self]")]
-    assert_equal [nil, nil, "::Array[self]"], decide(methods, results).map { _1[1] }
-    assert_equal ["self", "self | nil", "::Array[self]"], decide(methods, results, selfs: true).map { _1[1] }
+    assert_equal ["self", "self | nil", "::Array[self]"], decide(methods, results).map { _1[1] }
   end
 
   def test_a_return_in_a_block_keeps_a_type_that_says_self_away
