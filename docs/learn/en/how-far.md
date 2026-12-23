@@ -16,16 +16,17 @@ A contract is the rule for the type of a method of Rails or a gem ([chat 7](rail
 
 **Sora**: When is sigfactory finished?
 
-**Haru**: There are two goals.
+**Haru**: There are three goals.
 
 ::: pin
 1. **Say nothing false.** The number of false findings is 0.
 2. **Leave almost nothing for a person to write.** With only the types from sigfactory, a tool can safely rename 90% of the app's methods.
+3. **Leave as little `untyped` as possible.** Write all that is known about a value, and no more than that.
 :::
 
 **Sora**: Rename? I thought this was a tool to find mistakes.
 
-**Haru**: Both need the same thing: to know which method a call reaches.
+**Haru**: Finding mistakes and renaming need the same thing: to know which method a call reaches.
 
 **Haru**: To find a mistake, it helps to know one call.
 To rename a method, you have to know **every** call.
@@ -94,13 +95,34 @@ Some of the names you can rename still leave something for a person to look at, 
 There are also findings that ask you to write a type somewhere: 26 on CodeTriage, 51 on Lobsters, and 7 on Writebook.
 :::
 
-::: note
-The experiment of chat 9 gave an `interface` to 36 of the 196 arguments of methods in CodeTriage, 106 of 484 in Lobsters, and 47 of 265 in Writebook (measured on the same day, at sigfactory's commit [038c171](https://github.com/meganemura/sigfactory/commit/038c17154ecc7642a90fcd9f6fdb65057a0e8998)). It does not tell us their classes, so we count it apart from the table above.
-:::
-
 **Sora**: What do the true ones look like?
 
 **Haru**: The code uses the result of `find_by`, which may find nothing, with no check. Or it calls a URL helper that does not exist. Things like that.
+
+::: unpin
+:::
+
+**Sora**: How do you measure the third goal?
+
+**Haru**: We count the places in the app's code that can have a type: what a method returns, its arguments, and instance variables.
+
+::: pin
+| | CodeTriage | Lobsters | Writebook |
+| --- | ---: | ---: | ---: |
+| A class or the like | 147 | 358 | 158 |
+| Only an `interface` | 43 | 169 | 59 |
+| Still `untyped` | 485 | 1,096 | 647 |
+:::
+
+**Sora**: About 7 in 10 are still `untyped`.
+
+**Haru**: Yes. The `interface` ones come from the experiment of chat 9. They do not tell us a class, so we count them apart.
+
+**Haru**: This goal has no number to reach yet. Types written only to raise the count would mean nothing.
+
+::: note
+This table was measured on 23 December 2026, at sigfactory's commit [f67d29e](https://github.com/meganemura/sigfactory/commit/f67d29e5169b62dddbfa8f40e148fbec7f5370b6), with `infer_types` and the experiment of chat 9 on. Methods that Rails makes, such as the ones for columns, are not in it.
+:::
 
 ::: unpin
 :::
@@ -147,7 +169,7 @@ is missing
 **Haru**: The newest numbers are always on [the project's page](../). A number that we could not measure is never written as 0.
 
 ::: summary What Sora learned
-- The goals are 0 false findings, and 90% of the names safe to rename.
+- The goals are 0 false findings, 90% of the names safe to rename, and as little `untyped` as possible.
 - Today 6 or 7 names in 10 can be renamed. There are still more false findings than true ones.
 - If you want to use it, try it on your own machine first. Most findings about old code go into the baseline.
 :::
