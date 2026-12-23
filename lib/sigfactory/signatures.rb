@@ -1620,6 +1620,32 @@ module Sigfactory
         !closed?(owner) || lineage_of(name).include?(owner) || lineage_of("::#{owner}").include?(name.delete_prefix("::"))
       end
 
+      # Classes of which none is above another, so no object is of two of
+      # them.
+      APART = %w[::String ::Symbol ::Integer ::Float ::BigDecimal ::Rational ::Complex ::Array ::Hash ::Set ::Range ::Time ::Date ::ActiveRecord::Relation].freeze #: Array[String]
+
+      # Whether a value of the type, which the checker refuses at a place,
+      # may be of the type that the place takes. Only a class of the app or
+      # one that is known to share no object with the others says no: an
+      # alias, an interface, and a class of a library may take the value.
+      # @rbs type: String -- one arm of a union, as the checker prints it
+      # @rbs wanted: String -- what the place takes, as Needs marks it
+      #: (String, String) -> bool
+      def may_fit?(type, wanted)
+        named = ->(text) { Results::LITERAL_CLASSES.find { |form, _| text.match?(form) }&.last || text[/\A(::[\w:]+)(?:\[.*\])?\z/, 1] } #: ^(String) -> String?
+        value = named.call(type)
+        Results.arms(wanted.delete_prefix(Needs::WANTED)).any? do |arm|
+          next Interfaces::VALUES.include?(type) if Interfaces::VALUES.include?(arm)
+
+          taken = named.call(arm)
+          next true unless taken && (APART.include?(taken) || closed?(taken.delete_prefix("::")))
+          # Two literals of one class are two values.
+          next type == arm if [type, arm].all? { |text| Results::LITERAL_CLASSES.any? { |form, _| text.match?(form) } }
+
+          APART.include?(value) && APART.include?(taken) ? value == taken : may_be?(type, taken)
+        end
+      end
+
       # Whether the signature of a model shows a method.
       # @rbs name: String
       # @rbs method: String

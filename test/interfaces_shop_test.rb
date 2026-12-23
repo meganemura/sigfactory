@@ -190,6 +190,10 @@ class InterfacesShopTest < Minitest::Test
 
       def nothing!(name) = Customer.create!(name: name)
 
+      def number!(name) = Customer.create!(name: name)
+
+      def rescued!(name) = Customer.create!(name: name)
+
       def spare!(name = "Aki") = Customer.create!(name: name)
 
       def blank!(name = nil) = Customer.create!(name: name)
@@ -204,6 +208,10 @@ class InterfacesShopTest < Minitest::Test
       def self.symbol = Signup.new.symbol!(:aki)
 
       def self.none = Signup.new.nothing!(Customer.first!.email)
+
+      def self.number = Signup.new.number!(7)
+
+      def self.rescued = (Signup.new.rescued!(8) rescue nil)
     end
   RUBY
 
@@ -219,17 +227,26 @@ class InterfacesShopTest < Minitest::Test
         ENV["SIGFACTORY_HANDED_ON"] = "1"
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
-        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 the class that Active Record takes, 9 the type of the place it is handed on to; \d+ more take any value$/, out)
+        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 the class that Active Record takes, 11 the type of the place it is handed on to; \d+ more take any value$/, out)
         # A code has a type of the app's own, so its place says nothing. One
-        # caller passes a Symbol and one may pass nil, which create! refuses
-        # there too: no caller gets a line that it did not have. blank! hands
-        # its default on, and create! takes no nil for a name.
+        # caller may pass nil, which the text may rule out, and one is
+        # rescued: the type goes, and they get no line. blank! hands its
+        # default on, and create! takes no nil for a name.
         assert_equal({ "generate!" => "name: ::String, ?email: ::String?", "again!" => "::String name", "twice" => "::String name", "spare!" => "?::String name",
                        "whose" => "::Customer? customer", "loud" => "::Sigfactory::_Needs_upcase name", "found" => "untyped code", "maybe" => "untyped name",
-                       "logged" => "untyped name", "blank!" => "?untyped name", "symbol!" => "untyped name", "nothing!" => "untyped name" },
+                       "logged" => "untyped name", "blank!" => "?untyped name", "symbol!" => "::String name", "nothing!" => "untyped name",
+                       "number!" => "::String name", "rescued!" => "untyped name" },
                      File.read(File.join(dir, "sig/sigfactory/signup.rbs")).scan(/def ([\w!]+): \((.*?)\) \?\{/).to_h)
+        # No part of a Symbol or a number is a String, and create! refuses
+        # them there too.
+        Probe.write(dir, "app/models/signup_plain.rb", "class SignupPlain\n  def self.symbol = Customer.create!(name: :aki)\n\n  def self.number = Customer.create!(name: 7)\nend\n")
         _status, after, = Shop.sigfactory(dir, "check", "--no-baseline")
-        assert_empty after.lines.grep(/signup/)
+        assert_equal <<~TEXT, after.lines.grep(/signup/).join
+          app/models/signup_plain.rb:2:43: [error] Customer.name takes String, not Symbol.
+          app/models/signup_plain.rb:4:43: [error] Customer.name takes String, not Integer.
+          app/models/signup_start.rb:4:39: [error] Cannot pass `Symbol` as `name`: `Signup#symbol!` needs a value of type `String`
+          app/models/signup_start.rb:8:39: [error] Cannot pass `Integer` as `name`: `Signup#number!` needs a value of type `String`
+        TEXT
       end
     end
   ensure

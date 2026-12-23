@@ -126,7 +126,7 @@ With `SIGFACTORY_HANDED_ON=1` too, 51 more have the type of the place that they 
 | CodeTriage | 181 | 0 | 9 | 47 | 18 | 107 |
 | all | 866 | 11 | 51 | 284 | 103 | 417 |
 
-A caller whose value the checker refuses took it away from 4 parameters: `GithubFetcher::CommitSha#initialize` of CodeTriage (2), `Leaf::Searchable#unique_matching_terms` of Writebook, and `InboxMailbox#forcibly_convert_to_utf8` of Lobsters.
+A caller that passes a value of which no part is of that type is refused, as it is where it writes the value at the place, and the type stays. No caller of the three applications does. Any other caller whose value the checker refuses takes the type away, which it did for 4 parameters: `GithubFetcher::CommitSha#initialize` of CodeTriage (2), `Leaf::Searchable#unique_matching_terms` of Writebook, and `InboxMailbox#forcibly_convert_to_utf8` of Lobsters.
 
 ## One loaded class
 

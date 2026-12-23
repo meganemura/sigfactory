@@ -13,6 +13,25 @@ class InterfacesTest < Minitest::Test
     Interfaces::Decision.new(owner: "::Q", method: "m", parameter: "x", asks:, passes:, body:, given:, block:, path: "q.rb", line:, reason: nil)
   end
 
+  # What a place takes is asked of the callers as the callee asks it: a
+  # value of which no part fits stays refused, wherever the body hands it on.
+  def test_a_value_that_no_part_of_a_places_type_takes
+    writer = Sigfactory::Signatures::Writer.new(Shop.facts, Shop.declarations, Shop.outlines, [])
+    fits = ->(type, wanted) { writer.may_fit?(type, "=#{wanted}") }
+    [["::Symbol", "::String"], [":aki", "::String"], ["7", "::String | ::Symbol"], ["nil", "::String"], ["::Order", "::String"], ["::Coupon", "::Customer"], ["::Array[::Integer]", "::Integer"],
+     ["\"a\"", "\"b\" | \"c\""], ["::Integer", "\"b\" | :b"], ["bool", "::String"]].each { |type, wanted| refute fits.(type, wanted), "#{type} #{wanted}" }
+    # An alias, an interface, a module, and a class of a library may hold it.
+    [["::Symbol", "::string"], ["::Integer", "::_ToStr"], ["::Order", "::Comparable"], ["::Pathname", "::String"], ["::String", "\"b\""], ["::Array[::Symbol]", "::Array[::String]"],
+     ["::Object", "::String"], ["true", "bool"], ["::Tracking::Shipment", "::Pathname"], ["::GiftCoupon", "::Coupon"]].each { |type, wanted| assert fits.(type, wanted), "#{type} #{wanted}" }
+    refuses = ->(type) { Sigfactory::Interfaces.refuses?(["=::String"], [], type, fits_of(writer)) }
+    assert refuses.("::Symbol")
+    assert refuses.("::Symbol | nil")
+    refute refuses.("::String | nil")
+    refute refuses.("::Symbol | ::Object")
+  end
+
+  def fits_of(writer) = ->(arm, name) { writer.may_fit?(arm, name) }
+
   def test_an_interface_is_named_after_its_methods
     sets = [["name"], %w[[] name], ["save!"], ["valid?"], ["total="], %w[a b c d e f], %w[a b c d g h], ["valid_p"]]
     assert_equal({ ["name"] => "_Needs_name", %w[[] name] => "_Needs_index_and_name", ["save!"] => "_Needs_save_bang", ["valid?"] => "_Needs_valid_p", ["total="] => "_Needs_total_set",

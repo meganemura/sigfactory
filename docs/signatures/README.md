@@ -232,7 +232,8 @@ def generate!: (name: ::String, ?email: ::String?) ?{ (?) -> untyped } -> (::Cus
 - Every run of the body has to hand it to a place of that type. Where the places take different types, the parameter gets the one that all the others take too, if there is one.
 - The type is the checker's own word for the place, and for a method of a model, the union of what the overloads take that the call may fit. A place whose type holds `untyped`, a type variable, a proc, or a record says nothing.
 - A default has to be a literal of that type: `def generate!(name: nil)` hands `nil` to a place that takes none, so `name` stays `untyped`.
-- A caller that the checker refuses, one that may pass `nil` among them, takes the type away. So `sigfactory check` says nothing that it did not say before.
+- A caller that passes a value of which no part is of that type is refused, as it is where it writes the value at the place: `Signup.new.generate!(name: 7)` gets ``Cannot pass `Integer` as `name`: `Signup#generate!` needs a value of type `String` ``, and `Customer.create!(name: 7)` gets `Customer.name takes String, not Integer.` The same holds for `:aki`, which Active Record would turn into a String.
+- Any other caller that the checker refuses takes the type away and gets no line: one that may pass `nil`, one whose value has a type that may hold such a value, one in a test, and one whose exception the code around it takes.
 - In a project that is no Rails app nothing gets one, since the callers of a gem are not there to show where a library's signature refuses a value that runs.
 - `sigfactory rbs` prints how many there are, and `.sigfactory/results.json` gives the type with an `=` in front among what the parameter asks for.
 

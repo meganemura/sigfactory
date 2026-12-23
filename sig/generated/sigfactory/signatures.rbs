@@ -1001,6 +1001,19 @@ module Sigfactory
       # : (String, String) -> bool
       def may_be?: (String, String) -> bool
 
+      # Classes with no class of the list below or above them, but for the
+      # two of a day (DateTime is a Date), so no object is of two of them.
+      APART: Array[String]
+
+      # Whether a value of the type, which the checker refuses at a place,
+      # may be of the type that the place takes. Only a class of the app or
+      # one that is known to share no object with the others says no: an
+      # alias, an interface, and a class of a library may take the value.
+      # @rbs type: String -- one arm of a union, as the checker prints it
+      # @rbs wanted: String -- what the place takes, as Needs marks it
+      # : (String, String) -> bool
+      def may_fit?: (String, String) -> bool
+
       # Whether the signature of a model shows a method.
       # @rbs name: String
       # @rbs method: String

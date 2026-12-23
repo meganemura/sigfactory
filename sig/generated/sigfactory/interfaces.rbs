@@ -581,7 +581,10 @@ module Sigfactory
     # they answer. For one class, the body has to ask for every method of
     # the interface first, so the missing one is among them, and the value
     # may have none of them by another way (may). In a union with a class,
-    # the checker may refuse for another arm.
+    # the checker may refuse for another arm. The type of a place that a
+    # value is handed on to says no more than the callee's own signature: a
+    # call stays refused where no part of the value is of that type, as the
+    # same value written at the place is, whether the body raises or not.
     # @rbs asks: Array[String]
     # @rbs first: Array[String] -- those that the body calls ahead of anything else
     # @rbs type: String -- as the checker prints it
