@@ -171,6 +171,121 @@ module Sigfactory
       found.sort
     end
 
+    # The defs the text writes inside a block that stand in the body of a
+    # class or module the block opens by name, or in the block of a
+    # `X = Struct.new(...) do` or `X = Data.define(...) do`: the line of
+    # each, with the names the class may have, the likeliest first. Such a
+    # body sees no local of the block, so each run of the block defines the
+    # same method on the same class. Whether the class can be there without
+    # the block is the caller's question, as Outline.opened answers it.
+    # @rbs text: String
+    #: (String) -> Array[[Integer, Array[String]]]
+    def self.opened_in_blocks(text)
+      return [] unless text.include?("def ")
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      none = [] #: Array[String]
+      found = [] #: Array[[Integer, Array[String]]]
+      queue = [[result.value, false, none, none]] #: Array[[Prism::Node, bool, Array[String], Array[String]]]
+      while (entry = queue.pop)
+        node, in_block, nesting, names = entry
+        case node
+        when Prism::DefNode
+          own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+          found << [node.location.start_line, names] if in_block && own && !names.empty?
+          names = none
+        when Prism::ClassNode, Prism::ModuleNode
+          written = written(node.constant_path)
+          names = written ? names_of(written, nesting) : none
+          nesting = [names.first || "", *nesting]
+        when Prism::SingletonClassNode
+          names = none unless node.expression.is_a?(Prism::SelfNode)
+        when Prism::BlockNode
+          in_block = true
+          names = none
+        when Prism::ConstantWriteNode
+          value = node.value
+          block = value.block if value.is_a?(Prism::CallNode) && record_maker(value)
+          if block.is_a?(Prism::BlockNode) && !in_block && block.body
+            queue << [block.body, true, nesting, names_of(node.name.to_s, nesting)]
+            next
+          end
+        end
+        node.compact_child_nodes.each { queue << [_1, in_block, nesting, names] }
+      end
+      found.sort_by(&:first)
+    end
+
+    # The lines of the defs in the body of a module that call `super`. The
+    # checker looks for the next method above Object, as it knows no class
+    # that includes the module, while Ruby runs the one of that class.
+    # @rbs text: String
+    #: (String) -> Array[Integer]
+    def self.module_supers(text)
+      return [] unless text.match?(/\bsuper\b/)
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      found = Set.new #: Set[Integer]
+      queue = [[result.value, false, nil]] #: Array[[Prism::Node, bool, Integer?]]
+      while (entry = queue.pop)
+        node, in_module, line = entry
+        case node
+        when Prism::ModuleNode then in_module = true
+        when Prism::ClassNode then in_module = false
+        when Prism::DefNode then line = in_module ? node.location.start_line : nil
+        when Prism::SuperNode, Prism::ForwardingSuperNode then found << line if line
+        end
+        node.compact_child_nodes.each { queue << [_1, in_module, line] }
+      end
+      found.sort
+    end
+
+    # The names a constant may have as written in the classes and modules
+    # of nesting, innermost first.
+    # @rbs written: String
+    # @rbs nesting: Array[String]
+    #: (String, Array[String]) -> Array[String]
+    def self.names_of(written, nesting)
+      return [written.delete_prefix("::")] if written.start_with?("::")
+
+      [*nesting.map { "#{_1}::#{written}" }, written]
+    end
+    private_class_method :names_of
+
+    # The last name of each constant the text gives a class, a module, or a
+    # value, once for each place, by a statement or by `const_set` with a
+    # literal. nil stands for a const_set whose name the text does not say.
+    # A text that does not parse gives none here.
+    # @rbs text: String
+    #: (String) -> Array[String?]
+    def self.opened(text)
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      found = [] #: Array[String?]
+      queue = [result.value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        queue.concat(node.compact_child_nodes)
+        case node
+        when Prism::ClassNode, Prism::ModuleNode then found << node.constant_path.slice.split("::").last
+        when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode then found << node.name.to_s
+        when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode then found << node.target.name.to_s
+        when Prism::ConstantPathTargetNode then found << node.name.to_s
+        when Prism::CallNode
+          next unless node.name == :const_set
+
+          name = node.arguments&.arguments&.first
+          found << (name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? name.unescaped : nil)
+        when Prism::SymbolNode then found << nil if node.unescaped == "const_set"
+        end
+      end
+      found
+    end
+
     # The blocks of the calls once names, written in the body of the
     # module node.
     # @rbs node: Prism::Node

@@ -933,6 +933,61 @@ end
     assert_equal [4, 5, 6, 10, 15], Sigfactory::Outline.block_defs(text.sub("extend ActiveSupport::Concern", "extend Stamping"), once: ["ActiveSupport::Concern#class_methods"])
   end
 
+  def test_the_defs_of_a_class_that_a_block_opens
+    text = <<~RUBY
+      Later.run do
+        class Desk::Tray
+          def one = 1
+          class << self
+            def two = 2
+          end
+          [1].each { def three = 3 }
+          def four
+            def five = 5
+          end
+          def other.six = 6
+        end
+        def seven = 7
+      end
+      module Office
+        Spot = Data.define(:x) do
+          def eight = 8
+        end
+        Later.run { Late = Struct.new(:x) { def nine = 9 } }
+      end
+      class Plain
+        def ten = 10
+      end
+    RUBY
+    assert_equal [[3, ["Desk::Tray"]], [5, ["Desk::Tray"]], [8, ["Desk::Tray"]], [17, ["Office::Spot", "Spot"]]], Sigfactory::Outline.opened_in_blocks(text)
+    assert_empty Sigfactory::Outline.opened_in_blocks("def (")
+  end
+
+  def test_the_names_a_text_opens
+    opened = ->(text) { Sigfactory::Outline.opened(text).compact.sort }
+    assert_equal %w[A B C D E F G], opened.("class X::A; end; module B; end; C = 1; X::D ||= 2; E, X::F = 1, 2; X.const_set(:G, 1)")
+    assert_equal [nil], Sigfactory::Outline.opened("X.const_set(name, 1)")
+    assert_equal [nil], Sigfactory::Outline.opened("X.send(:const_set, name, 1)")
+    assert_empty Sigfactory::Outline.opened("class (")
+  end
+
+  def test_the_defs_of_a_module_that_call_super
+    text = <<~RUBY
+      module Mark
+        def one = super
+        def two = [1].map { super() }
+        def three = 3 # super
+        class Desk
+          def four = super
+        end
+        def self.five = super
+      end
+    RUBY
+    assert_equal [2, 3, 8], Sigfactory::Outline.module_supers(text)
+    assert_empty Sigfactory::Outline.module_supers("def one = super")
+    assert_empty Sigfactory::Outline.module_supers("module A def super (")
+  end
+
   # The statements a class body runs with literal arguments, and the
   # files the text requires at its top, which every class of the text
   # notes as run where it is written.

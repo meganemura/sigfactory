@@ -2757,10 +2757,12 @@ module Sigfactory
       # pure step takes them: each with the other such methods that may
       # answer on an object that has it, the first method of the name it
       # overrides that sigfactory does not write from a body, and a body of
-      # the name that no namespace lists.
+      # the name that no namespace lists. ahead holds those of the first list
+      # that Ruby may run in place of the method (behind?).
       # @rbs overrides: Overrides?
-      #: (?Overrides?) -> Array[Results::Method]
-      def own_methods(overrides = nil)
+      # @rbs mixing: Hash[String, Set[String]]
+      #: (?Overrides?, ?mixing: Hash[String, Set[String]]) -> Array[Results::Method]
+      def own_methods(overrides = nil, mixing: {})
         found = @from_body || {} #: Hash[[String, bool, String], Facts::Method]
         named = found.keys.group_by { |_, singleton, name| [singleton, name] }
         add_holders(overrides.unread) if overrides
@@ -2792,9 +2794,35 @@ module Sigfactory
           # which this does not do, so that one stays untyped.
           library = nil if library && how && !@declared.answers?(library, how, name) && !@contracted.key?([how == :singleton ? "#{library}#{SINGLETON}" : library, name])
           Results::Method.new(owner: "::#{owner}", name: name, singleton: singleton, overloaded: false, declared: false,
-                              family: family.sort.map { "::#{_1}" }, library: library, bounds: nil, replaced: replaced,
-                              taken: (overrides&.taken(name) if !singleton && modules.include?(owner)))
+                              family: family.sort.map { "::#{_1}" }, library: library, replaced: replaced,
+                              taken: (overrides&.taken(name) if !singleton && modules.include?(owner)),
+                              ahead: family.sort.reject { |other| !loose.include?(other) && !loose.include?(owner) && behind?(owner, other, singleton, mixing) }.map { "::#{_1}" })
         end
+      end
+
+      # Whether the method of the other class or module stands behind the
+      # owner's on every object that has both, so that Ruby runs the
+      # owner's, or one ahead of it: a superclass does, and so does a
+      # module that the owner or a class above it includes. A class below
+      # finds that module where the superclass has it, and mixes it in no
+      # second time, but for two ways to put it ahead: a prepend, and an
+      # include in a class below that ran before the owner's own. mixing
+      # holds, by class or module, the last names of what the texts mix
+      # into it, since the booted app no longer shows the second.
+      # @rbs owner: String
+      # @rbs other: String
+      # @rbs singleton: bool
+      # @rbs mixing: Hash[String, Set[String]]
+      #: (String, String, bool, Hash[String, Set[String]]) -> bool
+      def behind?(owner, other, singleton, mixing)
+        return true if superclasses(owner).include?(other)
+        return false if singleton || !lineage([owner]).include?(other)
+
+        carrying = holders.fetch([other, :instance], Set.new).select { _2 == :instance }.to_set(&:first)
+        return false if (@facts.namespaces + @facts.patches).any? { |space| space.prepends.any? { carrying.include?(_1) } }
+
+        apart = carrying.reject { |name| name == owner || holders.fetch([owner, :instance], Set.new).include?([name, :instance]) }.to_set { last_name(_1) }
+        holders.fetch([owner, :instance], Set.new).none? { |name, _| name != owner && (mixing[name] || Set.new).intersect?(apart) }
       end
 
       # The classes and modules, each with its side, whose ancestry holds one of

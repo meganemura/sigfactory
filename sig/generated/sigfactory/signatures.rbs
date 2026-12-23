@@ -1603,10 +1603,28 @@ module Sigfactory
       # pure step takes them: each with the other such methods that may
       # answer on an object that has it, the first method of the name it
       # overrides that sigfactory does not write from a body, and a body of
-      # the name that no namespace lists.
+      # the name that no namespace lists. ahead holds those of the first list
+      # that Ruby may run in place of the method (behind?).
       # @rbs overrides: Overrides?
-      # : (?Overrides?) -> Array[Results::Method]
-      def own_methods: (?Overrides?) -> Array[Results::Method]
+      # @rbs mixing: Hash[String, Set[String]]
+      # : (?Overrides?, ?mixing: Hash[String, Set[String]]) -> Array[Results::Method]
+      def own_methods: (?Overrides?, ?mixing: Hash[String, Set[String]]) -> Array[Results::Method]
+
+      # Whether the method of the other class or module stands behind the
+      # owner's on every object that has both, so that Ruby runs the
+      # owner's, or one ahead of it: a superclass does, and so does a
+      # module that the owner or a class above it includes. A class below
+      # finds that module where the superclass has it, and mixes it in no
+      # second time, but for two ways to put it ahead: a prepend, and an
+      # include in a class below that ran before the owner's own. mixing
+      # holds, by class or module, the last names of what the texts mix
+      # into it, since the booted app no longer shows the second.
+      # @rbs owner: String
+      # @rbs other: String
+      # @rbs singleton: bool
+      # @rbs mixing: Hash[String, Set[String]]
+      # : (String, String, bool, Hash[String, Set[String]]) -> bool
+      def behind?: (String, String, bool, Hash[String, Set[String]]) -> bool
 
       # The classes and modules, each with its side, whose ancestry holds one of
       # the names.
