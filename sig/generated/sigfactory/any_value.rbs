@@ -63,6 +63,8 @@ module Sigfactory
 
     @library: ^(String, Needs::place) -> LibraryPlaces::Place?
 
+    @landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]
+
     @held: Hash[[ String, Needs::place ], bool]
 
     @back: Set[[ String, Needs::place ]]
@@ -86,8 +88,9 @@ module Sigfactory
     # @rbs narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
     # @rbs classes: ^(String) -> bool -- whether a name is a class of the app with Ruby's own `===`
     # @rbs library: ^(String, Needs::place) -> LibraryPlaces::Place? -- what a method of Ruby or a library does with the value at a place
-    # : (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?) -> void
-    def initialize: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?) -> void
+    # @rbs landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?] -- the parameters that a splat fills (Needs#landed)
+    # : (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]) -> void
+    def initialize: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]) -> void
 
     # Whether every def of the method takes any value at a place.
     # : (String key, Needs::place place) -> bool
@@ -118,6 +121,14 @@ module Sigfactory
     # : (Needs::Method definition, Symbol name, Needs::place place) -> Set[[String, Needs::place]]?
     def read: (Needs::Method definition, Symbol name, Needs::place place) -> Set[[ String, Needs::place ]]?
 
+    # The locals that hold a value of a rest, each the parameter of a loop,
+    # and the parameters of other methods that a splat hands the values to.
+    # nil where a value goes elsewhere, or is asked for a method that some
+    # object lacks.
+    # : (Rests::Uses uses, Prism::DefNode node, Symbol name, String place) -> [Set[Symbol], Set[[String, Needs::place]]]?
+    def values: (Rests::Uses uses, Prism::DefNode node, Symbol name, String place) -> [ Set[Symbol], Set[[ String, Needs::place ]] ]?
+
+    # Whether what a body gives may hold the value: its last statement, on
     # Whether what a body gives may hold the value: its last statement, on
     # each way.
     # : (Prism::node? node) -> bool

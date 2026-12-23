@@ -152,9 +152,12 @@ module Sigfactory
         @node = node
         @place = place
         @name = name
-        @loops = {}.compare_by_identity
-        @asks = {}.compare_by_identity
-        @splats = {}.compare_by_identity
+        loops = {} #: Hash[Prism::CallNode, Symbol]
+        asks = {} #: Hash[Prism::CallNode, Symbol]
+        splats = {} #: Hash[Prism::CallNode, bool]
+        @loops = loops.compare_by_identity
+        @asks = asks.compare_by_identity
+        @splats = splats.compare_by_identity
         @lost = nil
       end
 

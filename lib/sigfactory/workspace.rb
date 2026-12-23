@@ -27,6 +27,7 @@ require_relative "reassigned"
 require_relative "frame_writes"
 require_relative "next_values"
 require_relative "rest_keys"
+require_relative "rests"
 require_relative "repeated_reads"
 require_relative "overrides"
 require_relative "parameters"
@@ -2920,6 +2921,7 @@ module Sigfactory
       end
       delegations.concat(included_delegations(checked, facts, delegations))
       undelegated = delegations.empty? ? nil : Contracts.unforwarded(@contracts, facts.bodies, DELEGATE)
+      handing = undelegated ? {} : delegations.to_h { [[_1.owner, _1.name], writer.delegate_takes(_1)] }.compact #: Hash[[String, String], String]
       nil_methods = nil_answers(facts, declared, delegations.map(&:method).uniq)
       readers_written = written_readers(facts, declared)
       readers = checked.flat_map { |path| Outline.attribute_readers(File.read(File.join(@root, path), encoding: "UTF-8"), hooks: HOOKS) }
@@ -3052,9 +3054,11 @@ module Sigfactory
 # Research: the parameters of a mailer's actions from the class calls
 # that deliver them (Signatures#own_mailer_actions).
 mailer_parameters = ENV["SIGFACTORY_MAILER_PARAMETERS"] == "1"
-mailer_actions = mailer_parameters ? writer.own_mailer_actions : [] #: Array[Parameters::Method]
+mailer_actions = mailer_parameters ? Workspace.following(Needs.new(texts, ->(_, _) { [] }), writer.own_mailer_actions) : [] #: Array[Parameters::Method]
 found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: Set[String]
       strict_construction = ENV["SIGFACTORY_INITIALIZE_ARGUMENTS"] == "1"
+      bodies = Needs.new(texts, ->(_, _) { [] })
+      takers = Workspace.following(bodies, takers)
       if strict_construction
         takers = Parameters.initializers(takers, code, facts.models.to_set { _1.name.delete_prefix("::") }, texts)
       end
@@ -3261,10 +3265,12 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           variables: variables,
           parameters: Parameters.decide(takers, reached, private_names, elsewhere: unread_calls, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
                                                                      new_shape: strict_construction || ENV["SIGFACTORY_NEW_SHAPE"] == "1", fitted: fitted) +
-                      (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : []) +
+                      (@closed_world ? Parameters.decide_public(Workspace.following(bodies, writer.own_publics), reached, names, closed_world_unread(checked).merge(unchecked)) : []) +
                       (mailer_parameters ? Parameters.carried(Parameters.decide_public(mailer_actions, reached, names, closed_world_unread(checked).merge(unchecked)), found_records) : []),
           interfaces: []
         )
+        found = found.with(methods: found.methods.map { |row| (takes = row.singleton ? nil : handing[[row.owner, row.name]]) ? row.with(takes:) : row },
+                           parameters: found.parameters + delegate_rests(delegations, handing, undelegated, writer))
         unless reasons.empty?
           withheld = {} #: Hash[[String, String, bool], String]
           results.each do |row|
@@ -3795,6 +3801,39 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       ->(call, reached) { writes.of(call, reached) }
     end
 
+    # Why the rests of each delegate that takes no other method's
+    # parameters stay untyped, one row for each.
+    # @rbs delegations: Array[Results::Delegation]
+    # @rbs handing: Hash[[String, String], String]
+    # @rbs undelegated: String?
+    # @rbs writer: Signatures::Writer
+    #: (Array[Results::Delegation], Hash[[String, String], String], String?, Signatures::Writer) -> Array[Parameters::Decision]
+    def delegate_rests(delegations, handing, undelegated, writer)
+      delegations.uniq { [_1.owner, _1.name] }.reject { handing.key?([_1.owner, _1.name]) }.flat_map do |each|
+        why = undelegated || "it hands its arguments to #{each.method} on #{each.to}, and the text does not settle which method that is"
+        writer.rests(each.owner, each.name).map do |parameter|
+          Parameters::Decision.new(owner: each.owner, method: each.name, parameter:, type: nil, reason: "#{why}, so sigfactory leaves it untyped")
+        end
+      end
+    end
+
+    # The methods with why the body of each may change the list of values
+    # that a rest of it holds, or hand it on whole.
+    # @rbs needs: Needs
+    # @rbs methods: Array[Parameters::Method]
+    #: (Needs, Array[Parameters::Method]) -> Array[Parameters::Method]
+    def self.following(needs, methods)
+      methods.map do |method|
+        kinds = method.parameters.map(&:kind) & Parameters::RESTS
+        next method if kinds.empty?
+
+        key = method.name.start_with?("self.") ? "#{method.owner}.#{method.name.delete_prefix("self.")}" : "#{method.owner}##{method.name}"
+        method.with(unfollowed: kinds.filter_map do |kind|
+          why = needs.unfollowed(key, kind == "rest" ? Rests::LIST : Rests::KEYS) || ("no text shows its def, which may change it" unless needs.methods.key?(key)) and [kind, why]
+        end.to_h)
+      end
+    end
+
     # What the signatures that sigfactory wrote declare, in the files that
     # may give a method a block it cannot do without.
     #: () -> Declarations
@@ -3955,7 +3994,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       @hypotheses = found.fetch("hypotheses", []).map(&:to_s)
       Results::Decisions.new(
         methods: found.fetch("methods").map do
-          Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true)
+          Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true, takes: _1["takes"])
         end,
         variables: found.fetch("variables").map { Results::Variable.new(owner: _1.fetch("owner"), name: _1.fetch("name"), type: _1["type"], reason: _1["reason"]) },
         parameters: found.fetch("parameters").map do
@@ -4248,7 +4287,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         else each.to_h
         end
       end
-      written = { key: key, methods: decisions.methods.map { |decision| decision.pure ? decision.to_h : decision.to_h.except(:pure) }, variables: decisions.variables.map(&:to_h),
+      written = { key: key, methods: decisions.methods.map { |decision| decision.to_h.reject { |field, value| (field == :pure && !value) || (field == :takes && value.nil?) } }, variables: decisions.variables.map(&:to_h),
                   parameters: parameters, hypotheses: @hypotheses } #: Hash[Symbol, untyped]
       written[:interfaces] = decisions.interfaces.map { |each| each.to_h.merge(given: each.given.map(&:to_h), **(Interfaces.any?(each) ? { any: true } : {}), **takes.call(each)) } unless decisions.interfaces.empty?
       text = JSON.pretty_generate(written)

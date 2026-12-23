@@ -423,7 +423,7 @@ module Sigfactory
 
       #: (Prism::CallNode node, Way way) -> void
       def read_call(node, way)
-        return read_each(node, way) if @uses && (@uses.loops.key?(node) || @uses.asks.key?(node))
+        return read_each(node, way) if @uses&.loops&.key?(node) || @uses&.asks&.key?(node)
 
         receiver = node.receiver
         read(receiver, way)
@@ -722,7 +722,7 @@ module Sigfactory
     # @rbs @asked: Hash[[String, place, Symbol], Hash[String, bool]]
     # @rbs @some: Hash[[String, place, Symbol], Set[String]]
     # @rbs @callers: Hash[String, Set[String]]
-    # @rbs @uses: Hash[Prism::DefNode, Hash[String, Rests::Uses]]?
+    # @rbs @uses: Hash[[String, Integer, String], Rests::Uses]
 
     # A method of the app: its def, its file, and its key.
     Method = Data.define(
@@ -757,6 +757,7 @@ module Sigfactory
 
         collect(result.value, path, [], false)
       end
+      @uses = {} #: Hash[[String, Integer, String], Rests::Uses]
       @asked = {} #: Hash[[String, place, Symbol], Hash[String, bool]]
       @some = {} #: Hash[[String, place, Symbol], Set[String]]
       settle
@@ -922,8 +923,7 @@ module Sigfactory
     def uses(definition, place)
       return nil unless place.is_a?(String) && Rests::BOTH.include?(place) && Rests.places(definition.node).key?(place)
 
-      (@uses ||= {}.compare_by_identity)[definition.node] ||= {}
-      @uses[definition.node][place] ||= Rests.uses(definition.node, place)
+      @uses[[definition.path, definition.node.location.start_offset, place]] ||= Rests.uses(definition.node, place)
     end
 
     # What the methods that a call surely reaches ask of every value of a

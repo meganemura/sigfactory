@@ -107,6 +107,8 @@ module Sigfactory
 
     # Reads one def's body for one parameter and one of the three values.
     class Reading
+      @uses: Rests::Uses?
+
       @shared: Set[Symbol]
 
       @jumps: Array[Way]
@@ -149,8 +151,9 @@ module Sigfactory
       # @rbs once: ^(Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
       # @rbs flags: Hash[Symbol, bool] -- the truth of the other parameters that is known
       # @rbs told: ^(Prism::CallNode) -> bool -- whether a test has told the class of the parameter before a call on it
-      # : (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool) -> void
-      def initialize: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [ Hash[String, bool], Set[String] ] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool) -> void
+      # @rbs uses: Rests::Uses? -- what the def does with each value, where the parameter is a rest
+      # : (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool, ?uses: Rests::Uses?) -> void
+      def initialize: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [ Hash[String, bool], Set[String] ] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool, ?uses: Rests::Uses?) -> void
 
       # @rbs definition: Prism::DefNode
       # @rbs name: Symbol
@@ -212,6 +215,18 @@ module Sigfactory
 
       # : (Prism::CallNode node, Way way) -> void
       def read_call: (Prism::CallNode node, Way way) -> void
+
+      # A call that runs its block once for each value of the rest, or calls
+      # one method on each. What every way through the block asks, a run that
+      # goes on after the call has asked of all of them. A block that may
+      # leave by itself does so ahead of the values after it. A block that
+      # runs for another value first may end the run, so nothing comes first.
+      # : (Prism::CallNode node, Way way) -> void
+      def read_each: (Prism::CallNode node, Way way) -> void
+
+      # Whether a block may end the call that runs it, or run its body again.
+      # : (Prism::node node) -> bool
+      def stops?: (Prism::node node) -> bool
 
       # `other&.m(...)` may not run at all.
       # : (Prism::CallNode node, Way way) -> void
@@ -279,9 +294,12 @@ module Sigfactory
     # : (Prism::node? node) -> bool
     def self.escapes?: (Prism::node? node) -> bool
 
-    # The locals of a def that a block or a lambda in it writes.
-    # : (Prism::DefNode node) -> Set[Symbol]
-    def self.written_in_blocks: (Prism::DefNode node) -> Set[Symbol]
+    # The locals of a def, or of a block, that a block or a lambda in it
+    # writes.
+    # : (Prism::DefNode | Prism::BlockNode node) -> Set[Symbol]
+    def self.written_in_blocks: (Prism::DefNode | Prism::BlockNode node) -> Set[Symbol]
+
+    @uses: Hash[[ String, Integer, String ], Rests::Uses]
 
     @callers: Hash[String, Set[String]]
 
@@ -338,6 +356,11 @@ module Sigfactory
     # : (String key, place place) -> Hash[Symbol, Set[String]]?
     def some: (String key, place place) -> Hash[Symbol, Set[String]]?
 
+    # Why nothing is known of the values of a rest, nil where every read of
+    # it is followed.
+    # : (String key, place place) -> String?
+    def unfollowed: (String key, place place) -> String?
+
     # The needs of one parameter, nil where no def of the method takes it.
     # : (String key, place place) -> Hash[Symbol, Hash[String, bool]]?
     def of: (String key, place place) -> Hash[Symbol, Hash[String, bool]]?
@@ -363,6 +386,10 @@ module Sigfactory
     # : (Prism::DefNode node) -> Hash[place, Symbol]
     def self.places: (Prism::DefNode node) -> Hash[place, Symbol]
 
+    # Those, and the rests, whose needs are ones of each value they hold.
+    # : (Prism::DefNode node) -> Hash[place, Symbol]
+    def self.all_places: (Prism::DefNode node) -> Hash[place, Symbol]
+
     private
 
     # The defs of a method, each with the names of two parameters, nil where
@@ -381,8 +408,29 @@ module Sigfactory
     # : (String key) -> bool
     def read_again: (String key) -> bool
 
-    # : (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags) -> [Hash[String, bool], Set[String]]
-    def read: (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags) -> [ Hash[String, bool], Set[String] ]
+    # : (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags, ?Rests::Uses? uses) -> [Hash[String, bool], Set[String]]
+    def read: (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags, ?Rests::Uses? uses) -> [ Hash[String, bool], Set[String] ]
+
+    # What a def does with each value of a rest, nil for another place.
+    # : (Method definition, place place) -> Rests::Uses?
+    def uses: (Method definition, place place) -> Rests::Uses?
+
+    # What the methods that a call surely reaches ask of every value of a
+    # rest that it hands on by a splat, and what some way through them asks.
+    # A value may get to any parameter that the splat fills, so only what all
+    # of these ask is sure.
+    # : (Method definition, Prism::CallNode call, Symbol name, Symbol reading) -> [Hash[String, bool], Set[String]]
+    def spread: (Method definition, Prism::CallNode call, Symbol name, Symbol reading) -> [ Hash[String, bool], Set[String] ]
+
+    public
+
+    # The parameters of a method that the values of a rest may get to, nil
+    # among them where the text does not settle that. A library's method has
+    # a row for the whole of its keyword rest.
+    # : (String key, Prism::CallNode call, String place) -> Array[place?]
+    def landed: (String key, Prism::CallNode call, String place) -> Array[place?]
+
+    private
 
     # What some way through a method that a call may reach asks of the
     # parameter it hands on.
