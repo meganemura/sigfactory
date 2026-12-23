@@ -89,12 +89,12 @@ ThankYouNote.new.greeting(order)
 
 ```
 app/services/note_desk.rb:4:30: [error]
-Cannot pass a value of type `::Order`
-as an argument of type
-`::Sigfactory::_Needs_name`
+Cannot pass `Order` as `person`:
+`ThankYouNote#greeting` needs
+a value that answers `name`
 ```
 
-**ソラ**: `Order` は `name` を持っていない。渡すのは `order.customer` だった!
+**ソラ**: 「`greeting` には、`name` に答えられるものがいる」。でも、`Order` は `name` を持っていない。渡すのは `order.customer` だった!
 
 **ハル**: `person` が `untyped` のときは、注文を渡しているところでは、何も言われなかったよね。
 
@@ -155,7 +155,12 @@ def greeting: (_Needs_name? person) -> ::String
 `"Ann"` のような、アプリのクラスではない値を渡しているときも、引っこめることがある。`String` にはほかの gem もメソッドを足せるので、必ず落ちるとは言えないから。
 :::
 
-**ハル**: メソッドの中身を読んで、はじめから `interface` を書かないこともある。
+::: unpin
+:::
+
+## 5. 呼び方で分ける
+
+**ソラ**: 短い手紙も作れるようにしたよ。
 
 ```ruby
 def greeting(person, long)
@@ -164,28 +169,68 @@ def greeting(person, long)
 end
 ```
 
-**ソラ**: `long` が `false` なら、`name` を呼ばない。`name` のないものを渡しても、落ちないことがある。
+**ハル**: `name` を必ず呼ぶ?
+
+**ソラ**: `long` が `false` なら呼ばない。じゃあ、「必要」とは書けないね。
+
+**ハル**: 1 つにまとめると書けない。でも、必要かどうかは `long` だけで決まる。
+だから、呼び方で分けて書く。
+
+```rbs
+def greeting:
+    (untyped person,
+     (false | nil) long) -> ::String
+  | (_Needs_name person,
+     untyped long) -> ::String
+```
+
+**ソラ**: `|` の前と後ろで、2 つある。
+
+**ハル**: 呼び方ごとに 1 つずつだね。これを **オーバーロード(overload)** という。
+呼び出しに合うものを、上から順に探すよ。
+
+**ソラ**: 上は、「`long` が `false` か `nil` なら、`person` は何でもいい」。
+下は、「そうでなければ、`name` がいる」。
+
+**ハル**: 注文を渡してみよう。
+
+```ruby
+# app/services/note_desk.rb
+# の 4 行めと 5 行め
+ThankYouNote.new.greeting(order, false)
+ThankYouNote.new.greeting(order, true)
+```
+
+```
+app/services/note_desk.rb:5:4: [error]
+`ThankYouNote#greeting` takes
+no such call: `person` has to be
+a value that answers `name`
+when `long` is true
+```
+
+**ソラ**: 間違いと言われたのは、`true` のほうだけ。ちゃんと分かれてる!
 
 ::: big accent
 必ず呼ぶときだけ
 :::
 
-::: unpin
-:::
+**ハル**: 分けられるのは、`long` のような引数で決まるときだけ。
+「朝の 6 時前なら呼ばない」のように、呼ぶ側から見えないことで決まるなら、`untyped` のままにする。
 
-## 5. 分けて数える
+## 6. 分けて数える
 
 **ソラ**: これで、型がついた割合も上がるね。
 
 **ハル**: 上がらないよ。`sigfactory stats` は、別の行に数える。Shop アプリ全体では、こう。
 
 ```
-interface only: 4 calls on a value
+interface only: 9 calls on a value
 known by the methods it needs,
 not counted as typed
 ```
 
-**ソラ**: 「必要なメソッドだけがわかっている値の、呼び出しが 4 つ。型がついたとは数えない」。
+**ソラ**: 「必要なメソッドだけがわかっている値の、呼び出しが 9 つ。型がついたとは数えない」。
 ……まぜると、よく見えすぎるからだ。
 
 **ハル**: そう。「`Customer` だ」と「`name` が必要」では、言えることの大きさが違うからね。
@@ -203,6 +248,7 @@ $ SIGFACTORY_INTERFACES=1 \
 ::: summary ソラのまとめ
 - どこからでも呼べるメソッドの引数は、何のクラスか決められない。
 - そこで「何が必要か」を、RBS の `interface` で書く。書くのは、必ず呼ぶメソッドだけ。
+- `true` か `false` の引数で必要なものが変わるときは、呼び方ごとに分けて書く。
 - 動くかもしれない呼び出しまで止めてしまうなら、引っこめて `untyped` に戻す。
 - クラスまでわかった型とは、分けて数える。まだ実験中で、初期設定ではオフ。
 :::

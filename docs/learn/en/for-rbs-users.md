@@ -192,6 +192,7 @@ class ThankYouNote
 end
 ```
 
+Where a `true` or `false` argument changes which methods are needed, sigfactory writes overloads.
 This is still [an experiment](what-it-needs.md), and it is off by default.
 On four public apps, 189 of 1,429 parameters got an `interface`.
 None got a class, and the rest are `untyped`.
