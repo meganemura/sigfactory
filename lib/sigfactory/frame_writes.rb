@@ -31,14 +31,14 @@ module Sigfactory
 
     # The names that lead to a Binding or write through one: as a call, or
     # as a symbol or a string, which a send, a Method, or a Proc may take.
-    NAMES = %w[binding local_variable_set set_trace_func].freeze #: Array[String]
+    NAMES = %w[binding local_variable_set set_trace_func add_trace_func].freeze #: Array[String]
 
     # What a Binding answers and no local changes by, called on it where
     # it is made.
     READS = %i[local_variable_get local_variable_defined? local_variables receiver source_location irb].freeze #: Array[Symbol]
 
     # The calls that run a string in the frame they stand in.
-    EVALS = %i[eval instance_eval class_eval module_eval].freeze #: Array[Symbol]
+    EVALS = BindingUses::EVALS #: Array[Symbol]
 
     # The calls that take the name of the method to call.
     BY_NAME = (ClosedWorld::SENDS + ClosedWorld::TRIES + ClosedWorld::METHOD_OBJECTS).freeze #: Array[Symbol]
@@ -108,7 +108,7 @@ module Sigfactory
     # Whether a text no one parsed names a way to a Binding: the word after
     # a dot or a colon, or as a string, as a call or a name of it stands.
     #: (String) -> bool
-    def self.named?(text) = text.match?(/\b(?:local_variable_set|set_trace_func)\b|[.:"'(]binding\b/)
+    def self.named?(text) = text.match?(/\b(?:local_variable_set|(?:set|add)_trace_func)\b|[.:"'(]binding\b/)
 
     # The lines of the first name of a tree that leads to a Binding, of the
     # first call that may give one by a computed name, and of the first that
@@ -271,7 +271,7 @@ module Sigfactory
     # calls one. Prose with the word, as "key binding", does not count.
     #: (String) -> bool
     def self.names?(value)
-      HELD.include?(value) || (value.valid_encoding? && value.match?(/\b(?:local_variable_set|set_trace_func)\b|[.:]binding\b/))
+      HELD.include?(value) || (value.valid_encoding? && value.match?(/\b(?:local_variable_set|(?:set|add)_trace_func)\b|[.:]binding\b/))
     end
 
     # Whether a name is one the text does not spell, that one of HELD may be.
@@ -344,21 +344,12 @@ module Sigfactory
         if node.is_a?(Prism::CallNode)
           args = node.arguments&.arguments || []
           first = args.first
-          return node.location.start_line if first && EVALS.include?(node.name) && !harmless?(first)
+          return node.location.start_line if first && EVALS.include?(node.name) && !BindingUses.reads?(first)
           return node.location.start_line if BY_NAME.include?(node.name) && args.size > 1 && computed?(first)
         end
         queue.concat(node.compact_child_nodes)
       end
       nil
-    end
-
-    # Whether a string is written out and writes no local.
-    #: (Prism::Node) -> bool
-    def self.harmless?(code)
-      return false unless code.is_a?(Prism::StringNode)
-
-      result = Prism.parse(code.unescaped)
-      result.success? && result.value.breadth_first_search { |node| node.class.name.to_s.match?(/LocalVariable\w*(?:Write|Target)Node\z/) || node.is_a?(Prism::CallNode) && HELD.include?(node.name.to_s) }.nil?
     end
 
     # Whether the def reads a local or a parameter of its own, with the
@@ -380,6 +371,6 @@ module Sigfactory
       own
     end
 
-    private_class_method :named?, :reach, :asserts?, :own_frame?, :number?, :gives_id?, :strings, :names?, :computed?, :body_of, :runs_string, :harmless?, :reads
+    private_class_method :named?, :reach, :asserts?, :own_frame?, :number?, :gives_id?, :strings, :names?, :computed?, :body_of, :runs_string, :reads
   end
 end
