@@ -1,0 +1,1 @@
+- With `Sigfactory.infer_types = true`, a call on a value that may be nil, such as `current_user.name`, takes the type of the value's own class where nil has no such method, since the call raises on nil. It was untyped. `sigfactory check` still reports the nil.

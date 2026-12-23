@@ -3552,16 +3552,6 @@ module Sigfactory
       # : (String, String) -> void
       def supered: (String, String) -> void
 
-      # Research (SIGFACTORY_UNSAVED_TO_PARAM=1): the model's own to_param
-      # on a record that may not be saved, as the record interface reads a
-      # column that is NOT NULL only once the row is written. A body that
-      # returns such a column gives nil on a record from `new`, and Rails
-      # calls to_param on any record. The saved record keeps the type the
-      # rounds decided.
-      # It is not marked pure: the body may compute more than a column.
-      # : () -> Array[String]
-      def unsaved_to_param: () -> Array[String]
-
       # The methods whose result can be the record itself, again on the
       # unsaved interface with that record unsaved. The checker gives a
       # call on the model's type joined with the interface the
