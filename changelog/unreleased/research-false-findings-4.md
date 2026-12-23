@@ -1,0 +1,2 @@
+- `sigfactory check` checks the block of a job's `queue_as` and `queue_with_priority`, the block of a model's `generates_token_for`, and a lambda given to `rescue_from` as `with:` on the job, record, or controller that Rails runs them on, so `queue_as { arguments.first }` and `generates_token_for(:invite) { email }` are no longer refused.
+- `sigfactory check` reads a method written with `=` in the block of `has_many`, as `has_many(:lines) do` with `def newest = last`, on the association, as it did for one written with `end`.

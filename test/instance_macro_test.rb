@@ -27,7 +27,9 @@ class InstanceMacroTest < Minitest::Test
     rescues = [method_fact("rescue_from", [parameter("rest", "klasses"), parameter("key", "with")])]
     outside = [
       namespace("ActiveJob", "module"),
-      namespace("ActiveJob::Base", "class", extends: %w[ActiveJob::Callbacks::ClassMethods ActiveSupport::Rescuable::ClassMethods]),
+      namespace("ActiveJob::Base", "class", extends: %w[ActiveJob::Callbacks::ClassMethods ActiveJob::QueueName::ClassMethods ActiveSupport::Rescuable::ClassMethods]),
+      namespace("ActiveJob::QueueName", "module"),
+      namespace("ActiveJob::QueueName::ClassMethods", "module", methods: [method_fact("queue_as", [parameter("opt", "part_name")])]),
       namespace("ActiveJob::Callbacks", "module"),
       namespace("ActiveJob::Callbacks::ClassMethods", "module", methods: macros),
       namespace("ActiveSupport::Rescuable", "module"),
@@ -52,6 +54,12 @@ class InstanceMacroTest < Minitest::Test
       rescue_from(StandardError) { note }
       rescue_from(StandardError) { |error| nte }
       rescue_from StandardError, with: :note
+      rescue_from StandardError, with: ->(error) { note }
+      rescue_from StandardError, with: -> { note }
+      rescue_from StandardError, with: ->(error) { nte }
+      queue_as { note ? :fast : :default }
+      queue_as { nte }
+      queue_as :fast
 
       private
 
@@ -63,7 +71,9 @@ class InstanceMacroTest < Minitest::Test
     assert_equal ["app/probe.rb:4:19: [error] Type `::SweepJob` does not have method `nte`",
                   "app/probe.rb:6:33: [error] Type `::SweepJob` does not have method `nte`",
                   "app/probe.rb:8:22: [error] Type `::SweepJob` does not have method `nte`",
-                  "app/probe.rb:13:39: [error] Type `::SweepJob` does not have method `nte`"],
+                  "app/probe.rb:13:39: [error] Type `::SweepJob` does not have method `nte`",
+                  "app/probe.rb:17:47: [error] Type `::SweepJob` does not have method `nte`",
+                  "app/probe.rb:19:13: [error] Type `::SweepJob` does not have method `nte`"],
                  Probe.check(JOB, facts: facts).map(&:to_s)
   end
 
@@ -83,7 +93,7 @@ class InstanceMacroTest < Minitest::Test
       def before_perform: [T] (*#{callback} filters, #{options}) #{block}
                         | [T] (*untyped filters, #{options}) #{block}
     RBS
-    assert_includes written.fetch("active_support/rescuable/class_methods.rbs"), "  def rescue_from: (*untyped klasses, ?with: untyped) #{block}\n"
+    assert_includes written.fetch("active_support/rescuable/class_methods.rbs"), "  def rescue_from: [T] (*untyped klasses, ?with: (^(untyped, ?instance) [self: instance] -> untyped) | T) #{block}\n"
   end
 
   # The options of a method that names them itself take the type in place,
