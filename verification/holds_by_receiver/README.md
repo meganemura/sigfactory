@@ -16,7 +16,7 @@ or a `load` names a file by a path the text settles (L).
 
 ## Files
 
-- `cases.rb`: 57 forms of S, P and D with four controls.
+- `cases.rb`: 59 forms of S, P and D with four controls.
 - `superclass_cases.rb`: a class whose superclass the text does not name, and a value of type `Class`.
 - `dropped_cases.rb`: 19 forms of D, each beside a control in which no other body answers.
 - `load_forms.rb`: asks the rule that reads `load` about 32 texts. A `MISS` is a load of another file, or into another module, that the rule takes for a plain load of `script/x.rb`.
