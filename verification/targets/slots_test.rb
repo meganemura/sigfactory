@@ -37,6 +37,13 @@ class SlotsTest < Minitest::Test
     assert_equal 2, report["causes"].sum { _1["untyped"] }
   end
 
+  def test_a_result_nobody_reads_is_typed_with_a_count_of_its_own
+    rows = %w[void ::Integer].map.with_index { |type, at| { "owner" => "::A", "name" => "m#{at}", "type" => type } }
+    report = Slots.report({ "methods" => rows })
+    assert_equal [2, 2, 1], report.values_at("total", "typed", "void")
+    assert_equal 1, report["by_kind"]["results"]["void"]
+  end
+
   def test_a_class_that_only_db_defines_has_no_slots
     Dir.mktmpdir do |dir|
       { "db/migrate/1_add.rb" => "class AddTitle < Base\n  class Row\n  end\nend\nclass Book\nend\nmodule Old\n  class ::Top\n  end\nend",
@@ -77,7 +84,7 @@ class SlotsTest < Minitest::Test
     report = Slots.report(RESULTS)
     assert_equal 7, report["total"]
     assert_equal 2, report["typed"]
-    assert_equal({ "results" => { "total" => 4, "typed" => 1, "interface" => 0 }, "parameters" => { "total" => 1, "typed" => 1, "interface" => 0 }, "ivars" => { "total" => 2, "typed" => 0, "interface" => 0 } }, report["by_kind"])
+    assert_equal({ "results" => { "total" => 4, "typed" => 1, "interface" => 0, "void" => 0 }, "parameters" => { "total" => 1, "typed" => 1, "interface" => 0 }, "ivars" => { "total" => 2, "typed" => 0, "interface" => 0 } }, report["by_kind"])
     causes = report["causes"].to_h { [_1["cause"], [_1["untyped"], _1["freed_alone"]]] }
     assert_equal [2, 2], causes.fetch("def the checker does not read (define_method, unread file)")
     assert_equal [2, 2], causes.fetch("instance_variable_set on an object the checker does not follow")
