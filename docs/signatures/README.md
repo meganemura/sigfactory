@@ -134,6 +134,23 @@ end
 
 `sigfactory untyped` names each method and variable that stays untyped and why. The types are kept in `.sigfactory/results.json` with a key of what they depend on: the facts, the app's own signature files, the `Steepfile`, the collection's lock, each checked file, and sigfactory's own code. A run with none of them changed asks the checker nothing, and `sigfactory check --frozen` stops when the file does not match the code. Commit it with the facts. Each round is one type check of every checked file, with Steep, also where scarp checks the code: scarp does not yet give the type of the write in `@x ||= value`, or say which overload an untyped argument chose. On two open-source Rails apps the rounds took 34 seconds (3 rounds) and 171 seconds (5 rounds).
 
+#### The premise on names that a library sends
+
+A method that something else may define again stays untyped, and a call by a name that the code computes may run a definer. One such call would leave every method of the app untyped, so sigfactory looks for the names that it can run:
+
+```ruby
+class Page
+  def self.load(rows, side) = rows.public_send(side)
+  def self.top(rows) = load(rows, :first)
+end
+```
+
+Every caller of `load` in the app writes `:first`, so the `public_send` counts for that name alone. A library can call `load` too, on the class of an object that it was handed. sigfactory reads the Ruby files of the bundle for such a call: one that writes `load`, or takes the name from a constant, a global, or a class variable. A library may also be handed the name `load` as an argument or in an object, or put it together while it runs, and no file shows such a call. For these the types from method bodies share one premise, named **library names**: such a call passes no other names for `side` than the app's own callers do.
+
+- **Where it is used.** `sigfactory assumed | grep "library names"` prints the line of each such call in the app, and how many types from method bodies may stand on them.
+- **What it is worth.** Copy the sentence into `config/sigfactory.rb` as `Sigfactory.does_not_hold "library names: ..."`. Each of these calls then counts for any name, and `sigfactory stats` before and after gives the number of typed calls that needed it.
+- **Where it does not hold.** Keep that line.
+
 ### Parameters with an interface of what the body asks
 
 With types from bodies on, `SIGFACTORY_INTERFACES=1` gives a parameter that has no type an RBS interface of the methods its body needs. It is off by default while it is on trial.

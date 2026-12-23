@@ -134,8 +134,12 @@ module Sigfactory
     # A call by a name written in part.
     PARTLY = /\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS + PASSING).map(&:to_s)).source})[ (,]*:?"[^"\n]*#\{/n #: Regexp
 
-    # A send of a name that a module answers.
-    ANSWERED = /\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS).map(&:to_s)).source})[ (]+(?:::)?[A-Z][\w:]*[ \n]*&?\.|\b[A-Z][\w:]*&?\.\w+[?!]?\.to_proc\b/n #: Regexp
+    # The calls that read a constant or a class variable by a name.
+    GETS = %i[const_get class_variable_get].freeze #: Array[Symbol]
+
+    # A send of a name that a call on a constant, a global, or a class
+    # variable gives.
+    ANSWERED = /\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS).map(&:to_s)).source})[ (]+(?:(?:(?:::)?[A-Z][\w:]*|(?:\$|@@)\w+)[ \n]*(?:&?\.|\[)|[^\n]*\b(?:#{Regexp.union(GETS.map(&:to_s)).source})\b)|\b[A-Z][\w:]*&?\.\w+[?!]?\.to_proc\b/n #: Regexp
 
     # A second name for a method: an alias, or a method made of the first.
     RENAMES = /\balias(?:_method)?[ (]+:?["']?(\w+[?!]?)["']?,?\s+:?["']?(\w+[?!]?)|\bdefine_method[ (]+:?["']?(\w+[?!]?)["']?\s*,([^\n]*)/n #: Regexp
@@ -469,11 +473,18 @@ module Sigfactory
     end
     private_class_method :unwritten
 
-    # Whether a module answers the name that a call sends, as in
-    # `x.send(Actions.default, row)`. No text shows which one it answers.
+    # Whether the calls that give the name which a call sends start at a
+    # constant, a global, or a class variable, as in `x.send(Actions.default)`
+    # and `x.send(VIA[:rows].call)`. Each text of the libraries may write what
+    # it holds, so no text shows which name that is.
     # @rbs by: Prism::Node
     #: (Prism::Node) -> bool
-    def self.answered?(by) = by.is_a?(Prism::CallNode) && constant?(by.receiver)
+    def self.answered?(by)
+      return false unless by.is_a?(Prism::CallNode)
+
+      from = by.receiver
+      GETS.include?(by.name) || (!from.nil? && (LibraryValues::WIDE.any? { from.is_a?(_1) } || answered?(from)))
+    end
     private_class_method :answered?
 
     # @rbs node: Prism::Node?

@@ -107,6 +107,15 @@ class LibraryCallsTest < Minitest::Test
     ["rows.each(&NAME)", "x.method(NAME)", "NAME.to_proc.call(x)", "def_delegators :@page, *NAME"].each { assert_equal [nil], between("NAME = :load", _1), _1 }
   end
 
+  # A pattern takes the name out of what holds it, and an alias of a global
+  # holds the same value.
+  def test_a_name_that_a_pattern_takes_out
+    ["NAMES => [name]\nx.send(name, rows)", "NAMES in [name, *]\nx.send(name, rows)", "case NAMES\nin [name] then x.send(name, rows)\nend"].each { assert_equal [[nil]], between("NAMES = [:load]", _1), _1 }
+    assert_equal [[nil]], between("VIA = { name: :load }", "VIA => { name: }\nx.send(name, rows)")
+    assert_equal [[nil]], between("$name = :load\nalias $other $name", "x.send($other, rows)")
+    assert_empty between("NAMES = [:load]", "OTHER => [name]\nx.send(name, rows)")
+  end
+
   def test_a_name_that_no_other_file_holds
     ["NAME = :size", "NAME = ->(row) { row.send(:load) }", "OTHER = :load", "x.send(op, :NAME, :load)", "go(:NAME, :load)", "const_set(:OTHER, :load)", "def go = :load\nNAME = go"].each { assert_empty between(_1, "x.send(NAME, rows, :last)"), _1 }
     assert_empty between("NAME = :load", "x.send(name, rows)\ngo(NAME)")
@@ -116,6 +125,8 @@ class LibraryCallsTest < Minitest::Test
   def test_a_name_that_a_module_answers
     assert_equal [[nil, "last"]], passed("x.send(Owner.pick, rows, :last)")
     assert_equal [nil], passed("Owner::Names.pick.to_proc.call(x)")
+    ["VIA[:rows].call", "$via.fetch(:rows)", "@@via[0].name", "Owner.config.name", "const_get(:NAME)", "Owner.const_get(name).first", "self.class.class_variable_get(:@@name)"].each { assert_equal [[nil, "last"]], passed("x.send(#{_1}, rows, :last)"), _1 }
+    ["name", "pick", "row.name", "@via.name", "self.name"].each { assert_empty passed("x.send(#{_1}, rows, :last)"), _1 }
     ["Store.send(Owner.pick, rows)", "rows.each(&Owner.pick)", "Shellwords.method(:split).to_proc"].each { assert_empty passed(_1), _1 }
   end
 

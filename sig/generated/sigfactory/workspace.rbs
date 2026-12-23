@@ -58,6 +58,8 @@ module Sigfactory
 
     @closed_world: bool
 
+    @library_names: bool
+
     @hypotheses: Array[String]
 
     @closed_world_unread: Hash[String, String]?
@@ -691,6 +693,14 @@ module Sigfactory
     # where the caller has them. A plain project's callers are outside it.
     # @rbs [T] (Array[String], Facts, ?Declarations?) { () -> T } -> T
     def knowing: [T] (Array[String], Facts, ?Declarations?) { () -> T } -> T
+
+    # The place of each send that counts for the names of the app's own
+    # callers alone (GivenNames::PREMISE).
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # : (Array[String], Facts, Declarations) -> Array[[String, Integer]]
+    def named_sends: (Array[String], Facts, Declarations) -> Array[[ String, Integer ]]
 
     # A text that does not parse, or a template of which no one reads the
     # Ruby, counts as one that may name any class it spells.
