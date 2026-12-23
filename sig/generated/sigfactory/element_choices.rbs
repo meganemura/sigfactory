@@ -22,6 +22,10 @@ module Sigfactory
 
     @answers: Hash[untyped, bool]
 
+    @called: Set[[ String, Integer, String ]]
+
+    @stores: Set[[ String, Integer, String ]]
+
     # The word a type uses for a part that nothing is known of.
     OPEN: Regexp
 

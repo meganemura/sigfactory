@@ -47,6 +47,15 @@ class ElementChoicesTest < Minitest::Test
     assert_equal [[6, false]], affected(call("pick", 6, "untyped", node: "hash")).last
   end
 
+  def test_a_store_gives_its_right_side
+    row = Sigfactory::Parameters::Call.new(path: "a.rb", line: 2, name: "[]=", kind: "typed", receiver: "lvar", receiver_type: "::Array[untyped]", reached: ["::Array#[]="],
+                                           arguments: [["int", "::Integer"], ["array", "::Array[untyped]"]], keywords: {}, spread: nil)
+    ["xs[0] = [x]", "xs.[]=(0, [x])"].zip([0, 1]) do |body, held|
+      choices = Sigfactory::ElementChoices.new({ "a.rb" => "def go(xs, x)\n  #{body}\nend\n" }, ->(*) { true })
+      assert_equal held, choices.affected([row]).first.size, body
+    end
+  end
+
   def test_a_sure_choice_holds_nothing
     assert_equal [{}, Set.new, [[3, false]]], affected(call("pick", 3, "::Array[untyped]"), answer: false)
   end

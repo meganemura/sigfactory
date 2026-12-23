@@ -24,6 +24,8 @@ module Sigfactory
     # @rbs @held: HeldLines
     # @rbs @blocks: Hash[[String, Integer, String], Array[bool]]
     # @rbs @answers: Hash[untyped, bool]
+    # @rbs @called: Set[[String, Integer, String]]
+    # @rbs @stores: Set[[String, Integer, String]]
 
     # The word a type uses for a part that nothing is known of.
     OPEN = /\buntyped\b/ #: Regexp
@@ -37,9 +39,13 @@ module Sigfactory
       @choice = choice
       @blocks = {}
       @answers = {}
+      # `xs[0] = [x]` gives its right side, whatever the method returns.
+      @stores = Set.new
+      @called = Set.new #: Set[[String, Integer, String]]
       roots = texts.transform_values { Prism.parse(_1).value } #: Hash[String, Prism::Node]
       @held = HeldLines.new(roots)
       roots.each { |path, root| scan(path, root) }
+      @stores.subtract(@called)
     end
 
     # The defs that hold such a call, each with the reason, and the lines
@@ -51,7 +57,7 @@ module Sigfactory
       reasons = {} #: Hash[[String, Integer], String]
       lines = Set.new #: Set[[String, Integer]]
       calls.each do |call|
-        next unless call.kind == "typed" && open?(call) && chosen?(call)
+        next unless call.kind == "typed" && open?(call) && !@stores.include?([call.path, call.line, call.name]) && chosen?(call)
 
         @held.hold(call.path, call.line, lines).each do |from|
           reasons[[call.path, from]] ||= "the elements of an argument choose what `#{call.name}` on line #{call.line} returns"
@@ -86,11 +92,14 @@ module Sigfactory
 
     #: (String, Prism::Node) -> void
     def scan(path, tree)
+      at = ->(node) { [path, node.location.start_line, node.name.to_s] } #: ^(Prism::CallNode) -> [String, Integer, String]
       nodes = [tree] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         case node
-        when Prism::CallNode then (@blocks[[path, node.location.start_line, node.name.to_s]] ||= []) << !node.block.nil?
+        when Prism::CallNode
+          (node.attribute_write? ? @stores : @called) << at.(node)
+          (@blocks[at.(node)] ||= []) << !node.block.nil?
         when Prism::SuperNode, Prism::ForwardingSuperNode then (@blocks[[path, node.location.start_line, "super"]] ||= []) << !node.block.nil?
         end
       end
