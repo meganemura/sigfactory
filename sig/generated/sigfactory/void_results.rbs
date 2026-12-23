@@ -38,7 +38,7 @@ module Sigfactory
     # what the def at line gives), or "symbol" (written, with no call that
     # takes it for a method). owner is the class self is
     # of there, or the one the checker gave the receiver, NONE for a value
-    # that is no object of the app's, UNKNOWN for one with no type, and ANY where nothing shows it. counts
+    # that is no object of the app's, UNKNOWN for one the checker gave no type, and ANY where nothing shows it. counts
     # is how many positional arguments the call may pass, nil where that is
     # not shown, keys says that it writes a keyword, and open that it
     # reaches no private method.
@@ -193,6 +193,10 @@ module Sigfactory
 
     @defined: Set[String]
 
+    @definitions: Array[Redefined::Definition]
+
+    @remade: Hash[String, bool]
+
     @texts: Hash[String, String]
 
     @holds: ^(String, String) -> bool
@@ -233,8 +237,9 @@ module Sigfactory
     # @rbs words: Array[String]
     # @rbs holds: ^(String, String) -> bool
     # @rbs types: Hash[[String, Integer, String], Array[String]] -- by the path, line, and name of a call, what the checker gave its receivers
-    # : (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]]) -> void
-    def initialize: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[ String, Integer, String ], Array[String]]) -> void
+    # @rbs definitions: Array[Redefined::Definition] -- every definition the texts make
+    # : (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition]) -> void
+    def initialize: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[ String, Integer, String ], Array[String]], ?definitions: Array[Redefined::Definition]) -> void
 
     # The methods whose value nobody reads: the largest set in which each
     # one is only read by another of the set, since a ring of methods that
@@ -295,6 +300,17 @@ module Sigfactory
     # @rbs seen: Array[String]
     # : (String?, String, ^(String?, String) -> bool, ?Array[String]) -> bool
     def reaches?: (String?, String, ^(String?, String) -> bool, ?Array[String]) -> bool
+
+    # Whether the app may answer the name in place of Rails, on any class.
+    # @rbs name: String
+    # : (String) -> bool
+    def replaced?: (String) -> bool
+
+    # The same by another way than a def: an alias, define_method, a string
+    # that is run, or a name that the text computes and spells.
+    # @rbs name: String
+    # : (String) -> bool
+    def remade?: (String) -> bool
 
     # Whether an around callback of the app drops what the action gives it,
     # or gives it back to Rails, which drops it.

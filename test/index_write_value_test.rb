@@ -35,7 +35,10 @@ class IndexWriteValueTest < Minitest::Test
         lines = File.readlines("#{dir}/sig/sigfactory/cart.rbs").grep(/def (write|call|keep):/)
         assert_equal 3, lines.size
         expected = flag ? "::String" : "untyped"
-        assert lines.all? { _1.chomp.end_with?("-> #{expected}") }, lines.join
+        # `keep` gives the value it is handed, whatever the switch says.
+        kept, others = lines.partition { _1.include?("def keep") }
+        assert others.all? { _1.chomp.end_with?("-> #{expected}") }, lines.join
+        assert kept.all? { _1.chomp.end_with?(flag ? "-> ::String" : "-> Value") }, lines.join
       end
     end
   ensure

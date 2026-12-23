@@ -159,6 +159,24 @@ class VoidResultsTest < Minitest::Test
     assert_equal %w[halt show], reader.dropped(found, ->(one, other) { one == other }).map(&:name)
   end
 
+  # Ruby runs the body a class holds under the name, however it came there.
+  def test_a_macro_that_the_app_makes_is_not_the_one_of_rails
+    uses = { "before_action" => "before_action { halt }", "rescue_from" => "rescue_from(Missing) { halt }", "rate_limit" => "rate_limit to: 1, with: -> { halt }" }
+    uses.each do |name, use|
+      [
+        "def self.#{name}(*) = keep(yield)", "class << self\n alias #{name} keep\nend", "class << self\n alias_method :#{name}, :keep\nend", "singleton_class.alias_method :#{name}, :keep",
+        "define_singleton_method(:#{name}) { |*, &block| keep(block) }", "class << self\n define_method(\"#{name}\") { |*, &block| keep(block) }\nend", "class_eval \"def self.#{name}(*) = keep(yield)\"",
+        "%w[#{name}].each { |one| define_singleton_method(one) { |*, &block| keep(block) } }", "NAME = :#{name}\n define_singleton_method(NAME) { |*, &block| keep(block) }"
+      ].each { |made| refute callback("#{made}\n #{use}"), made }
+      assert callback("define_singleton_method(:other) { 1 }\n #{use}")
+      refute callback("extend Held\n #{use}", texts: { "b.rb" => "module Held\n  alias #{name} keep\nend\n" })
+    end
+    answers = "def go\n respond_to { |format| format.html { halt } }\n 1\nend\n"
+    ["alias respond_to keep", "define_method(:respond_to) { |*| keep(super()) }"].each { refute callback("#{answers}#{_1}"), _1 }
+    refute callback("def go\n halt\n 1\nend\ndef ask = params[:halt]\nalias params keep")
+    refute controller("define_method(:process_action) { |*| keep(super()) }"), "it may read what the action gives"
+  end
+
   def test_a_key_of_the_request_names_no_method
     go = "def go\n halt\n 1\nend\n"
     assert callback("#{go}def ask = params[:halt]")
@@ -171,10 +189,11 @@ class VoidResultsTest < Minitest::Test
     assert controller("before_action :go, only: :show\n rate_limit to: 1, only: %i[show]\n after_action(only: [:show]) { 1 }\ndef go = tick")
     assert controller("def go\n render :show\n 1\nend\ndef gone\n redirect_to action: :show\nend")
     other = "def go\n other.show.to_s\n 1\nend"
-    assert controller(other), "its value is untyped there, whatever it is"
+    refute controller(other), "the checker was not asked, and the object may be a page"
     refute controller("def go\n show.to_s\n 1\nend")
     assert controller(other.sub("other.show", "Order.show")), "a class, and an action is no method of one"
     assert controller(other.sub("show", "show(1)")), "an action takes no argument"
+    refute controller("", texts: { "b.rake" => "task(:go) { a = ShopsController.new.show }\n" })
     { ["::Order"] => true, ["(::Order | nil)", "singleton(::ShopsController)"] => true, ["::Array[untyped]"] => true, ["untyped"] => true, ["untyped", "::ShopsController"] => false, ["::ShopsController"] => false,
       ["::Object"] => false, ["::_Shown"] => false, ["(::Order & ::Shown)"] => false }.each do |types, kept|
       assert_equal kept, controller(other, types: { ["a.rb", 4, "show"] => types }), types.inspect
@@ -182,7 +201,8 @@ class VoidResultsTest < Minitest::Test
     refute controller("def go\n a = show\n 1\nend")
     refute controller("def go = show")
     help = { "b.rb" => "module Help\n  def go = controller.show\nend\n" }
-    assert controller("", texts: help)
+    refute controller("", texts: help)
+    assert controller("", texts: help, types: { ["b.rb", 2, "show"] => ["untyped"] }), "its value is untyped there, whatever it is"
     refute controller("", texts: help, types: { ["b.rb", 2, "show"] => ["::ShopsController"] })
     refute controller("", texts: { "b.rb" => "class Below < ShopsController\n  def show\n    a = super\n  end\nend\n" })
     assert controller("", texts: { "b.rb" => "class Below < ShopsController\n  def show\n    super\n    1\n  end\nend\n" })
