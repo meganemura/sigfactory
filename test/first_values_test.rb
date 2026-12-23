@@ -3,9 +3,10 @@
 require "test_helper"
 
 # A local hash or list that a def writes out and then changes, or whose keys
-# hold values of several classes. Ruby runs each line that is not marked;
+# hold values of several classes, and a local that a block or a rescue writes
+# again. Ruby runs each line that is not marked;
 # the marked ones raise, or say another type than a person wrote there.
-class GrownLiteralsTest < Minitest::Test
+class FirstValuesTest < Minitest::Test
   SLIPS = <<~'RUBY'
     class Slip
       def options(list)
@@ -72,6 +73,42 @@ class GrownLiteralsTest < Minitest::Test
       end
 
       def fill(params) = params
+
+      def found
+        found = nil
+        Order.find_each { |order| found = order if order.note }
+        found.total # wrong
+        found&.total
+        return unless found
+
+        found.total
+      end
+
+      def last(list)
+        last = nil
+        Order.find_each { |order| last = order }
+        return if last.nil?
+
+        last.ttoal # wrong
+      end
+
+      def kept(list)
+        error = nil
+        begin
+          list.size
+        rescue NameError => e
+          error = e
+        end
+        puts error&.message
+        raise error if error
+      end
+
+      def sum(orders)
+        sum = 0
+        sum.upcase # wrong
+        orders.each { |order| sum = order.sum }
+        sum.upcase
+      end
 
       def signed
         rows = { a: 1 } #: Hash[Symbol, Integer]
