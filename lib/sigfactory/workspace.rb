@@ -3070,7 +3070,7 @@ module Sigfactory
       changers = CapturedSelf::CHANGES | self_changers(project, writer)
       turned = texts.transform_values { CapturedSelf.scan(_1, changers) }
       away = turned.flat_map { |path, found| found.returns.map { "#{path}:#{_1}" } }
-      capturing = turned.reject { |_, found| found.captures.empty? }
+      capturing = turned.reject { |_, found| found.captures.empty? && found.copies.empty? }
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
                                     booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_set(&:name) } unless plain?))
@@ -3204,7 +3204,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           collections.defs.include?([row.path, row.line]) ? row.with(body: "untyped", input: "mutable array") : row
         end
         unfollowed, unfollowed_lines, loose = unfollowed_locals(project, reassigned, typed, literal_exits)
-        captured, captured_lines = captured_selves(project, capturing)
+        captured, captured_lines = captured_selves(project, capturing, observed)
         # The holds of every rule but the collections': a write that stands
         # apart from its def's collections still answers to them
         # (SIGFACTORY_COLLECTION_WRITES=1).
@@ -3910,23 +3910,30 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     end
 
     # The defs with a local whose type says self, read in a block that runs
-    # on another self (CapturedSelf), each with why, and the lines of the
-    # calls and writes around such a read.
+    # on another self or written in a block, and the defs that copy a class
+    # (CapturedSelf), each with why, and the lines of the calls and writes
+    # in them.
     # @rbs project: Project | ScarpProject
     # @rbs capturing: Hash[String, CapturedSelf::Found]
-    #: (Project | ScarpProject, Hash[String, CapturedSelf::Found]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
-    def captured_selves(project, capturing)
+    # @rbs calls: Array[Parameters::Call]
+    #: (Project | ScarpProject, Hash[String, CapturedSelf::Found], Array[Parameters::Call]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def captured_selves(project, capturing, calls)
       defs = {} #: Hash[[String, Integer], String]
       lines = Set.new #: Set[[String, Integer]]
       return [defs, lines] if capturing.empty?
 
       types = {} #: Hash[String, Hash[[Integer, Integer], String]]
       project.local_writes(capturing.keys).each { (types[_1.path] ||= {})[[_1.line, _1.column]] = _1.type }
+      copied = calls.select { CapturedSelf::COPIES.include?(_1.name) }.group_by { [_1.path, _1.line] }.transform_values { |rows| rows.map(&:receiver_type) }
       capturing.each do |path, found|
         known = types.fetch(path) { {} } #: Hash[[Integer, Integer], String]
         found.captures.select { CapturedSelf.held?(_1, known) }.each do |capture|
-          defs[[path, capture.line]] = "a block that runs on another self reads a local that may hold this object, whose type the checker takes for that self's"
+          defs[[path, capture.line]] = "a block that may run on another self reads or writes a local that may hold this object, and the checker takes one self for the other"
           capture.lines.each { lines << [path, _1] }
+        end
+        found.copies.select { CapturedSelf.class?(_1, copied.fetch([path, _1.at], [])) }.each do |copy|
+          defs[[path, copy.line]] = "it copies a class, and the checker takes the copy for the class"
+          copy.lines.each { lines << [path, _1] }
         end
       end
       [defs, lines]
@@ -3940,7 +3947,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     def self_changers(project, writer)
       own = Declarations.app_files(@root).map { File.read(File.join(@root, _1), encoding: "UTF-8") }
       libraries = Declarations.library_files(project.libraries(File.join(SIGNATURES, "x.rbs"))).map(&:last)
-      [*own, *writer.files.values, *libraries].select { _1.include?("[self:") }.reduce(Set.new) { |names, text| names | CapturedSelf.changers(text) } #: Set[Symbol]
+      Declarations.other_selves([*own, *writer.files.values, *libraries])
     end
 
     # Whether every exit of the def at place leaves unread each local this
