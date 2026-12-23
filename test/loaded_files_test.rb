@@ -76,4 +76,20 @@ class LoadedFilesTest < Minitest::Test
       end
     end
   end
+
+  # A Procfile, a Makefile, a crontab, a workflow, and a list of jobs hand
+  # Ruby to a program, and nothing else of them is code.
+  def test_the_code_that_a_file_gives_a_program_to_run
+    given = ->(path, text) { Sigfactory::LoadedFiles.commands(path, text) }
+    assert_equal "\n;Shelf.sweep(1);", given.("Procfile", "web: bin/puma\nclock: bin/rails runner \"Shelf.sweep(1)\"\n")
+    assert_equal ";Shelf.sweep(\"a\") # && echo done", given.("Procfile", "clock: rails r \"Shelf.sweep(\\\"a\\\")\" && echo done\n")
+    assert_equal "\n;a = 1;;Shelf.sweep(a);", given.("Makefile", "sweep:\n\truby -Ilib -r./shelf -e 'a = 1' -e 'Shelf.sweep(a)'\n")
+    assert_equal "; Shelf.sweep >> log/cron.log", given.("config/crontab", "0 1 * * * cd /app && bin/rails runner -e production Shelf.sweep >> log/cron.log\n")
+    assert_equal "\n;# - <<'RUBY'\n    Shelf.sweep\n", given.(".github/workflows/sweep.yml", "  run: |\n    bin/rails runner - <<'RUBY'\n    Shelf.sweep\n    RUBY\n")
+    assert_equal "\n\n;Shelf.sweep", given.("config/recurring.yml", "production:\n  sweep:\n    command: \"Shelf.sweep\"\n    schedule: every hour\n")
+    assert_equal "\n;\n      a = 1\n      Shelf.sweep(a)", given.("config/recurring.yml", "  sweep:\n    command: |\n      a = 1\n      Shelf.sweep(a)\n    schedule: every hour\n")
+    assert_nil given.("README.md", "Run `bin/rails runner \"Shelf.sweep\"`.\n")
+    assert_nil given.("docker-compose.yml", "    command: bundle exec puma\n")
+    assert_nil given.("Makefile", "all:\n\truby test/all.rb\n\tgrep \"a\" -e b\n\tbin/rails routes\n")
+  end
 end

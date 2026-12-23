@@ -225,6 +225,9 @@ module Sigfactory
     # `private :price` does not call price.
     VISIBILITY = %w[private public protected private_constant].freeze #: Array[String]
 
+    # Calls that ask whether a method is there and hand it to nobody.
+    ASKING = %w[respond_to? method_defined? public_method_defined? private_method_defined? protected_method_defined?].freeze #: Array[String]
+
     # The ones among them that open a private method to a receiver.
     PUBLISHING = %w[public protected].freeze #: Array[String]
 
@@ -353,7 +356,7 @@ module Sigfactory
           words.each do |word|
             next unless word.include?("\0") && word.match?(/[^\0]/)
 
-            found << [/\A#{word.split("\0", -1).map { Regexp.escape(_1) }.join("\\w*")}\z/, "#{path}:#{node.location.start_line}"]
+            found << [/\A#{word.split("\0", -1).map { Regexp.escape(_1) }.join(".*")}\z/, "#{path}:#{node.location.start_line}"]
           end
         end
         found
@@ -364,7 +367,7 @@ module Sigfactory
     # null character where a value is put in.
     # @rbs parts: Array[Prism::Node]
     #: (Array[Prism::Node]) -> Array[String]
-    def self.spelled_words(parts) = filled(parts).scan(/[a-zA-Z_\0][\w\0]*[?!=]?/).map(&:to_s).uniq
+    def self.spelled_words(parts) = filled(parts).scan(/[a-zA-Z_\0[^\x00-\x7F]][\w\0[^\x00-\x7F]]*[?!=]?/).map(&:to_s).uniq
 
     # The text of an interpolated string with a null character where a
     # value is put in, and a space for one the text writes itself.
@@ -713,7 +716,7 @@ module Sigfactory
     #: (Hash[String, String]) -> Hash[String, String]
     def self.words(texts)
       found = {} #: Hash[String, String]
-      texts.each { |path, text| text.scrub.scan(/@?[a-zA-Z_][a-zA-Z0-9_]*[?!]?/) { |word| found[word.to_s] ||= path } }
+      texts.each { |path, text| text.scrub.scan(/@?#{Literal::WORD}[?!]?/o) { |word| found[word.to_s] ||= path } }
       found
     end
 
@@ -1387,6 +1390,7 @@ module Sigfactory
       when Prism::AliasMethodNode
         copy = node.new_name
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: copy.is_a?(Prism::SymbolNode) ? copy.unescaped : nil, how: "given", passes: nil, around: [])
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "run", passes: nil, around: []) if evaluates?(node.old_name)
       when Prism::ArgumentsNode
         node.arguments.each { walk(_1, nesting, path, found, quiet, blocked, frame) }
         return
@@ -1609,10 +1613,23 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> Array[String?]
     def self.run_words(node)
-      return [] unless ClosedWorld::STRING_EVALS.include?(node.name)
-
-      code = node.arguments&.arguments&.first or return []
+      given = node.arguments&.arguments || []
+      if IMMEDIATE.include?(node.name.to_s) && evaluates?(given.first)
+        given = given.drop(1)
+      elsif !ClosedWorld::STRING_EVALS.include?(node.name)
+        # A call by another name, a Method object, or a fold takes the string.
+        handed = [*given, node.block&.then { _1.is_a?(Prism::BlockArgumentNode) ? _1.expression : nil }].any? { evaluates?(_1) }
+        return handed && !ASKING.include?(node.name.to_s) && !COMPARING.include?(node.name.to_s) && !VISIBILITY.include?(node.name.to_s) ? [nil] : []
+      end
+      code = given.first or return []
       code_words(code)
+    end
+
+    # Whether the node names one of the calls that run a string as code.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.evaluates?(node)
+      (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && ClosedWorld::STRING_EVALS.include?(Literal.symbol(node.unescaped))
     end
 
     # The names that Rails makes of what a class macro takes and calls with
@@ -1681,21 +1698,23 @@ module Sigfactory
           return [nil] if BY_NAME.include?(node.name.to_s) && !named_plainly?(node)
 
           calls << node.name.to_s
+        when Prism::DefNode then calls << node.name.to_s
         when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode, Prism::CallTargetNode,
              Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode
           calls.concat(written(node))
         end
       end
-      code.scan(/[a-zA-Z_]\w*[?!]?/).map(&:to_s) | calls | names.filter_map(&:name)
+      code.scan(/#{Literal::WORD}[?!]?/o).map(&:to_s) | calls | names.filter_map(&:name)
     end
 
-    # Whether each name of a method that the call is given is a literal.
+    # Whether each name of a method that the call is given is a literal. One
+    # that is given none, as `request.method`, takes no name.
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> bool
     def self.named_plainly?(node)
       given = node.arguments&.arguments || []
       given = given.take(1) unless node.name == :alias_method
-      !given.empty? && given.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+      given.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
     end
 
     # The calls that give a file's text, each file of the app being read on

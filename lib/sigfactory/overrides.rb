@@ -139,6 +139,7 @@ module Sigfactory
     # @rbs @unnamed: String?
 
     # @rbs @spec_words: Set[String]
+    # @rbs @matchers: Set[Prism::Node]
     # @rbs @taken: Hash[String, String]
     # @rbs @taken_any: String?
     # @rbs @spread: Hash[String?, String]
@@ -210,6 +211,8 @@ module Sigfactory
       @fresh = {}
       @class_known = !held.include?("Class")
       @spread_first = Set.new
+      @matchers = Set.new.compare_by_identity
+      trees.each { |path, tree| @matchers.merge(ClosedWorld.matchers(path, tree)) }
       trees.each { |path, tree| spread_in(path, tree, nil, false) }
       # A constant that is written with a value names a class made there, or
       # another name of any.
@@ -637,6 +640,7 @@ module Sigfactory
         elsif sent || (Outline::MIXERS.include?(mixer) && (own ? moved || home.nil? : !CONSTANT.match?(receiver&.slice.to_s)))
           sent ? given.drop(1) : given
         end
+        mixed = nil if @matchers.include?(node)
         made = @class_known && !sent && given.one? && Outline::MIXERS.include?(mixer) && FRESH.match?(receiver&.slice.to_s)
         mixed&.each do |each|
           module_name = each.nil? || each.is_a?(Prism::SelfNode) ? home : (last(each.slice) if CONSTANT.match?(each.slice))
