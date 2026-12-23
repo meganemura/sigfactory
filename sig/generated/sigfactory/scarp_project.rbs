@@ -12,6 +12,8 @@ module Sigfactory
 
     self.@results_supported: bool
 
+    self.@exact_joins_supported: bool
+
     self.@with_fixes_supported: bool
 
     @refusals: KeptRefusals
@@ -70,6 +72,15 @@ module Sigfactory
     # does not know.
     # : () -> bool
     def self.with_fixes_supported?: () -> bool
+
+    # Whether the installed scarp binary knows `--exact-joins`, which joins
+    # types as SteepJoins does. Body inference asks for it, a check never.
+    # : () -> bool
+    def self.exact_joins_supported?: () -> bool
+
+    # The usage line of the installed scarp binary, which names its flags.
+    # : () -> String
+    def self.flags: () -> String
 
     # Whether a local's type holds elements a stored value can widen: a
     # class with type arguments, a tuple, or a record, alone or in a union,
@@ -257,9 +268,9 @@ module Sigfactory
     def true_calls: (Array[String]) -> Set[[ String, Integer, Integer, String ]]
 
     # This project where scarp prints results with the facts the rounds
-    # read, else a Steep project that reads the files as this one does.
-    # Without the facts a result can be close, and sigfactory writes a type
-    # exact or not at all.
+    # read and joins types as they need (SteepJoins), else a Steep project
+    # that reads the files as this one does. Without either a result can be
+    # close, and sigfactory writes a type exact or not at all.
     # : () -> Project
     def answering_results: () -> Project
 

@@ -60,6 +60,14 @@ module Steep
     def method_name: () -> Symbol
   end
 
+  # Its own methods that sigfactory wraps (SteepJoins).
+  class TypeConstruction
+    def union_type: (*untyped) -> untyped
+    def union_type_unify: (*untyped) -> untyped
+    def no_subtyping?: (sub_type: untyped, super_type: untyped, **untyped) -> untyped
+    def type_hash: (untyped, hint: untyped) -> untyped
+  end
+
   class Typing
     class UnknownNodeError < StandardError
     end
@@ -126,6 +134,7 @@ module Steep
 
       module Hash
         def self.instance_type: (untyped key, untyped value) -> untyped
+        def self.instance_type?: (untyped) -> boolish
       end
 
       module Symbol
@@ -139,6 +148,14 @@ module Steep
       end
 
       class Any
+        def self.instance: () -> untyped
+      end
+
+      class Top
+        def self.instance: () -> untyped
+      end
+
+      class Bot
       end
 
       class Tuple

@@ -25,6 +25,7 @@ require_relative "outline"
 require_relative "reassigned"
 require_relative "frame_writes"
 require_relative "next_values"
+require_relative "rest_keys"
 require_relative "repeated_reads"
 require_relative "overrides"
 require_relative "parameters"
@@ -2877,6 +2878,7 @@ module Sigfactory
       # checker takes as given: the rounds read the text without them
       # (Asserted), so a body gives only the type its code gives.
       project.plain_inference(true) if plain?
+      project.exact_joins(true)
       project.generic_tails(true) if ENV["SIGFACTORY_GENERIC_TAIL"] == "1"
       checked = project.checked_files.select { _1.end_with?(".rb") }
       key = results_key(facts, checked + project.dependency_signatures)
@@ -3020,6 +3022,10 @@ module Sigfactory
         used = MemoEnds.used(text)
         used.defs.each { |line, why| early[[path, line]] ||= why }
         used.lines.each { early_lines << [path, _1] }
+        # So does a def that may give a key of its `**rest` out (RestKeys).
+        keyed = RestKeys.scan(text)
+        keyed.defs.each { |line, why| early[[path, line]] ||= why }
+        keyed.lines.each { early_lines << [path, _1] }
       end
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
@@ -3347,6 +3353,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       decisions = with_bot(decisions, methods, opened, texts, writer, facts) if ENV["SIGFACTORY_BOT_RESULTS"] == "1"
       if check && seen && ENV["SIGFACTORY_INTERFACES"] == "1"
         open = redefined.merge(named)
+        # The interfaces are held to what a check says, and a check joins
+        # types as the checker does.
+        project.exact_joins(false)
         decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, apart, seen[1], doubted, open) do |tried|
           project.returning_nil(false)
           write_wanted(writer.files_for(tried, hypotheses: @hypotheses))
@@ -3365,6 +3374,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       project.returning_nil(false)
       project.plain_inference(false) if plain?
       project.generic_tails(false)
+      project.exact_joins(false)
     end
 
     # What Results says of a result that every hold on its method let
@@ -3687,8 +3697,12 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       definitions = Redefined.definitions(whole)
       known.makes.merge(writer.makers(definitions))
       held = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
-      needs = Needs.new(texts, Interfaces.targets(calls, doubted, known), once: Interfaces.once(calls, whole), replaced: Interfaces.replaced(definitions, whole, held))
-      rows, refused = Interfaces.candidates(needs, known)
+      targets = Interfaces.targets(calls, doubted, known)
+      replaced = Interfaces.replaced(definitions, whole, held)
+      needs = Needs.new(texts, targets, once: Interfaces.once(calls, whole), replaced:)
+      any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
+                                                 narrowed: Interfaces.narrowed(calls, doubted), classes: Interfaces.classes(facts.namespaces.map(&:name), replaced))
+      rows, refused = Interfaces.candidates(needs, known, any)
       return refused if rows.empty?
 
       # Read only where a caller is refused, since it reads all of the code.
@@ -4153,15 +4167,21 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       FileUtils.mkdir_p(File.dirname(path))
       names = Interfaces.names(decisions.interfaces)
       needed = decisions.interfaces.select { Interfaces.at_every_call?(_1) }.filter_map { |each| (type = Interfaces.type(each, names)) && [[each.owner, each.method, each.parameter], type] }.to_h #: Hash[[String, String, String], String?]
+      free = decisions.interfaces.select { Interfaces.any?(_1) }.to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
       # A row that the calls gave no type keeps its reason beside the
-      # interface: no call decided it.
+      # interface, or beside the mark that it takes any value: no call
+      # decided it.
       parameters = decisions.parameters.map do |each|
-        type = needed[[each.owner, each.method, each.parameter]]
-        type ? each.to_h.merge(interface: type) : each.to_h
+        spot = [each.owner, each.method, each.parameter] #: [String, String, String]
+        type = needed[spot]
+        if type then each.to_h.merge(interface: type)
+        elsif each.type.nil? && free.include?(spot) then each.to_h.merge(any: true)
+        else each.to_h
+        end
       end
       written = { key: key, methods: decisions.methods.map { |decision| decision.pure ? decision.to_h : decision.to_h.except(:pure) }, variables: decisions.variables.map(&:to_h),
                   parameters: parameters, hypotheses: @hypotheses } #: Hash[Symbol, untyped]
-      written[:interfaces] = decisions.interfaces.map { |each| each.to_h.merge(given: each.given.map(&:to_h)) } unless decisions.interfaces.empty?
+      written[:interfaces] = decisions.interfaces.map { |each| each.to_h.merge(given: each.given.map(&:to_h), **(Interfaces.any?(each) ? { any: true } : {})) } unless decisions.interfaces.empty?
       text = JSON.pretty_generate(written)
       File.write(path, "#{text}\n")
     end

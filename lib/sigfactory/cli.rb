@@ -16,6 +16,7 @@ require_relative "joined_tables"
 require_relative "literal_constants"
 require_relative "wide_arguments"
 require_relative "workspace"
+require_relative "yielded_values"
 require_relative "presented"
 require_relative "project"
 require_relative "line_advice"
@@ -262,6 +263,8 @@ module Sigfactory
         parameters = done.decisions.parameters.count(&:type)
         said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies, " \
                 "and #{count(parameters, "parameter")} from their calls, in #{count(done.rounds, "round")}"
+        asked = done.decisions.interfaces
+        said << "gave #{count(asked.count { Interfaces.at_every_call?(_1) }, "parameter")} an interface of what the body needs; #{asked.count { Interfaces.any?(_1) }} more take any value" unless asked.empty?
         said << "wrote void for #{count(unread, "method")} whose value no call by name reads" unless unread.zero?
         said << "wrote bot for #{count(stops, "method")} that always #{stops == 1 ? "raises" : "raise"}" unless stops.zero?
         said << "the types still changed after #{Workspace::ROUNDS} rounds; the ones that changed in the last round stay untyped" if done.bounded
@@ -371,6 +374,18 @@ module Sigfactory
       Declarations.read(@workspace.root, project.libraries(SIGNATURE), cache: File.join(@workspace.root, Workspace::CACHE))
     end
 
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Project, Facts) -> AnsweringClasses
+    def answering_classes(project, facts)
+      declared = lambda do
+        # Each name with the modules it is in, which the library has as well.
+        outside = (facts.outside || []).flat_map { |row| (parts = row.namespace.name.split("::")).each_index.map { parts.first(_1 + 1).join("::") } }
+        declarations(project).names.to_set.merge(outside)
+      end #: ^() -> Set[String]
+      AnsweringClasses.new(facts, ->(path) { text_of(path) }, declared: declared) { outlines(project, facts) }
+    end
+
     # The classes and modules of the code the Steepfile checks and the
     # autoloaders do not load.
     # @rbs project: Project
@@ -440,7 +455,7 @@ module Sigfactory
       end
       wanted = scope(paths, project, facts) or return 2
       checked = checked(project, facts, wanted, untyped: !shelf.nil?)
-      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, AnsweringClasses.new(facts, ->(path) { text_of(path) }) { outlines(project, facts) }))
+      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts)))
       found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
       report(result, json: json, shelf: !shelf.nil?, reads: reads)
@@ -642,7 +657,7 @@ module Sigfactory
     end
 
     # The text of a file of the app's, nil when there is none, or the one the
-    # checker reads in its place (past_raises), so what is asked of the text
+    # checker reads in its place (in_other_forms), so what is asked of the text
     # and what the checker says of it speak of one text.
     # @rbs path: String
     #: (String) -> String?
@@ -1218,7 +1233,7 @@ module Sigfactory
     #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose(project, facts, denied, unsaved, paths, untyped:)
       checked = checked(project, facts, paths, untyped: untyped)
-      explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, AnsweringClasses.new(facts, ->(path) { text_of(path) }) { outlines(project, facts) })
+      explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts))
     end
 
     # What the checker says of the files, without the refusals of a call on an
@@ -1232,7 +1247,7 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
-      found = without_ranged_rand(project, past_raises(project, untyped, paths), paths)
+      found = without_ranged_rand(project, in_other_forms(project, untyped, paths), paths)
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
         # Tests that the check leaves out run in no process of the app.
         files = ruby_texts(project)
@@ -1276,29 +1291,20 @@ module Sigfactory
       found.reject { |row, _| gone.include?(row) }
     end
 
-    # The diagnostics with those of each file that holds
-    # `note ||= raise("no note")`, where the checker refused a `bot`, as it
-    # gives them for the text that says the same with `or` (OrRaise). Each
-    # later pass reads that text too, for in the file's own the local is a
-    # `bot`, on which it would find no refusal left.
+    # The diagnostics of the files, where one that holds a form the checker
+    # does not follow is read as a text that says the same in another form:
+    # `note ||= raise("no note")` where it refused a `bot` (OrRaise), and a
+    # block that takes the first of two values (YieldedValues). Each later
+    # pass reads that text too, for what the checker says of the file's own
+    # tells it nothing: the local is a `bot` there, or the value a pair.
     # @rbs project: Project
     # @rbs untyped: bool
     # @rbs paths: Array[String]
     #: (Project, bool, Array[String]) -> Array[[Diagnostic, (Call | Read)?]]
-    def past_raises(project, untyped, paths)
+    def in_other_forms(project, untyped, paths)
       project.saying_anew(@said_anew = {}) if @said_anew.any?
       checked = project.diagnostics(paths, untyped: untyped)
-      refused = checked.map(&:first).select { OrRaise.refused?(_1) }.map(&:path).uniq
-      return checked if refused.empty?
-
-      held = refused.select { _1.end_with?(".rb") }.to_h { [_1, text_of(_1) || ""] }.select { |_, text| OrRaise.may?(text) }
-      return checked if held.empty?
-
-      code = @workspace.other_texts([])
-      own = code.each_value.flat_map { OrRaise.defined_in(_1) }
-      own |= OrRaise::NAMES.select { |name| held.each_value.any? { _1.include?(name.to_s) } && ClosedWorld.may_replace?(code, name.to_s) }
-      calls = project.calls(held.keys).group_by(&:path)
-      texts = held.to_h { |path, text| [path, OrRaise.rewrite(text, calls.fetch(path, []), own)] }.reject { |path, text| text == held.fetch(path) }
+      texts = other_forms(project, checked.map(&:first), paths)
       return checked if texts.empty?
 
       project.saying_anew(texts)
@@ -1312,6 +1318,30 @@ module Sigfactory
       @said_anew = texts
       rows = checked.reject { |row, _| texts.key?(row.path) } + after.select { |row, _| texts.key?(row.path) }
       rows.each_with_index.sort_by { |row, at| [row.first.path, at] }.map(&:first)
+    end
+
+    # The files that hold such a form, each with the text in the other one.
+    # @rbs project: Project
+    # @rbs rows: Array[Diagnostic]
+    # @rbs paths: Array[String]
+    #: (Project, Array[Diagnostic], Array[String]) -> Hash[String, String]
+    def other_forms(project, rows, paths)
+      read = project.checked_files.select { _1.end_with?(".rb") && (paths.empty? || paths.include?(_1)) }.to_h { [_1, text_of(_1) || ""] }
+      raising = read.slice(*rows.select { OrRaise.refused?(_1) }.map(&:path)).select { |_, text| OrRaise.may?(text) }
+      pairs = read.select { |_, text| text.valid_encoding? && text.match?(YieldedValues::MAY) }
+      return {} if raising.empty? && pairs.empty?
+
+      calls = project.calls(raising.keys | pairs.keys).group_by(&:path)
+      code = @workspace.other_texts([])
+      own = [] #: Array[Symbol]
+      unless raising.empty?
+        own = code.each_value.flat_map { OrRaise.defined_in(_1) }
+        own |= OrRaise::NAMES.select { |name| raising.each_value.any? { _1.include?(name.to_s) } && ClosedWorld.may_replace?(code, name.to_s) }
+      end
+      texts = raising.to_h { |path, text| [path, OrRaise.rewrite(text, calls.fetch(path, []), own)] }.reject { |path, text| text == raising.fetch(path) }
+      # Both keep the lines, which are all that a call says of its place.
+      taken = pairs.merge(texts.slice(*pairs.keys)).filter_map { |path, text| (written = YieldedValues.new(text, calls.fetch(path, [])).written) && [path, written] }.to_h
+      taken.empty? || !YieldedValues.own?(code) ? texts : texts.merge(taken)
     end
 
     # The diagnostics without the refusals of a nil that `rand` of a range

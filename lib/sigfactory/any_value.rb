@@ -1,0 +1,346 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "needs"
+
+module Sigfactory
+  # The parameters that take any value: no read of the parameter asks for a
+  # method that some object lacks, keeps the value, or hands it to code that
+  # is not read here. Nothing is missing in the signature of such a one, and
+  # no class could be written there without refusing a call that runs. It is
+  # pure: the methods and what each call surely reaches in, the parameters
+  # out. It knows Prism and nothing of the checker, files, or Rails.
+  #
+  # Needs says what every way through a body asks; this says that no way
+  # asks. So each read has to be of a form listed here, and any other form
+  # settles nothing. A parameter that another method of the app takes counts
+  # when that method takes any value there. Methods that only hand a value to
+  # each other ask nothing of it, so a parameter is held to take any value
+  # until a read says no.
+  class AnyValue
+    # Methods whose answer needs nothing of the value but to be an object,
+    # and does not hold it, each called with what every object takes there
+    # (fits?): `to_s(16)` asks for a number.
+    ANSWERS = %i[! nil? is_a? kind_of? instance_of? respond_to? to_s inspect == != equal? eql? === hash object_id frozen? blank? present?].to_set.freeze #: Set[Symbol]
+
+    # Methods that give the value back, so what is done with their answer is
+    # done with the value. `try` asks first whether the value has the method,
+    # and what it answers is what a method of the value gives.
+    KEEPS = %i[presence itself freeze try].to_set.freeze #: Set[Symbol]
+
+    # Tests of the value's class.
+    KINDS = %i[is_a? kind_of? instance_of?].to_set.freeze #: Set[Symbol]
+
+    # Calls that end the run. A body with one may refuse a value itself, as
+    # `raise ArgumentError unless x.is_a?(String)` does, and then a type
+    # could be written there.
+    ENDS = %i[raise fail throw exit exit! abort].to_set.freeze #: Set[Symbol]
+
+    # Comparisons, which take any object on the right where the receiver's
+    # are Ruby's or Active Record's.
+    COMPARES = %i[== != equal? eql?].to_set.freeze #: Set[Symbol]
+
+    # Classes and modules of Ruby whose `===` asks nothing of any object.
+    CLASSES = %w[String Symbol Integer Float Numeric Array Hash Set Range Regexp Proc Class Module NilClass TrueClass FalseClass Time Date DateTime Enumerable Comparable].to_set.freeze #: Set[String]
+
+    # Calls that may read a local by its name.
+    FRAMES = %i[binding eval instance_eval class_eval module_eval instance_exec local_variable_get local_variables].to_set.freeze #: Set[Symbol]
+
+    # Nodes that give the value of a part of them, or hold it in a value that
+    # goes where they go.
+    PARTS = [Prism::StatementsNode, Prism::ParenthesesNode, Prism::ElseNode, Prism::AndNode, Prism::OrNode, Prism::BeginNode, Prism::EnsureNode,
+             Prism::ArrayNode, Prism::HashNode, Prism::AssocNode, Prism::ImplicitNode].freeze #: Array[Class]
+
+    LITERALS = [Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::RegularExpressionNode].freeze #: Array[Class]
+
+    # While a def is read for one parameter, @names holds the locals that may
+    # hold the value, and @handed the parameters of other methods that take
+    # it. @alone is the parameter's own name where the def writes nothing
+    # else into it.
+
+    # @rbs @methods: Hash[String, Array[Needs::Method]]
+    # @rbs @targets: ^(String, Prism::CallNode) -> Array[String]
+    # @rbs @everyone: ^(String) -> bool
+    # @rbs @equals: ^(String, Prism::CallNode) -> bool
+    # @rbs @narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool
+    # @rbs @classes: ^(String) -> bool
+    # @rbs @held: Hash[[String, Needs::place], bool]
+    # @rbs @names: Set[Symbol]
+    # @rbs @alone: Symbol?
+    # @rbs @handed: Set[[String, Needs::place]]
+    # @rbs @path: String
+    # @rbs @ending: Set[String]
+
+    # @rbs methods: Hash[String, Array[Needs::Method]]
+    # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
+    # @rbs everyone: ^(String) -> bool -- whether every object answers a name in public
+    # @rbs equals: ^(String, Prism::CallNode) -> bool -- whether a comparison takes any object on its right
+    # @rbs narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
+    # @rbs classes: ^(String) -> bool -- whether a name is a class of the app with Ruby's own `===`
+    #: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool) -> void
+    def initialize(methods, targets, everyone:, equals: ->(_, _) { false }, narrowed: ->(_, _, _) { false }, classes: ->(_) { false })
+      @methods = methods
+      @targets = targets
+      @everyone = everyone
+      @equals = equals
+      @narrowed = narrowed
+      @classes = classes
+      @names = Set.new
+      @alone = nil
+      @handed = Set.new
+      @path = ""
+      @ending = ending
+      reads = {} #: Hash[[String, Needs::place], Set[[String, Needs::place]]?]
+      methods.each do |key, defs|
+        places = defs.map { Needs.places(_1.node) }
+        (places.first || {}).each_key { |place| reads[[key, place]] = defs.zip(places).map { |each, named| (name = named&.fetch(place, nil)) && read(each, name) }.then { |all| all.include?(nil) ? nil : all.compact.reduce(:|) } }
+      end
+      @held = reads.transform_values { !_1.nil? }
+      loop do
+        lost = @held.select { |spot, held| held && !reads.fetch(spot).to_a.all? { @held.fetch(_1, false) } }
+        break if lost.empty?
+
+        lost.each_key { @held[_1] = false }
+      end
+    end
+
+    # Whether every def of the method takes any value at a place.
+    #: (String key, Needs::place place) -> bool
+    def takes?(key, place) = @held.fetch([key, place], false)
+
+    private
+
+    # The methods that may end the run themselves, by a call of ENDS in them
+    # or in a method of the app that they surely call.
+    #: () -> Set[String]
+    def ending
+      callers = Hash.new { |hash, key| hash[key] = Set.new } #: Hash[String, Set[String]]
+      waiting = [] #: Array[String]
+      @methods.each do |key, defs|
+        defs.each do |each|
+          calls_in(each.node).each do |call|
+            waiting << key if ENDS.include?(call.name)
+            @targets.call(each.path, call).each { callers[_1] << key if @methods.key?(_1) }
+          end
+        end
+      end
+      found = Set.new #: Set[String]
+      while (key = waiting.pop)
+        waiting.concat(callers.fetch(key, Set.new).to_a) if found.add?(key)
+      end
+      found
+    end
+
+    #: (Prism::DefNode node) -> Array[Prism::CallNode]
+    def calls_in(node)
+      found = [] #: Array[Prism::CallNode]
+      queue = node.compact_child_nodes #: Array[Prism::node]
+      while (current = queue.pop)
+        next if current.is_a?(Prism::DefNode)
+
+        found << current if current.is_a?(Prism::CallNode)
+        queue.concat(current.compact_child_nodes)
+      end
+      found
+    end
+
+    # The parameters of other methods that a def hands one of its own to, nil
+    # where a read asks something of it.
+    #: (Needs::Method definition, Symbol name) -> Set[[String, Needs::place]]?
+    def read(definition, name)
+      node = definition.node
+      return nil if frames?(node) || @ending.include?(definition.key)
+
+      @path = definition.path
+      @alone = Needs.rewritten?(node, name) ? nil : name
+      names = Set[name] #: Set[Symbol]
+      loop do
+        @names = names.dup
+        @handed = Set.new
+        fine = parameters?(node) && body?(node.body)
+        return nil unless fine
+        return @handed if (@names - names).empty?
+
+        names |= @names
+      end
+    end
+
+    # Whether the def may read its locals by their names, or hands all of its
+    # parameters on without naming them.
+    #: (Prism::node node) -> bool
+    def frames?(node)
+      node.compact_child_nodes.any? do |each|
+        case each
+        when Prism::ForwardingSuperNode then true
+        when Prism::CallNode then FRAMES.include?(each.name) || frames?(each)
+        when Prism::DefNode then false
+        else frames?(each)
+        end
+      end
+    end
+
+    # A default may hold a parameter before it.
+    #: (Prism::DefNode node) -> bool
+    def parameters?(node)
+      parameters = node.parameters or return true
+      parameters.compact_child_nodes.all? do |each|
+        case each
+        when Prism::OptionalParameterNode, Prism::OptionalKeywordParameterNode then kept?(each.value, each.name)
+        else true
+        end
+      end
+    end
+
+    # A body, statement by statement. After a write at the top of it, the
+    # name holds another value.
+    #: (Prism::node? node) -> bool
+    def body?(node)
+      return true if node.nil?
+      return fine?(node, true) unless node.is_a?(Prism::StatementsNode)
+
+      node.body.all? do |each|
+        next fine?(each, true) unless each.is_a?(Prism::LocalVariableWriteNode) && @names.include?(each.name) && !holds?(each.value)
+
+        settled = fine?(each.value, true)
+        @names.delete(each.name)
+        settled
+      end
+    end
+
+    # Whether the value of a node may be the parameter's.
+    #: (Prism::node node) -> bool
+    def holds?(node)
+      case node
+      when Prism::LocalVariableReadNode then @names.include?(node.name)
+      when Prism::CallNode then KEEPS.include?(node.name) && !node.receiver.nil? && holds?(node.receiver)
+      when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode then node.compact_child_nodes.any? { holds?(_1) }
+      else PARTS.any? { node.is_a?(_1) } && node.compact_child_nodes.any? { holds?(_1) }
+      end
+    end
+
+    # A value that a local takes: the local may hold the parameter from then.
+    #: (Prism::node value, Symbol name) -> bool
+    def kept?(value, name)
+      return fine?(value, true) unless holds?(value)
+
+      @names << name
+      fine?(value, true)
+    end
+
+    # Whether no read in a node asks something of the value. free says that
+    # nothing is done with the node's own value but to test it, drop it, or
+    # give it back to the caller.
+    #: (Prism::node? node, bool free) -> bool
+    def fine?(node, free)
+      case node
+      when nil, Prism::DefNode then true
+      when Prism::LocalVariableReadNode then free || !@names.include?(node.name)
+      when Prism::CallNode then call?(node, free)
+      when Prism::IfNode then fine?(node.predicate, true) && fine?(node.statements, free) && fine?(node.subsequent, free)
+      when Prism::UnlessNode then fine?(node.predicate, true) && fine?(node.statements, free) && fine?(node.else_clause, free)
+      when Prism::CaseNode then case?(node, free)
+      when Prism::WhileNode, Prism::UntilNode then fine?(node.predicate, true) && fine?(node.statements, true)
+      when Prism::LocalVariableWriteNode then kept?(node.value, node.name) && fine?(node.value, free)
+      when Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode then (free || !@names.include?(node.name)) && kept?(node.value, node.name) && fine?(node.value, free)
+      when Prism::LocalVariableOperatorWriteNode then !@names.include?(node.name) && fine?(node.value, false)
+      when Prism::ReturnNode then node.arguments.nil? || node.arguments.arguments.all? { fine?(_1, true) }
+      when Prism::RescueNode then node.exceptions.all? { fine?(_1, false) } && fine?(node.statements, free) && fine?(node.subsequent, free)
+      when Prism::BlockNode, Prism::LambdaNode then block?(node)
+      when Prism::EmbeddedStatementsNode, Prism::DefinedNode then node.compact_child_nodes.all? { fine?(_1, true) }
+      else
+        part = PARTS.any? { node.is_a?(_1) }
+        node.compact_child_nodes.all? { fine?(_1, part && free) }
+      end
+    end
+
+    # The value of a block goes to whoever yields to it.
+    #: (Prism::BlockNode | Prism::LambdaNode node) -> bool
+    def block?(node)
+      return false unless fine?(node.parameters, false)
+
+      body = node.body
+      return fine?(body, false) unless body.is_a?(Prism::StatementsNode)
+
+      body.body.each_with_index.all? { |each, index| fine?(each, index < body.body.size - 1) }
+    end
+
+    # A literal, or a class with Ruby's own `===`, compares itself to any
+    # object. A value that the code computes may ask it for more.
+    #: (Prism::CaseNode node, bool free) -> bool
+    def case?(node, free)
+      conditions = node.conditions.grep(Prism::WhenNode).flat_map(&:conditions)
+      fine?(node.predicate, conditions.all? { |each| LITERALS.any? { each.is_a?(_1) } || class?(each) }) && conditions.all? { fine?(_1, false) } &&
+        node.conditions.grep(Prism::WhenNode).all? { fine?(_1.statements, free) } && fine?(node.else_clause, free)
+    end
+
+    #: (Prism::node node) -> bool
+    def class?(node)
+      return false unless node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+
+      name = node.slice.delete_prefix("::")
+      CLASSES.include?(name) || @classes.call(name)
+    end
+
+    # A parameter that no call settles is untyped to the checker, so where it
+    # knows a class for one, a test before the call, such as `is_a?`, has
+    # told the class, and the body asks nothing of any other value there. A
+    # write may give the name a class with no test, as `x ||= []` does.
+    #: (Prism::CallNode node, Needs::place? place, Prism::node? read) -> bool
+    def told?(node, place, read)
+      read = read.value if read.is_a?(Prism::ImplicitNode)
+      read.is_a?(Prism::LocalVariableReadNode) && read.name == @alone && @narrowed.call(@path, node, place)
+    end
+
+    #: (Prism::CallNode node, bool free) -> bool
+    def call?(node, free)
+      receiver = node.receiver
+      answered = KEEPS.include?(node.name) ? free : ANSWERS.include?(node.name)
+      arguments = node.arguments&.arguments || [] #: Array[Prism::node]
+      return false unless told?(node, nil, receiver) || fine?(receiver, answered && node.block.nil? && @everyone.call(node.name.to_s) && fits?(node.name, arguments))
+
+      arguments?(node, arguments) && fine?(node.block, false)
+    end
+
+    # Whether every object takes the arguments of a method of ANSWERS or
+    # KEEPS.
+    #: (Symbol name, Array[Prism::node] arguments) -> bool
+    def fits?(name, arguments)
+      first = arguments.first
+      return arguments.empty? unless name == :=== || name == :respond_to? || name == :try || COMPARES.include?(name) || KINDS.include?(name)
+      return false if first.nil? || arguments.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+
+      spelled = first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
+      return spelled && arguments.size < 3 if name == :respond_to?
+
+      arguments.one? && (name == :try ? spelled : !KINDS.include?(name) || class?(first))
+    end
+
+    # Whether a node is nothing but a read of the value.
+    #: (Prism::node node) -> bool
+    def named?(node) = node.is_a?(Prism::LocalVariableReadNode) && @names.include?(node.name)
+
+    # The arguments of a call: one that holds the value itself goes to a
+    # comparison that takes any object, or to a parameter of the app's.
+    #: (Prism::CallNode node, Array[Prism::node] arguments) -> bool
+    def arguments?(node, arguments)
+      return true if arguments.empty? || arguments.all? { fine?(_1, false) }
+
+      return arguments.all? { fine?(_1, true) } if COMPARES.include?(node.name) && @equals.call(@path, node)
+
+      reached = @targets.call(@path, node)
+      places = Needs.handed(node, ->(each) { named?(each) })
+      given = arguments.flat_map { |each| each.is_a?(Prism::KeywordHashNode) ? each.elements : [each] } #: Array[Prism::node]
+      given = given.map { _1.is_a?(Prism::AssocNode) ? _1.value : _1 }.map { _1.is_a?(Prism::ImplicitNode) ? _1.value : _1 }
+      whole, others = given.partition { named?(_1) }
+      return false if whole.size != places.size || !others.all? { fine?(_1, false) }
+
+      places = places.reject { told?(node, _1, Needs.argument(node, _1)) }
+      return places.empty? if reached.empty?
+
+      reached.each { |key| places.each { @handed << [key, _1] } }
+      true
+    end
+  end
+end

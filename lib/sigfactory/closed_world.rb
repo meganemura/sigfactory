@@ -142,9 +142,9 @@ module Sigfactory
     # prepend puts its module's names ahead.
     # @rbs texts: Hash[String, String]
     # @rbs iterators: Hash[String, Array[String]]
-    #: (Hash[String, String], Hash[String, Array[String]]) -> Array[String]
-    def self.core_answers(texts, iterators)
-      definitions = Redefined.definitions(texts)
+    # @rbs definitions: Array[Redefined::Definition]
+    #: (Hash[String, String], Hash[String, Array[String]], ?definitions: Array[Redefined::Definition]) -> Array[String]
+    def self.core_answers(texts, iterators, definitions: Redefined.definitions(texts))
       refined = refined_classes(texts)
       iterators.flat_map do |owner, names|
         # A refinement of the class may give any of its names a body in the

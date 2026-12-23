@@ -1,0 +1,185 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "sigfactory/any_value"
+require "sigfactory/interfaces"
+
+# Which parameters take any value: each read of one is of a form that asks
+# nothing an object may lack, in the method itself and in those it hands the
+# value to.
+class AnyValueTest < Minitest::Test
+  EVERYONE = Object.new.public_methods.map(&:to_s) + %w[blank? present? presence try]
+
+  # reached names what a call by a name reaches, as the checker says it.
+  def any(source, reached = {})
+    texts = { "q.rb" => source }
+    targets = ->(_, call) { reached.fetch(call.name, []) }
+    needs = Sigfactory::Needs.new(texts, targets)
+    Sigfactory::AnyValue.new(needs.methods, targets, everyone: ->(name) { EVERYONE.include?(name) })
+  end
+
+  def takes?(body, reached = {}) = any("class Q\n  def m(x, y = nil)\n#{body}\n  end\nend\n", reached).takes?("::Q#m", 0)
+
+  FREE = [
+    "1", "x", "return x if y\n2", "x.to_s.strip", '"a #{x} b"', "x ? 1 : 2", "!x", "x.nil? || x.is_a?(String)", "[x, 1]", "{ a: x }", "y = x\ny.to_s",
+    "x.presence || 1", "x.try(:name)", "x = x.to_s\nx.strip", "[1].each { x.to_s }", "case x\nwhen \"a\", 1 then 2\nend", "while x\n  break\nend", "x == 1",
+    "x ||= 3", "begin\n  x.to_s\nrescue ArgumentError\n  x\nend", "defined?(x)", "-> { x.to_s }", "y.name(x.to_s)"
+  ].freeze
+
+  ASKS = [
+    "x.name", "x&.name", "x.presence.name", "y = x\ny.name", "@x = x", "y.name(x)", "y.name([x])", "y.name(a: x)", "y.name(*x)", "y.name(&x)", "x.try { |v| v.name }",
+    "x.then { |v| v.name }", "x.tap { |v| v.name }", "x.send(:name)", "x.class.name", "yield x", "super", "super(x)", "binding", "eval(\"x\")", "case x\nwhen y then 1\nend",
+    "case x\nin { a: } then a\nend", "[1].map { x }", "a, b = x", "x += 1", "1..x", "y[x]", "y == x", "return x.name if y\n1", "x = x.name", "[1].each { x = x.to_s }\nx.name",
+    "raise x", "if y\n  x = x.to_s\nend\nx.strip", "instance_exec(1) { 2 }", "\"\#{x.name}\"", "x.to_s(&x)", "Q.new(x)", "y.name = x", "y ||= x\ny.name", "[1].each { next x }"
+  ].freeze
+
+  # An answer that everyone gives, called with more than everyone takes, or
+  # with an argument that not every object is.
+  MISFITS = [
+    "x.to_s(16)", "x.to_s(:db)", "x.to_s(a: 1)", "x.to_s(*[16])", "x.inspect(1)", "x.nil?(1)", "x.frozen?(1)", "x.hash(1)", "x.itself(1)", "x.freeze(1)", "x.presence(1)", "x.==", "x.==(1, 2)",
+    "x.respond_to?", "x.respond_to?(y)", "x.respond_to?(:a, true, 1)", "x.is_a?(\"String\")", "x.is_a?(y)", "x.is_a?(String, 1)", "x.instance_of?(:String)", "x.try", "x.try(y)", "x.try(:upcase, 1)"
+  ].freeze
+
+  # What `try` gives is what a method of the value gives, or nil.
+  TRIED = ["x.try(:upcase).size", "x.try(:size) + 1", "x.try(:to_a)[0]", "1 + x.try(:size)", "y = x.try(:upcase)\ny.size"].freeze
+
+  # A body that refuses values itself, so that a type could be written there.
+  REFUSES = [
+    "raise ArgumentError, \"no\" unless x.is_a?(String)\n1", "fail \"no\" if x.nil?\nx.to_s", "case x\nwhen String then 1\nelse raise \"no\"\nend", "x || raise(\"no\")", "throw :no unless x\n1", "exit if x.nil?",
+    "Kernel.abort(\"no\") if x.nil?", "[1].each { raise \"no\" if x.nil? }", "refuse unless x\n1", "check(x)\n1"
+  ].freeze
+
+  def test_an_answer_called_with_what_some_object_does_not_take
+    assert_equal [], MISFITS.select { takes?(_1) }
+    fits = ["x.respond_to?(:a)", "x.respond_to?(\"a\", true)", "x.is_a?(String)", "x.is_a?(::Array)", "x.eql?(y)", "x.try(\"name\")", "x.try(:name) ? 1 : 2"]
+    assert_equal fits, fits.select { takes?(_1) }
+  end
+
+  def test_what_try_gives_is_the_values_own
+    assert_equal [], TRIED.select { takes?(_1) }
+  end
+
+  def test_a_body_that_refuses_a_value_itself
+    source = ->(body) { "class Q\n  def m(x, y = nil)\n#{body}\n  end\n  def refuse = deny\n  def deny = raise(\"no\")\n  def check(z) = z || refuse\nend\n" }
+    reached = { refuse: ["::Q#refuse"], deny: ["::Q#deny"], check: ["::Q#check"] }
+    assert_equal [], REFUSES.select { any(source.call(_1), reached).takes?("::Q#m", 0) }
+    assert any(source.call("x.to_s"), reached).takes?("::Q#m", 0)
+  end
+
+  def test_what_every_object_answers_asks_nothing
+    assert_equal FREE, FREE.select { takes?(_1) }
+  end
+
+  def test_any_other_read_settles_nothing
+    assert_equal [], ASKS.select { takes?(_1) }
+  end
+
+  def test_a_comparison_that_takes_any_object
+    source = "class Q\n  def m(x, y) = y == x\n  def n(x, y) = y != x\nend\n"
+    texts = { "q.rb" => source }
+    targets = ->(_, _) { [] }
+    needs = Sigfactory::Needs.new(texts, targets)
+    found = Sigfactory::AnyValue.new(needs.methods, targets, everyone: ->(_) { true }, equals: ->(path, call) { path == "q.rb" && call.name == :== })
+    assert_equal [true, false], %w[m n].map { found.takes?("::Q##{_1}", 0) }
+  end
+
+  # A body that asks for a class first takes any value by itself. The lines
+  # whose calls the checker has a class for are given here.
+  def test_a_class_that_a_test_told
+    source = <<~RUBY
+      class Q
+        def m(x) = x.is_a?(String) &&
+          x.start_with?("a")
+        def late(x)
+          x.strip
+          x.is_a?(String)
+        end
+        def hands(x) = x.is_a?(String) &&
+          lib.go(1, x)
+        def handed(x) = x.is_a?(String) &&
+          lib.go(x, a: x)
+        def app(x) = x.is_a?(String) &&
+          needy(x)
+        def needy(x) = x.name
+        def keeps(x) = x.is_a?(String) &&
+          @x = x
+        def filled(x)
+          x ||= "a"
+          x.strip
+        end
+        def named(x:) = x.is_a?(String) &&
+          lib.go(x:)
+      end
+    RUBY
+    told = [[3, nil], [9, 1], [11, 0], [13, 0], [19, nil], [22, "x"]]
+    targets = ->(_, call) { call.name == :needy ? ["::Q#needy"] : [] }
+    needs = Sigfactory::Needs.new({ "q.rb" => source }, targets)
+    found = Sigfactory::AnyValue.new(needs.methods, targets, everyone: ->(name) { EVERYONE.include?(name) }, narrowed: ->(_, call, place) { told.include?([call.location.start_line, place]) })
+    assert_equal %w[m hands app named], %w[m late hands handed app needy keeps filled named].select { found.takes?("::Q##{_1}", _1 == "named" ? "x" : 0) }
+  end
+
+  def test_a_case_over_classes
+    source = "class Q\n  def m(x)\n    case x\n    when String, ::Order then 1\n    else x\n    end\n  end\n  def n(x)\n    case x\n    when Money then 1\n    end\n  end\nend\n"
+    targets = ->(_, _) { [] }
+    needs = Sigfactory::Needs.new({ "q.rb" => source }, targets)
+    found = Sigfactory::AnyValue.new(needs.methods, targets, everyone: ->(_) { true }, classes: ->(name) { name == "Order" })
+    assert_equal [true, false], %w[m n].map { found.takes?("::Q##{_1}", 0) }
+  end
+
+  def test_what_the_checker_knows_a_class_for
+    call = lambda do |line, type, kind: "typed", reached: ["::String#go"], arguments: [], keywords: {}|
+      Sigfactory::Parameters::Call.new(**Sigfactory::Parameters::Call.members.to_h { [_1, nil] }, path: "q.rb", line:, name: "go", kind:, receiver_type: type, reached:, arguments:, keywords:)
+    end
+    calls = [call.(1, "::String"), call.(2, "untyped", kind: "untyped", reached: []), call.(3, "::Array[untyped]"), call.(4, "::String", arguments: [%w[lvar ::String], %w[lvar untyped]], keywords: { "a" => "::Order" }),
+             call.(5, "::String"), call.(5, "untyped"), call.(6, "::String")]
+    nodes = Prism.parse("x.go\n" * 6).value.statements.body
+    told = Sigfactory::Interfaces.narrowed(calls, Set[["q.rb", 6]])
+    assert_equal [true, false, false, true, false, false], nodes.map { told.call("q.rb", _1, nil) }
+    assert_equal [true, false, true, false, false], [0, 1, "a", "b", 2].map { told.call("q.rb", nodes[3], _1) }
+    refute told.call("other.rb", nodes[0], nil)
+  end
+
+  # The receiver's class says which `==` runs.
+  def test_whose_comparison_takes_any_object
+    call = ->(name, type, line, kind = "typed") { Sigfactory::Parameters::Call.new(**Sigfactory::Parameters::Call.members.to_h { [_1, nil] }, path: "q.rb", line:, name:, kind:, receiver_type: type, reached: [], arguments: [], keywords: {}) }
+    types = ["::String", "(::String | nil)", "::Order", "\"a\"", "::Comparable", "(::String | ::Money)", "untyped"]
+    calls = types.map.with_index(1) { |type, line| call.("!=", type, line, type == "untyped" ? type : "typed") }
+    nodes = Prism.parse("y != x\n" * types.size).value.statements.body
+    taken = ->(own) { Sigfactory::Interfaces.equals(calls, ["::Order"], ->(name) { own.include?(name) }).then { |equals| types.zip(nodes).select { |_, node| equals.call("q.rb", node) }.map(&:first) } }
+    assert_equal types.first(4), taken.call([])
+    assert_equal [], taken.call([:==])
+    refute Sigfactory::Interfaces.equals([], [], ->(_) { false }).call("q.rb", nodes.first)
+  end
+
+  def test_a_method_that_hands_the_value_on_asks_what_the_other_asks
+    source = <<~RUBY
+      class Q
+        def one(x) = two(1, x)
+        def two(a, x) = three(b: x)
+        def three(b:) = b.to_s
+        def four(x) = five(x)
+        def five(x) = x.name
+        def round(x, n) = n.zero? ? x : again(x, n)
+        def again(x, n) = round(x, n - 1)
+        def lost(x) = gone(x)
+        def twice(x) = two(x.to_s, five(x))
+      end
+    RUBY
+    found = any(source, { two: ["::Q#two"], three: ["::Q#three"], five: ["::Q#five"], round: ["::Q#round"], again: ["::Q#again"] })
+    names = %w[one two three four five round again lost twice]
+    assert_equal %w[one two three round again], names.select { found.takes?("::Q##{_1}", _1 == "three" ? "b" : 0) }
+    assert found.takes?("::Q#two", 1)
+  end
+
+  def test_every_def_of_a_method_has_to_take_it
+    source = "class Q\n  def m(x) = x.to_s\nend\nclass Q\n  def m(x) = x.name\nend\n"
+    refute any(source).takes?("::Q#m", 0)
+    refute any(source).takes?("::Q#other", 0)
+  end
+
+  def test_a_default_may_hold_a_parameter_before_it
+    refute any("class Q\n  def m(x, y = x) = y.name\nend\n").takes?("::Q#m", 0)
+    refute any("class Q\n  def m(x, y = x.name) = 1\nend\n").takes?("::Q#m", 0)
+    assert any("class Q\n  def m(x, y = x) = y.to_s\nend\n").takes?("::Q#m", 0)
+  end
+end
