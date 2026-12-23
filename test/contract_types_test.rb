@@ -88,7 +88,8 @@ class ContractTypesTest < Minitest::Test
       file = File.join(root, "app.rb")
       # One facts object for every read, so only the text can change the answer.
       given = facts
-      check = -> { workspace.send(:written_variables, ["app.rb"], given) }
+      # What the text may do to a record is written beside it.
+      check = -> { workspace.send(:written_variables, ["app.rb"], given).reject { |key, _| key.start_with?("late ", "changed ") } }
       File.write(file, "module Extra\n  def self.controller_path = 1\n  def self.lookup = 2\nend")
       assert_equal({ "#lookup" => "app.rb:3" }, check.call)
       File.write(file, "def later = target.prepend(Extra)")
