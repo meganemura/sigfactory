@@ -218,7 +218,7 @@ class CLITest < Minitest::Test
 
       status, all, = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status
-      assert_equal 589, all.lines.count { !_1.start_with?("  ") }
+      assert_equal 614, all.lines.count { !_1.start_with?("  ") }
       assert_includes all, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
       refute_includes all, "sigfactory untyped --all lists each"
       refute_match(/ReceiptMailer what its actions return/, out)
@@ -226,10 +226,10 @@ class CLITest < Minitest::Test
         Comment association commentable: a polymorphic association can hold a record of any model
         Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one
           fix: declare the methods Comment hands to commentable in a signature file under sig/
-        Comment::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Comment::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Coupon attribute code: UpcaseString is a type sigfactory does not know
           fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
-        Coupon::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Coupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Coupon::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Coupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Customer attribute preferences: a JSON column has no declared shape
           fix: give the attribute a type class of its own (attribute :preferences, YourType.new), then declare it in config/sigfactory.rb
         Customer attribute settings: a serialized column holds whatever its coder loads

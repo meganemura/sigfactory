@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Runs destroy_all and destroy_by on the bundle's own Active Record, on
+# Runs destroy_all on the bundle's own Active Record, on
 # tables of its own in memory: on a relation, a query through a
 # collection, and the model's class, with rows and with none, inside the
 # scoping of either relation, and where a callback halts each destroy.
@@ -30,16 +30,14 @@ Contracts::Conformance.run("relation_destroys", database: :memory, plan: :requir
 
   root = Gem.loaded_specs.fetch("activerecord").full_gem_path
   answers = lambda do |klass, owner, file|
-    %i[destroy_all destroy_by].all? do |name|
-      method = klass.instance_method(name)
-      method.owner == owner && method.source_location&.first == File.join(root, "lib/active_record", file)
-    end
+    method = klass.instance_method(:destroy_all)
+    method.owner == owner && method.source_location&.first == File.join(root, "lib/active_record", file)
   end
-  check.holds("a relation answers both with Relation of the locked file") { answers.(row.all.class, ActiveRecord::Relation, "relation.rb") }
-  check.holds("an association relation answers both with Relation of the locked file") do
+  check.holds("a relation answers it with Relation of the locked file") { answers.(row.all.class, ActiveRecord::Relation, "relation.rb") }
+  check.holds("an association relation answers it with Relation of the locked file") do
     answers.(shelf.new.rows.where(label: nil).class, ActiveRecord::Relation, "relation.rb")
   end
-  check.holds("a model's class answers both with the delegate line of Querying") { answers.(row.singleton_class, ActiveRecord::Querying, "querying.rb") }
+  check.holds("a model's class answers it with the delegate line of Querying") { answers.(row.singleton_class, ActiveRecord::Querying, "querying.rb") }
 
   check.observing do
     owner = shelf.create!(label: "a")
@@ -52,15 +50,15 @@ Contracts::Conformance.run("relation_destroys", database: :memory, plan: :requir
       good
     end
     runs = {
-      "a relation" => [->(label) { row.where(label:).destroy_all }, ->(label) { row.where(shelf_id: owner.id).destroy_by(label:) }],
-      "an association relation" => [->(label) { owner.rows.where(label:).destroy_all }, ->(label) { owner.rows.order(:id).destroy_by(label:) }],
-      "a model's class" => [->(_label) { row.destroy_all }, ->(label) { row.destroy_by(label:) }],
-      "a model's class inside the scoping of a collection" => [->(_label) { owner.rows.scoping { row.destroy_all } }, ->(label) { owner.rows.scoping { row.destroy_by(label:) } }]
+      "a relation" => ->(label) { row.where(label:).destroy_all },
+      "an association relation" => ->(label) { owner.rows.where(label:).destroy_all },
+      "a model's class" => ->(_label) { row.destroy_all },
+      "a model's class inside the scoping of a collection" => ->(_label) { owner.rows.scoping { row.destroy_all } }
     }
-    runs.each do |receiver, both|
-      check.holds("#{receiver} gives the records it destroyed") { both.all? { gives.("gone", 0, &_1) } }
-      check.holds("#{receiver} gives the records whose destroy a callback halted") { both.all? { gives.("kept", 2, &_1) } }
-      check.holds("#{receiver} gives an empty Array where it finds none") { both.all? { |run| run.call("none") == [] } }
+    runs.each do |receiver, run|
+      check.holds("#{receiver} gives the records it destroyed") { gives.("gone", 0, &run) }
+      check.holds("#{receiver} gives the records whose destroy a callback halted") { gives.("kept", 2, &run) }
+      check.holds("#{receiver} gives an empty Array where it finds none") { run.call("none") == [] }
     end
   end
 end

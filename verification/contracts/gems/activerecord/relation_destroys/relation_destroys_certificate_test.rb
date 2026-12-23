@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-# Lean holds the result each shipped type of destroy_all and destroy_by
-# writes to the list the model of the bodies gives. Each change below
+# Lean holds the result each shipped type of destroy_all writes to the list the model of the bodies gives. Each change below
 # names another result, and Lean refuses it.
 
 require "minitest/autorun"
@@ -30,7 +29,7 @@ class RelationDestroysCertificateTest < Minitest::Test
 
   def test_each_changed_type_is_refused
     [["%{model}::ActiveRecord_Relation#destroy_all", "-> ::Array[::%{model}]", "-> ::%{model}"],
-     ["%{model}::<<self#destroy_by", "-> ::Array[::%{model}]", "-> ::Array[::%{model}]?"]].each do |method, from, to|
+     ["%{model}::<<self#destroy_all", "-> ::Array[::%{model}]", "-> ::Array[::%{model}]?"]].each do |method, from, to|
       taken, printed = with_shipped(method, from, to) { certify }
       refute taken, method
       assert_match Contracts::ContractCase::REFUSED, printed

@@ -10,7 +10,7 @@ SHOP = {
       def c0 = Coupon.first!.touch
       def c1 = Coupon.first!.destroy
       def c2 = Customer.where(id: 0).destroy_all
-      def c3 = orders.where(id: 0).destroy_by(status: "paid")
+      def c3 = orders.where(id: 0).destroy_all
       def c4 = Customer.destroy_all
       def c5 = Order.where(id: 0).delete_all
       def c6 = orders.where(id: 0).update_all(note: "x")
@@ -23,7 +23,7 @@ CASES = [
   ["c0 touch rolled back", nil, "[nil, nil]", "Customer#c0"],
   ["c1 destroy halted", nil, "false", "Customer#c1"],
   ["c2 destroy_all", nil, "[]", "Customer#c2"],
-  ["c3 destroy_by", nil, "[]", "Customer#c3"],
+  ["c3 destroy_all of an association relation", nil, "[]", "Customer#c3"],
   ["c4 destroy_all of the class", nil, "[]", "Customer#c4"],
   ["c5 delete_all", nil, "0", "Customer#c5"],
   ["c6 update_all of an association relation", nil, "0", "Customer#c6"]

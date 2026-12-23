@@ -7474,11 +7474,10 @@ module Sigfactory
           end
           withheld = (withheld + unread).uniq.sort
         end
-        entries = Registry::METHODS.select { _1.receivers.include?(entry_receiver(receiver)) }
-        # An entry that says nothing of its result stands on no body, so it
-        # stays, and a misspelled column is still refused.
-        withheld -= entries.select { _1.returns == :untyped }.map(&:name)
         methods += withheld.map { define(_1, ["(*untyped, **untyped) #{LIBRARY_BLOCK} -> untyped"], singleton: singleton, owner: owner) }
+        # An association relation answers what a relation answers.
+        listed = receiver == :associated ? :relation : receiver
+        entries = Registry::METHODS.select { _1.receivers.include?(listed) }
         grouped = grouped?(receiver)
         # The extension answers a query method in place of Active Record's, and
         # its result can be anything. The arguments stay as they are, so that a
@@ -7508,12 +7507,6 @@ module Sigfactory
         methods + delegated(receiver, scope_names + entries.map(&:name) + answered.map(&:first) + withheld + ["in_batches"]) + before_enumerable(receiver)
 
       end
-
-      # The receiver whose registry methods this one answers: an association
-      # relation answers what a relation answers.
-      # @rbs receiver: Symbol
-      #: (Symbol) -> Symbol
-      def entry_receiver(receiver) = receiver == :associated ? :relation : receiver
 
       # Whether a module that extends the relation may answer the query
       # method on the receiver. A class's query starts from all, which
@@ -7559,9 +7552,7 @@ module Sigfactory
       # the model, nil for a member whose type is its own. Such a member's
       # type takes untyped parameters, `(?) -> R`, and holds the result R
       # its bodies give; an entry that gives another leaves the method
-      # untyped: the arguments were built for a result nobody read. An
-      # entry that gives untyped says nothing of the result, so where the
-      # bodies give the list of the model's records, it gives that.
+      # untyped: the arguments were built for a result nobody read.
       # @rbs key: String
       # @rbs name: String
       # @rbs receiver: Symbol
@@ -7571,8 +7562,7 @@ module Sigfactory
         registry = @skeleton.registered(key, name) or return
 
         result = RBS::Parser.parse_method_type(type)&.type&.return_type&.to_s
-        entry = Registry::METHODS.find { _1.name == registry && _1.receivers.include?(entry_receiver(receiver)) }
-        entry = entry.with(returns: :records) if entry && entry.returns == :untyped && result == returns(:records, "untyped")
+        entry = Registry::METHODS.find { _1.name == registry && _1.receivers.include?(receiver) }
         given = entry && returns(entry.returns, relation_of(receiver))
         return overloads(entry, receiver) if entry && given == result
 
