@@ -1,0 +1,3 @@
+SHOP = { "write" => {"app/models/tag_kit.rb" => "class TagKit\n  def initialize(*) = nil\n  def div(*) = 7\n  def tag(*) = self\nend\n", "app/helpers/money_helper.rb" => "module MoneyHelper\n  def el = tag.div(\"Paid\")\n  def two = 2\nend\n", "app/models/late.rb" => "class Late\n  def self.go\n    ActionView::Helpers::TagHelper::TagBuilder.class_eval do\n      private(*instance_methods(false))\n      def method_missing(*, **) = 7\n    end\n  end\nend\n"} }.freeze
+RUN = "(Late.go; ActionController::Base.new.view_context.extend(MoneyHelper).el)"
+CASES = [["m1_private_all el", nil, "7", "MoneyHelper#el"]].freeze

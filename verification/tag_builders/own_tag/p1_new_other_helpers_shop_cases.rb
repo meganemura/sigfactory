@@ -1,0 +1,3 @@
+SHOP = { "write" => { "app/helpers/money_helper.rb" => "module MoneyHelper\n  def note = content_tag(:p, \"Paid\")\n  def link = link_to(\"a\", \"b\")\n  def el = tag.div(\"Paid\")\n  def two = 2\nend\n", "app/models/card.rb" => "class Card\n  def self.show\n    kind = Class.new do\n      include MoneyHelper\n      def content_tag(*) = 7\n      def link_to(*) = 7\n      def tag(*) = 7\n    end\n    kind.new.note\n  end\nend\n" } }.freeze
+RUN = "Card.show"
+CASES = [["p1 note", nil, "7", "MoneyHelper#note"], ["p1 link", nil, "7", "MoneyHelper#link"], ["p1 el", nil, "7", "MoneyHelper#el"]].freeze
