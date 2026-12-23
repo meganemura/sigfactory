@@ -155,6 +155,18 @@ class StoredTest < Minitest::Test
     shown = klass("attr_reader :x\n#{base}def self.m(x) = new(x).x.title")
     assert_equal [Interfaces::TOP], asked(shown, "Q#initialize x")
     refute_equal [Interfaces::TOP], asked(shown, "Q.m x")
+    refute_equal [Interfaces::TOP], asked(klass("attr_reader :x\nprotected :x\ndef m(x)\n  @x = x\n  tap { |o| o.x.title }\nend"), "Q#m x")
+  end
+
+  # A write gives the value on, and so does every part of a body whose value
+  # goes on.
+  def test_a_write_gives_the_value_on
+    ["y = @x = x\ny.title", "(@x = x).title", "y = (@x, @z = x, 1)\ny.first.title", "z = y = x\nz.title", "y = case 1 when 1 then x end\ny.title", "y = begin\n  raise\nrescue\n  x\nend\ny.title", "z = (y ||= x)\nz.title"].each do |body|
+      source = klass("def m(x)\n#{body}\nend")
+      refute_equal [Interfaces::TOP], asked(source, "Q#m x"), body
+      assert_raises(NoMethodError, body) { build(source).new.m(Blank.new) }
+    end
+    assert_equal [Interfaces::TOP], asked(klass("def m(x)\n  y = \"\#{x}\"\n  @x = x\n  y.size\nend"), "Q#m x")
   end
 
   # The object asks, and no run of initialize does.

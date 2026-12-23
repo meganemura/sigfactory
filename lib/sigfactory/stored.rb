@@ -262,15 +262,27 @@ module Sigfactory
     end
 
     # The methods that run on the objects of a store's class. nil where the
-    # variable is read by a name, in a block that runs on another object, or
-    # in a place that is no method.
+    # variable is read by a name, in a block that runs on another object, in a
+    # place that is no method, or through a reader that one of the methods
+    # calls on an object, which may be its own, as in `tap { |o| o.x.title }`.
     #: (Store store) -> Array[Needs::Method]?
     def readers_of(store)
       family = @family.call(store.owner) or return nil
       names, all = by_name
       return nil if all || names.include?(store.variable) || outside.include?(store.variable) || told?(store.variable, family)
 
-      @methods.flat_map { |key, defs| (parts = key.partition("#"))[1] == "#" && family.include?(parts.fetch(0)) ? defs : [] }
+      found = @methods.flat_map { |key, defs| (parts = key.partition("#"))[1] == "#" && family.include?(parts.fetch(0)) ? defs : [] }
+      found unless found.any? { read_on_another?(_1, called.fetch(store.variable.to_s, Set.new)) }
+    end
+
+    # Whether a method calls one of the readers on something else than self.
+    #: (Needs::Method method, Set[Symbol] names) -> bool
+    def read_on_another?(method, names)
+      return false if names.empty?
+
+      found = false
+      Stored.each_node(method.node) { |node| found ||= node.is_a?(Prism::CallNode) && names.include?(node.name) && !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode) }
+      found
     end
 
     # Whether a text that opens one of the classes spells the name of the

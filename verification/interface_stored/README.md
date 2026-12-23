@@ -61,10 +61,11 @@ It does not hold where something outside these texts reads the variables of the 
 
 By reading the list, about 9 parameters: `username`, `doc_path`, `line`, and the `name` and `text` of `Sound` among them.
 
-Three more things take the variable out:
+Four more things take the variable out:
 
 - A method of the class that gives the value back, since what its caller does with the answer is not followed.
 - A symbol or a string with the name of the variable or of its reader in a text that opens the class, as `delegate :title, to: :book` has.
+- A method of the class that calls the reader on another object, which may be its own: `tap { |o| o.book.title }`.
 - For a method that hands its own parameter to the object, a public reader: `new(x).book.title` asks. The parameter of `initialize` itself keeps `top` there.
 
 ## Rule C. The object asks, and no run of initialize does

@@ -238,14 +238,16 @@ module Sigfactory
       end
     end
 
-    # Whether the value of a node may be the parameter's.
+    # Whether the value of a node may be the parameter's: that of any part of
+    # it may be, but for a text or a test, which hold nothing of theirs. A
+    # write gives the value it writes, as in `y = @x = x`.
     #: (Prism::node node) -> bool
     def holds?(node)
       case node
       when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then @names.include?(node.name)
       when Prism::CallNode then reader?(node) || KEEPS.include?(node.name) && !node.receiver.nil? && holds?(node.receiver)
-      when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode then node.compact_child_nodes.any? { holds?(_1) }
-      else PARTS.any? { node.is_a?(_1) } && node.compact_child_nodes.any? { holds?(_1) }
+      when Prism::DefNode, Prism::DefinedNode, Prism::EmbeddedStatementsNode then false
+      else node.compact_child_nodes.any? { holds?(_1) }
       end
     end
 
@@ -267,7 +269,7 @@ module Sigfactory
       when nil, Prism::DefNode then true
       when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then free || !@names.include?(node.name)
       when Prism::CallNode then reader?(node) ? free : call?(node, free)
-      when Prism::InstanceVariableWriteNode, Prism::MultiWriteNode then stored?(node)
+      when Prism::InstanceVariableWriteNode, Prism::MultiWriteNode then (free || !holds?(node.value)) && stored?(node)
       when Prism::IfNode then fine?(node.predicate, true) && fine?(node.statements, free) && fine?(node.subsequent, free)
       when Prism::UnlessNode then fine?(node.predicate, true) && fine?(node.statements, free) && fine?(node.else_clause, free)
       when Prism::CaseNode then case?(node, free)
