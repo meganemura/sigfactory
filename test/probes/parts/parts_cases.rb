@@ -25,6 +25,7 @@ CASES = [
   ["an array beside a local of such a name", q("\u500B\u6570 = 0; list = \"abc\".chars\nlist.send(:push, 7)\nlist.fetch(3)"), "Q.new.get"],
   ["a class of the app with a type argument", cell("cell = Cell.new(1)\ncell.send(:put, \"abc\")\ncell.get"), "Q.new.get"],
   ["such a class under another name", cell("cell = Cell.new(1)\nother = cell\nother.public_send(:put, \"abc\")\ncell.get"), "Q.new.get"],
+  ["such a class stored an untyped value, after a letter outside ASCII", cell("\"\u3042\"; cell = Cell.new(1)\ncell.put(x)\ncell.get"), "Q.new.get(\"abc\")"],
   ["control: such a class", cell("cell = Cell.new(1)\ncell.get"), "Q.new.get"],
   ["control: a tuple", q("pair = 7.divmod(2)\npair[0]"), "Q.new.get"],
   ["control: an array after a letter outside ASCII", q("\"\u3042\"; list = \"abc\".chars\nlist.last"), "Q.new.get"]

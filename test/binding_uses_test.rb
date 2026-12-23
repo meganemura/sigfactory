@@ -46,7 +46,7 @@ class BindingUsesTest < Minitest::Test
 
   def test_a_bare_binding_in_a_method_that_a_text_puts_on_one_object_counts
     ["def block.frame = binding", "class << block\n  def frame = binding\nend", "block.define_singleton_method(:frame) { binding }",
-     "def run(&block) = block.instance_eval { binding }", "def run(&block)\n  keep { block.instance_exec { self.binding } }\nend", "def run(&block) = block.instance_eval(\"binding\")",
+     "def run(&block) = block.instance_eval { binding }", "def run(&block)\n  keep { block.instance_exec { self.binding } }\nend", "def run(&block) = block.instance_eval(\"binding\")", "def run(&block)\n  first = block\n  copy = first\n  copy.instance_eval { binding }\nend",
      "def run(&block)\n  block.extend(Frame)\n  binding\nend", "def run(&block)\n  FRAME.bind_call(block)\n  binding\nend"].each { assert Uses.writer(_1), _1 }
     # Whether a Proc answers the method of a class is asked of the method.
     ["def self.frame = binding", "class << self\n  def frame = binding\nend", "define_singleton_method(:frame) { binding }", "class Proc\n  def frame = binding\nend",
@@ -57,6 +57,7 @@ class BindingUsesTest < Minitest::Test
     text = "class Proc\n  def frame = binding\n  def size = 1\n  define_method(:kept) { self.binding }\n  class_eval \"def put = binding\"\nend\n"
     [2, 4, 5].each { assert Uses.own?(text, _1), _1 }
     refute Uses.own?(text, 3)
+    assert Uses.own?("def size = 1; def frame = binding\n", 1)
     refute Uses.own?("class Object\n  attr_reader :size\nend\n", 2)
   end
 

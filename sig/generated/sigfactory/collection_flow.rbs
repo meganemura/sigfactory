@@ -226,6 +226,13 @@ module Sigfactory
     # : (Symbol, Prism::Node?) -> Array[String]
     def references: (Symbol, Prism::Node?) -> Array[String]
 
+    # What a call may give back that a block or a lambda handed to it, or to
+    # a call it is made on, ends with, as `fetch(:key) { list }` does. What a
+    # block ends with of its own parameters is the receiver's already.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def yielded_back: (Prism::CallNode) -> Array[Prism::Node]
+
     # Sorts the instance variable writes of a held def into the ones that
     # stand apart from its collections and the ones that keep the hold.
     # Every node that names a variable and is no plain write is held.

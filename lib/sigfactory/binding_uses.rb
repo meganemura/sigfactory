@@ -71,9 +71,9 @@ module Sigfactory
       quiet = Set.new.compare_by_identity #: Set[Prism::Node]
       # A Binding answers what a refinement or a method_missing gives it.
       closed = Binding.instance_method(:method_missing).owner == BasicObject && !result.value.breadth_first_search { |node| node.is_a?(Prism::CallNode) && node.name == :refine && constant(node.arguments&.arguments&.first) == "Binding" }
-      queue = [[result.value, false, nil]] #: Array[[Prism::Node, bool, Symbol?]]
+      queue = [[result.value, false, Set.new]] #: Array[[Prism::Node, bool, Set[Symbol]]]
       while (node, in_proc, given = queue.shift)
-        given = node.parameters&.block.then { _1.name if _1.is_a?(Prism::BlockParameterNode) } if node.is_a?(Prism::DefNode)
+        given = given(node) if node.is_a?(Prism::DefNode)
         if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
           in_proc = false
         elsif (node.is_a?(Prism::SingletonClassNode) && other?(node.expression)) || (node.is_a?(Prism::DefNode) && other?(node.receiver))
@@ -87,10 +87,10 @@ module Sigfactory
           receiver = node.receiver
           block = node.block
           first = node.arguments&.arguments&.first
-          to_given = given && receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == given
+          to_given = receiver.is_a?(Prism::LocalVariableReadNode) && given.include?(receiver.name)
           return node.location.start_line if handed(node).any? { named?(_1) } || (to_given && (node.name == :extend || (node.name == :instance_eval && first && !reads?(first))))
           # A method of a module that no Proc includes, bound to the block.
-          return node.location.start_line if given && BINDS.include?(node.name) && first.is_a?(Prism::LocalVariableReadNode) && first.name == given
+          return node.location.start_line if BINDS.include?(node.name) && first.is_a?(Prism::LocalVariableReadNode) && given.include?(first.name)
 
           if block.is_a?(Prism::BlockNode) && ((node.name == :define_singleton_method && other?(receiver)) || (to_given && ON_SELF.include?(node.name)))
             queue << [block, true, given]
@@ -112,6 +112,24 @@ module Sigfactory
       nil
     end
 
+    # The locals of a method that hold the block it takes: its parameter,
+    # and each one that another of them is written to.
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> Set[Symbol]
+    def self.given(node)
+      block = node.parameters&.block
+      names = Set.new #: Set[Symbol]
+      names << block.name if block.is_a?(Prism::BlockParameterNode) && block.name
+      return names if names.empty?
+
+      writes = node.breadth_first_search_all { _1.is_a?(Prism::LocalVariableWriteNode) }
+      loop do
+        size = names.size
+        writes.each { |each| names << each.name if each.is_a?(Prism::LocalVariableWriteNode) && (from = each.value).is_a?(Prism::LocalVariableReadNode) && names.include?(from.name) }
+        return names if names.size == size
+      end
+    end
+
     # The nodes a condition only tests.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> Array[Prism::Node]
@@ -130,8 +148,9 @@ module Sigfactory
       return false unless text.b.match?(MAY)
 
       made = [Prism::DefNode, Prism::BlockNode, Prism::LambdaNode]
-      found = Prism.parse(text).value.breadth_first_search { |node| node.location.start_line == line && made.any? { node.is_a?(_1) } }
-      found.nil? || !found.breadth_first_search { |node| node.is_a?(Prism::CallNode) && gives?(node, true) }.nil?
+      # A line may hold several, and the place of a method is its line alone.
+      found = Prism.parse(text).value.breadth_first_search_all { |node| node.location.start_line == line && made.any? { node.is_a?(_1) } }
+      found.empty? || found.any? { |each| each.breadth_first_search { |node| node.is_a?(Prism::CallNode) && gives?(node, true) } }
     end
 
     # Whether the call gives the Binding of a frame that is not the call's

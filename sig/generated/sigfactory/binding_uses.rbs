@@ -61,6 +61,12 @@ module Sigfactory
     # : (String, ?asserts: bool) -> Integer?
     def self.writer: (String, ?asserts: bool) -> Integer?
 
+    # The locals of a method that hold the block it takes: its parameter,
+    # and each one that another of them is written to.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Set[Symbol]
+    def self.given: (Prism::DefNode) -> Set[Symbol]
+
     # The nodes a condition only tests.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> Array[Prism::Node]

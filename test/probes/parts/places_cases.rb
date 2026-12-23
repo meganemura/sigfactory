@@ -23,6 +23,8 @@ CASES = [
   ["a chain", "class Q\n  def run = 7.5.divmod(2).reverse!.first\nend\n", "Q.new.run", "Q#run"],
   ["tap", "class Q\n  def run = 7.5.divmod(2).tap(&:shift).first\nend\n", "Q.new.run", "Q#run"],
   ["the list after a shift", q("a.shift\na"), "Q.new.run", "Q#run"],
+  ["a store in what a block gives back", q("b = Hash.new.fetch(:key) { a }\nb.public_send(:fill, :changed)\na[0]"), "Q.new.run", "Q#run"],
+  ["a store in what a lambda gives back", q("b = [].find(-> { a })\nb.public_send(:fill, :changed)\na[0]"), "Q.new.run", "Q#run"],
   ["an unknown index", q("a[i]", "def run(i)"), "Q.new.run(1)", "Q#run"],
   ["an unknown index of fetch", q("a.fetch(i)", "def run(i)"), "Q.new.run(1)", "Q#run"],
   ["an unknown index kept in a local", q("b = a.at(i)\nb", "def run(i)"), "Q.new.run(1)", "Q#run"],

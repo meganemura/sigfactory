@@ -754,8 +754,28 @@ module Sigfactory
         node.compact_child_nodes.flat_map { references(method, _1) }
       when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
         ["#{method}:#{node.name}", *references(method, node.value)]
+      when Prism::CallNode then [reference(method, node), *yielded_back(node).flat_map { references(method, _1) }].compact
       else [reference(method, node)].compact
       end
+    end
+
+    # What a call may give back that a block or a lambda handed to it, or to
+    # a call it is made on, ends with, as `fetch(:key) { list }` does. What a
+    # block ends with of its own parameters is the receiver's already.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::Node]
+    def yielded_back(call)
+      receiver = call.receiver
+      found = receiver.is_a?(Prism::CallNode) ? yielded_back(receiver) : [] #: Array[Prism::Node]
+      [call.block, *call.arguments&.arguments].each do |given|
+        next unless given.is_a?(Prism::BlockNode) || given.is_a?(Prism::LambdaNode)
+
+        body = given.body
+        last = body.is_a?(Prism::StatementsNode) ? body.body.last : body
+        own = given.is_a?(Prism::BlockNode) ? block_names(given) : [] #: Array[Symbol]
+        found << last if last && !(last.is_a?(Prism::LocalVariableReadNode) && own.include?(last.name))
+      end
+      found
     end
 
     # Sorts the instance variable writes of a held def into the ones that
