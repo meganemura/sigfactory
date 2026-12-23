@@ -24,16 +24,21 @@ module Sigfactory
   #
   # Rails drops what an action gives, so an action needs no caller, and only
   # the places that can reach it on the controller itself count, since
-  # `create` and `update` are names that every app reads somewhere. It asks
+  # `create` and `update` are names that every app reads somewhere. A symbol
+  # of its name is one of those places only where it names a method to a call
+  # (send, delegate, &:show), since `kind: :create` is data. What Active
+  # Record runs of a migration is dropped the same way. It asks
   # the caller for the methods and for which owners share an object, and
   # knows Prism and nothing of Steep or files.
   class VoidResults
     # A place that names a method. how is "dropped", "read", "given" (it is
-    # what the def at line gives), or "symbol". owner is the class self is
+    # what the def at line gives), or "symbol" (written, with no call that
+    # takes it for a method). owner is the class self is
     # of there, or the one the checker gave the receiver, NONE for a value
     # that is no object of the app's, and ANY where nothing shows it. counts
     # is how many positional arguments the call may pass, nil where that is
-    # not shown, and open says that it reaches no private method.
+    # not shown, keys says that it writes a keyword, and open that it
+    # reaches no private method.
     Place = Data.define(
       :name, #: String
       :how, #: String
@@ -41,12 +46,14 @@ module Sigfactory
       :line, #: Integer?
       :owner, #: String?
       :counts, #: Array[Integer]?
+      :keys, #: bool
       :open #: bool
     )
 
     # A method the caller asks about: where its defs open, whether it may be
-    # void as far as its types and its family go, whether it is private, and whether Rails runs it as an action, and inside which
-    # around callbacks.
+    # void as far as its types and its family go, whether it is private, and
+    # whether Rails runs it itself, as an action or a migration, through
+    # which methods of its own, and inside which around callbacks.
     Asked = Data.define(
       :owner, #: String
       :name, #: String
@@ -54,6 +61,7 @@ module Sigfactory
       :places, #: Array[[String, Integer]]
       :hidden, #: bool
       :action, #: bool
+      :through, #: Array[String]
       :arounds #: Array[String]
     )
 
@@ -76,8 +84,20 @@ module Sigfactory
     ACTIONS = %w[only except].freeze #: Array[String]
     # The calls whose first argument names a template or an action.
     RENDERS = %w[render redirect_to].freeze #: Array[String]
+    # The options of a macro that name a method whose value it reads.
+    CONDITIONS = %w[if unless].freeze #: Array[String]
     ANY = "*" #: String
     NONE = "-" #: String
+    # What Active Record runs of a migration, each time as a statement.
+    MIGRATES = %w[up down change].freeze #: Array[String]
+    MIGRATION = "ActiveRecord::Migration" #: String
+    # Rails' own methods that run an action, and a migration. An override in
+    # the app may read what they give.
+    RUNS_ACTION = %w[process_action send_action].freeze #: Array[String]
+    RUNS_MIGRATION = %w[exec_migration migrate].freeze #: Array[String]
+    # The calls that take the name of a method.
+    NAMED = %w[send public_send __send__ try try! method public_method instance_method public_instance_method alias_method
+               layout delegate def_delegator def_delegators def_instance_delegator def_instance_delegators helper_method reduce inject].freeze #: Array[String]
     # More arguments than a call writes.
     MANY = 1_000_000 #: Integer
     # The classes that say nothing of an object.
@@ -108,6 +128,8 @@ module Sigfactory
     # @rbs @holds: ^(String, String) -> bool
     # @rbs @types: Hash[[String, Integer, String], Array[String]]
     # @rbs @shapes: Hash[[String, Integer], Range[Integer]]
+    # @rbs @assigned: Set[String]
+    # @rbs @keyed: Set[[String, Integer]]
     # @rbs @opened: Hash[[String, Integer], Integer]
     # @rbs @jobs: Array[String]
     # @rbs @named: Hash[String, Array[Place]]
@@ -128,6 +150,8 @@ module Sigfactory
       @holds = holds
       @types = types
       @shapes = {}
+      @keyed = Set.new
+      @assigned = Set.new
       @opened = Hash.new(0)
       @jobs = []
       @path = ""
@@ -178,11 +202,11 @@ module Sigfactory
     def candidate?(method, related)
       return false if method.places.empty? || method.places.any? { @opened[_1] > 1 }
       return false if method.name == "perform" && !@jobs.all? { handed?(_1) }
-      return false if method.action && !(method.arounds.all? { handed?(_1) } && %w[process_action send_action].all? { |name| !@defined.include?(name) || passed?(name) })
+      return false if method.action && !(method.arounds.all? { handed?(_1) } && method.through.all? { |name| !@defined.include?(name) || passed?(name) })
 
       found = places(method, related)
       return false if !method.action && found.none? { reaches?(_1.owner, method.owner, related) }
-      found.all? { %w[dropped given].include?(_1.how) }
+      found.all? { |place| %w[dropped given].include?(place.how) || (method.action && place.how == "symbol") }
     end
 
     # Whether the call may run the method: a call with a receiver runs no
@@ -194,7 +218,18 @@ module Sigfactory
       return false if place.open && method.hidden
 
       counts = place.counts
-      counts.nil? || method.places.any? { |at| (shape = @shapes[at]).nil? || counts.any? { shape.cover?(_1) } }
+      counts.nil? || method.places.any? { |at| fits?(at, counts, place.keys) }
+    end
+
+    # A def with no keywords takes the ones a call writes as one argument more.
+    # @rbs at: [String, Integer]
+    # @rbs counts: Array[Integer]
+    # @rbs keys: bool
+    #: ([String, Integer], Array[Integer], bool) -> bool
+    def fits?(at, counts, keys)
+      shape = @shapes[at] or return true
+      counts = counts.last(1) if keys && !@keyed.include?(at)
+      counts.any? { shape.cover?(_1) }
     end
 
     # How many positional arguments a def takes.
@@ -239,7 +274,7 @@ module Sigfactory
     # @rbs seen: Array[String]
     #: (String?, String, ^(String?, String) -> bool, ?Array[String]) -> bool
     def reaches?(name, owner, related, seen = [])
-      return true if name.nil? || name == ANY || seen.include?(name)
+      return true if name.nil? || [ANY, "singleton(#{ANY})"].include?(name) || seen.include?(name)
       return false if name == NONE
 
       name = name.delete_prefix("singleton(").delete_suffix(")")
@@ -268,10 +303,13 @@ module Sigfactory
       while (part = queue.shift)
         queue.concat(part.compact_child_nodes)
         case part
+        when Prism::ConstantWriteNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode then @assigned << part.name.to_s
+        when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode then @assigned << part.target.name.to_s
         when Prism::DefNode
           @defined << part.name.to_s
           @opened[[path, part.location.start_line]] += 1
           @shapes[[path, part.location.start_line]] = shape(part)
+          @keyed << [path, part.location.start_line] if part.parameters && (part.parameters&.keywords&.any? || part.parameters&.keyword_rest)
         end
       end
     end
@@ -281,12 +319,13 @@ module Sigfactory
     # @rbs line: Integer?
     # @rbs frame: Frame
     # @rbs counts: Array[Integer]?
+    # @rbs keys: bool
     # @rbs open: bool
-    #: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?open: bool) -> void
-    def note(name, how, line, frame, counts: nil, open: false)
+    #: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool) -> void
+    def note(name, how, line, frame, counts: nil, keys: false, open: false)
       # Two defs on a line cannot be told apart.
       how = "read" if how == "given" && line && @opened[[@path, line]] > 1
-      @found << Place.new(name: name, how: how, path: @path, line: line, owner: frame.owner, counts: counts, open: open)
+      @found << Place.new(name: name, how: how, path: @path, line: line, owner: frame.owner, counts: counts, keys: keys, open: open)
     end
 
     # Reads a node whose value has the fate that how says.
@@ -371,6 +410,7 @@ module Sigfactory
         walk(node.arguments, "read", frame)
       when Prism::CallNode then call(node, how, frame)
       when Prism::SymbolNode then literal(node.unescaped, frame)
+      when Prism::AliasMethodNode, Prism::BlockArgumentNode then handed(node, node.is_a?(Prism::AliasMethodNode) ? frame : frame.with(owner: ANY))
       when Prism::StringNode
         text = node.unescaped.scrub
         literal(text, frame) if text.match?(/\A[a-zA-Z_]\w*[?!=]?\z/)
@@ -387,6 +427,19 @@ module Sigfactory
     # @rbs frame: Frame
     #: (String, Frame) -> void
     def literal(name, frame) = note(name, "symbol", nil, frame.owner || frame.line ? frame.with(owner: ANY) : frame)
+
+    # The same of each name in a node that a call takes for a method.
+    # @rbs node: Prism::Node
+    # @rbs frame: Frame
+    #: (Prism::Node, Frame) -> void
+    def handed(node, frame)
+      queue = [node] #: Array[Prism::Node]
+      while (part = queue.shift)
+        queue.concat(part.compact_child_nodes)
+        note(part.unescaped.scrub, "read", nil, frame) if part.is_a?(Prism::SymbolNode) || part.is_a?(Prism::StringNode)
+      end
+      all(node.compact_child_nodes, "read", frame.with(body: false))
+    end
 
     # @rbs nodes: Array[Prism::Node]
     # @rbs how: String
@@ -410,16 +463,19 @@ module Sigfactory
       given = node.arguments&.arguments || []
       on = places_of(node.receiver, name, node.location.start_line, frame)
       counts = counted(given)
+      last = given.last
+      keys = last.is_a?(Prism::KeywordHashNode) && last.elements.any? { _1.is_a?(Prism::AssocNode) }
       on.each do |place|
-        note(name, how, frame.line, place, counts: counts, open: !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode))
+        note(name, how, frame.line, place, counts: counts, keys: keys, open: !node.receiver.nil? && !node.receiver.is_a?(Prism::SelfNode))
         # perform_now gives what perform gives.
         note("perform", how, frame.line, place) if name == "perform_now"
       end
       walk(node.receiver, "read", frame)
       # `memoize def total` hands the name on, as `memoize :total` does.
-      given.each { literal(_1.name.to_s, frame) if _1.is_a?(Prism::DefNode) } unless VISIBILITY.include?(name)
+      given.each { note(_1.name.to_s, "read", nil, frame) if _1.is_a?(Prism::DefNode) } unless VISIBILITY.include?(name)
       run(given.first) if EVALS.include?(name) || (name == "new" && node.receiver&.slice.to_s.delete_prefix("::") == "ERB")
       @jobs.concat(node.block ? [""] : given.grep_v(Prism::KeywordHashNode).map { _1.is_a?(Prism::SymbolNode) ? _1.unescaped : "" }) if name == "around_perform"
+      given.each { handed(_1, frame.with(owner: ANY)) } if NAMED.include?(name)
       if own && callbacks?(name, frame)
         given.each { registered(_1, frame) }
       elsif own && RENDERS.include?(name) && !@defined.include?(name)
@@ -432,6 +488,8 @@ module Sigfactory
         # `only:` and `except:` name actions to a macro of the app or a gem
         # too, as `rate_limit only: :create`.
         given.each { |part| part.is_a?(Prism::KeywordHashNode) ? part.elements.each { |pair| option(pair, ACTIONS, frame) } : walk(part, "read", frame.with(body: false)) }
+      elsif own && frame.body
+        given.each { |part| part.is_a?(Prism::KeywordHashNode) ? part.elements.each { |pair| option(pair, [], frame) } : walk(part, "read", frame.with(body: false)) }
       else
         all(given, "read", frame.with(body: false))
       end
@@ -456,7 +514,19 @@ module Sigfactory
     def places_of(receiver, name, line, frame)
       return [frame] if receiver.nil? || receiver.is_a?(Prism::SelfNode)
 
+      # A constant that no text writes a value to is a class or a module.
+      return [frame.with(owner: "singleton(#{ANY})")] if constant?(receiver) && !@types.key?([@path, line, name])
+
       @types.fetch([@path, line, name], [ANY]).flat_map { classes(_1) }.uniq.map { frame.with(owner: _1) }
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def constant?(node)
+      return false unless node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+
+      name = node.name.to_s
+      name.match?(/[a-z]/) && !@assigned.include?(name)
     end
 
     # The classes a type names, ANY for one that may be an object of any.
@@ -541,6 +611,8 @@ module Sigfactory
     #: (Prism::Node, Array[String], Frame) -> void
     def option(node, quiet, frame)
       key = node.is_a?(Prism::AssocNode) ? node.key : nil
+      # A condition runs on an object of the class that the macro is in.
+      return handed(node, frame) if key.is_a?(Prism::SymbolNode) && CONDITIONS.include?(key.unescaped)
       return walk(node, "read", frame.with(body: false)) unless node.is_a?(Prism::AssocNode) && key.is_a?(Prism::SymbolNode) && quiet.include?(key.unescaped)
 
       value = node.value
