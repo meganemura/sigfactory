@@ -154,6 +154,8 @@ class EveryValueTest < Minitest::Test
     "class Coupon::Order\n  def self.scope(*) = 1\nend\nclass Order\n  def self.make(name) = scope(name)\nend\n", "class Coupon::Order\n  def self.scope(*) = 1\nend\nOrder.scope(name)\n",
     "module Coupon\n  class Order::Row\n    def self.scope(*) = 1\n    def self.make(name) = scope(name)\n  end\nend\n",
     "class Coupon::Data\n  def self.define(*) = 1\nend\nData.define(*names)\n", "class Order\n  def scope(*) = 1\n  def self.make(names) = names.each { |name| scope(name) }\nend\n",
+    "class Maker\n  def self.scope(*) = 1\n  def scope(*) = 1\n  def go(name) = Order.class_eval { scope(name) }\nend\n", "class Maker\n  def self.scope(*) = 1\n  def scope(*) = 1\n  def go(name) = Order.open { scope(name) }\nend\n",
+    "class Maker\n  def scope(*) = 1\n  def go(name) = keep(-> { scope(name) })\nend\n", "class Maker\n  def scope(*) = 1\n  def go(name) = Order.each { scope(name) }\nend\ndef Order.each(&block) = class_exec(&block)\n",
     "class Order\n  KIND ||= Data\n  def self.make(names) = KIND.define(*names)\nend\n", "Order::KIND = Data\nOrder::KIND.define(*names)\n", "Order.const_set(:KIND, Data)\nOrder::KIND.define(*names)\n",
     "class Order\n  def self.new = Data\nend\nkind = Order.new\nkind.define(*names)\n", "class Order\n  def self.scope(*) = 1 if OLD\n  def self.make(name) = scope(name)\nend\n",
     "class Order\n  def self.scope(*) = 1\n  singleton_class.remove_method(:scope)\n  def self.make(name) = scope(name)\nend\n",
@@ -163,7 +165,7 @@ class EveryValueTest < Minitest::Test
   # The ones that hand it no such name, or reach another method.
   UNHANDED = [
     "Data.define(:page)\nStruct.new(:page, \"size\")\n", "scope :open, -> { where(open: true) }\n", "Order.scope(:open, body)\n", "kind.scope(\"by_\#{x}\")\n", "Order.scope :open, extending: name\n",
-    "class Order\n  def attach(name, io) = io\n  def make(io) = attach(1, io)\nend\n", "class Order\n  def self.scope(name) = name\n  def self.make(name) = scope(name)\nend\n",
+    "class Order\n  def attach(name, io) = io\n  def make(io) = attach(1, io)\nend\n", "class Order\n  def attach(name, io) = io\n  def make(list) = list.each.with_index(1) { |io, at| attach(at, io) }\nend\n", "class Order\n  def self.scope(name) = name\n  def self.make(name) = scope(name)\nend\n",
     "Page = Data.define(:name)\nPage.new(name)\nOrder.new(name)\n", "Order.define(name)\n", "class Order\n  def make(name) = let(name)\nend\n", "order.assign(name)\n", "row = Row.new(1)\nrow.scope(order)\n",
     "mattr_accessor :a, default: value\n", "class Order\n  def make(kind) = kind.scope(self)\nend\n", "row.attach(name)\n"
   ].freeze

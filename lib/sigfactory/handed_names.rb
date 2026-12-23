@@ -21,6 +21,13 @@ module Sigfactory
     # What gives the same name again.
     SAME = %i[dup freeze itself strip to_s to_sym].freeze #: Array[Symbol]
 
+    # The methods of Ruby's own that run a block as it was written, with the
+    # self around it.
+    RUNS = %i[
+      all? any? collect count downto each each_key each_pair each_slice each_value each_with_index each_with_object filter filter_map find flat_map group_by index_by index_with inject loop map
+      none? partition reduce reject reverse_each select sort_by step sum tap then times to_h transform_values upto with_index with_object
+    ].to_set.freeze #: Set[Symbol]
+
     # What gives a new class or module.
     MAKES = %w[Class.new Data.define Module.new Struct.new].freeze #: Array[String]
 
@@ -28,15 +35,14 @@ module Sigfactory
     # around it, nil where the text does not settle it, what self is there
     # (`:body` for the class itself, `:object` for one of its objects,
     # `:routes` in the block that draws them, `:view` in a template, `:any`
-    # where a call may have changed it), what self was around the blocks, the
-    # name of the def, whether the node runs after the boot, and the locals of
-    # the text that hold a new object.
+    # in a block that a call may run on another object), the name of the def,
+    # whether the node runs after the boot, and the locals of the text that
+    # hold a new object.
     Place = Data.define(
       :path, #: String
       :owner, #: String?
       :module, #: bool
       :side, #: Symbol
-      :around, #: Symbol
       :method, #: Symbol?
       :later, #: bool
       :objects #: Set[Symbol]
@@ -49,6 +55,7 @@ module Sigfactory
     # @rbs @asked: Array[String]
     # @rbs @defs: Set[[String, Symbol, String, String?]]
     # @rbs @gone: Set[String]
+    # @rbs @written: Set[Symbol]
     # @rbs @below: Set[String]
     # @rbs @named: Set[String]
     # @rbs @above: Set[String]
@@ -69,6 +76,7 @@ module Sigfactory
       @asked = [] #: Array[String]
       @defs = Set.new #: Set[[String, Symbol, String, String?]]
       @gone = Set.new #: Set[String]
+      @written = Set.new #: Set[Symbol]
       @below = Set.new #: Set[String]
       @named = Set.new #: Set[String]
       @above = Set.new #: Set[String]
@@ -87,7 +95,7 @@ module Sigfactory
       @asked = asked
       @trees.flat_map do |path, root|
         found = [] #: Array[Integer]
-        walk(root, Place.new(path: path, owner: "", module: false, side: @views.include?(path) ? :view : :any, around: :any, method: nil, later: !@ran.include?(path), objects: objects(root)), found)
+        walk(root, Place.new(path: path, owner: "", module: false, side: @views.include?(path) ? :view : :any, method: nil, later: !@ran.include?(path), objects: objects(root)), found)
         found.uniq.map { "#{path}:#{_1}" }
       end
     end
@@ -95,7 +103,7 @@ module Sigfactory
     private
 
     # Notes the constants that hold a value, the methods that a text takes
-    # away, and the names that stand above a class or go to a mixer.
+    # away or writes, and the names that stand above a class or go to a mixer.
     # @rbs node: Prism::Node
     # @rbs owner: Array[String]
     #: (Prism::Node, Array[String]) -> void
@@ -110,6 +118,7 @@ module Sigfactory
       when Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode then @held << node.name.to_s
       when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode then @held << node.target.name.to_s
       when Prism::ConstantReadNode, Prism::ConstantPathNode then @named << node.name.to_s
+      when Prism::DefNode then @written << node.name
       when Prism::UndefNode then @gone.merge(node.names.filter_map { Outline.spelled(_1) })
       when Prism::CallNode
         spelled = (node.arguments&.arguments || []).map { Outline.spelled(_1) || last(_1) }
@@ -210,18 +219,23 @@ module Sigfactory
     #: (Prism::Node, Place, Array[Integer]) -> void
     def walk(node, place, found)
       case node
-      when Prism::ClassNode, Prism::ModuleNode then place = place.with(owner: full(place.owner, node.constant_path), module: node.is_a?(Prism::ModuleNode), side: :body, around: :body)
-      when Prism::SingletonClassNode then place = place.with(side: :singleton, around: :singleton, owner: node.expression.is_a?(Prism::SelfNode) ? place.owner : nil)
+      when Prism::ClassNode, Prism::ModuleNode then place = place.with(owner: full(place.owner, node.constant_path), module: node.is_a?(Prism::ModuleNode), side: :body)
+      when Prism::SingletonClassNode then place = place.with(side: :singleton, owner: node.expression.is_a?(Prism::SelfNode) ? place.owner : nil)
       when Prism::DefNode
         side = place.side == :singleton || node.receiver ? :body : :object
         # A def in a block, or on another object, may be another class's.
         sure = place.side != :any && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
-        place = place.with(side: side, around: side, method: node.name, later: true, owner: sure ? place.owner : nil)
-      when Prism::LambdaNode, Prism::BlockNode then place = place.with(side: place.side == :view ? :view : :any, later: true) unless place.side == :routes
+        place = place.with(side: side, method: node.name, later: true, owner: sure ? place.owner : nil)
+      when Prism::LambdaNode, Prism::BlockNode then place = place.with(side: place.side == :view ? :view : :any, owner: nil, later: true) unless place.side == :routes
       when Prism::CallNode
         found << node.location.start_line if place.later && hands?(node, place)
+        block = node.block
+        if RUNS.include?(node.name) && !@written.include?(node.name) && block.is_a?(Prism::BlockNode)
+          [node.receiver, node.arguments].compact.each { walk(_1, place, found) }
+          return block.compact_child_nodes.each { walk(_1, place.side == :routes ? place : place.with(later: true), found) }
+        end
         # The boot ran the block that draws the routes.
-        if node.name == :draw && !place.later && (block = node.block).is_a?(Prism::BlockNode)
+        if node.name == :draw && !place.later && block.is_a?(Prism::BlockNode)
           return (body = block.body) && walk(body, place.with(side: :routes), found)
         end
       when Prism::SuperNode, Prism::ForwardingSuperNode then found << node.location.start_line if place.method && above?(node, place)
@@ -280,12 +294,7 @@ module Sigfactory
     # @rbs place: Place
     #: (NameDefiners::Definer, Place) -> bool
     def own?(definer, place)
-      # A block may run on the class, on an object, or, by a method that
-      # changes self, on another one; the last is an object of a library's
-      # class only where the texts name the class.
-      other = definer.kind == "class" && !definer.within && !spelled?(definer)
-      sides = place.side == :any && !other ? %i[body object] : [place.side == :any ? place.around : place.side]
-      return false if sides.all? { answers?(place, _1, definer.name) }
+      return false if answers?(place, place.side, definer.name)
 
       return true if definer.kind == "core"
       return opened?(definer) if definer.kind == "singleton"

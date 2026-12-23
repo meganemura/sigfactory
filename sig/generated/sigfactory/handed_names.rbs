@@ -14,6 +14,10 @@ module Sigfactory
     # What gives the same name again.
     SAME: Array[Symbol]
 
+    # The methods of Ruby's own that run a block as it was written, with the
+    # self around it.
+    RUNS: Set[Symbol]
+
     # What gives a new class or module.
     MAKES: Array[String]
 
@@ -21,9 +25,9 @@ module Sigfactory
     # around it, nil where the text does not settle it, what self is there
     # (`:body` for the class itself, `:object` for one of its objects,
     # `:routes` in the block that draws them, `:view` in a template, `:any`
-    # where a call may have changed it), what self was around the blocks, the
-    # name of the def, whether the node runs after the boot, and the locals of
-    # the text that hold a new object.
+    # in a block that a call may run on another object), the name of the def,
+    # whether the node runs after the boot, and the locals of the text that
+    # hold a new object.
     class Place < Data
       attr_reader path(): String
 
@@ -33,45 +37,45 @@ module Sigfactory
 
       attr_reader side(): Symbol
 
-      attr_reader around(): Symbol
-
       attr_reader method(): Symbol?
 
       attr_reader later(): bool
 
       attr_reader objects(): Set[Symbol]
 
-      def self.new: (String path, String? owner, bool module, Symbol side, Symbol around, Symbol? method, bool later, Set[Symbol] objects) -> instance
-                  | (path: String, owner: String?, module: bool, side: Symbol, around: Symbol, method: Symbol?, later: bool, objects: Set[Symbol]) -> instance
+      def self.new: (String path, String? owner, bool module, Symbol side, Symbol? method, bool later, Set[Symbol] objects) -> instance
+                  | (path: String, owner: String?, module: bool, side: Symbol, method: Symbol?, later: bool, objects: Set[Symbol]) -> instance
 
-      def self.members: () -> [ :path, :owner, :module, :side, :around, :method, :later, :objects ]
+      def self.members: () -> [ :path, :owner, :module, :side, :method, :later, :objects ]
 
-      def members: () -> [ :path, :owner, :module, :side, :around, :method, :later, :objects ]
+      def members: () -> [ :path, :owner, :module, :side, :method, :later, :objects ]
     end
 
-    @passed: Set[String]
-
-    @held: Set[String]
-
-    @above: Set[String]
-
-    @named: Set[String]
-
-    @below: Set[String]
-
-    @gone: Set[String]
-
-    @defs: Set[[ String, Symbol, String, String? ]]
-
-    @asked: Array[String]
-
-    @definers: Hash[String, Array[NameDefiners::Definer]]
-
-    @views: Set[String]
+    @trees: Hash[String, Prism::Node]
 
     @ran: Set[String]
 
-    @trees: Hash[String, Prism::Node]
+    @views: Set[String]
+
+    @definers: Hash[String, Array[NameDefiners::Definer]]
+
+    @asked: Array[String]
+
+    @defs: Set[[ String, Symbol, String, String? ]]
+
+    @gone: Set[String]
+
+    @written: Set[Symbol]
+
+    @below: Set[String]
+
+    @named: Set[String]
+
+    @above: Set[String]
+
+    @held: Set[String]
+
+    @passed: Set[String]
 
     # ran are the paths that the boot loaded, and views the ones of templates.
     # @rbs trees: Hash[String, Prism::Node]
@@ -89,7 +93,7 @@ module Sigfactory
     private
 
     # Notes the constants that hold a value, the methods that a text takes
-    # away, and the names that stand above a class or go to a mixer.
+    # away or writes, and the names that stand above a class or go to a mixer.
     # @rbs node: Prism::Node
     # @rbs owner: Array[String]
     # : (Prism::Node, Array[String]) -> void
