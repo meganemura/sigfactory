@@ -49,20 +49,23 @@ module Sigfactory
     # What a way through the body has asked so far. asked is nil on a way
     # that no run ends on. names holds the locals that hold the parameter.
     # quiet says that no call but the ones on the parameter ran before.
+    # ended holds what a way that stopped had asked by then.
     class Way
       attr_accessor :asked #: Hash[String, bool]?
       attr_accessor :names #: Set[Symbol]
       attr_accessor :quiet #: bool
+      attr_accessor :ended #: Hash[String, bool]
 
-      #: (Hash[String, bool]? asked, Set[Symbol] names, bool quiet) -> void
-      def initialize(asked, names, quiet)
+      #: (Hash[String, bool]? asked, Set[Symbol] names, bool quiet, ?Hash[String, bool] ended) -> void
+      def initialize(asked, names, quiet, ended = NOTHING)
         @asked = asked
         @names = names
         @quiet = quiet
+        @ended = ended
       end
 
       #: () -> Way
-      def copy = Way.new(@asked&.dup, @names.dup, @quiet)
+      def copy = Way.new(@asked&.dup, @names.dup, @quiet, @ended)
 
       #: () -> bool
       def ended? = @asked.nil?
@@ -70,6 +73,7 @@ module Sigfactory
       # A run may end here, ahead of whatever another way asks later.
       #: () -> void
       def stop
+        @ended = @asked || @ended
         @asked = nil
         @quiet = false
       end
@@ -80,11 +84,18 @@ module Sigfactory
         names = @names & other.names
         mine, others = @asked, other.asked
         quiet = @quiet && other.quiet
-        return Way.new(others&.dup, other.names.dup, quiet) unless mine
-        return Way.new(mine.dup, @names.dup, quiet) unless others
+        return Way.new(others && first_of(others, @ended), other.names.dup, quiet, Needs.common([@ended, other.ended])) unless mine
+        return Way.new(first_of(mine, other.ended), @names.dup, quiet) unless others
 
-        Way.new(mine.filter_map { |name, first| [name, first && others.fetch(name)] if others.key?(name) }.to_h, names, quiet)
+        Way.new(Needs.common([mine, others]), names, quiet)
       end
+
+      private
+
+      # What a way asked, beside one that ended by itself: a run that took
+      # the other way ended ahead of what only this one asks.
+      #: (Hash[String, bool] asked, Hash[String, bool] ended) -> Hash[String, bool]
+      def first_of(asked, ended) = asked.to_h { |name, first| [name, first && ended.key?(name)] }
     end
 
     # Reads one def's body for one parameter and one of the three values.
@@ -147,7 +158,10 @@ module Sigfactory
           lose(parameter.value, way) unless plain?(parameter.value)
         end
         read(definition.body, way)
-        (@ends + [way]).reduce { |one, other| one.meet(other) }.asked || {}
+        asked = (@ends + [way]).reduce { |one, other| one.meet(other) }.asked || {}
+        # An ensure may end in a throw, in place of the exception that a
+        # missing method raised, so there is no telling how the run ends.
+        Needs.ensured(definition).any? { Needs.escapes?(_1) } ? asked.transform_values { false } : asked
       end
 
       private
@@ -223,6 +237,7 @@ module Sigfactory
         way.asked = other.asked
         way.names = other.names
         way.quiet = other.quiet
+        way.ended = other.ended
       end
 
       #: (Prism::node predicate, Prism::node? yes, Prism::node? no, Way way) -> void
@@ -365,7 +380,11 @@ module Sigfactory
           way.quiet = false
           return way.stop
         end
-        return leave(way) if receiver.nil? && node.name == :throw && !@defined.include?(:throw)
+        if node.name == :throw
+          return leave(way) if receiver.nil? && !@defined.include?(:throw)
+
+          @ends << way.copy
+        end
 
         if own
           ask(node.name, way)
@@ -500,7 +519,7 @@ module Sigfactory
       #: (Prism::node node) -> bool
       def leaves?(node)
         return true if node.is_a?(Prism::ReturnNode) || node.is_a?(Prism::BreakNode) || node.is_a?(Prism::NextNode)
-        return true if node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == :throw
+        return true if node.is_a?(Prism::CallNode) && node.name == :throw
         return false if node.is_a?(Prism::DefNode)
 
         node.compact_child_nodes.any? { leaves?(_1) }
@@ -522,6 +541,22 @@ module Sigfactory
         queue.concat(current.compact_child_nodes)
       end
       found
+    end
+
+    # The ensures of a def, at any depth.
+    #: (Prism::node node) -> Array[Prism::EnsureNode]
+    def self.ensured(node)
+      node.compact_child_nodes.flat_map { |each| each.is_a?(Prism::DefNode) ? [] : ensured(each) + (each.is_a?(Prism::EnsureNode) ? [each] : []) }
+    end
+
+    # Whether an ensure may leave by itself: by a jump, or in code it calls.
+    #: (Prism::node? node) -> bool
+    def self.escapes?(node)
+      case node
+      when nil, Prism::DefNode, Prism::LambdaNode then false
+      when Prism::CallNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::YieldNode, Prism::ReturnNode, Prism::BreakNode, Prism::NextNode then true
+      else node.compact_child_nodes.any? { escapes?(_1) }
+      end
     end
 
     # The locals of a def that a block or a lambda in it writes.

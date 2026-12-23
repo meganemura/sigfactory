@@ -123,6 +123,13 @@ class NeedsTest < Minitest::Test
     end
   end
 
+  # A run that raises by itself ends ahead of what another way asks.
+  def test_a_way_that_raises_takes_the_first_place_from_the_others
+    assert_equal({ "size" => true, "title" => false }, needs("return x&.title if x.size\nraise \"no\"", reading: :value).sort.to_h)
+    assert_equal({ "title" => true }, needs("raise \"no\" if x.title\n1"))
+    assert_equal({ "title" => true }, needs("return x.title if x.title\nraise \"no\""))
+  end
+
   def test_a_method_reached_by_two_defs_asks_what_both_ask
     text = "class Q\n  def m(x) = pick(x)\nend\nclass A\n  def pick(x)\n    x.title\n    x.size\n  end\nend\nclass B\n  def pick(x) = x.size\nend\n"
     needs = Needs.new({ "q.rb" => text }, ->(_, _) { ["::A#pick", "::B#pick"] })

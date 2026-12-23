@@ -2963,25 +2963,27 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     #: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> Array[Diagnostic] } -> Array[Interfaces::Decision]
     def interfaces(decisions, writer, facts, methods, texts, apart, calls, doubted, replaceable, &check)
       known = writer.asked(methods, decisions)
-      defs = Needs.new(texts, ->(_, _) { [] }).methods
-      defs.each do |key, found|
+      Needs.new(texts, ->(_, _) { [] }).methods.each do |key, found|
         why = found.filter_map { replaceable[[_1.path, _1.node.location.start_line]] }.first
         known.open[key] ||= why if why
       end
+      whole = apart.merge(texts)
+      known.makes.merge(writer.makers(Redefined.definitions(whole)))
       needs = Needs.new(texts, Interfaces.targets(calls, doubted, known))
       rows, refused = Interfaces.candidates(needs, texts, known)
       return refused if rows.empty?
 
-      loose = Interfaces.loose(apart.merge(texts))
-      queried = QueryNames.of(apart.merge(texts).values, facts)
+      # Read only where a caller is refused, since it reads all of the code.
+      loose = nil #: [^(String) -> bool, Array[String]]?
       may = lambda do |arm, name|
-        plain? || loose.include?(name) || queried.any? { _1 == name || (_1.include?(QueryNames::ANY) && File.fnmatch?(_1, name)) } || writer.may_answer?(arm, name)
+        given, queried = loose ||= [Interfaces.loose(whole), QueryNames.of(whole.values, facts).to_a]
+        plain? || given.call(name) || queried.any? { _1 == name || (_1.include?(QueryNames::ANY) && File.fnmatch?(_1, name)) } || writer.may_answer?(arm, name)
       end #: ^(String, String) -> bool
       without = said(check.call(decisions))
       until rows.empty?
         with = said(check.call(decisions.with(interfaces: rows.map(&:decision))))
         lines = (with.keys - without.keys).map { with.fetch(_1) } + (without.keys - with.keys).map { without.fetch(_1).with(gone: true) }
-        gone = Interfaces.refuted(rows, lines, calls:, doubted:, texts:, may:)
+        gone = Interfaces.refuted(rows, lines, calls:, doubted:, texts:, makes: known.makes, may:)
         break if gone.empty?
 
         refused.concat(gone.map { |row, why| row.decision.with(asks: [], passes: [], reason: why) })

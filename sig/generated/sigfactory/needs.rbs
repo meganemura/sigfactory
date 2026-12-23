@@ -54,6 +54,7 @@ module Sigfactory
     # What a way through the body has asked so far. asked is nil on a way
     # that no run ends on. names holds the locals that hold the parameter.
     # quiet says that no call but the ones on the parameter ran before.
+    # ended holds what a way that stopped had asked by then.
     class Way
       attr_accessor asked: Hash[String, bool]?
 
@@ -61,8 +62,10 @@ module Sigfactory
 
       attr_accessor quiet: bool
 
-      # : (Hash[String, bool]? asked, Set[Symbol] names, bool quiet) -> void
-      def initialize: (Hash[String, bool]? asked, Set[Symbol] names, bool quiet) -> void
+      attr_accessor ended: Hash[String, bool]
+
+      # : (Hash[String, bool]? asked, Set[Symbol] names, bool quiet, ?Hash[String, bool] ended) -> void
+      def initialize: (Hash[String, bool]? asked, Set[Symbol] names, bool quiet, ?Hash[String, bool] ended) -> void
 
       # : () -> Way
       def copy: () -> Way
@@ -77,6 +80,13 @@ module Sigfactory
       # What two ways that meet both asked.
       # : (Way other) -> Way
       def meet: (Way other) -> Way
+
+      private
+
+      # What a way asked, beside one that ended by itself: a run that took
+      # the other way ended ahead of what only this one asks.
+      # : (Hash[String, bool] asked, Hash[String, bool] ended) -> Hash[String, bool]
+      def first_of: (Hash[String, bool] asked, Hash[String, bool] ended) -> Hash[String, bool]
     end
 
     # Reads one def's body for one parameter and one of the three values.
@@ -202,6 +212,14 @@ module Sigfactory
     # The locals that a part of a body writes, in blocks and patterns too.
     # : (Prism::node node) -> Set[Symbol]
     def self.written: (Prism::node node) -> Set[Symbol]
+
+    # The ensures of a def, at any depth.
+    # : (Prism::node node) -> Array[Prism::EnsureNode]
+    def self.ensured: (Prism::node node) -> Array[Prism::EnsureNode]
+
+    # Whether an ensure may leave by itself: by a jump, or in code it calls.
+    # : (Prism::node? node) -> bool
+    def self.escapes?: (Prism::node? node) -> bool
 
     # The locals of a def that a block or a lambda in it writes.
     # : (Prism::DefNode node) -> Set[Symbol]

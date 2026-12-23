@@ -1418,8 +1418,33 @@ module Sigfactory
         end
         typed = Set.new #: Set[[String, String, String]]
         decisions.parameters.each { typed << [_1.owner, _1.method, _1.parameter] if _1.type }
-        Interfaces::Known.new(open:, families:, typed:, later: later.to_set,
+        Interfaces::Known.new(open:, families:, typed:, later: later.to_set, makes: Set.new,
                               everyone: ->(name) { everyone_answers?(name) }, null: ->(name) { everyone_answers?(name, on: "NilClass") }, falsy: ->(name) { everyone_answers?(name, on: "FalseClass") })
+      end
+
+      # The classes whose `new` is Ruby's own, so that it hands what it is
+      # given to initialize: the app's own up to Object or the class of
+      # every model, where no definition may give a `new` to one of them.
+      # The instance method of a class is none, as an action of a
+      # controller.
+      # @rbs definitions: Array[Redefined::Definition]
+      #: (Array[Redefined::Definition]) -> Set[String]
+      def makers(definitions)
+        none = Set.new #: Set[String]
+        found = Set.new #: Set[String]
+        definitions.each do |each|
+          next unless each.names.nil? ? each.singleton && each.owners : ClosedWorld.gives?(each, "new")
+
+          owners = each.owners or return none
+          settled = each.singleton || (owners.any? { namespace_named(_1)&.kind == "class" } && owners.none? { namespace_named(_1)&.kind == "module" || %w[Object BasicObject Class Module].include?(_1) })
+          return none unless settled
+
+          found.merge(owners) unless each.singleton == false
+        end
+        @facts.namespaces.select { _1.kind == "class" && closed?(_1.name) }.reject do |space|
+          below = holders.fetch([space.name, :singleton], nil)&.map { |holder, _| holder } || []
+          [space.name, *superclasses(space.name), *below].any? { found.include?(_1) }
+        end.to_set { "::#{_1.name}" }
       end
 
       # The classes whose methods run at another time than the call that
@@ -1449,12 +1474,14 @@ module Sigfactory
           (patch.includes + patch.prepends).any? { answers?(_1, :instance, name) || added?(_1, name) }
       end
 
-      # Whether a value of the type may answer the name, as far as the app
-      # and the signatures it reads show. Only nil, true, false, and an
-      # object of a class of the app's own can be shown not to: the classes
-      # below it, what they mix in, and a method_missing among them are
-      # asked too. A model's own method_missing answers only the names that
-      # a query gives a record, which the caller asks for (QueryNames).
+      # Whether a value of the type may answer the name in a way that the
+      # checker does not know. Of nil, true, and false it is known what they
+      # answer. An object of a class of the app's own answers what its
+      # signature says, where no class of the app is below it, no class of
+      # a library above it but the one of every model, and none of the
+      # modules it mixes in has a method_missing. A model's own answers only
+      # the names that a query gives a record, which the caller asks for
+      # (QueryNames).
       # @rbs type: String -- one arm of a union, as the checker prints it
       # @rbs name: String
       #: (String, String) -> bool
@@ -1465,24 +1492,25 @@ module Sigfactory
 
         # The mark of a record that may not be saved names no other method.
         owner = (type[/\A(::[\w:]+) & \1::_Unsaved\z/, 1] || type).delete_prefix("::")
-        space = namespace_named(owner)
-        return true if space.nil? || space.kind != "class" || outside?(owner)
+        return true unless closed?(owner) && holders.fetch([owner, :instance], Set.new).size <= 1
 
-        own = holders.fetch([owner, :instance], Set.new).map(&:first) | [owner]
-        chain = own.flat_map { [_1, *ancestors_of(_1, false).map(&:first)] }.uniq - OBJECT_ANCESTORS
-        chain.any? do |each|
-          next true if answers?(each, :instance, name) || added?(each, name) || (model?(each) && model_answers?(each, name))
-          next false if each.start_with?("ActiveModel::", "ActiveRecord::")
+        [owner, *ancestors_of(owner, false).map(&:first)].uniq.any? do |each|
+          next false if OBJECT_ANCESTORS.include?(each) || each.start_with?("ActiveModel::", "ActiveRecord::")
 
           answers?(each, :instance, "method_missing") || added?(each, "method_missing")
         end
       end
 
-      # Whether the signature sigfactory writes for the model holds the name.
+      # Whether the class and each one above it is the app's own, up to
+      # Object or the class of every model.
       # @rbs owner: String
-      # @rbs name: String
-      #: (String, String) -> bool
-      def model_answers?(owner, name) = model_of(owner).to_rbs.match?(/def #{Regexp.escape(Interfaces.spell(name))}:/)
+      #: (String) -> bool
+      def closed?(owner)
+        [owner, *superclasses(owner)].all? do |each|
+          space = namespace_named(each)
+          %w[Object BasicObject ActiveRecord::Base].include?(each) || (!space.nil? && space.kind == "class" && !outside?(each))
+        end
+      end
 
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.

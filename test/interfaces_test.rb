@@ -65,40 +65,52 @@ class InterfacesTest < Minitest::Test
       m(
         7
       )
+      [1].each { m(7) }
+      later { m(7) }
     end
   RUBY
 
-  def row(first: ["name"], later: false)
-    Interfaces::Row.new(decision: decision(["name"], line: 20), key: "::Q#m", last: 25, first:, later:)
+  def row(asks: ["name"], first: asks, later: false)
+    Interfaces::Row.new(decision: decision(asks, line: 20), key: "::Q#m", last: 25, first:, later:)
   end
 
   def call(line) = Sigfactory::Parameters::Call.new(path: "c.rb", line:, name: "m", kind: "typed", receiver: nil, receiver_type: nil, reached: ["::Q#m"], arguments: [], keywords: {}, spread: nil)
 
   # The reason that a line of the checker gives to take the row away.
   def refuted(line:, column: 4, message: refusal, row: self.row, gone: false, path: "c.rb", doubted: Set.new, answers: [])
-    calls = [2, 4, 8, 9, 10].map { call(_1) }
+    calls = [2, 4, 8, 9, 10, 13, 14].flat_map { [call(_1), call(_1).with(path: "test/c.rb")] }
     lines = [Interfaces::Line.new(path:, line:, column:, message:, gone:)]
-    Interfaces.refuted([row], lines, calls:, doubted:, texts: { "c.rb" => CALLER, "q.rb" => "" }, may: ->(arm, name) { answers.include?([arm, name]) })[row]
+    Interfaces.refuted([row], lines, calls:, doubted:, texts: { "c.rb" => CALLER, "q.rb" => "", "test/c.rb" => CALLER }, makes: Set.new, may: ->(arm, name) { answers.include?([arm, name]) })[row]
   end
 
   def refusal(type = "::Integer", taken = "::Sigfactory::_Needs_name") = "Cannot pass a value of type `#{type}` as an argument of type `#{taken}`"
 
   def test_a_line_stays_where_the_call_surely_ends_in_an_exception
     assert_nil refuted(line: 2)
-    assert_nil refuted(line: 2, message: refusal("(::Integer | nil)", "(::Sigfactory::_Needs_name | false)"))
+    assert_nil refuted(line: 2, message: refusal("(bool | nil)", "(::Sigfactory::_Needs_name | false)"))
+    # Which of the two is missing is not said, and both are asked first.
+    assert_nil refuted(line: 2, message: refusal("::Card", "::Sigfactory::_Needs_name_and_size"), row: row(asks: %w[name size]))
+    # For nil it is known, so one is enough.
+    assert_nil refuted(line: 2, message: refusal("nil", "::Sigfactory::_Needs_name_and_size"), row: row(asks: %w[name size], first: %w[size]), answers: [%w[nil name]])
     # The argument stands on another line than the call that takes it.
     assert_nil refuted(line: 11)
+    assert_nil refuted(line: 13, column: 15)
   end
 
   def test_any_other_line_takes_the_interface_away
     may = "the value passed at c.rb:2 may have what the body asks for, though its type does not show it"
     assert_equal may, refuted(line: 2, answers: [["::Integer", "name"]])
     assert_equal may, refuted(line: 2, message: refusal("(::Integer | nil)"), answers: [["nil", "name"]])
+    # The checker may refuse one arm alone.
+    assert_equal may, refuted(line: 2, message: refusal("(::Card | nil)"))
     assert_equal may, refuted(line: 2, row: row(first: []))
+    assert_equal may, refuted(line: 2, message: refusal("::Card", "::Sigfactory::_Needs_name_and_size"), row: row(asks: %w[name size], first: %w[name]))
     assert_equal may, refuted(line: 2, row: row(later: true))
     assert_equal may, refuted(line: 2, doubted: Set[["c.rb", 2]])
+    # In a test, such a line is there on purpose.
+    assert_equal may.sub("c.rb", "test/c.rb"), refuted(path: "test/c.rb", line: 2)
     # An exception that the caller takes may be what it is after.
-    [[4, 6], [8, 4], [9, 20]].each { |line, column| assert_match(/\Athe value passed at c.rb:#{line} /, refuted(line:, column:)) }
+    [[4, 6], [8, 4], [9, 20], [14, 12]].each { |line, column| assert_match(/\Athe value passed at c.rb:#{line} /, refuted(line:, column:)) }
     assert_equal "the checker does not say what the call at c.rb:6 reaches", refuted(line: 6)
     # What the body makes of it, or the caller, is read in another way.
     other = "The method cannot be called"
@@ -117,8 +129,14 @@ class InterfacesTest < Minitest::Test
                   handed.with(arguments: [%w[lvar untyped], ["int", "::Integer"]], keywords: { "to" => "untyped", "of" => "::String" }), call(8)], found
   end
 
+  def loose(text, names) = Interfaces.loose({ "a.rb" => text }).then { |given| names.select { given.call(_1) } }
+
   def test_a_name_that_an_object_may_answer_on_its_own_is_loose
-    text = "class A\n  def plain = 1\n  def self.on_class = 1\n  class << self\n    def opened = 1\n  end\nend\nmodule M\n  def mixed = 1\nend\nx = A.new\ndef x.single = 1\nrefine(A) { def refined = 1 }\nA.define_method(:given) { 1 }\n"
-    assert_equal %w[given mixed opened refined single], Interfaces.loose({ "a.rb" => text }).to_a.sort
+    text = "class A\n  def plain = 1\n  attr_accessor :read\n  class << self\n    def opened = 1\n  end\nend\nmodule M\n  def mixed = 1\nend\nx = A.new\ndef x.single = 1\nclass << x\n  attr_writer :given\nend\nrefine(A) { def refined = 1 }\n"
+    assert_equal %w[opened mixed single given= refined], loose(text, %w[plain read opened mixed single given= refined])
+    # A name that no text shows may be any.
+    ["x.define_singleton_method(name) { 1 }\n", "x.extend(M)\n", "eval(text)\n"].each { assert_equal %w[any], loose(_1, %w[any]), _1 }
+    # A prepend brings what its module holds, which is read there.
+    assert_empty loose("module M\n  def a = 1\nend\nthing.prepend(M)\n", %w[b])
   end
 end

@@ -857,6 +857,15 @@ module Sigfactory
       # : (Array[Results::Method], Results::Decisions) -> Interfaces::Known
       def asked: (Array[Results::Method], Results::Decisions) -> Interfaces::Known
 
+      # The classes whose `new` is Ruby's own, so that it hands what it is
+      # given to initialize: the app's own up to Object or the class of
+      # every model, where no definition may give a `new` to one of them.
+      # The instance method of a class is none, as an action of a
+      # controller.
+      # @rbs definitions: Array[Redefined::Definition]
+      # : (Array[Redefined::Definition]) -> Set[String]
+      def makers: (Array[Redefined::Definition]) -> Set[String]
+
       # The classes whose methods run at another time than the call that
       # asks for them.
       LATER: Array[String]
@@ -875,22 +884,24 @@ module Sigfactory
       # : (String, String) -> bool
       def added?: (String, String) -> bool
 
-      # Whether a value of the type may answer the name, as far as the app
-      # and the signatures it reads show. Only nil, true, false, and an
-      # object of a class of the app's own can be shown not to: the classes
-      # below it, what they mix in, and a method_missing among them are
-      # asked too. A model's own method_missing answers only the names that
-      # a query gives a record, which the caller asks for (QueryNames).
+      # Whether a value of the type may answer the name in a way that the
+      # checker does not know. Of nil, true, and false it is known what they
+      # answer. An object of a class of the app's own answers what its
+      # signature says, where no class of the app is below it, no class of
+      # a library above it but the one of every model, and none of the
+      # modules it mixes in has a method_missing. A model's own answers only
+      # the names that a query gives a record, which the caller asks for
+      # (QueryNames).
       # @rbs type: String -- one arm of a union, as the checker prints it
       # @rbs name: String
       # : (String, String) -> bool
       def may_answer?: (String, String) -> bool
 
-      # Whether the signature sigfactory writes for the model holds the name.
+      # Whether the class and each one above it is the app's own, up to
+      # Object or the class of every model.
       # @rbs owner: String
-      # @rbs name: String
-      # : (String, String) -> bool
-      def model_answers?: (String, String) -> bool
+      # : (String) -> bool
+      def closed?: (String) -> bool
 
       # Whether the signatures the app reads, sigfactory's own among them,
       # know the class or module.
