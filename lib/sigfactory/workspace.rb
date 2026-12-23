@@ -54,6 +54,7 @@ require_relative "required_constants"
 require_relative "receivers"
 require_relative "replaced"
 require_relative "spec_constants"
+require_relative "super_reads"
 require_relative "spec_loads"
 require_relative "core_ivar"
 require_relative "core_results"
@@ -3154,6 +3155,8 @@ module Sigfactory
           sure ? method : method.with(open: "the definition at #{directive} may answer the call that makes it private")
         end
       end
+      # How a model's defs read the super that Rails generates (SuperReads).
+      supers = facts.models.any? { !_1.supers.empty? } ? texts.flat_map { |path, text| SuperReads.scan(text).map { [[path, _1.line, _1.method], _1] } }.to_h : {} #: Hash[[String, Integer, String], SuperReads::Found]
       # The defs whose body ends with `@x ||= value` (MemoEnds), which
       # Results types from the variable's decision.
       memo_ends = ENV["SIGFACTORY_IVAR_MEMO"] == "0" ? [] : texts.flat_map { |path, text| MemoEnds.scan(text).map { [path, _1] } } #: Array[[String, MemoEnds::Found]]
@@ -3425,6 +3428,7 @@ module Sigfactory
                       (@closed_world ? Parameters.decide_public(writer.own_publics, reached, names, closed_world_unread(checked).merge(unchecked)) : []),
           interfaces: []
         )
+        found = found.with(methods: with_supers(found.methods, results, supers, facts)) unless supers.empty?
         unless reasons.empty?
           withheld = {} #: Hash[[String, String, bool], String]
           results.each do |row|
@@ -4171,6 +4175,39 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # What the type of a super leaves out (SuperReads). The checker adds a
+    # nil at `super&.name` where super gives one never, and every caller
+    # would be told of it: such a def of an association or of a column that
+    # reads no nil stays untyped. A def that only hands super on is marked as
+    # a reader that changes nothing, as the generated one is, so a test of
+    # the value holds at the next read.
+    # @rbs methods: Array[Results::Decision]
+    # @rbs results: Array[Results::Result]
+    # @rbs supers: Hash[[String, Integer, String], SuperReads::Found]
+    # @rbs facts: Facts
+    #: (Array[Results::Decision], Array[Results::Result], Hash[[String, Integer, String], SuperReads::Found], Facts) -> Array[Results::Decision]
+    def with_supers(methods, results, supers, facts)
+      read = {} #: Hash[[String, String], Array[SuperReads::Found?]]
+      results.each { |row| (read[[row.owner.to_s, row.name]] ||= []) << supers.fetch([row.path, row.line, row.name], nil) unless row.singleton }
+      methods.map do |row|
+        next row unless row.type && !row.singleton
+
+        reads = read.fetch([row.owner, row.name], [])
+        found = reads.first
+        next row unless found && reads.one?
+        model = facts.model(row.owner.delete_prefix("::"))
+        next row unless model&.supers&.key?(row.name)
+
+        attribute = model.attributes.find { _1.name == row.name }
+        if found.guarded && !(attribute && Signatures.reads_nil?(attribute))
+          next row.with(type: nil, reason: "it calls super with `&.`, and the checker adds a nil there that super may never give, so sigfactory leaves its result untyped", pure: false)
+        end
+        # Another def of the name may answer on a model of the same table.
+        shared = methods.any? { |other| other.name == row.name && !other.singleton && other.owner != row.owner && facts.model(other.owner.delete_prefix("::"))&.table == model.table }
+        found.steady && !shared ? row.with(pure: true) : row
+      end
     end
 
     # The variables of the view classes: what the controllers that render
