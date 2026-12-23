@@ -524,6 +524,8 @@ class ContractTypesTest < Minitest::Test
       ::ActiveJob::Core::ClassMethods#set
       ::ActiveJob::Enqueuing::ClassMethods#perform_later
       ::ActiveModel::Validations#errors
+      ::ActiveRecord::SignedId#signed_id
+      ::ActiveRecord::TokenFor#generate_token_for
       ::ActiveSupport::CachingKeyGenerator#generate_key
       ::ActiveSupport::Digest.hexdigest
       ::ActiveSupport::EnvironmentInquirer#development?

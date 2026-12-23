@@ -47,6 +47,24 @@ class BodiesTest < Minitest::Test
                   "Paper::Sheet::<<self#ruled@0"], Sigfactory::Bodies.of(SHEET).map(&:key)
   end
 
+  # The key follows the class and module statements, and made_in says which
+  # class the call of a constant's value made.
+  def test_a_def_of_a_made_class_names_the_constant_that_holds_it
+    source = <<~RUBY
+      module Paper
+        Fold = Struct.new(:times) do
+          def deep = times
+        end
+        Kept = [1].map do
+          def loose = 1
+        end
+        def plain = 1
+      end
+    RUBY
+    assert_equal({ "Paper#deep@0" => ["Fold"], "Paper#loose@0" => [], "Paper#plain@0" => [], "Paper#none@0" => [] },
+      %w[Paper#deep@0 Paper#loose@0 Paper#plain@0 Paper#none@0].to_h { [_1, Sigfactory::Bodies.made_in(source, _1)] })
+  end
+
   def test_a_method_covers_its_lines_and_its_bytes
     fold = Sigfactory::Bodies.of(SHEET).first
     assert_equal [line_of("def fold(times)"), line_of("self") + 1], [fold.first, fold.last]

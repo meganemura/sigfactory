@@ -1165,7 +1165,7 @@ end
       row = hash(found, at)
       place = row["place"].is_a?(Integer) ? row["place"] : string(row["place"], "#{at}.place") #: Integer | String
       entry = LibraryPlaces::Place.new(method: string(row["method"], "#{at}.method"), place:, asks: list(row["asks"], "#{at}.asks").map { string(_1, "#{at}.asks") },
-                                       passes: list(row["passes"], "#{at}.passes").map { string(_1, "#{at}.passes") }, any: boolean(row["any"], "#{at}.any"))
+                                       passes: list(row["passes"], "#{at}.passes").map { string(_1, "#{at}.passes") }, any: boolean(row["any"], "#{at}.any"), shapes: nil)
       raise Invalid, "#{at}: a place either takes any value or asks for something" if entry.any != entry.asks.empty? || (entry.any && !entry.passes.empty?)
 
       entry

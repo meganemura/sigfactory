@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Run with --env SIGFACTORY_RECORD_RESULTS=1: a def whose every exit is a new hash with the same symbol
+# A def whose every exit is a new hash with the same symbol
 # keys is typed as a record, key by key. The first cases must keep a type that holds; in the rest, code
 # changes the hash, keeps it, or answers the method another way.
 ROW = "class Q\n  def row = { id: 1, name: \"a\" }\n"

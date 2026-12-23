@@ -78,7 +78,10 @@ module Sigfactory
       :place, #: String
       # Whether the constant names a class below the one made. What that class
       # mixes in answers ahead of these names, and its calls still reach them.
-      :above #: bool
+      :above, #: bool
+      # Whether no constant names the class and no block of the call mixes a
+      # module in: its objects are of Struct or Data, and of no other class.
+      :alone #: bool
     )
 
     # A module that a text mixes into a class or module where the outline does
@@ -160,12 +163,13 @@ module Sigfactory
       @open, named = @definitions.reject { _1.owners.nil? }.partition { _1.names.nil? || _1.names.any?(Regexp) }
       @named = {}
       named.each { |each| (each.names || []).each { |name| (@named[name.to_s] ||= []) << each } }
-      written, any = Overrides.given_constants(texts)
+      written, any, stored = Overrides.given_constants(texts)
       stated = unread.flat_map { |path, text| Outline.of(text, hooks: hooks).map { |outline| [path, outline] } } #: Array[[String, Outline::Namespace]]
       outlines += stated.map(&:last)
       held = outlines.to_set { last(_1.name) }
+      numbered = held | stored #: Set[String]
       copied = imported(texts)
-      @loose = outlines.reject { settled.include?(_1.name) }.select { loose?(_1, written, held, any) }.to_set(&:name)
+      @loose = outlines.reject { settled.include?(_1.name) }.select { loose?(_1, written, held, numbered, any) }.to_set(&:name)
       @loose.merge(outlines.map(&:name).select { copied.nil? || copied.include?(last(_1)) })
       texts.each_value { |text| @loose.merge(unnamed_mixins(Prism.parse(text).value, []) - settled.to_a) if text.match?(MIXES) }
       known = settled.to_set { last(_1) }
@@ -220,13 +224,16 @@ module Sigfactory
     # on an object that runs the methods of the owners, each with whether its
     # class methods are meant. listed says whether a namespace lists the name
     # of an owner on a side, and ran whether the boot ran a definition, so that
-    # the namespaces list what it made.
+    # the namespaces list what it made. of_class says that the object is of a
+    # class that is neither Struct nor Data nor one above them, or is a class
+    # or a module itself.
     # @rbs name: String
     # @rbs owners: Set[[String, bool]]
     # @rbs listed: ^(String, bool) -> bool
     # @rbs ran: ^(Redefined::Definition) -> bool
-    #: (String, Set[[String, bool]], ^(String, bool) -> bool, ^(Redefined::Definition) -> bool) -> String?
-    def unlisted(name, owners, listed, ran)
+    # @rbs of_class: bool
+    #: (String, Set[[String, bool]], ^(String, bool) -> bool, ^(Redefined::Definition) -> bool, ?of_class: bool) -> String?
+    def unlisted(name, owners, listed, ran, of_class: false)
       found = [*@named[name], *@open].find do |each|
         next unless each.names.nil? || ClosedWorld.gives?(each, name)
         next if each.names.nil? && (ran.(each) || (each.label.match?(PREPENDED) && !anywhere(name)))
@@ -239,7 +246,7 @@ module Sigfactory
       of = @unspelled.find { |owner, _| owners.include?([owner, false]) }
       return "a member of #{of.last}, the superclass of #{of.first}," if of
 
-      made = @made.find { |each| (each.names.nil? || each.names.include?(name)) && (each.owner.nil? || (owners.include?([each.owner, false]) && !listed.(each.owner, false))) }
+      made = @made.find { |each| (each.names.nil? || each.names.include?(name)) && !(each.alone && of_class) && (each.owner.nil? || (owners.include?([each.owner, false]) && !listed.(each.owner, false))) }
       made && "a member of the class made at #{made.place}"
     end
 
@@ -360,7 +367,7 @@ module Sigfactory
       # One that no constant names stands below nothing the text does not mix.
       return if owner.nil? && unknown && !mixes && !handed
 
-      @made << Made.new(owner: owner, names: unknown ? nil : names.to_set, place: "#{path}:#{call.location.start_line}", above: above)
+      @made << Made.new(owner: owner, names: unknown ? nil : names.to_set, place: "#{path}:#{call.location.start_line}", above: above, alone: owner.nil? && !mixes && Overrides.makes?(call))
     end
 
     # @rbs node: Prism::Node
@@ -610,14 +617,17 @@ module Sigfactory
     end
 
     # Whether no text settles the superclass of a class. held is what the
-    # texts define, and any says that one of them writes a constant that it
-    # does not name, which may then be any that no text defines.
+    # texts define, numbered those names and the ones that they write any
+    # value to, as `ROWS[0]` may be a class that a list holds, and any says
+    # that one of them writes a constant that it does not name, which may
+    # then be any that no text defines.
     # @rbs outline: Outline::Namespace
     # @rbs written: Set[String]
     # @rbs held: Set[String]
+    # @rbs numbered: Set[String]
     # @rbs any: bool
-    #: (Outline::Namespace, Set[String], Set[String], bool) -> bool
-    def loose?(outline, written, held, any)
+    #: (Outline::Namespace, Set[String], Set[String], Set[String], bool) -> bool
+    def loose?(outline, written, held, numbered, any)
       return true if outline.kind == "class" && written.include?(last(outline.name))
       # `Fields = Labels` may make `include Fields` mix in any module.
       return true if [*outline.includes, *outline.extends].any? { written.include?(last(_1.path)) }
@@ -631,7 +641,7 @@ module Sigfactory
       return !Overrides.makes?(Prism.parse(parent).value.statements.body.first) unless path || library
       return true if written.include?(last((path || library).to_s))
 
-      library ? held.include?(last(library)) : any && !held.include?(last(path.to_s))
+      library ? any || numbered.include?(last(library)) : any && !held.include?(last(path.to_s))
     end
 
     # Whether a value is a new class that stands below none of the project's.
@@ -714,19 +724,25 @@ module Sigfactory
     end
 
     # The last names of the constants that a text writes with a value other
-    # than a literal, and whether a text writes one it does not name.
+    # than a literal, whether a text writes one it does not name, and the
+    # last names of all that a text writes.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> [Set[String], bool]
+    #: (Hash[String, String]) -> [Set[String], bool, Set[String]]
     def self.given_constants(texts)
       found = Set.new #: Set[String]
+      stored = Set.new #: Set[String]
       any = false
       texts.each_value do |text|
         nodes = [Prism.parse(text).value] #: Array[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
           case node
-          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode then found << node.name.to_s if class?(node.value)
-          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode then found << node.target.name.to_s if class?(node.value)
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode
+            stored << node.name.to_s
+            found << node.name.to_s if class?(node.value)
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode
+            stored << node.target.name.to_s
+            found << node.target.name.to_s if class?(node.value)
           when Prism::ConstantTargetNode, Prism::ConstantPathTargetNode then found << node.name.to_s
           when Prism::SymbolNode, Prism::StringNode then any = true if node.unescaped == "const_set"
           when Prism::CallNode
@@ -737,7 +753,7 @@ module Sigfactory
           end
         end
       end
-      [found, any]
+      [found, any, stored | found]
     end
 
     # Whether a value may be a class with a superclass of the project's.

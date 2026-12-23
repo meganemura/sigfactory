@@ -263,7 +263,8 @@ class ImplementsTest < Minitest::Test
           def paid_total # @type self: ::Order::ActiveRecord_Associations_CollectionProxy & ::Coupon::GiftOrdersAssociationExtension
             sum(:total)
           end
-        end
+          def newest ; last # @type self: ::Order::ActiveRecord_Associations_CollectionProxy & ::Coupon::GiftOrdersAssociationExtension
+      end;end
         has_one :order do
           def total
           end
@@ -275,6 +276,7 @@ class ImplementsTest < Minitest::Test
           def paid_total
             sum(:total)
           end
+          def newest = last
         end
         has_one :order do
           def total

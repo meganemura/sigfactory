@@ -37,7 +37,7 @@ with verification of the rules those applications exercise.
    [the independent inventory](lean/ConstructorInventory.lean). See the [restricted forwarding audit](lean/ConstructorPath.lean). The
    [caller model](lean/ConstructorSource.lean) supplies the input bounds.
    The [first complete constructor](lean/ConstructorMethod.lean) passed on
-   CodeTriage with SIGFACTORY_NEW_SHAPE=1. Before
+   CodeTriage with an experimental rule that is no longer in the code. Before
    composing rounds of Workspace#settle, state what holds at the iteration limit.
 
 For each step publish premises, theorem, comparison test, remaining trusted

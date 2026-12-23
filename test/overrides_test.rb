@@ -29,7 +29,7 @@ class OverridesTest < Minitest::Test
   def test_a_class_is_loose_where_no_text_settles_its_superclass
     ["class Late < pick\nend", "Parent = Box\nclass Late < Parent\nend", "Late = Class.new(Box)\nclass Late\nend", "Object.const_set(:Parent, Box)\nclass Late < Parent\nend",
      "Object.const_set(name, Box)\nclass Late < Parent\nend", "class Late < (big ? Box : Object)\nend",
-     "class Late < [Box][0]\nend", "class Late < {key: Box}[:key]\nend", "class Late < Crate[1]\nend", "class Late < Struct.new(:a).then { Box }\nend"].each { assert_equal Set["Late"], overrides(_1).loose, _1 }
+     "class Late < [Box][0]\nend", "ROWS = [Box]\nclass Late < ROWS[0]\nend", "class Late < {key: Box}[:key]\nend", "class Late < Crate[1]\nend", "class Late < Struct.new(:a).then { Box }\nend"].each { assert_equal Set["Late"], overrides(_1).loose, _1 }
     ["class Late\nend", "class Late < Box\nend", "class Late < Struct.new(:a)\nend", "class Late < Data.define(:a)\nend", "class Late < Gem::Command\nend", "class Late < Gem::Migration[8.1]\nend", "Parent = 1\nclass Late < Struct\nend"].each { assert_empty overrides(_1).loose, _1 }
     assert_empty overrides("class Late < pick\nend", settled: Set["Late"]).loose, "the booted app gave the superclass"
   end
@@ -106,6 +106,16 @@ class OverridesTest < Minitest::Test
     assert_equal "a member of Struct.new(*NAMES), the superclass of Row,", place.("class Row < Struct.new(*NAMES)\nend", owners: Set[["Row", false]])
     assert_equal "a member of the class made at lib/late.rb:1", place.("Row = Struct.new(*NAMES)", owners: Set[["Row", false]])
     assert_nil place.("Row = Struct.new(:id)", owners: Set[["Row", false]])
+  end
+
+  # An object of a struct that no constant names is of no class of the texts.
+  def test_a_struct_made_in_place_is_of_no_other_class
+    place = ->(code, of_class: true) { overrides(code).unlisted("title", Set[["Crate", false]], ->(_, _) { false }, ->(_) { false }, of_class:) }
+    ["row = Struct.new(:title).new(1)", "row = Data.define(:title).new(title: 1)"].each do |code|
+      assert_nil place.(code), code
+      refute_nil place.(code, of_class: false), code
+    end
+    ["row = Struct.new(:title) { include Lab }.new(1)", "Crate = Struct.new(:title)", "row = build(:title) { include Lab }"].each { refute_nil place.(_1), _1 }
   end
 
   # What may stand above a class whose ancestry no text settles.

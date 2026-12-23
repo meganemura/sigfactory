@@ -156,13 +156,13 @@ module Sigfactory
     # : (String) -> Array[Integer]
     def self.class_supers: (String) -> Array[Integer]
 
-    # The lines of the defs that stand below a `return` at the top of the
-    # text, which may keep Ruby from reading them.
+    # The lines of the defs and aliases that stand below a `return` at the
+    # top of the text, which may keep Ruby from reading them.
     # @rbs text: String
     # : (String) -> Array[Integer]
     def self.after_return: (String) -> Array[Integer]
 
-    # The lines of the defs that stand below a statement of the same body
+    # The lines of the defs and aliases that stand below a statement of the same body
     # that already makes an object of the class, as `EMPTY = new` does, or
     # that calls the method on self. Until Ruby reads the def, the method of
     # the name above it answers.
@@ -583,8 +583,7 @@ module Sigfactory
     # Only a method the class defines itself counts: a module the texts
     # include in the class sits below it and cannot answer the name first,
     # as it could one of Enumerable's. A block passed to one of them on a
-    # literal writes on the caller's self, as code outside a block does,
-    # unless SIGFACTORY_CORE_ITERATOR_BLOCKS=0.
+    # literal writes on the caller's self, as code outside a block does.
     CORE_ITERATORS: Hash[String, Array[String]]
 
     # The class of a literal receiver: an array, a hash, a range, or an

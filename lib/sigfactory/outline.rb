@@ -228,8 +228,8 @@ module Sigfactory
     #: (String) -> Array[Integer]
     def self.class_supers(text) = supers_in(text, Prism::ClassNode)
 
-    # The lines of the defs that stand below a `return` at the top of the
-    # text, which may keep Ruby from reading them.
+    # The lines of the defs and aliases that stand below a `return` at the
+    # top of the text, which may keep Ruby from reading them.
     # @rbs text: String
     #: (String) -> Array[Integer]
     def self.after_return(text)
@@ -243,7 +243,8 @@ module Sigfactory
       result.value.statements.body.each do |statement|
         queue = [statement] #: Array[Prism::Node]
         while (node = queue.pop)
-          lines << node.location.start_line if ended && node.is_a?(Prism::DefNode)
+          makes = node.is_a?(Prism::DefNode) || node.is_a?(Prism::AliasMethodNode) || (node.is_a?(Prism::CallNode) && node.name == :alias_method)
+          lines << node.location.start_line if ended && makes
           ends = true if node.is_a?(Prism::ReturnNode)
           queue.concat(node.compact_child_nodes) unless !ended && (node.is_a?(Prism::DefNode) || node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode))
         end
@@ -252,7 +253,7 @@ module Sigfactory
       lines.sort
     end
 
-    # The lines of the defs that stand below a statement of the same body
+    # The lines of the defs and aliases that stand below a statement of the same body
     # that already makes an object of the class, as `EMPTY = new` does, or
     # that calls the method on self. Until Ruby reads the def, the method of
     # the name above it answers.
@@ -277,8 +278,12 @@ module Sigfactory
             when Prism::DefNode
               lines << each.location.start_line if called.include?(each.name) || called.intersect?(MAKING)
               next
+            when Prism::AliasMethodNode
+              lines << each.location.start_line if called.intersect?(MAKING) || called.include?(each.new_name.then { |copy| copy.unescaped.to_sym if copy.is_a?(Prism::SymbolNode) })
             when Prism::CallNode
               on = each.receiver
+              copy = each.arguments&.arguments&.first if each.name == :alias_method
+              lines << each.location.start_line if each.name == :alias_method && (called.intersect?(MAKING) || called.include?(copy.is_a?(Prism::SymbolNode) ? copy.unescaped.to_sym : nil))
               called << each.name if on.nil? || on.is_a?(Prism::SelfNode) || on.slice.split("::").last == name
             end
             inner.concat(each.compact_child_nodes)
@@ -1167,8 +1172,7 @@ module Sigfactory
     # Only a method the class defines itself counts: a module the texts
     # include in the class sits below it and cannot answer the name first,
     # as it could one of Enumerable's. A block passed to one of them on a
-    # literal writes on the caller's self, as code outside a block does,
-    # unless SIGFACTORY_CORE_ITERATOR_BLOCKS=0.
+    # literal writes on the caller's self, as code outside a block does.
     CORE_ITERATORS = {
       "Array" => %w[each each_index reverse_each map collect select filter reject any? all? none? count sum cycle take_while
                     delete_if keep_if map! select! reject!],

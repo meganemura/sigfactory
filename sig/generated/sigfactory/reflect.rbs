@@ -873,6 +873,35 @@ module Sigfactory
       def self.parent: (String, String) -> String?
     end
 
+    # What a record signs its ids and its tokens with, as the booted app
+    # holds it, and whether a text of the app names a place where another can
+    # come in.
+    module Signing
+      # Whether every class of Active Record signs with an object of Active
+      # Support's own verifier that answers nothing by itself.
+      # : () -> bool
+      def self.verifiers?: () -> bool
+
+      # Whether every token a class of Active Record declares is an object
+      # of Active Record's own definition.
+      # : () -> bool
+      def self.definitions?: () -> bool
+
+      # Whether Base64 answers the encoders a verifier calls with the defs
+      # of its gem. A def of the app's after the boot is the contract's to
+      # ask of the texts too (kept_names).
+      # : () -> bool
+      def self.encoders?: () -> bool
+
+      # : () -> Array[untyped]
+      def self.classes: () -> Array[untyped]
+
+      # @rbs object: untyped
+      # @rbs klass: untyped
+      # : (untyped, untyped) -> bool
+      def self.plain?: (untyped, untyped) -> bool
+    end
+
     # What the booted app holds of the values that methods of Active Support
     # and Action Text read before they give a String or a list. Each question
     # lists the library's own answer, so whatever a gem or the app puts there
@@ -944,6 +973,13 @@ module Sigfactory
       # of each def the contract read: Ruby names the def's line for both.
       # : () -> bool
       def self.base64?: () -> bool
+
+      # Whether a text names Base64 for anything but a call on it or a
+      # constant in it. A write, a symbol, a string, or an argument can put
+      # another object, or other methods, in its place.
+      # @rbs text: String
+      # : (String) -> bool
+      def self.hands_base?: (String) -> bool
 
       # Whether the class that hashes a text is one of OpenSSL's or of
       # Ruby's own digests.
@@ -1145,8 +1181,9 @@ module Sigfactory
     # Active Record's own. Its create gives a saved record only where its
     # compiled to_create is the proc `&:save!` makes, by Proc#== again, and
     # no callback runs after the record is saved. A trait can change all
-    # of these, so a call that names traits is typed only where no trait
-    # the factory can name changes them. A strategy is typed only where
+    # of these. So a call with any traits gives what the trait that changes
+    # most leaves, and a call that names by a literal only traits that
+    # change less has a value of its own, with those traits. A strategy is typed only where
     # its name still finds FactoryBot's own class. Anything else, or any
     # error while asking, leaves the factory untyped. Nothing is
     # compared as text.
@@ -1203,14 +1240,47 @@ module Sigfactory
       # : (untyped, untyped, String, String) -> bool
       def self.strategy: (untyped, untyped, String, String) -> bool
 
-      # The model, the names, and what a call without traits and one with
-      # traits gives: :saved, :called_back, :unsaved, or nil for untyped.
+      # What a call with traits gives, each outcome with the traits it is
+      # for: "untyped" for any, else the ones that change no more than the
+      # outcome allows, each as a Symbol and as a String. Such traits
+      # together change no more than one of them does: the to_create and the
+      # constructor are the last ones a trait set, else the factory's, and
+      # each callback was a trait's or the factory's. The same overload
+      # takes a call with no trait, so the factory alone must allow the
+      # outcome too. A trait that names another trait is in no list: which
+      # one of that name it finds, FactoryBot decides by the factory that
+      # ran first with it, and the tests may run in another order.
+      # @rbs plain: Symbol
+      # @rbs traits: Hash[[String, bool], Symbol?]
+      # : (Symbol, Hash[[String, bool], Symbol?]) -> Array[[Symbol, String]]
+      def self.traited: (Symbol, Hash[[ String, bool ], Symbol?]) -> Array[[ Symbol, String ]]
+
+      # Each name as a Symbol and as a String, as a union of RBS.
+      # @rbs names: Array[String]
+      # : (Array[String]) -> String
+      def self.literals: (Array[String]) -> String
+
+      # The model, the names, what a call without traits gives, :saved,
+      # :called_back, or :unsaved, and what a call with each trait alone
+      # gives, nil for untyped, by the trait's name and whether it names no
+      # other trait.
       # @rbs factory: untyped
       # @rbs constructor: Proc
       # @rbs save: Proc
       # @rbs globals: Array[untyped]
-      # : (untyped, Proc, Proc, Array[untyped]) -> [String, String, Symbol?, Symbol?]?
-      def self.factory_values: (untyped, Proc, Proc, Array[untyped]) -> [ String, String, Symbol?, Symbol? ]?
+      # : (untyped, Proc, Proc, Array[untyped]) -> [String, String, Symbol, Hash[[String, bool], Symbol?]]?
+      def self.factory_values: (untyped, Proc, Proc, Array[untyped]) -> [ String, String, Symbol, Hash[[ String, bool ], Symbol?] ]?
+
+      # Whether a trait that ran once names no other trait. FactoryBot puts
+      # the names it met in the trait's definition when it compiles it.
+      # @rbs trait: untyped
+      # : (untyped) -> bool
+      def self.alone?: (untyped) -> bool
+
+      # Whether neither the factory nor a parent of it names a trait.
+      # @rbs factory: untyped
+      # : (untyped) -> bool
+      def self.plain_names?: (untyped) -> bool
 
       # Whether the class answers `new` with Active Record's, which calls
       # Ruby's own.
@@ -1380,6 +1450,36 @@ module Sigfactory
     # : (untyped, Symbol) -> bool
     def self.kernels?: (untyped, Symbol) -> bool
 
+    # What `x.nil?` and its like give for any object of the booted app, by
+    # the name (EveryAnswer). It is loaded here, since it needs Prism, and
+    # after every class of Rails is.
+    # @rbs root: String
+    # @rbs models: Array[untyped]
+    # : (String, Array[untyped]) -> Hash[String, Hash[Symbol, untyped]]
+    def self.every_answers: (String, Array[untyped]) -> Hash[String, Hash[Symbol, untyped]]
+
+    # The Ruby files of the libraries that this process has not loaded and
+    # that a require, or the autoloader of an engine, may load by their
+    # names: the ones below the load path or an engine's app/. Another file
+    # of a gem, such as an example, runs only where something spells its
+    # path.
+    # @rbs root: String
+    # : (String) -> Array[String]
+    def self.files_to_come: (String) -> Array[String]
+
+    # The Ruby files of the libraries that a process may load by their names,
+    # loaded or not.
+    # @rbs root: String
+    # : (String) -> Array[String]
+    def self.files_that_run: (String) -> Array[String]
+
+    # The methods of the libraries that define a method by a name they are
+    # handed, which may be one of the asked ones (NameDefiners).
+    # @rbs root: String
+    # @rbs asked: Array[String]
+    # : (String, Array[String]) -> Array[Hash[Symbol, untyped]]
+    def self.name_definers: (String, Array[String]) -> Array[Hash[Symbol, untyped]]
+
     # The belongs_to associations of each model whose writer is Active
     # Record's own on the model and on every model below it, each with the
     # one class that all of them take: whatever the model is, that writer
@@ -1406,6 +1506,17 @@ module Sigfactory
     # as it does when an app boots in production.
     # : () -> Array[String]
     def self.stand_ins: () -> Array[String]
+
+    # Each of the methods of Ruby's own that something outside Ruby has
+    # written again, on the class or on one below it, as SafeBuffer does
+    # with String#+, with the names of what answers in its place. What is
+    # known of Ruby's method says nothing of an object of such a class. It
+    # is asked after stand_ins, which loads the classes of Rails. A function
+    # of Kernel runs on self, whose class has a signature of its own, so
+    # only Kernel's own is asked about.
+    # @rbs methods: Array[String] -- as "::String#+" and "::File.open"
+    # : (Array[String]) -> Hash[String, Array[String]]
+    def self.replaced_core: (Array[String]) -> Hash[String, Array[String]]
 
     # The first place in the library files the app has loaded that takes the
     # Binding of a caller's block and may write a local of the app's through

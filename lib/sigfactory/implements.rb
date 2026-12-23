@@ -428,7 +428,7 @@ module Sigfactory
     # @rbs text: String
     #: (Prism::ProgramNode, String) -> String
     def self.with_ends(root, text)
-      return text unless text.match?(/\bclass_methods\b|\bmodule ClassMethods\b/) && text.match?(/\bdef\b.*=/)
+      return text unless text.match?(/\b(?:class_methods|module ClassMethods|#{EXTENDED.join("|")})\b/) && text.match?(/\bdef\b.*=/)
 
       defs = [] #: Array[Prism::DefNode]
       endless(root, defs)
@@ -463,13 +463,13 @@ module Sigfactory
       lines.join
     end
 
-    # The defs written with `=` in the class_methods blocks and in the
-    # ClassMethods modules of a text.
+    # The defs written with `=` in the class_methods blocks, the blocks of
+    # associations (EXTENDED), and the ClassMethods modules of a text.
     # @rbs node: Prism::Node
     # @rbs found: Array[Prism::DefNode]
     #: (Prism::Node, Array[Prism::DefNode]) -> void
     def self.endless(node, found)
-      body = if node.is_a?(Prism::CallNode) && node.name == :class_methods && (block = node.block).is_a?(Prism::BlockNode) then block.body
+      body = if node.is_a?(Prism::CallNode) && node.receiver.nil? && [:class_methods, *EXTENDED].include?(node.name) && (block = node.block).is_a?(Prism::BlockNode) then block.body
              elsif node.is_a?(Prism::ModuleNode) && node.constant_path.slice == "ClassMethods" then node.body
              end
       own_defs(body).each { found << _1 if _1.receiver.nil? && _1.equal_loc } if body
