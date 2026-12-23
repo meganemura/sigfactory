@@ -1724,7 +1724,8 @@ module Sigfactory
       [*named.keys, *settled.keys].each { |name| chains[name] ||= ancestors_of(name, named, settled, Set.new) }
       kinds = facts.patches.to_h { [_1.name.delete_prefix("::"), _1.kind] }.merge(named.transform_values(&:kind)) #: Hash[String, String]
       libraries = chains.keys.to_set - own_classes(facts)
-      alone.each { |name| chains[name] ||= Set[name, "Object"] }
+      alone -= chains.keys
+      alone.each { |name| chains[name] = Set[name, "Object"] }
       last = ->(name) { name.split("::").last.to_s }
       mixed |= chains.flat_map { |name, chain| mixed.include?(last.(name)) ? chain.to_a.map(&last) : [] } if mixed
       anywhere = definitions.select do |definition|
@@ -1773,7 +1774,7 @@ module Sigfactory
       Signatures::CONTENT_LOADS.each { |name, owner| asked << [name, owner, Signatures::CONTENT_LOADER] } if Signatures.rich_texts?(facts)
       made = facts.models.flat_map { |model| Signatures.made_classes(model.name) } + (facts.forms || []).map(&:name) +
         (facts.graphql&.family || []).flat_map { [_1, "#{_1}#{Signatures::SINGLETON}"] }
-      above = {} #: Hash[String, Set[String]]
+      above = alone.to_h { [_1, Set.new] } #: Hash[String, Set[String]]
       parents = ->(name) { above[name] ||= superclasses_of(name, named, settled, libraries) } #: ^(String) -> Set[String]
       wanted = asked.map(&:first).uniq
       spelled = Hash.new { |found, path| found[path] = Outline.spelled_names(Prism.parse(texts.fetch(path)).value, wanted).to_set } #: Hash[String, Set[String]]
