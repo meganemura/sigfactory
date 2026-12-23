@@ -1251,7 +1251,10 @@ module Sigfactory
       # The checker reads such a result on the model's class, so a call on
       # a record whose row may not be written yet would give a saved one.
       # The first ancestor that answers a name is the one Ruby reaches, and
-      # a library's def with no signature is untyped already.
+      # a library's def with no signature is untyped already. A def that is
+      # not public is left out: an interface has no private member, so it
+      # would say that any code may call it. One of the model itself hides
+      # the public method of an ancestor.
       # @rbs model: String
       # : (String) -> Hash[String, Symbol]
       def self_results: (String) -> Hash[String, Symbol]
