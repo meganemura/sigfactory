@@ -201,6 +201,15 @@ module Sigfactory
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
 
+    # The files of other_texts whose code runs with the checked files. The
+    # tests, scripts, and examples of a plain project run apart from what a
+    # user of the gem loads, and a user's own code can do the same things
+    # unseen. A file beside the checked ones, which the Steepfile ignores or
+    # no target names, is a part of the gem like them.
+    # @rbs read: Array[String]
+    # : (Array[String]) -> Hash[String, String]
+    def left_out: (Array[String]) -> Hash[String, String]
+
     # The secret that Rails writes for one machine and reads as a string. A
     # secret of letters alone parses as Ruby.
     LOCAL_SECRET: String
