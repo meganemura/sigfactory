@@ -1185,6 +1185,37 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) -> Settled
     def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) -> Settled
 
+    # The methods typed as an Array whose def gives a new list of one fixed
+    # length and that were not asked about before, each with that length
+    # and its type. A method with a family keeps its Array type: the family
+    # gets one type, and two lists of different lengths share an Array
+    # type and no tuple. So does an override of a method that a signature
+    # declares.
+    # @rbs listed: Hash[[String, Integer, String], Integer]
+    # @rbs results: Array[Results::Result]
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs asked: Set[[String, String, bool]]
+    # : (Hash[[String, Integer, String], Integer], Array[Results::Result], Results::Decisions, Array[Results::Method], Set[[String, String, bool]]) -> Hash[[String, String, bool], [Integer, String]]
+    def lists_to_ask: (Hash[[ String, Integer, String ], Integer], Array[Results::Result], Results::Decisions, Array[Results::Method], Set[[ String, String, bool ]]) -> Hash[[ String, String, bool ], [ Integer, String ]]
+
+    # The tuple the checker gave each asked method, where it says of the
+    # elements what the Array type says.
+    # @rbs results: Array[Results::Result]
+    # @rbs wanted: Hash[[String, String, bool], [Integer, String]]
+    # : (Array[Results::Result], Hash[[String, String, bool], [Integer, String]]) -> Hash[[String, String, bool], String]
+    def tuples_given: (Array[Results::Result], Hash[[ String, String, bool ], [ Integer, String ]]) -> Hash[[ String, String, bool ], String]
+
+    # The results of a round with one tuple for each method typed as one.
+    # A method that lost its type this round keeps the reason it has. One
+    # whose list may change after a caller has it goes back to its Array
+    # type, and is not asked about again.
+    # @rbs results: Array[Results::Result]
+    # @rbs tuples: Hash[[String, String, bool], [Integer, String]]
+    # @rbs changed: ^(String) -> bool
+    # : (Array[Results::Result], Hash[[String, String, bool], [Integer, String]], ^(String) -> bool) -> Array[Results::Result]
+    def as_tuples: (Array[Results::Result], Hash[[ String, String, bool ], [ Integer, String ]], ^(String) -> bool) -> Array[Results::Result]
+
     # The defs that read a local the checker does not follow, as
     # "path:line", and the lines around its reads, by path: each local of
     # Reassigned's, but those whose writes the checker typed at the type of

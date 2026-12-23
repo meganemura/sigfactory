@@ -1,1 +1,2 @@
 - With types from bodies on, a method that reads a place of a tuple or a key of a record, as `7.divmod(2).first`, is untyped where the project replaces the method that answers it, such as `Array#first`.
+- Research switch `SIGFACTORY_TUPLE_RESULTS=1` (off by default): with types from bodies on, a method that ends with a list of fixed length, as `[count, word]`, is written as the tuple `[::Integer, ::String]` where every use of the list is a read.
