@@ -242,13 +242,16 @@ module Sigfactory
       settled = Set.new.compare_by_identity #: Set[Prism::Node]
       modules = Set.new.compare_by_identity #: Set[Prism::Node?]
       near = Set.new.compare_by_identity #: Set[Prism::Node?]
+      folds = Set.new.compare_by_identity #: Set[Prism::Node]
       nodes = [result.value] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
         case node
 
         when Prism::CallNode then modules << node.block if node.name == :class_methods && node.receiver.nil?
-        when Prism::ClassNode, Prism::ModuleNode then near.merge(own_tables(node))
+        when Prism::ClassNode, Prism::ModuleNode
+          near.merge(own_tables(node))
+          folds.merge(own_folds(node)) if node.is_a?(Prism::ClassNode)
         when Prism::AliasMethodNode then settled << node.new_name << node.old_name
         # An alias of the def that stands beside it.
         when Prism::StatementsNode
@@ -286,7 +289,7 @@ module Sigfactory
           settled.merge(relayed(node, sends))
           settled.merge(node.arguments&.arguments || []) if INERT.include?(node.name)
           settled << node.block if node.block && %i[define_method define_singleton_method].include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
-          named_by(node, sends, place).each do |by|
+          (named_by(node, sends, place) unless folds.include?(node))&.each do |by|
             may = answered?(by, tables, near) ? names.keys : flow&.names_in(by) || []
             from = by.is_a?(Prism::SplatNode) || by.is_a?(Prism::BlockArgumentNode) ? by.expression : by
             next if constant?(from) && !held.constant?((_ = from).name) && may.empty?
@@ -577,6 +580,32 @@ module Sigfactory
       nodes.select { _1.is_a?(Prism::ConstantReadNode) && own.key?(_1.name) }
     end
     private_class_method :own_tables
+
+    # The calls of an `inject` or a `reduce` that the class defines itself,
+    # on an object that a method of the class made there with its own `new`,
+    # as Bundler's injector is. Such a call is no fold.
+    # @rbs node: Prism::ClassNode
+    #: (Prism::ClassNode) -> Array[Prism::Node]
+    def self.own_folds(node)
+      body = node.body
+      return [] unless body.is_a?(Prism::StatementsNode)
+
+      defs = body.body.filter_map { _1 if _1.is_a?(Prism::DefNode) }
+      own, on_class = defs.partition { _1.receiver.nil? }
+      names = own.map(&:name) & Folds::NAMES
+      return [] if names.empty? || on_class.any? { _1.name == :new }
+
+      on_class.select { _1.receiver.is_a?(Prism::SelfNode) }.flat_map do |method|
+        nodes = [method.body].compact #: Array[Prism::Node]
+        nodes.each { nodes.concat(_1.compact_child_nodes) }
+        made = nodes.filter_map { _1.name if _1.is_a?(Prism::LocalVariableWriteNode) && _1.value.is_a?(Prism::CallNode) && _1.value.name == :new && _1.value.receiver.nil? && _1.value.block.nil? }
+        nodes.select do |call|
+          on = call.receiver if call.is_a?(Prism::CallNode) && names.include?(call.name)
+          on.is_a?(Prism::LocalVariableReadNode) && made.include?(on.name) && GivenNames.bindings(method, on.name) == 1
+        end
+      end
+    end
+    private_class_method :own_folds
 
     # Whether the name that a send takes can be this one. A string with a
     # value in it says what stands around the value: `"#{pragma}="` is no

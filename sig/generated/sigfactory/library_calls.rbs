@@ -280,6 +280,13 @@ module Sigfactory
     # : (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::Node]
     def self.own_tables: (Prism::ClassNode | Prism::ModuleNode) -> Array[Prism::Node]
 
+    # The calls of an `inject` or a `reduce` that the class defines itself,
+    # on an object that a method of the class made there with its own `new`,
+    # as Bundler's injector is. Such a call is no fold.
+    # @rbs node: Prism::ClassNode
+    # : (Prism::ClassNode) -> Array[Prism::Node]
+    def self.own_folds: (Prism::ClassNode) -> Array[Prism::Node]
+
     # Whether the name that a send takes can be this one. A string with a
     # value in it says what stands around the value: `"#{pragma}="` is no
     # name without the sign.

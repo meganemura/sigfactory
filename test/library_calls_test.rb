@@ -62,6 +62,10 @@ class LibraryCallsTest < Minitest::Test
     assert_empty passed("NAMES = %i[load]\nrows.reduce(Kit.pick, :|)")
     assert_equal [[], [nil]], passed("rows.reduce(rows, Kit.pick)")
     assert_equal [[], [nil]], passed("rows.reduce(Kit.pick)")
+    # A class may have an `inject` of its own.
+    own = "class Kit\n  def self.go(rows)\n    kit = new(rows)\n    kit.inject(Kit.pick, Kit.other)\n  end\n\n  def inject(one, two) = one\nend\n"
+    assert_empty passed(own)
+    [["kit = new(rows)", "kit = rows"], ["def inject", "def fold"], ["    kit.inject", "    kit = rows\n    kit.inject"], ["def self.go", "def go"]].each { |from, to| assert_equal [[], [nil]], passed(own.sub(from, to)), to }
   end
 
   # The name of the method may be a value for a while too: each name that
