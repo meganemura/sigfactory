@@ -424,6 +424,7 @@ module Sigfactory
     # The method whose contract says what such a column gives, and what a
     # call of it runs, each with the class or module that answers it.
     CONTENT_LOADER = "ActionText::Serialization#load" #: String
+    CONTENT_READER = "ActionText::RichText#body" #: String
     CONTENT_LOADS = [
       ["load", "ActionText::Content::<<self"], ["load", "ActionText::Serialization::ClassMethods"], ["new", "ActionText::Content::<<self"],
       ["deserialize", "ActiveRecord::Type::Serialized"], ["default_value?", "ActiveRecord::Type::Serialized"], ["serialize", "ActiveRecord::Type::Serialized"],
@@ -5049,9 +5050,9 @@ module Sigfactory
           return ["#{member.gem}'s #{member.name} has a type only where the app defines no #{kept}, whose value it gives, and #{@written.fetch("def #{kept}")} may, so it stays untyped",
                   "give that method another name, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
-        # The text of a rich text is the one of the content that its column
-        # loads.
-        if member.expands == "library_rich_text" && @written.key?(CONTENT_LOADER)
+        # What reads the body of a rich text reads the content that its
+        # column loads.
+        if member.calls.include?(CONTENT_READER) && @written.key?(CONTENT_LOADER)
           return ["#{member.gem}'s #{member.name} has a type only while Action Text's own code loads the body, and #{@written.fetch(CONTENT_LOADER)} may replace a method that does, so it stays untyped",
                   "leave the loading of a body to Action Text, or declare #{member.name} on #{member.owner} in the app's own signature files if you know its type there"]
         end

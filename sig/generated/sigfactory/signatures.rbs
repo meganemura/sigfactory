@@ -292,6 +292,8 @@ module Sigfactory
     # call of it runs, each with the class or module that answers it.
     CONTENT_LOADER: String
 
+    CONTENT_READER: String
+
     CONTENT_LOADS: Array[[ String, String ]]
 
     # The names of the instance methods of a model that are not the ones Rails
