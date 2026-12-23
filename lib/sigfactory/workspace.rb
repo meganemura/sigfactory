@@ -4261,7 +4261,7 @@ module Sigfactory
           type = told.fetch(place, nil)
           next row if type.nil? || reasons.key?(place)
 
-          settled_apart.include?(place) || row.built || [row.body, *row.returns].include?("untyped") ? row.with(body: type, returns: [], input: nil, built: false) : row
+          settled_apart.include?(place) || [row.body, *row.returns].include?("untyped") ? row.with(body: type, returns: [], input: nil) : row
         end
         opened = results
         called = reached
