@@ -1320,7 +1320,8 @@ module Sigfactory
       # checker read the body as the code of a saved record, so a def that
       # gives the id is typed Integer, and gives nil before the row is
       # written. The read may lie any number of calls away, so the only
-      # typed defs left out are the ones whose result nothing reads.
+      # typed defs left out are the ones whose result nothing reads, and the
+      # writers Ruby makes, since a write gives the value written.
       # The first ancestor that answers a name is the one Ruby reaches, and
       # a library's def with no signature is untyped already. A def that is
       # not public is left out: an interface has no private member, so it

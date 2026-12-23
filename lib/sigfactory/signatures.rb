@@ -2144,7 +2144,8 @@ module Sigfactory
       # checker read the body as the code of a saved record, so a def that
       # gives the id is typed Integer, and gives nil before the row is
       # written. The read may lie any number of calls away, so the only
-      # typed defs left out are the ones whose result nothing reads.
+      # typed defs left out are the ones whose result nothing reads, and the
+      # writers Ruby makes, since a write gives the value written.
       # The first ancestor that answers a name is the one Ruby reaches, and
       # a library's def with no signature is untyped already. A def that is
       # not public is left out: an interface has no private member, so it
@@ -2161,7 +2162,7 @@ module Sigfactory
             found[method] = kind if name != model && decided.add?(method) && kind != :other
           end
           (namespace_named(name)&.defined_methods || []).each do |method|
-            next if method.singleton || !decided.add?(method.name) || method.visibility != "public"
+            next if method.singleton || !decided.add?(method.name) || method.visibility != "public" || method.attribute_writer
 
             type = result_type(name, method) or next
             found[method.name] = "#{Signatures.parameters(method.parameters)} #{BLOCK} -> untyped" unless type == "void"
