@@ -160,15 +160,25 @@ module Sigfactory
       :reason #: String?
     )
 
+    # What a method hands its block, a type for each place.
+    Block = Data.define(
+      :owner, #: String
+      :name, #: String
+      :singleton, #: bool
+      :types #: Array[String]
+    )
+
     # What Signatures writes from: every decision of a round. parameters
     # are Parameters' decisions, each for a parameter of a method, and
     # interfaces those of Interfaces, made after the last round for the
-    # parameters that have none.
+    # parameters that have none, and blocks what the blocks of the methods
+    # take (BlockTypes), made last.
     Decisions = Data.define(
       :methods, #: Array[Decision]
       :variables, #: Array[Variable]
       :parameters, #: Array[Parameters::Decision]
-      :interfaces #: Array[Interfaces::Decision]
+      :interfaces, #: Array[Interfaces::Decision]
+      :blocks #: Array[Block]
     )
 
     class Decisions
@@ -176,11 +186,12 @@ module Sigfactory
       # @rbs variables: Array[Variable]
       # @rbs parameters: Array[Parameters::Decision]
       # @rbs interfaces: Array[Interfaces::Decision]
-      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision]) -> void
-      def initialize(methods:, variables:, parameters:, interfaces: []) = super
+      # @rbs blocks: Array[Block]
+      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block]) -> void
+      def initialize(methods:, variables:, parameters:, interfaces: [], blocks: []) = super
     end
 
-    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: []) #: Decisions
+    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: [], blocks: []) #: Decisions
 
     # The types a result or a variable may not be. untyped as a whole would
     # say nothing; self, instance, and class mean another type in each

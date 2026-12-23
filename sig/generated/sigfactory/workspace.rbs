@@ -1633,6 +1633,29 @@ module Sigfactory
     # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
     def with_same: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
 
+    # The decisions with what each method hands its block (BlockTypes), as
+    # the checker types it once the rounds are done. A method that another
+    # may answer for has no such row, and only those stay that no line of a
+    # check speaks against.
+    # @rbs decisions: Results::Decisions
+    # @rbs ruled: Results::Decisions -- the ones before a rule put a narrower type for an untyped result
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs project: Project
+    # @rbs doubted: Set[[String, Integer]] -- the lines where the checker may read a value wrong, and of the defs that hold one
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    # : (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_blocks: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[ String, Integer ]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+
+    # Whether Ruby hands an object of a class to a block of two parameters
+    # as it is: it takes one apart that answers `to_ary`.
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # : (Hash[String, String], Signatures::Writer) -> ^(String) -> bool
+    def handed_whole: (Hash[String, String], Signatures::Writer) -> ^(String) -> bool
+
     # The decisions with those of the narrower types that bring no new line of
     # a check (NewLines): the block gives what a check says, hints included,
     # with the signatures of the decisions.

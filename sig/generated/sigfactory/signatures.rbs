@@ -774,7 +774,7 @@ module Sigfactory
       # What a decision holds for a method that gives back its argument.
       GIVEN: Array[String]
 
-      @facts: Facts
+      @relation_names: Array[String]?
 
       @models: Hash[String, Model]
 
@@ -806,101 +806,103 @@ module Sigfactory
 
       @routed: Set[String]
 
-      @library: Hash[String, Facts::Outside]
-
-      @outside: Set[String]
-
-      @standard: Array[Facts::Outside]
-
-      @unextended: bool?
-
-      @own_json: Array[String]?
-
-      @entity_reads: Hash[String, Array[Facts::EntityRead]]?
-
-      @graphql_types: Hash[[ String, String ], Hash[String, String]]?
-
-      @graphql_rules: Array[Contracts::Contract]
-
-      @graphql_break: String?
-
-      @form_attributes: Hash[[ String, String ], Facts::FormAttribute]?
-
-      @form_rules: Array[Contracts::Contract]
-
-      @form_break: String?
-
-      @settled_inputs: Array[Facts::EndpointInput]?
-
-      @endpoint_names: Array[String]?
+      @controller_tests: Set[String]
 
       @graphql_names: Array[String]?
 
-      @relation_names: Array[String]?
+      @endpoint_names: Array[String]?
 
-      @resting: Array[[ String, Contracts::Contract ]]
+      @settled_inputs: Array[Facts::EndpointInput]?
 
-      @shipped_contract_names: Set[[ String, String ]]?
+      @form_break: String?
 
-      @indexed_answers: Array[Facts::TypedMethod]?
+      @form_rules: Array[Contracts::Contract]
 
-      @answer_index: Hash[[ String?, String? ], Facts::TypedMethod]?
+      @form_attributes: Hash[[ String, String ], Facts::FormAttribute]?
 
-      @patches_by_name: Hash[String, Facts::Patch]?
+      @graphql_break: String?
 
-      @namespaces_by_last: Hash[String, Array[String]]?
+      @graphql_rules: Array[Contracts::Contract]
 
-      @namespaces_by_name: Hash[String, Facts::Namespace]?
+      @graphql_types: Hash[[ String, String ], Hash[String, String]]?
 
-      @relation_forwards: bool
+      @entity_reads: Hash[String, Array[Facts::EntityRead]]?
 
-      @string_ids: bool
+      @own_json: Array[String]?
 
-      @delegates: bool
+      @unextended: bool?
 
-      @mailer_forwards: bool
+      @standard: Array[Facts::Outside]
 
-      @tested: Hash[String, String]
+      @outside: Set[String]
 
-      @mixed_helper_holders: Hash[String, Array[String]]?
+      @library: Hash[String, Facts::Outside]
 
-      @base_helpers: Array[String]
-
-      @view_helpers: Hash[Array[String], Set[String]]
+      @facts: Facts
 
       @column_tags: Hash[bool, Hash[String, Integer]]
 
-      @record_hosts: Set[String]?
+      @view_helpers: Hash[Array[String], Set[String]]
 
-      @writer_chains: Array[[ Array[String], Array[String] ]]?
+      @base_helpers: Array[String]
 
-      @parameters: Hash[[ String, String ], Hash[String, String]]
+      @mixed_helper_holders: Hash[String, Array[String]]?
 
-      @from_calls: Hash[[ String, String ], Facts::Method]?
+      @tested: Hash[String, String]
 
-      @holders: Hash[[ String, Symbol ], Set[[ String, Symbol ]]]?
+      @mailer_forwards: bool
 
-      @from_body: Hash[[ String, bool, String ], Facts::Method]?
+      @delegates: bool
 
-      @variables: Hash[String, Array[Results::Variable]]
+      @string_ids: bool
 
-      @results: Hash[[ String, bool, String ], Results::Decision]
+      @relation_forwards: bool
 
-      @hypotheses: Array[String]
+      @namespaces_by_name: Hash[String, Facts::Namespace]?
 
-      @module_calls: Hash[String, Array[String]?]?
+      @namespaces_by_last: Hash[String, Array[String]]?
 
-      @late: Hash[String, Array[[ Regexp, String ]]]
+      @patches_by_name: Hash[String, Facts::Patch]?
 
-      @ahead_answers: Hash[[ Array[String], String ], String?]
+      @answer_index: Hash[[ String?, String? ], Facts::TypedMethod]?
 
-      @test_lines: Raises::Lines?
+      @indexed_answers: Array[Facts::TypedMethod]?
 
-      @booted: Set[String]
+      @shipped_contract_names: Set[[ String, String ]]?
+
+      @resting: Array[[ String, Contracts::Contract ]]
 
       @tested_routes: Array[String]?
 
-      @controller_tests: Set[String]
+      @booted: Set[String]
+
+      @test_lines: Raises::Lines?
+
+      @ahead_answers: Hash[[ Array[String], String ], String?]
+
+      @late: Hash[String, Array[[ Regexp, String ]]]
+
+      @module_calls: Hash[String, Array[String]?]?
+
+      @hypotheses: Array[String]
+
+      @results: Hash[[ String, bool, String ], Results::Decision]
+
+      @variables: Hash[String, Array[Results::Variable]]
+
+      @from_body: Hash[[ String, bool, String ], Facts::Method]?
+
+      @holders: Hash[[ String, Symbol ], Set[[ String, Symbol ]]]?
+
+      @from_calls: Hash[[ String, String ], Facts::Method]?
+
+      @blocks: Hash[[ String, bool, String ], Array[String]]
+
+      @parameters: Hash[[ String, String ], Hash[String, String]]
+
+      @writer_chains: Array[[ Array[String], Array[String] ]]?
+
+      @record_hosts: Set[String]?
 
       attr_reader files: Hash[String, String]
 
@@ -1426,6 +1428,12 @@ module Sigfactory
       # : (String, Facts::Method) -> bool
       def pure_reader?: (String, Facts::Method) -> bool
 
+      # What the method hands its block, where that is decided (BlockTypes).
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def block_type: (String, Facts::Method) -> String?
+
       # The result type the checker's answers give the method of the class
       # or module named, or nil where it stays untyped.
       # @rbs owner: String
@@ -1736,6 +1744,16 @@ module Sigfactory
       # @rbs names: Array[String]
       # : (String, bool, Array[String]) -> bool
       def unshadowed?: (String, bool, Array[String]) -> bool
+
+      # Whether no object of the class answers `to_ary` with a list, where
+      # no text defines one: each class above it is read, and none of the
+      # classes that answer names they do not define (apart) shares an
+      # object with it. Active Record gives its records a `to_ary` that
+      # returns nil.
+      # @rbs name: String
+      # @rbs apart: Array[String]
+      # : (String, Array[String]) -> bool
+      def handed_whole?: (String, Array[String]) -> bool
 
       # Whether the class or module named holds a library's module.
       # @rbs owner: String
