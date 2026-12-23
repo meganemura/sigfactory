@@ -112,7 +112,7 @@ class KeptArgumentsTest < Minitest::Test
 
   def decide(texts, above: [], booted: {})
     methods = [false, true].map do |singleton|
-      Sigfactory::Results::Method.new(owner: "::Box", name: "label=", singleton: singleton, overloaded: false, declared: false, family: [], library: nil, bounds: nil, replaced: nil, taken: nil)
+      Sigfactory::Results::Method.new(owner: "::Box", name: "label=", singleton: singleton, overloaded: false, declared: false, family: [], library: nil, replaced: nil, taken: nil)
     end
     classes = %w[::Box ::Tin ::Late ::Base].to_h { [_1, []] }.merge("::Box" => above)
     Sigfactory::KeptArguments.decide(methods, Sigfactory::Redefined.definitions(texts), open: Sigfactory::KeptArguments.open(texts.values), ancestors: classes, booted: booted).to_a

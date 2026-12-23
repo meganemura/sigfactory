@@ -51,6 +51,8 @@ module Slots
   RULES = [
     [/checker read no def of it/, "def the checker does not read (define_method, unread file)"],
     [/instance_variable_set at /, "instance_variable_set on an object the checker does not follow"],
+    [/its `super` at \S+ may run a body the checker does not read/, "`super` whose method the checker does not read"],
+    [/a statement above the def at \S+ may call it before Ruby reads the def/, "method its class body calls before the def"],
     [/a local it reads is written again/, "local written again in a block, loop, or rescue"],
     [/a local it reads holds a value the checker typed while a part of it is untyped/, "local holding a partly untyped value"],
     [/attribute reader of @\w+, for which sigfactory decides no type/, "attribute reader with no decided variable type"],
@@ -72,7 +74,8 @@ module Slots
 [/a call of send at .* names its method at run time/, "send of a computed name"],
 [/may write any instance variable by a name/, "instance variable written by a computed name"],
 [/a template writes it too/, "instance variable a template writes too"],
-[/overrides \S+, whose result a signature/, "override of a method a signature types"],
+[/may answer in its place and stays untyped/, "override that has no type"],
+[/its `super` at .* runs the method of the class/, "super of a module over a library method"],
 [/attribute writer on \S+ can store other values/, "attribute writer that may store other values"],
   ].freeze
 

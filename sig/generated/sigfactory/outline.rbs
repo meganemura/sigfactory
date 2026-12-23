@@ -135,6 +135,66 @@ module Sigfactory
     # : (String, ?once: Array[String]) -> Array[Integer]
     def self.block_defs: (String, ?once: Array[String]) -> Array[Integer]
 
+    # The defs the text writes inside a block that stand in the body of a
+    # class or module the block opens by name, or in the block of a
+    # `X = Struct.new(...) do` or `X = Data.define(...) do`: the line of
+    # each, with the names the class may have, the likeliest first. Such a
+    # body sees no local of the block, so each run of the block defines the
+    # same method on the same class. Whether the class can be there without
+    # the block is the caller's question, as Outline.opened answers it.
+    # @rbs text: String
+    # : (String) -> Array[[Integer, Array[String]]]
+    def self.opened_in_blocks: (String) -> Array[[ Integer, Array[String] ]]
+
+    # The lines of the defs in the body of a class that call `super`.
+    # @rbs text: String
+    # : (String) -> Array[Integer]
+    def self.class_supers: (String) -> Array[Integer]
+
+    # The lines of the defs that stand below a `return` at the top of the
+    # text, which may keep Ruby from reading them.
+    # @rbs text: String
+    # : (String) -> Array[Integer]
+    def self.after_return: (String) -> Array[Integer]
+
+    # The lines of the defs that stand below a statement of the same body
+    # that already makes an object of the class, as `EMPTY = new` does, or
+    # that calls the method on self. Until Ruby reads the def, the method of
+    # the name above it answers.
+    # @rbs text: String
+    # : (String) -> Array[Integer]
+    def self.called_early: (String) -> Array[Integer]
+
+    # The calls on a class that give an object of it.
+    MAKING: Set[Symbol]
+
+    # The lines of the defs in the body of a module that call `super`. The
+    # checker looks for the next method above Object, as it knows no class
+    # that includes the module, while Ruby runs the one of that class.
+    # @rbs text: String
+    # : (String) -> Array[Integer]
+    def self.module_supers: (String) -> Array[Integer]
+
+    # @rbs text: String
+    # @rbs kind: Class
+    # : (String, Class) -> Array[Integer]
+    def self.supers_in: (String, Class) -> Array[Integer]
+
+    # The names a constant may have as written in the classes and modules
+    # of nesting, innermost first.
+    # @rbs written: String
+    # @rbs nesting: Array[String]
+    # : (String, Array[String]) -> Array[String]
+    def self.names_of: (String, Array[String]) -> Array[String]
+
+    # The last name of each constant the text gives a class, a module, or a
+    # value, once for each place, by a statement or by `const_set` with a
+    # literal. nil stands for a const_set whose name the text does not say.
+    # A text that does not parse gives none here.
+    # @rbs text: String
+    # : (String) -> Array[String?]
+    def self.opened: (String) -> Array[String?]
+
     # The blocks of the calls once names, written in the body of the
     # module node.
     # @rbs node: Prism::Node

@@ -171,6 +171,11 @@ module Sigfactory
     # ancestor of Object.
     OBJECT_ANCESTORS: Array[String]
 
+    # The methods of Ruby that give back, unchanged, what another method of an
+    # object gives, whatever their signature says: Exception#message calls
+    # to_s, and Array#<=> the <=> of the elements.
+    BACK: Hash[String, String]
+
     # Where Ruby looks for a class method after the class's own.
     CLASS_ANCESTORS: Array[String]
 
@@ -793,8 +798,6 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @relation_names: Array[String]?
-
       @models: Hash[String, Model]
 
       @shared: Hash[String, Array[String]]
@@ -826,6 +829,10 @@ module Sigfactory
       @routed: Set[String]
 
       @controller_tests: Set[String]
+
+      @record_hosts: Set[String]?
+
+      @relation_names: Array[String]?
 
       @graphql_names: Array[String]?
 
@@ -913,15 +920,17 @@ module Sigfactory
 
       @from_body: Hash[[ String, bool, String ], Facts::Method]?
 
+      @late_mixins: Hash[String, Array[Overrides::Mixin]]?
+
       @holders: Hash[[ String, Symbol ], Set[[ String, Symbol ]]]?
+
+      @prepended: Set[String]?
 
       @from_calls: Hash[[ String, String ], Facts::Method]?
 
       @parameters: Hash[[ String, String ], Hash[String, String]]
 
       @writer_chains: Array[[ Array[String], Array[String] ]]?
-
-      @record_hosts: Set[String]?
 
       attr_reader files: Hash[String, String]
 
@@ -1663,10 +1672,28 @@ module Sigfactory
       # pure step takes them: each with the other such methods that may
       # answer on an object that has it, the first method of the name it
       # overrides that sigfactory does not write from a body, and a body of
-      # the name that no namespace lists.
+      # the name that no namespace lists. ahead holds those of the first list
+      # that Ruby may run in place of the method (behind?).
       # @rbs overrides: Overrides?
-      # : (?Overrides?) -> Array[Results::Method]
-      def own_methods: (?Overrides?) -> Array[Results::Method]
+      # @rbs mixing: Hash[String, Set[String]]
+      # : (?Overrides?, ?mixing: Hash[String, Set[String]]) -> Array[Results::Method]
+      def own_methods: (?Overrides?, ?mixing: Hash[String, Set[String]]) -> Array[Results::Method]
+
+      # Whether the method of the other class or module stands behind the
+      # owner's on every object that has both, so that Ruby runs the
+      # owner's, or one ahead of it: a superclass does, and so does a
+      # module that the owner or a class above it includes. A class below
+      # finds that module where the superclass has it, and mixes it in no
+      # second time, but for two ways to put it ahead: a prepend, and an
+      # include in a class below that ran before the owner's own. mixing
+      # holds, by class or module, the last names of what the texts mix
+      # into it, since the booted app no longer shows the second.
+      # @rbs owner: String
+      # @rbs other: String
+      # @rbs singleton: bool
+      # @rbs mixing: Hash[String, Set[String]]
+      # : (String, String, bool, Hash[String, Set[String]]) -> bool
+      def behind?: (String, String, bool, Hash[String, Set[String]]) -> bool
 
       # The classes and modules, each with its side, whose ancestry holds one of
       # the names.
@@ -1712,6 +1739,47 @@ module Sigfactory
       # @rbs unread: Array[Overrides::Space]
       # : (Array[Overrides::Space]) -> void
       def add_holders: (Array[Overrides::Space]) -> void
+
+      # Counts what the texts mix in where no outline holds it among the holders,
+      # by the last part of the names. The pairs in the answer are each a module
+      # and a class whose own body stands behind the module's on every object that
+      # has both: a statement of the class's body prepends it, and nothing else
+      # mixes it in.
+      # @rbs mixins: Array[Overrides::Mixin]
+      # : (Array[Overrides::Mixin]) -> Set[[String, String]]
+      def add_mixins: (Array[Overrides::Mixin]) -> Set[[ String, String ]]
+
+      # A module of a library that may answer the method ahead of the owner's on
+      # an object of a class that has the owner's: one that a class below mixes
+      # in, as `include Comparable` does with ==, or one that stands beside a
+      # module in the same class, where the order of the two says which is first.
+      # What a class above the owner's place mixes in stands behind it.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # : (String, bool, String) -> String?
+      def library_ahead: (String, bool, String) -> String?
+
+      # What the texts mix into the class or module where no outline holds it.
+      # @rbs name: String
+      # : (String) -> Array[Overrides::Mixin]
+      def late_mixins: (String) -> Array[Overrides::Mixin]
+
+      # Whether the name is of no class or module of the app's own.
+      # @rbs name: String
+      # : (String) -> bool
+      def library_module?: (String) -> bool
+
+      # What stands above a method of a class, where its `super` looks, that the
+      # checker does not see: a body that no namespace lists, a module that no
+      # outline holds, or an ancestry that no text settles.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # @rbs overrides: Overrides
+      # @rbs loose: Set[String]
+      # : (String, bool, String, Overrides, Set[String]) -> String?
+      def super_unseen: (String, bool, String, Overrides, Set[String]) -> String?
 
       # @rbs name: String
       # Whether an object of some class or module may answer with a method of

@@ -2387,6 +2387,23 @@ module Sigfactory
       end.to_set
     end
 
+    # The places ("path:line") of the defs whose every way through the body
+    # ends in Kernel's raise, one that says a class below answers included.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    #: (Array[String], Facts, Signatures::Writer) -> Array[String]
+    def raising_defs(checked, facts, writer)
+      names, owners, texts = kernels_raises(checked, facts, writer)
+      return [] unless (BotResults::RAISES - names).empty?
+
+      texts.flat_map do |path, text|
+        lines = BotResults.raising(text)
+        calls = lines.empty? ? [] : Raises.calls(text) #: Array[Raises::Call]
+        lines.select { |first, last| (inside = calls.select { _1.line.between?(first, last) }).any? && inside.all? { owners.include?([_1.owner, _1.own ? :singleton : :instance]) } }.map { |first, _| "#{path}:#{first}" }
+      end
+    end
+
     # The names of raise and fail that nothing in the app gives to a method,
     # whose methods run only on objects that take them from Kernel, and the
     # checked texts.
@@ -2836,6 +2853,38 @@ module Sigfactory
     # time in the concern's ClassMethods module, so a def written there has
     # one body, as a def in the module would.
     RUNS_ONCE = %w[ActiveSupport::Concern#class_methods].freeze #: Array[String]
+
+    # The places ("path:line") of the defs in a block whose class is there
+    # only once the block ran: a class that the block opens and that no
+    # other text of the app opens, writes, or names in a const_set, and no
+    # library holds. An object of the class then answers with that def
+    # alone, however often the block runs, as it does a def outside a block.
+    # A class that is there without its block is left out: until the block
+    # runs, or where it never does, what stands above the class answers.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    #: (Array[String], Facts, Declarations) -> Array[String]
+    def made_in_blocks(checked, facts, declared)
+      texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      found = texts.flat_map { |path, text| Outline.opened_in_blocks(text).map { |line, names| [path, line, names] } } #: Array[[String, Integer, Array[String]]]
+      return [] if found.empty?
+
+      every = other_texts(checked).merge(texts)
+      opened = every.each_value.flat_map { Outline.opened(_1) }.tally
+      # A Struct or Data of the app's own may answer the call that makes a class.
+      return [] if opened.key?(nil) || opened.key?("Struct") || opened.key?("Data")
+
+      held = (facts.outside || []).map { _1.namespace.name }.to_set | facts.patches.map(&:name)
+      found.filter_map do |path, line, names|
+        last = names.last.to_s.split("::").last.to_s
+        # A string that an eval runs opens a class as a statement does.
+        statement = /\b(?:class|module)\s+(?:::)?(?:\w+::)*#{Regexp.escape(last)}\b/
+        next unless opened[last] == 1 && every.each_value.sum { _1.scan(statement).size } <= 1
+
+        "#{path}:#{line}" if names.none? { held.include?(_1) || declared.declared?(_1) }
+      end
+    end
 
     # What the rounds wrote, when the facts turn types from bodies on.
     Settled = Data.define(
@@ -3326,7 +3375,9 @@ module Sigfactory
       unread = Assigned.run(left_out(sources.keys + facts.templates.map(&:path))).except(*sources.keys, *facts.inputs.files.keys.select { facts.inputs.autoloaded?(_1) && !facts.unloaded.include?(_1) }) #: Hash[String, String]
       sources = Assigned.run(left_out(sources.keys + facts.templates.map(&:path))).merge(sources)
       overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
-      methods = writer.own_methods(overrides).reject { tag_element?(facts, outlines, _1) }
+      mixing = {} #: Hash[String, Set[String]]
+      sources.each_value { |text| Outline.of(text, hooks: HOOKS).each { |each| (mixing[each.name] ||= Set.new).merge([*each.includes, *each.extends].map { |one| one.path.split("::").last.to_s }) } }
+      methods = writer.own_methods(overrides, mixing: mixing).reject { tag_element?(facts, outlines, _1) }
       takers = writer.own_parameters(templates: project.reads_templates?)
       # Research: the premise on a private method's callers (Parameters::SPELLED_CALLERS).
       fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }.merge(unread_code(project, checked, facts))) : nil
@@ -3395,6 +3446,13 @@ module Sigfactory
         end
       end
       in_blocks = checked.flat_map { |path| Outline.block_defs(File.read(File.join(@root, path), encoding: "UTF-8"), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
+      ending = raising_defs(checked, facts, writer)
+      supers = checked.flat_map { |path| Outline.module_supers(File.read(File.join(@root, path), encoding: "UTF-8")).map { "#{path}:#{_1}" } }
+      under = checked.flat_map { |path| Outline.class_supers(File.read(File.join(@root, path), encoding: "UTF-8")).map { "#{path}:#{_1}" } }
+      called_early = checked.flat_map { |path| Outline.called_early(File.read(File.join(@root, path), encoding: "UTF-8")).map { "#{path}:#{_1}" } }
+      # In a plain project no boot says which classes Ruby or a gem holds.
+      in_blocks -= made_in_blocks(checked, facts, declared) unless in_blocks.empty? || plain?
+      in_blocks |= checked.flat_map { |path| Outline.after_return(File.read(File.join(@root, path), encoding: "UTF-8")).map { "#{path}:#{_1}" } }
       # The checker keeps a local at the type of its first write past a
       # write it does not follow (Reassigned): the defs that read one stay
       # untyped, and so does a value written or passed on a line that reads
@@ -3614,14 +3672,6 @@ module Sigfactory
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits, replaced: displaced) : project.results(typed)
         results = with_known_keys(project, results, sure) unless sure.empty?
-        # The same switch: an override of a method a signature declares
-        # takes its body's type where the declaration's
-        # result holds it (Results.fits?), so it reads what that result is.
-        # The checker reads the project's own signature files only once it
-        # has checked, so this waits for the first round's results.
-        if rounds.zero? && ENV["SIGFACTORY_OVERRIDES_ALIASES"] == "1"
-          methods = methods.map { |method| (library = method.library) ? method.with(bounds: project.declared_bounds(library, method.name, method.singleton)) : method }
-        end
         observed = project.calls(typed)
         # A name found in this round is declared in the next one, and one that
         # a call of this round takes away no more, for good: a round that
@@ -3797,7 +3847,7 @@ module Sigfactory
         variables = Workspace.set_writes(variables, rooted, by: "a method of every object")
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules)
         found = Results::Decisions.new(
-          methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
+          methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, raising: ending, supers: supers, under: under, early: called_early, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
                                    writers: kept_arguments) +
@@ -3928,7 +3978,7 @@ module Sigfactory
       # The rounds write files that the end writes back.
       touched = (before.keys | written_signatures).reject { before[_1] == held_text(_1) }
       write_decisions(key, decisions)
-      write_ledger(decisions, seen, texts, readers, delegations, aliases, writer.hypotheses, core_hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
+      write_ledger(decisions, seen, texts, readers, delegations, aliases, methods, writer.hypotheses, core_hypotheses) if seen && ENV["SIGFACTORY_LEDGER"] == "1"
       Settled.new(decisions: decisions, rounds: rounds, touched: touched.sort, bounded: bounded)
     ensure
       project.returning_nil(false)
@@ -5130,13 +5180,14 @@ module Sigfactory
     # @rbs readers: Hash[[String, String], String]
     # @rbs delegations: Array[Results::Delegation]
     # @rbs aliases: Hash[[String, String, bool], String]
+    # @rbs methods: Array[Results::Method]
     # @rbs shipped: Hash[String, Array[String]]
     # @rbs core_hypotheses: Hash[String, Array[String]]
-    #: (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
-    def write_ledger(decisions, seen, texts, readers, delegations, aliases, shipped, core_hypotheses)
+    #: (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], Array[Results::Method], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
+    def write_ledger(decisions, seen, texts, readers, delegations, aliases, methods, shipped, core_hypotheses)
       hypotheses = shipped.merge(core_hypotheses) { |_, ours, theirs| ours | theirs }
       results, calls, assignments = seen
-      rows = Ledger.rows(decisions:, results:, calls:, assignments:, texts:, readers:, delegations:, aliases:, hypotheses:)
+      rows = Ledger.rows(decisions:, results:, calls:, assignments:, texts:, readers:, delegations:, aliases:, asked: methods, hypotheses:)
       File.write(File.join(@root, LEDGER), Ledger.tsv(rows))
       File.write(File.join(@root, LEDGER_ROOTS), Ledger.roots_tsv(Ledger.roots(rows)))
     end
