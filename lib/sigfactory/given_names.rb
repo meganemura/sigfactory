@@ -59,11 +59,17 @@ module Sigfactory
     # `Sigfactory.does_not_hold` takes the reading away.
     PREMISE = "library names: a library that calls the method around this line by a name that the library's files do not show passes no other names than the app's own callers pass" #: String
 
+    # Whether a file is one the app is made of. A test, a task, or a script
+    # stands apart, though a check reads it: what it spells for its own
+    # ends names no method of a class it never mentions.
+    # @rbs path: String
+    #: (String) -> bool
+    def self.own?(path) = (path.start_with?("app/", "config/", "lib/") || !path.include?("/")) && path.end_with?(".rb")
+
     # Whether Ruby may call a method of the name by itself.
     # @rbs name: Symbol
     #: (Symbol) -> bool
     def self.rubys?(name) = RUBYS.include?(name) || name.match?(/\A(?:to_|respond_to)|_missing\??\z|\W\z/)
-
 
     # @rbs @calls: Hash[Symbol, Array[Prism::CallNode]]
     # @rbs @above: Set[String]

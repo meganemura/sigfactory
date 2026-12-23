@@ -324,7 +324,8 @@ module Sigfactory
         read = others.fetch(0).values.map(&:value) #: Array[Prism::Node]
         unread = @library.unread + others.fetch(1).keys.map { @library.others.fetch(_1) }
         @loud = @builds = true if unread.any? { _1.match?(UNREAD_BUILDS) } || Assigned.run(@library.others).any? { |path, text| path.end_with?(".yml", ".yaml") && text.match?(Loaders::TAG) }
-        @given = GivenNames.new(trees.map(&:last) + rendered, unread, read, @library.callers)
+        own, beside = trees.partition { |path, _| GivenNames.own?(path) }
+        @given = GivenNames.new(own.map(&:last) + rendered, unread, read + beside.map(&:last), @library.callers)
         @receives = (trees.map(&:last) + rendered + read).any? { Code.receives?(_1) }
         @foreign = read.flat_map { Code.defined_names(_1) }.to_set
         # A file the check leaves out, or a template, can change a class or

@@ -1751,9 +1751,7 @@ module Sigfactory
           path.end_with?(".erb") ? RouteReach.erb_code(text) : text
         end
       end
-      # A test or a task that the check reads stands apart all the same: what
-      # it spells for its own ends names no method of a class it never mentions.
-      loaded = texts.select { |path, _| path.start_with?("app/", "config/", "lib/") && path.end_with?(".rb") }
+      loaded = texts.select { |path, _| GivenNames.own?(path) }
       own = texts.except(*loaded.keys)
       ours, broken = (loaded.values + templates).partition { Prism.parse_success?(_1) }
       others = outside.others.merge(own).select { |path, text| !path.end_with?(".erb", ".haml", ".slim") && Prism.parse_success?(text) }
