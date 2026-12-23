@@ -1302,6 +1302,13 @@ module Sigfactory
     # : (String) -> String?
     def self.binding_writer: (String) -> String?
 
+    # Each method that a Proc, or an object of a class below it, answers and
+    # that Ruby code wrote, a refinement's included, with its place. The
+    # methods are asked and not the texts, since a text may open Proc under
+    # any name, or from a string.
+    # : () -> Array[[String, String, Integer]]
+    def self.proc_methods: () -> Array[[ String, String, Integer ]]
+
     # Each module with no name that extends ActiveSupport::Concern and has
     # an included block in one of the app's files, with the classes that
     # include any module made with that block. Concern runs the block once
