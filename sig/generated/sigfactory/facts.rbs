@@ -653,18 +653,31 @@ module Sigfactory
 
     # A class or module that answers a name ahead of another. name is nil
     # for one with no name, as a singleton class has none. kind is
-    # "class", "module", or "singleton".
+    # "class", "module", or "singleton". within says, of a module, in which
+    # classes and modules it answers ahead, with each class above one of
+    # them that has the owner too; nil where one of them has no name, and
+    # for the other kinds, whose name says it.
     class Ahead < Data
       attr_reader name(): String?
 
       attr_reader kind(): String
 
-      def self.new: (String? name, String kind) -> instance
-                  | (name: String?, kind: String) -> instance
+      attr_reader within(): Array[String]?
 
-      def self.members: () -> [ :name, :kind ]
+      def self.new: (String? name, String kind, Array[String]? within) -> instance
+                  | (name: String?, kind: String, within: Array[String]?) -> instance
 
-      def members: () -> [ :name, :kind ]
+      def self.members: () -> [ :name, :kind, :within ]
+
+      def members: () -> [ :name, :kind, :within ]
+    end
+
+    class Ahead
+      # @rbs name: String?
+      # @rbs kind: String
+      # @rbs within: Array[String]?
+      # : (name: String?, kind: String, ?within: Array[String]?) -> void
+      def initialize: (name: String?, kind: String, ?within: Array[String]?) -> void
     end
 
     AHEAD_KINDS: Array[String]

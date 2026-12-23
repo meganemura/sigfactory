@@ -188,6 +188,9 @@ module VerifiedGeneration
       super
     end
 
+    # What stands ahead of the answer where a checked call can reach it.
+    def reached(answer) = reached_ahead(answer)
+
     def entry(ahead, method)
       name = ahead.name
       return ".other" unless name
@@ -483,7 +486,7 @@ module VerifiedGeneration
           keys.key?(dep) ? dep : answered.fetch([member.owner, dep], dep)
         end
       end
-      ahead = writer.answers.select { _1.owner == owner && _1.name == name }.flat_map(&:ahead)
+      ahead = writer.answers.select { _1.owner == owner && _1.name == name }.flat_map { writer.reached(_1) }
       entries = ahead.map { writer.entry(_1, name) }
       "(#{key.to_json}, #{deps.to_json}, [#{entries.join(",")}], #{initial.fetch([owner, name], "").to_json})"
     end

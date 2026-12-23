@@ -35,7 +35,7 @@ Left out, since each can give nil or another value: `capture`, `sanitize`, `link
 ## When the type goes away
 
 1. A body on the way is not one that somebody read: `sigfactory untyped` says which.
-2. Something answers a name of the list, or a name a body calls on itself (`tag`, `content_tag`, `tag_builder`, `form_tag_html`, `form_tag_with_body`, `prevent_content_exfiltration`), ahead of the library's def: a helper of the app, a module of a gem, a def on the view class. The booted app says so, and the checked code is asked on each run for what may come later (`closed: true`).
+2. Something answers a name of the list, or a name a body calls on itself (`tag`, `content_tag`, `tag_builder`, `form_tag_html`, `form_tag_with_body`, `prevent_content_exfiltration`), ahead of the library's def: a helper of the app, a module of a gem, a def on the view class. The booted app says so, and the checked code is asked on each run for a body that comes later: a def of the name, or one in a module that is mixed in later.
 3. The app writes `@tag_builder` on an object that has TagHelper.
 4. Something else answers `new` for SafeBuffer or TagBuilder (`makes:`).
 5. An element of TagBuilder is not the def that the library's own text wrote, asked by name in the booted app.

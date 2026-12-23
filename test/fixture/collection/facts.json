@@ -1,5 +1,5 @@
 {
- "sigfactory": 89,
+ "sigfactory": 90,
  "read_from": "app",
  "ruby": "4.0",
  "rails": "8.1.4.1",
@@ -2773,6 +2773,18 @@
   {"owner":"ActionMailbox::Base","name":"inbound_email","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]},
   {"owner":"ActionMailbox::Base","name":"mail","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]},
   {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder::<<self",
+   "name": "new",
+   "state": "defined",
+   "gem": null,
+   "path": null,
+   "defined_as": "unread",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest"]]
+  },
+  {
    "owner": "ActiveRecord::TypedStore::DSL",
    "name": "boolean",
    "state": "unloaded",
@@ -2815,6 +2827,18 @@
    "defined_by": null,
    "reads": null,
    "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::SafeBuffer::<<self",
+   "name": "new",
+   "state": "defined",
+   "gem": null,
+   "path": null,
+   "defined_as": "unread",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest"]]
   },
   {"owner":"Mocha::ClassMethods","name":"any_instance","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]},
   {"owner":"Parslet::ClassMethods","name":"rule","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]}
