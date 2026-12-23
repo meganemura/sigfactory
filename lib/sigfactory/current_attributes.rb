@@ -140,7 +140,7 @@ module Sigfactory
       attributes.flat_map do |attribute|
         type, reason = reader(attribute, by_name, calls, names, unchecked, read_only.to_set)
         [false, true].map do |singleton|
-          Results::Decision.new(owner: attribute.owner, name: attribute.name, singleton:, type:, reason:, pure: false, takes: nil)
+          Results::Decision.new(owner: attribute.owner, name: attribute.name, singleton:, type:, reason:, pure: false, steady: false, takes: nil)
         end
       end
     end

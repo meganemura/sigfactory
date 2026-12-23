@@ -57,6 +57,8 @@ module Sigfactory
 
     @unheld: String?
 
+    @written_out: Hash[String, String]
+
     @closed_world: bool
 
     @library_names: bool
@@ -68,6 +70,8 @@ module Sigfactory
     @other_texts: Hash[String, String]?
 
     @renamed: Renamed?
+
+    @loaded_blocks: bool?
 
     @replaced: String?
 
@@ -270,7 +274,8 @@ module Sigfactory
 
     # The texts as the readers of what the app may replace read them: with
     # Ruby's own names where the app gives another to one of Ruby's methods
-    # that change a class (Renamed), as other_texts are already.
+    # that change a class (Renamed), and with a class that a loader hands to
+    # a block under its own name (LoadedBlocks), as other_texts are already.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Hash[String, String]
     def by_own_names: (Hash[String, String]) -> Hash[String, String]
@@ -412,9 +417,10 @@ module Sigfactory
     def own_requires: (Array[String]) -> Array[String]
 
     # The class methods and the private methods of the app's files that call
-    # by a name a parameter holds: the libraries may call one through an
-    # object of its class. A file that the check leaves out counts too, since
-    # the readers of the whole app read its calls.
+    # by a name a parameter holds, and the macros of the app: the libraries
+    # may call one through an object of its class. A file that the check
+    # leaves out counts too, since the readers of the whole app read its
+    # calls.
     # : () -> Array[String]
     def sent_by_parameter: () -> Array[String]
 
@@ -491,6 +497,17 @@ module Sigfactory
     # @rbs group_reasons: Hash[String, String]
     # : (Facts, Array[String], ?group_reasons: Hash[String, String]) -> Array[Outline::Namespace]
     def outlines: (Facts, Array[String], ?group_reasons: Hash[String, String]) -> Array[Outline::Namespace]
+
+    # Whether every object of the app answers a public call of the name,
+    # through Ruby's own Object or what a gem or the app adds to it. The tag
+    # builder then never makes an element of the name: `tag.public_send` runs
+    # Object's method, whose signature an element method would hide. Ruby's
+    # own methods are the ones with no file, since a gem that sigfactory
+    # itself loads may add others that the app does not have.
+    # @rbs facts: Facts
+    # @rbs name: String
+    # : (Facts, String) -> bool
+    def any_object_answers?: (Facts, String) -> bool
 
     RSPEC_OPTIONS: String
 
@@ -699,8 +716,9 @@ module Sigfactory
     # counts unless the facts call its owner a class. The new that makes a
     # member's value (makes) is such a method too, which Ruby's Class
     # answers. A method that a typed one calls by name
-    # (Contracts::Member#calls, #core) is asked for the same way, keyed by "#"
-    # and its name, as answered_ahead keys it. resting names the methods whose
+    # (Contracts::Member#calls) is asked for the same way, for the typed one
+    # and keyed by "#" and its name, as answered_ahead keys it, and so is one
+    # of Ruby's own that it calls (#core), by that key. resting names the methods whose
     # type takes it for granted that no code hides what it replaces: a
     # definition of a computed name that its text does not spell counts for
     # every other.
@@ -764,6 +782,14 @@ module Sigfactory
     # : (Project, Array[String], Facts, Declarations) -> Array[[String, Integer]]
     def named_sends: (Project, Array[String], Facts, Declarations) -> Array[[ String, Integer ]]
 
+    # What SettledSends finds in the app, for a caller that holds no rounds.
+    # @rbs project: Project
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # : (Project, Array[String], Facts, Declarations) -> SettledSends::Found
+    def sends_of: (Project, Array[String], Facts, Declarations) -> SettledSends::Found
+
     # What SettledSends finds in the app, by itself: the rounds hold the
     # texts already (settle).
     # @rbs project: Project
@@ -780,8 +806,7 @@ module Sigfactory
     # : (Hash[String, String], Hash[String, String], Facts) -> [Hash[String, String], Array[String]]
     def framed: (Hash[String, String], Hash[String, String], Facts) -> [ Hash[String, String], Array[String] ]
 
-    # Off by default until it is measured (SIGFACTORY_SEEN_CALLERS=1): the
-    # sends and the strings of code whose names every caller writes
+    # The sends and the strings of code whose names every caller writes
     # (SettledSends). A Binding that code apart takes could give a
     # parameter another value, so none stands beside one.
     # @rbs texts: Hash[String, String]
@@ -797,6 +822,19 @@ module Sigfactory
     # @rbs declared: Declarations?
     # : (Array[String], Facts, Declarations?) -> GivenNames::Known
     def known_names: (Array[String], Facts, Declarations?) -> GivenNames::Known
+
+    # The classes whose objects are no modules, as the booted app shows each
+    # class above them.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def plain_names: (Facts) -> Set[String]
+
+    # @rbs name: String
+    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs settled: Hash[String, Array[String]]
+    # @rbs seen: Set[String]
+    # : (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], ?Set[String]) -> bool
+    def plain_name?: (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], ?Set[String]) -> bool
 
     # The first place where some text of the app, or a library, may write
     # the locals of any frame by their names, nil where there is none.
@@ -1050,6 +1088,14 @@ module Sigfactory
     # : (Array[String], Facts, Signatures::Writer) -> Set[[String, Integer, Integer]]
     def raise_ends: (Array[String], Facts, Signatures::Writer) -> Set[[ String, Integer, Integer ]]
 
+    # The places ("path:line") of the defs whose every way through the body
+    # ends in Kernel's raise, one that says a class below answers included.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    # : (Array[String], Facts, Signatures::Writer) -> Array[String]
+    def raising_defs: (Array[String], Facts, Signatures::Writer) -> Array[String]
+
     # The names of raise and fail that nothing in the app gives to a method,
     # whose methods run only on objects that take them from Kernel, and the
     # checked texts.
@@ -1183,11 +1229,13 @@ module Sigfactory
     # columns and singular associations, by owner and name, as Signatures
     # writes it: a belongs_to or has_one reads nil unless the database
     # holds the row to its target. A reader that a signature of the app's
-    # declares, or that stays untyped, is left out.
+    # declares, that may have another body (Writer#late), or that stays
+    # untyped, is left out.
     # @rbs facts: Facts
     # @rbs declared: Declarations
-    # : (Facts, Declarations) -> Hash[[String, String], String]
-    def written_readers: (Facts, Declarations) -> Hash[[ String, String ], String]
+    # @rbs writer: Signatures::Writer
+    # : (Facts, Declarations, Signatures::Writer) -> Hash[[String, String], String]
+    def written_readers: (Facts, Declarations, Signatures::Writer) -> Hash[[ String, String ], String]
 
     # Whether the method is an element method the outlines add to the tag
     # builder (tag_builder), not one a file of the app defines: Rails
@@ -1216,6 +1264,14 @@ module Sigfactory
     # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> Array[String]
     def write_signatures: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> Array[String]
 
+    # The classes and modules of the app that no text hands to a library
+    # (KeptObjects), by name and whether the methods are the class's own.
+    # @rbs writer: Signatures::Writer
+    # @rbs names: Array[Parameters::Name] -- what the checked files and the pages spell
+    # @rbs unseen: Hash[String, String]
+    # : (Signatures::Writer, Array[Parameters::Name], Hash[String, String]) -> Hash[[String, bool], KeptObjects::Kept]
+    def kept_objects: (Signatures::Writer, Array[Parameters::Name], Hash[String, String]) -> Hash[[ String, bool ], KeptObjects::Kept]
+
     # The class that `self` is where a method of the app passes it on
     # (SelfArguments).
     # @rbs texts: Hash[String, String]
@@ -1224,8 +1280,9 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs iterators: Array[String] -- the ones no text of the app defines
-    # : (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String]) -> Hash[[String, Integer, String], SelfArguments::Passed?]
-    def passed_selves: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String]) -> Hash[[ String, Integer, String ], SelfArguments::Passed?]
+    # @rbs macros: Hash[String, bool] -- the callback macros no text of the app defines
+    # : (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String], Hash[String, bool]) -> Hash[[String, Integer, String], SelfArguments::Passed?]
+    def passed_selves: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String], Hash[String, bool]) -> Hash[[ String, Integer, String ], SelfArguments::Passed?]
 
     # The signature files that stay when the rounds are over. A class of a
     # file that no check reads, or one of a library that only such files
@@ -1280,6 +1337,19 @@ module Sigfactory
     # time in the concern's ClassMethods module, so a def written there has
     # one body, as a def in the module would.
     RUNS_ONCE: Array[String]
+
+    # The places ("path:line") of the defs in a block whose class is there
+    # only once the block ran: a class that the block opens and that no
+    # other text of the app opens, writes, or names in a const_set, and no
+    # library holds. An object of the class then answers with that def
+    # alone, however often the block runs, as it does a def outside a block.
+    # A class that is there without its block is left out: until the block
+    # runs, or where it never does, what stands above the class answers.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # : (Array[String], Facts, Declarations) -> Array[String]
+    def made_in_blocks: (Array[String], Facts, Declarations) -> Array[String]
 
     # What the rounds wrote, when the facts turn types from bodies on.
     class Settled < Data
@@ -1393,8 +1463,12 @@ module Sigfactory
     # Whose methods every object has. A def at the top of a file is Object's.
     IN_EVERY_OBJECT: Array[String]
 
+    # The modules that libraries of Ruby itself mix into Object. The facts of
+    # a plain project name none of them, since no boot saw the mixin.
+    RUBY_MIXES_IN: Array[String]
+
     # The classes and modules whose methods run on an object of any class:
-    # those three, and what the texts or the boot mix into one.
+    # those, and what the texts or the boot mix into one.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs facts: Facts
     # : (Receivers::Hierarchy, Facts) -> Set[String]
@@ -1530,6 +1604,31 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
+    # The outlines of a plain project with what its concerns do to the
+    # classes that include them. A booted app says that itself.
+    # @rbs outlines: Array[Outline::Namespace]
+    # : (Array[Outline::Namespace]) -> Array[Outline::Namespace]
+    def with_concerns: (Array[Outline::Namespace]) -> Array[Outline::Namespace]
+
+    # Yields while the checker and every reader of the app's code here read
+    # the methods that the app's own macros make as defs (WrittenOut). What a
+    # reader kept of the files as they are goes, before and after. Only a
+    # booted app says which method a macro made, and of a model alone.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs &: () -> Settled
+    # : (Project, Facts) { () -> Settled } -> Settled
+    def writing_out: (Project, Facts) { () -> Settled } -> Settled
+
+    # Reads the app's code again when it is asked next.
+    # : () -> void
+    def forget_texts: () -> void
+
+    # A file's text as the rounds read it.
+    # @rbs path: String
+    # : (String) -> String
+    def code_text: (String) -> String
+
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs declared: Declarations
@@ -1538,6 +1637,25 @@ module Sigfactory
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic]
     # : (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def rounds: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+
+    # The decisions with a mark on each result that can be nil and gives the
+    # same value twice (SteadyResults).
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # @rbs readers: Hash[[String, String], String]
+    # @rbs declared: Declarations
+    # @rbs facts: Facts
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[[String, String], String], Declarations, Facts) -> Results::Decisions
+    def steadied: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[[ String, String ], String], Declarations, Facts) -> Results::Decisions
+
+    # The defs of a text by the line each starts on; none for a line that
+    # holds two.
+    # @rbs text: String
+    # : (String) -> Hash[Integer, Prism::DefNode]
+    def self.defs_by_line: (String) -> Hash[Integer, Prism::DefNode]
 
     # What Results says of a result that every hold on its method let
     # through and only its body leaves untyped.
@@ -1780,6 +1898,38 @@ module Sigfactory
     # : (Array[Results::Delegation], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[String, String], String]
     def delegate_takes: (Array[Results::Delegation], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[ String, String ], String]
 
+    # The method whose parameters each method that helper_method writes has
+    # (Writer#helper_takes), where no text of the app may give the module's
+    # method or the controller's another body than the one the facts show.
+    # @rbs forwards: Hash[[String, String], [String, String]]
+    # @rbs methods: Array[Results::Method]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs whole: Hash[String, String] -- every text of the app
+    # : (Hash[[String, String], [String, String]], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[String, String], String]
+    def helper_takes: (Hash[[ String, String ], [ String, String ]], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[ String, String ], String]
+
+    # Whether a text may give a view another controller than the one that
+    # made it, or mix a controller's module of helper methods into another
+    # class. A plain word is enough: a text of an app names neither for
+    # anything else.
+    # @rbs whole: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.other_controller?: (Hash[String, String]) -> bool
+
+    # The definitions, asked by the class they may reach.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # : (Array[Redefined::Definition], Signatures::Writer, Facts) -> AssociationWrites
+    def self.writes_among: (Array[Redefined::Definition], Signatures::Writer, Facts) -> AssociationWrites
+
+    # The names of the methods that code gives one object, which answer ahead
+    # of its class's own, and nil where a text does not write such a name.
+    # @rbs whole: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String?]
+    def self.on_objects: (Hash[String, String]) -> Set[String?]
+
     # Why the rests of each delegate that takes no other method's
     # parameters stay untyped, one row for each.
     # @rbs delegations: Array[Results::Delegation]
@@ -1814,13 +1964,24 @@ module Sigfactory
     # the first one, in a def it reports nothing in. The diagnostics are
     # asked for only in the files that hold such a local. The third value
     # holds those defs whose only such local is a loose one
-    # (Reassigned.loose), for their own reason.
+    # (Reassigned.loose), for their own reason. A def whose text told the
+    # checker that each such local is untyped (LocalNotes) is none of them.
     # @rbs project: Project | ScarpProject
     # @rbs reassigned: Hash[String, Reassigned::Found]
     # @rbs typed: Array[String]
     # @rbs literal_exits: Set[String]
-    # : (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [Array[String], Set[[String, Integer]], Array[String]]
-    def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [ Array[String], Set[[ String, Integer ]], Array[String] ]
+    # @rbs local_notes: LocalNotes::Rounds
+    # : (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String], LocalNotes::Rounds) -> [Array[String], Set[[String, Integer]], Array[String]]
+    def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String], LocalNotes::Rounds) -> [ Array[String], Set[[ String, Integer ]], Array[String] ]
+
+    # The locals to declare untyped, by path and the first line of the def:
+    # the ones with a write the checker does not follow, and the ones it only
+    # gives a wrong type.
+    # @rbs unfollowed: Hash[String, Array[Reassigned::Check]]
+    # @rbs loose: Hash[String, Array[Reassigned::Check]]
+    # @rbs writes: Hash[String, Hash[[Integer, Integer], Reassigned::LocalWrite]]
+    # : (Hash[String, Array[Reassigned::Check]], Hash[String, Array[Reassigned::Check]], ?Hash[String, Hash[[Integer, Integer], Reassigned::LocalWrite]]) -> Hash[[String, Integer], LocalNotes::Wanted]
+    def self.noted_locals: (Hash[String, Array[Reassigned::Check]], Hash[String, Array[Reassigned::Check]], ?Hash[String, Hash[[ Integer, Integer ], Reassigned::LocalWrite]]) -> Hash[[ String, Integer ], LocalNotes::Wanted]
 
     # The defs with a local whose type says self, read in a block that runs
     # on another self or written in a block, and the defs that copy a class
@@ -1836,8 +1997,17 @@ module Sigfactory
     # declaration of the app's, sigfactory's, or a library's says it.
     # @rbs project: Project | ScarpProject
     # @rbs writer: Signatures::Writer
-    # : (Project | ScarpProject, Signatures::Writer) -> Set[Symbol]
-    def self_changers: (Project | ScarpProject, Signatures::Writer) -> Set[Symbol]
+    # : (Project | ScarpProject, Signatures::Writer) -> Array[String]
+    def signature_texts: (Project | ScarpProject, Signatures::Writer) -> Array[String]
+
+    # The methods, as the checkers name them, whose block a signature says
+    # something of: one that a person wrote, or one sigfactory writes from a
+    # contract. The skeleton of a library's method says only that it takes a
+    # block, and not on which object it runs.
+    # @rbs writer: Signatures::Writer
+    # @rbs declared: Declarations
+    # : (Signatures::Writer, Declarations) -> Set[String]
+    def typed_blocks: (Signatures::Writer, Declarations) -> Set[String]
 
     # Whether every exit of the def at place leaves unread each local this
     # cause would otherwise refuse the def for.
@@ -1966,9 +2136,9 @@ module Sigfactory
     # : (Facts) -> Set[String]
     def unrecorded: (Facts) -> Set[String]
 
-    # The names of the attachments the booted app declares, where
-    # SIGFACTORY_ATTACHMENT_SENDS=1 and a shipped contract that types
-    # attachment_reflections with them stands in the app; none otherwise.
+    # The names of the attachments the booted app declares, where a shipped
+    # contract that types attachment_reflections with them stands in the app;
+    # none otherwise.
     # @rbs facts: Facts
     # : (Facts) -> Array[String]
     def attachment_names: (Facts) -> Array[String]
@@ -2029,10 +2199,11 @@ module Sigfactory
     # @rbs readers: Hash[[String, String], String]
     # @rbs delegations: Array[Results::Delegation]
     # @rbs aliases: Hash[[String, String, bool], String]
+    # @rbs methods: Array[Results::Method]
     # @rbs shipped: Hash[String, Array[String]]
     # @rbs core_hypotheses: Hash[String, Array[String]]
-    # : (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
-    def write_ledger: (Results::Decisions, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], Hash[String, String], Hash[[ String, String ], String], Array[Results::Delegation], Hash[[ String, String, bool ], String], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
+    # : (Results::Decisions, [Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment]], Hash[String, String], Hash[[String, String], String], Array[Results::Delegation], Hash[[String, String, bool], String], Array[Results::Method], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
+    def write_ledger: (Results::Decisions, [ Array[Results::Result], Array[Parameters::Call], Array[Results::Assignment] ], Hash[String, String], Hash[[ String, String ], String], Array[Results::Delegation], Hash[[ String, String, bool ], String], Array[Results::Method], Hash[String, Array[String]], Hash[String, Array[String]]) -> void
 
     # The decisions two rounds agree on; each other one stays untyped,
     # with the reason.

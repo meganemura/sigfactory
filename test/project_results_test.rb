@@ -1128,39 +1128,6 @@ end
     end
   end
 
-  def test_the_declared_results_an_override_must_fit
-    with_probe_shop do |dir|
-      File.write(File.join(dir, "sig/probe_bounds.rbs"), <<~SIG)
-        class ProbeBound
-          def label: () -> String?
-                   | (Integer) -> (Symbol | bool)
-          def mine: () -> self
-          def each_one: [T] () { (T) -> void } -> T
-          def run: (*untyped) -> untyped
-          def done: () -> void
-          def table: () -> Hash[String, untyped]
-          def compare: (untyped) -> 0?
-          def self.make: () -> Integer
-        end
-      SIG
-      project = Sigfactory::Project.new(dir)
-      project.reading(Shop.facts.libraries&.loaded || [])
-      # The checker reads the project's own signature files when it checks.
-      project.results([PATH])
-      assert_equal [["::String"]], project.declared_bounds("Object", "to_s", false)
-      assert_equal [["::String", "nil"], ["::Symbol", "bool"]], project.declared_bounds("::ProbeBound", "label", false)
-      assert_nil project.declared_bounds("ProbeBound", "mine", false)
-      assert_nil project.declared_bounds("ProbeBound", "each_one", false)
-      assert_equal [["untyped"]], project.declared_bounds("ProbeBound", "run", false)
-      assert_equal [["untyped"]], project.declared_bounds("ProbeBound", "done", false)
-      assert_equal [["::Hash[::String, untyped]"]], project.declared_bounds("ProbeBound", "table", false)
-      assert_equal [["::Integer"]], project.declared_bounds("ProbeBound", "make", true)
-      assert_equal [["0", "nil"]], project.declared_bounds("ProbeBound", "compare", false)
-      assert_nil project.declared_bounds("ProbeBound", "missing", false)
-      assert_nil project.declared_bounds("NoSuchClass", "to_s", false)
-    end
-  end
-
   # A block given to a call with no receiver ends with a value each
   # checker types, as Steep does; one with a receiver, or another name,
   # is not asked about. A scarp that lists no blocks gives none.
@@ -1211,6 +1178,57 @@ end
       projects.each do |project|
         project.reading([])
         assert_equal Set[["a.rb", 3, 4, "text"], ["a.rb", 4, 4, "either"], ["a.rb", 5, 4, "list"]], project.true_calls(["a.rb"]), project.class.name
+      end
+    end
+  end
+
+  # An untyped argument leaves the type of a call in doubt only where the
+  # call can reach two overloads that give different types, and that doubt
+  # stays with the argument that the call's value goes to.
+  def test_a_doubt_about_one_argument_stays_with_it
+    code = <<~RUBY
+      class Shelf
+        def go(x)
+          put(id: text(x), at: 1)
+          put(id: picked(x), at: 1)
+          put(**{ id: picked(x) }, at: 1)
+          place(text(x), 1)
+          place(picked(x), 1)
+          local = picked(x)
+          put(id: 1, at: local)
+          place(kept({ a: x }), text(x))
+        end
+      end
+    RUBY
+    sig = <<~RBS
+      class Shelf
+        def go: (untyped x) -> void
+        def text: (untyped) -> ::String
+        def picked: (::Integer) -> ::String | (::String) -> ::Integer
+        def kept: (::Hash[::Symbol, ::Integer]) -> ::String | (::Hash[::Symbol, ::String]) -> ::Integer
+        def put: (?id: untyped, ?at: untyped) -> void
+        def place: (untyped, untyped) -> void
+      end
+    RBS
+    Dir.mktmpdir do |dir|
+      Dir.mkdir(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  signature 'sig'\n  check 'a.rb'\nend\n")
+      File.write(File.join(dir, "sig/a.rbs"), sig)
+      File.write(File.join(dir, "a.rb"), code)
+      projects = [Sigfactory::Project.new(dir)]
+      projects << Sigfactory::ScarpProject.new(dir) if Sigfactory::ScarpProject.executable?
+      projects.each do |project|
+        project.reading([])
+        calls = project.calls(["a.rb"]).select { %w[put place].include?(_1.name) }.sort_by(&:line)
+        given = calls.to_h { |call| [call.line, call.name == "put" ? call.keywords : call.arguments.map(&:last)] }
+        assert_equal({ "id" => "::String", "at" => "::Integer" }, given[3], project.class.name)
+        assert_equal({ "id" => "untyped", "at" => "::Integer" }, given[4], project.class.name)
+        # What the hash holds may stand under any key.
+        assert_equal ["untyped"], given[5].values.uniq, project.class.name
+        assert_equal ["::String", "::Integer"], given[6], project.class.name
+        assert_equal ["untyped", "::Integer"], given[7], project.class.name
+        assert_equal({ "id" => "::Integer", "at" => "untyped" }, given[9], project.class.name)
+        assert_equal ["untyped", "::String"], given[10], project.class.name
       end
     end
   end

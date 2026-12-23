@@ -28,6 +28,60 @@ module Sigfactory
     # The calls that define methods which run the methods they are given.
     DELEGATORS = %i[delegate instance_delegate def_delegator def_delegators def_instance_delegator def_instance_delegators].freeze #: Array[Symbol]
 
+    # The calls of libraries that send a name to an object, private methods
+    # included, each with the place of the name: Action Pack's second name for
+    # `send`, and the assertions of Minitest, which run `one.__send__(op, two)`.
+    SENDERS = { send_action: 0, assert_operator: 1, refute_operator: 1 }.freeze #: Hash[Symbol, Integer]
+
+    # The assertion that takes the object, the name, and the rest in a list.
+    LISTED = %i[assert_send].freeze #: Array[Symbol]
+
+    # Ruby's own compiler, whose `compile(code).eval` runs a string.
+    COMPILER = "InstructionSequence" #: String
+
+    # The names above, whose calls a text may make through the name alone.
+    SPELLED = [*ENUMERATORS, *DELEGATORS, *SENDERS.keys, *LISTED].map(&:to_s).push(COMPILER).to_set.freeze #: Set[String]
+
+    # The calls and the reads of a tree that may run any method by a name, or
+    # code, that the text does not give, private ones included, and that are no
+    # send of Ruby's own: each with how many arguments it hands the method, nil
+    # where the text does not say. A name that is written may still be a send,
+    # which takes the next one.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[[Prism::Node, Integer?]]
+    def self.runs(tree)
+      found = [] #: Array[[Prism::Node, Integer?]]
+      reader = new(Set.new, Set.new)
+      keys = Set.new.compare_by_identity #: Set[Prism::Node]
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::ConstantReadNode, Prism::ConstantPathNode then found << [node, nil] if node.name.to_s == COMPILER
+        # A key names nothing.
+        when Prism::AssocNode then keys << node.key
+        # One of these calls by its name, as `box.method(:enum_for)` and
+        # `alias walk to_enum` do: what it is given then shows nowhere.
+        when Prism::SymbolNode, Prism::StringNode then found << [node, nil] if SPELLED.include?(node.unescaped) && !keys.include?(node)
+        when Prism::CallNode
+          given = node.arguments&.arguments || [] #: Array[Prism::Node]
+          at = ENUMERATORS.include?(node.name) ? 0 : SENDERS.fetch(node.name, nil)
+          if at
+            rest = given.drop(at)
+            next if rest.empty? && given.none? { _1.is_a?(Prism::SplatNode) } || reader.named?(rest.first)
+
+            plain = given.none? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::ForwardingArgumentsNode) || _1.is_a?(Prism::BlockArgumentNode) }
+            found << [node, plain ? rest.size - 1 : nil]
+          elsif LISTED.include?(node.name)
+            list = given.first
+            found << [node, nil] unless given.empty? || list.is_a?(Prism::ArrayNode) && reader.named?(list.elements[1])
+          elsif DELEGATORS.include?(node.name) then found << [node, nil] unless given.all? { reader.delegated?(_1) }
+          end
+        end
+      end
+      found
+    end
+
     # The calls that give a callable, where no text defines one of the name.
     CALLABLES = %i[proc lambda].freeze #: Array[Symbol]
 
@@ -87,6 +141,22 @@ module Sigfactory
       end
     end
 
+    # What a delegator takes: names, an array of names written out, and
+    # options, whose keys instance_delegate reads as names.
+    #: (Prism::Node?) -> bool
+    def delegated?(node)
+      case node
+      when Prism::SplatNode then delegated?(node.expression)
+      when Prism::ArrayNode then node.elements.all? { delegated?(_1) }
+      when Prism::KeywordHashNode, Prism::HashNode then node.elements.all? { _1.is_a?(Prism::AssocNode) && delegated?(_1.key) }
+      else named?(node)
+      end
+    end
+
+    # Whether a node spells a name, and none that runs another by its name.
+    #: (Prism::Node?) -> bool
+    def named?(node) = (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && !hands_on?(node)
+
     private
 
     # The words for a node that runs a method by a computed name.
@@ -115,22 +185,6 @@ module Sigfactory
       elsif node.name == :new && node.receiver&.slice&.delete_prefix("::") == "ERB" then "a template the text does not give" unless arguments.first.is_a?(Prism::StringNode)
       end
     end
-
-    # What a delegator takes: names, an array of names written out, and
-    # options, whose keys instance_delegate reads as names.
-    #: (Prism::Node?) -> bool
-    def delegated?(node)
-      case node
-      when Prism::SplatNode then delegated?(node.expression)
-      when Prism::ArrayNode then node.elements.all? { delegated?(_1) }
-      when Prism::KeywordHashNode, Prism::HashNode then node.elements.all? { _1.is_a?(Prism::AssocNode) && delegated?(_1.key) }
-      else named?(node)
-      end
-    end
-
-    # Whether a node spells a name, and none that runs another by its name.
-    #: (Prism::Node?) -> bool
-    def named?(node) = (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && !hands_on?(node)
 
     #: (Prism::Node?) -> bool
     def hands_on?(node)

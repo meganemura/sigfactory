@@ -216,19 +216,20 @@ module Sigfactory
     ANY_MODULE: String
 
     # What the boot ran of the blocks that a text hands to a call: the load
-    # hooks it ran, and the names of the calls with a block and of the
-    # constants, of those that this module knows as Ruby's or Rails', that
-    # a text defines itself, so a call of the name says nothing. made names
-    # the methods of the app's own that make a module ("Search.[]").
+    # hooks it ran, each with the one class it ran on or nil for several,
+    # and the names of the calls with a block and of the constants, of those
+    # that this module knows as Ruby's or Rails', that a text defines
+    # itself, so a call of the name says nothing. made names the methods of
+    # the app's own that make a module ("Search.[]").
     class Boot < Data
-      attr_reader hooks(): Set[String]
+      attr_reader hooks(): Hash[String, String?]
 
       attr_reader own(): Set[String]
 
       attr_reader made(): Set[String]
 
-      def self.new: (Set[String] hooks, Set[String] own, Set[String] made) -> instance
-                  | (hooks: Set[String], own: Set[String], made: Set[String]) -> instance
+      def self.new: (Hash[String, String?] hooks, Set[String] own, Set[String] made) -> instance
+                  | (hooks: Hash[String, String?], own: Set[String], made: Set[String]) -> instance
 
       def self.members: () -> [ :hooks, :own, :made ]
 
@@ -236,10 +237,10 @@ module Sigfactory
     end
 
     # @rbs texts: Hash[String, String]
-    # @rbs hooks: Set[String]
+    # @rbs hooks: Hash[String, String?]
     # @rbs definitions: Array[Redefined::Definition]
-    # : (Hash[String, String], Set[String], Array[Redefined::Definition]) -> Boot
-    def self.boot: (Hash[String, String], Set[String], Array[Redefined::Definition]) -> Boot
+    # : (Hash[String, String], Hash[String, String?], Array[Redefined::Definition]) -> Boot
+    def self.boot: (Hash[String, String], Hash[String, String?], Array[Redefined::Definition]) -> Boot
 
     # The statements that run on an object the text settles though the text
     # does not name its class: each statement of a concern's `included` and
@@ -347,6 +348,13 @@ module Sigfactory
     # : (Prism::Node, Boot?) -> Array[[Prism::Node, bool]]
     def self.parts: (Prism::Node, Boot?) -> Array[[ Prism::Node, bool ]]
 
+    # The statements of a block that the boot ran, and that runs again on
+    # each further object it is for: `ActiveSupport.on_load` with a name that
+    # several classes run. What it does to self is new each time. A class or
+    # module statement there opens the one it opened before.
+    # : (Prism::BlockNode, bool) -> Array[[Prism::Node, bool]]
+    def self.again: (Prism::BlockNode, bool) -> Array[[ Prism::Node, bool ]]
+
     # Whether the code inside a node may be left out when the node runs. The
     # nodes that always run all of it are listed, so a branch, a loop, a
     # rescue, an `||=`, and whatever Ruby adds next may skip it.
@@ -376,6 +384,11 @@ module Sigfactory
     # : (Prism::CallNode, Boot) -> bool
     def self.runs_block?: (Prism::CallNode, Boot) -> bool
 
+    # The name of the load hook that a call gives its block to, where the
+    # boot ran that hook, on one class or on several.
+    # : (Prism::CallNode, Boot) -> String?
+    def self.hook: (Prism::CallNode, Boot) -> String?
+
     # Whether an expression is self, a constant, or the class of one's own
     # object, which answer class_eval and its kin with Ruby's own method.
     # : (Prism::Node?, Boot) -> bool
@@ -404,10 +417,35 @@ module Sigfactory
     # never whole, or an assignment to the constant. A `def` of a method's
     # name is Redefined's to read, and a name that a text computes is outside
     # what a library's type stands on (Contracts::LIBRARY_VALUES).
+    # held names the classes that the booted app holds, where a
+    # `delegate` is Active Support's in every text: a name that such a line
+    # in their body gives is a method the boot made (delegated), so it is no
+    # place here.
     # @rbs texts: Hash[String, String]
     # @rbs name: String
-    # : (Hash[String, String], String) -> String?
-    def self.spelled: (Hash[String, String], String) -> String?
+    # @rbs held: Set[String]
+    # : (Hash[String, String], String, ?held: Set[String]) -> String?
+    def self.spelled: (Hash[String, String], String, ?held: Set[String]) -> String?
+
+    # Whether a text may give classes a `delegate` of the app's own: it
+    # defines one, or it spells the name where a call may write it. The name
+    # of Ruby's library, which `require` or a Steepfile's `library` takes,
+    # is no such place.
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # : (Hash[String, String], Array[Redefined::Definition]) -> bool
+    def self.own_delegate?: (Hash[String, String], Array[Redefined::Definition]) -> bool
+
+    # The symbols that a `delegate` line gives as the names of the methods
+    # it makes, where it is a statement of the body of a class or module
+    # that the booted app holds, written at the top of a text or in the body
+    # of another such one. The boot ran that line, and the method it made is
+    # in what the app answers of the name and in Redefined's definitions.
+    # @rbs body: Prism::Node?
+    # @rbs held: Set[String]
+    # @rbs nesting: Array[String]
+    # : (Prism::Node?, Set[String], ?Array[String]) -> Hash[Prism::Node, true]
+    def self.delegated: (Prism::Node?, Set[String], ?Array[String]) -> Hash[Prism::Node, true]
 
     # Every name that a text spells as a symbol or a string, as spelled
     # looks for one, for a caller that asks about many. The label of a

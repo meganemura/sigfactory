@@ -65,6 +65,23 @@ class ReplacedCallsTest < Minitest::Test
     end
   end
 
+  # A module that extends itself, or that only the project's own class
+  # includes, is on no other object, whatever is handed on beside it.
+  def test_a_module_counts_only_where_the_texts_hand_it_on
+    texts = "module Loud\n  extend self\n  def count = 7\nend\nmodule Quiet\nend\n"
+
+    assert_empty affected("#{BOX}#{texts}Array.prepend(Quiet)\n", call(*COUNT), modules: %w[Loud Quiet]).first
+    assert_equal [["a.rb", 2]], affected("#{BOX}#{texts}Array.prepend(Loud)\n", call(*COUNT), modules: %w[Loud Quiet]).first.keys
+  end
+
+  # A concern puts its ClassMethods on each class that includes it.
+  def test_the_class_methods_of_a_concern_go_where_the_concern_does
+    texts = "module Loud\n  module ClassMethods\n    def count = 7\n  end\nend\nmodule Quiet\nend\n"
+
+    assert_equal [["a.rb", 2]], affected("#{BOX}#{texts}Array.include(Loud)\n", call(*COUNT), modules: %w[Loud Loud::ClassMethods Quiet]).first.keys
+    assert_empty affected("#{BOX}#{texts}Array.include(Quiet)\n", call(*COUNT), modules: %w[Loud Loud::ClassMethods Quiet]).first
+  end
+
   def test_a_call_that_reaches_the_projects_own_method_holds_nothing
     assert_empty affected("#{BOX}class Array\n  def count = 7\nend\n", call("count", 3, ["::Till#count"])).first
   end
@@ -93,6 +110,18 @@ class ReplacedCallsTest < Minitest::Test
     assert_empty held.("module Loud\n  def answer = 7\nend\n", "::Loud#answer")
     assert_empty held.("module Loud\n  def other = 7\nend\n", "::Box#answer")
     assert_empty held.("module Quiet\n  def answer = 7\nend\n", "::Box#answer")
+  end
+
+  # The object may answer a call on self with what no def of its class shows.
+  def test_a_module_that_runs_on_an_object_of_a_made_class_is_given
+    given = lambda do |code|
+      texts = { "a.rb" => code }
+      Sigfactory::ReplacedCalls.new(texts, texts, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud Quiet].to_set, mixins: {}), ->(name) { LIBRARY.include?(name) }).given&.include?("Loud")
+    end
+    ["class Kit < Struct.new(:to_s)\n  include Loud\nend", "class Kit < Struct.new(:to_s)\nend\nclass Low < Kit\n  include Loud\nend", "Kit = Data.define(:to_s)\nclass Low < Kit\n  include Loud\nend",
+     "class Kit < Struct.new(:to_s)\nend\nKit.include(Loud)", "class Kit < SimpleDelegator\n  include Loud\nend", "module Ref\n  refine(Card) { import_methods Loud }\nend",
+     "module Loud\n  module_function :go\nend", "module Loud\n  module_function\nend", "Loud.send(:module_function, :go)"].each { assert given.(_1), _1 }
+    ["class Kit < Struct.new(:to_s)\n  include Quiet\nend", "class Kit < Box\n  include Loud\nend", "module Ref\n  refine(Card) { import_methods Quiet }\nend", "module Quiet\n  module_function\nend"].each { refute given.(_1), _1 }
   end
 
   # The checkers give is_a? its type by the name, on any class.

@@ -7,7 +7,7 @@ What an element of Action View's tag builder asks of an attribute: `tag.div(titl
 No signature. A parameter that a method only hands to an element as an attribute takes any value, so sigfactory writes `**top options` where `def badge(**options) = tag.span(**options)` left `**untyped`.
 Where code of the method calls `to_s` on the value, or the builder does, a value of `BasicObject` may be refused, and the parameter is counted with the ones that take any object.
 
-`TagBuilder#*` stands for each element, since the builder answers any name. The gem says which call is one: a call on `tag` with no argument, where the checker resolves that `tag` to `ActionView::Helpers::TagHelper#tag`, by a name that no object answers.
+`TagBuilder#*` stands for each element, since the builder answers any name. The gem says which call is one: a call on `tag` with no argument, where the checker resolves that `tag` to `ActionView::Helpers::TagHelper#tag`, by a name that no object answers, and that no text of the app gives the builder. A text that may put another body in place of one of the methods below, or of `ERB::Util.unwrapped_html_escape`, settles no element.
 
 The content (`tag.div(value)`) is not part of it: Rails after 8.1 calls `+` on it when a block is given.
 

@@ -24,6 +24,14 @@ class LiteralArgumentsTest < Minitest::Test
     assert_equal [{}, { "a" => "::Symbol" }], Sigfactory::LiteralArguments.of("put(a: n, a: :b)\n").fetch([1, "put"])
   end
 
+  def test_a_computed_key_may_be_any_of_the_others
+    computed = ->(text) { Sigfactory::LiteralArguments.with_computed_keys(text).to_a }
+    assert_equal [[1, "put"]], computed.("put(a: 1, k => :b)")
+    assert_equal [[1, "put"]], computed.(%(put(a: 1, "la\#{x}": :b)))
+    assert_empty computed.(%(put(a: 1, "b" => :b, "c-d": 1, :e => 2) if x => Integer))
+    assert_equal [{}, {}], Sigfactory::LiteralArguments.of("put(a: 1, k => :b)\n").fetch([1, "put"])
+  end
+
   def test_the_rest_of_the_call_is_untyped
     call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "put", kind: "typed", receiver: nil, receiver_type: nil, reached: [], arguments: [["int", "::Integer"], ["lvar", "::String"]], keywords: { "a" => "::Symbol", "b" => "::String" }, spread: nil)
     kept = Sigfactory::LiteralArguments.kept(call, [{ 0 => "::Integer" }, { "a" => "::Symbol" }])

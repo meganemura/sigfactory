@@ -68,7 +68,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the app and its gems declare attachments and write attachment_reflections only while the app boots, so the keys the booted app lists are every key; a use of the names that reads the checked code (SIGFACTORY_ATTACHMENT_SENDS) asks it on each run for any write of its own in a method or a block and settles nothing there",
+        "the app and its gems declare attachments and write attachment_reflections only while the app boots, so the keys the booted app lists are every key; a use of the names that reads the checked code asks it on each run for any write of its own in a method or a block and settles nothing there",
         "no code changes the hash attachment_reflections gives in place"
       ],
       "string_ids": false,
@@ -147,7 +147,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "the app and its gems declare attachments and write attachment_reflections only while the app boots, so the keys the booted app lists are every key; a use of the names that reads the checked code (SIGFACTORY_ATTACHMENT_SENDS) asks it on each run for any write of its own in a method or a block and settles nothing there",
+        "the app and its gems declare attachments and write attachment_reflections only while the app boots, so the keys the booted app lists are every key; a use of the names that reads the checked code asks it on each run for any write of its own in a method or a block and settles nothing there",
         "no code changes the hash attachment_reflections gives in place"
       ],
       "string_ids": false,

@@ -59,9 +59,9 @@ module Sigfactory
     # @rbs checked: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs library: ^(String) -> bool
-    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?
-    # : (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?) -> void
-    def initialize: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?) -> void
+    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?
+    # : (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?) -> void
+    def initialize: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?) -> void
 
     # The last names of the modules that code mixes in while the app runs,
     # nil for any module.
@@ -87,6 +87,17 @@ module Sigfactory
 
     private
 
+    # The methods that a method of Ruby's own calls for the values it gives:
+    # every one of Enumerable goes through `each`, and so do those of a Set.
+    # @rbs name: String
+    # @rbs reached: Array[String]
+    # : (String, Array[String]) -> Array[String]
+    def asked: (String, Array[String]) -> Array[String]
+
+    # Those that take a list, or an object that says it is one, and those that
+    # add with the `+` of the elements.
+    ASKED: Hash[String, Array[String]]
+
     # @rbs name: String
     # : (String) -> String
     def last: (String) -> String
@@ -98,9 +109,9 @@ module Sigfactory
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs ran: Set[String]
     # @rbs held: Set[String]
-    # @rbs hooks: Set[String]
-    # : (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Set[String]) -> Set[String]?
-    def handed: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Set[String]) -> Set[String]?
+    # @rbs hooks: Hash[String, String?]
+    # : (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Hash[String, String?]) -> Set[String]?
+    def handed: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Hash[String, String?]) -> Set[String]?
 
     # The last names of modules, with those of the modules that they hold.
     # @rbs found: Set[String]
@@ -117,7 +128,23 @@ module Sigfactory
     # : (Hash[String, String], Set[String]) -> Set[String]
     def on_objects: (Hash[String, String], Set[String]) -> Set[String]
 
-    # A module's own singleton methods stay with the module.
+    # The last names of the modules whose methods a text gives to objects that
+    # may answer a name with what no def of their class shows: those of a
+    # class below one that a call makes (`Struct.new(:to_s)`) or below a
+    # delegator, those a refinement imports, and a module that takes its own
+    # methods as module functions, beside what it defines on itself.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def on_made_classes: (Hash[String, String]) -> Set[String]
+
+    # The classes whose objects hand a call to another object.
+    DELEGATORS: Array[String]
+
+    # A text that may write such a class, or a class below it.
+    MADE: Regexp
+
+    # A module's own singleton methods stay with the module, and what a
+    # concern's ClassMethods holds goes where the concern does.
     # @rbs definition: Redefined::Definition
     # @rbs owner: String
     # @rbs handed: Set[String]?

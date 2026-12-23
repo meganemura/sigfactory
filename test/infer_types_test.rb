@@ -97,15 +97,16 @@ class InferTypesTest < Minitest::Test
       # The first call finds nil, but `||=` stores the integer over it and
       # hands nil to no one.
       assert_includes shelf, "  @size: ::Integer\n"
-      # The family agrees on kind and not on label.
+      # A gift tag may answer label in place of a shelf tag, never the other
+      # way round.
       assert_match(/-> ::String\z/, line_of(shelf, "kind"))
       assert_match(/-> untyped\z/, line_of(shelf, "names"))
       assert_match(/-> bool\z/, line_of(shelf, "untagged?"))
       assert_match(/-> untyped\z/, line_of(shelf, "size_of"))
-      assert_match(/-> untyped\z/, line_of(shelf, "label"))
+      assert_match(/-> ::String \| ::Symbol\z/, line_of(shelf, "label").tr("()", ""))
       gift = File.read(File.join(dir, "sig/sigfactory/gift_tag.rbs"))
       assert_match(/-> ::String\z/, line_of(gift, "kind"))
-      assert_match(/-> untyped\z/, line_of(gift, "label"))
+      assert_match(/-> ::Symbol\z/, line_of(gift, "label"))
 
       results = File.read(File.join(dir, Sigfactory::Workspace::RESULTS))
       status, out, err = Shop.sigfactory(dir, "rbs")
@@ -114,7 +115,7 @@ class InferTypesTest < Minitest::Test
 
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal 0, status, err
-      assert_includes out, "ShelfTag method label: the methods of its family (::GiftTag, ::ShelfTag) do not all get one result type, so sigfactory leaves its result untyped"
+      refute_includes out, "ShelfTag method label:"
 
       # A change to a checked file asks again.
       Probe.write(dir, "app/models/shelf_tag.rb", TAGS.sub('def third = "tag"', "def third = 3"))
@@ -381,7 +382,7 @@ end
     end
   RUBY
 
-  def test_an_override_of_a_skeleton_takes_its_body_and_one_of_a_signature_does_not
+  def test_an_override_of_a_skeleton_and_one_of_a_signature_take_their_body
     Shop.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -391,11 +392,11 @@ end
       assert_equal 0, status, err
       shelf = File.read(File.join(dir, "sig/sigfactory/shelf_type.rbs"))
       assert_match(/-> ::Symbol\z/, line_of(shelf, "type"))
-      assert_match(/-> untyped\z/, line_of(shelf, "to_s"))
+      assert_match(/-> ::String\z/, line_of(shelf, "to_s"))
 
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal 0, status, err
-      assert_includes out, "ShelfType method to_s: it overrides Object#to_s, whose result a signature or a shipped contract gives, so sigfactory leaves its result untyped"
+      refute_includes out, "ShelfType method to_s:"
       refute_includes out, "ShelfType method type:"
     end
   end

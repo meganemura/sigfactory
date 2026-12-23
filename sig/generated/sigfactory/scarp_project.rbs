@@ -16,6 +16,12 @@ module Sigfactory
 
     self.@with_fixes_supported: bool
 
+    @library_texts: [ untyped, Hash[String, String] ]?
+
+    @overloads_key: String?
+
+    @overloads: DeclaredOverloads
+
     @refusals: KeptRefusals
 
     @checked_key: String?
@@ -29,6 +35,12 @@ module Sigfactory
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
     CHECKER: String
+
+    # The arguments that may give any number of values.
+    SPREADS: Array[String]
+
+    # The nodes under which the checker keeps a call with a block of its own.
+    BLOCK_CALLS: Array[String]
 
     # scarp stopped before it checked anything, with what it printed.
     class Failed < StandardError
@@ -273,6 +285,16 @@ module Sigfactory
     # @rbs file: Hash[String, untyped]
     # : (String, Hash[String, untyped]) -> Array[Parameters::Call]
     def calls_in: (String, Hash[String, untyped]) -> Array[Parameters::Call]
+
+    # The ways a call of the document may be read by Overloads: with its
+    # block where the document shows one, else with and without.
+    # @rbs entry: Hash[String, untyped]
+    # : (Hash[String, untyped]) -> Array[Overloads::Call]
+    def shapes_of: (Hash[String, untyped]) -> Array[Overloads::Call]
+
+    # What the signatures of this check say of the overloads of a method.
+    # : () -> DeclaredOverloads
+    def declared_overloads: () -> DeclaredOverloads
 
     # The files of scarp's document, which is the calls JSON a rename tool
     # reads, templates included: path, kind, status, calls, and

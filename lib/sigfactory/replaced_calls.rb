@@ -7,6 +7,7 @@ require_relative "literal"
 require_relative "outline"
 require_relative "closed_world"
 require_relative "held_lines"
+require_relative "handed_modules"
 require_relative "parameters"
 
 module Sigfactory
@@ -59,23 +60,26 @@ module Sigfactory
     # @rbs checked: Hash[String, String]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs library: ^(String) -> bool
-    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?
-    #: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?) -> void
+    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?
+    #: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Hash[String, String?] }?) -> void
     def initialize(texts, checked, hierarchy, library, booted: nil)
       @library = library
       @places = {} #: Hash[[Symbol, String], Array[Redefined::Definition]]
       @unwritten = [] #: Array[[String, Integer, String]]
       apart = made_classes(texts)
       @definitions = Redefined.definitions(texts).reject { apart.include?([_1.path, _1.offset]) }
-      namespaces = texts.each_value.flat_map { Outline.of(_1) }.map(&:name)
-      opened = namespaces.select { @library.(_1) }.to_set { last(_1) }
-      handed = handed(texts, hierarchy, Set.new, opened, Set.new)
-      @giving = reaching(handed, hierarchy.modules, namespaces.to_set { last(_1) } - opened)
+      spaces = texts.each_value.flat_map { Outline.of(_1) }
+      handed = HandedModules.new(texts, spaces, library, ClosedWorld.boot(texts, {}, @definitions))
+      any = handed.names && holding(handed.names, hierarchy)
+      opened, own = spaces.map(&:name).partition { @library.(_1) }
+      own = own.to_set { last(_1) } - opened.map { last(_1) }
+      @giving = reaching(any, hierarchy.modules, own)
       # What the boot mixed in, the checker finds in the facts' ancestors.
-      @later = booted ? handed(texts, hierarchy, booted[:ran], booted[:held], booted[:hooks]) : handed
+      @later = booted ? handed(texts, hierarchy, booted[:ran], booted[:held], booted[:hooks]) : any
       @mixed = @definitions.select { |each| !each.names.nil? && (each.owners || []).any? { |owner| mixed?(each, owner, @later, hierarchy.modules) } }
-      later = @later
-      @given = later && holding(later | on_objects(texts, namespaces.to_set { last(_1) }), hierarchy)
+      # A module that code gives to the texts' own class counts here too.
+      later = booted ? @later : handed(texts, hierarchy, Set.new, opened.to_set { last(_1) }, {})
+      @given = later && holding(later | on_objects(texts, spaces.to_set { last(_1.name) }) | on_made_classes(texts), hierarchy)
       @by_name = BY_NAME.any? { |name| place(name, []) }
 
       roots = checked.transform_values { Prism.parse(_1).value } #: Hash[String, Prism::Node]
@@ -110,6 +114,7 @@ module Sigfactory
       return [reasons, lines] if !@checked && below.empty? && wrong.empty?
 
       written = calls.filter_map { [_1.path, _1.line, _1.name, _1.reached] if _1.kind == "typed" } #: Array[[String, Integer, String, Array[String]]]
+      written.concat(written.uniq.flat_map { |path, line, name, reached| asked(name, reached).map { [path, line, _1, reached] } })
       unwritten = @unwritten.map { |path, line, name| [path, line, name, UNNAMED] } #: Array[[String, Integer, String, Array[String]]]
       found = below.dup
       (written.uniq + unwritten).each { |path, line, name, reached| (why = place(name, reached)) && found << [path, line, name, why] } unless @giving.empty? && @mixed.empty? && !@by_name
@@ -122,6 +127,24 @@ module Sigfactory
 
     private
 
+    # The methods that a method of Ruby's own calls for the values it gives:
+    # every one of Enumerable goes through `each`, and so do those of a Set.
+    # @rbs name: String
+    # @rbs reached: Array[String]
+    #: (String, Array[String]) -> Array[String]
+    def asked(name, reached)
+      asked = ASKED.fetch(name, []).dup #: Array[String]
+      asked << "each" if name != "each" && reached.any? { _1.match?(/\A(?:::)?(?:Enumerable|Set)#/) }
+      asked
+    end
+
+    # Those that take a list, or an object that says it is one, and those that
+    # add with the `+` of the elements.
+    ASKED = {
+      "Array" => %w[to_ary to_a], "flatten" => %w[to_ary], "flatten!" => %w[to_ary], "flat_map" => %w[to_ary], "collect_concat" => %w[to_ary],
+      "zip" => %w[to_ary each], "to_h" => %w[to_ary], "to_set" => %w[each], "sum" => %w[+]
+    }.freeze #: Hash[String, Array[String]]
+
     # @rbs name: String
     #: (String) -> String
     def last(name) = name.split("::").last.to_s
@@ -133,8 +156,8 @@ module Sigfactory
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs ran: Set[String]
     # @rbs held: Set[String]
-    # @rbs hooks: Set[String]
-    #: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Set[String]) -> Set[String]?
+    # @rbs hooks: Hash[String, String?]
+    #: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Hash[String, String?]) -> Set[String]?
     def handed(texts, hierarchy, ran, held, hooks)
       found = ClosedWorld.mixed_later(texts, ran:, held:, boot: ClosedWorld.boot(texts, hooks, @definitions)) or return
       holding(found, hierarchy)
@@ -174,14 +197,68 @@ module Sigfactory
       found
     end
 
-    # A module's own singleton methods stay with the module.
+    # The last names of the modules whose methods a text gives to objects that
+    # may answer a name with what no def of their class shows: those of a
+    # class below one that a call makes (`Struct.new(:to_s)`) or below a
+    # delegator, those a refinement imports, and a module that takes its own
+    # methods as module functions, beside what it defines on itself.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]
+    def on_made_classes(texts)
+      found = Set.new #: Set[String]
+      mixed = {} #: Hash[String, Set[String]]
+      parents = {} #: Hash[String, Set[String]]
+      made = DELEGATORS.dup #: Array[String]
+      texts.each_value do |text|
+        next unless text.match?(MADE)
+
+        queue = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, String?]]
+        queue.each do |node, inside|
+          case node
+          when Prism::ClassNode
+            inside = last(node.constant_path.slice)
+            above = node.superclass
+            if above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode) then (parents[inside] ||= Set.new) << last(above.slice)
+            elsif above then made << inside
+            end
+          when Prism::ModuleNode then inside = last(node.constant_path.slice)
+          when Prism::ConstantWriteNode then made << node.name.to_s if node.value.is_a?(Prism::CallNode)
+          when Prism::CallNode
+            names = (node.arguments&.arguments || []).filter_map { last(_1.slice) if _1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode) }
+            on = node.receiver
+            on = nil if on.is_a?(Prism::SelfNode)
+            host = on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode) ? last(on.slice) : (inside if on.nil?)
+            found.merge(names) if node.name == :import_methods
+            (mixed[host] ||= Set.new).merge(names) if host && Outline::MIXERS.include?(node.name)
+            found << host if host && (node.name == :module_function || Outline.literal_name(node.arguments&.arguments&.first) == "module_function")
+          end
+          queue.concat(node.compact_child_nodes.map { [_1, inside] })
+        end
+      end
+      made.each { |name| made.concat(parents.filter_map { |below, above| below if above.include?(name) } - made) }
+      made.each { |name| found.merge(mixed.fetch(name, Set.new)) }
+      found
+    end
+
+    # The classes whose objects hand a call to another object.
+    DELEGATORS = %w[Delegator SimpleDelegator].freeze #: Array[String]
+
+    # A text that may write such a class, or a class below it.
+    MADE = /\bclass\b[^\n]*<|\b(?:import_methods|module_function)\b|\b[A-Z]\w*\s*=/ #: Regexp
+
+    # A module's own singleton methods stay with the module, and what a
+    # concern's ClassMethods holds goes where the concern does.
     # @rbs definition: Redefined::Definition
     # @rbs owner: String
     # @rbs handed: Set[String]?
     # @rbs modules: Set[String]
     #: (Redefined::Definition, String, Set[String]?, Set[String]) -> bool
     def mixed?(definition, owner, handed, modules)
-      definition.singleton != true && (handed ? handed.include?(last(owner)) : modules.include?(owner.delete_prefix("::")))
+      return false if definition.singleton == true
+      return modules.include?(owner.delete_prefix("::")) unless handed
+
+      concern, _, name = owner.rpartition("::")
+      handed.include?(name) || (name == "ClassMethods" && handed.include?(last(concern)))
     end
 
     # The places of the defs that stand in the block of a call that makes a

@@ -17,10 +17,10 @@ class PlacesTest < Minitest::Test
   end
 
   def test_a_value_leaves_by_a_block_or_an_early_exit_or_a_case
-    ["f { a }", "-> { a }", "f { break a }", "f { next a, 1 }", "f { a.to_a }", "f { c || a }", "case a\nwhen C then 1\nend", "case a\nin ^(b) then 1\nend"].each do |text|
+    ["f { a }", "-> { a }", "f { break a }", "f { next a, 1 }", "f { a.to_a }", "f { a << 1 }", "f { a.sort! }", "c.each { break a }", "f { c || a }", "case a\nwhen C then 1\nend", "case a\nin ^(b) then 1\nend"].each do |text|
       assert read(text) { |places, node| places.leaves?(node, false) }, text
     end
-    ["f { a.first }", "f { a; 1 }", "f { 1 if a }", "f { a && 1 }", "a", "f(a)", "case a\nin C then 1\nend"].each { |text| refute read(text) { |places, node| places.leaves?(node, false) }, text }
+    ["f { a.first }", "c.each { a << 1 }", "f { a; 1 }", "f { 1 if a }", "f { a && 1 }", "a", "f(a)", "case a\nin C then 1\nend"].each { |text| refute read(text) { |places, node| places.leaves?(node, false) }, text }
     assert(read("f { a.first }") { |places, node| places.leaves?(node, true) })
     refute(read("f { a.size }") { |places, node| places.leaves?(node, true) })
   end
@@ -30,6 +30,6 @@ class PlacesTest < Minitest::Test
   def read(text)
     fn = Prism.parse("def m(a, b, c)\n#{text}\nend").value.statements.body.first
     node = fn.body.breadth_first_search { _1.is_a?(Prism::LocalVariableReadNode) && _1.name == :a }
-    yield Sigfactory::Places.new(fn, FLOW::PLACE_READS, FLOW::PLACE_BACK), node
+    yield Sigfactory::Places.new(fn, FLOW::PLACE_READS, FLOW::PLACE_BACK, FLOW::GIVES_BACK, ->(call) { call.name == :each }), node
   end
 end

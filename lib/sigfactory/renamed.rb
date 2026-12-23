@@ -5,6 +5,7 @@ require "prism"
 require_relative "closed_world"
 require_relative "computed_names"
 require_relative "folds"
+require_relative "given_names"
 require_relative "literal"
 require_relative "outline"
 
@@ -31,8 +32,9 @@ module Sigfactory
   # `:"ex\x74end"` does, is written out first, since each reader looks for
   # the word before it parses a text.
   class Renamed
-    # The methods of Ruby that the readers look for by name.
-    WATCHED = (ClosedWorld::MIXERS + ClosedWorld::SENDS + ClosedWorld::BODIES + ClosedWorld::STRING_EVALS +
+    # The methods of Ruby that the readers look for by name. GivenNames gives
+    # its own list, since a name missing here hides a caller from it.
+    WATCHED = (ClosedWorld::MIXERS + ClosedWorld::SENDS + ClosedWorld::BODIES + ClosedWorld::STRING_EVALS + GivenNames::HANDS.map(&:to_sym) +
                %i[define_method define_singleton_method alias_method remove_method undef_method instance_variable_set const_set]).to_set.freeze #: Set[Symbol]
 
     # Those whose other names are put back. The readers of a class_eval find

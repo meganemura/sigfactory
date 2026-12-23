@@ -68,6 +68,7 @@ module Sigfactory
     # @rbs @guards: Array[Guards::Guard]?
     # @rbs @queried: Set[String]?
     # @rbs @pure_results: Array[String]?
+    # @rbs @steady_results: Hash[String, bool]?
     # @rbs @decisions: Results::Decisions?
     # @rbs @test_classes: TestHelperSelf::Known?
     # @rbs @unanswered: Hash[String, String]
@@ -253,7 +254,9 @@ module Sigfactory
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
       unsaved_code(project, facts)
-      settled = Assigned.variables(ruby_texts(project, every: true), facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, ruby_texts(project, every: true).keys)).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
+      texts = ruby_texts(project, every: true)
+      sends = @workspace.sends_of(project, texts.keys, facts, declared).reads
+      settled = Assigned.variables(texts, facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, texts.keys), sends:).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
       answering = project.answering_results
       # The interfaces of parameters are asked for by the lines that a check
       # gives, so the project reads the code as one does.
@@ -627,7 +630,7 @@ module Sigfactory
       sources = outlines(project, facts)
       touched, _, said = write_signatures(project, facts, declared, sources)
       said.each { @out.puts _1 }
-      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
+      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts, checking: true)
       project.implementing(known, self_of, instance_of)
       # The baseline holds what the next check finds, in the templates too.
       read_templates(project, facts)
@@ -731,9 +734,8 @@ module Sigfactory
     # each with a method whose type the app gets from one, such as that a
     # controller runs inside a request. Then each read in a method of a
     # model that the check took to run on a saved record, as the check
-    # would print it without that. Between them, where Assigned.built_with_new?
-    # is on, each place that could build an object behind initialize. Nothing fails on these: any method can
-    # be called on a record from `new`, and most never are.
+    # would print it without that. Nothing fails on these: any method can be called on a record
+    # from `new`, and most never are.
     # @rbs paths: Array[String]
     # @rbs json: bool
     #: (Array[String], json: bool) -> Integer
@@ -743,7 +745,6 @@ module Sigfactory
       wanted = scope(paths, project, facts) or return 2
       contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
-      built_with_new(ruby_texts(project), facts, json:) if facts.infer_types
       named_sends(project, facts, declared, decisions, json:) if facts.infer_types
       unless facts.held_constants.empty?
         method = "#{count(facts.held_constants.size, "constant")} written with a literal"
@@ -754,17 +755,6 @@ module Sigfactory
       @err.puts "#{count(contracts.size, "assumption")} of the types sigfactory ships" unless contracts.empty?
       @err.puts "#{count(taken.size, "read")} taken as #{taken.size == 1 ? "a read" : "reads"} of a saved record"
       0
-    end
-
-    # @rbs texts: Hash[String, String]
-    # @rbs facts: Facts
-    # @rbs json: bool
-    #: (Hash[String, String], Facts, json: bool) -> void
-    def built_with_new(texts, facts, json:)
-      Assigned::Code.new(texts, facts.templates, library: @workspace.library(facts, texts.keys)).assumptions.each do |place|
-        sentence = "#{place.what}, taken never to build an object of the app without initialize"
-        @out.puts(json ? JSON.generate({ path: place.path, line: place.line, assumed: sentence }) : "#{place.path}:#{place.line}: #{sentence}")
-      end
     end
 
     # Each send that counts for the names of the app's own callers. One that
@@ -987,10 +977,13 @@ module Sigfactory
         _, decisions, = write_signatures(project, facts, declared, sources)
       end
       # A method the rounds decide pure, such as a delegate to a reader,
-      # is written pure, and changes nothing.
+      # is written pure, and changes nothing. One that is pure by its body
+      # is not among the readers whose changes ChangedReads names.
       @decisions = decisions
-      @pure_results = decisions.methods.select { _1.pure && _1.type && !_1.singleton }.map { "#{_1.owner}##{_1.name}" }
-      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
+      steady, others = decisions.methods.reject(&:singleton).partition(&:steady)
+      @pure_results = others.select { _1.pure && _1.type }.map { "#{_1.owner}##{_1.name}" }
+      @steady_results = steady.to_h { ["#{_1.owner}##{_1.name}", _1.pure] }
+      known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts, checking: true)
       project.implementing(known, self_of, instance_of)
       read_templates(project, facts)
       unsaved = note_code(project, facts, declared, sources, decisions)
@@ -1664,7 +1657,9 @@ module Sigfactory
       files = ruby_texts(project)
       files = files.slice(*paths) unless paths.empty?
       pure, read_only, writes = readers(facts)
-      ChangedReads.of(files, calls_named(project, facts, paths), pure, read_only, writes, keys: Signatures.association_keys(facts)).map(&:diagnostic)
+      calls = calls_named(project, facts, paths)
+      found = ChangedReads.of(files, calls, pure, read_only, writes, keys: Signatures.association_keys(facts))
+      found.concat(RepeatedReads.unsure(files, calls, (@steady_results || {}).filter_map { |name, pure| name if pure }.to_set, read_only)).map(&:diagnostic)
     end
 
     # The checker's calls, where a method of a model's record that a file of
@@ -1714,6 +1709,7 @@ module Sigfactory
         pure << name
         read_only << name
       end
+      read_only.merge((@steady_results || {}).keys)
       # A column writer changes only its column and the belongs_to keyed by
       # it where the app holds the bodies the shipped contract checked.
       writes = {} #: Hash[String, Set[String]]

@@ -139,6 +139,17 @@ module Sigfactory
     # : (Array[[String, Prism::Node]], Array[[String, Prism::CallNode]], Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]) -> Found
     def self.found: (Array[[ String, Prism::Node ]], Array[[ String, Prism::CallNode ]], Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]) -> Found
 
+    # Whether a library may run the method by a name that it joins.
+    # @rbs use: Use
+    # @rbs affixed: bool -- whether a text calls one of Elsewhere::AFFIXES
+    # : (Use, bool) -> bool
+    def self.joined?: (Use, bool) -> bool
+
+    # @rbs tree: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.called?: (Prism::Node, Symbol) -> bool
+
     # Adds what one call of a line can take. nil, for one that is not
     # settled, stays.
     # @rbs table: Hash[[String, Integer], Array[String]?]

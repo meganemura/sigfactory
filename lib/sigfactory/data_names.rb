@@ -52,6 +52,11 @@ module Sigfactory
     STUBS = %i[stubs expects receive have_received].freeze #: Array[Symbol]
     # The words of a text by which a stand-in gets hold of the method.
     WRAPS = %w[~and_wrap_original ~wrap_original].freeze #: Array[String]
+    # What a key of `[]` asks: that no text holds a method object of a call
+    # that takes a name, since such an object answers `[]` too, and
+    # `method(:send)[:close, order]` runs close. A text gets one by a name.
+    HELD = "~held" #: String
+    SENDERS = (ClosedWorld::SENDS + ClosedWorld::TRIES + ClosedWorld::METHOD_OBJECTS).map(&:to_s).freeze #: Array[String]
     # What stands before a word that takes the literal's place away where a
     # text spells it, and not only where the app defines it.
     SPELLED = "~" #: String
@@ -145,10 +150,51 @@ module Sigfactory
       definitions = Redefined.definitions(texts).reject { _1.names.nil? && _1.label.match?(ClosedWorld::UNSEEN_BODY) }
       spelled = Hash.new { |found, path| found[path] = Outline.spelled_names(Prism.parse(texts.fetch(path)).value, wanted).to_set } #: Hash[String, Set[String]]
       wanted.select do |asked|
+        next holds_a_sender?(texts) if asked == HELD
         next texts.each_value.any? { |text| text.include?(asked.delete_prefix(SPELLED)) } if asked.start_with?(SPELLED)
 
         definitions.any? { |each| ClosedWorld.gives_in_sight?(each, asked) { spelled[each.path] } }
       end
+    end
+
+    # Whether a text spells the name of a call that takes a name, as a name
+    # and not as data: `form["method"]` holds no method. A string, such as the
+    # label of `click_on "send"`, names a method only for a call that asks for
+    # one by a name its text does not show.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> bool
+    def self.holds_a_sender?(texts)
+      word = /\b(?:#{SENDERS.join("|")})\b/
+      hows = texts.flat_map do |path, text|
+        next [] unless text.match?(word)
+
+        Parameters.names_in(path, text, data: true).filter_map { _1.how if SENDERS.include?(_1.name.to_s) }.uniq
+      end
+      return false unless hows.intersect?(%w[symbol string relay run])
+
+      hows.intersect?(%w[symbol relay run]) || texts.each_value.any? { asks_for_a_method?(_1) }
+    end
+
+    # Whether a text asks for a method object by a name it does not show.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.asks_for_a_method?(text)
+      words = ClosedWorld::METHOD_OBJECTS.join("|")
+      return false unless text.match?(/\b(?:#{words})\b/)
+
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode) && ClosedWorld::METHOD_OBJECTS.include?(node.name)
+
+        given = node.arguments&.arguments || [] #: Array[Prism::Node]
+        next if given.empty? && node.block.nil?
+
+        name = given.first
+        spelled = name.unescaped if name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+        return true if given.size != 1 || spelled.nil? || SENDERS.include?(spelled)
+      end
+      false
     end
 
     # The names without those that their call takes as data, which stay names
@@ -231,8 +277,7 @@ module Sigfactory
       elsif element?(receiver) then return options(given, ATTRIBUTES).map { [_1, %w[tag]] }
       elsif PARTS.key?(name) then return (root = request(receiver)) ? literals(given, PARTS.fetch(name)).map { [_1, [root]] } : []
       elsif KEYED.key?(name)
-        none = [] #: Array[String]
-        return literals(given, KEYED.fetch(name)).map { [_1, none] }
+        return literals(given, KEYED.fetch(name)).map { [_1, name == :[] ? [HELD] : Array.new(0)] }
       end
       []
     end

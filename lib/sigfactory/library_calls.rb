@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "classes_above"
 require_relative "literal"
 require_relative "closed_world"
 require_relative "folds"
@@ -169,20 +170,24 @@ module Sigfactory
     REQUIRES = %i[require require_relative load autoload].freeze #: Array[Symbol]
 
     # Where a call stands: the def that runs it, with no block between, the
-    # locals that hold the blocks of what is around it, its module, and
-    # whether self may be a class of the app there.
+    # locals that hold the blocks of what is around it, its module, whether
+    # self may be a class of the app there, and the class that every self
+    # there is an object of, where there is one.
     Place = Data.define(
       :method, #: Prism::DefNode?
       :blocks, #: Array[Symbol]
       :host, #: String?
-      :open #: bool
+      :open, #: bool
+      :of #: String?
     )
 
-    ANYWHERE = Place.new(method: nil, blocks: [], host: nil, open: true) #: Place
+    ANYWHERE = Place.new(method: nil, blocks: [], host: nil, open: true, of: nil) #: Place
 
     # Stands among the owners of a name for a private method of the app's
     # objects: the self of any method of a library may be such an object,
-    # since a class of the app may inherit it or mix it in.
+    # since a class of the app may inherit it or mix it in. The method of a
+    # class is none where that class stands neither above nor below such an
+    # object's (ClassesAbove).
     OBJECTS = "#" #: String
 
     # The calls by a name that run a public method alone. The block that Ruby
@@ -211,8 +216,9 @@ module Sigfactory
     # @rbs about: Array[Regexp] -- the texts to read, which many calls share
     # @rbs tables: Set[Symbol] -- the constants that hold a list or a hash (tables)
     # @rbs injectors: Set[[String, Symbol]] -- the modules with a fold's name of their own (injectors)
-    #: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol], ?Set[[String, Symbol]]) -> Hash[String, Array[passed]]
-    def self.in(text, names, selves, sends = SENDS, values = LibraryValues.none(names.keys), about = about(values), tables = Set.new, injectors = Set.new)
+    # @rbs above: Hash[String, ClassesAbove::Related?] -- the classes whose objects may have the private method of the name, nil for any
+    #: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol], ?Set[[String, Symbol]], ?Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
+    def self.in(text, names, selves, sends = SENDS, values = LibraryValues.none(names.keys), about = about(values), tables = Set.new, injectors = Set.new, above = {})
       found = {} #: Hash[String, Array[passed]]
       raw = text.b
       return found if names.empty? || about.none? { raw.match?(_1) }
@@ -271,16 +277,18 @@ module Sigfactory
         case node
         when Prism::ClassNode, Prism::ModuleNode
           host = node.name.to_s
-          place = Place.new(method: nil, blocks: [], host: host, open: selves.include?(host))
+          place = Place.new(method: nil, blocks: [], host: host, open: selves.include?(host), of: (host if node.is_a?(Prism::ClassNode)))
         # The class of an object that only the run knows.
         when Prism::SingletonClassNode then place = ANYWHERE unless node.expression.is_a?(Prism::SelfNode)
-        when Prism::DefNode then place = place.with(method: node, blocks: Held.block(node), open: place.open || !(node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)))
+        when Prism::DefNode
+          own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+          place = place.with(method: node, blocks: Held.block(node), open: place.open || !own, of: (place.of if own))
         # A block may run with any object as self, but the body of a method
         # that a class or a module defines on itself has the self of a def.
         # A concern's class_methods opens a module.
         when Prism::BlockNode, Prism::LambdaNode
           blocks = place.blocks | Held.block(node)
-          place = settled.include?(node) ? place.with(method: nil, blocks:) : Place.new(method: nil, blocks:, host: (place.host if modules.include?(node)), open: true)
+          place = settled.include?(node) ? place.with(method: nil, blocks:) : Place.new(method: nil, blocks:, host: (place.host if modules.include?(node)), open: true, of: nil)
         when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode
           written.merge(named(node, names.keys)) unless settled.include?(node)
           handed.merge(spells(node, sends)) unless settled.include?(node)
@@ -302,7 +310,7 @@ module Sigfactory
             unwritten << [(node.receiver if on), on ? place : ANYWHERE, unwritten(node, by, sends), may, shown, by]
           end
           (node.arguments&.arguments || []).each { calls.merge(named(_1, names.keys)) } if CALLS.include?(node.name)
-          called(node, names, place, sends).each { |name, passed| (found[name] ||= []).concat(passed) }
+          called(node, names, place, sends, above).each { |name, passed| (found[name] ||= []).concat(passed) }
         end
         node.compact_child_nodes.each { queue << [_1, place] }
       end
@@ -312,7 +320,7 @@ module Sigfactory
       open.merge(names.keys.select { held.itself.include?(_1) })
       open.each { (found[_1] ||= []) << nil }
       unwritten.each do |receiver, place, passed, may, shown, by|
-        written.union(may).select { fits?(by, _1) }.each { (found[_1] ||= []).concat(passed) if !(shown && hidden?(names.fetch(_1))) && reaches?(receiver, names.fetch(_1), place) }
+        written.union(may).select { fits?(by, _1) }.each { (found[_1] ||= []).concat(passed) if !(shown && hidden?(names.fetch(_1))) && reaches?(receiver, names.fetch(_1), place, above[_1]) }
       end
       codes.each { |name, passed| (found[name] ||= []) << passed } if handed.any? { ClosedWorld::STRING_EVALS.include?(_1) }
       found.transform_values(&:uniq)
@@ -446,14 +454,15 @@ module Sigfactory
     # @rbs names: Hash[String, Array[String]]
     # @rbs place: Place
     # @rbs sends: Array[Symbol]
-    #: (Prism::CallNode, Hash[String, Array[String]], Place, Array[Symbol]) -> Hash[String, Array[passed]]
-    def self.called(node, names, place, sends)
+    # @rbs above: Hash[String, ClassesAbove::Related?]
+    #: (Prism::CallNode, Hash[String, Array[String]], Place, Array[Symbol], Hash[String, ClassesAbove::Related?]) -> Hash[String, Array[passed]]
+    def self.called(node, names, place, sends, above)
       call, arguments = sent(node, sends)
       found = {} #: Hash[String, Array[passed]]
       # Each element of what the call yields, with the rest as arguments.
       block = node.block
       named(block.expression, names.keys).each { found[_1] = [nil] unless hidden?(names.fetch(_1)) } if block.is_a?(Prism::BlockArgumentNode)
-      reached = ->(name) { !(PUBLIC.include?(call) && hidden?(names.fetch(name))) && reaches?(node.receiver, names.fetch(name), place) } #: ^(String) -> bool
+      reached = ->(name) { !(PUBLIC.include?(call) && hidden?(names.fetch(name))) && reaches?(node.receiver, names.fetch(name), place, above[name]) } #: ^(String) -> bool
       if ClosedWorld::STRING_EVALS.include?(call)
         code = arguments.map(&:slice).join("\n").b
         names.each_key { found[_1] = [nil] if code.match?(mentions([_1])) }
@@ -826,14 +835,16 @@ module Sigfactory
     def self.own?(receiver) = receiver.nil? || receiver.is_a?(Prism::SelfNode)
     private_class_method :own?
 
-    # Whether a receiver may be a class of the app.
+    # Whether a receiver may be a class of the app, or an object that has a
+    # private method of the name.
     # @rbs receiver: Prism::Node?
     # @rbs owners: Array[String]
     # @rbs place: Place
-    #: (Prism::Node?, Array[String], Place) -> bool
-    def self.reaches?(receiver, owners, place)
+    # @rbs above: ClassesAbove::Related?
+    #: (Prism::Node?, Array[String], Place, ClassesAbove::Related?) -> bool
+    def self.reaches?(receiver, owners, place, above)
       case receiver
-      when nil, Prism::SelfNode then place.open || owners.include?(OBJECTS)
+      when nil, Prism::SelfNode then place.open || (owners.include?(OBJECTS) && (above.nil? || (of = place.of).nil? || above.include?(of)))
       when Prism::ConstantReadNode, Prism::ConstantPathNode then owners.include?(receiver.name.to_s)
       else true
       end

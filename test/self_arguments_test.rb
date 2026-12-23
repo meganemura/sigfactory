@@ -5,7 +5,7 @@ require_relative "test_helper"
 class SelfArgumentsTest < Minitest::Test
   # The class of self at each call in the text, by the name of the method
   # called, where each def of the text is one of a method of Order.
-  def types(text, iterators: %w[each])
+  def types(text, iterators: %w[each], **)
     tree = Prism.parse(text).value
     owners = {}
     pending = [tree]
@@ -13,7 +13,7 @@ class SelfArgumentsTest < Minitest::Test
       owners[["a.rb", node.location.start_offset]] = node.receiver ? "singleton(::Order)" : "::Order" if node.is_a?(Prism::DefNode)
       pending.concat(node.compact_child_nodes)
     end
-    Sigfactory::SelfArguments.of({ "a.rb" => text }, owners, iterators).to_h { |(_, _, name), passed| [name, passed&.type] }
+    Sigfactory::SelfArguments.of({ "a.rb" => text }, owners, iterators, **).to_h { |(_, _, name), passed| [name, passed&.type] }
   end
 
   def test_self_in_a_def_of_a_class_is_an_object_of_the_class
@@ -55,6 +55,19 @@ class SelfArgumentsTest < Minitest::Test
     assert_nil types("class Order\n  after_save -> { Ledger.note(self) }\n  Ledger.keep(self)\nend\n").fetch("note")
     assert_nil types("class Order\n  included do\n    def close = Ledger.note(self)\n  end\nend\n").fetch("note")
     assert_nil types("class Order\n  def close\n    Class.new { attach(self) }\n  end\nend\n").fetch("attach")
+  end
+
+  # Rails runs a callback's lambda, its block, and its conditions on the
+  # object that the callback is about.
+  def test_a_callback_runs_on_an_object_of_the_class
+    note = ->(line, **options) { types("class Shop::Order\n  #{line}\nend\n", classes: Set["Shop::Order"], macros: { "after_save" => true, "validates" => false }, **options)["note"] }
+    ["after_save -> { note(self) }", "after_save { note(self) }", "after_save :close, if: -> { note(self) }", "after_save(->(order) { note(self) }, unless: :closed?)",
+     "validates :name, presence: true, if: -> { note(self) }", "after_save -> { lines.each { note(self) } }"].each { assert_equal "::Shop::Order", note.(_1), _1 }
+    ["after_save -> { run { note(self) } }", "after_save on: -> { note(self) }", "after_save note(self)", "other -> { note(self) }", "validates -> { note(self) }",
+     "Audit.after_save -> { note(self) }", "class << self\n    after_save -> { note(self) }\n  end", "def self.run = after_save(-> { note(self) })",
+     "included { after_save -> { note(self) } }", "module Part\n    after_save -> { note(self) }\n  end"].each { assert_nil note.(_1), _1 }
+    assert_nil note.("after_save -> { note(self) }", classes: Set.new)
+    assert_equal "::Shop::Order", types("module Shop\n  class Order\n    after_save -> { note(self) }\n  end\nend\n", classes: Set["Shop::Order"], macros: { "after_save" => true })["note"]
   end
 
   # The document of the checker names a call by its line, so two calls of a

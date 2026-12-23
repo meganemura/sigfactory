@@ -36,6 +36,10 @@ class ParametersTest < Minitest::Test
     assert_equal ["before_ship"], names.("before_ship STAMP")
     assert_equal ["after_ship"], names.("after_ship Stamp.new, if: :paid?")
     assert_empty names.("before_ship :stamp, if: :paid?")
+    assert_equal ["before_ship"], names.("Order.before_ship(STAMP)")
+    assert_equal ["before_ship"], names.("set_callback :ship, :before, STAMP")
+    assert_equal [nil], names.("set_callback name, :before, STAMP")
+    assert_empty names.("set_callback :ship, :before, :stamp")
     assert_equal %w[attribute_was _wasattribute _wasattribute_was], names.("attribute_method_suffix \"_was\"")
     assert_includes names.("attribute_method_affix prefix: \"reset_\", suffix: \"!\""), "reset_attribute!"
     assert_equal [nil], names.("attribute_method_prefix(*PREFIXES)")
@@ -319,6 +323,17 @@ class ParametersTest < Minitest::Test
     end
   end
 
+  # Active Support runs the block of `test` on an object of the class around,
+  # which the checker reads it on, and the helpers of a test yield.
+  def test_a_block_of_a_test_opens_nothing
+    decided = ->(body, more = "") { decide(method, [call], P.names_in(PATH, "class OtherTest < ActiveSupport::TestCase\n  #{body}\nend\n#{more}")).fetch("item") }
+    ["test \"a\" do\n stow(5)\n end", "setup { stow(5) }", "teardown { stow(5) }", "%w[a b].each { |word| test(word) { stow(5) } }",
+     "test \"a\" do\n assert_difference(-> { Order.count }) { travel_to(now) { stow(5) } }\n end"].each { |body| assert_equal "::Integer", decided.(body), body }
+    ["other.test(\"a\") { stow(5) }", "def go = test(\"a\") { stow(5) }", "included { test(\"a\") { stow(5) } }", "test(\"a\") { run { stow(5) } }", "test(\"a\") { -> { stow(5) } }",
+     "test(\"a\") { page.assert_difference(1) { stow(5) } }"].each { |body| assert_match(/may run on another object/, decided.(body), body) }
+    assert_match(/may run on another object/, decided.("test(\"a\") { stow(5) }", "class Runner\n  def self.test(name, &) = Shelf.new.instance_exec(&)\nend"))
+  end
+
   # Ruby runs the block of Data.define on the class it makes, and a concern's
   # class_methods on its module ClassMethods.
   def test_a_block_that_is_the_body_of_a_class_opens_nothing
@@ -496,6 +511,28 @@ end
     sent = call("send", [["lvar", "::Symbol"], ["int", "::Integer"]], line: 6, reached: ["::BasicObject#__send__"], receiver: "lvar", receiver_type: "::Crate | nil")
     reason = "a call of send at app/models/crate.rb:6 on a receiver that may be any object names its method at run time, so sigfactory leaves its parameters untyped"
     assert_equal({ "item" => reason }, P.decide([method], [call, sent], [], unchecked: words).to_h { [_1.parameter, _1.reason] })
+  end
+
+  # Where no text hands an object of the class to a library, the calls that
+  # the texts show on it are all that run the method: a name that is spelled
+  # elsewhere and a call on an unknown value say nothing.
+  def test_a_method_of_a_kept_object_takes_what_its_own_calls_pass
+    left = "so sigfactory leaves its parameters untyped"
+    held = ->(*calls, named: []) { { ["::Crate", false] => Sigfactory::KeptObjects::Kept.new(calls: calls.to_set, named: named.to_set, needs: Set.new, objects: true) } }
+    decide = lambda do |calls, kept, names = [], **options|
+      P.decide_public([method(callers: nil, **options)], calls, names, { "stow" => "bin/run" }, kept: kept).to_h { [_1.parameter, _1.type || _1.reason] }
+    end
+    spelled = P.names_in(PATH, "Registry.on(:stow)\nx.send(name, 1)")
+    unknown = call("stow", [["str", "::String"]], line: 9, kind: "untyped", reached: [])
+
+    assert_equal({ "item" => "::Integer" }, decide.([call, unknown], held.([PATH, 3, "stow"]), spelled))
+    refute_equal({ "item" => "::Integer" }, decide.([call, unknown], {}, spelled))
+    # The unknown value may be one of the kept objects where the texts say so.
+    refute_equal({ "item" => "::Integer" }, decide.([call, unknown], held.([PATH, 3, "stow"], [PATH, 9, "stow"])))
+    assert_equal({ "item" => "a text calls stow on it by its name, #{left}" }, decide.([call], held.([PATH, 3, "stow"], named: %w[stow])))
+    assert_equal({ "item" => "the check does not read the call at bin/run:2, #{left}" }, decide.([call], held.([PATH, 3, "stow"], ["bin/run", 2, "stow"])))
+    assert_equal({ "item" => "no call the checker read reaches it, #{left}" }, decide.([unknown], held.()))
+    assert_equal({ "item" => "Kernel is open, #{left}" }, decide.([call], held.([PATH, 3, "stow"]), open: "Kernel is open"))
   end
 
   def public_decide(method, calls, names = [], unread = {}) = P.decide_public([method], calls, names, unread).to_h { [_1.parameter, _1.type || _1.reason] }
@@ -732,5 +769,28 @@ end
     dynamic = P::Name.new(path: PATH, line: 8, owner: "::Crate", name: nil, how: "dynamic", passes: 0, around: [])
     assert_equal({ "item" => "::Integer" }, decide(method, [call], [dynamic]))
     assert_match(/names the method it calls at run time/, decide(method, [call], [dynamic.with(passes: nil)]).fetch("item"))
+  end
+
+  # Each runs a private method of any object, from the class of another.
+  def test_a_call_of_a_library_that_sends_a_name_opens_the_method
+    typed = ->(line) { decide(method, [call], P.names_in(PATH, "class Other\n  def go(held, name, memo) = #{line}\nend\n")).fetch("item") }
+    ["held.enum_for(name, memo)", "send_action(name, memo)", "assert_operator(held, name, memo)", "RubyVM::InstructionSequence.compile(name).eval", "def_delegator(:@held, name, :other)",
+     ":enum_for.to_proc.call(held, name, memo)", "held.method(:enum_for).call(name, memo)", "Kernel.instance_method(:to_enum).bind_call(held, name, memo)", "held.send(:enum_for, name, memo)"].each do |line|
+      assert_equal "a call at #{PATH}:2 names the method it calls at run time, so sigfactory leaves its parameters untyped", typed.(line), line
+    end
+    assert_match(/names the method it calls at run time/, decide(method, [call], P.names_in(PATH, "class Object\n  alias walk to_enum\nend\n")).fetch("item"))
+    ["held.enum_for(name)", "held.enum_for(:each, memo)", "p(delegate: held)", "send_action(name)", "assert_operator(held, :<, memo)"].each { assert_equal "::Integer", typed.(_1), _1 }
+  end
+
+  # A library joins these names itself, so no text of the app spells them.
+  def test_a_name_that_a_library_joins_opens_the_method
+    typed = ->(name, names = [], parameters = [parameter("req", "item")]) { decide(method(name, parameters), [call(name, reached: ["::Crate##{name}"])], names).fetch("item") }
+    assert_equal "a library may join the name carrier= and hand it a value, so sigfactory leaves its parameters untyped", typed.("carrier=")
+    %w[after_paint before paint_around].each { assert_match(/\ARails may run #{_1} on an object given as a callback/, typed.(_1)) }
+    assert_equal "::Integer", typed.("hereafter_paint")
+    assert_equal "::Integer", typed.("held_attribute")
+    affix = P.names_in("config/initializers/held.rb", "class Crate\n  attribute_method_prefix \"held_\"\nend\n")
+    assert_equal "Rails makes a name of what the macro at config/initializers/held.rb:2 takes, and may call it by that, so sigfactory leaves its parameters untyped", typed.("held_attribute", affix)
+    assert_equal "::Integer", typed.("stow", affix)
   end
 end

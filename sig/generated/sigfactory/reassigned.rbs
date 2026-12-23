@@ -148,8 +148,10 @@ module Sigfactory
     # One such local of a def: the def's first and last lines, the local's
     # name, its first write where the def writes it once where the checker
     # follows the write and that write comes first, nil otherwise, its other
-    # writes, and the first lines of the calls and the writes of instance
-    # variables around its reads.
+    # writes, the first lines of the calls and the writes of instance
+    # variables around its reads, and whether a write runs where the checker
+    # does not follow it. Without one, the local is wrong only by the type the
+    # checker gives a write it follows.
     class Check < Data
       attr_reader line(): Integer
 
@@ -165,12 +167,14 @@ module Sigfactory
 
       attr_reader lines(): Set[Integer]
 
-      def self.new: (Integer line, Integer last, String name, Place? first, Array[Place] again, Array[Place] same, Set[Integer] lines) -> instance
-                  | (line: Integer, last: Integer, name: String, first: Place?, again: Array[Place], same: Array[Place], lines: Set[Integer]) -> instance
+      attr_reader late(): bool
 
-      def self.members: () -> [ :line, :last, :name, :first, :again, :same, :lines ]
+      def self.new: (Integer line, Integer last, String name, Place? first, Array[Place] again, Array[Place] same, Set[Integer] lines, bool late) -> instance
+                  | (line: Integer, last: Integer, name: String, first: Place?, again: Array[Place], same: Array[Place], lines: Set[Integer], late: bool) -> instance
 
-      def members: () -> [ :line, :last, :name, :first, :again, :same, :lines ]
+      def self.members: () -> [ :line, :last, :name, :first, :again, :same, :lines, :late ]
+
+      def members: () -> [ :line, :last, :name, :first, :again, :same, :lines, :late ]
     end
 
     # The type the checker gave the value of one write of a local. loose
@@ -247,7 +251,9 @@ module Sigfactory
     # places, and the first lines of the calls and the writes of instance
     # variables around each read. The checker carries the type it gave
     # the write, which leaves out what the untyped part can be, to every
-    # read, so a value built from one is as wrong as the local.
+    # read, so a value built from one is as wrong as the local. checks holds
+    # the loose locals themselves, without their copies: with such a local
+    # untyped, the checker takes a copy as untyped by itself.
     # @rbs text: String
     # @rbs places: Set[[Integer, Integer]]
     # : (String, Set[[Integer, Integer]]) -> Found
@@ -312,6 +318,19 @@ module Sigfactory
     # @rbs reported: Set[Integer]
     # : (Array[Check], Hash[[Integer, Integer], LocalWrite], Set[Integer]) -> Array[Check]
     def self.followed: (Array[Check], Hash[[ Integer, Integer ], LocalWrite], Set[Integer]) -> Array[Check]
+
+    # All that a local can hold, as the union of the types of its writes, nil
+    # where the checker typed one not at all or in part, where the shape does
+    # not list each write (check), or where a type is not a class, nil, or
+    # bool: another name may change the members of a list. The union has no
+    # parentheses around it, which the checker's annotations refuse.
+    # @rbs check: Check
+    # @rbs writes: Hash[[Integer, Integer], LocalWrite]
+    # : (Check, Hash[[Integer, Integer], LocalWrite]) -> String?
+    def self.held: (Check, Hash[[ Integer, Integer ], LocalWrite]) -> String?
+
+    # A type with no parameter: a class, nil, or bool.
+    PLAIN_ARM: Regexp
 
     # The members of a union as the checker prints it, split at the top
     # level only, inside the parentheses Steep puts around a union.

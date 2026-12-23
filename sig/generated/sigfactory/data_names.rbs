@@ -41,6 +41,13 @@ module Sigfactory
     # The words of a text by which a stand-in gets hold of the method.
     WRAPS: Array[String]
 
+    # What a key of `[]` asks: that no text holds a method object of a call
+    # that takes a name, since such an object answers `[]` too, and
+    # `method(:send)[:close, order]` runs close. A text gets one by a name.
+    HELD: String
+
+    SENDERS: Array[String]
+
     # What stands before a word that takes the literal's place away where a
     # text spells it, and not only where the app defines it.
     SPELLED: String
@@ -110,6 +117,19 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # : (Array[Parameters::Name], Hash[String, String]) -> Array[String]
     def self.lost: (Array[Parameters::Name], Hash[String, String]) -> Array[String]
+
+    # Whether a text spells the name of a call that takes a name, as a name
+    # and not as data: `form["method"]` holds no method. A string, such as the
+    # label of `click_on "send"`, names a method only for a call that asks for
+    # one by a name its text does not show.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.holds_a_sender?: (Hash[String, String]) -> bool
+
+    # Whether a text asks for a method object by a name it does not show.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.asks_for_a_method?: (String) -> bool
 
     # The names without those that their call takes as data, which stay names
     # where the claim on the call is lost.

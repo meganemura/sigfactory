@@ -18,6 +18,7 @@ require_relative "other_overloads"
 require_relative "overloads"
 require_relative "signatures"
 require_relative "steepfile"
+require_relative "default_values"
 require_relative "templates"
 require_relative "library_files"
 require_relative "rake_files"
@@ -232,9 +233,11 @@ module Sigfactory
     # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @widened_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
+    # @rbs @locals_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @in_place: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
+    # @rbs @written_out: Hash[String, String]
     # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
     # @rbs @raking: bool
     # @rbs @file_owners: Hash[String, String]
@@ -348,9 +351,11 @@ module Sigfactory
       @held_at = {}
       @widened_at = {}
       @guarded_at = {}
+      @locals_at = {}
       @told_at = {}
       @in_place = {}
       @said_anew = {}
+      @written_out = {}
       @mixed_at = {}
       @raking = false
       @file_owners = {}
@@ -562,6 +567,30 @@ module Sigfactory
       @guarded_at = notes
     end
 
+    # Names the lines of defs that say the type of a local the checker reads
+    # wrong, by path, each with the local's name and that type (LocalNotes).
+    # Body inference alone reads them: a check says what the checker says of
+    # the code as written.
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
+    #: (Hash[String, Hash[Integer, [String, String]]]) -> void
+    def locals_at(notes)
+      return if @locals_at == notes
+
+      @locals_at = notes
+      @service = nil
+      reread
+    end
+
+    # The notes of locals_at that the text the checker reads holds. A note on
+    # self may take the same line, and the checker then reads neither.
+    #: () -> Hash[String, Hash[Integer, [String, String]]]
+    def locals_read
+      @locals_at.to_h do |path, notes|
+        lines = noted_text(path).lines
+        [path, notes.select { |line, note| lines[line - 1].to_s.chomp.end_with?(Implements.local(note)) }]
+      end
+    end
+
     # Has the checker read each named file as the text given, which says the
     # same as the file does in a form the checker follows, with every line and
     # column kept (OrRaise). It stands until the next call, so all that reads
@@ -570,6 +599,16 @@ module Sigfactory
     #: (Hash[String, String]) -> void
     def saying_anew(texts)
       @said_anew = texts
+      reread
+    end
+
+    # Has the checker read each named file as the text given, in which the
+    # methods that a macro of the app makes stand as defs (WrittenOut). It
+    # stands until the next call.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> void
+    def writing_out(texts)
+      @written_out = texts
       reread
     end
 
@@ -652,7 +691,7 @@ module Sigfactory
     # A file's text, or the one said in its place (saying_anew).
     # @rbs path: String
     #: (String) -> String
-    def own_text(path) = @said_anew.fetch(path) { File.read(File.join(@root, path), encoding: "UTF-8") }
+    def own_text(path) = @said_anew.fetch(path) { @written_out[path] || File.read(File.join(@root, path), encoding: "UTF-8") }
 
     # The text with sigfactory's own notes. The notes about unsaved records
     # go in first: Implements leaves a line that has a note already.
@@ -672,6 +711,8 @@ module Sigfactory
       # sigfactory's own notes go in after, so they stay.
       text = Asserted.blank(text) if @plain_inference
       text = GenericTails.rewrite(text).text if @generic_tails
+      given = @locals_at[path]
+      text = Implements.locals(text, given) if given
       notes = @unsaved_at[path]
       text = Implements.noted(text, notes) if notes
       guarded = @guarded_at[path]
@@ -913,7 +954,7 @@ module Sigfactory
 
     # Whether the checker reads the app's templates, as `templating` hands them.
     #: () -> bool
-    def reads_templates? = !@templates.empty?
+    def reads_templates? = !@templates.each_key.all? { _1.end_with?(DefaultValues::SUFFIX) }
 
     # The library signatures (core, the Steepfile's libraries, and the RBS
     # collection) of each target that reads the signature file, or of every
@@ -1242,8 +1283,10 @@ module Sigfactory
       @unsaved_at = other.unsaved_notes
       @held_at = other.held_notes
       @guarded_at = other.guarded_notes
+      @locals_at = other.locals_notes
       @mixed_at = other.mixed_notes
       @templates = other.templates
+      @written_out = other.texts_written_out
       @service = nil
       reread
       self
@@ -1319,6 +1362,9 @@ module Sigfactory
     #: () -> Hash[String, Templates::Read]
     def templates = @templates
 
+    #: () -> Hash[String, String]
+    def texts_written_out = @written_out
+
     #: () -> Hash[String, Hash[Integer, String]]
     def unsaved_notes = @unsaved_at
 
@@ -1327,6 +1373,9 @@ module Sigfactory
 
     #: () -> Hash[String, Hash[Integer, String]]
     def guarded_notes = @guarded_at
+
+    #: () -> Hash[String, Hash[Integer, [String, String]]]
+    def locals_notes = @locals_at
 
     #: () -> Hash[String, Hash[Integer, String]]
     def mixed_notes = @mixed_at
@@ -1397,33 +1446,6 @@ module Sigfactory
       rescue RBS::DuplicatedDeclarationError => e
         return conflict(e)
       end
-      nil
-    end
-
-    # The arms of the result of each overload of a library's method, as
-    # the signatures the checker reads declare it, for the rule that types
-    # an override from its body (Results.fits?). nil where the checker does
-    # not declare the method, or where a result names a type the arms
-    # cannot hold: self, instance, class, a type parameter, an interface,
-    # a tuple, a record, or a proc, whose meaning depends on the caller.
-    # owner is the library's class or module, written from the top.
-    # @rbs owner: String
-    # @rbs name: String
-    # @rbs singleton: bool
-    #: (String, String, bool) -> Array[Array[String]]?
-    def declared_bounds(owner, name, singleton)
-      builder = alias_builder or return nil
-      type_name = RBS::TypeName.parse(owner.start_with?("::") ? owner : "::#{owner}")
-      definition = singleton ? builder.build_singleton(type_name) : builder.build_instance(type_name)
-      method = definition.methods[name.to_sym] or return nil
-      bounds = method.defs.map do |defined|
-        method_type = defined.type
-        return nil unless method_type.type_params.empty? && method_type.type.is_a?(::RBS::Types::Function)
-
-        bound_arms(expanded_alias(method_type.type.return_type)) or return nil
-      end
-      bounds.empty? ? nil : bounds
-    rescue StandardError
       nil
     end
 
@@ -1545,28 +1567,6 @@ module Sigfactory
     end
 
     private
-
-    # The arms of a declared result as Steep prints them, or nil where an
-    # arm is not one Results.fits? can hold. void and top hold anything,
-    # and a literal holds itself alone.
-    # @rbs type: untyped
-    #: (untyped) -> Array[String]?
-    def bound_arms(type)
-      case type
-      when ::RBS::Types::Union
-        arms = type.types.map { bound_arms(expanded_alias(_1)) }
-        arms.all? ? arms.flat_map { _1 || [] }.uniq : nil
-      when ::RBS::Types::Optional
-        inner = bound_arms(expanded_alias(type.type)) or return nil
-        (inner + ["nil"]).uniq
-      when ::RBS::Types::Bases::Any, ::RBS::Types::Bases::Void, ::RBS::Types::Bases::Top then ["untyped"]
-      when ::RBS::Types::Bases::Bool then ["bool"]
-      when ::RBS::Types::Bases::Nil then ["nil"]
-      when ::RBS::Types::Literal then [type.to_s]
-      when ::RBS::Types::ClassInstance
-        type.free_variables.empty? && !type.to_s.match?(/\b(?:self|instance|class)\b/) ? [type.to_s] : nil
-      end
-    end
 
     # @rbs error: RBS::DuplicatedDeclarationError
     #: (RBS::DuplicatedDeclarationError) -> String
@@ -2281,20 +2281,32 @@ module Sigfactory
       end
       return calls if choices.empty? && nodes.none? { %i[while until while_post until_post for break].include?(_1.type) }
 
-      held = Set.new #: Set[[Integer, String, Integer]]
+      held = Set.new #: Set[[Integer, String, Integer | String]]
       nodes.each do |node|
         next unless %i[send csend].include?(node.type)
         node.children.drop(2).each_with_index do |arg, index|
-          next unless arg && loop_source?(arg, parents, choices)
+          next unless arg
 
-          held << [node.location.line, node.children[1].to_s, arg.type == :kwargs ? -1 : index]
+          line = node.location.line
+          name = node.children[1].to_s
+          if arg.type == :kwargs
+            # A key takes its own value alone. What a hash splat holds may
+            # stand under any key.
+            arg.children.each do |pair|
+              own = pair.type == :pair && %i[sym str].include?(pair.children.first.type) ? pair.children.first.children.first.to_s : -1 #: Integer | String
+              held << [line, name, own] if loop_source?(own == -1 ? pair : pair.children.last, parents, choices)
+            end
+          elsif loop_source?(arg, parents, choices)
+            held << [line, name, index]
+          end
         end
       end
       calls.map do |call|
         args = call.arguments.each_with_index.map do |pair, index|
           held.include?([call.line, call.name, index]) ? [pair.first, "untyped"] : pair
         end #: Array[[String, String]]
-        keys = held.include?([call.line, call.name, -1]) ? call.keywords.transform_values { "untyped" } : call.keywords
+        whole = held.include?([call.line, call.name, -1])
+        keys = call.keywords.to_h { |key, type| [key, whole || held.include?([call.line, call.name, key]) ? "untyped" : type] }
         call.with(arguments: args, keywords: keys)
       end
     end

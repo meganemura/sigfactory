@@ -196,6 +196,8 @@ def self.check_scripts = @check_scripts
       "ActiveRecord::ConnectionAdapters::SQLite3Adapter::SQLite3Integer" => ["::Integer", "::Integer"]
     }.freeze #: Hash[String, [String, String]]
 
+    DECIMAL = "ActiveModel::Type::Decimal" #: String
+
     # A time zone aware attribute wraps the database type and reads in the
     # app's zone. Only these wrapped types are known to read as a time: an
     # adapter's own date type can read as something else, such as infinity.
@@ -431,7 +433,7 @@ def self.check_scripts = @check_scripts
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 112,
+        sigfactory: 115,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -463,6 +465,7 @@ def self.check_scripts = @check_scripts
         config_options: config_options,
         load_hooks: load_hooks,
         binding_writer: binding_writer(root),
+        other_raises: other_raises(namespaces),
         association_targets: association_targets(models),
         views: view_classes,
         controllers: controllers(root),
@@ -1216,7 +1219,7 @@ def self.check_scripts = @check_scripts
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
+      "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
     # The keys each value of an expansion fills, which a template of it
@@ -1248,7 +1251,9 @@ def self.check_scripts = @check_scripts
       "default_time_zone" => [], #: Array[String]
       "current_time" => [], #: Array[String]
       "zoned_times" => [], #: Array[String]
-      "whole_responses" => [] #: Array[String]
+      "whole_responses" => [], #: Array[String]
+      "tag_elements" => %w[element],
+      "void_tag_elements" => %w[void]
     }.freeze #: Hash[String, Array[String]]
 
     # The keys the first overload of a controller's render takes, as the
@@ -1410,6 +1415,11 @@ def self.check_scripts = @check_scripts
       rescue NameError
         [] #: Array[Hash[String, String]]
       end,
+      # Action View's tag builder has a method for each HTML element, which
+      # it makes from text (TagBuilder.define_element and its two kin): one
+      # that takes content, and one for an element that holds none.
+      "tag_elements" => -> { TagElements.read("element", %i[opt key keyrest block]) },
+      "void_tag_elements" => -> { TagElements.read("void", %i[key keyrest block]) },
       # Active Support's railtie gives Time.zone_default the zone of
       # config.time_zone, and Time.zone gives it where a request set none.
       # The value is a gate, as plain_renders is.
@@ -2446,6 +2456,29 @@ def self.check_scripts = @check_scripts
       end
     end
 
+    # The methods of Action View's tag builder that take what an element
+    # takes. Which of them return an element is for the contract to say, by
+    # the compiled code of each (Definitions.compiled?): these are names.
+    module TagElements
+      BUILDER = "ActionView::Helpers::TagHelper::TagBuilder" #: String
+
+      # The public methods the builder itself has whose parameters are of
+      # the kinds given, each under the key a template names it by.
+      # @rbs key: String
+      # @rbs kinds: Array[Symbol]
+      #: (String, Array[Symbol]) -> Array[Hash[String, String]]
+      def self.read(key, kinds)
+        return [] unless Object.const_defined?(:ActionView)
+
+        builder = Object.const_get(BUILDER) #: untyped
+        Module.instance_method(:public_instance_methods).bind_call(builder, false).select do |name|
+          Module.instance_method(:instance_method).bind_call(builder, name).parameters.map(&:first) == kinds
+        end.map { { key => _1.to_s } }
+      rescue NameError
+        [] #: Array[Hash[String, String]]
+      end
+    end
+
     # Whether the count of rows that update_all and delete_all give is
     # SQLite3's adapter's own. A model may run on any database
     # configuration of any environment (connected_to), and on the one its
@@ -2957,17 +2990,19 @@ def self.check_scripts = @check_scripts
       Definitions.typed(what, root) + Definitions.answering(who, root)
     end
 
-    # Each name ActiveSupport.on_load has run blocks for on one named class
-    # or module: a block the app hands it runs with that one as self. A name
-    # with several, such as :action_controller for both kinds of
-    # controller, says no one self.
-    #: () -> Array[Hash[Symbol, String]]
+    # Each name ActiveSupport.on_load has run blocks for, with the one named
+    # class or module it ran them on: a block the app hands it runs with that
+    # one as self. The base is nil for a name with several, such as
+    # :action_controller for both kinds of controller, and for an object.
+    #: () -> Array[Hash[Symbol, String?]]
     def self.load_hooks
       loaded = ActiveSupport.instance_variable_get(:@loaded) || {} #: Hash[Symbol, Array[untyped]]
       loaded.filter_map do |name, bases|
-        named = bases.uniq.select { Module === _1 }.map { Namespaces::MODULE_NAME.bind_call(_1) }
-        { name: name.to_s, base: named.first } if bases.uniq.size == 1 && named.first
-      end.sort_by { _1[:name] }
+        # An app's class may have an `eql?` of its own.
+        apart = bases.uniq(&:__id__)
+        only = apart.first if apart.size == 1
+        { name: name.to_s, base: (Namespaces::MODULE_NAME.bind_call(only) if Module === only) } unless bases.empty?
+      end.sort_by { _1[:name].to_s }
     end
 
     # The name of each public method that nil answers in the booted app,
@@ -2980,6 +3015,36 @@ def self.check_scripts = @check_scripts
       missing = ask(NilClass, :instance_method, :method_missing) #: untyped
       names |= [:method_missing] unless missing.owner.equal?(BasicObject) && missing.source_location.nil?
       names.map(&:to_s).sort
+    end
+
+    # Which classes of the app give their objects another raise or fail than
+    # Kernel's, as `Shop::Job#raise`, and which classes and modules answer
+    # another one themselves, as `Shop::Job.raise`. Each is written with
+    # `raise` for both names. A member of a Struct whose names a call
+    # computes, or a method that is undefined, shows in no text.
+    # @rbs namespaces: Array[Hash[Symbol, untyped]]
+    #: (Array[Hash[Symbol, untyped]]) -> Array[String]
+    def self.other_raises(namespaces)
+      namespaces.flat_map do |space|
+        mod = Object.const_get(space[:name])
+        next [] unless Module === mod
+
+        asked = { "." => ask(mod, :singleton_class) } #: Hash[String, untyped]
+        asked["#"] = mod if Class === mod
+        asked.reject { |_, on| %i[raise fail].all? { kernels?(on, _1) } }.keys.map { "#{space[:name]}#{_1}raise" }
+      rescue NameError
+        []
+      end.sort
+    end
+
+    # Whether the class gives its objects Kernel's method of the name.
+    # @rbs on: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> bool
+    def self.kernels?(on, name)
+      ask(on, :instance_method, name).owner.equal?(Kernel)
+    rescue NameError
+      false
     end
 
     # The belongs_to associations of each model whose writer is Active
@@ -3093,9 +3158,11 @@ def self.check_scripts = @check_scripts
 
     # What the calls in the files of the libraries pass that may reach each
     # asked method, given as `Box.load`, as `Box#load` for a private one of
-    # the class's objects, or as `Box*load` for a method of either (LibraryCalls).
-    # The answers for one name hold the calls of every method asked by it, so
-    # the last kind is read apart, and widens no answer of the others.
+    # the class's objects, with the classes above it where the app's texts
+    # settle them, as `Crate?<Box#load`, or as `Box*load` for a method of
+    # either (LibraryCalls, GivenNames.asked). The answers for one name hold
+    # the calls of every method asked by it, so the last kind is read apart,
+    # and widens no answer of the others.
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
     #: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
@@ -3108,16 +3175,23 @@ def self.check_scripts = @check_scripts
       injectors = LibraryCalls.injectors(texts)
       asked.partition { !_1.include?("*") }.reject(&:empty?).map do |methods|
         names = {} #: Hash[String, Array[String]]
+        lines = {} #: Hash[String, Array[Array[String]]]
         named = methods.to_h do |method|
           owner, kind, name = method.partition(/[.#*]/)
           names[name] = (names[name] || []) | { "." => [owner], "#" => [LibraryCalls::OBJECTS] }.fetch(kind, [owner, LibraryCalls::OBJECTS])
+          (lines[name] ||= []) << owner.split("<") if kind == "#"
           [method, name]
         end
         found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
         values = LibraryValues.of(texts, names.keys)
         about = LibraryCalls.about(values)
+        above = {} #: Hash[String, ClassesAbove::Related?]
+        if lines.each_value.any? { |each| each.all? { _1.size > 1 } }
+          classes = ClassesAbove.new(texts, superclasses)
+          above = lines.transform_values { classes.related(_1) }
+        end
         texts.each do |text|
-          LibraryCalls.in(text, names, selves, sends, values, about, tables, injectors).each { |name, passed| found.fetch(name).merge(passed) }
+          LibraryCalls.in(text, names, selves, sends, values, about, tables, injectors, above).each { |name, passed| found.fetch(name).merge(passed) }
         end
         named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
       end.reduce({}, :merge)
@@ -3163,6 +3237,18 @@ def self.check_scripts = @check_scripts
     def self.other_library_files(root)
       own = own_folders
       library_folders(root).flat_map { |dir| Dir.glob("**/*.{erb,haml,slim,jbuilder,builder,ruby,rake,ru,so,bundle,dylib}", base: dir).map { "#{dir}/#{_1}" } }.uniq.reject { _1.start_with?(*own) || !File.file?(_1) }
+    end
+
+    # The classes that the process holds, each with the ones above it.
+    #: () -> Hash[String, Array[String]]
+    def self.superclasses
+      found = {} #: Hash[String, Array[String]]
+      ObjectSpace.each_object(Class) do |klass|
+        next if klass.singleton_class? || (name = Namespaces::MODULE_NAME.bind_call(klass)).nil?
+
+        found[name] = Module.instance_method(:ancestors).bind_call(klass).grep(Class).filter_map { Namespaces::MODULE_NAME.bind_call(_1) } - [name]
+      end
+      found
     end
 
     # The Ruby files that are neither the app's nor of the bundle: each that
@@ -3709,6 +3795,8 @@ def self.check_scripts = @check_scripts
       file, = Object.const_source_location(klass.name)
       raise ArgumentError, "#{klass.name} has no source file" unless file
 
+      named = klass.attribute_names + klass.attribute_aliases.keys
+      made = klass.attribute_method_patterns.flat_map { |pattern| named.map { pattern.method_name(_1).to_s } }.tally
       enums = enums(klass, untyped)
       unshown, shown = unshown_scopes(klass, scopes(klass, enums), root, dirs)
       unshown.each { untyped << { subject: "scope #{_1}", reason: _2, fix: nil } }
@@ -3721,8 +3809,8 @@ def self.check_scripts = @check_scripts
         table: klass.table_name,
         primary_key: keys.size == 1 ? keys.first : klass.primary_key,
         path: model_path(File.realpath(file), root),
-        attributes: klass.columns.map { attribute(klass, _1, keys, untyped) },
-        virtual_attributes: virtual.map { attribute(klass, _1, keys, untyped) },
+        attributes: klass.columns.map { attribute(klass, _1, keys, untyped, made) },
+        virtual_attributes: virtual.map { attribute(klass, _1, keys, untyped, made) },
         aliases: klass.attribute_aliases.sort.to_h,
         associations: associations(klass, models, untyped),
         enums: enums,
@@ -4476,7 +4564,10 @@ def self.check_scripts = @check_scripts
     # Library classes with a method_missing whose calls a signature can
     # name all the same. A collector of formats has a method for each
     # registered format, and its method_missing raises for any other name.
-    NAMED_CALLS = %w[ActionController::MimeResponds::Collector].freeze #: Array[String]
+    # The tag builder has a method for each HTML element, and any other name
+    # the app calls on `tag` is declared from its text (Outline.tags); a
+    # refusal of one more is left out (AnsweringClasses).
+    NAMED_CALLS = %w[ActionController::MimeResponds::Collector ActionView::Helpers::TagHelper::TagBuilder].freeze #: Array[String]
 
     # Whether the class or module of the name answers a call it does not
     # define, through a method_missing of its own on either side. A
@@ -5221,8 +5312,9 @@ def self.check_scripts = @check_scripts
     # @rbs column: untyped
     # @rbs keys: Array[String]
     # @rbs untyped: Array[Hash[Symbol, untyped]]
-    #: (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
-    def self.attribute(klass, column, keys, untyped)
+    # @rbs made: Hash[String, Integer]
+    #: (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]], Hash[String, Integer]) -> Hash[Symbol, untyped]
+    def self.attribute(klass, column, keys, untyped, made)
       name = column.name
       type = unwrap(klass.attribute_types.fetch(name))
       type_name = type.class.name.to_s
@@ -5231,7 +5323,10 @@ def self.check_scripts = @check_scripts
       unless name.match?(KEYWORD)
         untyped << { subject: "keyword #{name}", reason: "RBS cannot spell the name as a keyword, so conditions and assignments leave it out", fix: nil }
       end
-      if type_name == ENUM_TYPE
+      if (reason = displaced_reader(klass, name, made))
+        row[:untyped] = reason
+        untyped << { subject: "attribute #{name}", reason: reason, fix: nil }
+      elsif type_name == ENUM_TYPE
         labels = klass.defined_enums.fetch(name).keys
         row[:reads] = labels.map(&:inspect).join(" | ")
         row[:writes] = (labels.map(&:inspect) + labels.map { _1.to_sym.inspect }).join(" | ")
@@ -5241,6 +5336,13 @@ def self.check_scripts = @check_scripts
         row[:writes] = spell(spelled.fetch(:writes))
       elsif type_name == TIME_ZONE_CONVERTER && ZONED.include?(type.__getobj__.class.name)
         row[:reads], row[:writes] = IN_ZONE
+      elsif type_name == DECIMAL && type.scale && !type.scale.is_a?(Integer)
+        row[:untyped] = "its scale is #{type.scale.inspect}, and only an Integer says what its cast gives"
+        untyped << { subject: "attribute #{name}", reason: row[:untyped], fix: "give attribute :#{name} an Integer as its scale" }
+      elsif type_name == DECIMAL && type.scale && !type.scale.positive?
+        # Its cast rounds to the scale, and BigDecimal#round gives an Integer
+        # for a scale of 0 or below.
+        row[:reads], row[:writes] = ["::Integer", BUILT_IN.fetch(DECIMAL).last]
       elsif (built_in = BUILT_IN.fetch(type_name, nil))
         row[:reads], row[:writes] = built_in
       else
@@ -5259,6 +5361,28 @@ def self.check_scripts = @check_scripts
         untyped << { subject: "attribute #{name}", reason: reason, fix: fix }
       end
       row
+    end
+
+    # Why the methods Rails makes for an attribute give something else than
+    # its value in the attribute's type, nil when they give that. Rails makes
+    # each from a pattern and a name, and another pair may give the same
+    # method: an alias of another attribute with this name, or `total_was` of
+    # the attribute total beside a column total_was, where the order of the
+    # two decides. Each reader calls _read_attribute on self, which the
+    # model, a model below it, or a module of theirs may answer.
+    # @rbs klass: untyped
+    # @rbs name: String
+    # @rbs made: Hash[String, Integer]
+    #: (untyped, String, Hash[String, Integer]) -> String?
+    def self.displaced_reader(klass, name, made)
+      twice = klass.attribute_method_patterns.map { _1.method_name(name).to_s }.find { made.fetch(_1, 0) > 1 }
+      return "Rails makes #{twice} for another attribute or alias too" if twice
+
+      [klass, *klass.descendants].each do |model|
+        owner = model.instance_method(:_read_attribute).owner
+        return "#{owner.name || model.name} answers _read_attribute, which Rails calls to read it" unless owner.name == "ActiveRecord::AttributeMethods::Read"
+      end
+      nil
     end
 
     # @rbs type: untyped

@@ -14,6 +14,7 @@ require_relative "kept_refusals"
 require_relative "asked_defs"
 require_relative "assigned"
 require_relative "declarations"
+require_relative "declared_overloads"
 
 module Sigfactory
   # A project that scarp type checks: a checker that reports what Steep
@@ -34,10 +35,19 @@ module Sigfactory
     # @rbs @with_results: bool
     # @rbs @checked_key: String?
     # @rbs @refusals: KeptRefusals
+    # @rbs @overloads: DeclaredOverloads
+    # @rbs @overloads_key: String?
+    # @rbs @library_texts: [untyped, Hash[String, String]]?
 
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
     CHECKER = "SIGFACTORY_CHECKER" #: String
+
+    # The arguments that may give any number of values.
+    SPREADS = %w[splat forwarded_args forwarded_restarg forwarded_kwrestarg].freeze #: Array[String]
+
+    # The nodes under which the checker keeps a call with a block of its own.
+    BLOCK_CALLS = %w[block numblock itblock].freeze #: Array[String]
 
     # scarp stopped before it checked anything, with what it printed.
     class Failed < StandardError; end
@@ -51,6 +61,7 @@ module Sigfactory
     def initialize(root, refusals: nil)
       super(root)
       @refusals = KeptRefusals.new(refusals)
+      @overloads = DeclaredOverloads.new
     end
 
     # Whether scarp can check a project here: its gem is installed with the
@@ -741,16 +752,50 @@ module Sigfactory
       calls = self.class.unread_hashes(@templates[path]&.text || own_text(path), self.class.calls_from(file))
       return calls unless root
 
-      # The calls document lacks overload alternatives. A typed result
-      # selected with an unknown input cannot certify another argument.
+      # A typed result selected with an unknown input cannot certify
+      # another argument. The document lacks the overloads, so the
+      # signatures say whether the call can reach two that differ.
       choices = Set.new #: Set[[Integer, String]]
       (file["calls"] || []).each do |entry|
         next unless entry["kind"] == "typed" && entry["return_type"] != "untyped"
-        next unless (entry["arguments"] || []).any? { _1["type"] == "untyped" } || (entry["keywords"] || {}).value?("untyped")
+        # The type of a hash literal leaves an untyped element out.
+        given = (entry["arguments"] || []).map { _1["node"] == "hash" ? "untyped" : _1["type"] || "untyped" }
+        given.concat((entry["keywords"] || {}).values.map { _1.nil? || _1.start_with?("{", "::Hash[") ? "untyped" : _1 })
+        next unless given.any? { _1.include?("untyped") }
+        next if declared_overloads.agree?(entry["method_decls"] || [], shapes_of(entry))
 
         choices << [entry.dig("start", "line"), entry.fetch("method_name")]
       end
       hold_loop_arguments(calls, root, parents, choices)
+    end
+
+    # The ways a call of the document may be read by Overloads: with its
+    # block where the document shows one, else with and without.
+    # @rbs entry: Hash[String, untyped]
+    #: (Hash[String, untyped]) -> Array[Overloads::Call]
+    def shapes_of(entry)
+      nodes = (entry["arguments"] || []).map { _1["node"] }
+      spread, single = nodes.partition { SPREADS.include?(_1) }
+      blocks = entry.key?("block_pass") || BLOCK_CALLS.include?(entry["node"]) ? [true] : [true, false]
+      blocks.map do |block|
+        Overloads::Call.new(positionals: single.size, splat: !spread.empty?, keywords: (entry["keywords"] || {}).keys,
+                            keyword_splat: !(entry["keyword_splats"] || []).empty?, block: block)
+      end
+    end
+
+    # What the signatures of this check say of the overloads of a method.
+    #: () -> DeclaredOverloads
+    def declared_overloads
+      return @overloads if @overloads_key == @checked_key
+
+      # Another Steepfile text may name other libraries (Project#reading).
+      steep, texts = @library_texts
+      unless texts && steep.equal?(@steep)
+        texts = Declarations.library_files(@steep.targets.map(&:new_env_loader)).to_h { |path, text| [path.to_s, text] }
+        @library_texts = [@steep, texts]
+      end
+      @overloads_key = @checked_key
+      @overloads.read(texts.merge(signature_files.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }))
     end
 
     # The files of scarp's document, which is the calls JSON a rename tool

@@ -390,6 +390,10 @@ module Sigfactory
     # The public methods of the builder that are no element.
     BUILDERS_OWN: Array[String]
 
+    # What runs between such a call and the text of the element. Another one
+    # of the app's may ask an attribute for more.
+    BUILDING: Array[Symbol]
+
     # The same as targets, with the element that a call on `tag` makes, where
     # the checker says that this `tag` is Action View's. A name that every
     # object answers is no element, and neither is any where a text of the app
@@ -398,8 +402,9 @@ module Sigfactory
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs texts: Hash[String, String] -- all of the app's code
     # @rbs everyone: ^(String) -> bool
-    # : (^(String, Prism::CallNode) -> Array[String], Hash[String, String], ^(String) -> bool) -> (^(String, Prism::CallNode) -> Array[String])
-    def self.elements: (^(String, Prism::CallNode) -> Array[String], Hash[String, String], ^(String) -> bool) -> ^(String, Prism::CallNode) -> Array[String]
+    # @rbs replaced: ^(Symbol) -> bool -- whether the app may give the builder a method of the name
+    # : (^(String, Prism::CallNode) -> Array[String], Hash[String, String], ^(String) -> bool, ^(Symbol) -> bool) -> (^(String, Prism::CallNode) -> Array[String])
+    def self.elements: (^(String, Prism::CallNode) -> Array[String], Hash[String, String], ^(String) -> bool, ^(Symbol) -> bool) -> ^(String, Prism::CallNode) -> Array[String]
 
     # Whether no value that a def holds decides what a call on the receiver
     # reaches: it is self, a constant, or what a call on such a one gives
@@ -445,6 +450,14 @@ module Sigfactory
     # @rbs namespaces: Array[Facts::Namespace] -- the classes and modules of the booted app
     # : (Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> (^(Symbol) -> bool)
     def self.replaced_on_lists: (Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> ^(Symbol) -> bool
+
+    # The same for an object of any of the classes.
+    # @rbs classes: Array[String]
+    # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
+    # @rbs texts: Hash[String, String] -- all of the app's code
+    # @rbs namespaces: Array[Facts::Namespace] -- the classes and modules of the booted app
+    # : (Array[String], Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> (^(Symbol) -> bool)
+    def self.replaced_on: (Array[String], Array[Redefined::Definition], Hash[String, String], Array[Facts::Namespace]) -> ^(Symbol) -> bool
 
     # The classes of Ruby whose `==` takes any object and asks it nothing.
     COMPARED: Array[String]
