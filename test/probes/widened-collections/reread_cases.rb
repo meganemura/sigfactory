@@ -63,6 +63,10 @@ CASES = [
   *CHANGES.map { item.(_1, FILES, _1, "o.items.last") },
   *HELD_BELOW.map { item.("below, #{_1}", BELOW, _1, "[o.items].flat_map { |e| e }.last") },
   *READS.map { |name, read| item.("read by #{name}", FILES, "a = [S].first; a << 'x'", read) },
+  # The list comes through a block of a call whose receiver has typed elements.
+  *["[o.items].each { |a| b = a; b << 'x'; return a.last }", "[o.items].tap { |a, _| b = a; b << 'x'; return a.last }", "o.items.then { |a| b = a; b << 'x'; return a.last }"].map do |change|
+    ["a block, #{change}", FILES.merge("probe.rb" => "require_relative \"src\"\nclass Q\n  def go(f = false)\n    o = Src.new\n    #{change}\n  end\nend\n"), "Q.new.go", "Q#go"]
+  end,
   # A def that reads it once keeps what no element gives.
   item.("one read", FILES, "a = S; a << 'x'", "a.size")
 ].freeze
