@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "changed_reads"
 require_relative "collection_flow"
+require_relative "literal"
 require_relative "next_values"
 require_relative "outline"
 require_relative "redefined"
@@ -168,7 +169,7 @@ module Sigfactory
         definitions = Redefined.definitions(texts)
         definitions.each do |each|
           # A reader that Ruby makes only gives a variable.
-          (each.names || []).each { |name| name.is_a?(Regexp) ? patterns << name : (names << name.to_sym unless READERS.include?(each.label) && !name.end_with?("=")) }
+          (each.names || []).each { |name| name.is_a?(Regexp) ? patterns << name : (names << Literal.symbol(name) unless READERS.include?(each.label) && !name.end_with?("=")) }
         end
         computed = definitions.select { _1.names.nil? && !_1.label.start_with?("prepend", "extend", "load of") }.to_set(&:path)
         texts.each do |path, text|
