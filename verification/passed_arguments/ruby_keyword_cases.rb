@@ -1,0 +1,13 @@
+C3 = {}
+C3["mm private"] = ["class Box\n  attr_reader :got\n  def one = method_missing(:a, item: 1)\n\n  private\n\n  def method_missing(name, item:) = @got = item\n  def respond_to_missing?(*) = true\nend\n", "Box.new.thing(item: \"s\")", "Box#got"]
+C3["data with"] = ["Line = Data.define(:sku) do\n  def initialize(sku:) = super(sku: sku)\n  def self.one = new(sku: 1)\n  def self.two(x = :odd) = one.with(sku: x)\nend\n", "Line.two.sku", "Line#sku"]
+C3["data with, a class"] = ["class Line < Data.define(:sku)\n  attr_reader :kept\n  def initialize(sku:)\n    $kept = keep(sku)\n    super(sku: sku)\n  end\n  def self.one = new(sku: 1)\n  def keep(x) = x\n  private :keep\nend\nclass Go\n  def two(l = Line.one) = l.with(sku: :odd)\nend\n", "Go.new.two.sku", "Line#keep"]
+C3["data with, a block"] = ["Line = Data.define(:sku) do\n  def initialize(sku:)\n    keep(sku)\n    super(sku: sku)\n  end\n  def self.one = new(sku: 1)\n  def keep(x) = x\n  private :keep\nend\nclass Go\n  def two(l = Line.one) = l.with(sku: :odd)\nend\n", "Go.new.two.sku", "Line#keep"]
+C3["data index"] = ["class Line < Data.define(:sku)\n  def initialize(sku:)\n    keep(sku)\n    super(sku: sku)\n  end\n  def self.one = new(sku: 1)\n  def self.two = Line[:odd]\n  def keep(x) = x\n  private :keep\nend\n", "Line.two.sku", "Line#keep"]
+C3["data members"] = ["class Line < Data.define(:sku)\n  def initialize(sku:)\n    keep(sku)\n    super(sku: sku)\n  end\n  def self.one = new(sku: 1)\n  def self.two(k = Line) = k.members.then { k[:odd] }\n  def keep(x) = x\n  private :keep\nend\n", "Line.two.sku", "Line#keep"]
+C3["struct index"] = ["class Line < Struct.new(:sku)\n  def initialize(sku)\n    keep(sku)\n    super(sku)\n  end\n  def self.one = new(1)\n  def self.two = Line[:odd]\n  def keep(x) = x\n  private :keep\nend\n", "Line.two.sku", "Line#keep"]
+C3["singleton line"] = ["class Note\n  attr_reader :of\n  def initialize(of) = @of = of\nend\nclass Order\n  def go(o = +\"s\")\n    def o.go(n = Note.new(self)) = n and return Note.new(self)\n  end\nend\n", "Order.new.go.of", "Note#of"]
+%w[enum_for(:held,\ 1).first method(:held).to_proc.call(:odd)].each { }
+C3["comparable"] = ["class Box\n  include Comparable\n  def one = held(1)\n  def <=>(o) = 0\n\n  private\n\n  def held(item) = item\nend\n", "Box.new.one", "Box#held"]
+%w[method_missing respond_to_missing? initialize_copy initialize_dup inherited to_proc rand hash write exception marshal_load init_with deconstruct_keys call yield].each { |n| C3["kw #{n}"] = ["class Box\n  def one = #{n}(item: 1)\n\n  private\n\n  def #{n}(name = 1, item:) = keep(item)\n  def keep(x) = x\nend\n", "1", "Box#keep"] }
+CASES = C3.map { |n, (s, x, t)| [n, s, x, t] }.freeze

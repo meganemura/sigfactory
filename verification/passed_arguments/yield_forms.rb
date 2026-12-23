@@ -1,0 +1,25 @@
+# What a def asks of a parameter around a `yield`: the block may break out, throw, ask the parameter itself, or never return.
+B = ->(name, body, run) { ["CASE#go", "class CASE\n  attr_accessor :kept\n#{body.gsub(/^(?=.)/, "  ")}\nend\n", run] }
+FORMS = {
+  "control" => B["c", "def go(x) = x.name", "CASE.new.go(value)"],
+  "control yield of the answer" => B["c", "def go(x) = yield(x.name)", "CASE.new.go(value) { 1 }"],
+  "after a yield, the block breaks" => B["c", "def go(x)\n  yield\n  x.name\nend", "CASE.new.go(value) { break 1 }"],
+  "in the arguments of a yield" => B["c", "def go(x)\n  yield(1, x.name)\nend", "CASE.new.go(value) { break 1 }"],
+  "after yield in an argument" => B["c", "def go(x) = [yield, x.name]", "CASE.new.go(value) { break 1 }"],
+  "yield as a receiver's argument" => B["c", "def go(x) = x.fetch(yield)", "CASE.new.go(value) { break 1 }"],
+  "yield on the left of and" => B["c", "def go(x) = yield && x.name", "CASE.new.go(value) { nil }"],
+  "yield decides" => B["c", "def go(x)\n  return 1 if yield\n  x.name\nend", "CASE.new.go(value) { true }"],
+  "yield the parameter itself" => B["c", "def go(x)\n  yield x\n  x.name\nend", "CASE.new.go(value) { |v| break v }"],
+  "yield gives the parameter a method" => B["c", "def go(x)\n  yield x\n  x.name\nend", "CASE.new.go(value) { |v| v.define_singleton_method(:name) { 1 } }"],
+  "yield in a loop" => B["c", "def go(x)\n  2.times { yield }\n  x.name\nend", "CASE.new.go(value) { break 1 }"],
+  "yield in an ensure" => B["c", "def go(x)\n  1\nensure\n  yield\n  x.name\nend", "CASE.new.go(value) { break 1 }"],
+  "ensure after a break" => B["c", "def go(x)\n  yield\nensure\n  x.name\nend", "CASE.new.go(value) { break 1 }"],
+  "throw from the block" => B["c", "def go(x)\n  yield\n  x.name\nend", "catch(:out) { CASE.new.go(value) { throw :out, 1 } }"],
+  "block.call" => B["c", "def go(x, &b)\n  b.call\n  x.name\nend", "CASE.new.go(value) { break 1 }"],
+  "own method yields" => B["c", "def go(x)\n  other { yield }\n  x.name\nend\ndef other = yield", "CASE.new.go(value) { break 1 }"],
+  "handed on with the block" => B["c", "def go(x, &b)\n  other(&b)\n  x.name\nend\ndef other = yield", "CASE.new.go(value) { break 1 }"],
+  "before a yield" => B["c", "def go(x)\n  x.name\n  yield\nend", "CASE.new.go(value) { break 1 }"],
+  "a yield splat" => B["c", "def go(x) = yield(*[x.name])", "CASE.new.go(value) { 1 }"],
+  "a yield of keywords" => B["c", "def go(x) = yield(a: x.name)", "CASE.new.go(value) { 1 }"],
+  "no block" => B["c", "def go(x)\n  yield if block_given?\n  x.name\nend", "CASE.new.go(value) { break 1 }"],
+}.freeze
