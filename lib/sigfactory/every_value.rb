@@ -399,8 +399,8 @@ module Sigfactory
       name = call.name.to_s
       return [] if local == :json && call.arguments && (!name.end_with?("!") || name == "array!")
 
-      parameters = block.parameters
-      (parameters ? nodes(parameters) : []).filter_map { |node| node.name if node.is_a?(Prism::RequiredParameterNode) || node.is_a?(Prism::OptionalParameterNode) || node.is_a?(Prism::RestParameterNode) }.compact + %i[it _1]
+      own = block.parameters&.then { nodes(_1) } || [] #: Array[Prism::Node]
+      own.filter_map { |node| node.name if node.is_a?(Prism::RequiredParameterNode) || node.is_a?(Prism::OptionalParameterNode) || node.is_a?(Prism::RestParameterNode) }.compact + %i[it _1]
     end
 
     # Whether the value is a builder that the handler makes for the template.
