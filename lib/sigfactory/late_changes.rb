@@ -224,14 +224,18 @@ module Sigfactory
     # The models that a change made on each class reaches, with the classes
     # that the texts write below a model and the booted app does not hold, as
     # one of a file that is loaded later: a variable of the model holds their
-    # objects too. supers has each written superclass, with the namespaces
-    # around it.
+    # objects too. A class below one that is no model itself, as a class of a
+    # migration below ActiveRecord::Base is, reaches none. supers has each
+    # written superclass, with the namespaces around it.
     #: (Hash[String, Array[[String, Array[String]]]]) -> Hash[String, Array[String]]
     def below(supers)
       models = @models.dup
       loop do
         more = supers.reject { |name, _| models.key?(name) }.filter_map do |name, parents|
-          reached = parents.flat_map { |written, nesting| models[resolved(written, nesting) { |each| models.key?(each) || @written.include?(each) }] || NO_CLASS }.uniq
+          reached = parents.flat_map do |written, nesting|
+            parent = resolved(written, nesting) { |each| models.key?(each) || @written.include?(each) }
+            parent.nil? || @models[parent]&.include?(parent) == false ? NO_CLASS : models[parent] || NO_CLASS
+          end.uniq
           [name, reached] unless reached.empty?
         end
         return models if more.empty?

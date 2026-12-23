@@ -358,7 +358,7 @@ def self.check_scripts = @check_scripts
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 118,
+        sigfactory: 119,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,

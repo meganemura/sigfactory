@@ -28,6 +28,8 @@ class LateChangesTest < Minitest::Test
     assert_equal [[ORDER, ["customer"]]], found("Below.#{again}", "app/below.rb" => "class Below < Order\nend")
     # A class that the texts write in the namespace stands ahead of the model.
     assert_empty found("module Late\n  class Order; end\n  class Below < Order\n    #{again}\n  end\nend")
+    # Only a model's own objects are in a variable of the model.
+    assert_empty found("class Below < ApplicationRecord\n  #{again}\nend")
     assert_empty found("class Apart < Struct.new(:a)\n  #{again}\nend")
   end
 
