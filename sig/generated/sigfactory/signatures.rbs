@@ -1582,6 +1582,18 @@ module Sigfactory
       # request or a command line, as Action Cable does for a channel.
       GIVEN_NAMES: Array[String]
 
+      # The library's classes that take a name from a request, or from the
+      # list of an object's own methods, and run the method with no argument:
+      # a controller an action, a test case a test.
+      UNASKED: Array[String]
+
+      # Whether Ruby refuses such a run of the method before its body, since
+      # the method needs an argument. An optional one would take its default.
+      # @rbs method: Facts::Method
+      # @rbs owner: String
+      # : (Facts::Method, String) -> bool
+      def raises_unasked?: (Facts::Method, String) -> bool
+
       # The library's class that an own class inherits from first, where it
       # may run the methods of its objects by names from elsewhere.
       # @rbs owner: String

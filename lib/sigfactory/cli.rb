@@ -241,7 +241,7 @@ module Sigfactory
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
       unsaved_code(project, facts)
-      settled = Assigned.variables(ruby_texts(project), facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, ruby_texts(project).keys)).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
+      settled = Assigned.variables(ruby_texts(project, every: true), facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, ruby_texts(project, every: true).keys)).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
       answering = project.answering_results
       # The interfaces of parameters are asked for by the lines that a check
       # gives, so the project reads the code as one does.
@@ -1173,10 +1173,17 @@ module Sigfactory
       found
     end
 
-    # The app's checked Ruby files by path, each with its text.
+    # The app's checked Ruby files by path, each with its text. A file that
+    # only the rounds read, such as a test, is no part of what a check says
+    # of the app's code: what it defines, it defines in no app. every takes
+    # those in too.
     # @rbs project: Project
-    #: (Project) -> Hash[String, String]
-    def ruby_texts(project) = @workspace.by_own_names(project.checked_files.select { Project.ruby?(_1) }.to_h { [_1, text_of(_1) || ""] })
+    # @rbs every: bool
+    #: (Project, ?every: bool) -> Hash[String, String]
+    def ruby_texts(project, every: false)
+      silent = every ? Set.new : project.only_read #: Set[String]
+      @workspace.by_own_names(project.checked_files.select { Project.ruby?(_1) && !silent.include?(_1) }.to_h { [_1, text_of(_1) || ""] })
+    end
 
     # What the project takes of the notes: by path, each line with the type
     # of its model's record when that may not be saved.

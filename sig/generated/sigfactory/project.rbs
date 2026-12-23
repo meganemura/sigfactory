@@ -133,6 +133,8 @@ module Sigfactory
 
     @apart: bool
 
+    @only_read: [ [ String, Array[String] ], Set[String] ]?
+
     @silent: { tests: bool, scripts: bool }
 
     @db: bool

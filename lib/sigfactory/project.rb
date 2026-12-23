@@ -219,6 +219,8 @@ module Sigfactory
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
     # @rbs @apart: bool
+    # The files that only the rounds read, with what they follow from.
+    # @rbs @only_read: [[String, Array[String]], Set[String]]?
     # Which of the added files only the rounds need (only_reading).
     # @rbs @silent: { tests: bool, scripts: bool }
     # @rbs @db: bool
@@ -457,7 +459,13 @@ module Sigfactory
       return Set.new if @silent.values.none?
 
       told = widen(written_steepfile, tests: @tests && !@silent[:tests], db: @db, scripts: @scripts && !@silent[:scripts]).first
-      checked_files.to_set - files_of(steep_of(told))
+      read = checked_files
+      kept = @only_read
+      return kept.last if kept && kept.first == [told, read]
+
+      found = read.to_set - files_of(steep_of(told))
+      @only_read = [[told, read], found]
+      found
     end
 
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every

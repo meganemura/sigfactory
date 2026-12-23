@@ -454,10 +454,14 @@ module Sigfactory
     # : (Project, Facts, Array[Unsaved::Note], Array[String], Array[Diagnostic]) -> Array[Diagnostic]
     def taken_as_saved: (Project, Facts, Array[Unsaved::Note], Array[String], Array[Diagnostic]) -> Array[Diagnostic]
 
-    # The app's checked Ruby files by path, each with its text.
+    # The app's checked Ruby files by path, each with its text. A file that
+    # only the rounds read, such as a test, is no part of what a check says
+    # of the app's code: what it defines, it defines in no app. every takes
+    # those in too.
     # @rbs project: Project
-    # : (Project) -> Hash[String, String]
-    def ruby_texts: (Project) -> Hash[String, String]
+    # @rbs every: bool
+    # : (Project, ?every: bool) -> Hash[String, String]
+    def ruby_texts: (Project, ?every: bool) -> Hash[String, String]
 
     # What the project takes of the notes: by path, each line with the type
     # of its model's record when that may not be saved.
