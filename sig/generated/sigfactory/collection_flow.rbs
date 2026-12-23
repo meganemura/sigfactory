@@ -195,6 +195,15 @@ module Sigfactory
     # : (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) ?{ (Parameters::Call, Integer | String, String) -> bool } -> Typed
     def self.typed: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) ?{ (Parameters::Call, Integer | String, String) -> bool } -> Typed
 
+    # The defs that Assigned::Code does not list, by the class or module their
+    # text stands in and whether they are methods of its own object: a def with
+    # a receiver or in `class << self`, one in a block or under a condition, one
+    # that a later def of the name replaces, and one at the top of a text.
+    # @rbs texts: Hash[String, String]
+    # @rbs listed: Array[Assigned::Def]
+    # : (Hash[String, String], Array[Assigned::Def]) -> Hash[[String, bool], Array[Assigned::Def]]
+    def self.unlisted: (Hash[String, String], Array[Assigned::Def]) -> Hash[[ String, bool ], Array[Assigned::Def]]
+
     attr_reader defs: Set[[ String, Integer ]]
 
     attr_reader lines: Set[[ String, Integer ]]
@@ -313,10 +322,11 @@ module Sigfactory
     # @rbs related: Hash[String, Array[String]]
     # @rbs named: Set[String]
     # @rbs unheld: Set[String]
+    # @rbs texts: Hash[String, String] -- the texts of code, for the defs it does not list
     # @rbs result_flow: bool
     # @rbs typed: Typed
-    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool, ?typed: Typed) -> void
-    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool, ?typed: Typed) -> void
+    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?result_flow: bool, ?typed: Typed) -> void
+    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?result_flow: bool, ?typed: Typed) -> void
 
     # @rbs methods: Array[Assigned::Def]
     # @rbs exposed: Set[String]
