@@ -22,6 +22,16 @@ class TupleIdentity < Minitest::Test
       shared.delete_if { |name, _| name.to_s.start_with?("empty_") }
       detached.delete(:empty_copy)
     end
+    if ENV["EXITS"] == "1"
+      shared = {
+        via_next: "Hash.new.fetch(:key) { next pair }",
+        via_break: "Hash.new.fetch(:key) { break pair }",
+        via_if: "Hash.new.fetch(:key) { next pair if pair; pair.dup }",
+        via_local: "Hash.new.fetch(:key) { local = pair; local }",
+        via_proc: "Hash.new.fetch(:key, &->(_) { pair })"
+      }
+      detached = { copied: "Hash.new.fetch(:key) { break pair.dup }" }
+    end
     routes = shared.merge(detached)
     source = +"class Sample\n"
     routes.each do |name, expr|
@@ -34,7 +44,7 @@ class TupleIdentity < Minitest::Test
         end
       SRC
     end
-    source << "  def reader = new_key.odd?\nend\n"
+    source << "  def reader = #{ENV["EXITS"] == "1" ? "via_break" : "new_key"}.odd?\nend\n"
     scope = Module.new
     scope.module_eval(source)
     obj = scope.const_get(:Sample).new
