@@ -1385,6 +1385,71 @@ module Sigfactory
       found
     end
 
+    # The last names of the constants that a text gives a value other than
+    # a new module, as `Rows = Listing`, which may be a module under a
+    # second name. nil stands for a const_set whose name the text does not
+    # give.
+    # @rbs text: String
+    #: (String) -> Set[String?]
+    def self.second_names(text)
+      found = Set.new #: Set[String?]
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      while (node = nodes.pop)
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode
+          found << node.name.to_s unless new_module?(node.value)
+        when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode
+          found << node.target.name.to_s unless new_module?(node.value)
+        when Prism::ConstantTargetNode, Prism::ConstantPathTargetNode
+          found << node.name.to_s
+        when Prism::SymbolNode
+          found << nil if node.unescaped == "const_set"
+        when Prism::CallNode
+          found << literal_name(node.arguments&.arguments&.first) if node.name == :const_set
+        end
+      end
+      found
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.new_module?(node)
+      return false unless node.is_a?(Prism::CallNode) && node.name == :new
+
+      receiver = node.receiver
+      (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && receiver.name == :Module
+    end
+
+    # The mixins of a text that name a module by one of `names`
+    # (second_names), each as dynamic_mixins gives a module the text does
+    # not show. Where names holds nil, a name that no text gives a module
+    # statement (`stated`, by last names) counts too.
+    # @rbs text: String
+    # @rbs names: Set[String?]
+    # @rbs stated: Set[String]
+    # @rbs known: Set[Integer]
+    #: (String, Set[String?], Set[String], ?known: Set[Integer]) -> Array[[String?, Integer]]
+    def self.renamed_mixins(text, names, stated, known: Set.new)
+      return [] if names.empty?
+
+      found = [] #: Array[[String?, Integer]]
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      while (node = nodes.pop)
+        nodes.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode) && !known.include?(node.location.start_offset)
+        next unless (MIXERS + TRANSPLANTS + HOOKED + %i[import_methods send public_send __send__]).include?(node.name)
+
+        [node.receiver, *node.arguments&.arguments].each do |part|
+          next unless part.is_a?(Prism::ConstantReadNode) || part.is_a?(Prism::ConstantPathNode)
+
+          last = part.name.to_s
+          found << [nil, node.location.start_line] if names.include?(last) || (names.include?(nil) && !stated.include?(last))
+        end
+      end
+      found.uniq
+    end
+
     # @rbs tree: Prism::Node
     # @rbs nested: bool
     # @rbs known: Set[Integer]

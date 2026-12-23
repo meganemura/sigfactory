@@ -519,6 +519,20 @@ module Sigfactory
     # : (Receivers::Hierarchy, String, ?Set[String]) -> bool
     def self.lone_path?: (Receivers::Hierarchy, String, ?Set[String]) -> bool
 
+    # The modules of Ruby and its standard libraries that every object has.
+    EVERYWHERE: Set[String]
+
+    # Whether a module of the texts is mixed into nothing they show, so its
+    # attribute writer runs on no object of the reader's class. The class's
+    # superclasses must all be known, since a library's class may mix in a
+    # module that the texts only reopen. Workspace.mixed_writes counts a
+    # writer whose module a text may mix in unseen.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs reader: String
+    # @rbs writer: String
+    # : (Receivers::Hierarchy, String, String) -> bool
+    def self.unmixed?: (Receivers::Hierarchy, String, String) -> bool
+
     # The modules the classes mix in, and the modules those mix in.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs classes: Array[String]

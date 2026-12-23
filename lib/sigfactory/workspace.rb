@@ -2861,24 +2861,26 @@ module Sigfactory
     # (Outline.dynamic_mixins) writes its variables on an object of any
     # class, so a variable such a module writes gets no type on any class.
     # A mixin whose module the text does not give counts every module.
+    # An attribute writer of the module (writers) writes there too.
     # @rbs variables: Array[Results::Variable]
     # @rbs assignments: Array[Results::Assignment]
     # @rbs mixins: Array[[String?, String]]
     # @rbs modules: Array[String]
-    #: (Array[Results::Variable], Array[Results::Assignment], Array[[String?, String]], Array[String]) -> Array[Results::Variable]
-    def self.mixed_writes(variables, assignments, mixins, modules)
+    # @rbs writers: Array[[String, String]]
+    #: (Array[Results::Variable], Array[Results::Assignment], Array[[String?, String]], Array[String], ?writers: Array[[String, String]]) -> Array[Results::Variable]
+    def self.mixed_writes(variables, assignments, mixins, modules, writers: [])
       return variables if mixins.empty?
 
       within = modules.to_set
       reached = {} #: Hash[String, String]
-      assignments.each do |write|
-        owner = write.owner.to_s
+      written = assignments.map { [_1.owner.to_s, _1.name] } #: Array[[String, String]]
+      (written | writers).each do |owner, name|
         next if owner.empty?
 
-        place = mixins.find do |name, _|
-          name ? "::#{owner.delete_prefix("::")}".end_with?("::#{name.delete_prefix("::")}") : within.include?(owner)
+        place = mixins.find do |mixed, _|
+          mixed ? "::#{owner.delete_prefix("::")}".end_with?("::#{mixed.delete_prefix("::")}") : within.include?(owner)
         end&.last
-        reached[write.name] ||= "#{owner} at #{place}" if place
+        reached[name] ||= "#{owner} at #{place}" if place
       end
       variables.map do |variable|
         found = reached[variable.name]
@@ -3357,6 +3359,10 @@ module Sigfactory
         found.lines.each { early_lines << [path, _1] }
       end
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
+      seconds = every_text.each_value.map { Outline.second_names(_1) }.reduce(Set.new) { _1 | _2 } #: Set[String?]
+      stated = facts.namespaces.map { _1.name.split("::").last.to_s }.to_set #: Set[String]
+      renamed = texts.sort.flat_map { |path, text| Outline.renamed_mixins(text, seconds, stated, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
+      mixins += renamed
       code = Assigned::Code.new(texts, facts.templates, library: outside, replaced: replaced_halts(texts, facts))
 # Research: the parameters of a mailer's actions from the class calls
 # that deliver them (Signatures#own_mailer_actions).
@@ -3569,7 +3575,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         variables = foreign_writes(variables)
         variables = Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart)
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
-        variables = Workspace.mixed_writes(variables, assignments, mixins, modules)
+        variables = Workspace.mixed_writes(variables, assignments, mixins, modules, writers: attributes)
         variables = ClassState.reached(variables, assignments, reached_hosts)
         variables = ClassState.decide(variables, assignments, class_state, sets: [sets, unshown], any_writer:)
         found = Results::Decisions.new(

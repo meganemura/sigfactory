@@ -639,6 +639,29 @@ module Sigfactory
     # : (String, Set[String]) -> Set[Integer]
     def self.boot_mixers: (String, Set[String]) -> Set[Integer]
 
+    # The last names of the constants that a text gives a value other than
+    # a new module, as `Rows = Listing`, which may be a module under a
+    # second name. nil stands for a const_set whose name the text does not
+    # give.
+    # @rbs text: String
+    # : (String) -> Set[String?]
+    def self.second_names: (String) -> Set[String?]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.new_module?: (Prism::Node) -> bool
+
+    # The mixins of a text that name a module by one of `names`
+    # (second_names), each as dynamic_mixins gives a module the text does
+    # not show. Where names holds nil, a name that no text gives a module
+    # statement (`stated`, by last names) counts too.
+    # @rbs text: String
+    # @rbs names: Set[String?]
+    # @rbs stated: Set[String]
+    # @rbs known: Set[Integer]
+    # : (String, Set[String?], Set[String], ?known: Set[Integer]) -> Array[[String?, Integer]]
+    def self.renamed_mixins: (String, Set[String?], Set[String], ?known: Set[Integer]) -> Array[[ String?, Integer ]]
+
     # @rbs tree: Prism::Node
     # @rbs nested: bool
     # @rbs known: Set[Integer]
