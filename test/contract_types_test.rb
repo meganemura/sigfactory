@@ -371,6 +371,10 @@ class ContractTypesTest < Minitest::Test
       ::ActionView::Helpers::UrlHelper#link_to
       ::ActiveModel::Validations#errors
       ::ActiveSupport::CachingKeyGenerator#generate_key
+      ::ActiveSupport::EnvironmentInquirer#development?
+      ::ActiveSupport::EnvironmentInquirer#local?
+      ::ActiveSupport::EnvironmentInquirer#production?
+      ::ActiveSupport::EnvironmentInquirer#test?
       ::ActiveSupport::TimeWithZone#after?
       ::ActiveSupport::TimeWithZone#before?
       ::ActiveSupport::TimeWithZone#between?
@@ -411,9 +415,13 @@ class ContractTypesTest < Minitest::Test
       ::ActiveSupport::TimeZone#now
       ::Rails.application
       ::Rails.configuration
+      ::Rails.env
+      ::Rails.public_path
+      ::Rails.root
       ::Rails::Application#config
       ::Rails::Application#key_generator
       ::Rails::Application#message_verifier
+      ::Rails::Engine::Configuration#root
       ::Shop::Application#routes
       ::String#html_safe
       ::Time.current
