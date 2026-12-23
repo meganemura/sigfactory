@@ -85,7 +85,7 @@ The app still needs RBS for those classes themselves (here `TypedId` and `Money`
 
 ## What stays untyped
 
-A type is exact or `untyped`, never close. `sigfactory untyped` lists each of these with its reason:
+What sigfactory writes about a value is true of every value the code can hold there, and a value it cannot say that much of stays `untyped`. `sigfactory untyped` lists each of these with its reason:
 
 - a JSON or serialized column, which has no declared shape;
 - an attribute type sigfactory does not know (such as an app-defined or adapter type), until `config/sigfactory.rb` declares it;
