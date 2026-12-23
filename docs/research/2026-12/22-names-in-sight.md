@@ -23,19 +23,21 @@ Some statements in a file that spells the name are not read as definitions of a 
 
 The rule holds for the four places that ask it for a library's type: `instance_variable_set` and its method objects, a string that is run, a `define_singleton_method` or another definer, and a `send` in a method that may be `extend`.
 The rules on the app's own classes read none of this, since no premise covers them.
+Nor does a type of a library's method that is not listed under the premise, such as `present?` of a number: a name that the text computes and does not spell still takes it away.
 
 ## Measured
 
-Calls whose receiver has a type, with types from bodies on:
+Calls whose result has a type, with inference on, on the main branch of 2026-12-23 and with this rule:
 
-| App | Before | After | Gained | Lost |
-| --- | --- | --- | --- | --- |
-| Writebook | 581 of 1,480 | 631 | 50 | 0 |
-| Lobsters | 2,630 of 5,535 | 2,630 | 0 | 0 |
-| Campfire | 726 of 2,526 | 726 | 0 | 0 |
+| App | Before | After |
+| --- | --- | --- |
+| Writebook | 2,345 | 2,395 |
+| Lobsters | 6,747 | 6,747 |
+| Campfire | 3,253 | 3,253 |
+| CodeTriage | 1,388 | 1,388 |
 
-The calls gained in Writebook are on a request (16), the app's `Rails.application` (9) and its configuration (5), a response (8) and its headers (8), a record's errors (3), and the flash (1).
-Two method results gained a type, and the checker reports nothing new.
+The calls gained in Writebook are on a request, the app's `Rails.application` and its configuration, a response and its headers, a record's errors, and the flash.
+Four method results of Writebook gained a type (168 to 172), and the checker reports nothing new in any of the four.
 
 In Campfire, `relation.public_send(direction, size)` no longer counts as a call of `extend`.
 The types of `redirect_to`, `head`, and `deliver_now` still go there, for `it.prepend RoomStreamsAreAuthorized` in a block, whose receiver the text does not name.

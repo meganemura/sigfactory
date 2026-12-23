@@ -21,9 +21,9 @@ class ReplacedReadersTest < Minitest::Test
   # Coupon#code answers objects, and Report.latest a class.
   READERS = ["Coupon#code", "Report::<<self#latest"].freeze
 
-  def contracts
+  def contracts(assumed: [C::LIBRARY_VALUES])
     typed = [member("Coupon", "code", reads: "@held", writers: ["customer=", "swap"]), member("Report::<<self", "latest")]
-    [C::Contract.new(name: "shop/readers", premises: [], typed:, guards: [], assumed: [])]
+    [C::Contract.new(name: "shop/readers", premises: [], typed:, guards: [], assumed:)]
   end
 
   # What takes a type away when the file holds the text. A path under app/
@@ -88,6 +88,21 @@ class ReplacedReadersTest < Minitest::Test
       "def go(coupon, name) = coupon.instance_variable_set(\"@\#{name}\", 7)",
       "def go(coupon, name) = coupon.instance_variable_set(name, 7)"
     ].each { assert_empty found(_1), _1 }
+  end
+
+  # A type that does not rest on that premise gives way to a hidden name.
+  def test_a_name_that_the_text_hides_takes_a_type_off_the_premise
+    {
+      "def go(model, name) = model.define_singleton_method(name) { 7 }" => READERS,
+      "module Odd\n  %w[a b].each { |name| define_method(name.succ) { 7 } }\nend\ndef go(coupon) = coupon.extend(Odd)" => READERS
+    }.each { |text, keys| assert_equal keys, found(text, contracts: contracts(assumed: [])).keys, text }
+
+    # One that both sorts call by name on self counts as the strict one.
+    closed = ->(assumed, name) { C::Contract.new(name: "shop/#{name}", premises: [], typed: [member("Coupon", name, closed: true, calls: ["Coupon#code"])], guards: [], assumed:) }
+    text = "def go(coupon, name) = coupon.define_singleton_method(name) { 7 }"
+    assert_empty found(text, contracts: [closed.([C::LIBRARY_VALUES], "label")])
+    assert_equal ["#code", "#label", "Coupon#label"], found(text, contracts: [closed.([], "label")]).keys.sort
+    assert_equal ["#code", "#percent", "Coupon#percent"], found(text, contracts: [closed.([C::LIBRARY_VALUES], "label"), closed.([], "percent")]).keys.sort
   end
 
   # The same calls where a literal of the text gives the name.

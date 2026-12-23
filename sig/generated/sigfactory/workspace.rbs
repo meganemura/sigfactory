@@ -622,15 +622,19 @@ module Sigfactory
     # member's value (makes) is such a method too, which Ruby's Class
     # answers. A method that a typed one calls by name
     # (Contracts::Member#calls) is asked for the same way, keyed by "#" and
-    # its name, as answered_ahead keys it.
+    # its name, as answered_ahead keys it. resting names the methods whose
+    # type takes it for granted that no code hides what it replaces: a
+    # definition of a computed name that its text does not spell counts for
+    # every other.
     # @rbs typed: Array[Contracts::Member]
+    # @rbs resting: Set[String]
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs boot: ClosedWorld::Boot
     # @rbs mixed: Set[String]?
-    # : (Array[Contracts::Member], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
-    def replaced_readers: (Array[Contracts::Member], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+    # : (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+    def replaced_readers: (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
 
     # Whether the boot ran a definition of the texts for sure, asked of the
     # files that it ran unless the call names others.
@@ -761,6 +765,14 @@ module Sigfactory
     # : (Facts::Namespace, String, Hash[String, Facts::Namespace]) -> bool
     def answers_itself?: (Facts::Namespace, String, Hash[String, Facts::Namespace]) -> bool
 
+    # The methods whose type rests on the premise of a library's values, and
+    # those that every such type alone calls on self, as replaced_readers
+    # and answered_ahead key them. A method that a type off the premise
+    # needs too is not among them.
+    # @rbs contracts: Array[Contracts::Contract]
+    # : (Array[Contracts::Contract]) -> Set[String]
+    def resting_members: (Array[Contracts::Contract]) -> Set[String]
+
     # For each name a closed member stands on (Contracts::Member#closed)
     # that the checked code may answer ahead of the library after the boot
     # (ClosedWorld.may_answer_ahead?), keyed by "#" and the name, so no
@@ -774,14 +786,17 @@ module Sigfactory
     # A definition on the object of named classes or modules, as a def of
     # self or a prepend to a singleton class, answers calls on those objects
     # alone, so it does not count for a member that answers instances.
+    # in_sight says that the member rests on the premise of a library's
+    # values: a computed name counts then only where its text spells it.
     # @rbs texts: Hash[String, String]
     # @rbs names: Array[String]
     # @rbs aside: Set[String]
     # @rbs instance: bool
     # @rbs inventory: Array[Redefined::Definition]
     # @rbs late: String?
-    # : (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, ?instance: bool) -> Hash[String, String]
-    def answered_ahead: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, ?instance: bool) -> Hash[String, String]
+    # @rbs in_sight: bool
+    # : (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, in_sight: bool, ?instance: bool) -> Hash[String, String]
+    def answered_ahead: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, in_sight: bool, ?instance: bool) -> Hash[String, String]
 
     # Whether every object of a class that holds the owner answers the
     # name with the def at the place, a path and a byte offset: no other
