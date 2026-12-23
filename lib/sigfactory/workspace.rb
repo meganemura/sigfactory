@@ -3309,8 +3309,9 @@ module Sigfactory
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs iterators: Array[String] -- the ones no text of the app defines
     # @rbs macros: Hash[String, bool] -- the callback macros no text of the app defines
-    #: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String], Hash[String, bool]) -> Hash[[String, Integer, String], SelfArguments::Passed?]
-    def passed_selves(texts, defs, facts, declared, outlines, iterators, macros)
+    # @rbs carried: Set[String]? -- the defs that may run on an object without their module, nil for any
+    #: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String], Hash[String, bool], Set[String]?) -> Hash[[String, Integer, String], SelfArguments::Passed?]
+    def passed_selves(texts, defs, facts, declared, outlines, iterators, macros, carried)
       kinds = (facts.namespaces + outlines).group_by { _1.name.delete_prefix("::") }.transform_values { |rows| rows.map(&:kind).uniq }
       owners = {} #: Hash[[String, Integer], String]
       defs.each do |key, found|
@@ -3320,7 +3321,7 @@ module Sigfactory
 
         type = if key.delete_prefix("::#{owner}").start_with?(".") then "singleton(::#{owner})"
                # No text says what an object of a generic class holds.
-               elsif kinds[owner] == ["class"] && declared.type_params(owner).empty? then "::#{owner}"
+               elsif declared.type_params(owner).empty? && (kinds[owner] == ["class"] || (kinds[owner] == ["module"] && carried&.include?(key[/[^#]+\z/].to_s) == false)) then "::#{owner}"
                end
         found.each { owners[[_1.path, _1.node.location.start_offset]] = type } if type
       end
@@ -4503,7 +4504,7 @@ module Sigfactory
       iterators = (Parameters::ITERATORS + SelfArguments::YIELDERS).reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }
       macros = Signatures.callback_macros.reject { |name, _| definitions.any? { ClosedWorld.gives?(_1, name) } }
       macros.clear unless SelfArguments.callbacks_stand?(apart.merge(texts)) { defined.include?(_1) }
-      selves = passed_selves(texts, written_defs, facts, declared, outlines, iterators, macros)
+      selves = passed_selves(texts, written_defs, facts, declared, outlines, iterators, macros, (SelfArguments.carried(every_text) unless plain?))
       own_roots = (facts.namespaces + outlines).filter_map { _1.name.delete_prefix("::")[/\A\w+/] }.to_set
       placed_there = {} #: Hash[String, Hash[[Integer, String], PlacedArguments::Placed]]
       core_hypotheses = {} #: Hash[String, Array[String]]

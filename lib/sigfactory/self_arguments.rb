@@ -15,8 +15,10 @@ module Sigfactory
   # with the iterators whose blocks stand around it. A lambda or a block that
   # the body of a class hands to a callback macro of Rails, as
   # `after_create -> { Ledger.note(self) }` does, runs on an object of the
-  # class too. In a module's def, in a def or a block that may run on another
-  # object, and elsewhere outside of a def, it says nothing.
+  # class too. In a module's def it is an object that has the module, unless
+  # a text may carry the def to another one (carried?). In a def or a block
+  # that may run on another object, and elsewhere outside of a def, it says
+  # nothing.
   #
   # An iterator's name alone does not show that the block keeps its self: a
   # builder that answers any name runs `xml.count { ... }` on itself. So the
@@ -44,6 +46,11 @@ module Sigfactory
     # The lists that hold the lambdas of a class, `_save_callbacks` and the
     # methods that give them: code that names one may run a lambda itself.
     CALLBACK_LISTS = /(?:(?<!\w)_\w*|\}|(?<!\w)[gs]et)_callbacks\b/ #: Regexp
+
+    # What gives a method of a module to an object or a class that does not
+    # have the module: Ruby binds a module's method to any object. A method
+    # object of a name that the text computes may be of any def.
+    CARRIERS = /\b(?:(?:public_)?instance_method|unbind|import_methods|module_function)\b|\bmethod\b\s*(?:\(\s*[a-z_@]|[a-z_@])/ #: Regexp
 
     Passed = Data.define(
       :type, #: String
@@ -118,6 +125,16 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # The names that may be carried to an object without their module, nil
+    # for every name: those that a method object of the texts is made of.
+    # @rbs texts: Hash[String, String] -- every text of the app
+    #: (Hash[String, String]) -> Set[String]?
+    def self.carried(texts)
+      return nil if texts.each_value.any? { |text| !text.valid_encoding? || text.match?(CARRIERS) }
+
+      texts.each_value.flat_map { |text| text.scan(/\bmethod\b\s*\(?\s*:?["']?(\w+[?!=]?)/).flatten }.to_set
     end
 
     # Whether Rails alone runs the lambdas that the app hands to a callback
