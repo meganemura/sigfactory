@@ -1710,6 +1710,32 @@ module Sigfactory
         [false, true].flat_map { |singleton| ancestors_of(owner, singleton).map(&:first) } | %i[instance singleton].flat_map { |side| holders.fetch([owner, side], Set.new).map(&:first) }
       end
 
+      # The classes and modules whose methods run on the objects of a class
+      # of the app's, itself among them. nil where one of them is a
+      # library's, whose code may read any of their variables.
+      # @rbs owner: String
+      #: (String) -> Set[String]?
+      def sharing(owner)
+        name = owner.delete_prefix("::")
+        return nil unless closed?(name) && !superclasses(name).include?("ActiveRecord::Base")
+
+        found = [name, *below(name)].flat_map { [_1, *ancestors_of(_1, false).map(&:first)] }.uniq - OBJECT_ANCESTORS - RUBY_MIXINS
+        found.to_set { "::#{_1}" } if found.all? { !namespace_named(_1).nil? && !outside?(_1) }
+      end
+
+      # The public instance methods that a class of the app's defines itself,
+      # by their keys.
+      # @rbs owner: String
+      #: (String) -> Array[String]
+      def publics(owner)
+        methods = namespace_named(owner.delete_prefix("::"))&.defined_methods || []
+        methods.filter_map { "#{owner}##{_1.name}" if !_1.singleton && _1.visibility == "public" && _1.name != "initialize" }
+      end
+
+      # Modules of Ruby that ask an object for its methods and never for its
+      # variables.
+      RUBY_MIXINS = %w[Comparable Enumerable Object BasicObject].freeze #: Array[String]
+
       # The classes below a class, those of the texts that nothing loads
       # among them.
       # @rbs name: String

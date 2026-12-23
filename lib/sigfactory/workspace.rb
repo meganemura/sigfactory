@@ -3727,7 +3727,18 @@ module Sigfactory
         # The interfaces are held to what a check says, and a check joins
         # types as the checker does.
         project.exact_joins(false)
-        decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, apart, seen[1], doubted, moved, open) do |tried|
+        # What Results decides where some writes have another type, with
+        # all that takes a type away (Stored).
+        decide = lambda do |assignments; written, known, rows|
+          written = assignments.map { [_1.owner.to_s, _1.name] }.uniq #: Array[[String, String]]
+          concerns.each { |row| written << [row.owner, row.name] }
+          known = written.select { |owner, name| !owner.empty? && writer.declares_variable?(owner.delete_prefix("::"), name) }
+          rows = Results.variables(assignments, declared: known, modules:, settled:, related:, attributes:, reads:, before: decisions.variables, ancestors:, mixins: hierarchy)
+          rows = Results.with_concerns(rows, assignments, concerns, hierarchy, known, attributes:, unchecked: {}, ancestors:, reads:, before: decisions.variables, counted: [])
+          Workspace.mixed_writes(Workspace.set_writes(foreign_writes(rows), sets, related), assignments, mixins, modules)
+        end #: ^(Array[Results::Assignment]) -> Array[Results::Variable]
+        keeping = (Keeping.new(assignments: seen[2], readers:, decide:) if project.failed.empty?)
+        decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, apart, seen[1], doubted, moved, open, keeping) do |tried|
           project.returning_nil(false)
           write_wanted(writer.files_for(tried, hypotheses: @hypotheses))
           [check.call(tried, false), check.call(tried, true)]
@@ -4075,6 +4086,32 @@ module Sigfactory
       end
     end
 
+    # What the variables that keep a parameter are found from: the writes of
+    # the last round, the variable that each reader Ruby makes returns, and
+    # what is decided of the variables where some writes have another type.
+    Keeping = Data.define(
+      :assignments, #: Array[Results::Assignment]
+      :readers, #: Hash[[String, String], String]
+      :decide #: ^(Array[Results::Assignment]) -> Array[Results::Variable]
+    )
+
+    # The variables that keep a parameter (Stored), nil where the checker
+    # failed on a file, whose writes it did not give.
+    # @rbs keeping: Keeping?
+    # @rbs methods: Hash[String, Array[Needs::Method]]
+    # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
+    # @rbs writer: Signatures::Writer
+    # @rbs texts: Hash[String, String] -- every text of the app
+    #: (Keeping?, Hash[String, Array[Needs::Method]], ^(String, Prism::CallNode) -> Array[String], Signatures::Writer, Hash[String, String]) -> Stored?
+    def stored(keeping, methods, targets, writer, texts)
+      return nil if keeping.nil?
+
+      stores, written = Stored.marked(methods, keeping.assignments)
+      return nil if stores.empty?
+
+      Stored.new(stores, keeping.decide.call(written), methods, keeping.readers, targets, ->(owner) { writer.sharing(owner) }, publics: ->(owner) { writer.publics(owner) }, texts:)
+    end
+
     # The decisions with the union of its literals for each method whose
     # every exit is one (LiteralEnds). It comes last, so no other type stands
     # on a union, and only those stay that no line of a check speaks against
@@ -4151,9 +4188,10 @@ module Sigfactory
     # @rbs doubted: Set[[String, Integer]]
     # @rbs moved: Set[[String, Integer]] -- see Interfaces.targets
     # @rbs replaceable: Hash[[String, Integer], String]
+    # @rbs keeping: Keeping?
     # @rbs &check: (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]]
-    #: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
-    def interfaces(decisions, writer, facts, methods, texts, apart, calls, doubted, moved, replaceable, &check)
+    #: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String], Keeping?) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
+    def interfaces(decisions, writer, facts, methods, texts, apart, calls, doubted, moved, replaceable, keeping, &check)
       known = writer.asked(methods, decisions)
       methods_of = Needs.new(texts, ->(_, _) { [] }).methods
       methods_of.each do |key, found|
@@ -4177,10 +4215,11 @@ module Sigfactory
       handed.hear(check.call(decisions.with(interfaces: marked)).fetch(1)) unless marked.empty?
       listed = LibraryPlaces.new(LibraryPlaces::RUBY + Contracts.places(@contracts, facts.bodies))
       library = ->(key, place) { listed.at(key, place) } #: ^(String, Needs::place) -> LibraryPlaces::Place?
+      stored = stored(keeping, methods_of, targets, writer, whole)
       told = Interfaces.narrowed(calls, doubted)
-      needs = Needs.new(texts, targets, once:, replaced:, takes:, library:, told:, wants: ->(path, call, spots) { hand ? handed.types(path, call, spots) : [] })
+      needs = Needs.new(texts, targets, once:, replaced:, takes:, library:, told:, stored:, wants: ->(path, call, spots) { hand ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
-                                                 narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), library:)
+                                                 narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), library:, stored:)
       only = lambda do |key, place|
         found = methods_of.fetch(key, [])
         !found.empty? && found.all? { |each| (name = Needs.places(each.node)[place]) && handed.only?(each, name) }
@@ -4520,7 +4559,7 @@ module Sigfactory
         end,
         interfaces: found.fetch("interfaces", []).map do
           Interfaces::Decision.new(owner: _1.fetch("owner"), method: _1.fetch("method"), parameter: _1.fetch("parameter"), asks: _1.fetch("asks"), passes: _1.fetch("passes"),
-                                   body: _1.fetch("body"), given: _1.fetch("given").map { |each| Interfaces::Given.new(flag: each.fetch("flag"), truth: each.fetch("truth"), omitted: each.fetch("omitted"), asks: each.fetch("asks"), passes: each.fetch("passes")) }, block: _1.fetch("block"), path: _1.fetch("path"), line: _1.fetch("line"), reason: _1["reason"])
+                                   body: _1.fetch("body"), given: _1.fetch("given").map { |each| Interfaces::Given.new(flag: each.fetch("flag"), truth: each.fetch("truth"), omitted: each.fetch("omitted"), asks: each.fetch("asks"), passes: each.fetch("passes")) }, block: _1.fetch("block"), kept: _1["kept"] == true, path: _1.fetch("path"), line: _1.fetch("line"), reason: _1["reason"])
         end
       )
     rescue JSON::ParserError, KeyError, NoMethodError, TypeError
@@ -4791,20 +4830,21 @@ module Sigfactory
       takes = ->(each) { (type = Interfaces.top?(each) && Interfaces.type(each, names)) ? { takes: type } : {} } #: ^(Interfaces::Decision) -> Hash[Symbol, String]
       wide = decisions.interfaces.to_h { |each| [[each.owner, each.method, each.parameter], takes.call(each)] } #: Hash[[String, String, String], Hash[Symbol, String]]
       handed = decisions.interfaces.select { Interfaces.handed_on?(_1) }.to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
+      kept = decisions.interfaces.select(&:kept).to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
       # A row that the calls gave no type keeps its reason beside the
       # interface, or beside the mark that it takes any value: no call
       # decided it.
       parameters = decisions.parameters.map do |each|
         spot = [each.owner, each.method, each.parameter] #: [String, String, String]
         type = needed[spot]
-        if type then each.to_h.merge(interface: type, **(handed.include?(spot) ? { handed_on: true } : {}))
+        if type then each.to_h.merge(interface: type, **(handed.include?(spot) ? { handed_on: true } : {}), **(kept.include?(spot) ? { kept: true } : {}))
         elsif each.type.nil? && free.include?(spot) then each.to_h.merge(any: true, **wide.fetch(spot))
         else each.to_h
         end
       end
       written = { key: key, methods: decisions.methods.map { |decision| decision.pure ? decision.to_h : decision.to_h.except(:pure) }, variables: decisions.variables.map(&:to_h),
                   parameters: parameters, hypotheses: @hypotheses } #: Hash[Symbol, untyped]
-      written[:interfaces] = decisions.interfaces.map { |each| each.to_h.merge(given: each.given.map(&:to_h), **(Interfaces.any?(each) ? { any: true } : {}), **takes.call(each)) } unless decisions.interfaces.empty?
+      written[:interfaces] = decisions.interfaces.map { |each| (each.kept ? each.to_h : each.to_h.except(:kept)).merge(given: each.given.map(&:to_h), **(Interfaces.any?(each) ? { any: true } : {}), **takes.call(each)) } unless decisions.interfaces.empty?
       text = JSON.pretty_generate(written)
       File.write(path, "#{text}\n")
     end

@@ -269,7 +269,9 @@ module Sigfactory
         unless asked.empty?
           classes, needs = asked.select { Interfaces.at_every_call?(_1) }.partition { Interfaces.taken?(_1) }
           handed, needs = needs.partition { Interfaces.handed_on?(_1) }
+          kept, needs = needs.partition(&:kept)
           said << "gave #{count(needs.size, "parameter")} an interface of what the body needs" \
+                  "#{", #{kept.size} one of what the object needs" unless kept.empty?}" \
                   "#{", #{classes.size} the class that a library takes" unless classes.empty?}#{", #{handed.size} the type of the place it is handed on to" unless handed.empty?}; " \
                   "#{asked.count { Interfaces.any?(_1) }} more take any value"
         end

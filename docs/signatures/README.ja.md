@@ -395,6 +395,51 @@ interface のメソッドを持たない値を渡した呼び出しは例外に�
 - Rails アプリではないプロジェクトでは、つけません。ライブラリのシグネチャが、動く値までエラーにすることがあります。アプリならそれが呼び出し側に出ますが、gem の呼び出し側は手元にないからです。
 - `sigfactory rbs` はこうした引数の数を出力します。`.sigfactory/results.json` では、引数が必要とするものの中に、先頭に `=` をつけた型が入ります。
 
+#### インスタンス変数に入れた値
+
+```ruby
+class EmailSettings
+  def initialize(env) = @env = env
+  def from_address = @env["MAILER_FROM_ADDRESS"].presence
+end
+
+class ReceiptMailer < ApplicationMailer
+  def receipt(customer)
+    @customer = customer
+    mail(to: @customer.email)
+  end
+end
+```
+
+```rbs
+def initialize: (::Sigfactory::_Needs_index env) -> void
+def receipt: (::Sigfactory::_Needs_email customer) -> untyped
+```
+
+変数を読むことを、引数を読むこととして数えます。
+次の3つの場合があります。
+
+- **値を入れた実行の中で、その値を使う場合**です。
+  `receipt` がこれに当たります。
+  `attr_reader` を通しても、自分のメソッドを呼んだ先でも、`Import::Avatar.new(user).attach` のようにその場で作ったオブジェクトの中でもかまいません。
+  意味はほかの interface と同じで、そのメソッドを持たない値を渡した呼び出しは、正常に終わりません。
+- **クラスのどのメソッドも、変数に何も求めない場合**です。
+  引数はどんな値でも受け取ります。
+  そのような引数と同じ型、つまり `top` か、どのオブジェクトも持つメソッドだけの interface を書きます。
+- **オブジェクトの別のメソッドだけが使う場合**です。
+  `from_address` がこれに当たります。
+  `EmailSettings.new(nil)` は例外を出さないので、言えることは弱くなります。
+  そのような値で作ったオブジェクトには、正常に終わらない public メソッドがある、という意味です。
+  interface には、それぞれの public メソッドが必ず呼ぶメソッドを書きます。
+  `sigfactory check` がこれを理由に呼び出しを報告することはありません。
+  ほかの値を渡すかもしれない呼び出しがあれば、interface のほうを外します。
+  `sigfactory rbs` が個数を表示し、`.sigfactory/results.json` では `kept` の印が付きます。
+
+どの場合も、変数に届く書き込みがその1つだけであることが条件です。
+クラス自身、上と下のクラス、取り込んだモジュール、属性の writer、コードが計算した名前による書き込みを調べます。
+`initialize` 以外のメソッドが値を入れた場合は、ほかのコードが動く前の読み取りだけを数えます。
+そのコードが、同じオブジェクトで同じメソッドをもう一度実行するかもしれないからです。
+
 #### ある道でだけ多くを求める本体
 
 ```ruby
