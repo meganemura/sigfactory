@@ -69,7 +69,7 @@ theorem assignment_complete (e : Emission.Evidence) (out results : Keys) (xs : L
 private def acceptsUpdate (arms : List String) (permitted := false) :=
   let e : Emission.Evidence := ⟨fun _ => [], [], fun _ => [arms], fun _ => []⟩
   let keys := ["Item#update"]
-  let a : Assignments := ⟨[("id", "::Integer")], [], [], permitted⟩
+  let a : Assignments := ⟨[("id", "::Integer")], [], [], permitted, []⟩
   checkAll e keys keys [⟨⟨"Item", ["id"], [], []⟩, .assignment .update a⟩]
 
 private def kwArm := "(?id: ::Integer) -> bool?"
