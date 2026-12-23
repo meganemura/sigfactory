@@ -328,6 +328,12 @@ module Sigfactory
     # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.analyze: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
 
+    # Whether each line of the text that names class_methods calls it with
+    # a block, so the text gives no other body to Active Support's method.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.concern_blocks?: (String) -> bool
+
     # The statements that give a def of their class another name.
     COPIES: Array[String]
 
@@ -1072,10 +1078,14 @@ module Sigfactory
       # : (String) -> Array[String]
       def ending: (String) -> Array[String]
 
+      # Whether the texts leave Active Support's class_methods as it is.
+      attr_reader blocks: bool
+
       # @rbs trees: Array[Prism::Node]
       # @rbs handed: Hash[Prism::Node, Array[String]]
-      # : (Array[Prism::Node], ?Hash[Prism::Node, Array[String]]) -> void
-      def initialize: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]]) -> void
+      # @rbs blocks: bool
+      # : (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool) -> void
+      def initialize: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool) -> void
 
       # The classes and modules that extend one of the modules, with the
       # extenders of each module that includes it, or nil where an extend
@@ -1308,6 +1318,8 @@ module Sigfactory
       @handed: Hash[Prism::Node, Array[String]]
 
       @def: Prism::DefNode?
+
+      @concern: String?
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -1584,6 +1596,11 @@ module Sigfactory
       # @rbs scope: Scope
       # : (Symbol, Prism::Node?, Scope) -> [Array[String]?, bool?]
       def body_owners: (Symbol, Prism::Node?, Scope) -> [ Array[String]?, bool? ]
+
+      # Whether a statement of the module's body makes it a concern.
+      # @rbs node: Prism::ModuleNode
+      # : (Prism::ModuleNode) -> bool
+      def concern?: (Prism::ModuleNode) -> bool
 
       # The nesting entry for a block that runs on the owners: any, none,
       # or each that a constant may name.

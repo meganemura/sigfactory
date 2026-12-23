@@ -426,7 +426,7 @@ module Sigfactory
       procs = runner_objects?(trees.map(&:last))
       unnamed = unnamed_procs(trees, templates)
       found = [] #: Array[Definition]
-      hierarchy = Hierarchy.new(trees.map(&:last), handed)
+      hierarchy = Hierarchy.new(trees.map(&:last), handed, blocks: texts.each_value.all? { concern_blocks?(_1) })
       prepends = [] #: Array[[Definition, Array[String]?]]
       assigned = assigned_constants(trees.map(&:last))
       wild = [] #: Array[String]
@@ -456,6 +456,16 @@ module Sigfactory
         named = prepended(found, prepends, hierarchy)
       end
       [named, aliases, wild]
+    end
+
+    # Whether each line of the text that names class_methods calls it with
+    # a block, so the text gives no other body to Active Support's method.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.concern_blocks?(text)
+      return true unless text.include?("class_methods")
+
+      text.each_line.all? { |line| !line.match?(/\bclass_methods\b/) || line.match?(/\A\s*(?:#|class_methods (?:do|\{)[^:"'%]*\Z)/) }
     end
 
     # The statements that give a def of their class another name.
@@ -2104,10 +2114,15 @@ end
         (@endings ||= (@defined | @classes).group_by { _1.split("::").last.to_s }).fetch(path.split("::").last.to_s, [])
       end
 
+      # Whether the texts leave Active Support's class_methods as it is.
+      attr_reader :blocks #: bool
+
       # @rbs trees: Array[Prism::Node]
       # @rbs handed: Hash[Prism::Node, Array[String]]
-      #: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]]) -> void
-      def initialize(trees, handed = {})
+      # @rbs blocks: bool
+      #: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]], ?blocks: bool) -> void
+      def initialize(trees, handed = {}, blocks: false)
+        @blocks = blocks
         @handed = handed
         @held = HeldConstants.new(trees)
         @renamed = false
@@ -2703,6 +2718,7 @@ end
       # @rbs @macros: Hash[Symbol, Array[Array[Prism::Node]]]?
       # @rbs @handed: Hash[Prism::Node, Array[String]]
       # @rbs @def: Prism::DefNode?
+      # @rbs @concern: String?
 
       # at is the call whose string this walk reads, where each definition
       # is placed, none of them a def of the file's.
@@ -2728,6 +2744,7 @@ end
         @prepends = prepends
         @pathed = 0
         @scopes = 0
+        @concern = nil
         # Whether self is the class or module whose body is innermost, as
         # in a body inside a block, which still opens that class.
         @body = false
@@ -2817,10 +2834,11 @@ end
           pathed = path.is_a?(Prism::ConstantPathNode) && (path.parent.nil? || !nesting.empty?)
           @pathed += 1 if pathed
           @scopes += 1
-          body = @body
+          body, concern = @body, @concern
           @body = true
+          @concern = (inner.last if !held && node.is_a?(Prism::ModuleNode) && concern?(node))
           node.compact_child_nodes.each { visit(_1, scope.with(nesting: inner, singleton: false, instance: false, own: nil, space:, held:)) }
-          @body = body
+          @body, @concern = body, concern
           @pathed -= 1 if pathed
           @scopes -= 1
           return
@@ -2892,7 +2910,10 @@ end
           arguments = node.arguments
           block = node.block
           if Redefined::HOOKS.include?(node.name) && block && !receiver
-            visit(block, scope.with(nesting: nesting + [Redefined::ANY], singleton: false, settled: false, instance: false, own: nil, space: "module"))
+            # A concern runs the block of class_methods once, in the module
+            # that it keeps under this name.
+            home = node.name == :class_methods && @concern == nesting.last && @body && @hierarchy.blocks && !@hierarchy.assigned?("ClassMethods")
+            visit(block, scope.with(nesting: nesting + [home ? "#{nesting.last}::ClassMethods" : Redefined::ANY], singleton: false, settled: false, instance: false, own: nil, space: "module"))
             return
           end
           # `send(:class_eval, ...)` runs as `class_eval(...)` does.
@@ -3839,6 +3860,17 @@ end
           return [owners, Redefined.side(owners, true)]
         end
         [owners_of(receiver, scope), %i[instance_eval instance_exec].include?(called) ? nil : false]
+      end
+
+      # Whether a statement of the module's body makes it a concern.
+      # @rbs node: Prism::ModuleNode
+      #: (Prism::ModuleNode) -> bool
+      def concern?(node)
+        body = node.body
+        body.is_a?(Prism::StatementsNode) && body.body.any? do |each|
+          each.is_a?(Prism::CallNode) && each.name == :extend && each.receiver.nil? &&
+            (each.arguments&.arguments || []).map { Outline.written(_1)&.delete_prefix("::") } == ["ActiveSupport::Concern"]
+        end
       end
 
       # The nesting entry for a block that runs on the owners: any, none,

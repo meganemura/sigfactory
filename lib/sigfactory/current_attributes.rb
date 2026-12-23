@@ -158,6 +158,8 @@ module Sigfactory
             known.each_key { found[_1] ||= "#{at} takes the class of every such class" }
           end
           last.fetch(name.to_s, []).each do |owner|
+            next if node.is_a?(Prism::ConstantPathNode) && another?(node, owner, texts)
+
             found[owner] ||= "#{at} does more with #{owner} than read and write it" unless plain_mention?(node, parent, above, known.fetch(owner))
           end
           if node.is_a?(Prism::ClassNode) && (owners = last[node.constant_path.slice.split("::").last.to_s])
@@ -168,6 +170,42 @@ module Sigfactory
         end
       end
       found
+    end
+
+    # Whether a path names another class than the owner at the top, as
+    # `ActiveStorage::Current` does: Ruby looks a path up in what stands
+    # before it, and finds a constant of the top there only through Object.
+    # The names before it may be Object where a text writes one of them.
+    # @rbs node: Prism::ConstantPathNode
+    # @rbs owner: String
+    # @rbs texts: Hash[String, String]
+    #: (Prism::ConstantPathNode, String, Hash[String, String]) -> bool
+    def self.another?(node, owner, texts)
+      parent = node.parent or return false
+      before = Outline.written(parent).to_s.split("::").reject(&:empty?)
+      return false if owner.delete_prefix("::").include?("::") || before.empty? || before.include?("Object")
+
+      named = /\b(?:#{Regexp.union(before)})\b/
+      set = /\bconst_set\b(?!\W+(?!(?:#{Regexp.union(before)})\b)[A-Z]\w*\W*,)/
+      texts.none? { |_, text| text.match?(set) || (text.match?(named) && writes_constant?(text, before)) }
+    end
+
+    # Whether a text writes a constant of one of the names.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    #: (String, Array[String]) -> bool
+    def self.writes_constant?(text, names)
+      pending = [Prism.parse(text).value] #: Array[Prism::Node]
+      pending.any? do |node|
+        pending.concat(node.compact_child_nodes)
+        case node
+        when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode,
+             Prism::ConstantPathTargetNode
+          names.include?(node.name.to_s)
+        when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathAndWriteNode
+          names.include?(node.target.name.to_s)
+        end
+      end
     end
 
     # Whether a mention of the class only names it to read an attribute, to

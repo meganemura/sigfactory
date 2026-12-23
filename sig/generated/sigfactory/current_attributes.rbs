@@ -128,6 +128,22 @@ module Sigfactory
     # : (Hash[String, String], Hash[String, Set[String]]) -> Hash[String, String]
     def self.loose: (Hash[String, String], Hash[String, Set[String]]) -> Hash[String, String]
 
+    # Whether a path names another class than the owner at the top, as
+    # `ActiveStorage::Current` does: Ruby looks a path up in what stands
+    # before it, and finds a constant of the top there only through Object.
+    # The names before it may be Object where a text writes one of them.
+    # @rbs node: Prism::ConstantPathNode
+    # @rbs owner: String
+    # @rbs texts: Hash[String, String]
+    # : (Prism::ConstantPathNode, String, Hash[String, String]) -> bool
+    def self.another?: (Prism::ConstantPathNode, String, Hash[String, String]) -> bool
+
+    # Whether a text writes a constant of one of the names.
+    # @rbs text: String
+    # @rbs names: Array[String]
+    # : (String, Array[String]) -> bool
+    def self.writes_constant?: (String, Array[String]) -> bool
+
     # Whether a mention of the class only names it to read an attribute, to
     # write one, to call a method of its own, or to open its body. The
     # checker lists no call of the writer for `Current.user ||= one` or
