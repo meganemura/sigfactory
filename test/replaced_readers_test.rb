@@ -193,8 +193,8 @@ class ReplacedReadersTest < Minitest::Test
     ["Report.singleton_class.prepend(Odd)", "class Report\n  class << self\n    prepend Odd\n  end\nend", "class Coupon\n  prepend Odd\nend", "Coupon.class_eval { prepend Odd }",
      "class << Report\n  prepend Odd\nend", "class Late\n  class << Report\n    prepend Odd\n  end\nend"].each do |text|
       assert_equal READERS, found(odd + text, ran: false).keys, text
-      # A prepend in the body of the method's own class counts either way.
-      assert_empty found(odd + text), text unless text.start_with?("class Coupon")
+      # A prepend that names the method's own class counts either way.
+      assert_empty found(odd + text), text unless text.start_with?("class Coupon", "Report.singleton_class")
     end
     assert_equal READERS, found("#{odd}Coupon.prepend(Odd)", path: "lib/tasks/late.rake").keys
     assert_equal READERS, found("#{odd}Coupon.prepend(Odd)", path: "config/environments/production.rb").keys

@@ -133,6 +133,10 @@ module Sigfactory
     def self.running(key, file, source, root)
       match = KEY.match(key) or return ["unsettled", "the nesting names no class or module"]
       owner = constant(match[1].to_s) or return ["unloaded", "the app cannot load #{match[1]}"]
+      # A def in the block of `Name = Struct.new(...) do` is that class's.
+      Bodies.made_in(source, key).each do |name|
+        owner = constant("#{Module.instance_method(:name).bind_call(owner)}::#{name}") or return ["unloaded", "the app cannot load #{match[1]}::#{name}"]
+      end
       target = defining(owner, match[4].to_s.to_sym)
       target = Kernel.instance_method(:singleton_class).bind_call(owner) if match[2] || match[3] == "."
       # This def sits in config.instance_exec. The receiver is the

@@ -1,0 +1,888 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "git_hub_bub/git_hub_responses: GitHubBub::<<self#delete",
+      "premises": [
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub.rb",
+          "key": "GitHubBub::<<self#delete@0",
+          "bodies": [
+            "08e39c8bdf1c39fe0a2c8eae5ab55ef50b5bb2843b49385309289001a2b773aa"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request.delete@0",
+          "bodies": [
+            "62603a3482427dacacd3a90acbf2dceb18a522c1f1d533e1d60449c0489bd845"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request#delete@0",
+          "bodies": [
+            "3188954b92b62144b8285a23ca6d676560bc6e2429c88c8d5f6371b22f7a40b4"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request#wrap_request@0",
+          "bodies": [
+            "c78b42a01578a50ee89826ee08a7d64844fe31b3ba46b805386a32388f822999"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/response.rb",
+          "key": "GitHubBub::Response.create@0",
+          "bodies": [
+            "f6df2d9daa5f91d1c7fb36190c4a4855c6acddaea24b8efa62728879b72093f0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rrrretry",
+          "path": "lib/rrrretry.rb",
+          "key": "Enumerable#retry@0",
+          "bodies": [
+            "639ca69a9011907719d605cd123ff51bd7dd2e5d1c98495bd65c242a584cf8be"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "GitHubBub::<<self",
+          "name": "delete",
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub.rb",
+          "shape": "(*untyped args)",
+          "type": "(*untyped args) -> ::GitHubBub::Response",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "retried_requests",
+          "answered_by": null,
+          "by": [
+            "GitHubBub::<<self#delete",
+            "GitHubBub::Request.delete",
+            "GitHubBub::Request#delete",
+            "GitHubBub::Request#wrap_request",
+            "GitHubBub::Response.create",
+            "Enumerable#retry"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application gives the methods that this contract reads another body, or changes GitHubBub::Request::RETRIES after the boot"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "git_hub_bub/git_hub_responses: GitHubBub::<<self#get",
+      "premises": [
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub.rb",
+          "key": "GitHubBub::<<self#get@0",
+          "bodies": [
+            "3265022f9abe69b705cb3b5bbb50678a65bf41cec21786d4d118cc60255c340f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request.get@0",
+          "bodies": [
+            "b3c888afa0ad0db53b7e75a43f7f09d43c943b2f88fe70d20f5278cc0b3d5c46"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request#get@0",
+          "bodies": [
+            "3558e1469f32893ef5d835f7fe47c7be109a4776203393cf016f15a5a57a3a23"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request#wrap_request@0",
+          "bodies": [
+            "c78b42a01578a50ee89826ee08a7d64844fe31b3ba46b805386a32388f822999"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/response.rb",
+          "key": "GitHubBub::Response.create@0",
+          "bodies": [
+            "f6df2d9daa5f91d1c7fb36190c4a4855c6acddaea24b8efa62728879b72093f0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rrrretry",
+          "path": "lib/rrrretry.rb",
+          "key": "Enumerable#retry@0",
+          "bodies": [
+            "639ca69a9011907719d605cd123ff51bd7dd2e5d1c98495bd65c242a584cf8be"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "GitHubBub::<<self",
+          "name": "get",
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub.rb",
+          "shape": "(*untyped args)",
+          "type": "(*untyped args) -> ::GitHubBub::Response",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "retried_requests",
+          "answered_by": null,
+          "by": [
+            "GitHubBub::<<self#get",
+            "GitHubBub::Request.get",
+            "GitHubBub::Request#get",
+            "GitHubBub::Request#wrap_request",
+            "GitHubBub::Response.create",
+            "Enumerable#retry"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application gives the methods that this contract reads another body, or changes GitHubBub::Request::RETRIES after the boot"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "git_hub_bub/git_hub_responses: GitHubBub::<<self#head",
+      "premises": [
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub.rb",
+          "key": "GitHubBub::<<self#head@0",
+          "bodies": [
+            "97f6918d07801aa58b443fb0ba79eff4f8869e5d1b4b57420c4287ffbf75d33e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request.head@0",
+          "bodies": [
+            "16f2474cea6c54c2599473dee22f8e5467b46ae32f529ed0e1b1f7dd1fac2de7"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request#head@0",
+          "bodies": [
+            "9548600c959365c8140a810ae19486aaee4fff8533dbf6c274fd3f3bd8725671"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request#wrap_request@0",
+          "bodies": [
+            "c78b42a01578a50ee89826ee08a7d64844fe31b3ba46b805386a32388f822999"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/response.rb",
+          "key": "GitHubBub::Response.create@0",
+          "bodies": [
+            "f6df2d9daa5f91d1c7fb36190c4a4855c6acddaea24b8efa62728879b72093f0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rrrretry",
+          "path": "lib/rrrretry.rb",
+          "key": "Enumerable#retry@0",
+          "bodies": [
+            "639ca69a9011907719d605cd123ff51bd7dd2e5d1c98495bd65c242a584cf8be"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "GitHubBub::<<self",
+          "name": "head",
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub.rb",
+          "shape": "(*untyped args)",
+          "type": "(*untyped args) -> ::GitHubBub::Response",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "retried_requests",
+          "answered_by": null,
+          "by": [
+            "GitHubBub::<<self#head",
+            "GitHubBub::Request.head",
+            "GitHubBub::Request#head",
+            "GitHubBub::Request#wrap_request",
+            "GitHubBub::Response.create",
+            "Enumerable#retry"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application gives the methods that this contract reads another body, or changes GitHubBub::Request::RETRIES after the boot"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "git_hub_bub/git_hub_responses: GitHubBub::<<self#patch",
+      "premises": [
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub.rb",
+          "key": "GitHubBub::<<self#patch@0",
+          "bodies": [
+            "6aed4979439dd01aa81509d942561445624ba695a9b4f6c6bf2eee3086224aee"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request.patch@0",
+          "bodies": [
+            "f077a3a9f85783ac4f1c568081b2a4b9e0914a17e553a0515559763a224687fc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request#patch@0",
+          "bodies": [
+            "3c6f3ba10dab4353fb82cc9beee309b2691822f24ec90457464d6ecc495341f2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request#wrap_request@0",
+          "bodies": [
+            "c78b42a01578a50ee89826ee08a7d64844fe31b3ba46b805386a32388f822999"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/response.rb",
+          "key": "GitHubBub::Response.create@0",
+          "bodies": [
+            "f6df2d9daa5f91d1c7fb36190c4a4855c6acddaea24b8efa62728879b72093f0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rrrretry",
+          "path": "lib/rrrretry.rb",
+          "key": "Enumerable#retry@0",
+          "bodies": [
+            "639ca69a9011907719d605cd123ff51bd7dd2e5d1c98495bd65c242a584cf8be"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "GitHubBub::<<self",
+          "name": "patch",
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub.rb",
+          "shape": "(*untyped args)",
+          "type": "(*untyped args) -> ::GitHubBub::Response",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "retried_requests",
+          "answered_by": null,
+          "by": [
+            "GitHubBub::<<self#patch",
+            "GitHubBub::Request.patch",
+            "GitHubBub::Request#patch",
+            "GitHubBub::Request#wrap_request",
+            "GitHubBub::Response.create",
+            "Enumerable#retry"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application gives the methods that this contract reads another body, or changes GitHubBub::Request::RETRIES after the boot"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "git_hub_bub/git_hub_responses: GitHubBub::<<self#post",
+      "premises": [
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub.rb",
+          "key": "GitHubBub::<<self#post@0",
+          "bodies": [
+            "48c7bc9ac98f787ed0314c80de24b954dd7455a1200485903af1494e5b80561b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request.post@0",
+          "bodies": [
+            "0232652c994efe5477f56cc3d015a2268c6dd693911b712e530da5d90f1b53ea"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request#post@0",
+          "bodies": [
+            "6a0920aace605b83a9634797dcac7ae7c239c70a87deafc524b1b84085668a08"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request#wrap_request@0",
+          "bodies": [
+            "c78b42a01578a50ee89826ee08a7d64844fe31b3ba46b805386a32388f822999"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/response.rb",
+          "key": "GitHubBub::Response.create@0",
+          "bodies": [
+            "f6df2d9daa5f91d1c7fb36190c4a4855c6acddaea24b8efa62728879b72093f0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rrrretry",
+          "path": "lib/rrrretry.rb",
+          "key": "Enumerable#retry@0",
+          "bodies": [
+            "639ca69a9011907719d605cd123ff51bd7dd2e5d1c98495bd65c242a584cf8be"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "GitHubBub::<<self",
+          "name": "post",
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub.rb",
+          "shape": "(*untyped args)",
+          "type": "(*untyped args) -> ::GitHubBub::Response",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "retried_requests",
+          "answered_by": null,
+          "by": [
+            "GitHubBub::<<self#post",
+            "GitHubBub::Request.post",
+            "GitHubBub::Request#post",
+            "GitHubBub::Request#wrap_request",
+            "GitHubBub::Response.create",
+            "Enumerable#retry"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application gives the methods that this contract reads another body, or changes GitHubBub::Request::RETRIES after the boot"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "git_hub_bub/git_hub_responses: GitHubBub::<<self#put",
+      "premises": [
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub.rb",
+          "key": "GitHubBub::<<self#put@0",
+          "bodies": [
+            "1394643078453c483b5a2f41c04fa1a590cfbe199ba9ced0c8b30681e4c68ea5"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request.put@0",
+          "bodies": [
+            "5a74d4df2e513ab3d43b51975689b86c78015ff161e939eaf0e0920306d60000"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request#put@0",
+          "bodies": [
+            "753168bf453d9358c3efe0882912d1bfd3bd5688cf53405f2478e565a8d30811"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request#wrap_request@0",
+          "bodies": [
+            "c78b42a01578a50ee89826ee08a7d64844fe31b3ba46b805386a32388f822999"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/response.rb",
+          "key": "GitHubBub::Response.create@0",
+          "bodies": [
+            "f6df2d9daa5f91d1c7fb36190c4a4855c6acddaea24b8efa62728879b72093f0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rrrretry",
+          "path": "lib/rrrretry.rb",
+          "key": "Enumerable#retry@0",
+          "bodies": [
+            "639ca69a9011907719d605cd123ff51bd7dd2e5d1c98495bd65c242a584cf8be"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "GitHubBub::<<self",
+          "name": "put",
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub.rb",
+          "shape": "(*untyped args)",
+          "type": "(*untyped args) -> ::GitHubBub::Response",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "retried_requests",
+          "answered_by": null,
+          "by": [
+            "GitHubBub::<<self#put",
+            "GitHubBub::Request.put",
+            "GitHubBub::Request#put",
+            "GitHubBub::Request#wrap_request",
+            "GitHubBub::Response.create",
+            "Enumerable#retry"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application gives the methods that this contract reads another body, or changes GitHubBub::Request::RETRIES after the boot"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "git_hub_bub/git_hub_responses: GitHubBub::<<self#valid_token?",
+      "premises": [
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub.rb",
+          "key": "GitHubBub::<<self#valid_token?@0",
+          "bodies": [
+            "f38e9648266bade1f2e846c655437c75249469785b2e289815ad40c66e9af8c1"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request.get@0",
+          "bodies": [
+            "b3c888afa0ad0db53b7e75a43f7f09d43c943b2f88fe70d20f5278cc0b3d5c46"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request#get@0",
+          "bodies": [
+            "3558e1469f32893ef5d835f7fe47c7be109a4776203393cf016f15a5a57a3a23"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/request.rb",
+          "key": "GitHubBub::Request#wrap_request@0",
+          "bodies": [
+            "c78b42a01578a50ee89826ee08a7d64844fe31b3ba46b805386a32388f822999"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/response.rb",
+          "key": "GitHubBub::Response.create@0",
+          "bodies": [
+            "f6df2d9daa5f91d1c7fb36190c4a4855c6acddaea24b8efa62728879b72093f0"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "rrrretry",
+          "path": "lib/rrrretry.rb",
+          "key": "Enumerable#retry@0",
+          "bodies": [
+            "639ca69a9011907719d605cd123ff51bd7dd2e5d1c98495bd65c242a584cf8be"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "GitHubBub::<<self",
+          "name": "valid_token?",
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub.rb",
+          "shape": "(untyped token)",
+          "type": "(untyped token) -> (::GitHubBub::Response | false | nil)",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "retried_requests",
+          "answered_by": null,
+          "by": [
+            "GitHubBub::<<self#valid_token?",
+            "GitHubBub::Request.get",
+            "GitHubBub::Request#get",
+            "GitHubBub::Request#wrap_request",
+            "GitHubBub::Response.create",
+            "Enumerable#retry"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application gives the methods that this contract reads another body, or changes GitHubBub::Request::RETRIES after the boot"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "git_hub_bub/git_hub_responses: GitHubBub::Response#first_page?",
+      "premises": [
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/response.rb",
+          "key": "GitHubBub::Response#first_page?@0",
+          "bodies": [
+            "6dc445ea638477ccef569d90253934f75084f91178948e2deebecb50b1024efc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "GitHubBub::Response",
+          "name": "first_page?",
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/response.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "GitHubBub::Response#first_page?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application gives the methods that this contract reads another body, or changes GitHubBub::Request::RETRIES after the boot"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "git_hub_bub/git_hub_responses: GitHubBub::Response#last_page?",
+      "premises": [
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/response.rb",
+          "key": "GitHubBub::Response#last_page?@0",
+          "bodies": [
+            "54aac2fa01d01e8f6284e2f4727b58ad887f08d31e160f786de060ea42c4cc8e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/response.rb",
+          "key": "GitHubBub::Response#page_number_from_url@0",
+          "bodies": [
+            "92a6b1072d3eb8c969fc6818ba59b93e8b80a2600cfea39048c1688baf2b706a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "GitHubBub::Response",
+          "name": "last_page?",
+          "gem": "git_hub_bub",
+          "path": "lib/git_hub_bub/response.rb",
+          "shape": "()",
+          "type": "() -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "GitHubBub::Response#last_page?",
+            "GitHubBub::Response#page_number_from_url"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no file of the application gives the methods that this contract reads another body, or changes GitHubBub::Request::RETRIES after the boot"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

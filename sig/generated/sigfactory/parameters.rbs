@@ -84,7 +84,11 @@ module Sigfactory
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
     # whose self may be any object. A "run" name is a word of a string that
-    # is run as code, nil where the text does not give the string.
+    # is run as code, nil where the text does not give the string. An
+    # "again" name is a call of initialize written out, which runs it on an
+    # object that new has built already. A "taker" is a call that takes
+    # `new` as the name of an action (ACTION_TAKERS), and a "given" name is
+    # one that an alias or a delegator makes a method of.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -248,10 +252,9 @@ module Sigfactory
     # @rbs elsewhere: Elsewhere?
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
-    # @rbs new_shape: bool
     # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
-    # : (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?fitted: Array[[Regexp, String]]?) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?fitted: Array[[ Regexp, String ]]?) -> Array[Decision]
+    # : (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?fitted: Array[[Regexp, String]]?) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?fitted: Array[[ Regexp, String ]]?) -> Array[Decision]
 
     # Research, on only with SIGFACTORY_SPELLED_CALLERS=1: what the
     # parameters of a private method take for granted, which a run can
@@ -428,9 +431,8 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs any_receiver: bool
     # @rbs arity: bool
-    # @rbs new_shape: bool
-    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
-    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
+    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool) -> String?
+    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool) -> String?
 
     # Why a call on any receiver may reach a private method: some class, a
     # subclass of the owner for one, makes the name public again. The
@@ -485,7 +487,8 @@ module Sigfactory
     # Whether the call may make an instance of one of the callers other
     # than through their new: `Class.new(C)` makes a class that inherits
     # C's initialize, and `C.allocate` an instance with no initialize run
-    # at all. An untyped class may be any of them.
+    # at all, and `values.to_set(C)` calls C.new in Ruby's own code. An
+    # untyped class may be any of them.
     # @rbs call: Call
     # @rbs callers: Set[String]
     # : (Call, Set[String]) -> bool
@@ -523,6 +526,17 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def self.relay?: (Prism::CallNode) -> bool
 
+    # The keys and the calls of a controller, a route, or a test that take
+    # the name of an action or of a test, and the calls that compare.
+    ACTION_KEYS: Array[String]
+
+    ACTION_TAKERS: Array[String]
+
+    COMPARING: Array[String]
+
+    # The calls that make a method of a name they are given out of another.
+    GIVERS: Array[Symbol]
+
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]
     # @rbs path: String
@@ -532,6 +546,22 @@ module Sigfactory
     # @rbs frame: Frame
     # : (Prism::Node, Array[String], String, Array[Name], bool, String?, Frame) -> void
     def self.walk: (Prism::Node, Array[String], String, Array[Name], bool, String?, Frame) -> void
+
+    # The node, or the parts of it, that may give the name of `new` to
+    # something that calls it, for a node in a place that takes the name of
+    # an action or compares a value. `only: %i[new create]` stands in almost
+    # every controller, and there it names the action. Where the app's own
+    # method takes the value and calls a method by it, that call's name is
+    # computed, and each such call counts by itself.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.unlike_new: (Prism::Node?) -> Array[Prism::Node]
+
+    # The names that the call may give a method it makes: each one it
+    # spells, whichever of them is the new name.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]
+    def self.given_names: (Prism::CallNode) -> Array[String]
 
     # The names of the methods that a write through a reader calls.
     # @rbs node: Prism::Node

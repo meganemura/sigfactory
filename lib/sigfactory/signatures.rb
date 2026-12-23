@@ -13,6 +13,7 @@ require_relative "grouped_scopes"
 require_relative "guards"
 require_relative "helper_self"
 require_relative "test_helper_self"
+require_relative "block_types"
 require_relative "interfaces"
 require_relative "late_changes"
 require_relative "models_below"
@@ -175,8 +176,11 @@ module Sigfactory
     GRAPHQL_MEMBERS = "GraphQL::Schema" #: String
     GRAPHQL_PATH = "_graphql.rbs" #: String
 
+    # The def a method of a model's class starts its queries from.
+    CLASS_ALL = "ActiveRecord::Scoping::Named::ClassMethods#all" #: String
+
     # Finders that can load a partial record from the current scope.
-    RECORD_FINDERS = %w[find find_by find_by! find_signed first first! last last! take take! sole].freeze #: Array[String]
+    RECORD_FINDERS = %w[find find_by find_by! find_signed find_by_token_for first first! last last! take take! sole].freeze #: Array[String]
 
     # A block select reads the loaded records. A loaded pluck can read
     # their nil ids even when the database column cannot store NULL.
@@ -204,7 +208,11 @@ module Sigfactory
 
     # The registry's methods that a model's class defines itself, where
     # Active Record hands the others on to a relation (Querying).
-    OWN_QUERIES = %w[find_signed new create create!].freeze #: Array[String]
+    OWN_QUERIES = %w[new create create!].freeze #: Array[String]
+
+    # The query that each of these runs on the same receiver, whose answer
+    # it gives.
+    RUN_QUERIES = { "find_signed" => "find_by" }.freeze #: Hash[String, String]
 
     # Research: whether group gives the model's grouped relation.
     #: () -> bool
@@ -273,19 +281,19 @@ module Sigfactory
       "library_rich_text" => "sigfactory types it where the body of a rich text is Action Text's own column and its own rules make the text of each node, and here one of them may be another, so it stays untyped",
       "whole_responses" => "sigfactory types it where the library alone makes a response, and here a class of the app or its tests may inherit from ActionDispatch::Response, " \
                            "or a text hands that class on, so it stays untyped",
+      "retried_requests" => "sigfactory types a request that is sent at least once, and here GitHubBub::Request::RETRIES is no Integer above zero, so it stays untyped",
+      "plain_verifiers" => "sigfactory types it by the verifier each model class signs with, and here one is not Active Support's own MessageVerifier, " \
+                           "the app has no secret to make one from, Base64 encodes with another method, or a text names where a class takes one of these from, so it stays untyped",
       "plain_renders" => "sigfactory types a render that passes only template options and Strings, and here a renderer was added under one of those keys " \
                          "(ActionController.add_renderer), or a template under a controller's view paths may end with another value than its buffer " \
                          "(a handler other than Action View's ERB, Builder, and Raw, a `return`, or a write of the buffer), " \
                          "or a file of the app's own may move where a render looks a template up after boot " \
                          "(it names a method of ActionView::ViewPaths or lookup_context, or sends a name it computes), so render stays untyped"
     }.freeze #: Hash[String, String]
-    # The values of the controller renders expansion, none where
-    # SIGFACTORY_CONTROLLER_RENDERS=0 turns them off.
+    # The values of the controller renders expansion.
     # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
     #: (Hash[String, Array[Hash[String, String]]]?) -> Array[Hash[String, String]]
     def self.controller_renders(expansions)
-      return [] if ENV["SIGFACTORY_CONTROLLER_RENDERS"] == "0"
-
       expansions&.fetch("controller_renders", nil) || []
     end
 
@@ -510,6 +518,11 @@ module Sigfactory
     # whose type names `instance` as its self and nowhere else.
     CALLBACK = "^(instance, ?untyped) [self: instance] -> untyped" #: String
 
+    # A proc that ActiveSupport::Rescuable runs on an instance with the
+    # error it took. The instance is a parameter for Steep's sake alone, as
+    # above, and is optional because Rails never hands it over.
+    RESCUER = "^(untyped, ?instance) [self: instance] -> untyped" #: String
+
     # A block that Rails runs on an instance, whatever it takes.
     INSTANCE_BLOCK = "?{ (?) [self: instance] -> untyped }" #: String
 
@@ -521,8 +534,11 @@ module Sigfactory
     # the callback macros hand their filters, their `if:` and `unless:`, and
     # their block to ActiveSupport::Callbacks, which runs a proc with
     # instance_exec; a validation hands its `if:` and `unless:` to the
-    # callback its validator becomes; rescue_from runs its block with
-    # instance_exec. A signature that declares the macro stands as it is.
+    # callback its validator becomes; rescue_from runs its block and the
+    # proc of its `with:` with instance_exec; a job runs the block of queue_as
+    # and of queue_with_priority so when it is asked for its queue, and a
+    # record the block of generates_token_for when it makes the token's
+    # payload. A signature that declares the macro stands as it is.
     # Where none does, the booted app reports the method on the class or
     # module named here, and its signature says so. An override in the
     # app or in another library is another method, which this never types.
@@ -552,7 +568,11 @@ module Sigfactory
       ["ActionMailer::Callbacks::ClassMethods", false, %w[before_deliver after_deliver around_deliver], true, CONDITIONS, true],
       ["ActionCable::Channel::Callbacks::ClassMethods", false,
        %w[before_subscribe after_subscribe before_unsubscribe after_unsubscribe], true, CONDITIONS, true],
-      ["ActiveSupport::Rescuable::ClassMethods", false, %w[rescue_from], false, NO_OPTIONS, true]
+      ["ActionCable::Channel::PeriodicTimers::ClassMethods", false, %w[periodically], false, NO_OPTIONS, true],
+      ["ActiveSupport::Rescuable::ClassMethods", false, %w[rescue_from], false, %w[with], true],
+      ["ActiveJob::QueueName::ClassMethods", false, %w[queue_as], false, NO_OPTIONS, true],
+      ["ActiveJob::QueuePriority::ClassMethods", false, %w[queue_with_priority], false, NO_OPTIONS, true],
+      ["ActiveRecord::TokenFor::ClassMethods", false, %w[generates_token_for], false, NO_OPTIONS, true]
     ].freeze #: Array[[String, bool, Array[String], bool, Array[String], bool]]
 
     # What a mailer's action returns when the class is called. The delivery
@@ -1353,6 +1373,9 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
+      # What a decision holds for a method that gives back its argument.
+      GIVEN = [KeptArguments::TYPE, "#{KeptArguments::TYPE}?"].freeze #: Array[String]
+
       # @rbs @relation_names: Array[String]?
       # @rbs @graphql_names: Array[String]?
       # @rbs @endpoint_names: Array[String]?
@@ -1401,6 +1424,7 @@ module Sigfactory
       # @rbs @holders: Hash[[String, Symbol], Set[[String, Symbol]]]?
       # @rbs @prepended: Set[String]?
       # @rbs @from_calls: Hash[[String, String], Facts::Method]?
+      # @rbs @blocks: Hash[[String, bool, String], Array[String]]
       # @rbs @parameters: Hash[[String, String], Hash[String, String]]
       # @rbs @writer_chains: Array[[Array[String], Array[String]]]?
       # @rbs @record_hosts: Set[String]?
@@ -1624,6 +1648,7 @@ module Sigfactory
           leave(decision.owner.delete_prefix("::"), "parameter #{decision.parameter} of method #{decision.method}", asked && Interfaces.any?(asked) ? Interfaces::ANY : reason)
         end
         needing(decisions.interfaces)
+        @blocks = decisions.blocks.to_h { [[_1.owner, _1.singleton, _1.name], _1.types] }
         decisions.methods.each do |decision|
           reason = decision.reason or next
           leave(decision.owner.delete_prefix("::"), "method #{"self." if decision.singleton}#{decision.name}", reason)
@@ -1667,6 +1692,7 @@ module Sigfactory
           (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] = type if type
         end
         needing(decisions.interfaces)
+        @blocks = decisions.blocks.to_h { [[_1.owner, _1.singleton, _1.name], _1.types] }
         @models = {}
         @shared = {}
         write
@@ -2516,6 +2542,15 @@ module Sigfactory
         @guards.any? { _1.owner == owner && _1.reader == method.name } || Signatures.rich_text_readers(@facts).include?([owner, method.name])
       end
 
+      # What the method hands its block, where that is decided (BlockTypes).
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String?
+      def block_type(owner, method)
+        types = @blocks.fetch(["::#{owner.delete_prefix("::")}", method.singleton, method.name], nil)
+        types && BlockTypes.block(types)
+      end
+
       # The result type the checker's answers give the method of the class
       # or module named, or nil where it stays untyped.
       # @rbs owner: String
@@ -2523,10 +2558,22 @@ module Sigfactory
       #: (String, Facts::Method) -> String?
       def result_type(owner, method)
         type = @results[["::#{owner}", method.singleton, method.name]]&.type or return
+        # It says something only beside the parameter it speaks of (given_type).
+        return if GIVEN.include?(type)
 
         # A union, an intersection, or a proc type is one result only in
         # parentheses.
         Results.arms(type).size > 1 || type.start_with?("^") || type.include?("&") ? "(#{type})" : type
+      end
+
+      # What a method that gives back its argument returns, in the words of
+      # its own type parameter: only its own line declares that one.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> String?
+      def given_type(owner, method)
+        type = @results[["::#{owner}", method.singleton, method.name]]&.type
+        type if GIVEN.include?(type)
       end
 
       # The hypotheses a method's result type stands on, as an annotation:
@@ -3087,19 +3134,20 @@ module Sigfactory
       # of `map(&:to_s)`, and then looks for the first method itself. given
       # holds the last names of the modules that code gives to objects of
       # classes that no fact names, or nil for any (ReplacedCalls#given): the
-      # class of such an object may answer any name first.
+      # class of such an object may answer any name first. The last argument of
+      # the answer says that the object may be of any class.
       # @rbs overrides: Overrides
       # @rbs ran: ^(Redefined::Definition) -> bool
       # @rbs given: Set[String]?
-      #: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[String, bool]]?) -> String?
+      #: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[String, bool]]?, ?bool) -> String?
       def answering_first(overrides, ran, given: Set.new)
         loose = held_by(overrides.loose) #: Set[[String, Symbol]]
         %i[instance singleton].each { |side| overrides.loose.each { loose << [_1, side] } }
         listed = ->(owner, singleton, name) { (namespace_named(owner)&.defined_methods || []).any? { _1.name == name && _1.singleton == singleton } } #: ^(String, bool, String) -> bool
         around = {} #: Hash[[String, bool], [Set[[String, bool]], Set[[String, bool]]]]
-        answers = {} #: Hash[[String, bool, String, Set[[String, bool]]?], String?]
-        lambda do |owner, singleton, name, seen|
-          asked = [owner, singleton, name, seen] #: [String, bool, String, Set[[String, bool]]?]
+        answers = {} #: Hash[[String, bool, String, Set[[String, bool]]?, bool], String?]
+        lambda do |owner, singleton, name, seen, any = true|
+          asked = [owner, singleton, name, seen, any] #: [String, bool, String, Set[[String, bool]]?, bool]
           answers.fetch(asked) do
             own = [owner, singleton ? :singleton : :instance] #: [String, Symbol]
             above, beside = around[[owner, singleton]] ||= surroundings(own)
@@ -3114,10 +3162,23 @@ module Sigfactory
               else
                 found = seen || Set.new #: Set[[String, bool]]
                 open = loose.include?(own) || holders.fetch(own, Set.new).intersect?(loose) || (namespace_named(owner)&.kind == "module" && (given.nil? || given.include?(last_name(owner))))
-                overrides.unlisted(name, above | beside, ->(one, side) { listed.(one, side, name) || found.include?([one, side]) }, ran) || (overrides.anywhere(name) if open)
+                overrides.unlisted(name, above | beside, ->(one, side) { listed.(one, side, name) || found.include?([one, side]) }, ran, of_class: !any && (singleton || other_class?(owner))) || (overrides.anywhere(name) if open)
               end
           end
         end
+      end
+
+      # The classes that an object of a struct is of.
+      OF_STRUCTS = [*OBJECT_ANCESTORS, "BasicObject", "Struct", "Data"].freeze #: Array[String]
+
+      # Whether the name is one of a class that no struct made in place is of.
+      # @rbs name: String
+      #: (String) -> bool
+      def other_class?(name)
+        return false if OF_STRUCTS.include?(name)
+
+        kind = namespace_named(name)&.kind
+        kind ? kind == "class" : @declared.declared?(name) && !@declared.module?(name)
       end
 
       # The classes and modules where Ruby looks for a method from a class or
@@ -3371,6 +3432,24 @@ module Sigfactory
 
           above.none? { |one, way| !%w[Object Kernel BasicObject].include?(one) && names.any? { answers?(one, way, _1) } }
         end
+      end
+
+      # Whether no object of the class answers `to_ary` with a list, where
+      # no text defines one: each class above it is read, and none of the
+      # classes that answer names they do not define (apart) shares an
+      # object with it. Active Record gives its records a `to_ary` that
+      # returns nil.
+      # @rbs name: String
+      # @rbs apart: Array[String]
+      #: (String, Array[String]) -> bool
+      def handed_whole?(name, apart)
+        return true if @facts.model(name)
+        return false if namespace_named(name)&.kind != "class" || outside?(name) || apart.any? { meet?(name, _1, :instance) }
+
+        # What a library mixes into every object cannot answer `to_ary`: no
+        # block would take any value whole.
+        everywhere = lineage(["Object"])
+        ancestors_of(name, false).all? { |above, _| BlockTypes::PLAIN_ROOTS.include?(above) || everywhere.include?(above) || (!namespace_named(above).nil? && !outside?(above)) }
       end
 
       # Whether the class or module named holds a library's module.
@@ -4444,7 +4523,8 @@ module Sigfactory
         index[[owner, name]]
       end
 
-      # The method of the name that a contract can type: one the
+      # The method of the name that a contract can type, a private one too,
+      # which a class of the app calls on itself: one the
       # skeleton of a class or module outside the app's code writes, of
       # its instances or of its own object (`Owner::<<self`), one a
       # library made on a model of the app, or one a library defines on a
@@ -5245,9 +5325,12 @@ module Sigfactory
         return nil unless model
 
         # The block of a scope extends the relation that the scope gives,
-        # which has the class of every other one.
-        if made
-          run = [member.name, *member.by.filter_map { _1[/[#.]([^#.@]+)(?:@\d+)?\z/, 1] }]
+        # which has the class of every other one. A method of the class
+        # that starts from all runs on that relation too, while the
+        # relation scopes the class.
+        run = [member.name, *member.by.filter_map { _1[/[#.]([^#.@]+)(?:@\d+)?\z/, 1] }]
+        scoped = made || member.by.any? { _1.start_with?(CLASS_ALL) }
+        if scoped
           scope = @facts.model_line(model.name).flat_map(&:scope_extensions).find { |each| each.defined_methods.any? { run.include?(_1.name) } }
           return "the block of the scope #{scope.scope} of #{model.name} answers a method that #{member.name} runs, in place of the def a contract read" if scope
         end
@@ -5256,9 +5339,9 @@ module Sigfactory
           return "a collection with disable_joins holds #{model.name}, and its relation is not one the type names"
         end
 
-        if made.nil? || made == "Relation"
-          "the default scope or an all of #{model.name} may extend its relation, and the extension may answer #{member.name} in place of the def a contract read" if @extended.scope?(model)
-        elsif @extended.association?(model, [member.name, *@asked[member.owner]])
+        if (made.nil? || made == "Relation") && @extended.scope?(model)
+          "the default scope or an all of #{model.name} may extend its relation, and the extension may answer #{member.name} in place of the def a contract read"
+        elsif made != "Relation" && scoped && @extended.association?(model, made ? run + @asked.fetch(member.owner, []) : run, grouping: !made.nil?)
           "an association that holds #{model.name} extends its relation, and the extension may answer #{member.name} in place of the def a contract read"
         end
       end
@@ -6380,15 +6463,18 @@ module Sigfactory
           # The gem's own methods of a module the app opens are no app's
           # methods to decide, though the skeleton declares them.
           own = !@writer.outside?(@name) && !@namespace.gem_method?(method)
+          block = @writer.block_type(@name, method) || block if own && block == BLOCK
           # The rounds decide such a writer like any method, and only its
           # shape says what "the argument" is.
-          if own && @writer.result_type(@name, method) == KeptArguments::TYPE && method.parameters.one? && method.parameters.first&.kind == "req"
+          given = @writer.given_type(@name, method) if own
+          if given == KeptArguments::TYPE && method.name.end_with?("=") && method.parameters.one? && method.parameters.first&.kind == "req"
             @writer.from_body(@name, method)
             next "#{head}[#{KeptArguments::TYPE}] (#{KeptArguments::TYPE}) #{block} -> #{KeptArguments::TYPE}"
           end
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own
-          result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
+          result = initialize ? "void" : given || @writer.result_type(@name, method) || "untyped"
+          head = "#{head}[#{KeptArguments::TYPE}] " if given
           shapes = @writer.overloads(@name, method, block)
           shapes = ["#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block}"] if shapes.empty?
           written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"
@@ -6419,9 +6505,10 @@ module Sigfactory
 
         kinds = method.parameters.map(&:kind)
         return if filters && !kinds.include?("rest")
-        return unless options.empty? || kinds.include?("rest") || kinds.include?("keyrest")
+        named = method.parameters.map(&:name)
+        return unless options.empty? || kinds.include?("rest") || kinds.include?("keyrest") || options.all? { named.include?(_1) }
 
-        types = options.to_h { [_1, "(#{CALLBACK}) | T"] }
+        types = options.to_h { [_1, "(#{_1 == "with" ? RESCUER : CALLBACK}) | T"] }
         generic = options.empty? ? "" : "[T] "
         rests = filters ? [CALLBACK, "untyped"] : ["untyped"]
         rests.map do |rest|
@@ -8159,10 +8246,14 @@ module Sigfactory
       # @rbs receiver: Symbol
       #: (String, Symbol) -> bool
       def extension_answers?(name, receiver)
+        run = [name, *RUN_QUERIES[name]]
+        # The block of a scope declares the names it defines on the scope's
+        # own relation, and says nothing of a method that runs one of them.
+        blocked = run.drop(1).any? { |each| @facts.model_line(@model.name).any? { |model| model.scope_extensions.any? { |scope| scope.defined_methods.any? { _1.name == each } } } }
         case receiver
-        when :class then !OWN_QUERIES.include?(name) && (@extended.scope?(@model, grouping: false) || @extended.association?(@model, [name], grouping: false))
-        when :relation then @extended.scope?(@model, grouping: false)
-        when :associated, :proxy then @extended.association?(@model, [name], grouping: false)
+        when :class then !OWN_QUERIES.include?(name) && (blocked || @extended.scope?(@model, grouping: false) || @extended.association?(@model, run, grouping: false))
+        when :relation then blocked || @extended.scope?(@model, grouping: false)
+        when :associated, :proxy then blocked || @extended.association?(@model, run, grouping: false)
         else false
         end
       end
@@ -8383,8 +8474,7 @@ module Sigfactory
       #: (Registry::Entry) -> String
       def block(entry) = entry.block ? " ?{ (#{unsaved}) -> void }" : ""
 
-      # Unless SIGFACTORY_PERMITTED_PARAMS=0, Active Model's mass
-      # assignment takes the parameters of a request, as
+      # Active Model's mass assignment takes the parameters of a request, as
       # ForbiddenAttributesProtection#sanitize_for_mass_assignment reads
       # them: permitted ones become a hash of their keys, and unpermitted
       # ones raise ForbiddenAttributesError. A raise is no result, so the
@@ -8395,7 +8485,7 @@ module Sigfactory
       # @rbs returns: String
       #: (Registry::Entry, String) -> Array[String]
       def permitted_parameters(entry, returns)
-        return [] if ENV["SIGFACTORY_PERMITTED_PARAMS"] == "0" || !@skeleton.known?(PARAMETERS)
+        return [] unless @skeleton.known?(PARAMETERS)
 
         ["(::#{PARAMETERS} attributes)#{block(entry)} -> #{returns}"]
       end

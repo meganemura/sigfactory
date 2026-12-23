@@ -31,6 +31,7 @@ require_relative "open_structs"
 require_relative "past_columns"
 require_relative "needed"
 require_relative "or_raise"
+require_relative "first_values"
 require_relative "ranged_rand"
 require_relative "set_up"
 require_relative "nil_given"
@@ -41,6 +42,7 @@ require_relative "test_blocks"
 require_relative "library_gaps"
 require_relative "match_values"
 require_relative "test_nils"
+require_relative "tested_values"
 require_relative "required_constants"
 require_relative "scarp_project"
 require_relative "stats"
@@ -279,7 +281,9 @@ module Sigfactory
         stops = done.decisions.methods.count { _1.type == "bot" }
         methods = done.decisions.methods.count(&:type) - unread - stops
         variables = done.decisions.variables.count(&:type)
-        parameters = done.decisions.parameters.count(&:type)
+        # A parameter that its method gives back takes what each caller has.
+        same, typed = done.decisions.parameters.select(&:type).partition { Signatures::Writer::GIVEN.include?(_1.type) }
+        parameters = typed.size
         said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies, " \
                 "and #{count(parameters, "parameter")} from their calls, in #{count(done.rounds, "round")}"
         asked = done.decisions.interfaces
@@ -294,6 +298,7 @@ module Sigfactory
         end
         said << "wrote void for #{count(unread, "method")} whose value no call by name reads" unless unread.zero?
         said << "wrote bot for #{count(stops, "method")} that always #{stops == 1 ? "raises" : "raise"}" unless stops.zero?
+        said << "wrote a type parameter for #{count(same.size, "method")} that #{same.size == 1 ? "gives" : "give"} back what #{same.size == 1 ? "it is" : "they are"} handed" unless same.empty?
         said << "the types still changed after #{Workspace::ROUNDS} rounds; the ones that changed in the last round stay untyped" if done.bounded
       end
       answering.failed.sort.each { |path, raised| said << unanswered(path, raised) }
@@ -1291,7 +1296,7 @@ module Sigfactory
       asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
       found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
       found = without_ranged_rand(project, found, paths)
-      found = without_unnamed_class(project, found)
+      found = without_first_values(project, without_unnamed_class(project, found))
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
@@ -1443,6 +1448,30 @@ module Sigfactory
         again
       end
       gone = texts.keys.flat_map { |path| drawn.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the refusals that hold a local to the value
+    # it was first given (FirstValues). The checker reads the files that may
+    # hold one again, with a note on each such local.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_first_values(project, checked)
+      refused = checked.map(&:first).select { FirstValues.may?(_1) }.group_by(&:path)
+      files = ruby_texts(project).slice(*refused.keys)
+      types = project.local_writes(files.keys).group_by(&:path)
+      read = files.to_h { |path, text| [path, FirstValues.new(text, refused.fetch(path), types.fetch(path, []).to_h { [[_1.line, _1.column], _1.type] })] }
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 
@@ -1631,8 +1660,9 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps, MatchValues). The checker reads the files that hold one again, with the
-    # nil ruled out of each such receiver, so a misspelled call stays.
+    # LibraryGaps, MatchValues, TestedValues). The checker reads the files
+    # that hold one again, with the nil ruled out of each such receiver, so a
+    # misspelled call stays.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
@@ -1643,7 +1673,8 @@ module Sigfactory
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       defines = writers(facts)
       matched = MatchValues.new(-> { defines.call("=~", nil) }) { text_of(_1) }
-      refused = checked.map(&:first).select { TestNils.may?(_1) || (TestNils.nil?(_1) && (settled.settled?(_1) || gaps.known?(_1) || matched.given?(_1))) }.group_by(&:path)
+      tested = tested_values(project, facts, checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq)
+      refused = checked.map(&:first).select { TestNils.may?(_1) || (TestNils.nil?(_1) && (settled.settled?(_1) || gaps.known?(_1) || matched.given?(_1) || tested.given?(_1))) }.group_by(&:path)
       return checked if refused.empty?
 
       first = ruby_texts(project).slice(*refused.keys)
@@ -1665,6 +1696,23 @@ module Sigfactory
       end
       gone = after.flat_map { |path, left| read.fetch(path).gone(rows.fetch(path), left) }.to_set
       checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # What says whether a test in front of a call rules its nil out.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    #: (Project, Facts, Array[String]) -> TestedValues
+    def tested_values(project, facts, paths)
+      columns = facts.models.flat_map { |model| (model.attributes.map(&:name) + model.associations.map(&:name)).map { "::#{model.name}##{_1}" } }.to_set
+      pure, = readers(facts)
+      known = nil #: Array[Redefined::Definition]?
+      defines = lambda do |name, owner|
+        definitions = (known ||= Redefined.definitions(@workspace.other_texts([]))).select { ClosedWorld.gives?(_1, name) }
+        # A def in a class of the app is none of another class.
+        owner ? definitions.any? { _1.label != "def" || (_1.owners || []).empty? || (_1.owners || []).intersect?([owner, "Object", "Kernel", "BasicObject"]) } : definitions.any?
+      end #: ^(String, String?) -> bool
+      TestedValues.new(paths.empty? ? [] : project.calls(paths), ->(name) { columns.include?(name) }, ->(name) { pure.include?(name) }, defines) { text_of(_1) }
     end
 
     # Whether each definition the app has of the writer is a def that takes a

@@ -46,7 +46,7 @@ class BlockBreakTest < Minitest::Test
       assert_equal 0, status, err
       rbs = File.read(File.join(root, "sig/sigfactory/hidden.rbs"))
       refute_includes rbs, "@a:"
-      assert_includes rbs, "accept: (untyped v)"
+      assert_includes rbs, "accept: [Value] (Value v)"
       %w[init read bare reverse direct param wrapper].each do |name|
         assert_match(/def #{name}: .* -> untyped$/, rbs)
       end

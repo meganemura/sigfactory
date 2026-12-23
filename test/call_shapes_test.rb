@@ -63,8 +63,7 @@ class CallShapesTest < Minitest::Test
     assert_equal "untyped", shaped.(nil)
   end
 
-  def test_a_controller_def_ending_in_a_shape_returns_parameters_unless_the_switch_is_off
-    old = ENV["SIGFACTORY_CALL_SHAPES"]
+  def test_a_controller_def_ending_in_a_shape_returns_parameters
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
@@ -110,18 +109,11 @@ class CallShapesTest < Minitest::Test
           end
         end
       APP
-      arms = ["0", nil].map do |mode|
-        ENV["SIGFACTORY_CALL_SHAPES"] = mode
-        status, out, err = Shop.sigfactory(dir, "rbs")
-        assert_equal 0, status, out + err
-        File.read(File.join(dir, "sig/sigfactory/orders_controller.rbs"))
-      end
-      arms.each { assert_match(/def draft: .* -> untyped$/, _1) }
-      %w[order_params item_params both_params listed_params].each { assert_match(/def #{_1}: .* -> untyped$/, arms.first) }
-      %w[order_params item_params merged_params cut_params].each { assert_match(/def #{_1}: .* -> ::ActionController::Parameters$/, arms[1]) }
-      %w[both_params listed_params].each { assert_match(/def #{_1}: .* -> untyped$/, arms[1]) }
+      status, out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, out + err
+      written = File.read(File.join(dir, "sig/sigfactory/orders_controller.rbs"))
+      %w[order_params item_params merged_params cut_params].each { assert_match(/def #{_1}: .* -> ::ActionController::Parameters$/, written) }
+      %w[draft both_params listed_params].each { assert_match(/def #{_1}: .* -> untyped$/, written) }
     end
-  ensure
-    ENV["SIGFACTORY_CALL_SHAPES"] = old
   end
 end

@@ -5,6 +5,7 @@ require "json"
 require "rbs"
 require_relative "facts_files"
 require_relative "inputs"
+require_relative "name_definers"
 
 module Sigfactory
   # What Reflect read from a booted app, or what the text of a project
@@ -53,6 +54,9 @@ module Sigfactory
     :other_raises, #: Array[String]
     :association_targets, #: Hash[String, Hash[String, String]]
     :stand_ins, #: Array[String]
+    :core_places, #: Facts::CorePlaces?
+    :every_answers, #: Hash[String, Facts::EveryAnswer]?
+    :name_definers, #: Array[NameDefiners::Definer]
     :nil_answers, #: Array[String]?
     :answers, #: Array[Facts::Answer]
     :infer_types, #: bool
@@ -75,7 +79,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 119 #: Integer
+    FORMAT = 121 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -454,6 +458,7 @@ module Sigfactory
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
       "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
+      "traits" => /\A(?:untyped|\((?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\))\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
@@ -611,6 +616,29 @@ module Sigfactory
 # gem is the gem that holds the file, nil where none does, and skipped
 # or error say why Reflect did not require it, or what the require
 # raised; then extends and outside are empty.
+# Which of Ruby's own methods that LibraryPlaces has a row for something
+# outside Ruby wrote again, on the class or on one below it, with what
+# answers in its place. asked is the digest of the methods the app was
+# asked about, so a new row is asked for before it stands.
+CorePlaces = Data.define(
+  :asked, #: String
+  :replaced #: Hash[String, Array[String]]
+)
+
+# What a name such as `nil?` gives for any value of the booted app: "bool",
+# "bool?" (true, false, or nil), or nil where a body that answers it is not
+# known to give one, with that body. apart names the libraries whose bodies
+# the answer leaves out, leans the methods with other names that a body ends
+# with, and bare the last names of the classes that answer the name by
+# method_missing alone (EveryValue).
+EveryAnswer = Data.define(
+  :gives, #: String?
+  :held, #: String?
+  :apart, #: Array[String]
+  :leans, #: Array[String]
+  :bare #: Array[String]
+)
+
 RakeFiles = Data.define(
   :gem, #: String?
   :skipped, #: String?
@@ -1183,6 +1211,9 @@ end
         other_raises: other_raises,
         association_targets: association_targets,
         stand_ins: stand_ins,
+        core_places: core_places&.to_h,
+        every_answers: every_answers&.transform_values(&:to_h),
+        name_definers: name_definers.map(&:to_h),
         nil_answers: nil_answers,
         views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
@@ -1303,6 +1334,9 @@ end
           other_raises: each("other_raises") { _1.as(String) },
           association_targets: fetch("association_targets", Hash).to_h { |model, _| [model, self["association_targets"].fetch(model, Hash).to_h { |name, target| [name, Reader.new(target, "facts.association_targets.#{model}.#{name}").as(String)] }] },
           stand_ins: each("stand_ins") { _1.as(String) },
+          core_places: self["core_places"].value.nil? ? nil : self["core_places"].then { |found| CorePlaces.new(asked: found.fetch("asked", String), replaced: found.fetch("replaced", Hash).to_h { |name, _| [name, found["replaced"].names(name)] }) },
+          every_answers: self["every_answers"].value.nil? ? nil : fetch("every_answers", Hash).keys.to_h { |name| [name, self["every_answers"][name].every_answer] },
+          name_definers: each("name_definers") { _1.name_definer },
           nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
           views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },
@@ -1380,6 +1414,20 @@ end
       #: () -> Outside
       def test_outside
         Outside.new(library: optional("library", String), namespace: self["namespace"].namespace, app_methods: each("app_methods") { |method| method.defined_method })
+      end
+
+      #: () -> EveryAnswer
+      def every_answer
+        gives = optional("gives", String)
+        raise Invalid, "#{@at}.gives: #{gives.inspect}" unless [nil, "bool", "bool?"].include?(gives)
+
+        EveryAnswer.new(gives: gives, held: optional("held", String), apart: names("apart"), leans: names("leans"), bare: names("bare"))
+      end
+
+      #: () -> NameDefiners::Definer
+      def name_definer
+        NameDefiners::Definer.new(owner: fetch("owner", String), name: fetch("name", String), kind: one_of("kind", %w[class core module singleton]), hidden: boolean("hidden"), keywords: boolean("keywords"),
+                                  within: boolean("within"), extended: boolean("extended"), places: names("places"))
       end
 
       #: () -> Patch

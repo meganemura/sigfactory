@@ -36,8 +36,8 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs ran: Set[String]
     # @rbs hosted: Set[[String, Integer]]
-    # @rbs hooks: Hash[String, Array[String]]
-    #: (Hash[String, String], ran: Set[String], hosted: Set[[String, Integer]], ?hooks: Hash[String, Array[String]]) -> String?
+    # @rbs hooks: Hash[String, Array[String?]]
+    #: (Hash[String, String], ran: Set[String], hosted: Set[[String, Integer]], ?hooks: Hash[String, Array[String?]]) -> String?
     def self.place(texts, ran:, hosted:, hooks: {})
       texts.sort.each do |path, text|
         return path if text.match?(SPELLED)
@@ -64,9 +64,9 @@ module Sigfactory
     # @rbs root: Prism::Node
     # @rbs path: String
     # @rbs hosted: Set[[String, Integer]]
-    # @rbs hooks: Hash[String, Array[String]]
+    # @rbs hooks: Hash[String, Array[String?]]
     # @rbs loaded: bool
-    #: (Prism::Node, String, Set[[String, Integer]], Hash[String, Array[String]], bool) -> Set[Prism::Node]
+    #: (Prism::Node, String, Set[[String, Integer]], Hash[String, Array[String?]], bool) -> Set[Prism::Node]
     def self.statements(root, path, hosted, hooks, loaded)
       found = Set.new.compare_by_identity #: Set[Prism::Node]
       bodies = [root] #: Array[Prism::Node?]
@@ -83,7 +83,7 @@ module Sigfactory
               bases = hook_bases(node, hooks)
               if bases.any? && block.is_a?(Prism::BlockNode) && block.body.is_a?(Prism::StatementsNode)
                 bodies << block.body if loaded
-                found.merge(block.body.body) if bases.all? { _1.start_with?("ActionMailer::") }
+                found.merge(block.body.body) if bases.all? { _1.to_s.start_with?("ActionMailer::") }
               end
               inside = block.body if node.name == :included && node.receiver.nil? && block.is_a?(Prism::BlockNode)
               bodies << inside if inside.is_a?(Prism::StatementsNode) && inside.body.all? { hosted.include?([path, _1.location.start_offset]) }
@@ -97,8 +97,8 @@ module Sigfactory
 
     # The classes that the block of `ActiveSupport.on_load(:name)` runs on.
     # @rbs node: Prism::CallNode
-    # @rbs hooks: Hash[String, Array[String]]
-    #: (Prism::CallNode, Hash[String, Array[String]]) -> Array[String]
+    # @rbs hooks: Hash[String, Array[String?]]
+    #: (Prism::CallNode, Hash[String, Array[String?]]) -> Array[String?]
     def self.hook_bases(node, hooks)
       given = node.arguments&.arguments || []
       return [] unless node.name == :on_load && node.receiver&.slice&.delete_prefix("::") == "ActiveSupport" && given.size == 1

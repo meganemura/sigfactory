@@ -306,9 +306,8 @@ module VerifiedGeneration
     end)
     setters = public_names.filter_map { _1[/\A([A-Za-z_]\w*)=\z/, 1] }
     # The writers take a request's parameters as Signatures#permitted_parameters
-    # gives them: on unless SIGFACTORY_PERMITTED_PARAMS=0, where a signature
-    # declares the class.
-    permitted = ENV["SIGFACTORY_PERMITTED_PARAMS"] != "0" && writer.known?(Sigfactory::Signatures::PARAMETERS)
+    # gives them, where a signature declares the class.
+    permitted = writer.known?(Sigfactory::Signatures::PARAMETERS)
     # A writer that the booted class answers with a method of another's than
     # Rails, or that the app's own files define, takes what that method takes.
     reopened = model.replaced.keys + writer.observed_namespace(model.name).defined_methods.reject(&:singleton).map(&:name)

@@ -12,17 +12,21 @@ class NewLinesTest < Minitest::Test
 
   def test_a_new_line_takes_back_the_methods_its_def_calls_that_it_names
     way, side = found("way", ":asc", ":desc"), found("side", ":left", ":right")
-    scope = ->(*names) { N::Scope.new(lines: 1..2, names: names.to_set, silent: false) }
+    scope = ->(*names) { N::Scope.new(lines: 1..2, names: names.to_set, at: { 2 => names.first(1).to_set }, name: "mine", silent: false) }
     said = "Cannot pass a value of type `:other` as an argument of type `(:asc | :desc)`"
-    assert_equal [way], N.blamed(said, scope.("way", "side"), [way, side])
-    assert_equal [side], N.blamed("Type `bot` does not have method `x`", scope.("side"), [way, side])
-    assert_equal [way], N.blamed(said, nil, [way, side])
-    assert_equal [way, side], N.blamed("no", scope.("other"), [way, side])
+    assert_equal [way], N.blamed(said, 1, scope.("way", "side"), [way, side])
+    assert_equal [side], N.blamed("Type `bot` does not have method `x`", 1, scope.("side"), [way, side])
+    assert_equal [way], N.blamed(said, 1, nil, [way, side])
+    assert_equal [way, side], N.blamed("no", 1, scope.("other"), [way, side])
+    assert_equal [way, side], N.blamed("no", 1, scope.("way", "side"), [way, side])
+    assert_equal [way], N.blamed("no", 2, scope.("way", "side"), [way, side])
+    assert_equal [found("mine")], N.blamed("no", 1, scope.("other"), [way, found("mine")])
   end
 
   def test_a_scope_with_a_for_or_an_ensure_is_silent
     scopes = N.scopes("way\ndef a = way\ndef b\n  for x in [side] do end\nend\ndef c\n  side\nensure\n  1\nend\n")
     assert_equal [[1, false], [2, false], [3, true], [6, true]], scopes.map { [_1.lines.begin, _1.silent] }.sort
+    assert_equal [[1, %w[map method way]], [2, %w[other]]], N.scopes("[1].map(&method(:way))\nother").flat_map { |each| each.at.map { |line, names| [line, names.sort] } }
     assert_equal [%w[way], %w[way], %w[side], %w[side]], scopes.sort_by { _1.lines.begin }.zip([1, 2, 3, 6]).map { |each, _| each.names.to_a }
   end
 end
