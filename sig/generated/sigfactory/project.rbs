@@ -24,9 +24,19 @@ module Sigfactory
     # : (untyped) -> bool
     def self.open?: (untyped) -> bool
 
+    interface _Typing
+      def union_type: (*untyped) -> untyped
+
+      def union_type_unify: (*untyped) -> untyped
+
+      def no_subtyping?: (sub_type: untyped, super_type: untyped, **untyped) -> untyped
+
+      def type_hash: (untyped, hint: untyped) -> untyped
+    end
+
     # Steep's own methods, where joins keep untyped.
-    # @rbs module-self Steep::TypeConstruction
-    module Construction : Steep::TypeConstruction
+    # @rbs module-self _Typing
+    module Construction : _Typing
       ANY: untyped
 
       BOT: untyped

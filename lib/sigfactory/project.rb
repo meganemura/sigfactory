@@ -55,8 +55,19 @@ module Sigfactory
     #: (untyped) -> bool
     def self.open?(type) = type.to_s.match?(/\buntyped\b/)
 
+    # What Construction calls on the class of Steep's that it is put on. The
+    # gem ships this signature and Steep ships none of that class, so the
+    # self type names the methods and not the class.
+    # @rbs!
+    #   interface _Typing
+    #     def union_type: (*untyped) -> untyped
+    #     def union_type_unify: (*untyped) -> untyped
+    #     def no_subtyping?: (sub_type: untyped, super_type: untyped, **untyped) -> untyped
+    #     def type_hash: (untyped, hint: untyped) -> untyped
+    #   end
+
     # Steep's own methods, where joins keep untyped.
-    # @rbs module-self Steep::TypeConstruction
+    # @rbs module-self _Typing
     module Construction
       ANY = Steep::AST::Types::Any #: untyped
       BOT = Steep::AST::Types::Bot #: untyped
