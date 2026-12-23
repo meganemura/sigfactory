@@ -1350,6 +1350,13 @@ module Sigfactory
     # : () -> Array[Hash[Symbol, String]]
     def self.load_hooks: () -> Array[Hash[Symbol, String]]
 
+    # The name of each public method that nil answers in the booted app,
+    # with `method_missing` where something other than Ruby's own answers
+    # it. Every name is listed, Ruby's too: a library may define one on nil
+    # in C, where nothing tells it from Ruby's.
+    # : () -> Array[String]
+    def self.nil_answers: () -> Array[String]
+
     # The belongs_to associations of each model whose writer is Active
     # Record's own on the model and on every model below it, each with the
     # one class that all of them take: whatever the model is, that writer
