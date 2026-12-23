@@ -115,6 +115,10 @@ class PerformedLateTest < Minitest::Test
      "ActiveSupport.on_load(:parcel) { #{change} }", "Rails.application.config.to_prepare { Parcel.configure { #{change} } }", "configure { #{change} }"].each do |line|
       assert_empty types(sender.merge("config/initializers/odd.rb" => "#{line}\n")).compact, line
     end
+    boots = { "config/application.rb" => "require_relative \"../vendor/wide\"\nrequire \"far\"\n", "vendor/wide.rb" => "require_relative \"wide/more\"\n#{change}\n" }
+    assert_equal TYPED, types(sender.merge(boots, "vendor/wide/more.rb" => change, "lib/far.rb" => change))
+    late = "def later = require_relative(\"../vendor/wide\")\nParcel.setup { require \"far\" }\n"
+    assert_empty types(sender.merge(boots, "config/application.rb" => late)).compact
     ["config/late/wide.rb", "lib/wide.rb", "app/views/crates/wide.html.erb.rb"].each { |path| assert_empty types(sender.merge(path => "#{change}\n")).compact, path }
     ["Rails.application.configure { #{change} }", "config.after_initialize { #{change} }", "[1].each { #{change} }", "Dir.glob(\"*\").each { #{change} }",
      "ActiveSupport::Reloader.to_prepare { #{change} }", "ActiveSupport.on_load(:parcel) { include Parcel }"].each do |line|

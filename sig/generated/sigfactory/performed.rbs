@@ -254,8 +254,6 @@ module Sigfactory
       def members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :opened, :held, :mixed, :added, :module_defs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines ]
     end
 
-    @records: Hash[String, Set[String]]
-
     @actions: Set[String]
 
     @free: Set[Parameters::Method]
@@ -267,6 +265,8 @@ module Sigfactory
     @loose: String?
 
     @defines: Set[Symbol]
+
+    @booted: Set[String]
 
     @others: Hash[String, Text]
 
@@ -281,6 +281,8 @@ module Sigfactory
     @mailers: Array[Parameters::Method]
 
     @jobs: Array[Parameters::Method]
+
+    @records: Hash[String, Set[String]]
 
     @selves: Hash[String, String?]
 
@@ -675,6 +677,16 @@ module Sigfactory
     # @rbs frame: Frame
     # : (String, Frame) -> bool
     def boot?: (String, Frame) -> bool
+
+    # The files that run while the app boots: the ones Rails loads, and each
+    # that such a file requires by a literal outside of any def and block.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def booted: (Hash[String, String]) -> Set[String]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[[Symbol, String]]
+    def required: (Prism::Node?) -> Array[[ Symbol, String ]]
 
     # The name of a class that code opens: its last part, and Base for any
     # part of Active Record, since a record comes back through many of them.

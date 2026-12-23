@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "pathname"
 require "prism"
 require "set"
 require_relative "facts"
@@ -216,6 +217,7 @@ module Sigfactory
     # @rbs @family: Hash[String, Array[String]]
     # @rbs @lent: Hash[[String, String], String]
     # @rbs @others: Hash[String, Text]
+    # @rbs @booted: Set[String]
     # @rbs @defines: Set[Symbol]
     # @rbs @loose: String?
     # @rbs @run: String?
@@ -275,6 +277,7 @@ module Sigfactory
       pages = unread.reject { |_, text| Prism.parse_success?(text) }
       unread = unread.except(*pages.keys)
       spoken = spoken.merge(pages)
+      @booted = booted(texts.merge(unread)) #: Set[String]
       @texts = texts.to_h { |path, text| [path, scan(path, text)] }
       @others = unread.to_h { |path, text| [path, scan(path, text)] } #: Hash[String, Text]
       every = @texts.merge(@others)
@@ -1184,7 +1187,39 @@ module Sigfactory
     # @rbs path: String
     # @rbs frame: Frame
     #: (String, Frame) -> bool
-    def boot?(path, frame) = !frame.late && path.match?(BOOTED)
+    def boot?(path, frame) = !frame.late && @booted.include?(path)
+
+    # The files that run while the app boots: the ones Rails loads, and each
+    # that such a file requires by a literal outside of any def and block.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]
+    def booted(texts)
+      found = texts.keys.grep(BOOTED).to_set
+      left = found.to_a
+      while (path = left.pop)
+        text = texts.fetch(path)
+        next unless text.include?("require")
+
+        required(Prism.parse(text).value).each do |how, name|
+          file = how == :require ? "lib/#{name}" : File.join(File.dirname(path), name)
+          file = Pathname.new(file).cleanpath.to_s.delete_suffix(".rb") + ".rb"
+          left << file if texts.key?(file) && found.add?(file)
+        end
+      end
+      found
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Array[[Symbol, String]]
+    def required(node)
+      case node
+      when Prism::CallNode
+        name = node.arguments&.arguments&.first
+        node.receiver.nil? && %i[require require_relative].include?(node.name) && name.is_a?(Prism::StringNode) ? [[node.name, name.unescaped]] : []
+      when Prism::ProgramNode, Prism::StatementsNode, Prism::ClassNode, Prism::ModuleNode then node.compact_child_nodes.flat_map { required(_1) }
+      else []
+      end
+    end
 
     # The name of a class that code opens: its last part, and Base for any
     # part of Active Record, since a record comes back through many of them.
