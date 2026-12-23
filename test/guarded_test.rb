@@ -200,8 +200,10 @@ end
   # def, by a block of the class body, by a send, or by a file the check
   # leaves out. The variable can be nil there.
   def test_a_call_on_self_that_runs_an_action_with_no_value_takes_its_note_away
+    # The booted app says that the controller answers undo.
+    undoes = PARCELS_CONTROLLER.with(defined: { **PARCELS_CONTROLLER.defined, "undo" => Sigfactory::Facts::Place.new(path: "undo.rb", line: 2) })
     noted = ->(text, others = {}, more = {}) {
-      Sigfactory::Guarded.notes({ "parcels.rb" => text, **more }, [PARCELS_CONTROLLER], [["::ParcelsController", "@parcel", "::Parcel | nil"]], others:).map(&:line).include?(4)
+      Sigfactory::Guarded.notes({ "parcels.rb" => text, **more }, [undoes], [["::ParcelsController", "@parcel", "::Parcel | nil"]], others:).map(&:line).include?(4)
     }
     last = ->(body) { PARCELS.sub("  private\n", "  def undo\n    #{body}\n  end\n\n  private\n") }
     assert noted.(PARCELS)

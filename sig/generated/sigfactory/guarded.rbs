@@ -107,11 +107,18 @@ module Sigfactory
     # a block outside any def, or anywhere in a file the check leaves out, by
     # its name. A super in such a def runs the def of its own name. A send
     # counts by the name it spells, on any receiver, and nil stands for one on
-    # self that spells none.
+    # self that spells none. Given the controllers, the calls are those that
+    # can run a def of one, so the modules that stand in none are left out
+    # (AwayModules): `public_send(name)` in a concern of a model runs no
+    # action.
     # @rbs files: Hash[String, String]
     # @rbs others: Hash[String, String]
-    # : (Hash[String, String], ?Hash[String, String]) -> Set[Symbol?]
-    def self.unwalked: (Hash[String, String], ?Hash[String, String]) -> Set[Symbol?]
+    # @rbs controllers: Array[Facts::Controller]
+    # : (Hash[String, String], ?Hash[String, String], ?controllers: Array[Facts::Controller]) -> Set[Symbol?]
+    def self.unwalked: (Hash[String, String], ?Hash[String, String], ?controllers: Array[Facts::Controller]) -> Set[Symbol?]
+
+    # The calls whose block runs on self, or on what a concern stands in.
+    WITHIN: Array[Symbol]
 
     # Adds the names of the methods the node calls on self: by name, through
     # super in the def of the name within, and through a send or a method

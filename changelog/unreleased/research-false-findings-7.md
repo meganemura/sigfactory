@@ -1,2 +1,3 @@
 - With `Sigfactory.check_tests = true`, `sigfactory check` says how many calls in tests may be on nil. It does not report them, since the test itself fails there, and `sigfactory assumed` lists them.
 - `sigfactory check` no longer says that `$1`, `$&`, or `Regexp.last_match(1)` may be nil in the block of `gsub`, `sub`, or `scan` or in the branch of a `when`, as in `title.gsub(/\b(\w)/) { $1.upcase }`. A group that a match may leave out still counts as nil.
+- `sigfactory check` follows what a `before_action` sets into the action also where a concern of a model calls a method by a computed name, as `public_send(name)` does. One such line anywhere in the app had made every value that a `before_action` sets look as if it may be nil.

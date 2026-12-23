@@ -6,6 +6,7 @@ require "prism"
 require "set"
 require_relative "facts"
 require_relative "assigned"
+require_relative "away_modules"
 require_relative "closed_world"
 require_relative "results"
 require_relative "ruby_calls"
@@ -97,13 +98,18 @@ module Sigfactory
       truths = library_only(truths, files, others)
       modules = module_defs(files)
       unwalked = unwalked(files, others)
+      # What can run a def of a controller, for an owner whose objects are all
+      # controllers.
+      running = controllers.empty? ? unwalked : unwalked(files, others, controllers:)
+      named = controllers.to_set(&:name)
       used = taken.transform_values(&:dup)
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
       variables.sort.flat_map do |owner, name, type|
         held = held(type)
         next [] unless code.classes.key?(owner)
 
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked:)
+        ways = code.family(owner).all? { named.include?(_1) } ? running : unwalked
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways)
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
         walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
@@ -144,33 +150,58 @@ module Sigfactory
     # a block outside any def, or anywhere in a file the check leaves out, by
     # its name. A super in such a def runs the def of its own name. A send
     # counts by the name it spells, on any receiver, and nil stands for one on
-    # self that spells none.
+    # self that spells none. Given the controllers, the calls are those that
+    # can run a def of one, so the modules that stand in none are left out
+    # (AwayModules): `public_send(name)` in a concern of a model runs no
+    # action.
     # @rbs files: Hash[String, String]
     # @rbs others: Hash[String, String]
-    #: (Hash[String, String], ?Hash[String, String]) -> Set[Symbol?]
-    def self.unwalked(files, others = {})
+    # @rbs controllers: Array[Facts::Controller]
+    #: (Hash[String, String], ?Hash[String, String], ?controllers: Array[Facts::Controller]) -> Set[Symbol?]
+    def self.unwalked(files, others = {}, controllers: [])
       found = Set.new #: Set[Symbol?]
       apart = Assigned.run(others).values.map { Prism.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
       apart.each { called_on_self(_1, nil, found) }
-      files.each_value do |text|
-        pending = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+      trees = files.values.map { Prism.parse(_1).value }
+      away = controllers.empty? ? Set.new : AwayModules.names(trees + apart, controllers) #: Set[String]
+      trees.each do |tree|
+        pending = [[tree, false, "", false]] #: Array[[Prism::Node, bool, String, bool]]
         until pending.empty?
           pair = pending.pop or break
-          node, in_class = pair
+          node, in_class, around, off = pair
           case node
-          when Prism::ClassNode, Prism::SingletonClassNode then in_class = true
-          when Prism::ModuleNode then in_class = false
+          when Prism::ClassNode, Prism::SingletonClassNode
+            in_class = true
+            off = false
+            around = AwayModules.opened(node, around) if node.is_a?(Prism::ClassNode)
+          when Prism::ModuleNode
+            in_class = false
+            around = AwayModules.opened(node, around)
+            off = away.include?(around)
           when Prism::DefNode
-            called_on_self(node, node.name, found) if !in_class && node.receiver.nil?
-            next
+            next if in_class || node.receiver
+
+            called_on_self(node, node.name, found) unless off
+            next unless off
+          when Prism::CallNode
+            # A block of an away module runs on what the module stands in,
+            # unless the call may hand it to another object.
+            block = node.block
+            if off && block.is_a?(Prism::BlockNode) && WITHIN.include?(node.name)
+              [*(node.compact_child_nodes - [block]), *block.compact_child_nodes].each { pending << [_1, in_class, around, off] }
+              next
+            end
           when Prism::BlockNode, Prism::LambdaNode
             called_on_self(node, nil, found)
           end
-          node.compact_child_nodes.each { pending << [_1, in_class] }
+          node.compact_child_nodes.each { pending << [_1, in_class, around, off] }
         end
       end
       found
     end
+
+    # The calls whose block runs on self, or on what a concern stands in.
+    WITHIN = [*ClosedWorld::LEXICAL_BLOCKS, :included, :prepended, :class_methods, :define_method].freeze #: Array[Symbol]
 
     # Adds the names of the methods the node calls on self: by name, through
     # super in the def of the name within, and through a send or a method
