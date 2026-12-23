@@ -48,6 +48,11 @@ module Sigfactory
     # nothing.
     EVERY = %w[to_s ! != == equal? eql? nil? is_a? kind_of? instance_of? respond_to? frozen? present? blank? in?].freeze #: Array[String]
 
+    # The writers under a conversion's name. An object that answers any name
+    # with what was stored under it, as an ActiveSupport::OrderedOptions
+    # does, gives back what `options.to_i = "none"` stored, with no def.
+    WRITERS = GIVES.keys.to_h { ["#{_1}=", _1] }.freeze #: Hash[String, String]
+
     # The calls that make a method, with how the text says its name: the
     # first argument, the last one, or each.
     MAKERS = {
@@ -139,6 +144,7 @@ module Sigfactory
           names = named(node, quiet, among.equal?(ALL) ? replaced : nil, among)
           names = among if node.is_a?(Prism::CallNode) && takes?(node, built, among)
           names = names.reject { |name| read.call(node, name) } if read && node.is_a?(Prism::CallNode)
+          names += among & stored(node)
           names.flat_map { _1 == MISSING ? missing : [_1] }.each { |name| found[name] ||= "#{path}:#{line}" }
           nodes.concat(node.compact_child_nodes.map { [_1, within] })
           code = node.is_a?(Prism::CallNode) ? run(node) : nil
@@ -570,6 +576,23 @@ module Sigfactory
       end
     end
     private_class_method :named
+
+    # The conversions that a node stores a value under by a writer: a call of
+    # it (`options.to_i = value`, alone, with `||=`, or among others), or its
+    # name, which a call may send.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[String]
+    def self.stored(node)
+      name = case node
+      when Prism::CallNode, Prism::CallTargetNode then node.name.to_s
+      when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then node.write_name.to_s
+      when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode
+        like = pattern(node)
+        return like.match?(/[a-z]{2}.*=\z/i) ? WRITERS.select { |writer, _| /\A#{like}\z/m.match?(writer) }.values : []
+      end
+      [WRITERS[name.to_s]].compact
+    end
+    private_class_method :stored
 
     # The arguments of a call that name a method and make none.
     # @rbs node: Prism::CallNode

@@ -41,6 +41,11 @@ module Sigfactory
     # nothing.
     EVERY: Array[String]
 
+    # The writers under a conversion's name. An object that answers any name
+    # with what was stored under it, as an ActiveSupport::OrderedOptions
+    # does, gives back what `options.to_i = "none"` stored, with no def.
+    WRITERS: Hash[String, String]
+
     # The calls that make a method, with how the text says its name: the
     # first argument, the last one, or each.
     MAKERS: Hash[Symbol, Symbol]
@@ -268,6 +273,13 @@ module Sigfactory
     # @rbs among: Array[String]
     # : (Prism::Node, Set[Prism::Node], (^(Symbol) -> bool)?, Array[String]) -> Array[String]
     def self.named: (Prism::Node, Set[Prism::Node], (^(Symbol) -> bool)?, Array[String]) -> Array[String]
+
+    # The conversions that a node stores a value under by a writer: a call of
+    # it (`options.to_i = value`, alone, with `||=`, or among others), or its
+    # name, which a call may send.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def self.stored: (Prism::Node) -> Array[String]
 
     # The arguments of a call that name a method and make none.
     # @rbs node: Prism::CallNode
