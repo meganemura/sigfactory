@@ -475,8 +475,9 @@ module Sigfactory
     def self.in_part(method, names)
       asked = [called_as(method), method.name]
       name = names.find do |each|
-        head, tail = each.name.to_s.split("\0", 2)
-        each.how == "partly" && head && tail && asked.any? { Elsewhere.ends?([head, tail], _1) }
+        # A part of a name may end inside a character.
+        head, tail = each.name.to_s.b.split("\0", 2)
+        each.how == "partly" && head && tail && asked.any? { Elsewhere.ends?([head, tail], _1.b) }
       end or return
       "a call at #{name.path}:#{name.line} names the method it calls at run time"
     end
