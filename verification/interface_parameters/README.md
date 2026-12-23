@@ -15,7 +15,7 @@ Coverage therefore counts these parameters apart from the ones with a class.
 
 Let `x` be a required, optional, or keyword parameter of a method that the application defines.
 
-1. **Sure calls.** S holds the methods that all the ways out of the body have called on `x`: the normal end, each `return`, and each `throw`. A way that ends with `raise` asks for nothing. What a `raise`, a `throw`, a `nil?`, a `!` and the like do is taken from Ruby only where no text of the app, checked or not, gives the name a method in any class, by a `def`, an `alias`, or another way; a definition whose name the text does not say counts for each of them. The body is read once for a value, once for nil, and once for false.
+1. **Sure calls.** S holds the methods that all the ways out of the body have called on `x`: the normal end, each `return`, and each `throw`. A way that ends with `raise` asks for nothing. What a `raise`, a `throw`, a `nil?`, a `!` and the like do is taken from Ruby only where no text of the app, checked or not, gives the name a method in any class, by a `def`, an `alias`, or another way; a definition whose name the text does not say counts for each of them. A macro of any library may make a method of a name it is given, as `config_accessor :raise` does, so a text that spells one of these names as a symbol or a string counts too, but for `&:name`, a send, a setting (`config.on_error = :raise`), and an option that is true or false (`raise: false`). For a name that no text spells, the methods that the booted app holds on its own classes are asked. What stays taken for granted: no macro of a library, in a file that the boot does not load, makes a method of such a name from a value that no text spells. The body is read once for a value, once for nil, and once for false.
 2. **The value that was passed.** A write that may put another value in the name ends the reading. Other uses of `x`, such as storing it, take nothing from S. A block that runs one time before its call returns (`tap`, `then`, `synchronize`, `transaction`) is read as the statements around it, and a `Rollback` raised in a transaction leaves its block and not the method.
 3. **Handed on.** Where `x` is an argument of a call that surely reaches methods of the application, what they all need is needed too. `Klass.new(x)` reaches `initialize` only where the class has Ruby's own `new`.
 4. **S says something.** Methods that every object answers are left out, and with none left there is no interface. Where the body calls them beside S, the type is the interface and `Object`.
@@ -61,15 +61,16 @@ tydy, asked to rename `Book#press`, stopped at both calls through the interface,
 
 ## What the rule gives as built
 
-With `SIGFACTORY_INTERFACES=1` and types from bodies on, on the same four applications:
+With `SIGFACTORY_INTERFACES=1` and types from bodies on, on the same four applications, but with Campfire changed in one line. As it is, `controller.prepend ActiveStorageProcessedRepresentations` in `config/initializers/active_storage_processed_representations.rb` names a class that the text does not show, so every method of the app may have another one ahead, and **no parameter of the untouched Campfire gets an interface**. The row below is a copy where `nil` stands in place of that line, to see what the rule gives once such a line is read more finely:
 
 | application | parameters | one signature only | with overloads | of these counted |
 | --- | ---: | ---: | ---: | ---: |
 | Writebook | 259 | 50 | 64 | 62 |
-| Campfire | 436 | 108 | 140 | 137 |
+| Campfire, one line changed | 436 | 108 | 140 | 137 |
+| Campfire as it is | 436 | 0 | not measured | not measured |
 | Lobsters | 426 | 106 | 171 | 169 |
 | CodeTriage | 181 | 36 | 47 | 43 |
-| all | 1,302 | 300 | 422 | 411 |
+| all, with Campfire as it is | 1,302 | 192 | | |
 
 `sigfactory check` printed the same lines with the switch on and off in each, and plain scarp named an interface in none. At Steep's lowest severity the checkers print `Unknown key ... is given to a record type` for a keyword passed to any method with the parameters `(?)`, which the methods of the interfaces have too. Steep leaves that severity out by default.
 Of the parameters that stay open, 863 have no method that is called on them on every way through the body.
