@@ -622,23 +622,10 @@ class RedefinedTest < Minitest::Test
 
   # A class_eval of a string a class method interpolates with its
   # parameter defines what each literal argument of its calls makes of
-  # the string, and nothing else, unless SIGFACTORY_STRING_MACROS=0.
+  # the string, and nothing else.
   MACRO = "class Base\n  def self.has_note(name)\n    class_eval <<-CODE, __FILE__, __LINE__ + 1\n      def \#{name} = notes[:\#{name}]\n      def \#{name}? = !\#{name}.nil?\n    CODE\n  end\nend\n"
 
-  def macro_places(text, switch = nil)
-    ENV["SIGFACTORY_STRING_MACROS"] = switch
-    Sigfactory::Redefined.places({ PATH => text })
-  ensure
-    ENV.delete("SIGFACTORY_STRING_MACROS")
-  end
-
-  # Set to 0, the switch withholds every def of the class again, as a
-  # computed class_eval does.
-  def test_string_macros_turned_off_hold_every_def
-    text = "class Box < Base\n  def x = 1\n  def body? = false\n  has_note :body\nend\n#{MACRO}"
-    assert_includes macro_places(text, "0").keys, [PATH, 2]
-    refute_includes macro_places(text).keys, [PATH, 2]
-  end
+  def macro_places(text) = Sigfactory::Redefined.places({ PATH => text })
 
   def test_a_string_macro_defines_the_names_its_literal_arguments_make
     text = "class Box < Base\n  def x = 1\n  def body? = false\n  has_note :body\nend\n#{MACRO}"
@@ -755,63 +742,34 @@ class RedefinedTest < Minitest::Test
     Box.has_markup :text
   RUBY
 
-  def with_interpolated_eval
-    saved = ENV.delete("SIGFACTORY_INTERPOLATED_EVAL")
-    ENV["SIGFACTORY_INTERPOLATED_EVAL"] = "1"
-    yield
-  ensure
-    saved.nil? ? ENV.delete("SIGFACTORY_INTERPOLATED_EVAL") : ENV["SIGFACTORY_INTERPOLATED_EVAL"] = saved
-  end
-
-  def test_an_interpolated_eval_replaces_any_name_while_the_switches_are_off
-    found = macro_places(INTERPOLATED, "0")
-    assert_equal ["class_eval of a string at lib/box.rb:3 may replace it"], found.values.uniq
-    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
-  end
-
-  # With string macros on, the literal call settles the macro: only the
-  # name its argument makes is replaced.
-  def test_string_macros_read_an_interpolated_heredoc_by_default
+  # The literal call settles the macro: only the name its argument makes
+  # is replaced.
+  def test_string_macros_read_an_interpolated_heredoc
     assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, places(INTERPOLATED))
-  end
-
-  def test_an_interpolated_eval_replaces_only_the_names_the_calls_settle
-    with_interpolated_eval do
-      found = places(INTERPOLATED); warn found.inspect
-      assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
-    end
   end
 
   def test_a_computed_call_of_the_macro_leaves_the_eval_open
     text = INTERPOLATED.sub("Box.has_markup :text", "Box.has_markup key")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
-    end
+    found = places(text)
+    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
   end
 
   def test_a_computed_send_with_an_argument_leaves_the_eval_open
     text = INTERPOLATED.sub("Box.has_markup :text", "Box.public_send(meth, :text)")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
-    end
+    found = places(text)
+    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
   end
 
   def test_an_instance_send_of_the_name_alone_does_not_open_the_eval
     text = INTERPOLATED.sub("Box.has_markup :text", "Box.has_markup :text\nBox.new.public_send(name)")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
-    end
+    found = places(text)
+    assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
   end
 
   def test_a_body_interpolation_that_is_not_the_parameter_leaves_the_eval_open
     text = INTERPOLATED.sub("      def \#{name}\n        1\n      end", "      def \#{name}\n        \#{code}\n      end")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
-    end
+    found = places(text)
+    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
   end
 
   def test_a_send_of_a_literal_name_is_read_as_the_call
@@ -854,10 +812,8 @@ class RedefinedTest < Minitest::Test
 
   def test_an_interpolated_instance_eval_stays_any_name
     text = INTERPOLATED.sub("    class_eval <<-CODE", "    instance_eval <<-CODE")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
-    end
+    found = places(text)
+    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
   end
 
   def test_an_interpolated_eval_the_texts_may_reach_otherwise_stays_any_name
@@ -868,18 +824,14 @@ class RedefinedTest < Minitest::Test
         INTERPOLATED.sub("    class_eval <<-CODE", "    binding.local_variable_set(:name, :x)\n    class_eval <<-CODE"),
       "a parameter the def writes" => INTERPOLATED.sub("    class_eval <<-CODE", "    name = :x if false\n    class_eval <<-CODE")
     }.each do |shape, text|
-      off = places(text)
-      assert_operator off.size, :>=, 3, shape
-      with_interpolated_eval { assert_equal off, places(text), shape }
+      assert_operator places(text).size, :>=, 3, shape
     end
   end
 
   def test_class_eval_with_a_file_and_line_still_reads_the_interpolated_string
     text = INTERPOLATED.sub("    class_eval <<-CODE", "    class_eval <<-CODE, __FILE__, __LINE__ + 1")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
-    end
+    found = places(text)
+    assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
   end
 
   # The names of the macros whose every call the texts show.

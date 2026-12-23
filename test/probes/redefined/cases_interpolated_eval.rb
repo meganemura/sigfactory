@@ -1,6 +1,6 @@
 # [name, source, run-time expression, target]: the type written for the target must hold the value.
-# An interpolated class_eval is read only with SIGFACTORY_INTERPOLATED_EVAL=1;
-# with the switch off the target stays untyped, which is sound.
+# An interpolated class_eval is read as the defs it writes where every call gives a literal;
+# else the target stays untyped.
 CASES = [
   ["IE1 interpolated class_eval defines the target", <<~RUBY, "Box.new.title", "Box#title"],
     class Box

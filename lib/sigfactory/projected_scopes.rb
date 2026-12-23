@@ -425,7 +425,9 @@ module Sigfactory
     # Whether the call gives columns beside every one of the model's own, as
     # `select(arel_table[Arel.star], votes.as("vote"))` does. An `as` that
     # takes the name of a column of some model may hide it, and a `*` with no
-    # table may give a joined table's.
+    # table may give a joined table's. The name goes into the SQL as it is,
+    # and so does SQL in a string, which may name more columns; only a query
+    # of its own stands in brackets.
     # @rbs node: Prism::CallNode
     # @rbs part: Part
     #: (Prism::CallNode, Part) -> bool
@@ -434,8 +436,16 @@ module Sigfactory
 
       all, others = given(node).partition { every_column?(_1, node.receiver, part) }
       !all.empty? && others.all? do |one|
-        one.is_a?(Prism::CallNode) && one.name == :as && one.receiver && (name = word(given(one).first)) && !@columns.include?(name.name)
+        one.is_a?(Prism::CallNode) && one.name == :as && query?(one.receiver) && (name = word(given(one).first)) && name.name.match?(/\A\w+\z/) && !@columns.include?(name.name)
       end
+    end
+
+    # Whether the node is a relation's query, or whether one finds a row.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def query?(node)
+      node = node.receiver if node.is_a?(Prism::CallNode) && node.name == :exists
+      node.is_a?(Prism::CallNode) && node.name == :arel
     end
 
     # @rbs argument: Prism::Node

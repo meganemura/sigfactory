@@ -19,8 +19,6 @@ These scripts back the journal entry [Which Rails axiom moves a type, and which 
 | `rails_axioms_overlay.rbs` | The return types of `redirect_to`, `render`, `head`, and `errors.add` as one RBS file, which the first experiment laid over an app before they became shipped contracts. Declaring a library class in an app's file makes sigfactory leave that class's skeleton out, so other members of the class go missing: measure shipped contracts, not this file. |
 | `dispatch_edges.rb` | Lists each call that Rails dispatches to a job's `perform` or to a mailer's action, with the argument types the checker gave. |
 | `roots.rb` | Follows each untyped result of an app's own method, from a run's `facts.json` and `results.json`, through the app's other untyped methods to its root, and counts the roots. `--list` prints each method with its root. |
-| `SIGFACTORY_UNSAVED_BODIES=1` | The rounds read the code that runs before a row is written with self a record that may not be saved, as `sigfactory check` does, and a model's own `to_param`, `to_key`, and `to_partial_path` are among that code (`Unsaved::FRAMEWORK_READS`). |
-| `SIGFACTORY_PERMITTED_PARAMS=1` | The mass assignment methods of a model (`new`, `create`, `update`, `assign_attributes`, ...) take `ActionController::Parameters`. |
 
 ## Steps
 

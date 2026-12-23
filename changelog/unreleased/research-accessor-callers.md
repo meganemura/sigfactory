@@ -1,1 +1,0 @@
-- With `SIGFACTORY_ACCESSOR_CALLERS=1`, a Rails 8.1.4.1 model reader can take the literal values another model writes to a fresh record, including nil before the first store. This requires a checked program of simple model factories. The switch is off by default.

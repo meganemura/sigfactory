@@ -1,1 +1,1 @@
-- String macros are read by default: a class method that runs `class_eval` on a string it interpolates with one of its parameters, called with literal arguments, now replaces only the methods those arguments name, so the other methods of the class keep their types. `SIGFACTORY_STRING_MACROS=0` turns this off.
+- String macros are read by default: a class method that runs `class_eval` on a string it interpolates with one of its parameters, called with literal arguments, now replaces only the methods those arguments name, so the other methods of the class keep their types.
