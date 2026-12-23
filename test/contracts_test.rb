@@ -307,6 +307,8 @@ class ContractsTest < Minitest::Test
       actionpack/request_and_response: ActionDispatch::Response#headers
       actionview/html_results: ActionView::Helpers::AssetTagHelper#image_tag
       actionview/html_results: ActionView::Helpers::FormHelper#form_with
+      actionview/html_results: ActionView::Helpers::NavigationHelper#button_to
+      actionview/html_results: ActionView::Helpers::NavigationHelper#link_to
       actionview/html_results: ActionView::Helpers::OutputSafetyHelper#raw
       actionview/html_results: ActionView::Helpers::OutputSafetyHelper#safe_join
       actionview/html_results: ActionView::Helpers::TagHelper#content_tag
