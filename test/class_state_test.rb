@@ -101,4 +101,13 @@ class ClassStateTest < Minitest::Test
     refute reached.("::Module", [write(2, "::Integer", name: "@y")])
     refute reached.("::Module", [write(2, "::Integer", singleton: false)])
   end
+
+  def test_a_writer_by_any_name_counts_where_its_methods_run_on_a_class
+    parents = { "Box" => nil, "Lid" => "Box", "Kind" => "Module", "Far" => "Away" }
+    hierarchy = Receivers::Hierarchy.new(parents:, modules: Set["Sets"], mixins: {}, hosts: {}, closed: Set.new, open: Set.new, views: Set.new, lineages: {})
+    ["::Sets", "::Kind", "::Far", "::Unknown", "::Object", "::BasicObject", "::Module", "::Class"].each { assert ClassState.on_classes?(hierarchy, _1), _1 }
+    ["::Box", "::Lid"].each { refute ClassState.on_classes?(hierarchy, _1), _1 }
+    made = [{}, nil, { ["::Box", nil] => "a.rb:1", ["::Kind", nil] => "a.rb:2", ["::Box", "@x"] => "a.rb:3" }]
+    assert_equal [["::Kind", nil], ["::Box", "@x"]], ClassState.landing(hierarchy, made).last.keys
+  end
 end

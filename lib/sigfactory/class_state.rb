@@ -94,7 +94,7 @@ module Sigfactory
     # (Workspace.variable_sets, Workspace.made_writers): one by a name the
     # texts do not give, on whatever object, leaves every such variable as
     # it was, and so does any_writer, a macro that may make a writer of any
-    # name.
+    # name on a class (on_classes?).
     # @rbs variables: Array[Results::Variable]
     # @rbs assignments: Array[Results::Assignment]
     # @rbs scan: Scan
@@ -144,6 +144,31 @@ module Sigfactory
         place = written.fetch(row.name, []).find { |write| runs_on?(hierarchy, row.owner.delete_prefix("::"), write.owner.to_s.delete_prefix("::")) } or next row
         row.with(type: nil, reason: "#{place.path}:#{place.line} writes #{row.name} on a class or a module, which may run a method of #{row.owner}, so sigfactory leaves it untyped")
       end
+    end
+
+    # Whether an instance method of the owner may run on some class or
+    # module as an object. It does not where the text shows a class with
+    # superclasses that are all known and are none of a class's own. A
+    # module may be extended by any class.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs owner: String
+    #: (Receivers::Hierarchy, String) -> bool
+    def self.on_classes?(hierarchy, owner)
+      name = owner.delete_prefix("::")
+      return true if hierarchy.modules.include?(name) || [*Receivers::ROOTS, *Receivers::OF_CLASSES].include?(name)
+
+      above, rooted = Receivers.lineage(hierarchy, name)
+      !rooted || Receivers::OF_CLASSES.any? { above.include?(_1) }
+    end
+
+    # The attribute writers that no outline shows (Workspace.made_writers)
+    # without the ones by any name that run on no class or module.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs made: [Hash[String, String], String?, Hash[[String, String?], String]]
+    #: (Receivers::Hierarchy, [Hash[String, String], String?, Hash[[String, String?], String]]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
+    def self.landing(hierarchy, made)
+      names, all, own = made
+      [names, all, own.reject { |(owner, name), _| name.nil? && !on_classes?(hierarchy, owner) }]
     end
 
     # Whether an instance method of the owner may run on the class or module

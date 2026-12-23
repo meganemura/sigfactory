@@ -44,9 +44,13 @@ It is written only where all of these hold (`ClassState`):
 
 - Every write of the name, in every text, stands in a `def self.` in the body of a class or module, or in a def of its `class << self`, and all of them on one owner. A def in a block, in another def, or on a class named by a constant or a local does not count.
 - The checker reports the same writes.
-- No symbol or string of a text spells the name, with or without the `@`, so no macro makes a writer of it, and no macro and no `instance_variable_set` takes a name that the text does not give.
+- No symbol or string of a text spells the name, with or without the `@`, so no macro makes a writer of it, and no `instance_variable_set` takes a name that the text does not give. Neither does a macro, such as `attr_accessor *NAMES`, but for one in a class whose superclasses are all known and are none of `Module`'s: its writers run on that class's instances alone.
 
 A class is an object too: it runs the methods of `Module`, `Object`, and the modules it extends. So a variable of such an owner loses its type where a class or a module writes one of the name itself. This closes five wrong types that stood before.
+
+## An attribute writer of a module
+
+`attr_writer :x` in a module writes `@x` on whatever the module is mixed into. It counts for a class only where the module can be mixed into something of the class's family. Where a text may mix the module in unseen, by `extend`, `send`, a computed name, a method taken out of the module, or a constant that gives the module a second name, the variable stays `untyped`. This closes nine wrong types that stood before.
 
 ## What it takes for granted
 
@@ -56,7 +60,7 @@ A class is an object too: it runs the methods of `Module`, `Object`, and the mod
 
 ## Counterexamples tried
 
-`test/probes/class-state/` holds 57 cases on a class's own variables, and `test/probes/write-reach/` 75: a block handed on to `instance_exec` by each way we found, iterators that a class, a module, a refinement, or an object replaces, modules mixed in late or by a computed name, methods bound to another object, and classes under a second name. No written type fails to hold the run-time value, with Steep and with scarp.
+`test/probes/class-state/` holds 85 cases on a class's own variables, `test/probes/module-writers/` 68 on the writers of modules, and `test/probes/write-reach/` 75: a block handed on to `instance_exec` by each way we found, iterators that a class, a module, a refinement, or an object replaces, modules mixed in late or by a computed name, methods bound to another object, and classes under a second name. No written type fails to hold the run-time value, with Steep and with scarp.
 
 ## What it types
 
@@ -64,8 +68,8 @@ Four applications, with inference and interfaces on, checked with scarp. The cou
 
 | Application | Before | After | All |
 |---|---:|---:|---:|
-| Lobsters, without the one file that reads YAML | 49 | 73 | 231 |
-| Campfire | 25 | 29 | 156 |
+| Lobsters, without the one file that reads YAML | 49 | 74 | 231 |
+| Campfire | 25 | 30 | 156 |
 | CodeTriage | 28 | 28 | 120 |
 | Writebook | 0 | 0 | 67 |
 
