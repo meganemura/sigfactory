@@ -562,7 +562,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, answers: empty,
+        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, association_targets: {}, stand_ins: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
         untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil
       )
@@ -3400,13 +3400,17 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # @rbs whole: Hash[String, String] -- every text of the app
     #: (Facts, Signatures::Writer, Array[Redefined::Definition], ^(Symbol) -> bool, Hash[String, String]) -> (^(Prism::CallNode, Array[String]) -> Hash[Needs::place, [String, bool]])
     def association_writes(facts, writer, definitions, replaced, whole)
-      if Contracts.unraised(@contracts, facts.bodies, AssociationWrites::RAISES) || replaced.call(:is_a?) || whole.each_value.any? { _1.match?(AssociationWrites::BARE) }
+      if Contracts.unraised(@contracts, facts.bodies, AssociationWrites::RAISES) || replaced.call(:is_a?) || AssociationWrites.stood_in?(whole, facts.stand_ins)
         return ->(_, _) { {} }
       end
 
+      # The facts speak of the models that the boot held. A class below one
+      # that only a text shows, as in a test, may declare the name again.
+      known = facts.models.to_set(&:name)
       models = facts.models.to_h do |model|
-        targets = model.associations.select { |each| each.macro == "belongs_to" && !each.polymorphic && each.model }
-        ["::#{model.name}", targets.to_h { |each| [each.name, "::#{each.model}"] }]
+        targets = facts.association_targets[model.name] if writer.below(model.name).all? { known.include?(_1) }
+        sure = model.associations.select { |each| each.model && targets && targets[each.name] == each.model && !writer.late(model.name, false, "#{each.name}=") }
+        ["::#{model.name}", sure.to_h { |each| [each.name, "::#{each.model}"] }]
       end #: Hash[String, Hash[String, String]]
       columns = facts.models.to_h { |model| ["::#{model.name}", (model.attributes.map(&:name) + model.aliases.keys).to_set] } #: Hash[String, Set[String]]
       modules = facts.namespaces.select { _1.kind == "module" }.to_set(&:name)

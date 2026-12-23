@@ -27,8 +27,12 @@ module Sigfactory
 
     # What a text holds that may make an object with none of Ruby's methods,
     # which may answer `is_a?` as another one does. `undef: :replace` is a
-    # key, as String#encode takes it.
+    # key, as String#encode takes it. A mock of Minitest is such an object
+    # that a boot need not load.
     BARE: Regexp
+
+    # A constant's name, or one part of it.
+    CONSTANT: Regexp
 
     # What runs between such a call and the writer, on the record.
     BETWEEN: Array[String]
@@ -44,6 +48,16 @@ module Sigfactory
     @columns: Hash[String, Set[String]]
 
     @models: Hash[String, Hash[String, String]]
+
+    # Whether the app's code may make an object that passes for one of
+    # another class: a text writes such a class, or names one that the
+    # booted app holds, by the first and the last part of its name, since a
+    # text may write less of it. An object that a gem makes by itself is out
+    # of sight.
+    # @rbs texts: Hash[String, String]
+    # @rbs stand_ins: Array[String] -- the classes of the booted app whose objects do not have Ruby's own is_a?
+    # : (Hash[String, String], Array[String]) -> bool
+    def self.stood_in?: (Hash[String, String], Array[String]) -> bool
 
     # models gives each model's belongs_to associations with the class each
     # takes, and columns the names whose writers Active Record makes for it,

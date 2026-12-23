@@ -33,8 +33,12 @@ module Sigfactory
 
     # What a text holds that may make an object with none of Ruby's methods,
     # which may answer `is_a?` as another one does. `undef: :replace` is a
-    # key, as String#encode takes it.
-    BARE = /\b(?:BasicObject|ProxyObject|undef_method|undef(?!:))\b/ #: Regexp
+    # key, as String#encode takes it. A mock of Minitest is such an object
+    # that a boot need not load.
+    BARE = /\b(?:BasicObject|ProxyObject|Minitest::Mock|undef_method|undef(?!:))\b/ #: Regexp
+
+    # A constant's name, or one part of it.
+    CONSTANT = /\b[A-Z]\w*/ #: Regexp
 
     # What runs between such a call and the writer, on the record.
     BETWEEN = %w[initialize assign_attributes _assign_attributes _assign_attribute sanitize_for_mass_assignment public_send association].freeze #: Array[String]
@@ -45,6 +49,21 @@ module Sigfactory
     # @rbs @definitions: Array[Redefined::Definition]
     # @rbs @modules: Set[String]
     # @rbs @given: Hash[[String, String, bool], bool]
+
+    # Whether the app's code may make an object that passes for one of
+    # another class: a text writes such a class, or names one that the
+    # booted app holds, by the first and the last part of its name, since a
+    # text may write less of it. An object that a gem makes by itself is out
+    # of sight.
+    # @rbs texts: Hash[String, String]
+    # @rbs stand_ins: Array[String] -- the classes of the booted app whose objects do not have Ruby's own is_a?
+    #: (Hash[String, String], Array[String]) -> bool
+    def self.stood_in?(texts, stand_ins)
+      return true if texts.each_value.any? { _1.match?(BARE) }
+
+      named = texts.each_value.with_object(Set.new) { |text, found| found.merge(text.scan(CONSTANT)) } #: Set[untyped]
+      stand_ins.any? { |name| name.split("::").values_at(0, -1).all? { named.include?(_1) } }
+    end
 
     # models gives each model's belongs_to associations with the class each
     # takes, and columns the names whose writers Active Record makes for it,

@@ -1619,6 +1619,12 @@ module Sigfactory
         [false, true].flat_map { |singleton| ancestors_of(owner, singleton).map(&:first) } | %i[instance singleton].flat_map { |side| holders.fetch([owner, side], Set.new).map(&:first) }
       end
 
+      # The classes below a class, those of the texts that nothing loads
+      # among them.
+      # @rbs name: String
+      #: (String) -> Array[String]
+      def below(name) = holders.fetch([name, :instance], Set.new).map(&:first) - [name]
+
       # The class that an arm of a union names, with everything above it: the
       # places where a definition gives a value of the type a method.
       # @rbs type: String

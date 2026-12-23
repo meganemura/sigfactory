@@ -85,6 +85,13 @@ class AssociationWritesTest < Minitest::Test
     ["text.encode(\"UTF-8\", undef: :replace)", "undefined = 1"].each { refute_match Sigfactory::AssociationWrites::BARE, _1 }
   end
 
+  def test_a_text_that_names_a_class_whose_objects_pass_for_others
+    held = ["ActiveSupport::Deprecation::DeprecatedObjectProxy", "ActiveSupport::Duration", "Jbuilder"]
+    named = ->(text) { Sigfactory::AssociationWrites.stood_in?({ "app/models/row.rb" => text }, held) }
+    ["ActiveSupport::Deprecation::DeprecatedObjectProxy.new(row, \"old\")", "include ActiveSupport\nDuration.new(1)", "Jbuilder.new", "Minitest::Mock.new", "class Row < BasicObject; end"].each { assert named.(_1), _1 }
+    ["ActiveSupport::Concern", "Row::Duration", "Deprecation.new(DeprecatedRow)", "JbuilderRow.new"].each { refute named.(_1), _1 }
+  end
+
   # Whether a caller surely passes a value of another class: only the app's
   # own classes, whose superclasses are all known, and Ruby's own literals.
   def test_which_values_may_be_of_the_class

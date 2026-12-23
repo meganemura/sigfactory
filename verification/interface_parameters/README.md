@@ -38,12 +38,13 @@ No type is written from it. The RBS says `untyped` as before, and the row in `re
 
 The goals rule out a class from how a body uses a value, since `x.downcase` fits many classes. A check that a library makes of the class itself is another thing: `Order.create!(customer: x)` comes back only for an object of `Customer`, nil, and false, because the writer of the association asks `is_a?` and raises.
 So the class of the association is among what the body needs, under the same rule: on every run that ends without an exception, on the value that was passed, with every body that may answer, and with the callers having the last word.
-Four things have to hold beside it:
+Five things have to hold beside it:
 
 1. The app holds the bodies between the call and the line that raises that were read. The contract [association writers](../contracts/gems/activerecord/association_writers/README.md) names them, with a conformance that hands eight values to each of the calls and a Lean model.
 2. No code of the app may stand on the way: a definition of one of those names on the model, on a class or a module above or below it, or on an owner that the text does not show.
-3. No object of the app answers `is_a?` in another way: no text defines one, and none makes an object without Ruby's own methods.
-4. nil and false are let through, since the writer takes both.
+3. Active Record's own writer answers on the model and on every model below it, each for a `belongs_to` of that same class. A model below may declare the association again with another class, and `composed_of :customer` writes `customer=` itself, so sigfactory asks the booted app who answers. A model below that only a text shows, or a `belongs_to` in code that runs after the boot, takes the class away.
+4. No object of the app answers `is_a?` in another way: no text defines one, none makes an object without Ruby's own methods, and none names a class of the booted app whose objects do not have Ruby's own `is_a?`, such as `ActiveSupport::Deprecation::DeprecatedObjectProxy`. That no gem hands the app such an object by itself is taken for granted.
+5. nil and false are let through, since the writer takes both.
 
 A `belongs_to` of one class is the only such place so far.
 

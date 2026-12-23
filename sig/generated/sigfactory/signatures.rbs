@@ -999,6 +999,12 @@ module Sigfactory
       # : (String) -> Array[String]
       def related: (String) -> Array[String]
 
+      # The classes below a class, those of the texts that nothing loads
+      # among them.
+      # @rbs name: String
+      # : (String) -> Array[String]
+      def below: (String) -> Array[String]
+
       # The class that an arm of a union names, with everything above it: the
       # places where a definition gives a value of the type a method.
       # @rbs type: String

@@ -236,6 +236,45 @@ class InterfacesShopTest < Minitest::Test
     ENV.delete("SIGFACTORY_HANDED_ON")
   end
 
+  # Each model hands its parameter to a belongs_to, and something else than
+  # the writer that Active Record made for that class may take the value.
+  TAKEN = {
+    "sound_order" => "  def self.give(x) = new(customer: x)\n",
+    "topped_order" => "  def self.give(x) = new(customer: x)\n",
+    "topped_order_below" => ["ToppedOrder", "  belongs_to :customer, class_name: \"Coupon\", foreign_key: :coupon_id\n"],
+    "same_order" => "  def self.give(x) = new(customer: x)\n",
+    "same_order_below" => ["SameOrder", "  belongs_to :customer, optional: true\n"],
+    "mixed_order" => "  def give(x)\n    self.customer = x\n  end\n",
+    "mixed_order_below" => ["MixedOrder", "  attribute :customer_type, :string\n  belongs_to :customer, polymorphic: true\n"],
+    "composed_order" => "  composed_of :customer, class_name: \"String\", mapping: { note: :to_s }, allow_nil: true, converter: ->(value) { value.to_s }\n  def self.give(x) = new(customer: x)\n",
+    "tested_order" => "  def self.give(x) = new(customer: x)\n",
+  }.freeze
+
+  def test_the_class_of_an_association_that_every_model_below_takes
+    shop do |dir|
+      TAKEN.each do |name, (above, body)|
+        above, body = "ApplicationRecord", "  self.table_name = \"orders\"\n  belongs_to :customer\n#{above}" if body.nil?
+        Probe.write(dir, "app/models/#{name}.rb", "class #{name.split("_").map(&:capitalize).join} < #{above}\n#{body}end\n")
+      end
+      # Nothing loads this class when the app boots.
+      Probe.write(dir, "test/tested_order_test.rb", "class TestedOrderBelow < TestedOrder\n  belongs_to :customer, class_name: \"Coupon\", foreign_key: :coupon_id\nend\n")
+      assert_equal %w[same_order sound_order], given(dir)
+
+      # The class changes in code that runs after the boot.
+      Probe.write(dir, "app/models/same_order.rb", File.read(File.join(dir, "app/models/same_order.rb")).sub(/^end/, "  def self.turn = belongs_to(:customer, class_name: \"Coupon\", foreign_key: :coupon_id)\nend"))
+      assert_equal %w[sound_order], given(dir)
+    end
+  end
+
+  # The models whose parameter has the class of the association.
+  def given(dir)
+    with_interfaces do
+      status, _out, err = Shop.sigfactory(dir, "rbs")
+      assert_equal 0, status, err
+    end
+    TAKEN.keys.select { |name| File.read(File.join(dir, "sig/sigfactory/#{name}.rbs")).match?(/^  def (?:self\.)?give: \(\(::Customer \| false\)\? x\)/) }.sort
+  end
+
   def shop
     Shop.require!(self)
     Dir.mktmpdir do |dir|

@@ -576,7 +576,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 94,
+        sigfactory: 99,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -608,6 +608,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
         config_options: config_options,
         load_hooks: load_hooks,
         binding_writer: binding_writer(root),
+        association_targets: association_targets(models),
+        stand_ins: stand_ins,
         views: view_classes,
         controllers: controllers(root),
         templates: compiled,
@@ -3029,6 +3031,64 @@ def self.graphql_type_arguments = @graphql_type_arguments
         named = bases.uniq.select { Module === _1 }.map { Namespaces::MODULE_NAME.bind_call(_1) }
         { name: name.to_s, base: named.first } if bases.uniq.size == 1 && named.first
       end.sort_by { _1[:name] }
+    end
+
+    # The belongs_to associations of each model whose writer is Active
+    # Record's own on the model and on every model below it, each with the
+    # one class that all of them take: whatever the model is, that writer
+    # raises for another value (AssociationWrites). A model below may
+    # declare the name again, and a macro such as composed_of writes the
+    # writer itself, which only the booted class shows.
+    # @rbs models: Array[untyped]
+    #: (Array[untyped]) -> Hash[String, Hash[String, String]]
+    def self.association_targets(models)
+      models.to_h do |klass|
+        family = [klass, *klass.descendants]
+        targets = klass.reflect_on_all_associations(:belongs_to).filter_map do |reflection|
+          target = association_target(klass, reflection.name)
+          name = target && Namespaces::MODULE_NAME.bind_call(target)
+          [reflection.name.to_s, name] if name && family.all? { association_target(_1, reflection.name).equal?(target) }
+        end
+        [klass.name, targets.sort.to_h]
+      end.reject { |_, targets| targets.empty? }
+    end
+
+    # The file that writes the writer of an association.
+    WRITERS = "/active_record/associations/builder/association.rb" #: String
+
+    # @rbs klass: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> untyped
+    def self.association_target(klass, name)
+      reflection = klass.reflect_on_association(name)
+      return if reflection.nil? || reflection.macro != :belongs_to || reflection.polymorphic?
+
+      file, = Reflect.ask(klass, :instance_method, :"#{name}=").source_location
+      reflection.klass if file.to_s.end_with?(WRITERS)
+    rescue NameError, ArgumentError
+      # The class it names is not there, or is no model.
+      nil
+    end
+
+    # The classes whose objects do not answer `is_a?` as Ruby's own objects
+    # do, as a proxy that hands every call on: one may pass for an object of
+    # another class. A delegator holds a copy of Ruby's method, in a module
+    # with no name, and answers for itself.
+    #: () -> Array[String]
+    def self.stand_ins
+      ObjectSpace.each_object(Class).filter_map do |klass|
+        next if klass.singleton_class?
+
+        method = begin
+          Reflect.ask(klass, :instance_method, :is_a?)
+        rescue NameError
+          nil
+        end
+        next if method && (method.owner.equal?(Kernel) || (method.source_location.nil? && Namespaces::MODULE_NAME.bind_call(method.owner).nil?))
+
+        name = Namespaces::MODULE_NAME.bind_call(klass)
+        name unless name&.start_with?("Sigfactory::")
+      end.uniq.sort
     end
 
     # The first place in the library files the app has loaded that takes the

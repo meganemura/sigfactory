@@ -319,6 +319,8 @@ def place: (::Customer customer) ?{ (?) -> untyped } -> (::Order & ::Order::_Uns
 
 - 数えるのは、`order.customer = value` と、`new`、`create`、`create!`、`assign_attributes`、`update`、`update!` に書いた `customer:` です。メソッドの場合と同じく、本体のどの実行でも通ることが条件です。呼び出し側の条件も同じです。
 - 対象は、クラスが 1 つに決まる `belongs_to` だけです。ポリモーフィックな関連はどのレコードも受け取り、`has_one` は別の関連を経由することがあります。`where(customer: value)` のような検索は、キーや配列も受け取ります。
+- `customer=` に答えるメソッドは、起動したアプリに聞きます。モデル自身とその下のすべてのモデルで、同じクラスの `belongs_to` のために Active Record が書いたメソッドでなければなりません。下のモデルは `belongs_to :customer, class_name: "Coupon"` と宣言し直せますし、`composed_of :customer` は自分の書き込みメソッドに置き換えます。テストの中のクラスのように、コードにだけ現れる下のクラスがある場合も対象外です。
+- ほかのクラスのふりをするオブジェクトを作るクラスを、アプリのコードが名指ししていないことも条件です。Ruby 自身の `is_a?` を持たないクラスの一覧は、起動したアプリから取ります。`ActiveSupport::Deprecation::DeprecatedObjectProxy` がその例です。
 - 呼び出しから書き込みメソッドまでの間にある Rails のメソッドは、sigfactory が確認した版でなければなりません。アプリ自身のコードがその間に入る場合も対象外です。モデル自身の `customer=` や `initialize`、それを持ち込みうるモジュール、アプリのクラスが定義した `is_a?` がその例です。
 - `def place(customer) = Order.create!(customer: customer)` のように、本体が `nil` と `false` も受け入れるときは、型は `(::Customer | false)?` です。RBS の `create!` は `false` を受け取らないので、このメソッドには[本体のためのオーバーロード](#ある道でだけ多くを求める本体)もつきます。
 - 本体がほかにも必要とするメソッドのうち、クラスのシグネチャに出ていないものは、`(::Customer & ::Sigfactory::_Needs_shoe_size)` のように並べて書きます。
