@@ -183,7 +183,9 @@ The callers have the last word. sigfactory checks the code without the interface
 - None of the methods that the body asks for is one that a signature never gives without a block, such as `transaction`. No checker takes such a method for one of an interface, so it refuses the values that have it too. For `nil`, `true`, and `false` this does not matter.
 - The call is not in a test, under a `rescue` or an `ensure` that calls something, in a block of anything but the iterators of Ruby's own collections and of a relation, or of a mail or a job, which run later.
 
-Where one of these is missing, the interface goes and the parameter is `untyped` again. So a run of `sigfactory check` with the switch on reports such calls and nothing else that is new. The signatures are also checked by themselves, as plain `steep check` reads them, and a line that only this check gives takes the interface away.
+A caller that may pass `nil` to a body that does not take it, as `heading(Customer.find_by(id: 1))` does, says nothing against the other callers. The parameter then takes `nil` too, as `::Sigfactory::_Needs_name?`: the check says nothing of that call, though it raises where no customer is found, and `heading(order)` is still refused.
+
+Where another of these is missing, the interface goes and the parameter is `untyped` again. So a run of `sigfactory check` with the switch on reports such calls and nothing else that is new. The signatures are also checked by themselves, as plain `steep check` reads them, and a line that only this check gives takes the interface away.
 
 `.sigfactory/results.json` lists each parameter under `interfaces`, with the methods it needs or the reason it has none. `sigfactory untyped` still lists these parameters, since no class is known, and `sigfactory stats` counts the calls on them on a line of their own (`interface only`), not as typed.
 
