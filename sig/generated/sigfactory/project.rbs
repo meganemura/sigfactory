@@ -13,20 +13,11 @@ module Sigfactory
   module SteepJoins
     KEY: Symbol
 
-    ANSWERS: Symbol
-
-    # Runs the block with joins that keep untyped, where on is true, and with
-    # the types that calls by some names have on an untyped receiver.
+    # Runs the block with joins that keep untyped, where on is true.
     # @rbs on: bool
-    # @rbs answers: Hash[String, String]
     # @rbs &: () -> untyped
-    # : (bool, ?Hash[String, String]) { () -> untyped } -> untyped
-    def self.exact: (bool, ?Hash[String, String]) { () -> untyped } -> untyped
-
-    # Steep's type of an answer's text.
-    # @rbs text: String
-    # : (String) -> untyped
-    def self.type: (String) -> untyped
+    # : (bool) { () -> untyped } -> untyped
+    def self.exact: (bool) { () -> untyped } -> untyped
 
     # Whether a type is untyped or holds it, as `::Array[untyped]` does.
     # @rbs type: untyped
@@ -41,8 +32,6 @@ module Sigfactory
       def no_subtyping?: (sub_type: untyped, super_type: untyped, **untyped) -> untyped
 
       def type_hash: (untyped, hint: untyped) -> untyped
-
-      def type_send: (untyped, **untyped) -> untyped
     end
 
     # Steep's own methods, where joins keep untyped.
@@ -72,13 +61,6 @@ module Sigfactory
       # : (sub_type: untyped, super_type: untyped, **untyped) -> untyped
       def no_subtyping?: (sub_type: untyped, super_type: untyped, **untyped) -> untyped
 
-      # A call by a name that gives one type whoever answers it, on a value
-      # with no type. A block that breaks gives the call another value.
-      # @rbs node: untyped
-      # @rbs options: untyped
-      # : (untyped, **untyped) -> untyped
-      def type_send: (untyped, **untyped) -> untyped
-
       # The keys and the values of a hash literal, each untyped where one
       # of them is.
       # @rbs hash_node: untyped
@@ -94,10 +76,6 @@ module Sigfactory
       # @rbs other: untyped
       # : (untyped, untyped) -> untyped
       def exact_join: (untyped, untyped) -> untyped
-
-      # @rbs node: untyped
-      # : (untyped) -> bool
-      def breaks?: (untyped) -> bool
 
       # :untyped for a key or a value the checker did not type, and for a
       # `**` of anything but a Hash with both typed.
@@ -146,8 +124,6 @@ module Sigfactory
     @raise_ends: Set[[ String, Integer, Integer ]]
 
     @exact_joins: bool
-
-    @untyped_answers: Hash[String, String]
 
     @steepfile: String
 
@@ -750,12 +726,6 @@ module Sigfactory
     # leaves no untyped arm out. A check joins them as Steep does.
     # : (bool) -> void
     def exact_joins: (bool) -> void
-
-    # Body inference gives a call by one of these names on a value with no
-    # type the type it says, `bool`, `bool?`, `String`, or `Integer`
-    # (AnswerTypes). A check knows none.
-    # : (Hash[String, String]) -> void
-    def untyped_answers: (Hash[String, String]) -> void
 
     # The calls of raise and fail, by the place of their names, that give
     # their exit no value where the checker reached Kernel's

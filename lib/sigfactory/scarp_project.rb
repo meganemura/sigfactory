@@ -28,7 +28,6 @@ module Sigfactory
     #   self.@results_supported: bool
     #   self.@exact_joins_supported: bool
     #   self.@with_fixes_supported: bool
-    #   self.@untyped_answers_supported: bool
 
     # @rbs @trees: Hash[String, [untyped, Hash[untyped, untyped]]]
     # @rbs @files: Hash[String, Hash[String, untyped]]?
@@ -40,8 +39,6 @@ module Sigfactory
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
     CHECKER = "SIGFACTORY_CHECKER" #: String
-
-    UNTYPED_ANSWERS = "--untyped-answers" #: String
 
     # scarp stopped before it checked anything, with what it printed.
     class Failed < StandardError; end
@@ -121,16 +118,6 @@ module Sigfactory
       return @exact_joins_supported if defined?(@exact_joins_supported)
 
       @exact_joins_supported = flags.include?("--exact-joins")
-    end
-
-    # Whether the installed scarp binary knows `--untyped-answers`, which
-    # types calls on an untyped receiver as SteepJoins does. Body inference
-    # goes without those types where it does not.
-    #: () -> bool
-    def self.untyped_answers_supported?
-      return @untyped_answers_supported if defined?(@untyped_answers_supported)
-
-      @untyped_answers_supported = flags.include?(UNTYPED_ANSWERS)
     end
 
     # The usage line of the installed scarp binary, which names its flags.
@@ -841,7 +828,7 @@ module Sigfactory
       return false if !entries.empty? && raise_ends?(call) && entries.all? { _1["return_type"] == "bot" && raising_entry?(_1) }
 
       entries.empty? || entries.any? { |entry|
-        (entry["kind"] != "typed" && !(entry["kind"] == "untyped" && @untyped_answers.key?(call.children[1].to_s))) || !entry["return_type"] || %w[bot untyped].include?(entry["return_type"])
+        entry["kind"] != "typed" || !entry["return_type"] || %w[bot untyped].include?(entry["return_type"])
       }
     end
 
@@ -1063,7 +1050,6 @@ module Sigfactory
       args << "--results" if results
       args << "--with-fixes" if self.class.with_fixes_supported?
       args << "--exact-joins" if @exact_joins && self.class.exact_joins_supported?
-      args << "#{UNTYPED_ANSWERS}=#{@untyped_answers.map { |name, type| "#{name}:#{type}" }.join(",")}" if !@untyped_answers.empty? && self.class.untyped_answers_supported?
       document = Tempfile.create(["sigfactory", ".json"]) do |output|
         output.close
         _, err, status = in_checked_root(changed) { |dir| Open3.capture3(Scarp.command_env, Scarp.executable, *args, "--output=#{output.path}", chdir: dir) }
@@ -1089,7 +1075,6 @@ module Sigfactory
     def checked_inputs
       digest = Digest::SHA256.new
       digest << "exact joins\0" if @exact_joins
-      digest << "answers\0" << @untyped_answers.to_a.join("\0") << "\0"
       changed = {} #: Hash[String, String]
       Dir.glob(["**/*.rb", *RakeFiles::PATTERNS], base: @root).sort.each do |file|
         next unless @steep.targets.any? { _1.possible_source_file?(Pathname(file)) }
