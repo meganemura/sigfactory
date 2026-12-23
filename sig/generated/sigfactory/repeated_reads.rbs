@@ -45,6 +45,9 @@ module Sigfactory
     # the checker, whatever the receiver's type.
     ASKS: Set[Symbol]
 
+    # Arguments that hold no object of the app.
+    PLAIN: Array[singleton(Prism::Node)]
+
     # A def that reads a value again: why its result has no type, and the
     # lines that carry a value in it.
     class Found < Data
@@ -206,6 +209,11 @@ module Sigfactory
       # @rbs node: Prism::CallNode
       # : (Prism::CallNode) -> bool
       def changes_nothing?: (Prism::CallNode) -> bool
+
+      # Whether each member of a type is one of VALUES or nil.
+      # @rbs type: String?
+      # : (String?) -> bool
+      def of_values?: (String?) -> bool
     end
 
     # One file's reads of the results that are steady by their bodies.

@@ -45,6 +45,19 @@ class RepeatedReadsTest < Minitest::Test
      ["(clear; uri.host) if uri.host"]].each { assert_equal 1, reasons(_1).size, _1.inspect }
   end
 
+  # The checker refuses `uri.path.downcase` where the path may be nil, and says
+  # of the call what its receiver is and no method.
+  def test_a_call_refused_on_a_value_or_nil_changes_nothing
+    reasons = lambda do |line, type|
+      text = "def go(uri)\nreturn unless uri.host\n#{line}\nuri.host\nend\n"
+      rows = calls(text).map { _1.name.start_with?("cut") ? _1.with(reached: [], receiver_type: type) : _1 }
+      Sigfactory::RepeatedReads.of({ PATH => text }, rows, PURE).size
+    end
+    ["(::String | nil)", "::String | nil", "nil"].each { assert_equal 0, reasons.call("uri.port.cut", _1), _1 }
+    assert_equal 0, reasons.call("uri.port.cut('/', 1)", "(::String | nil)")
+    [["uri.port.cut", "(::Box | nil)"], ["uri.port.cut", nil], ["uri.port.cut", "untyped"], ["uri.port.cut(uri)", "(::String | nil)"]].each { assert_equal 1, reasons.call(*_1), _1.inspect }
+  end
+
   def test_a_body_that_runs_again_or_later_follows_the_nodes_after_it
     [["return unless uri.host", "while true", "uri.host", "clear", "end"], ["return unless uri.host", "read = -> { uri.host }", "clear", "read"],
      ["begin", "return unless uri.host", "uri.host", "clear", "rescue", "retry", "end"]].each { assert_equal 1, reasons(_1).size, _1.inspect }

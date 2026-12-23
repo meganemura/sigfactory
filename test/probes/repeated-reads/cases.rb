@@ -35,5 +35,9 @@ FORMS = {
 }.freeze
 TEXT = ->(form, change) { "require \"uri\"\nclass Q\n  def get\n    uri = URI::HTTP.build(host: \"a\")\n    other = [uri].fetch(0)\n#{form.lines.map { "    #{_1}" }.join}\n    #{change}\n    uri.host\n  end\n\n  private\n\n  def note(it) = 1\nend\n" }
 CASES = FORMS.flat_map do |name, form|
-  [[name, TEXT.(form, "other.host = nil"), "Q.new.get", "Q#get"], ["#{name}, a path written", TEXT.(form, "other.path = \"/a\""), "Q.new.get", "Q#get"]]
+  [
+    ["#{name}, a call on what may be nil", TEXT.(form, "other.path.downcase"), "Q.new.get", "Q#get"],
+    [name, TEXT.(form, "other.host = nil"), "Q.new.get", "Q#get"],
+    ["#{name}, a path written", TEXT.(form, "other.path = \"/a\""), "Q.new.get", "Q#get"]
+  ]
 end.freeze

@@ -53,6 +53,9 @@ module Sigfactory
     # the checker, whatever the receiver's type.
     ASKS = %i[nil? is_a? kind_of? instance_of? == != === ! eql? equal? < <= present? blank? presence].to_set.freeze #: Set[Symbol]
 
+    # Arguments that hold no object of the app.
+    PLAIN = [Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::NilNode].freeze #: Array[singleton(Prism::Node)]
+
     # A def that reads a value again: why its result has no type, and the
     # lines that carry a value in it.
     Found = Data.define(
@@ -384,8 +387,21 @@ module Sigfactory
         return false if node.block.is_a?(Prism::BlockArgumentNode) || @defined.include?(node.name)
         return true if ChangedReads::READ_ONLY.include?(node.name)
 
-        reached = calls_at(node).flat_map(&:reached)
-        !reached.empty? && reached.all? { @pure.include?(_1) || STILL.include?(_1) || VALUES.include?(_1.split("#").first.to_s) }
+        rows = calls_at(node)
+        reached = rows.flat_map(&:reached)
+        # A call that the checker refuses on a value that may be nil reaches
+        # nothing: it runs a method of the value, or raises. One that no
+        # signature says could get the object only as an argument.
+        return !rows.empty? && (node.arguments&.arguments || []).all? { PLAIN.include?(_1.class) } && rows.all? { of_values?(_1.receiver_type) } if reached.empty?
+
+        reached.all? { @pure.include?(_1) || STILL.include?(_1) || VALUES.include?(_1.split("#").first.to_s) }
+      end
+
+      # Whether each member of a type is one of VALUES or nil.
+      # @rbs type: String?
+      #: (String?) -> bool
+      def of_values?(type)
+        type.to_s.delete("()").split(" | ").then { |members| !members.empty? && members.all? { _1 == "nil" || VALUES.include?(_1) } }
       end
     end
 
