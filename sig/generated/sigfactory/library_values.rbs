@@ -116,6 +116,11 @@ module Sigfactory
       # : (Prism::Node) -> Array[[Symbol, Array[Prism::Node]]]
       def gives: (Prism::Node) -> Array[[ Symbol, Array[Prism::Node] ]]
 
+      # The locals that a pattern, or a branch of a `case`, binds.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> Array[Symbol]
+      def bound: (Prism::Node) -> Array[Symbol]
+
       # The names that a list of targets or of parameters binds.
       # @rbs node: Prism::Node?
       # : (Prism::Node?) -> Array[Symbol]

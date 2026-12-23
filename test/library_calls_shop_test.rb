@@ -34,6 +34,22 @@ class LibraryCallsShopTest < Minitest::Test
         # which may be any; they pass too little for this method.
         assert_equal ["::Integer", { "NamedPacker.pack_by" => [[], [nil, "new"], [nil]] }], [written.(), asked.()]
 
+        # A library may hand the name on where no file shows it, so the type
+        # stands on a premise that has a name and can be withdrawn.
+        premise = Sigfactory::GivenNames::PREMISE
+        _, out, err = Shop.sigfactory(dir, "assumed")
+        assert_includes out, "app/models/named_packer.rb:2: #{premise}\n"
+        assert_match(/^1 send read for the names that the app's callers pass; up to \d+ types from the code of methods may stand on it$/, err)
+        _, out, = Shop.sigfactory(dir, "assumed", "--json")
+        assert_includes out.lines(chomp: true), JSON.generate({ path: "app/models/named_packer.rb", line: 2, assumed: premise })
+        config = File.join(dir, "config/sigfactory.rb")
+        kept = File.read(config)
+        File.write(config, "#{kept}Sigfactory.does_not_hold #{premise.inspect}\n")
+        assert_equal "(::Integer | nil)", written.()
+        _, out, = Shop.sigfactory(dir, "assumed")
+        refute_includes out, premise
+        File.write(config, kept)
+
         File.write(library, "module Packer\n  def self.go(crate, kind) = crate.class.pack_by(kind, :allocate)\nend\n")
         FileUtils.rm_f(File.join(dir, ".sigfactory/facts.json"))
         assert_equal ["(::Integer | nil)", { "NamedPacker.pack_by" => [[], [nil, "allocate"], [nil]] }], [written.(), asked.()]
