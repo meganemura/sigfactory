@@ -33,7 +33,9 @@ module Sigfactory
     def initialize(decisions)
       @names = Interfaces.names(decisions)
       @taken = decisions.any? { |each| [each.asks, *each.given.map(&:asks)].any? { Interfaces.taken(_1).any? } }
-      @decisions = decisions.reject { _1.asks.empty? || Interfaces.top?(_1) }.group_by { _1.method == "initialize" ? "new" : _1.method.delete_prefix("self.") }
+      # Where one truth of a flag takes any value, it asks nothing.
+      told = decisions.reject { _1.asks.empty? || Interfaces.top?(_1) }.map { |each| each.with(given: each.given.map { |given| given.asks.include?(Interfaces::TOP) ? given.with(asks: []) : given }) }
+      @decisions = told.group_by { _1.method == "initialize" ? "new" : _1.method.delete_prefix("self.") }
     end
 
     # @rbs diagnostic: Diagnostic

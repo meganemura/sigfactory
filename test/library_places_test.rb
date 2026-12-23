@@ -13,7 +13,8 @@ class LibraryPlacesTest < Minitest::Test
 
   ROWS = [
     ["::Kernel#keep", 0, [], [], true], ["::Kernel#digest", 0, %w[bytesize], [], false], ["::Kernel#lines_of", 0, %w[each_line], %w[nil], false],
-    ["::Kernel#tag", "label", [], [], true], ["::Kernel#either", 0, %w[bytesize size], [], false]
+    ["::Kernel#tag", "label", [], [], true], ["::Kernel#either", 0, %w[bytesize size], [], false],
+    ["::Kernel#read_at", 0, ["::String | ::_ToPath"], [], false]
   ].map { |method, place, asks, passes, any| Places::Place.new(method:, place:, asks:, passes:, any:, shapes: nil) }
 
   def places = @places ||= Places.new(ROWS)
@@ -54,6 +55,19 @@ class LibraryPlacesTest < Minitest::Test
   # A way on which the call does not come back, or does not run, asks nothing.
   def test_a_call_that_may_not_come_back
     ["y&.digest(x)", "begin\ndigest(x)\nrescue\nend", "digest(x) rescue nil", "[].each { digest(x) }"].each { assert_empty asked(_1), _1 }
+  end
+
+  # A type is said beside the methods that the body calls. With an interface
+  # of the library's own in it, the parameter counts with the interfaces.
+  def test_a_type_that_a_library_takes
+    found = asked("read_at(x)\nx.upcase").keys
+    assert_equal ["::String | ::_ToPath", "upcase"], found.sort
+    assert_equal ["::String | ::_ToPath"], Sigfactory::Interfaces.taken(found)
+
+    decision = Sigfactory::Interfaces::Decision.new(owner: "Q", method: "m", parameter: "x", asks: found, passes: [], body: "interface", given: [], block: false, path: "q.rb", line: 2, reason: nil)
+    refute Sigfactory::Interfaces.taken?(decision)
+    refute Sigfactory::Interfaces.handed_on?(decision)
+    assert Sigfactory::Interfaces.taken?(decision.with(asks: ["::Integer | ::String"]))
   end
 
   # A call that may reach two methods asks what both ask.

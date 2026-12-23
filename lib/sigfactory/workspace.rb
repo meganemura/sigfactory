@@ -3746,9 +3746,10 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       handed.hear(check.call(decisions.with(interfaces: marked)).fetch(1)) unless marked.empty?
       listed = LibraryPlaces.new(LibraryPlaces.standing(facts.core_places, facts.ruby) + Contracts.places(@contracts, facts.bodies))
       library = ->(key, place, shapes) { listed.at(key, place, shapes) } #: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?
-      needs = Needs.new(texts, targets, once:, replaced:, takes:, library:, wants: ->(path, call, spots) { hand ? handed.types(path, call, spots) : [] })
+      told = Interfaces.narrowed(calls, doubted)
+      needs = Needs.new(texts, targets, once:, replaced:, takes:, library:, told:, wants: ->(path, call, spots) { hand ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
-                                                 narrowed: Interfaces.narrowed(calls, doubted), classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), library:)
+                                                 narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), library:)
       only = lambda do |key, place|
         found = methods_of.fetch(key, [])
         !found.empty? && found.all? { |each| (name = Needs.places(each.node)[place]) && handed.only?(each, name) }
@@ -3759,7 +3760,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # Read only where a caller is refused, since it reads all of the code.
       loose = nil #: [^(String, Array[String]) -> bool, Array[String], Set[String]]?
       may = lambda do |arm, name|
-        next writer.may_fit?(arm, name) if Interfaces.wanted?(name)
+        next writer.may_fit?(arm, name) if Interfaces.wanted?(name) || Results.arms(name).size > 1
         next writer.may_be?(arm, name) if name.start_with?("::")
 
         given, queried, blocks = loose ||= [Interfaces.loose(whole), QueryNames.of(whole.values, facts).to_a, writer.taking_blocks(written_blocks)]
@@ -4286,7 +4287,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       names = Interfaces.names(decisions.interfaces)
       needed = decisions.interfaces.select { Interfaces.at_every_call?(_1) }.filter_map { |each| (type = Interfaces.type(each, names)) && [[each.owner, each.method, each.parameter], type] }.to_h #: Hash[[String, String, String], String?]
       free = decisions.interfaces.select { Interfaces.any?(_1) }.to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
-      tops = decisions.interfaces.select { Interfaces.top?(_1) }.to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
+      # What is written for a parameter that takes any value.
+      takes = ->(each) { (type = Interfaces.top?(each) && Interfaces.type(each, names)) ? { takes: type } : {} } #: ^(Interfaces::Decision) -> Hash[Symbol, String]
+      wide = decisions.interfaces.to_h { |each| [[each.owner, each.method, each.parameter], takes.call(each)] } #: Hash[[String, String, String], Hash[Symbol, String]]
       handed = decisions.interfaces.select { Interfaces.handed_on?(_1) }.to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
       # A row that the calls gave no type keeps its reason beside the
       # interface, or beside the mark that it takes any value: no call
@@ -4295,13 +4298,13 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         spot = [each.owner, each.method, each.parameter] #: [String, String, String]
         type = needed[spot]
         if type then each.to_h.merge(interface: type, **(handed.include?(spot) ? { handed_on: true } : {}))
-        elsif each.type.nil? && free.include?(spot) then each.to_h.merge(any: true, **(tops.include?(spot) ? { top: true } : {}))
+        elsif each.type.nil? && free.include?(spot) then each.to_h.merge(any: true, **wide.fetch(spot))
         else each.to_h
         end
       end
       written = { key: key, methods: decisions.methods.map { |decision| decision.pure ? decision.to_h : decision.to_h.except(:pure) }, variables: decisions.variables.map(&:to_h),
                   parameters: parameters, hypotheses: @hypotheses } #: Hash[Symbol, untyped]
-      written[:interfaces] = decisions.interfaces.map { |each| each.to_h.merge(given: each.given.map(&:to_h), **(Interfaces.any?(each) ? { any: true } : {}), **(Interfaces.top?(each) ? { top: true } : {})) } unless decisions.interfaces.empty?
+      written[:interfaces] = decisions.interfaces.map { |each| each.to_h.merge(given: each.given.map(&:to_h), **(Interfaces.any?(each) ? { any: true } : {}), **takes.call(each)) } unless decisions.interfaces.empty?
       text = JSON.pretty_generate(written)
       File.write(path, "#{text}\n")
     end
