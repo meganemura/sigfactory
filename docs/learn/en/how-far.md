@@ -1,5 +1,5 @@
 ---
-title: "The road · Chat 12: How far is it today?"
+title: "The road · Chat 13: How far is it today?"
 ---
 
 ::: summary In this chat
@@ -94,6 +94,10 @@ Some of the names you can rename still leave something for a person to look at, 
 There are also findings that ask you to write a type somewhere: 26 on CodeTriage, 51 on Lobsters, and 7 on Writebook.
 :::
 
+::: note
+The experiment of chat 9 gave an `interface` to 36 of the 196 arguments of methods in CodeTriage, 106 of 484 in Lobsters, and 47 of 265 in Writebook (measured on the same day, at sigfactory's commit [038c171](https://github.com/meganemura/sigfactory/commit/038c17154ecc7642a90fcd9f6fdb65057a0e8998)). It does not tell us their classes, so we count it apart from the table above.
+:::
+
 **Sora**: What do the true ones look like?
 
 **Haru**: The code uses the result of `find_by`, which may find nothing, with no check. Or it calls a URL helper that does not exist. Things like that.
@@ -105,7 +109,8 @@ There are also findings that ask you to write a type somewhere: 26 on CodeTriage
 
 **Sora**: So can I put it in my app?
 
-**Haru**: By default, all three switches are off. Then it prints 66, 155, and 20 lines for the three apps.
+**Haru**: With all three switches off, it prints 66, 155, and 20 lines for the three apps.
+By default, only the switch for views is on, so you would see a few more.
 We did not sort those into true and false. But expect false ones among them.
 
 **Haru**: Most findings about code that is already there go into the baseline. Day to day, you see only the ones about new code.
@@ -115,7 +120,7 @@ We did not sort those into true and false. But expect false ones among them.
 **Sora**: Is it slow?
 
 **Haru**: On Lobsters, with the fast type checker `scarp`, the first run took a little over 30 seconds, and a second run right after it took about 20. That is from [the journal of 22 December](https://github.com/meganemura/sigfactory/blob/main/docs/research/2026-12/22.md#why-did-sigfactory-check-get-slower).
-Without `scarp`, or with the switches on, it takes longer.
+Without `scarp`, or with more files to check, it takes longer.
 
 ## 5. The numbers of the proofs
 

@@ -147,6 +147,10 @@ end
 **Haru**: Not always. If you write `Customer`, you can use all of its other methods too.
 For one class, write its name. For things of many classes, write an `interface`.
 
+::: note
+sigfactory can write an `interface` for an argument too. That part is still an experiment: see [chat 9](what-it-needs.md).
+:::
+
 ::: summary What Sora learned
 - An `interface` is the type of anything that has these methods. The class does not have to name the `interface`.
 - Where you pass a value, it finds a missing method, and a method that returns the wrong type.

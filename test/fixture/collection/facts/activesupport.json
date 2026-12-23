@@ -63,6 +63,56 @@
    "ahead": []
   },
   {
+   "owner": "ActiveSupport::SafeBuffer",
+   "name": "+",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/string/output_safety.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::SafeBuffer",
+   "name": "concat",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/string/output_safety.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::SafeBuffer",
+   "name": "html_safe?",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/string/output_safety.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::SafeBuffer",
+   "name": "safe_concat",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/string/output_safety.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::SafeBuffer",
+   "name": "to_s",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/string/output_safety.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
    "owner": "ActiveSupport::TimeWithZone",
    "name": "blank?",
    "state": "defined",
@@ -227,6 +277,16 @@
    "name": "present?",
    "state": "defined",
    "path": "lib/active_support/core_ext/object/blank.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "String",
+   "name": "html_safe",
+   "state": "defined",
+   "path": "lib/active_support/core_ext/string/output_safety.rb",
    "defined_as": "def",
    "defined_by": null,
    "reads": null,
@@ -455,6 +515,48 @@
    "path": "lib/active_support/core_ext/object/blank.rb",
    "key": "TrueClass#present?@0",
    "digest": "999e3916df8648182ed569984d844df72461404c9d8b18ad0f47ef46e74888e5",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/string/output_safety.rb",
+   "key": "ActiveSupport::SafeBuffer#+@0",
+   "digest": "99f8de0ebfb949c5530429b1abc3e479dd9ce97e5cfde9779c44d1fa22aaba59",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/string/output_safety.rb",
+   "key": "ActiveSupport::SafeBuffer#concat@0",
+   "digest": "872d89fb208eb5e8c19b6f926b1e8a1f82b6eebbff7e183d75a2bd086af9f5ad",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/string/output_safety.rb",
+   "key": "ActiveSupport::SafeBuffer#html_safe?@0",
+   "digest": "5d10690f054fb1a421769cff9cdbb3dc03518958a0f164e5a92628f54cb88971",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/string/output_safety.rb",
+   "key": "ActiveSupport::SafeBuffer#safe_concat@0",
+   "digest": "effcfaca73446bd048da91ff22c385180b897d69c2ca76ff1b6454c5fb141c3b",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/string/output_safety.rb",
+   "key": "ActiveSupport::SafeBuffer#to_s@0",
+   "digest": "6a6ab76dd1a305c981270cc3f877dd8da96f7855237a89c02ebe1fb0a2702651",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_support/core_ext/string/output_safety.rb",
+   "key": "String#html_safe@0",
+   "digest": "0045c04d1e9eb7f5f6342e6f1927df260b805c160fef75dbef60872a93ce6cbe",
    "state": "active",
    "detail": null
   },

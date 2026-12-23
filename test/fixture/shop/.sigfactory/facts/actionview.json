@@ -1458,6 +1458,26 @@
  ],
  "typed_methods": [
   {
+   "owner": "ActionView::Helpers::AssetTagHelper",
+   "name": "image_tag",
+   "state": "defined",
+   "path": "lib/action_view/helpers/asset_tag_helper.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::ContentExfiltrationPreventionHelper",
+   "name": "prevent_content_exfiltration",
+   "state": "defined",
+   "path": "lib/action_view/helpers/content_exfiltration_prevention_helper.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
    "owner": "ActionView::Helpers::ControllerHelper",
    "name": "flash",
    "state": "defined",
@@ -1474,6 +1494,116 @@
    "path": "lib/action_view/helpers/controller_helper.rb",
    "defined_as": "statement",
    "defined_by": "193c168fc0d5abff52f498a59dc4c69e631c531b584a4f275118e5ccc1235817",
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::FormHelper",
+   "name": "form_with",
+   "state": "defined",
+   "path": "lib/action_view/helpers/form_helper.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::FormTagHelper",
+   "name": "form_tag_html",
+   "state": "defined",
+   "path": "lib/action_view/helpers/form_tag_helper.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::FormTagHelper",
+   "name": "form_tag_with_body",
+   "state": "defined",
+   "path": "lib/action_view/helpers/form_tag_helper.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::OutputSafetyHelper",
+   "name": "raw",
+   "state": "defined",
+   "path": "lib/action_view/helpers/output_safety_helper.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::OutputSafetyHelper",
+   "name": "safe_join",
+   "state": "defined",
+   "path": "lib/action_view/helpers/output_safety_helper.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper",
+   "name": "content_tag",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper",
+   "name": "tag",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper",
+   "name": "tag_builder",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder",
+   "name": "content_tag_string",
+   "state": "defined",
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::UrlHelper",
+   "name": "button_to",
+   "state": "defined",
+   "path": "lib/action_view/helpers/url_helper.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActionView::Helpers::UrlHelper",
+   "name": "link_to",
+   "state": "defined",
+   "path": "lib/action_view/helpers/url_helper.rb",
+   "defined_as": "def",
+   "defined_by": null,
    "reads": null,
    "ahead": []
   }
@@ -1501,9 +1631,100 @@
    "detail": null
   },
   {
+   "path": "lib/action_view/helpers/asset_tag_helper.rb",
+   "key": "ActionView::Helpers::AssetTagHelper#image_tag@0",
+   "digest": "71a9a2c0aaa918205780b4ca722741f1249b51c5bacba9acbeae2eb7d5649e2a",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_view/helpers/content_exfiltration_prevention_helper.rb",
+   "key": "ActionView::Helpers::ContentExfiltrationPreventionHelper#prevent_content_exfiltration@0",
+   "digest": "9e465472c59b81e9e5260871ba4cb70a111ff0ff086041c0032a5dde33942403",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_view/helpers/form_helper.rb",
+   "key": "ActionView::Helpers::FormHelper#form_with@0",
+   "digest": "8f053657d69649117ae8606fd72c372debe022ab9faa03c383aa922132b5f543",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_view/helpers/form_tag_helper.rb",
+   "key": "ActionView::Helpers::FormTagHelper#form_tag_html@0",
+   "digest": "4ee3dee0807290b25b1603a3b2c136bf4b450c29c602f1bdd4ef5035d99c8b4f",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_view/helpers/form_tag_helper.rb",
+   "key": "ActionView::Helpers::FormTagHelper#form_tag_with_body@0",
+   "digest": "6638fa5a97aff9304f8282b26dc5031e93d7c606893236ec0f1a596f575ffff3",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_view/helpers/output_safety_helper.rb",
+   "key": "ActionView::Helpers::OutputSafetyHelper#raw@0",
+   "digest": "ec42374decf3489ff386166c55f65bf0c22f2ac8b3abd9a33dab1e0fbcfd8305",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_view/helpers/output_safety_helper.rb",
+   "key": "ActionView::Helpers::OutputSafetyHelper#safe_join@0",
+   "digest": "cb92edc33606b3a130c2adb34963a90606bede12c343c44ddc852e26c9399ef2",
+   "state": "active",
+   "detail": null
+  },
+  {
    "path": "lib/action_view/helpers/rendering_helper.rb",
    "key": "ActionView::Helpers::RenderingHelper#render@0",
    "digest": "dd3264aa9c781f9b9b8d30ec2f1a457fa46c132c443d279c11c5a98dee8ea8d4",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "key": "ActionView::Helpers::TagHelper#content_tag@0",
+   "digest": "a631fb89d7347dfabc337226b8ac0834acdb6747835f300ba81277f09b5b0925",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "key": "ActionView::Helpers::TagHelper#tag@0",
+   "digest": "b8e39a40dd7b710e4160750af54422c8ea43dd21206e50c6890580262e19738a",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "key": "ActionView::Helpers::TagHelper#tag_builder@0",
+   "digest": "a5e19c38eb176427a0bb83df7da6a20909a849a11796e06e05ce341fd6028396",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_view/helpers/tag_helper.rb",
+   "key": "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string@0",
+   "digest": "84a5d1e32cefe530cd6f1b3b1e300cd878615021b907250f70bb1fa9cfda6a2d",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_view/helpers/url_helper.rb",
+   "key": "ActionView::Helpers::UrlHelper#button_to@0",
+   "digest": "da19293b0a337c2c14ad676abfcc4175f930faf3d5a33904b8be693cd9d1616a",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/action_view/helpers/url_helper.rb",
+   "key": "ActionView::Helpers::UrlHelper#link_to@0",
+   "digest": "424a5e58ecd4a2b761f85559a461acf27514ae7bdb24cc50fb7e9ae4dec6f3ef",
    "state": "active",
    "detail": null
   },

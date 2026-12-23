@@ -1,0 +1,1 @@
+- In a gem, a file that the Steepfile ignores now counts when it changes the checked code, as it does in a Rails app. With `Sigfactory.infer_types = true`, a method that such a file defined again, or a variable it set, kept a type that did not hold.

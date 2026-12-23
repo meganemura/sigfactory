@@ -162,6 +162,8 @@ class PresentedTest < Minitest::Test
   def test_a_nearer_constant_that_is_no_entity
     assert_nil said("present order, with: Order", others: { "Outer::Order" => [read("nmae")] })
     assert_equal({ [2, 2] => ["Order::Printable", "Printable"] }, Sigfactory::Presented.calls("class Order\n  present order, with: Printable\nend\n").transform_values(&:names))
+    # The checker counts characters, and Prism bytes.
+    assert_equal [[2, 7]], Sigfactory::Presented.calls("class Order\n  \"\u3042\"; present order, with: Printable\nend\n").keys
     entities = { "Printable" => [read("nmae")] }
     argument = Sigfactory::Argument.new(keyword: nil, symbol: nil, type: "::Order", at: [2, 10], value_at: [2, 10], inside: [])
     call = Sigfactory::Call.new(method: "present", receiver: "::Grape::Endpoint", arguments: [argument])

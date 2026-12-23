@@ -906,6 +906,9 @@ module Sigfactory
       found.filter_map do |diagnostic, call|
         template = @templates[diagnostic.path] or next [diagnostic, call]
         next if diagnostic.id == UNDECLARED_DEFINITION
+        # sigfactory writes the calls of a route, `OrdersController.new.show`,
+        # so a controller with no type is said once, at its name.
+        next if diagnostic.id == UNTYPED_CALL && template.checked.start_with?(Templates::ROUTES)
 
         source = File.read(File.join(@root, template.path), encoding: "UTF-8")
         placed = in_template(diagnostic)
@@ -1291,6 +1294,23 @@ module Sigfactory
       bounds.empty? ? nil : bounds
     rescue StandardError
       nil
+    end
+
+    # Those of the names that a signature declares as a class or a module
+    # with no type parameter, so the name alone is a type.
+    # @rbs names: Array[String]
+    #: (Array[String]) -> Set[String]
+    def plain_classes(names)
+      load unless @loaded
+      builder = alias_builder or return Set.new
+      names.select do |name|
+        next false unless name.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+
+        type_name = ::RBS::TypeName.parse("::#{name}")
+        builder.env.class_decls.key?(type_name) && builder.build_instance(type_name).type_params.empty?
+      rescue StandardError
+        false
+      end.to_set
     end
 
     # For each group of method names, the classes whose objects have all of
@@ -2113,7 +2133,7 @@ module Sigfactory
         nil
       end
       kind = CALL_KINDS.fetch(call.class.name.to_s, "unknown")
-      reached = kind == "typed" ? call.method_decls.map { _1.method_name.to_s }.uniq.sort : [] #: Array[String]
+      reached = kind == "typed" ? Parameters.answered(call.method_decls.map { _1.method_name.to_s }.uniq.sort, node.children[1].to_s, call.receiver_type.to_s) : [] #: Array[String]
       receiver = node.children[0]
       arguments = [] #: Array[[String, String]]
       keywords = {} #: Hash[String, String]

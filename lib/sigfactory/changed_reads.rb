@@ -741,7 +741,7 @@ module Sigfactory
           next unless tested && change
 
           location = node.location
-          Read.new(path: @path, line: location.start_line, column: (node.message_loc || location).start_column,
+          Read.new(path: @path, line: location.start_line, column: (node.message_loc || location).start_character_column,
                    owner: owner, name: node.name.to_s, tested: tested.location.start_line,
                    changed: change.location.start_line, change: describe(change))
         end

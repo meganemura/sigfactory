@@ -1,5 +1,5 @@
 ---
-title: "The road · Chat 13: Where it goes from here"
+title: "The road · Chat 14: Where it goes from here"
 ---
 
 ::: summary In this chat
@@ -12,10 +12,10 @@ What is missing on the way to the goal, and in what order do we work on it? We a
 
 **Haru**: In all three apps, the most common reason is the same: the object that the code calls the method on is `untyped`.
 
-**Sora**: Like `thing.label` in chat 12.
+**Sora**: Like `thing.label` in chat 13.
 
 **Haru**: Another big reason used to be that sigfactory did not read views and tests.
-Now it can, if you turn on a switch.
+Now it reads views from the start, and tests if you turn on a switch.
 
 **Sora**: So what is left is types.
 
@@ -61,9 +61,11 @@ end
 **Haru**: Once the type of `@story` is known, every call on `@story` in the view can be checked.
 After that come the values passed to partials, and the arguments and return values of methods.
 
+**Haru**: For arguments we are also trying the `interface` of chat 9. It finds wrong calls. But it does not say the class, so it gives us no more names to rename.
+
 **Sora**: And the false findings?
 
-**Haru**: In the table of chat 12, more of them were in test files than in the app.
+**Haru**: In the table of chat 13, more of them were in test files than in the app.
 Test tools like Capybara add methods while the tests run. We teach sigfactory about them one by one.
 
 ::: unpin
@@ -143,7 +145,7 @@ But we always create an account first...
 
 **Sora**: What is next for Lean?
 
-**Haru**: In the table of chat 11, the proofs for your own code were "only begun". That is where the work is now.
+**Haru**: In the table of chat 12, the proofs for your own code were "only begun". That is where the work is now.
 For each way to write something in Ruby, we make a theorem: "code of this shape may get this type".
 
 **Sora**: So the "checked to be safe" of chat 8 will come to mean "proved".
