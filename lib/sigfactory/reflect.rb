@@ -1185,7 +1185,7 @@ def self.check_scripts = @check_scripts
       "traits" => /\A(?:untyped|\((?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\))\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
+      "statement" => %r{\A(?:[a-z_]\w*[?!]?|\*\*|[<>]=?|<<|>>|\[\]|[&|^~+\-*/%])\z}, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "routes" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
@@ -1216,6 +1216,7 @@ def self.check_scripts = @check_scripts
       "migration_statements" => %w[statement],
       "migration_tables" => %w[definition table],
       "forwarded_time_methods" => %w[statement],
+      "forwarded_number_methods" => %w[statement],
       "route_parameters" => %w[controller names parameters],
       "plain_renders" => [], #: Array[String]
       "controller_renders" => %w[controller partials templates],
@@ -1480,6 +1481,16 @@ def self.check_scripts = @check_scripts
 
         zoned = Object.const_get("ActiveSupport::TimeWithZone") #: untyped
         Time.public_instance_methods.reject { zoned.public_method_defined?(_1) }.map { { "statement" => _1.to_s } }
+      rescue NameError
+        [] #: Array[Hash[String, String]]
+      end,
+      # A Duration sends each name that it has no public method of to its
+      # number, in method_missing: an Integer, or a Float for 1.5.hours.
+      "forwarded_number_methods" => lambda do
+        next [] unless Object.const_defined?(:ActiveSupport)
+
+        duration = Object.const_get("ActiveSupport::Duration") #: untyped
+        (Integer.public_instance_methods | Float.public_instance_methods).reject { duration.public_method_defined?(_1) }.map { { "statement" => _1.to_s } }
       rescue NameError
         [] #: Array[Hash[String, String]]
       end,
