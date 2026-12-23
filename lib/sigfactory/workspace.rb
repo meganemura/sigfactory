@@ -205,8 +205,10 @@ module Sigfactory
       @linked = false
       # The hypotheses the types of a run stand on, recorded with them.
       @hypotheses = [] #: Array[String]
-      # Research: the closed-world rule for public parameters (Parameters.decide_public).
-      @closed_world = ENV["SIGFACTORY_CLOSED_WORLD"] == "1" #: bool
+      # Whether every caller of a public method is known, so that its
+      # parameters are decided (Parameters.decide_public). A gem has callers
+      # that nobody reads.
+      @closed_world = !plain? #: bool
       # Whether the premise of GivenNames#sent holds in the app.
       @library_names = true #: bool
       # Whether that of LiteralConstants does.
@@ -724,7 +726,7 @@ module Sigfactory
       # And of the calls of the libraries that may reach a method of theirs.
       sent = libraries && current ? sent_by_parameter : [] #: Array[String]
       # And whether one may run a method that no boot loads, as a test's.
-      unworded = libraries && current && @closed_world && (current.library_runs.nil? || !(taking(checked) - current.library_runs.map { _1.with(place: nil) }).empty?)
+      unworded = libraries && current && @closed_world && current.infer_types && (current.library_runs.nil? || !(taking(checked) - current.library_runs.map { _1.with(place: nil) }).empty?)
       uncalled = current && (unworded || !(sent - current.library_calls.keys).empty? || (!sent.empty? && !(outside_requires - current.inputs.files.keys).empty?))
       # And of each file a library runs, which object it runs on.
       unrun = libraries && LibraryFiles.among(checked) != (current&.library_files&.files || []).map(&:path)
@@ -907,6 +909,18 @@ module Sigfactory
     def sent_by_parameter
       texts = other_texts([]).filter_map { |path, text| text if Project.ruby?(path) }
       GivenNames.asked(texts) | WrittenOut.asked(texts) | SettledSends.asked(texts)
+    end
+
+    # The parameters of public methods that have their type from the callers,
+    # each of which stands on the premise CLOSED_WORLD.
+    # @rbs facts: Facts
+    # @rbs decisions: Results::Decisions
+    #: (Facts, Results::Decisions) -> Array[Parameters::Decision]
+    def typed_by_callers(facts, decisions)
+      return [] unless @closed_world
+
+      hidden = facts.namespaces.flat_map { |space| space.defined_methods.reject { _1.visibility == "public" && _1.name != "initialize" }.map { ["::#{space.name}", _1.singleton ? "self.#{_1.name}" : _1.name] } }.to_set
+      decisions.parameters.select { _1.type && !hidden.include?([_1.owner, _1.method]) }
     end
 
     # The public methods of the checked files that take an argument, as
@@ -3981,7 +3995,7 @@ module Sigfactory
         Outline.attribute_writers(text, hooks: HOOKS)
       end
       shown_writers = attributes
-      attributes -= uncalled_writers(attributes, checked, names, facts) if @closed_world && ENV["SIGFACTORY_WRITER_CALLS"] == "1"
+      attributes -= uncalled_writers(attributes, checked, names, facts) if ENV["SIGFACTORY_WRITER_CALLS"] == "1"
       forwards, unforwarded = helper_forwards(facts)
       class_forwards, class_unforwarded = current_forwards(facts)
       delegations = checked.flat_map do |path|
@@ -5312,8 +5326,7 @@ module Sigfactory
       # The signatures of Ruby and of the gems refuse some values that run,
       # as a number where to_s is all that is called. In an app the callers
       # show it, and a gem has callers that nobody reads.
-      hand = ENV["SIGFACTORY_HANDED_ON"] == "1" && !plain?
-      marked = hand ? handed.marked(known) : [] #: Array[Interfaces::Decision]
+      marked = plain? ? [] : handed.marked(known) #: Array[Interfaces::Decision]
       handed.hear(check.call(decisions.with(interfaces: marked)).fetch(1)) unless marked.empty?
       listed = LibraryPlaces.new(LibraryPlaces.standing(facts.core_places, facts.ruby) + Contracts.places(@contracts, facts.bodies).reject { |row| row.calls.any? { replaced.call(_1.to_sym) } })
       targets = Interfaces.elements(targets, whole, known.everyone, definitions, facts.namespaces)
@@ -5321,7 +5334,7 @@ module Sigfactory
       stored = stored(keeping, methods_of, targets, writer, whole)
       told = Interfaces.narrowed(calls, doubted)
       on_lists = Interfaces.replaced_on_lists(definitions, whole, facts.namespaces)
-      needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, wants: ->(path, call, spots) { hand ? handed.types(path, call, spots) : [] })
+      needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, stored:, wants: ->(path, call, spots) { !plain? ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
                                                  narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), library:,
                                                  landed: ->(key, call, place) { needs.landed(key, call, place) }, listed: on_lists, uses: ->(definition, place) { needs.uses(definition, place) }, stored:)
@@ -5881,8 +5894,8 @@ module Sigfactory
     end
     
     KEYED_SWITCHES = %w[
-      SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
-      SIGFACTORY_HANDED_ON SIGFACTORY_INTERFACES SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
+      SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
+      SIGFACTORY_INTERFACES SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
       SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_WRITER_CALLS
       SIGFACTORY_GROUPED_RELATIONS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_UNSHARED_OBJECTS SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_LOST_KEYS SIGFACTORY_LITERAL_RESULTS

@@ -364,7 +364,8 @@ module Sigfactory
     def self.assembled: (Method, Array[[ Regexp, String ]]) -> String?
 
     # The parameters of the app's public methods, from every call of the
-    # method's name (on with SIGFACTORY_CLOSED_WORLD=1).
+    # method's name. A gem has callers that no text shows, so only an app's
+    # are decided so.
     #
     # A public method may be called on any receiver and from anywhere. The
     # method says itself (open) where something outside the app's text may

@@ -431,6 +431,13 @@ module Sigfactory
     # : () -> Array[String]
     def sent_by_parameter: () -> Array[String]
 
+    # The parameters of public methods that have their type from the callers,
+    # each of which stands on the premise CLOSED_WORLD.
+    # @rbs facts: Facts
+    # @rbs decisions: Results::Decisions
+    # : (Facts, Results::Decisions) -> Array[Parameters::Decision]
+    def typed_by_callers: (Facts, Results::Decisions) -> Array[Parameters::Decision]
+
     # The public methods of the checked files that take an argument, as
     # Reflect is asked about them (Facts::LibraryRun). It knows by itself
     # the ones that a boot loads.

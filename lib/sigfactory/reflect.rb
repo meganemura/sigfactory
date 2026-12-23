@@ -433,13 +433,14 @@ def self.check_scripts = @check_scripts
       facts[:library_calls] = {}
       facts[:library_runs] = nil
       sent = asked["library_calls"] || [] #: Array[String]
-      if asked["library_runs"] || !sent.empty?
+      checked = (_ = Sigfactory.infer_types ? asked["library_runs"] : nil) #: Array[[String, Array[[String, String]]]]?
+      if checked || !sent.empty?
         bundled = bundled(root)
         required = asked["outside"] || [] #: Array[String]
         outside = outside(root, required, bundled)
         texts = bundled.select { |_, runs| runs }.keys | outside
         facts[:library_calls] = (_ = library_calls(sent, texts)) unless sent.empty?
-        facts[:library_runs] = library_runs(taking(namespaces) | (asked["library_runs"] || []), texts | other_library_files(root)) if asked["library_runs"]
+        facts[:library_runs] = library_runs(taking(namespaces) | checked, texts | other_library_files(root)) if checked
         facts[:inputs] = inputs.and(root, unpinned(root, required, outside)).to_h
       end
       facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])

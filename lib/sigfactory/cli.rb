@@ -757,6 +757,11 @@ module Sigfactory
       contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
       named_sends(project, facts, declared, decisions, json:) if facts.infer_types
+      callers = @workspace.typed_by_callers(facts, decisions)
+      unless callers.empty?
+        method = "#{count(callers.size, "parameter")} of public methods"
+        @out.puts(json ? JSON.generate({ method:, assumed: Parameters::CLOSED_WORLD }) : "#{method}: #{Parameters::CLOSED_WORLD}")
+      end
       unless facts.held_constants.empty?
         method = "#{count(facts.held_constants.size, "constant")} written with a literal"
         @out.puts(json ? JSON.generate({ method:, assumed: LiteralConstants::PREMISE }) : "#{method}: #{LiteralConstants::PREMISE}")
