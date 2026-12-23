@@ -248,10 +248,9 @@ module Sigfactory
     # @rbs elsewhere: Elsewhere?
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
-    # @rbs new_shape: bool
     # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
-    # : (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?fitted: Array[[Regexp, String]]?) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?fitted: Array[[ Regexp, String ]]?) -> Array[Decision]
+    # : (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?fitted: Array[[Regexp, String]]?) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?fitted: Array[[ Regexp, String ]]?) -> Array[Decision]
 
     # Research, on only with SIGFACTORY_SPELLED_CALLERS=1: what the
     # parameters of a private method take for granted, which a run can
@@ -336,19 +335,6 @@ module Sigfactory
     # : (Method, Integer?) -> bool
     def self.accepts?: (Method, Integer?) -> bool
 
-    # Whether a call written with these arguments can run the method, as
-    # Ruby 3 binds them: the positional count fits the required, optional,
-    # and rest parameters, each keyword written is one the method names or
-    # a keyword rest takes, and each required keyword is written. Keywords
-    # to a method with no keyword parameter arrive as one more positional
-    # hash. A splat, a keyword splat, or forwarded arguments may fit
-    # anything. A call that cannot bind raises before the body runs, so it
-    # passes the parameters nothing.
-    # @rbs method: Method
-    # @rbs call: Call
-    # : (Method, Call) -> bool
-    def self.takes?: (Method, Call) -> bool
-
     # The first reason a call the checker did not resolve may reach the
     # public method, nil when every call of its name is resolved and one
     # reaches it.
@@ -428,9 +414,8 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs any_receiver: bool
     # @rbs arity: bool
-    # @rbs new_shape: bool
-    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
-    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
+    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool) -> String?
+    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool) -> String?
 
     # Why a call on any receiver may reach a private method: some class, a
     # subclass of the owner for one, makes the name public again. The

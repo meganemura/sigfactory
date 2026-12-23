@@ -209,10 +209,9 @@ module Sigfactory
     # @rbs elsewhere: Elsewhere?
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
-    # @rbs new_shape: bool
     # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
-    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?fitted: Array[[Regexp, String]]?) -> Array[Decision]
-    def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, arity: false, new_shape: false, fitted: nil)
+    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?fitted: Array[[Regexp, String]]?) -> Array[Decision]
+    def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, arity: false, fitted: nil)
       by_name = calls.group_by(&:name)
       written = fitted ? spelled(names) : names
       # A call that takes its name from a value names nothing itself.
@@ -227,7 +226,7 @@ module Sigfactory
         # The premise is about private methods: a new reaches initialize by
         # another way than its name.
         premised = !fitted.nil? && method.name != "initialize"
-        reason = method.open || opening(method, by_name, premised ? named_calls : calls, premised ? written : names, arity:, new_shape:) ||
+        reason = method.open || opening(method, by_name, premised ? named_calls : calls, premised ? written : names, arity:) ||
                  (premised ? assembled(method, fitted || []) : nil) || outside(method, elsewhere, spelled: premised) || unread(method, unchecked)
         if reason
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
@@ -384,40 +383,6 @@ module Sigfactory
       count >= required && (kinds.include?("rest") || count <= required + kinds.count("opt"))
     end
 
-    # Whether a call written with these arguments can run the method, as
-    # Ruby 3 binds them: the positional count fits the required, optional,
-    # and rest parameters, each keyword written is one the method names or
-    # a keyword rest takes, and each required keyword is written. Keywords
-    # to a method with no keyword parameter arrive as one more positional
-    # hash. A splat, a keyword splat, or forwarded arguments may fit
-    # anything. A call that cannot bind raises before the body runs, so it
-    # passes the parameters nothing.
-    # @rbs method: Method
-    # @rbs call: Call
-    #: (Method, Call) -> bool
-    def self.takes?(method, call)
-      return true if call.spread
-
-      parameters = method.parameters
-      kinds = parameters.map(&:kind)
-      written = call.keywords.keys
-      positional = call.arguments.size
-      keyed = kinds.any? { %w[key keyreq keyrest].include?(_1) }
-      return false if kinds.include?("nokey") && !written.empty?
-
-      unless keyed
-        positional += 1 unless written.empty?
-        written = [] #: Array[String]
-      end
-      required = kinds.count("req")
-      return false unless positional >= required && (kinds.include?("rest") || positional <= required + kinds.count("opt"))
-
-      named = parameters.select { %w[key keyreq].include?(_1.kind) }.map { _1.name.to_s }
-      return false if !kinds.include?("keyrest") && !(written - named).empty?
-
-      parameters.select { _1.kind == "keyreq" }.all? { written.include?(_1.name.to_s) }
-    end
-
     # The first reason a call the checker did not resolve may reach the
     # public method, nil when every call of its name is resolved and one
     # reaches it.
@@ -552,9 +517,8 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs any_receiver: bool
     # @rbs arity: bool
-    # @rbs new_shape: bool
-    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
-    def self.opening(method, by_name, calls, names, any_receiver: false, arity: false, new_shape: false)
+    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool) -> String?
+    def self.opening(method, by_name, calls, names, any_receiver: false, arity: false)
       left = "so sigfactory leaves its parameters untyped"
       relay = names.find { _1.how == "relay" }
       return "a dispatch at #{relay.path}:#{relay.line} can forward another method name, #{left}" if relay
@@ -564,9 +528,12 @@ module Sigfactory
       end
 
       callers = method.callers.to_set
-      named = names.find { %w[symbol string].include?(_1.how) && _1.name == method.name }
+      # `C.method(:new)`, `alias make new`, and `public_send(:new, 1)` reach
+      # an initialize with no call of new for the checker to report.
+      asked = [method.name, called_as(method)]
+      named = names.find { %w[symbol string].include?(_1.how) && asked.include?(_1.name) }
       if named
-        spelled = named.how == "symbol" ? ":#{method.name}" : "\"#{method.name}\""
+        spelled = named.how == "symbol" ? ":#{named.name}" : "\"#{named.name}\""
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
       end
 
@@ -601,13 +568,6 @@ module Sigfactory
         # call of the name is not this method.
         next unless initialize || any_receiver || on_self
         next if initialize && builds_another?(call, callers)
-        # Research (SIGFACTORY_NEW_SHAPE): a new the checker did not resolve
-        # runs an initialize only if its arguments bind to its parameters.
-        # Signatures#built has already kept open every initialize that a
-        # new of its own, of a class below, or of an extended module may
-        # call with other arguments.
-        next if initialize && new_shape && !takes?(method, call)
-
         return "the checker could not resolve the call at #{call.path}:#{call.line} (#{call.kind}), which may reach it, #{left}"
       end
       if initialize
