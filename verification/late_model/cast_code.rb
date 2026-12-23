@@ -6,7 +6,11 @@ class CastCodeTest < Minitest::Test
       Shop.copy(root, database: true)
       form = ENV.fetch("FORM", "escaped")
       enabled = ENV.fetch("ATTRIBUTES", "1") == "1"
+      string = form.start_with?("string_")
       decl = case form
+      when "string_operator" then "def `(command) = 42\n  def to_s = `true`"
+      when "string_explicit" then "def to_s = 42"
+      when "string_control" then 'def to_s = "ok"'
       when "escaped" then %q{class_eval 'alias_method :"to_\x69", :replacement'}
       when "literal" then "class_eval 'alias_method :to_i, :replacement'"
       when "concat" then 'alias_method "to_" + "i", :replacement'
@@ -29,7 +33,7 @@ class CastCodeTest < Minitest::Test
         class OrderForm
           include ActiveModel::Model
           include ActiveModel::Attributes
-          attribute :quantity, :integer
+          attribute :quantity, :#{string ? "string" : "integer"}
           class Value < CastSource
           end
         end
@@ -48,8 +52,12 @@ class CastCodeTest < Minitest::Test
       assert_equal 0, code, msg + err
       row = File.readlines(File.join(root, "sig/sigfactory/order_form.rbs")).grep(/def quantity:/).fetch(0)
       puts row
-      assert_equal form == "control" ? "1" : '"wrong"', actual
-      assert_includes row, enabled && form == "control" ? "-> ::Integer?" : "-> untyped"
+      control = string ? "string_control" : "control"
+      correct = string ? '"ok"' : "1"
+      wrong = string ? "42" : '"wrong"'
+      expected = string ? "::String?" : "::Integer?"
+      assert_equal form == control ? correct : wrong, actual
+      assert_includes row, enabled && form == control ? "-> #{expected}" : "-> untyped"
     end
   end
 end
