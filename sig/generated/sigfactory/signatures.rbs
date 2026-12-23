@@ -2441,7 +2441,8 @@ module Sigfactory
       # : (Array[Facts::TypedMethod]?, String?, String?) -> Facts::TypedMethod?
       def answer_to: (Array[Facts::TypedMethod]?, String?, String?) -> Facts::TypedMethod?
 
-      # The method of the name that a contract can type: one the
+      # The method of the name that a contract can type, a private one too,
+      # which a class of the app calls on itself: one the
       # skeleton of a class or module outside the app's code writes, of
       # its instances or of its own object (`Owner::<<self`), one a
       # library made on a model of the app, or one a library defines on a
