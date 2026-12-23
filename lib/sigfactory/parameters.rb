@@ -562,8 +562,9 @@ module Sigfactory
     def self.in_part(method, names)
       asked = [called_as(method), method.name]
       name = names.find do |each|
-        head, tail = each.name.to_s.split("\0", 2)
-        next false unless each.how == "partly" && head && tail && asked.any? { Elsewhere.ends?([head, tail], _1) }
+        # Another name may hold bytes that are no text, as a string literal can.
+        head, tail = each.name.to_s.split("\0", 2) if each.how == "partly"
+        next false unless head && tail && asked.any? { Elsewhere.ends?([head, tail], _1) }
 
         count = each.passes
         count.nil? || binds?(method, count, [])

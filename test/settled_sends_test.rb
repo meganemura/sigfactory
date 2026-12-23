@@ -84,6 +84,7 @@ class SettledSendsTest < Minitest::Test
     found = of({ "page.rb" => page })
     assert_equal({ ["page.rb", 2] => [["", "?", 1]] }, found.ends)
     assert_equal [], found.names.fetch(["page.rb", 2])
+    page += "PNG = \"\\x89PNG\"\n"
     names = Sigfactory::Parameters.settled(Sigfactory::Parameters.names_in("page.rb", page), found)
     held = [Sigfactory::Facts::Parameter.new(kind: "req", name: :item)]
     why = ->(name) { Sigfactory::Parameters.in_part(Sigfactory::Parameters::Method.new(owner: "::Page", name: name, parameters: held, callers: ["::Page"], above: [], open: nil), names) }
