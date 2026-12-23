@@ -129,18 +129,18 @@ class DataNamesTest < Minitest::Test
 
   # `render` of a class that is no controller answers no controller.
   def test_a_method_of_a_class_apart_leaves_the_claim
-    page = "class Pages\n  def show = render(:new)\nend"
+    page = "class Pages\n  def show = render(:edit)\nend"
     writer = { "b.rb" => "class Writer\n  def render(name) = send(name)\nend\n" }
     apart = { "::Pages" => [], "::Writer" => [] }
 
     assert_empty bare(page, writer, apart)
-    assert_equal [["new", nil]], bare(page, writer)
-    assert_equal [["new", nil]], bare(page, writer, { "::Pages" => ["::Writer"], "::Writer" => ["::Pages"] })
-    assert_equal [["new", nil]], bare(page, { "b.rb" => "module Writer\n  def render(name) = send(name)\nend\n" }, { "::Pages" => [] })
-    assert_equal [["new", nil]], bare(page, { "b.rb" => "Pages.define_method(:render) { |name| send(name) }\n" }, apart)
+    assert_equal [["edit", nil]], bare(page, writer)
+    assert_equal [["edit", nil]], bare(page, writer, { "::Pages" => ["::Writer"], "::Writer" => ["::Pages"] })
+    assert_equal [["edit", nil]], bare(page, { "b.rb" => "module Writer\n  def render(name) = send(name)\nend\n" }, { "::Pages" => [] })
+    assert_equal [["edit", nil]], bare(page, { "b.rb" => "Pages.define_method(:render) { |name| send(name) }\n" }, apart)
     # A block may run on a writer, and so may a def that a block holds.
-    assert_equal [["new", nil]], bare("class Pages\n  def show = writer.instance_eval { render(:new) }\nend", writer, apart)
-    assert_equal [["new", nil]], bare("class Pages\n  Made = Class.new(Writer) do\n    def show = render(:new)\n  end\nend", writer, apart)
-    assert_equal [["new", nil]], bare("class Pages\n  def self.show = render(:new)\nend", writer, apart)
+    assert_equal [["edit", nil]], bare("class Pages\n  def show = writer.instance_eval { render(:edit) }\nend", writer, apart)
+    assert_equal [["edit", nil]], bare("class Pages\n  Made = Class.new(Writer) do\n    def show = render(:edit)\n  end\nend", writer, apart)
+    assert_equal [["edit", nil]], bare("class Pages\n  def self.show = render(:edit)\nend", writer, apart)
   end
 end
