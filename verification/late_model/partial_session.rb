@@ -13,10 +13,11 @@ class PartialSession < Minitest::Test
         end
       SRC
       key = {"literal" => ":session", "escaped" => ':"sess\x69on"', "composed" => '("sess" + "ion").to_sym'}.fetch(ENV.fetch("FORM","escaped"))
+      option = ENV["SPLAT"] == "1" ? %Q{**Hash[("a" + "s").to_sym, #{key}]} : "as: #{key}"
       render = case ENV.fetch("VIA", "hash")
                when "hash" then %Q{render "orders/row", { #{key} => "ok" }}
-               when "object" then %Q{render partial: "orders/row", object: "ok", as: #{key}}
-               when "collection" then %Q{render partial: "orders/row", collection: ["ok"], as: #{key}}
+               when "object" then %Q{render partial: "orders/row", object: "ok", #{option}}
+               when "collection" then %Q{render partial: "orders/row", collection: ["ok"], #{option}}
                else raise ArgumentError
                end
       Probe.write(root, "app/views/orders/show.html.erb", "<%= #{render} %>\n")
