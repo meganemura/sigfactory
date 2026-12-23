@@ -122,7 +122,7 @@ class ClassStateTest < Minitest::Test
   def test_a_write_on_a_class_reaches_what_a_class_answers_as_an_object
     parents = { "Crate" => nil, "Box" => nil, "Kind" => "Module" }
     hierarchy = Receivers::Hierarchy.new(parents:, modules: Set["Sets", "Apart"], mixins: { "Box" => ["Apart"] }, hosts: { "Sets" => ["Crate"], "Apart" => ["Box"] },
-                                         closed: Set["Crate", "Box", "Kind"], open: Set.new, views: Set.new, lineages: {})
+                                         closed: Set["Crate", "Box", "Kind"], open: Set.new, below: Receivers.below(parents), views: Set.new, lineages: {})
     reached = ->(owner, writes) { ClassState.reached([row(owner, type: "::String")], writes, hierarchy).first.type.nil? }
     ["::Object", "::Module", "::Class", "::Kind", "::Sets", "::Unknown"].each { assert reached.(_1, [write(2, "::Integer")]), _1 }
     assert reached.("::Module", [write(2, "::Integer", singleton: false, within: nil)])
@@ -133,7 +133,7 @@ class ClassStateTest < Minitest::Test
 
   def test_a_writer_by_any_name_counts_where_its_methods_run_on_a_class
     parents = { "Box" => nil, "Lid" => "Box", "Kind" => "Module", "Far" => "Away" }
-    hierarchy = Receivers::Hierarchy.new(parents:, modules: Set["Sets"], mixins: {}, hosts: {}, closed: Set.new, open: Set.new, views: Set.new, lineages: {})
+    hierarchy = Receivers::Hierarchy.new(parents:, modules: Set["Sets"], mixins: {}, hosts: {}, closed: Set.new, open: Set.new, below: Receivers.below(parents), views: Set.new, lineages: {})
     ["::Sets", "::Kind", "::Far", "::Unknown", "::Object", "::BasicObject", "::Module", "::Class"].each { assert ClassState.on_classes?(hierarchy, _1), _1 }
     ["::Box", "::Lid"].each { refute ClassState.on_classes?(hierarchy, _1), _1 }
     made = [{}, nil, { ["::Box", nil] => "a.rb:1", ["::Kind", nil] => "a.rb:2", ["::Box", "@x"] => "a.rb:3" }]
