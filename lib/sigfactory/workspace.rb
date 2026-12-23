@@ -76,6 +76,7 @@ require_relative "accessor_callers"
 require_relative "kept_arguments"
 require_relative "memo_ends"
 require_relative "class_state"
+require_relative "placed"
 
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json with the
@@ -3387,7 +3388,15 @@ module Sigfactory
       block_sites = texts.transform_values { BlockSelf.sites(_1) }.reject { _2.empty? }
       core_held = block_sites.empty? ? Set.new : Workspace.core_held(facts) #: Set[String]
       yielding = block_sites.empty? ? Set.new : BlockSelf.yielders(texts, Redefined.definitions(apart.merge(texts))) #: Set[String]
-      reached_hosts = Workspace.patched(hierarchy, facts)
+      mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
+      seconds = every_text.each_value.map { Outline.second_names(_1) }.reduce(Set.new) { _1 | _2 } #: Set[String?]
+      stated = facts.namespaces.map { _1.name.split("::").last.to_s }.to_set #: Set[String]
+      renamed = texts.sort.flat_map { |path, text| Outline.renamed_mixins(text, seconds, stated, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
+      mixins += renamed
+      # What the booted app says of its classes stands; the rest is as the
+      # texts settle it.
+      placed = Placed.scan(every_text, hierarchy, second: seconds, booted: facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name), known: shown)
+      reached_hosts = Placed.loosened(Workspace.patched(hierarchy, facts), placed, mixins)
       # A macro whose names no text gives may make a writer of any variable
       # that a class holds itself, where its methods may run on a class.
       any_writer = Redefined.definitions(every_text).any? do |one|
@@ -3410,11 +3419,6 @@ module Sigfactory
         found.defs.each { |line, why| named[[path, line]] = why }
         found.lines.each { early_lines << [path, _1] }
       end
-      mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
-      seconds = every_text.each_value.map { Outline.second_names(_1) }.reduce(Set.new) { _1 | _2 } #: Set[String?]
-      stated = facts.namespaces.map { _1.name.split("::").last.to_s }.to_set #: Set[String]
-      renamed = texts.sort.flat_map { |path, text| Outline.renamed_mixins(text, seconds, stated, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
-      mixins += renamed
       code = Assigned::Code.new(texts, facts.templates, library: outside, replaced: replaced_halts(texts, facts))
 # Research: the parameters of a mailer's actions from the class calls
 # that deliver them (Signatures#own_mailer_actions).
@@ -3686,6 +3690,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         variables = Workspace.set_writes(variables, sets, related, hierarchy: reached_hosts, unread: written_apart)
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules, writers: attributes)
+        shown_writes = assignments.map { [_1.owner.to_s.delete_prefix("::"), _1.name, "#{_1.path}:#{_1.line}"] } + attributes.map { |owner, name| [owner.delete_prefix("::"), name, "an attribute writer of #{owner}"] } #: Array[[String, String, String]]
+        variables = Placed.withdraw(variables, shown_writes, reached_hosts, placed)
         variables = ClassState.reached(variables, assignments, reached_hosts)
         variables = ClassState.decide(variables, assignments, class_state, sets: [sets, ClassState.landing(reached_hosts, unshown)], any_writer:)
         found = Results::Decisions.new(
