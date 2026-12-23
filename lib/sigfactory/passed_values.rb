@@ -34,7 +34,7 @@ module Sigfactory
     def self.type(shape, plain)
       return nil unless shape.match?(/\A[\w:|\[\], ]+\z/)
 
-      known = shape.scan(/([A-Z][\w:]*)(\[)?/).all? { |name, holds| holds ? %w[Array Hash].include?(name) : plain.include?(name) }
+      known = shape.scan(/[A-Z][\w:]*\[?/).map(&:to_s).all? { |name| name.end_with?("[") ? %w(Array[ Hash[).include?(name) : plain.include?(name) }
       shape.gsub(/\b(?<!:)[A-Z][\w:]*/) { "::#{_1}" } if known
     end
 
