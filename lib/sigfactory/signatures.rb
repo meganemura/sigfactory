@@ -2017,7 +2017,10 @@ module Sigfactory
       # The checker reads such a result on the model's class, so a call on
       # a record whose row may not be written yet would give a saved one.
       # The first ancestor that answers a name is the one Ruby reaches, and
-      # a library's def with no signature is untyped already.
+      # a library's def with no signature is untyped already. A def that is
+      # not public is left out: an interface has no private member, so it
+      # would say that any code may call it. One of the model itself hides
+      # the public method of an ancestor.
       # @rbs model: String
       #: (String) -> Hash[String, Symbol]
       def self_results(model)
@@ -2025,13 +2028,14 @@ module Sigfactory
         named = Regexp.union([model, *ancestors].map { "::#{_1}" })
         receiver = /(?<![\w:"?])(?:self|instance)(?![\w:"])|(?<!singleton\()#{named}(?![\w:])|::_Record\b|::\w+::_Record\b/
         found = {} #: Hash[String, Symbol]
-        decided = Set.new #: Set[String]
+        hidden = (namespace_named(model)&.defined_methods || []).reject { _1.singleton || _1.visibility == "public" }
+        decided = hidden.to_set(&:name) #: Set[String]
         ancestors.each do |name|
           @declared.instance_results(name).each do |method, kind|
             found[method] = kind if decided.add?(method) && kind != :other
           end
           (namespace_named(name)&.defined_methods || []).each do |method|
-            next if method.singleton || !decided.add?(method.name)
+            next if method.singleton || !decided.add?(method.name) || method.visibility != "public"
 
             type = result_type(name, method) or next
             found[method.name] = :mentions_self if type.match?(receiver)
