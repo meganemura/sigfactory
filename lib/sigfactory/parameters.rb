@@ -996,8 +996,11 @@ module Sigfactory
     #: (String, String) -> Array[Name]
     def self.names_in(path, text)
       found = [] #: Array[Name]
-      walk(Prism.parse(text).value, [], path, found, false, nil, Frame.new(kind: "loose", name: nil))
-      found
+      tree = Prism.parse(text).value
+      walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil))
+      # The macro that takes the name may stand in any class, since a hash or
+      # a call can hand it on.
+      found + Elsewhere.handlers(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) }
     end
 
     # A literal chain ending at an ordinary selector already contributes
@@ -1091,7 +1094,7 @@ module Sigfactory
           end
         end
         own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-        # An enumerator, a second name, and a handler run the method that a
+        # An enumerator and a second name run the method that a
         # later argument names, with what the text does not say.
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "dynamic", passes: nil, around: []) if own && names_later?(node)
         note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil, around: []) }
@@ -1235,12 +1238,8 @@ module Sigfactory
       given = node.arguments&.arguments || [] #: Array[Prism::Node]
       plain = ->(part) { part.is_a?(Prism::SymbolNode) || part.is_a?(Prism::StringNode) } #: ^(Prism::Node?) -> bool
       return given.any? && !plain.(given.first) if ComputedNames::ENUMERATORS.include?(node.name)
-      return given.any? && !plain.(given[1]) if node.name == :alias_method
-      return false unless node.name == :rescue_from
 
-      last = given.last
-      handler = last.elements.find { _1.is_a?(Prism::AssocNode) && _1.key.slice == "with:" } if last.is_a?(Prism::KeywordHashNode)
-      handler.is_a?(Prism::AssocNode) && !plain.(handler.value) && !handler.value.is_a?(Prism::LambdaNode)
+      node.name == :alias_method && given.any? && !plain.(given[1])
     end
 
     # The names of the methods that a write through a reader calls.

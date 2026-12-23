@@ -240,9 +240,14 @@ class ParametersTest < Minitest::Test
   def test_a_name_that_comes_in_another_place_opens_it
     inside = ->(text) { decide(method, [call], P.names_in(PATH, "class Crate\n  #{text}\nend")) }
     typed = { "item" => "::Integer" }
-    ["def a(name) = to_enum(name, 5).each { 1 }", "alias_method :twin, NAME", "rescue_from Lost, with: NAME", "send(:public, *NAMES)", "def self.private(*) = nil",
+    ["def a(name) = to_enum(name, 5).each { 1 }", "alias_method :twin, NAME", "rescue_from Lost, with: NAME", "validates :size, with: name", "OPTS = { with: [:st, :ow].join }", "OPTS[:with] = name", "has_many :rows, before_add: name", "accepts_nested_attributes_for :rows, \"reject_if\" => name", "def self.relay(name, with:) = send(name, with:)", "send(:public, *NAMES)", "def self.private(*) = nil",
      "def a = `bin/rails runner 'Crate.new.send(:stow, 5)'`", "def a = system(\"bin/rails runner 'Crate.new.send(:stow, 5)'\")", "def a = spawn(\"ruby -Ilib -e 'Crate.new.send(:stow, 5)'\")"].each { |text| refute_equal typed, inside.(text), text }
-    ["def a = to_enum(:each, 5)", "alias_method :twin, :size", "rescue_from Lost, with: :lost", "send(:public, :size)", "def a = \"Ruby and Rails stow it\"", "def a = \"stow it\""].each { |text| assert_equal typed, inside.(text), text }
+    ["def a = to_enum(:each, 5)", "alias_method :twin, :size", "rescue_from Lost, with: :lost", "validates :size, format: { with: PATTERN }", "normalizes :size, with: -> { it }", "validates :size, with: /a/", "def a = fill_in(\"size\", with: text)", "send(:public, :size)", "def a = \"Ruby and Rails stow it\"", "def a = \"stow it\""].each { |text| assert_equal typed, inside.(text), text }
+  end
+
+  # Another class can hold the name that a macro takes.
+  def test_a_handler_named_in_another_class_opens_it
+    refute_equal({ "item" => "::Integer" }, decide(method, [call], P.names_in(PATH, "class Shelf\n  OPTS = { with: name }\nend")))
   end
 
   # An iterator of the checked code's own may run its block on any object.

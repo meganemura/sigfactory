@@ -105,20 +105,14 @@ module Sigfactory
     # @rbs words: Set[String]
     # @rbs callers: Hash[String, Array[Array[String?]?]]
     # @rbs given: Hash[Prism::Node, Array[String]]
-    # @rbs own: Set[String]
-    # : (Array[[String, Prism::Node]], Array[[String, Prism::CallNode]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]], Set[String]) -> [Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]]?
-    def self.settle: (Array[[ String, Prism::Node ]], Array[[ String, Prism::CallNode ]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]], Set[String]) -> [ Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]] ]?
+    # : (Array[[String, Prism::Node]], Array[[String, Prism::CallNode]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]]) -> [Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]]?
+    def self.settle: (Array[[ String, Prism::Node ]], Array[[ String, Prism::CallNode ]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]]) -> [ Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]] ]?
 
     # How often the texts are read again before nothing counts as settled.
     ROUNDS: Integer
 
     # The nodes that write a local.
     WRITES: Array[Class]
-
-    # The names of the methods that the app writes a def for, or an accessor.
-    # @rbs trees: Array[[String, Prism::Node]]
-    # : (Array[[String, Prism::Node]]) -> Set[String]
-    def self.own_names: (Array[[ String, Prism::Node ]]) -> Set[String]
 
     # What each call of a name passes.
     # @rbs trees: Array[[String, Prism::Node]]
