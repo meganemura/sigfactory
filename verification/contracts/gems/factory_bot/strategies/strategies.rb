@@ -105,6 +105,7 @@ module Contracts
     assumes "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, " \
             "or defines a factory outside the definition files"
     assumes "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+    assumes "no callback that runs before the save gives its record a save! of its own"
 
     METHODS = "FactoryBot::Syntax::Methods"
     BLOCK = "?{ (untyped) -> untyped }"

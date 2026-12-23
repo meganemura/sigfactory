@@ -1158,6 +1158,11 @@ module Sigfactory
       # : (untyped) -> bool
       def self.alone?: (untyped) -> bool
 
+      # Whether neither the factory nor a parent of it names a trait.
+      # @rbs factory: untyped
+      # : (untyped) -> bool
+      def self.plain_names?: (untyped) -> bool
+
       # Whether the class answers `new` with Active Record's, which calls
       # Ruby's own.
       # @rbs klass: untyped

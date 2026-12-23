@@ -2783,6 +2783,13 @@ def self.check_scripts = @check_scripts
           given = outcome(factory.with_traits([trait.name]), constructor, save)
           traits[[trait.name, alone?(trait)]] = given
         end
+        # A trait of no factory finds the traits it names in the factory that
+        # ran first with it, and keeps them, so what it gives here says
+        # nothing of another run. Any trait that names one may reach it.
+        if globals.any? { !alone?(_1) }
+          plain = :unsaved unless plain_names?(factory)
+          traits.each { |key, given| traits[key] = :unsaved if given && !key.last }
+        end
         [model, literals(called), plain, traits]
       rescue StandardError, ScriptError
         nil
@@ -2795,6 +2802,20 @@ def self.check_scripts = @check_scripts
       def self.alone?(trait)
         definition = trait.definition
         [:@base_traits, :@additional_traits].all? { definition.instance_variable_get(_1).empty? }
+      rescue StandardError
+        false
+      end
+
+      # Whether neither the factory nor a parent of it names a trait.
+      # @rbs factory: untyped
+      #: (untyped) -> bool
+      def self.plain_names?(factory)
+        until factory.is_a?(Object.const_get(:FactoryBot, false).const_get(:NullFactory, false))
+          return false unless alone?(factory)
+
+          factory = factory.send(:parent)
+        end
+        true
       rescue StandardError
         false
       end
