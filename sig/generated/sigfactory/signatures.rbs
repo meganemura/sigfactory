@@ -1485,7 +1485,9 @@ module Sigfactory
       def configured_application?: (String) -> bool
 
       # Whether the contract's type of the method is written pure: the
-      # reader of a guard that stands, whose body the contract checked.
+      # reader of a guard that stands, whose body the contract checked, or
+      # the reader of a model's rich text, which reads a has_one and keeps
+      # what it builds there.
       # Two reads of it in a row give the same value, so the checker keeps
       # what `if current_user` found for the reads after the test, and
       # ChangedReads names a read where a call between can change it.
@@ -3423,6 +3425,11 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> String
     def self.unmarked: (String) -> String
+
+    # The model and the name of each reader that has_rich_text made.
+    # @rbs facts: Facts
+    # : (Facts) -> Array[[String, String]]
+    def self.rich_text_readers: (Facts) -> Array[[ String, String ]]
 
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each

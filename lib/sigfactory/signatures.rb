@@ -2379,7 +2379,9 @@ module Sigfactory
       end
 
       # Whether the contract's type of the method is written pure: the
-      # reader of a guard that stands, whose body the contract checked.
+      # reader of a guard that stands, whose body the contract checked, or
+      # the reader of a model's rich text, which reads a has_one and keeps
+      # what it builds there.
       # Two reads of it in a row give the same value, so the checker keeps
       # what `if current_user` found for the reads after the test, and
       # ChangedReads names a read where a call between can change it.
@@ -2387,7 +2389,9 @@ module Sigfactory
       # @rbs method: Facts::Method
       #: (String, Facts::Method) -> bool
       def pure_reader?(owner, method)
-        !method.singleton && @guards.any? { _1.owner == owner && _1.reader == method.name } && !contract_type(owner, method).nil?
+        return false if method.singleton || contract_type(owner, method).nil?
+
+        @guards.any? { _1.owner == owner && _1.reader == method.name } || Signatures.rich_text_readers(@facts).include?([owner, method.name])
       end
 
       # The result type the checker's answers give the method of the class
@@ -6551,6 +6555,11 @@ module Sigfactory
     #: (String) -> String
     def self.unmarked(text) = text.gsub(/%a\{pure\}\s+/, "")
 
+    # The model and the name of each reader that has_rich_text made.
+    # @rbs facts: Facts
+    #: (Facts) -> Array[[String, String]]
+    def self.rich_text_readers(facts) = (facts.expansions&.fetch("rich_texts", nil) || []).map { [_1.fetch("model"), _1.fetch("reader")] }
+
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each
     # as the checker names what a call reached (`::Story::_Record#domain`).
@@ -6580,6 +6589,7 @@ module Sigfactory
         names.concat(model.accessors)
         (names - own.to_a).each { |name| holders.each { read_only << "#{_1}##{name}" } }
       end
+      rich_text_readers(facts).each { |model, name| [pure, read_only].each { _1 << "::#{model}##{name}" } }
       [pure, read_only]
     end
 

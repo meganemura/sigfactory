@@ -12,6 +12,12 @@ SHOP = {
 
       def whole = words
       def told = words?
+      def size = words.body ? words.body.to_plain_text.size : 0
+      def turned
+        return 0 unless words.body
+        words.body = nil
+        words.body&.to_plain_text
+      end
       def held = words.body
       def plain = words.to_plain_text
       def said = words.body.to_plain_text
@@ -82,5 +88,7 @@ CASES = [
   ["RT13 an encrypted rich text", nil, sealed, "SealedLetter#whole"],
   ["RT14 a reader of the model's own", nil, %q("bare"), "BareLetter#whole"],
   ["RT15 an association that the model answers", nil, ":kept", "KeptLetter#whole"],
-  ["RT16 a model below with a has_one of its own", nil, "Instance[%w[Customer]]", "Postcard#whole"]
+  ["RT16 a model below with a has_one of its own", nil, "Instance[%w[Customer]]", "Postcard#whole"],
+  ["RT17 a content that a test showed", nil, "3", "Letter#size"],
+  ["RT18 a content that went after the test", nil, "nil", "Letter#turned"]
 ].freeze
