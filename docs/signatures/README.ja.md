@@ -229,9 +229,13 @@ end
 
 - Ruby では private メソッドを呼べるのはそのクラスのインスタンスだけなので、呼び出しはすべて型検査器が読む呼び出しです。`Tally.new(3, 2)` は引数を `initialize` に渡します。自分の `initialize` を持たないサブクラスの `new` も同じです。
 - 引数の型は、すべての呼び出しが渡す値の型の和です。`nil` が加わるのは、`nil` か `nil` になりうる値を渡す呼び出しがあるときだけです。型のついた引数は本体の型づけに使われるので、次の回でさらに型がつくことがあります。
-- 型のない値を渡す呼び出しが 1 つでもあれば、その引数は `untyped` のままです。引数を省いて既定値に任せる呼び出しは、その既定値を渡したものとして数えます。`def pack(size = 1)` なら `1` です。`Current.user` のようにリテラルでない既定値は、`SIGFACTORY_CLOSED_WORLD=1` のときだけ数えます。その指定がないとき、また既定値が配列やハッシュのときは、`untyped` のままです。スプラット・キーワードのスプラット・`...` で渡す呼び出しがあるとき、型検査器が読んだ呼び出しが 1 つもないとき、型検査器の知らない道で届きうるときは、そのメソッドの引数はすべて `untyped` のままです。知らない道とは、検査するコードのどこかにある名前のシンボルや文字列(`before_save :pack`)、そのクラスの中で名前がリテラルでない `send` や `method`、そのインスタンスかもしれない値への `send`、型検査器が解決できなかった同じ名前の呼び出し、上か下にある同じ名前のメソッドです。ヘルパーモジュールのメソッドは、テンプレートを検査しないあいだは `untyped` のままです。
+- 型のない値を渡す呼び出しが 1 つでもあれば、その引数は `untyped` のままです。引数を省いて既定値に任せる呼び出しは、その既定値を渡したものとして数えます。`def pack(size = 1)` なら `1` です。`Current.user` のようにリテラルでない既定値は、アプリの中で型検査器がその型を決められれば、その型を渡したものとして数えます。既定値が配列やハッシュのときは、`untyped` のままです。スプラット・キーワードのスプラット・`...` で渡す呼び出しがあるとき、型検査器が読んだ呼び出しが 1 つもないとき、型検査器の知らない道で届きうるときは、そのメソッドの引数はすべて `untyped` のままです。知らない道とは、検査するコードのどこかにある名前のシンボルや文字列(`before_save :pack`)、そのクラスの中で名前がリテラルでない `send` や `method`、そのインスタンスかもしれない値への `send`、型検査器が解決できなかった同じ名前の呼び出し、上か下にある同じ名前のメソッドです。ヘルパーモジュールのメソッドは、テンプレートを検査しないあいだは `untyped` のままです。
 - `new` の呼び出しを型検査器が解決しないまま作られうるクラスの `initialize` は `untyped` のままです。どこかにある型のない値への `new`、そのクラスの `Class.new`、`allocate`、モジュールや `Data`・`Struct` のクラスの `initialize`、ライブラリのクラス(モデル、コントローラ、ジョブ、例外など)を継承するクラス、自分で `new` を定義するクラス、`super` で届きうるサブクラスの `initialize` がそうです。
-- 残りの引数(`*rest`・`**rest`)、ブロック引数、public メソッドの引数は `untyped` のままです。public メソッドの引数には、[必要なメソッドの interface](#本体が必要とするメソッドの-interface-を引数につける) をつけられます。
+- 残りの引数(`*names`、`**options`)は、本体がリストを順に読むか、大きさを聞くか、スプラットで渡すだけなら、すべての呼び出しが渡す値のクラスを要素の型にします。
+  本体が変更する、キーで読む、まるごと渡す残りの引数は `untyped` のままです。スプラットや、リスト、ハッシュで渡す呼び出しがあるときも、値のクラスが複数あるときも `untyped` のままです。本体が値を位置で読むことがあり、全体に 1 つの型をつけるとその本体がエラーになるためです。
+- モデルの `delegate` の行が作るメソッドは、呼び出す先が起動したアプリからわかるとき、その先のメソッドと同じ引数を受け取ります。`delegate :email, to: :customer` なら `def email: () -> ::String` です。`allow_nil: true` のときは、渡す先が nil なら何を渡しても nil が返るので、どんな引数も受け取ります。
+- ブロック引数は `untyped` のままです。[必要なメソッドの interface](#本体が必要とするメソッドの-interface-を引数につける) はつけられます。
+- アプリの public メソッドの引数には、検査するコード、テンプレート、テスト、スクリプトの呼び出しがすべて渡す値の型がつきます。ほかの何かがそのメソッドを動かしうるときは、`untyped` のままです。Rails が名前で呼ぶとき、ライブラリが合う引数でその名前を呼ぶか、名前をシンボルや文字列で持つとき、検査しないファイルに名前があるときです。前提が 1 つあります。ライブラリは名前を部品から組み立てて呼ばない、というものです。`sigfactory assumed` が、この前提をこうした引数の数と一緒に出力します。`Sigfactory.does_not_hold` で取り下げられます。gem には誰も読んでいない呼び出し側があるので、gem の public メソッドの引数は `untyped` のままです。
 
 `untyped` のまま残ったメソッドと変数は、`sigfactory untyped` が理由とともに示します。
 型は `.sigfactory/results.json` に、それが依存するもの(facts、アプリ自身の型定義ファイル、`Steepfile`、コレクションのロック、検査対象の各ファイル、sigfactory 自身のコード)から作ったキーとともに保存します。
@@ -379,8 +383,8 @@ def generate!: (name: ::String, ?email: ::String?) ?{ (?) -> untyped } -> (::Cus
 ```
 
 `generate!` は `name` をそのまま渡すだけなので、`Customer.create!` が `name:` に受け取るものが、`generate!` の受け取るものです。
-`SIGFACTORY_INTERFACES=1` に加えて `SIGFACTORY_HANDED_ON=1` を指定すると、こうした引数に、渡した先の型をつけます。
-設定を分けているのは、要求の中身が違うからです。
+`SIGFACTORY_INTERFACES=1` を指定すると、アプリのこうした引数に、渡した先の型をつけます。
+要求の中身は interface と違います。
 interface のメソッドを持たない値を渡した呼び出しは例外になりますが、`create!(name: :aki)` は、Active Record が Symbol を String に変えるので動きます。
 それでも `sigfactory check` は `create!` のこの呼び出しをエラーにします。`generate!` につく型は、それと同じことを述べるだけです。
 [Lean の証明](../../verification/interface_parameters/HandedOn.lean)では、値が渡した先の受け取るものであるとき、かつそのときに限り、メソッドの呼び出しが渡した先のシグネチャを守ることと、それより広い型では守れないことを示しています。
@@ -597,8 +601,9 @@ sigfactory はクラス・モジュールごとに名前に対応するパスへ
   - Concern の `class_methods do`: `# @implements ::Concern::ClassMethods` と、各 `def` 行に `# @type self: singleton(::Model)`（`module ClassMethods` 内の各 `def` にも同じ `@type self`）
   - `ActiveSupport.on_load(:active_storage_blob) do`: メソッド定義がある場合は `# @implements ::ActiveStorage::Blob`、ない場合は `# @type self: singleton(::ActiveStorage::Blob)`
   - `has_many :items do`: `# @implements ::Model::ItemsAssociationExtension` と、すべての関連が同じモデルを指す場合は各 `def` 行に `# @type self: ::Item::ActiveRecord_Associations_CollectionProxy & ::Model::ItemsAssociationExtension`
+  - `scope :latest, -> { ... } do`: 各 `def` 行に `# @type self: ::Model::ActiveRecord_Relation`
   - インスタンス上で実行されるコールバック（`before_action do`、`before_save do`、`rescue_from KeyError do`、`content_security_policy do |policy|` など）: `# @type self: ::Klass`（共有 Concern では `::ApplicationController & ::Concern`）
-  - 対象の型定義がない場合、行末にすでにコメントがある場合、`class_methods` や関連拡張ブロック内の 1 行 `def` の場合は書き換えません。
+  - 対象の型定義がない場合、行末にすでにコメントがある場合、関連拡張ブロック内の 1 行 `def` の場合は書き換えません。
     scarp を使う場合は、アプリのファイルへのリンクと書き換え後のファイルを置いた一時ディレクトリで実行します。
 - **コントローラマクロのラムダ**
   `rate_limit`（`by:`、`with:`）、`protect_from_forgery`・`content_security_policy`・`allow_browser`（`if:`、`unless:`、`block:`）、`etag` のブロックやラムダがコントローラを self として検査されるよう、コントローラごとにオーバーロードを生成します（Symbol を渡す形式も別オーバーロードとして定義します）。
@@ -611,17 +616,14 @@ sigfactory はクラス・モジュールごとに名前に対応するパスへ
 
 スケルトンで正確に構造を記述しても、Steep の仕様上、以下の記述では診断が出ることがあります。
 
-- スコープのブロック内や、`class_methods`・関連ブロック内の 1 行 `def` など、sigfactory がコメントを補わないブロック内の `def`（外側のクラスのメソッドとみなされます）
-- スコープ本体や `rescue_from ..., with: -> { ... }` のようにクラス本体に書いたラムダ（クラスが self になります）
+- 関連ブロック内の 1 行 `def` など、sigfactory がコメントを補わないブロック内の `def`（外側のクラスのメソッドとみなされます）
+- スコープ本体のようにクラス本体に書いたラムダ（クラスが self になります）
 - `new(*values)` や `new(**hash)` のように、必須引数へスプラット展開して渡す呼び出し
 
-サンプルアプリではこのうち 3 件が出ます（最後の 2 行は `Order` のスコープブロックによるものです）。
+Rails の RBS コレクションを入れたサンプルアプリでは、このうち 1 件が出ます。
 
 ```
 app/models/concerns/labelled.rb:8:30: [error] Type `singleton(::ApplicationRecord)` does not have method `order`
-app/models/concerns/labelled.rb:12:8: [warning] Method `::Labelled#label_prefix` is not declared in RBS
-app/models/order.rb:21:8: [warning] Method `::Order#newest_first` is not declared in RBS
-app/models/order.rb:21:23: [error] Type `::Order` does not have method `order`
 ```
 
 ## 機能別の処理内容

@@ -34,10 +34,10 @@ READS = {
 CASES = READS.map do |name, read|
   [name, "class Q\n  def get(**rest) = #{read}\n  def go = get(**{ \"x\" => 1 })\n  private\n  def back(value) = value\nend", "Q.new.go"]
 end + [
-  ["a helper's parameter", "class Q\n  def go(**rest) = get(rest.keys.first)\n  def all = go(**{ \"x\" => 1 })\n  private\n  def get(key) = key\nend", "Q.new.all"],
+  ["a helper's parameter", "class Q\n  def go(**rest) = get(rest.keys.first)\n  def all = go(**{ \"x\" => 1 })\n  private\n  def get(key) = key || nil\nend", "Q.new.all"],
   ["an instance variable", "class Q\n  def initialize(**rest) = @key = rest.keys.first\n  def get = @key\n  def self.all = new(**{ \"x\" => 1 })\nend", "Q.all.get"],
-  ["a caller changes the keys", "class Q\n  def all = go(x: 1)\n  def rewrite(hash) = hash.transform_keys! { |key| key.to_s }\n  private\n  def go(**rest)\n    rewrite(rest)\n    get(rest.keys.fetch(0))\n  end\n  def get(key) = key\nend", "Q.new.all"],
-  ["a block of define_method", "class Q\n  define_method(:go) { |**rest| get(rest.keys.first) }\n  def all = go(**{ \"x\" => 1 })\n  private\n  def get(key) = key\nend", "Q.new.all"],
+  ["a caller changes the keys", "class Q\n  def all = go(x: 1)\n  def rewrite(hash) = hash.transform_keys! { |key| key.to_s }\n  private\n  def go(**rest)\n    rewrite(rest)\n    get(rest.keys.fetch(0))\n  end\n  def get(key) = key || nil\nend", "Q.new.all"],
+  ["a block of define_method", "class Q\n  define_method(:go) { |**rest| get(rest.keys.first) }\n  def all = go(**{ \"x\" => 1 })\n  private\n  def get(key) = key || nil\nend", "Q.new.all"],
   ["a lambda", "class Q\n  GO = ->(**rest) { rest.keys.first }\n  def get = GO.call(**{ \"x\" => 1 })\nend", "Q.new.get"],
   ["a lambda in a def", "class Q\n  def get = ->(**rest) { rest.keys.first }.call(**{ \"x\" => 1 })\nend", "Q.new.get"],
   ["control", "class Q\n  def go = get(:x)\n  private\n  def get(key) = key\nend", "Q.new.go"]

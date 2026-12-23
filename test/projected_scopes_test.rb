@@ -154,6 +154,8 @@ class ProjectedScopesTest < Minitest::Test
       "scope :voted, -> { select(arel_table[Arel.star], Vote.arel.as(\"status\")) }",
       "scope :voted, -> { select(arel_table[Arel.star], Vote.arel.as(\"id\")) }",
       "scope :voted, -> { select(arel_table[Arel.star], Vote.arel.as(name)) }",
+      "scope :voted, -> { select(arel_table[Arel.star], Vote.arel.as(\"vote, 1 AS status\")) }",
+      "scope :voted, -> { select(arel_table[Arel.star], Arel.sql(\"1 AS status, 2\").as(\"vote\")) }",
       "scope :voted, -> { select(arel_table[Arel.star], :status) }",
       "scope :voted, -> { select(\"customers.*\") }",
       "scope :voted, -> { select(\"*\") }",

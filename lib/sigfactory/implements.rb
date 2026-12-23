@@ -20,6 +20,9 @@ module Sigfactory
   # a Ruby text in, the text to check out. It knows Prism and nothing of
   # Steep, Rails, or files.
   module Implements
+    # The calls that take a def as it is written.
+    VISIBILITY = %i[public protected private].freeze #: Array[Symbol]
+
     # The calls whose block Ruby runs on the class or module they make.
     MAKERS = { "Data" => "define", "Struct" => "new", "Class" => "new", "Module" => "new" }.freeze #: Hash[String, String]
 
@@ -35,6 +38,22 @@ module Sigfactory
     #: (String, String) -> String
     def self.ending(line, note) = "#{line.chomp.sub(DIRECTIVE, "")} # #{note}#{"\n" if line.end_with?("\n")}"
 
+    # The type without the parentheses that the checker prints around a whole
+    # union or proc type. In a note they are a syntax error to the checker,
+    # which then reads nothing of the file.
+    # @rbs type: String
+    #: (String) -> String
+    def self.bare(type)
+      inner = type.strip[/\A\((.*)\)\z/m, 1] or return type
+      depth = 0
+      inner.each_char do |char|
+        depth += 1 if "([{".include?(char)
+        depth -= 1 if ")]}".include?(char)
+        return type if depth.negative?
+      end
+      bare(inner)
+    end
+
     # The text with a note at the end of each named line that says what
     # self is in the def or block that opens there: the line, and the type.
     # The caller names lines that end where a note can go, so no line and
@@ -48,7 +67,21 @@ module Sigfactory
       lines = text.lines
       notes.each do |line, type|
         at = lines[line - 1] or next
-        lines[line - 1] = ending(at, "@type self: #{type}")
+        lines[line - 1] = ending(at, "@type self: #{bare(type)}")
+      end
+      lines.join
+    end
+
+    # The text with a note at the end of each named line that says what an
+    # instance of the module that opens there is: the line, and the type.
+    # @rbs text: String
+    # @rbs notes: Hash[Integer, String]
+    #: (String, Hash[Integer, String]) -> String
+    def self.instances(text, notes)
+      lines = text.lines
+      notes.each do |line, type|
+        at = lines[line - 1] or next
+        lines[line - 1] = ending(at, "@type instance: #{bare(type)}")
       end
       lines.join
     end
@@ -67,7 +100,7 @@ module Sigfactory
       lines = text.lines
       notes.each do |line, (name, type)|
         at = lines[line - 1] or next
-        lines[line - 1] = ending(at, "@type ivar #{name}: #{type}")
+        lines[line - 1] = ending(at, "@type ivar #{name}: #{bare(type)}")
       end
       lines.join
     end
@@ -90,7 +123,7 @@ module Sigfactory
     # The note on a local, with its name and type.
     # @rbs note: [String, String]
     #: ([String, String]) -> String
-    def self.local(note) = " # @type var #{note[0]}: #{note[1]}"
+    def self.local(note) = " # @type var #{note[0]}: #{bare(note[1])}"
 
     # The text with the annotations added, or the same text when no block
     # needs one.
@@ -119,6 +152,9 @@ module Sigfactory
       result = Prism.parse(text)
       return text unless result.success?
 
+      plain = text
+      text = with_ends(result.value, text)
+      result = Prism.parse(text) unless text.equal?(plain)
       found = [] #: Array[Found]
       callbacks = [] #: Array[Callback]
       walk(result.value, [], found, callbacks)
@@ -145,6 +181,9 @@ module Sigfactory
           # a def that cannot take a note keeps the module as self.
           selfish = self_of.call(each.name) or next
           each.defs.each { notes[_1] ||= "@type self: #{selfish}" if _1 }
+          # A def written with `=` has no line of its own for a note, and
+          # reads what an instance of the module is.
+          notes[each.line] ||= "@type instance: #{selfish}" if each.defs.include?(nil) && lines.fetch(each.line - 1).match?(/\A\s*module\s+[\w:]+\s*\z/)
           next
         end
         next if notes.key?(each.line)
@@ -152,9 +191,10 @@ module Sigfactory
         if each.run_elsewhere
           # Without its own self, a method would run on the module and
           # refuse every call to the class or the proxy, which is worse
-          # than what the checker says of the block as it is.
+          # than what the checker says of the block as it is. One that can
+          # take no note keeps none of the others from theirs.
           selfish = self_of.call(each.name)
-          next unless selfish && each.defs.none?(&:nil?)
+          next unless selfish && each.defs.any?
 
           each.defs.each { notes[_1] ||= "@type self: #{selfish}" if _1 }
         end
@@ -189,6 +229,8 @@ module Sigfactory
         selfish = instance_of.call(each.owner) or next
         notes[each.line] = "@type self: #{selfish}"
       end
+      return plain if notes.empty?
+
       notes.each do |line, note|
         current = lines[line - 1] or next
         lines[line - 1] = ending(current, note)
@@ -392,8 +434,62 @@ module Sigfactory
       rest = opening.slice_lines.byteslice((opening.start_column + 2)..).to_s
       return unless rest.match?(/\A[ \t]*(\|[^|#\n]*\|)?[ \t]*\r?\n?\z/)
 
-      defs = statements(block.body).grep(Prism::DefNode).map { note_line(_1) }
+      defs = own_defs(block.body).map { note_line(_1) }
       found << Found.new(line: opening.start_line, name: name, run_elsewhere: run_elsewhere, defs: defs, block: true)
+    end
+
+    # The text with each def that runs on another self and is written with `=`
+    # in the form a note can go in (ended).
+    # @rbs root: Prism::ProgramNode
+    # @rbs text: String
+    #: (Prism::ProgramNode, String) -> String
+    def self.with_ends(root, text)
+      return text unless text.match?(/\b(?:class_methods|module ClassMethods|#{EXTENDED.join("|")})\b/) && text.match?(/\bdef\b.*=/)
+
+      defs = [] #: Array[Prism::DefNode]
+      endless(root, defs)
+      ended(text, defs)
+    end
+
+    # The text with each `def newest = order(:id).last` among the defs
+    # written with `end`, since a note about self is read only inside a def,
+    # and nothing on the line of the first form is. The `=` becomes a `;` and
+    # the `end;` takes the place of the blanks in front of the next line, so
+    # no line and no column moves but that of an `end`. A def stays as it is
+    # where the text has no such room.
+    # @rbs text: String
+    # @rbs defs: Array[Prism::DefNode]
+    #: (String, Array[Prism::DefNode]) -> String
+    def self.ended(text, defs)
+      lines = text.lines
+      defs.each do |node|
+        equal = node.equal_loc or next
+        after = lines[node.location.end_line]
+        next if after.nil? || !after.match?(/\A(?: {4}|\s*(?:end)?\s*\z)/)
+        # A value over several lines has no place for the note on the line
+        # of the def, unless it starts below it.
+        value = node.body&.location or next
+        next if value.start_line == value.end_line ? value.start_line != equal.start_line || !blank_after?(value) : value.start_line == equal.start_line
+        next if node.slice.include?("<<")
+
+        line = lines.fetch(equal.start_line - 1)
+        lines[equal.start_line - 1] = line.byteslice(0, equal.start_column).to_s + ";" + line.byteslice(equal.end_column..).to_s
+        lines[node.location.end_line] = after.strip.empty? ? "end#{"\n" if after.end_with?("\n")}" : "end;#{after.start_with?("    ") ? after[4..] : after.lstrip}"
+      end
+      lines.join
+    end
+
+    # The defs written with `=` in the class_methods blocks, the blocks of
+    # associations (EXTENDED), and the ClassMethods modules of a text.
+    # @rbs node: Prism::Node
+    # @rbs found: Array[Prism::DefNode]
+    #: (Prism::Node, Array[Prism::DefNode]) -> void
+    def self.endless(node, found)
+      body = if node.is_a?(Prism::CallNode) && node.receiver.nil? && [:class_methods, *EXTENDED].include?(node.name) && (block = node.block).is_a?(Prism::BlockNode) then block.body
+             elsif node.is_a?(Prism::ModuleNode) && node.constant_path.slice == "ClassMethods" then node.body
+             end
+      own_defs(body).each { found << _1 if _1.receiver.nil? && _1.equal_loc } if body
+      node.compact_child_nodes.each { endless(_1, found) }
     end
 
     # The `module ClassMethods` of a module that extends
@@ -409,7 +505,7 @@ module Sigfactory
       body.each do |inner|
         next unless inner.is_a?(Prism::ModuleNode) && inner.constant_path.is_a?(Prism::ConstantReadNode) && inner.constant_path.name == :ClassMethods
 
-        defs = statements(inner.body).grep(Prism::DefNode).map { note_line(_1) }
+        defs = own_defs(inner.body).map { note_line(_1) }
         found << Found.new(line: inner.location.start_line, name: "#{name}::ClassMethods", run_elsewhere: true, defs: defs, block: false)
       end
     end
@@ -426,7 +522,7 @@ module Sigfactory
     def self.own_methods(node, name, found)
       return unless node.is_a?(Prism::ModuleNode) && !name.end_with?("ClassMethods")
 
-      defs = statements(node.body).grep(Prism::DefNode).map { note_line(_1) }.compact
+      defs = own_defs(node.body).select { _1.receiver.nil? }.map { note_line(_1) }
       found << Found.new(line: node.location.start_line, name: name, run_elsewhere: true, defs: defs, block: false) unless defs.empty?
     end
 
@@ -461,7 +557,7 @@ module Sigfactory
           line = do_line(block)
           if line && block.is_a?(Prism::BlockNode)
             if inner.receiver.nil? && inner.name == :helpers
-              owner = statements(block.body).grep(Prism::DefNode).filter_map { at.call(_1.location.start_line) }.first
+              owner = own_defs(block.body).filter_map { at.call(_1.location.start_line) }.first
               notes[line] = "@implements #{owner}" if owner
             # Ruby gives the line a block opens on and no column, so of two
             # on one line none can be told to be the endpoint's.
@@ -562,17 +658,38 @@ module Sigfactory
       end
     end
 
+    # The defs written straight in a body, one that `private` or another call
+    # of its kind takes included.
+    # @rbs body: Prism::Node?
+    #: (Prism::Node?) -> Array[Prism::DefNode]
+    def self.own_defs(body)
+      statements(body).flat_map do |node|
+        taken = node.arguments&.arguments if node.is_a?(Prism::CallNode) && node.receiver.nil? && VISIBILITY.include?(node.name)
+        (taken || [node]).filter_map { _1 if _1.is_a?(Prism::DefNode) }
+      end
+    end
+
+    # Whether the rest of the line behind a place on one line is blank.
+    # @rbs place: Prism::Location
+    #: (Prism::Location) -> bool
+    def self.blank_after?(place) = place.slice_lines.byteslice(place.end_column..).to_s.strip.empty?
+
     # The line of a def that ends with `end`, when nothing but a comment for
     # RDoc (DIRECTIVE) follows its parameters there: a note in a comment
     # there is inside the method.
+    # singleton takes a `def self.name` too.
     # @rbs node: Prism::Node
-    #: (Prism::Node) -> Integer?
-    def self.note_line(node)
-      return unless node.is_a?(Prism::DefNode) && node.receiver.nil? && node.end_keyword_loc
+    # @rbs singleton: bool
+    #: (Prism::Node, ?singleton: bool) -> Integer?
+    def self.note_line(node, singleton: false)
+      return unless node.is_a?(Prism::DefNode) && (node.receiver.nil? || (singleton && node.receiver.is_a?(Prism::SelfNode))) && node.end_keyword_loc
 
       head = [node.name_loc, node.rparen_loc, node.parameters&.location].compact.max_by(&:end_offset) or return
-      rest = head.slice_lines.byteslice((head.end_column)..).to_s
-      rest.sub(DIRECTIVE, "").match?(/\A[ \t]*\r?\n?\z/) && head.end_line == node.name_loc.start_line ? head.end_line : nil
+      rest = head.slice_lines.byteslice((head.end_column)..).to_s.sub(DIRECTIVE, "")
+      body = node.body&.location
+      # What with_ends writes: the whole body behind a `;`, and `end` below.
+      opened = body && rest.match?(/\A[ \t]*;/) && node.location.end_line > body.end_line && body.end_line == head.end_line && blank_after?(body)
+      (opened || rest.match?(/\A[ \t]*;?[ \t]*\r?\n?\z/)) && head.end_line == node.name_loc.start_line ? head.end_line : nil
     end
 
     # @rbs body: Prism::Node?

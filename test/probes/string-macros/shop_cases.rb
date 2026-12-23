@@ -1,4 +1,4 @@
-# With string macros on (the default; SIGFACTORY_STRING_MACROS=0 turns them off): a string macro
+# A string macro
 # the app's own class defines, reached by a computed Symbol#to_proc or with its parameter rebound.
 SHOP = {
   "write" => {

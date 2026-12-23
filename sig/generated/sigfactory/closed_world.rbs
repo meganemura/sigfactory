@@ -99,6 +99,17 @@ module Sigfactory
     # : (Redefined::Definition, String) { () -> Set[String] } -> bool
     def self.gives_in_sight?: (Redefined::Definition, String) { () -> Set[String] } -> bool
 
+    # For each of the names that a definition of the texts may give, the
+    # first place ("path:line") of one, on whatever object. One whose name
+    # or code the text computes counts where its text holds the name in a
+    # symbol or a string. A module that one mixes in is read where its own
+    # defs stand.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Array[String]
+    # : (Array[Redefined::Definition], Hash[String, String], Array[String]) -> Hash[String, String]
+    def self.defined_names: (Array[Redefined::Definition], Hash[String, String], Array[String]) -> Hash[String, String]
+
     # The labels of the definitions that hand on a module or a block.
     UNSEEN_BODY: Regexp
 
@@ -143,6 +154,9 @@ module Sigfactory
 
     # Calls that put a module's methods ahead of a class's own.
     MIXERS: Array[Symbol]
+
+    # A text with none of these words mixes nothing in.
+    MIXING: Regexp
 
     # Whether, after the app booted, something in the texts may answer the
     # name ahead of the method a library defines: a definition of the name
@@ -426,6 +440,15 @@ module Sigfactory
     # @rbs held: Set[String]
     # : (Hash[String, String], String, ?held: Set[String]) -> String?
     def self.spelled: (Hash[String, String], String, ?held: Set[String]) -> String?
+
+    # Which of the constants, each by its last name, a text may give a value
+    # in another way than a class or module statement does: an assignment, or
+    # a symbol or a string that a call such as const_set may take. A
+    # const_set of a name that the text does not spell may give each.
+    # @rbs texts: Array[String]
+    # @rbs names: Array[String]
+    # : (Array[String], Array[String]) -> Array[String]
+    def self.constants_given: (Array[String], Array[String]) -> Array[String]
 
     # Whether a text may give classes a `delegate` of the app's own: it
     # defines one, or it spells the name where a call may write it. The name

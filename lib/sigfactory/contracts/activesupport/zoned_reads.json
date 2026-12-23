@@ -3,6 +3,228 @@
   "digests": "tree-1",
   "contracts": [
     {
+      "name": "activesupport/zoned_reads: ActiveSupport::TimeWithZone#-",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#-@0",
+          "bodies": [
+            "8bd6eb89ad41d4a4c9780d1567fd05a24af899fe48f0420d47a36b9dc16b804b"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#minus_with_coercion@0",
+          "bodies": [
+            "01b32ab0cff0e0784330eccc82a60bbef67cda63e8b1f9ce4a88bc06f1c34c4b",
+            "7e41c5d6641636160f28e6e4599f2af024c7948dd85731ab88528b05963cbe2d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#minus_with_duration@0",
+          "bodies": [
+            "9e0710c764e03b5bb7432e61e02fbdb6960d8269ba573148dec79a8bdbf5cd3d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#initialize@0",
+          "bodies": [
+            "48fbacf5a9109a2b837c94af3157ec52939b3a1a7e2d8a9809c9b865bef68386",
+            "4b2344a7b2cea2d99d71f2b5276f66ebc8d0f41996aeed7d1d2eb770383d1ebc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#time@0",
+          "bodies": [
+            "1d928eb969e0a9915dcba3fdd2c1591f9f19bb655fbcb52238a32f8e602ac796"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#utc@0",
+          "bodies": [
+            "d87c2bcc75d59f615ebaeaea189f5e0acd936e79b1e8231a055d129c4eb72c7a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#incorporate_utc_offset@0",
+          "bodies": [
+            "71fdf7c9adaeb680eedcee23ac8aa8c26c0b15c4d9e9bae920a7a52b50cb309e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#get_period_and_ensure_valid_local_time@0",
+          "bodies": [
+            "29c65e97e1c4db63ac02ff6850899209289910c0c9369e5be71e99d23ca5d9aa",
+            "c8da3a966bea4ed0b57bd0c51d3712137fdb5e24ec95962af109d16db36fcbfb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#transfer_time_values_to_utc_constructor@0",
+          "bodies": [
+            "13de37e38568e28a15e648032e09098b937c03b600e6e3738981d85006412738"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#plus_with_duration@0",
+          "bodies": [
+            "f7f3984e5d76272b4427cabf643574ed81753272c392c55ea14fae4b79c2af35"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#since@0",
+          "bodies": [
+            "f413ed4733a66d91c4260353f8d9ed7ecabfad4b1d2ac33fafe3ddcdc78512c9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#sum@0",
+          "bodies": [
+            "56673e1813e35229df36e46199414515c521bd14af38a27892b84a983f5438cb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#advance@0",
+          "bodies": [
+            "cd5dbf59ca9adff7e2a51e6f77496686f591a5a972404a4d1687114640404a5f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#since@0",
+          "bodies": [
+            "f5b2f2acecf0bab47fe27c213f81225b2cfde508eb175e555663b5b11609982d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::TimeWithZone",
+          "name": "-",
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "shape": "(untyped other)",
+          "type": "(bot) -> untyped | (::Time | ::ActiveSupport::TimeWithZone) -> (::Float | ::Rational) | (untyped) -> untyped",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "zoned_times",
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::TimeWithZone#-",
+            "Time#minus_with_coercion",
+            "Time#minus_with_duration",
+            "ActiveSupport::TimeWithZone#initialize",
+            "ActiveSupport::TimeWithZone#time",
+            "ActiveSupport::TimeWithZone#utc",
+            "ActiveSupport::TimeWithZone#incorporate_utc_offset",
+            "ActiveSupport::TimeWithZone#get_period_and_ensure_valid_local_time",
+            "ActiveSupport::TimeWithZone#transfer_time_values_to_utc_constructor",
+            "Time#plus_with_duration",
+            "ActiveSupport::Duration#since",
+            "ActiveSupport::Duration#sum",
+            "Time#advance",
+            "Time#since"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::TimeWithZone#time",
+            "ActiveSupport::TimeWithZone#utc",
+            "ActiveSupport::TimeWithZone#incorporate_utc_offset",
+            "ActiveSupport::TimeWithZone#get_period_and_ensure_valid_local_time",
+            "ActiveSupport::TimeWithZone#transfer_time_values_to_utc_constructor"
+          ],
+          "closed": true,
+          "core": [
+            "ActiveSupport::TimeWithZone#getutc",
+            "Time#getutc",
+            "Time#-",
+            "Time::<<self#utc",
+            "Time#+"
+          ],
+          "core_as": {
+            "ActiveSupport::TimeWithZone#getutc": "ActiveSupport::TimeWithZone#utc",
+            "Time#-": "Time#minus_with_coercion",
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "activesupport/zoned_reads: ActiveSupport::TimeWithZone#after?",
       "premises": [
         {
@@ -280,6 +502,203 @@
           "closed": true,
           "core": [
             "Time#between?",
+            "Time::<<self#utc",
+            "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "activesupport/zoned_reads: ActiveSupport::TimeWithZone#change",
+      "premises": [
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#change@0",
+          "bodies": [
+            "be8472c0e95cda9ec07b4214b75316b7588b2a27c5ddabe81746cf59db642f93"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#initialize@0",
+          "bodies": [
+            "48fbacf5a9109a2b837c94af3157ec52939b3a1a7e2d8a9809c9b865bef68386",
+            "4b2344a7b2cea2d99d71f2b5276f66ebc8d0f41996aeed7d1d2eb770383d1ebc"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#time@0",
+          "bodies": [
+            "1d928eb969e0a9915dcba3fdd2c1591f9f19bb655fbcb52238a32f8e602ac796"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#utc@0",
+          "bodies": [
+            "d87c2bcc75d59f615ebaeaea189f5e0acd936e79b1e8231a055d129c4eb72c7a"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#incorporate_utc_offset@0",
+          "bodies": [
+            "71fdf7c9adaeb680eedcee23ac8aa8c26c0b15c4d9e9bae920a7a52b50cb309e"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#get_period_and_ensure_valid_local_time@0",
+          "bodies": [
+            "29c65e97e1c4db63ac02ff6850899209289910c0c9369e5be71e99d23ca5d9aa",
+            "c8da3a966bea4ed0b57bd0c51d3712137fdb5e24ec95962af109d16db36fcbfb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "key": "ActiveSupport::TimeWithZone#transfer_time_values_to_utc_constructor@0",
+          "bodies": [
+            "13de37e38568e28a15e648032e09098b937c03b600e6e3738981d85006412738"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#plus_with_duration@0",
+          "bodies": [
+            "f7f3984e5d76272b4427cabf643574ed81753272c392c55ea14fae4b79c2af35"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#since@0",
+          "bodies": [
+            "f413ed4733a66d91c4260353f8d9ed7ecabfad4b1d2ac33fafe3ddcdc78512c9"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/duration.rb",
+          "key": "ActiveSupport::Duration#sum@0",
+          "bodies": [
+            "56673e1813e35229df36e46199414515c521bd14af38a27892b84a983f5438cb"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#advance@0",
+          "bodies": [
+            "cd5dbf59ca9adff7e2a51e6f77496686f591a5a972404a4d1687114640404a5f"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/time/calculations.rb",
+          "key": "Time#since@0",
+          "bodies": [
+            "f5b2f2acecf0bab47fe27c213f81225b2cfde508eb175e555663b5b11609982d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActiveSupport::TimeWithZone",
+          "name": "change",
+          "gem": "activesupport",
+          "path": "lib/active_support/time_with_zone.rb",
+          "shape": "(untyped options)",
+          "type": "(untyped) -> ::ActiveSupport::TimeWithZone",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": "zoned_times",
+          "answered_by": null,
+          "by": [
+            "ActiveSupport::TimeWithZone#change",
+            "ActiveSupport::TimeWithZone#initialize",
+            "ActiveSupport::TimeWithZone#time",
+            "ActiveSupport::TimeWithZone#utc",
+            "ActiveSupport::TimeWithZone#incorporate_utc_offset",
+            "ActiveSupport::TimeWithZone#get_period_and_ensure_valid_local_time",
+            "ActiveSupport::TimeWithZone#transfer_time_values_to_utc_constructor",
+            "Time#plus_with_duration",
+            "ActiveSupport::Duration#since",
+            "ActiveSupport::Duration#sum",
+            "Time#advance",
+            "Time#since"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActiveSupport::TimeWithZone#time",
+            "ActiveSupport::TimeWithZone#utc",
+            "ActiveSupport::TimeWithZone#incorporate_utc_offset",
+            "ActiveSupport::TimeWithZone#get_period_and_ensure_valid_local_time",
+            "ActiveSupport::TimeWithZone#transfer_time_values_to_utc_constructor"
+          ],
+          "closed": true,
+          "makes": [
+            "ActiveSupport::TimeWithZone"
+          ],
+          "core": [
             "Time::<<self#utc",
             "Time#+"
           ],

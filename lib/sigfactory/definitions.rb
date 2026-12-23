@@ -58,10 +58,22 @@ module Sigfactory
         file = spec && real(File.join(spec.full_gem_path, path))
         source = file && File.file?(file) ? File.read(file) : nil
         row.fetch("keys").map do |key|
-          digest, state, detail = answer(key, file, source, root, spec ? ["unwritten", "the gem has no such file"] : ["missing", "the bundle has no such gem"])
+          digest, state, detail = answer(key, file, source, root, spec ? ["unwritten", "the gem has no such file"] : gemless(key))
           { gem: name, version: spec&.version&.to_s, path: path, key: key, digest: digest, state: state, detail: detail }
         end
       end
+    end
+
+    # The answer for a method of a gem that the bundle lacks. An app that
+    # holds the owner all the same, as a copy of the gem in a folder of its
+    # own, runs a def that no premise speaks of.
+    # @rbs key: String
+    #: (String) -> [String, String]
+    def self.gemless(key)
+      owner = KEY.match(key)&.[](1)
+      return ["displaced", "the bundle has no such gem, and the app defines #{owner} without it"] if owner && constant(owner)
+
+      ["missing", "the bundle has no such gem"]
     end
 
     # @rbs key: String
@@ -121,7 +133,11 @@ module Sigfactory
     def self.running(key, file, source, root)
       match = KEY.match(key) or return ["unsettled", "the nesting names no class or module"]
       owner = constant(match[1].to_s) or return ["unloaded", "the app cannot load #{match[1]}"]
-      target = owner
+      # A def in the block of `Name = Struct.new(...) do` is that class's.
+      Bodies.made_in(source, key).each do |name|
+        owner = constant("#{Module.instance_method(:name).bind_call(owner)}::#{name}") or return ["unloaded", "the app cannot load #{match[1]}::#{name}"]
+      end
+      target = defining(owner, match[4].to_s.to_sym)
       target = Kernel.instance_method(:singleton_class).bind_call(owner) if match[2] || match[3] == "."
       # This def sits in config.instance_exec. The receiver is the
       # existing configuration, not the module that encloses the def.
@@ -156,6 +172,21 @@ module Sigfactory
       return ["displaced", "#{found.key} answers"] unless found.key == key
 
       ["active", nil]
+    end
+
+    # The module that holds the def of a name written in owner's text:
+    # owner, or its ClassMethods where owner has no method of the name,
+    # since Active Support's `class_methods` evaluates its block there.
+    # Which def answers there is still read from the file by its line.
+    # @rbs owner: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> untyped
+    def self.defining(owner, name)
+      holds = ->(mod) { %i[method_defined? private_method_defined?].any? { Module.instance_method(_1).bind_call(mod, name) } }
+      return owner if holds.(owner) || !Module.instance_method(:const_defined?).bind_call(owner, :ClassMethods, false)
+
+      nested = Module.instance_method(:const_get).bind_call(owner, :ClassMethods, false)
+      Module === nested && holds.(nested) ? nested : owner
     end
 
     # One answer per method a contract types, in the order asked: whether

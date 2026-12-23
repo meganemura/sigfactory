@@ -39,18 +39,31 @@ module Sigfactory
   module SteepJoins
     KEY = :sigfactory_exact_joins #: Symbol
 
-    # Runs the block with joins that keep untyped, where on is true.
+    ANSWERS = :sigfactory_untyped_answers #: Symbol
+
+    # Runs the block with joins that keep untyped, where on is true, and with
+    # the types that calls by some names have on an untyped receiver.
     # @rbs on: bool
+    # @rbs answers: Hash[String, String]
     # @rbs &: () -> untyped
-    #: (bool) { () -> untyped } -> untyped
-    def self.exact(on)
-      previous = Thread.current[KEY] #: bool?
+    #: (bool, ?Hash[String, String]) { () -> untyped } -> untyped
+    def self.exact(on, answers = {})
+      previous = [Thread.current[KEY], Thread.current[ANSWERS]]
       begin
         Thread.current[KEY] = on
+        Thread.current[ANSWERS] = answers.transform_values { type(_1) }
         yield
       ensure
-        Thread.current[KEY] = previous
+        Thread.current[KEY], Thread.current[ANSWERS] = previous
       end
+    end
+
+    # Steep's type of an answer's text.
+    # @rbs text: String
+    #: (String) -> untyped
+    def self.type(text)
+      type = Steep::AST::Types::Boolean.instance #: untyped
+      text.end_with?("?") ? Steep::AST::Types::Union.build(types: [type, Steep::AST::Types::Nil.instance]) : type
     end
 
     # Whether a type is untyped or holds it, as `::Array[untyped]` does.
@@ -67,6 +80,7 @@ module Sigfactory
     #     def union_type_unify: (*untyped) -> untyped
     #     def no_subtyping?: (sub_type: untyped, super_type: untyped, **untyped) -> untyped
     #     def type_hash: (untyped, hint: untyped) -> untyped
+    #     def type_send: (untyped, **untyped) -> untyped
     #   end
 
     # Steep's own methods, where joins keep untyped.
@@ -114,6 +128,22 @@ module Sigfactory
         super
       end
 
+      # A call by a name that gives one type whoever answers it, on a value
+      # with no type. A block that breaks gives the call another value.
+      # @rbs node: untyped
+      # @rbs options: untyped
+      #: (untyped, **untyped) -> untyped
+      def type_send(node, **options)
+        pair = super
+        send_node = options.fetch(:send_node)
+        return pair unless pair.type.is_a?(ANY) && %i[send csend].include?(send_node.type) && (receiver = send_node.children[0])
+
+        type = (Thread.current[SteepJoins::ANSWERS] || {})[send_node.children[1].to_s]
+        return pair unless type && pair.constr.typing.type_of(node: receiver).is_a?(ANY) && !breaks?(options[:block_body])
+
+        pair.constr.add_typing(node, type:)
+      end
+
       # The keys and the values of a hash literal, each untyped where one
       # of them is.
       # @rbs hash_node: untyped
@@ -147,6 +177,10 @@ module Sigfactory
 
         ANY.instance
       end
+
+      # @rbs node: untyped
+      #: (untyped) -> bool
+      def breaks?(node) = node.is_a?(Parser::AST::Node) && (node.type == :break || node.children.any? { breaks?(_1) })
 
       # :untyped for a key or a value the checker did not type, and for a
       # `**` of anything but a Hash with both typed.
@@ -216,6 +250,7 @@ module Sigfactory
     # @rbs @generic_tails: bool
     # @rbs @raise_ends: Set[[String, Integer, Integer]]
     # @rbs @exact_joins: bool
+    # @rbs @untyped_answers: Hash[String, String]
     # @rbs @steepfile: String
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
@@ -239,6 +274,7 @@ module Sigfactory
     # @rbs @said_anew: Hash[String, String]
     # @rbs @written_out: Hash[String, String]
     # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
+    # @rbs @modules_at: Hash[String, Hash[Integer, String]]
     # @rbs @raking: bool
     # @rbs @file_owners: Hash[String, String]
     # @rbs @templates: Hash[String, Templates::Read]
@@ -328,6 +364,7 @@ module Sigfactory
       @generic_tails = false
       @raise_ends = Set.new
       @exact_joins = false
+      @untyped_answers = {}
       @root = File.expand_path(root)
       raise NoSteepfile, "there is no Steepfile in #{@root}" unless File.file?(File.join(@root, "Steepfile"))
 
@@ -357,6 +394,7 @@ module Sigfactory
       @said_anew = {}
       @written_out = {}
       @mixed_at = {}
+      @modules_at = {}
       @raking = false
       @file_owners = {}
       @templates = {}
@@ -538,6 +576,20 @@ module Sigfactory
       @instance_of = instance_of
     end
 
+    # Takes the self given to implementing away from the modules that other
+    # objects may hold too: a type is written for every object that runs the
+    # method, and what the classes that the texts name answer says nothing of
+    # another. A check only looks for what none of the known ones answers, so
+    # it is given each self again.
+    # @rbs elsewhere: ^(String) -> bool
+    #: (^(String) -> bool) -> void
+    def held_elsewhere(elsewhere)
+      self_of = @self_of
+      instance_of = @instance_of
+      @self_of = ->(name) { self_of.call(name) unless elsewhere.call(name) }
+      @instance_of = ->(name) { instance_of.call(name) unless elsewhere.call(name) }
+    end
+
     # Names the lines where a def or a block that runs before its model's
     # row is written opens, by path, each with the type of that model's
     # record when it may not be saved. The checker then reads self there
@@ -640,6 +692,14 @@ module Sigfactory
       @mixed_at = notes
     end
 
+    # Names the lines that open a module which classes with nothing in common
+    # hold, by path, each with the type of an instance of it (ModuleSelf).
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    #: (Hash[String, Hash[Integer, String]]) -> void
+    def modules_at(notes)
+      @modules_at = notes
+    end
+
     # Hands the checker the app's templates, each read as a method body of
     # its view at a path of its own (Templates). Until then it reads none.
     # @rbs reads: Array[Templates::Read]
@@ -719,6 +779,8 @@ module Sigfactory
       text = Implements.noted(text, guarded) if guarded
       mixed = @mixed_at[path]
       text = Implements.noted(text, mixed) if mixed
+      modules = @modules_at[path]
+      text = Implements.instances(text, modules) if modules
       held = @held_at[path]
       text = Implements.held(text, held) if held
       text = Implements.annotate(text, @known, @self_of, @instance_of, path)
@@ -1038,7 +1100,7 @@ module Sigfactory
 
         source = File.read(File.join(@root, template.path), encoding: "UTF-8")
         placed = in_template(diagnostic)
-        case Templates.written(template, source, diagnostic.line, diagnostic.column)
+        case Templates.written(template, source, diagnostic.line, diagnostic.column, argument: ARGUMENT_DIAGNOSTICS.include?(diagnostic.id))
         when :handler then next
         when :file then placed = placed.with(line: 0, message: "#{placed.message} #{Templates::MOVED}")
         end
@@ -1285,6 +1347,7 @@ module Sigfactory
       @guarded_at = other.guarded_notes
       @locals_at = other.locals_notes
       @mixed_at = other.mixed_notes
+      @modules_at = other.module_notes
       @templates = other.templates
       @written_out = other.texts_written_out
       @service = nil
@@ -1345,6 +1408,18 @@ module Sigfactory
       reread
     end
 
+    # Body inference gives a call by one of these names on a value with no
+    # type the type it says, `bool`, `bool?`, `String`, or `Integer`
+    # (AnswerTypes). A check knows none.
+    #: (Hash[String, String]) -> void
+    def untyped_answers(types)
+      return if @untyped_answers == types
+
+      @untyped_answers = types
+      @service = nil
+      reread
+    end
+
     # The calls of raise and fail, by the place of their names, that give
     # their exit no value where the checker reached Kernel's
     # (Workspace#raise_ends). They change what the results say, not what
@@ -1353,6 +1428,11 @@ module Sigfactory
     def raise_ends(places)
       @raise_ends = places
     end
+
+    # Whether a signature declares a class or module of the name.
+    # @rbs name: String
+    #: (String) -> bool
+    def signed?(name) = @known.call(name)
 
     protected
 
@@ -1379,6 +1459,9 @@ module Sigfactory
 
     #: () -> Hash[String, Hash[Integer, String]]
     def mixed_notes = @mixed_at
+
+    #: () -> Hash[String, Hash[Integer, String]]
+    def module_notes = @modules_at
 
     private
 
@@ -2668,7 +2751,7 @@ module Sigfactory
     #: (Pathname, untyped) -> untyped
     def typecheck(path, target)
       errors = [] #: Array[Exception]
-      file = SteepJoins.exact(@exact_joins) { SteepErrors.collect(errors) { service.typecheck_source(path: path, target: target) } }
+      file = SteepJoins.exact(@exact_joins, @untyped_answers) { SteepErrors.collect(errors) { service.typecheck_source(path: path, target: target) } }
       @checked[path] = file || service.source_files.fetch(path)
       if errors.empty?
         @failed.delete(path.to_s)
@@ -2825,7 +2908,7 @@ module Sigfactory
       signatures = service.signature_services.fetch(target.name)
       subtyping = signatures.current_subtyping or return nil
       source = Steep::Source.parse(content, path: path, factory: subtyping.factory)
-      typing = SteepJoins.exact(@exact_joins) do
+      typing = SteepJoins.exact(@exact_joins, @untyped_answers) do
         Steep::Services::TypeCheckService.type_check(
           source: source, subtyping: subtyping, constant_resolver: signatures.latest_constant_resolver,
           cursor: node.location.expression.begin_pos
@@ -3234,7 +3317,11 @@ module Sigfactory
       return false unless %i[send csend block numblock itblock].include?(node.type)
 
       call = typing.call_of(node: node)
-      %w[error no_method untyped].include?(CALL_KINDS.fetch(call.class.name, "unknown"))
+      kind = CALL_KINDS.fetch(call.class.name, "unknown")
+      # Whoever answers the name, the value has the type (untyped_answers).
+      return false if kind == "untyped" && @untyped_answers.key?(call.method_name.to_s)
+
+      %w[error no_method untyped].include?(kind)
     rescue Steep::Typing::UnknownNodeError
       true
     end

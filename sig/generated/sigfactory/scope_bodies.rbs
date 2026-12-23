@@ -73,8 +73,12 @@ module Sigfactory
     # With grouping, a body that only groups counts as shown too.
     # @rbs kind: Symbol
     # @rbs grouping: bool
-    # : (String, Integer, String, ?Symbol, ?grouping: bool) -> Reading
-    def self.read: (String, Integer, String, ?Symbol, ?grouping: bool) -> Reading
+    # With seen, Rails was given the block that starts on the line as the
+    # scope's body, so the call may be on another object than self, as the
+    # one of an enum's scopes is in Rails' own file.
+    # @rbs seen: bool
+    # : (String, Integer, String, ?Symbol, ?grouping: bool, ?seen: bool) -> Reading
+    def self.read: (String, Integer, String, ?Symbol, ?grouping: bool, ?seen: bool) -> Reading
 
     # Where the reading keeps the locals of the body it reads, by name:
     # the value of the one write of each, nil for one written otherwise.
@@ -133,8 +137,9 @@ module Sigfactory
     # @rbs body: Prism::Node
     # @rbs name: String
     # @rbs kind: Symbol
-    # : (Prism::CallNode, Prism::Node, String, Symbol) -> bool
-    def self.body_of?: (Prism::CallNode, Prism::Node, String, Symbol) -> bool
+    # @rbs seen: bool
+    # : (Prism::CallNode, Prism::Node, String, Symbol, ?seen: bool) -> bool
+    def self.body_of?: (Prism::CallNode, Prism::Node, String, Symbol, ?seen: bool) -> bool
 
     # Whether the argument is the body, or a `lambda` or `proc` call whose
     # block it is.

@@ -44,9 +44,10 @@ module Sigfactory
     # A method of a library that a contract stands on: key names its def
     # in the file, as Bodies does, and bodies are the digests of the bodies
     # that were checked. A premise where_loaded holds also where the app
-    # cannot load its owner: it is one of several modules, as the schema
-    # statements of each database adapter, of which the app runs the one
-    # it loads, and Reflect settles that one before a type stands on it.
+    # cannot load its owner, or has no such gem: it is one of several
+    # modules, as the schema statements of each database adapter, or the
+    # hashes of several gems, of which the app runs the ones it loads, and
+    # Reflect settles those before a type stands on them.
     # A premise where_written holds also where the gem's file has no def
     # of the method, or the gem no such file: the contract reads it on one
     # path only, as one version of the gem reaches the method and another
@@ -118,7 +119,8 @@ module Sigfactory
 # the owner is a class the library makes for each value, as Active
 # Record makes `Model::ActiveRecord_Relation` for each model and gives
 # it find_each through ActiveRecord::Batches. Such an owner is a
-# template filled by its expansion, made by no generator: the owner
+# template filled by its expansion, made by no generator, or a class of
+# Ruby's own that HEIRS lists: the owner
 # answers the name with the def of answered_by, and gem, path, and the
 # premises are that def's.
 #
@@ -157,7 +159,8 @@ module Sigfactory
 # value of Ruby's own class, as TimeWithZone#hour calls Time#hour. Ruby
 # defines them, or Active Support does in front of Ruby, so no gem's file
 # holds the premise. The booted app says who answers each, and it must be
-# Ruby or a def of by; the app's texts are read for each as for calls.
+# Ruby or a def of by; the app's texts are read for each as closed has
+# them read for calls, whether the member is closed or not.
 # core_as names the defs of by that answer one of them under another
 # name, as Active Support's plus_with_duration answers Time#+.
 #
@@ -184,6 +187,11 @@ module Sigfactory
 # one of these calls gives, on every way out, and calls nothing else
 # (Definitions.compiled?). Such a member is a template, made by no
 # generator: expands gives the names.
+# kept_names are the methods whose value the bodies give and that no
+# file of the library shows to be theirs alone, as
+# `_run_destroy_callbacks`, which Active Support makes for each class
+# with a callback, or `is_a?`, which the job class asks of an argument.
+# A text of the app that defines one, on any class, takes the type away.
 #
 # partial says that type answers only the calls that name one value of
 # its expansion, as FactoryBot's `create(:user)` names one factory. Such
@@ -216,7 +224,8 @@ Member = Data.define(
   :core_as, #: Hash[String, String]
   :variables, #: Array[String]
   :alias_of, #: String?
-  :compiled #: Array[String]
+  :compiled, #: Array[String]
+  :kept_names #: Array[String]
 )
 
 class Member
@@ -245,13 +254,14 @@ class Member
   # @rbs variables: Array[String]
   # @rbs alias_of: String?
   # @rbs compiled: Array[String]
-  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?, ?compiled: Array[String]) -> void
-  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil, partial: false, calls: [], closed: false, makes: [], core: [], core_as: {}, variables: [], alias_of: nil, compiled: []) = super
+  # @rbs kept_names: Array[String]
+  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?, ?compiled: Array[String], ?kept_names: Array[String]) -> void
+  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil, partial: false, calls: [], closed: false, makes: [], core: [], core_as: {}, variables: [], alias_of: nil, compiled: [], kept_names: []) = super
 
   # The member as the shipped file writes it: the fields that few have
   # only where they say something.
   #: () -> Hash[Symbol, untyped]
-  def to_row = to_h.reject { |key, value| %i[makes core core_as variables alias_of compiled].include?(key) && (value.nil? || value.respond_to?(:empty?) && value.empty?) }
+  def to_row = to_h.reject { |key, value| %i[makes core core_as variables alias_of compiled kept_names].include?(key) && (value.nil? || value.respond_to?(:empty?) && value.empty?) }
 
   # How a `by:` list names the method.
   #: () -> String
@@ -646,7 +656,8 @@ end
     # in the app would boot it again for each.
     # Each with the keys of its values, as Reflect::EXPANSION_FILLS gives
     # them for the values the app fills.
-    CHECKED_EXPANSIONS = { "predicate_matchers" => %w[accessor], "custom_matchers" => %w[accessor], "negated_matchers" => %w[accessor] }.freeze #: Hash[String, Array[String]]
+    CHECKED_EXPANSIONS = { "predicate_matchers" => %w[accessor], "custom_matchers" => %w[accessor], "negated_matchers" => %w[accessor],
+                            "environment_questions" => %w[accessor] }.freeze #: Hash[String, Array[String]]
 
     # The names of the values the booted app fills the contracts'
     # templates with.
@@ -669,14 +680,15 @@ end
       return [member] unless source
 
       values = expansions&.fetch(source, nil) || [] #: Array[Hash[String, String]]
-      named = [member.owner, member.name, member.type, member.reaches.to_s, *member.by].join.scan(/%\{(\w+)\}/).flatten.uniq
+      named = [member.owner, member.name, member.type, member.reaches.to_s, *member.by, *member.kept_names].join.scan(/%\{(\w+)\}/).flatten.uniq
       values.filter_map do |value|
         next unless named.all? { value.key?(_1) }
 
         fill = value.to_h { [_1.to_sym, _2] }
         reaches = member.reaches
         member.with(owner: format(member.owner, **fill), name: format(member.name, **fill), type: format(member.type, **fill),
-                    reaches: reaches && format(reaches, **fill), by: member.by.map { format(_1, **fill) }, expands: nil)
+                    reaches: reaches && format(reaches, **fill), by: member.by.map { format(_1, **fill) },
+                    kept_names: member.kept_names.map { format(_1, **fill) }, expands: nil)
       end
     end
 
@@ -866,7 +878,7 @@ end
     # @rbs answer: Facts::Body?
     #: (Premise, Facts::Body?) -> Broken?
     def self.broken(premise, answer)
-      return nil if premise.where_loaded && answer&.state == "unloaded"
+      return nil if premise.where_loaded && %w[unloaded missing].include?(answer&.state)
       return nil if premise.where_written && answer&.state == "unwritten"
       return Broken.new(premise: premise, state: "unanswered", detail: nil, version: nil) unless answer
       return Broken.new(premise: premise, state: answer.state, detail: answer.detail, version: answer.version) unless answer.state == "active"
@@ -909,6 +921,22 @@ end
     # @rbs members: Array[Member]
     #: (Array[Member]) -> Array[String]
     def self.names(members) = members.flat_map { _1.type.scan(NAMED).flatten }.uniq.sort
+
+    # The classes of Ruby's own that a type may be written on for a method
+    # they inherit, where it holds for the class and not for the module that
+    # defines it: compact_blank gives an Array on an Array, and a
+    # lazy list on a lazy one, which includes Enumerable too.
+    HEIRS = %w[Array].freeze #: Array[String]
+
+    # The type parameters of its owner that a type names, as K and V in
+    # `() -> ::Hash[K, V]`: every class is named from the root, and an
+    # overload lists its own ones in front, as `[T] () { () -> T } -> T`.
+    # @rbs type: String
+    #: (String) -> Array[String]
+    def self.variables(type)
+      own = type.scan(/(?:\A|\|)\s*\[([^()]*)\]\s*[({]/).join(" ").scan(/(?<![\w:])[A-Z]\w*/)
+      type.scan(/(?<![\w:%{"])[A-Z]\w*(?!\w|::)/).map(&:to_s).uniq - own.map(&:to_s)
+    end
 
     # The contracts as the shipped file holds them, with the form the
     # digests were written in.
@@ -981,7 +1009,8 @@ end
                                core_as: member.key?("core_as") ? hash(member["core_as"], "#{typed_at}.core_as").transform_values { string(_1, "#{typed_at}.core_as") } : {},
                                variables: member.key?("variables") ? list(member["variables"], "#{typed_at}.variables").map { string(_1, "#{typed_at}.variables") } : [],
                                alias_of: member["alias_of"]&.then { string(_1, "#{typed_at}.alias_of") },
-                               compiled: member.key?("compiled") ? list(member["compiled"], "#{typed_at}.compiled").map { string(_1, "#{typed_at}.compiled") } : [])
+                               compiled: member.key?("compiled") ? list(member["compiled"], "#{typed_at}.compiled").map { string(_1, "#{typed_at}.compiled") } : [],
+                               kept_names: member.key?("kept_names") ? list(member["kept_names"], "#{typed_at}.kept_names").map { string(_1, "#{typed_at}.kept_names") } : [])
             # A template is filled by the app's values. A member that is no
             # template and names an expansion is gated by it: it stands once
             # where the app holds a value and not where it holds none.
@@ -993,8 +1022,8 @@ end
             # A class made for each value answers with an ancestor's def, so
             # only its owner holds one.
             if (ancestor = entry.answered_by)
-              unless entry.generator.nil? && entry.owner.include?("%{") && [entry.name, entry.reaches.to_s, ancestor].none? { _1.include?("%{") }
-                raise Invalid, "#{typed_at}: a member answered by #{ancestor} has a template owner, and no generator, name, or reaches with %{...}"
+              unless entry.generator.nil? && (entry.owner.include?("%{") || HEIRS.include?(entry.owner)) && [entry.name, entry.reaches.to_s, ancestor].none? { _1.include?("%{") }
+                raise Invalid, "#{typed_at}: a member answered by #{ancestor} has a template owner or one of #{HEIRS.join(", ")}, and no generator, name, or reaches with %{...}"
               end
             elsif entry.registry
               raise Invalid, "#{typed_at}: a member that names a registry entry is answered by an ancestor of a class made for each model"
@@ -1138,7 +1167,7 @@ end
       place = row["place"].is_a?(Integer) ? row["place"] : string(row["place"], "#{at}.place") #: Integer | String
       entry = LibraryPlaces::Place.new(method: string(row["method"], "#{at}.method"), place:, asks: list(row["asks"], "#{at}.asks").map { string(_1, "#{at}.asks") },
                                        passes: list(row["passes"], "#{at}.passes").map { string(_1, "#{at}.passes") }, any: boolean(row["any"], "#{at}.any"),
-                                       calls: list(row.fetch("calls", []), "#{at}.calls").map { string(_1, "#{at}.calls") })
+                                       calls: list(row.fetch("calls", []), "#{at}.calls").map { string(_1, "#{at}.calls") }, shapes: nil)
       raise Invalid, "#{at}: a place takes any value, nil and false among them, or asks for something" if entry.any ? !entry.passes.empty? : entry.asks.empty?
 
       entry

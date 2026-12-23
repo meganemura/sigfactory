@@ -2,8 +2,7 @@
 
 # A library joins the name of a public method and hands it a value of its own.
 # Each value is what Ruby gave in the booted shop (Rails 8.1.4.1), but for the
-# link, whose page is not run. Run with bin/probe, with the switch
-# SIGFACTORY_CLOSED_WORLD=1.
+# link, whose page is not run. Run with bin/probe.
 SHOP = { "write" => {
   "app/models/crate.rb" => "class Crate\n  attr_reader :kept\n  def stow(item) = @kept = item\n  def go = stow(1)\nend\n",
   "app/models/nest.rb" => "class Nest < ApplicationRecord\n  self.table_name = \"line_items\"\n  belongs_to :keeper, class_name: \"Order\", foreign_key: :order_id\n  accepts_nested_attributes_for :keeper\n  attr_reader :kept\n  def build_keeper(item) = @kept = item\n  def go = build_keeper(1)\nend\n",

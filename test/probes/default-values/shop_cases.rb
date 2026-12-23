@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 # A parameter takes the type of a default that is no literal (DefaultValues).
-# DV1 to DV3 are the controls, which keep a type with
-# SIGFACTORY_CLOSED_WORLD=1. In the others the expression gives something
+# DV1 to DV3 are the controls, which keep a type. In the others the expression gives something
 # else on some object, by one more way. An expression runs without the app,
 # so it writes the value that the app gives.
 FORMS = {

@@ -19,10 +19,6 @@ These scripts back the journal entry [Which Rails axiom moves a type, and which 
 | `rails_axioms_overlay.rbs` | The return types of `redirect_to`, `render`, `head`, and `errors.add` as one RBS file, which the first experiment laid over an app before they became shipped contracts. Declaring a library class in an app's file makes sigfactory leave that class's skeleton out, so other members of the class go missing: measure shipped contracts, not this file. |
 | `dispatch_edges.rb` | Lists each call that Rails dispatches to a job's `perform` or to a mailer's action, with the argument types the checker gave. |
 | `roots.rb` | Follows each untyped result of an app's own method, from a run's `facts.json` and `results.json`, through the app's other untyped methods to its root, and counts the roots. `--list` prints each method with its root. |
-| `SIGFACTORY_UNSAVED_BODIES=1` | The rounds read the code that runs before a row is written with self a record that may not be saved, as `sigfactory check` does, and a model's own `to_param`, `to_key`, and `to_partial_path` are among that code (`Unsaved::FRAMEWORK_READS`). |
-| `SIGFACTORY_MODULE_VARIABLES=1` | A module's instance variable takes the writes that can land on its hosts' objects, with nil, where one class mixes the module in along one path (`Results.variables`, `hosted`). `gem_run.sh` takes `APP_RUBY` for an app that names another Ruby. |
-| `SIGFACTORY_CURRENT_ATTRIBUTES=1` | The reader of a CurrentAttributes attribute gives every resolved write of it with nil, where no write can come in that the checker does not show (`CurrentAttributes`). A call of `attributes` whose value is only read (the receiver of a reading method of Hash, an operand of `||`, `&&`, or parentheses that are themselves read, or a local whose every use is such a read) does not count as a way in. |
-| `SIGFACTORY_PERMITTED_PARAMS=1` | The mass assignment methods of a model (`new`, `create`, `update`, `assign_attributes`, ...) take `ActionController::Parameters`. |
 
 ## Steps
 

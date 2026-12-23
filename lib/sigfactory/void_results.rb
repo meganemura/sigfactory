@@ -16,10 +16,18 @@ module Sigfactory
   # a condition, an argument, a variable, the end of a block, a string or a
   # symbol of the name, a template.
   #
+  # A block or a lambda written in such a macro runs the same way, so the
+  # end of its body drops the value too, and so does that of `with:` in
+  # `rate_limit` and `rescue_from`. What a block of `respond_to` ends with is
+  # what `respond_to` gives.
+  #
   # It says nothing of a call that computes the name, as `send(name)` does:
   # no checker follows one, so its value is untyped there, and `void`, which
   # holds every value, refuses nothing. A name that is spelled counts on a
-  # receiver with no type too, since the receiver may gain one.
+  # receiver with no type too, since the receiver may gain one. For an action
+  # it does not: the value is untyped at that call either way, `show`,
+  # `destroy`, and `save` are names that most objects answer, and a run where
+  # the receiver has a type reads the call again.
   #
   # Rails drops what an action gives, so an action needs no caller, and only
   # the places that can reach it on the controller itself count, since
@@ -34,7 +42,7 @@ module Sigfactory
     # what the def at line gives), or "symbol" (written, with no call that
     # takes it for a method). owner is the class self is
     # of there, or the one the checker gave the receiver, NONE for a value
-    # that is no object of the app's, and ANY where nothing shows it. counts
+    # that is no object of the app's, UNKNOWN for one the checker gave no type, and ANY where nothing shows it. counts
     # is how many positional arguments the call may pass, nil where that is
     # not shown, keys says that it writes a keyword, and open that it
     # reaches no private method.
@@ -90,6 +98,10 @@ module Sigfactory
     CONDITIONS = %w[if unless].freeze #: Array[String]
     ANY = "*" #: String
     NONE = "-" #: String
+    UNKNOWN = "?" #: String
+    # The modules of Rails that hold `rate_limit` and `respond_to`.
+    LIMITS = "ActionController::RateLimiting" #: String
+    RESPONDS = "ActionController::MimeResponds" #: String
     # What Active Record runs of a migration, each time as a statement.
     MIGRATES = %w[up down change].freeze #: Array[String]
     MIGRATION = "ActiveRecord::Migration" #: String
@@ -128,6 +140,8 @@ module Sigfactory
     # @rbs @path: String
     # @rbs @found: Array[Place]
     # @rbs @defined: Set[String]
+    # @rbs @definitions: Array[Redefined::Definition]
+    # @rbs @remade: Hash[String, bool]
     # @rbs @texts: Hash[String, String]
     # @rbs @holds: ^(String, String) -> bool
     # @rbs @types: Hash[[String, Integer, String], Array[String]]
@@ -153,8 +167,9 @@ module Sigfactory
     # @rbs words: Array[String]
     # @rbs holds: ^(String, String) -> bool
     # @rbs types: Hash[[String, Integer, String], Array[String]] -- by the path, line, and name of a call, what the checker gave its receivers
-    #: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]]) -> void
-    def initialize(texts, pages, words, holds, types = {})
+    # @rbs definitions: Array[Redefined::Definition] -- every definition the texts make
+    #: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition]) -> void
+    def initialize(texts, pages, words, holds, types = {}, definitions: Redefined.definitions(texts))
       @texts = texts
       @holds = holds
       @types = types
@@ -174,6 +189,8 @@ module Sigfactory
       @above = {}
       trees = texts.transform_values { Prism.parse(_1).value }
       @defined = Set.new
+      @definitions = definitions.reject { _1.def || _1.label.start_with?("prepend") }
+      @remade = {}
       trees.each do |path, tree|
         defined_in(path, tree)
         computed_in(path, tree, nil, false, nil)
@@ -189,6 +206,13 @@ module Sigfactory
       end
       words.each do |text|
         text.scan(/[a-zA-Z_]\w*[?!]?/).uniq.each { |word| note(word.to_s, "read", nil, TOP) }
+        # Self is no controller there, and what stands before a dot may be
+        # one, but for a class, as in `Password.create`.
+        text.scan(/(\b[A-Z]\w*)?\s*\.\s*([a-zA-Z_]\w*[?!]?)/) do
+          before, word = $1.to_s, $2.to_s
+          held = before.match?(/[a-z]/) && !@assigned.include?(before)
+          note(word, "read", nil, TOP.with(owner: held ? "singleton(#{ANY})" : ANY))
+        end
       end
       @named = @found.group_by(&:name)
     end
@@ -275,7 +299,7 @@ module Sigfactory
       found = @named.fetch(method.name, []).select { takes?(method, _1) }
       return found unless method.action
 
-      found.select { |place| at_home?(place) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
+      found.select { |place| place.owner != UNKNOWN && at_home?(place) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
     end
 
     # Whether self may be a controller at the place: outside every class and
@@ -294,7 +318,7 @@ module Sigfactory
     #: (String?, String, ^(String?, String) -> bool, ?Array[String]) -> bool
     def reaches?(name, owner, related, seen = [])
       # A class that answers names it does not define may hand on to any.
-      return true if name.nil? || [ANY, "singleton(#{ANY})"].include?(name) || seen.include?(name) || (@forwards && name.start_with?("singleton("))
+      return true if name.nil? || [ANY, UNKNOWN, "singleton(#{ANY})"].include?(name) || seen.include?(name) || (@forwards && name.start_with?("singleton("))
       return false if name == NONE
 
       name = name.delete_prefix("singleton(").delete_suffix(")")
@@ -304,11 +328,33 @@ module Sigfactory
       above ? reaches?(above, owner, related, [*seen, name]) : false
     end
 
+    # Whether the app may answer the name in place of Rails, on any class.
+    # @rbs name: String
+    #: (String) -> bool
+    def replaced?(name) = @defined.include?(name) || remade?(name)
+
+    # Whether the app may reach the method of Rails that runs a handler or
+    # a limit, and so what that one gives: it replaces it, or names it.
+    # @rbs name: String
+    #: (String) -> bool
+    def taken?(name) = replaced?(name) || @texts.each_value.any? { _1.include?(name) }
+
+    # Whether the app may give the name a body by another way than a def:
+    # an alias, define_method, a string that is run, or a name that the
+    # text computes and spells.
+    # @rbs name: String
+    #: (String) -> bool
+    def remade?(name)
+      @remade.fetch(name) do
+        @remade[name] = @definitions.any? { |one| ClosedWorld.gives_in_sight?(one, name) { Outline.spelled_names(Prism.parse(@texts.fetch(one.path)).value, [name]).to_set } }
+      end
+    end
+
     # Whether an around callback of the app drops what the action gives it,
     # or gives it back to Rails, which drops it.
     # @rbs name: String
     #: (String) -> bool
-    def handed?(name) = @defined.include?(name) && !@yields.fetch(name, []).include?("read")
+    def handed?(name) = @defined.include?(name) && !remade?(name) && !@yields.fetch(name, []).include?("read")
 
     # The same of the overrides of Rails' own method that runs an action or
     # a migration: each has to hand on to Rails, since one that does not may
@@ -318,6 +364,8 @@ module Sigfactory
     # @rbs related: ^(String?, String) -> bool
     #: (String, Asked, ^(String?, String) -> bool) -> bool
     def passed?(name, method, related)
+      return false if remade?(name)
+
       found = @overrides.fetch(name, []).select { |owner, _| owner && reaches?(owner, method.owner, related) }
       found.empty? || (found.all?(&:last) && !@yields.fetch(name, []).include?("read") && @named.fetch(name, []).all? { _1.how != "read" && _1.how != "symbol" })
     end
@@ -535,6 +583,7 @@ module Sigfactory
     def call(node, how, frame)
       name = node.name.to_s
       own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+      runs = false
       given = node.arguments&.arguments || []
       on = places_of(node.receiver, name, node.location.start_line, frame)
       counts = counted(given)
@@ -553,22 +602,32 @@ module Sigfactory
       given.each { handed(_1, frame.with(owner: ANY)) } if NAMED.include?(name)
       @senders.fetch(name, []).uniq.each { |one| given.each { |part| handed(part, frame.with(owner: one)) } }
       handed(node.receiver, frame.with(owner: ANY)) if name == "to_proc" && node.receiver
-      if own && callbacks?(name, frame)
+      if name == "[]" && parameters?(node.receiver, frame) && given.all?(Prism::SymbolNode)
+        # A key of the request, which names no method.
+      elsif own && callbacks?(name, frame)
         given.each { registered(_1, frame) }
-      elsif own && RENDERS.include?(name) && !@defined.include?(name)
+        runs = true
+      elsif own && RENDERS.include?(name) && !replaced?(name)
         first = given.first
         given = given.drop(1) if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
         given.each { |part| part.is_a?(Prism::KeywordHashNode) ? part.elements.each { |pair| option(pair, ["action"], frame) } : walk(part, "read", frame.with(body: false)) }
-      elsif own && name == "rescue_from" && frame.body && holds?(frame, ACTION)
+      elsif own && name == "rescue_from" && frame.body && holds?(frame, ACTION) && !replaced?(name) && !taken?("handler_for_rescue")
         given.each { |part| part.is_a?(Prism::KeywordHashNode) ? part.elements.each { |pair| option(pair, ["with"], frame) } : walk(part, "read", frame) }
+        runs = true
+      elsif own && name == "rate_limit" && frame.body && holds?(frame, LIMITS) && !replaced?(name) && !taken?("rate_limiting")
+        # Rails runs `with:` in a before callback. It reads what the others give.
+        pairs = [] #: Array[Prism::Node]
+        given.each { pairs.concat(_1.elements) if _1.is_a?(Prism::KeywordHashNode) }
+        all(given.grep_v(Prism::KeywordHashNode), "read", frame.with(body: false))
+        pairs.each { |pair| option?(pair, [*ACTIONS, "with"]) ? option(pair, [*ACTIONS, "with"], frame) : handed(pair.is_a?(Prism::AssocNode) ? pair.value : pair, frame) }
       elsif own && frame.body && holds?(frame, ACTION)
         # `only:` and `except:` name actions to a macro of the app or a gem
         # too, as `rate_limit only: :create`. Any other symbol may name a
         # method that it runs, as `rate_limit by: :account`.
         given.each do |part|
-          named, others = part.is_a?(Prism::KeywordHashNode) ? part.elements.partition { quiet?(_1) } : [[], [part]] #: [Array[Prism::Node], Array[Prism::Node]]
+          named, others = part.is_a?(Prism::KeywordHashNode) ? part.elements.partition { option?(_1, ACTIONS) } : [[], [part]] #: [Array[Prism::Node], Array[Prism::Node]]
           named.each { option(_1, ACTIONS, frame) }
-          plain = VISIBILITY.include?(name) || (CACHES.include?(name) && !@caches.include?(name)) #: bool
+          plain = VISIBILITY.include?(name) || (CACHES.include?(name) && !@caches.include?(name) && !remade?(name)) #: bool
           others.each { plain ? walk(_1, "read", frame.with(body: false)) : handed(_1.is_a?(Prism::AssocNode) ? _1.value : _1, frame) }
         end
       elsif own && frame.body
@@ -579,8 +638,15 @@ module Sigfactory
       # The block of a concern's `included` runs in the body of each class
       # that includes it.
       block = node.block
-      if own && name == "included" && given.empty? && frame.body && block.is_a?(Prism::BlockNode) && block.parameters.nil? && !@defined.include?(name)
+      if own && name == "included" && given.empty? && frame.body && block.is_a?(Prism::BlockNode) && block.parameters.nil? && !replaced?(name)
         body(block.body, frame)
+      elsif runs && block.is_a?(Prism::BlockNode)
+        ran(block, frame)
+      elsif own && name == "respond_to" && given.empty? && !replaced?(name) && holds?(frame, RESPONDS) && (formats = formats(block))
+        formats.each do |format|
+          all(format.arguments&.arguments || [], "read", frame)
+          walk(format.block.is_a?(Prism::BlockNode) ? format.block.body : nil, how, frame.with(body: false, block: true))
+        end
       else
         walk(block, "read", MOVES.include?(name) ? frame.with(owner: ANY, body: false) : frame.with(body: false))
       end
@@ -600,7 +666,9 @@ module Sigfactory
       # A constant that no text writes a value to is a class or a module.
       return [frame.with(owner: "singleton(#{ANY})")] if constant?(receiver) && !@types.key?([@path, line, name])
 
-      @types.fetch([@path, line, name], [ANY]).flat_map { classes(_1) }.uniq.map { frame.with(owner: _1) }
+      # Only a call that the checker answered shows a value of no type. One
+      # in a file it does not read may have any.
+      @types.fetch([@path, line, name], ["::Object"]).flat_map { _1 == "untyped" ? [UNKNOWN] : classes(_1) }.uniq.map { frame.with(owner: _1) }
     end
 
     # @rbs node: Prism::Node
@@ -664,7 +732,7 @@ module Sigfactory
     #: (String, Frame) -> bool
     def callbacks?(name, frame)
       host = HOSTS.fetch(name.delete_prefix("skip_"), nil)
-      !host.nil? && !@defined.include?(name) && holds?(frame, host)
+      !host.nil? && !replaced?(name) && holds?(frame, host)
     end
 
     # @rbs frame: Frame
@@ -682,17 +750,69 @@ module Sigfactory
       case node
       when Prism::SymbolNode then note(node.unescaped, "dropped", nil, frame)
       when Prism::KeywordHashNode then node.elements.each { option(_1, ACTIONS, frame) }
+      when Prism::LambdaNode then ran(node, frame)
       else walk(node, "read", frame.with(body: false))
       end
     end
 
-    # Whether the pair names actions to a macro.
+    # Whether the pair has one of the keys.
     # @rbs node: Prism::Node
-    #: (Prism::Node) -> bool
-    def quiet?(node)
+    # @rbs keys: Array[String]
+    #: (Prism::Node, Array[String]) -> bool
+    def option?(node, keys)
       key = node.is_a?(Prism::AssocNode) ? node.key : nil
-      key.is_a?(Prism::SymbolNode) && ACTIONS.include?(key.unescaped)
+      key.is_a?(Prism::SymbolNode) && keys.include?(key.unescaped)
     end
+
+    # Whether the node is what a controller's `params` gives.
+    # @rbs node: Prism::Node?
+    # @rbs frame: Frame
+    #: (Prism::Node?, Frame) -> bool
+    def parameters?(node, frame) = node.is_a?(Prism::CallNode) && node.name == :params && node.receiver.nil? && node.arguments.nil? && !replaced?("params") && holds?(frame, ACTION)
+
+    # A block or a lambda that Rails runs on an object of the class and
+    # whose value it drops.
+    # @rbs node: Prism::BlockNode | Prism::LambdaNode
+    # @rbs frame: Frame
+    #: (Prism::BlockNode | Prism::LambdaNode, Frame) -> void
+    def ran(node, frame)
+      inner = frame.with(body: false, block: true)
+      walk(node.parameters, "read", inner)
+      body(node.body, inner)
+    end
+
+    # The calls that make up the block of a `respond_to`, where each is one on
+    # its parameter with a block of no parameter: Rails gives what the block
+    # of the format it answers gives. Nil for any other block.
+    # @rbs block: Prism::Node?
+    #: (Prism::Node?) -> Array[Prism::CallNode]?
+    def formats(block)
+      return nil unless block.is_a?(Prism::BlockNode) && block.body.is_a?(Prism::StatementsNode) && block.locals.size == 1
+
+      named = block.parameters
+      parameters = named.is_a?(Prism::BlockParametersNode) ? named.parameters : nil
+      return nil unless parameters && parameters.requireds.size == 1
+
+      statements = block.body.body
+      calls = statements.filter_map { |node| node if node.is_a?(Prism::CallNode) && asks?(node, block.locals.first) } #: Array[Prism::CallNode]
+      return nil unless calls.size == statements.size
+
+      calls
+    end
+
+    # Whether the call names a format on the parameter, with a block of no
+    # parameter or none.
+    # @rbs node: Prism::CallNode
+    # @rbs name: Symbol?
+    #: (Prism::CallNode, Symbol?) -> bool
+    def asks?(node, name)
+      on = node.receiver
+      on.is_a?(Prism::LocalVariableReadNode) && on.name == name && on.depth.zero? && !SENDS.include?(node.name.to_s) && plain?(node.block)
+    end
+
+    # @rbs block: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def plain?(block) = block.nil? || (block.is_a?(Prism::BlockNode) && block.parameters.nil?)
 
     # Whether a body calls super.
     # @rbs node: Prism::Node?
@@ -719,6 +839,7 @@ module Sigfactory
       case value
       when Prism::SymbolNode then note(value.unescaped, "dropped", nil, frame) if key.unescaped == "with"
       when Prism::StringNode then nil
+      when Prism::LambdaNode then key.unescaped == "with" ? ran(value, frame) : walk(value, "read", frame)
       when Prism::ArrayNode then all(value.elements.reject { _1.is_a?(Prism::SymbolNode) }, "read", frame)
       else walk(value, "read", frame)
       end

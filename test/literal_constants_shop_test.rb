@@ -22,23 +22,24 @@ class LiteralConstantsShopTest < Minitest::Test
     "lib/tasks/crate.rake" => "Crate.const_set(:SHELF_DAYS, 3)\n"
   }.freeze
 
-  def test_a_constant_has_the_type_of_its_literal_where_the_switch_is_on
+  def test_a_constant_has_the_type_of_its_literal
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
       File.unlink(File.join(root, Sigfactory::Workspace::FACTS))
       FILES.each { |path, text| Probe.write(root, path, text) }
-      assert_equal({ "SHELF_DAYS" => "untyped", "SHELF_KIND" => "untyped", "SHELF_NAMES" => "untyped", "SHELF_ROOM" => "untyped", "VERSION" => "untyped" }, constants(root))
-      ENV["SIGFACTORY_LITERAL_CONSTANTS"] = "1"
       assert_equal({ "SHELF_DAYS" => "::Integer", "SHELF_KIND" => "untyped", "SHELF_NAMES" => "::Array[untyped]", "SHELF_ROOM" => "untyped", "VERSION" => "untyped" }, constants(root))
       _, out, = Shop.sigfactory(root, "assumed")
       assert_includes out, "written with a literal: #{Sigfactory::LiteralConstants::PREMISE}"
+      config = File.join(root, "config/sigfactory.rb")
+      kept = File.read(config)
+      File.write(config, "#{kept}\nSigfactory.does_not_hold #{Sigfactory::LiteralConstants::PREMISE.inspect}\n")
+      assert_equal ["untyped"], constants(root).values.uniq
+      File.write(config, kept)
       Probe.write(root, "lib/tasks/crate.rake", "Crate.const_set(:SHELF_DAYS, :late)\n")
       assert_equal "untyped", constants(root)["SHELF_DAYS"]
       Probe.write(root, "lib/tasks/crate.rake", "Crate.const_set(name, :late)\n")
       assert_equal ["untyped"], constants(root).values.uniq
     end
-  ensure
-    ENV.delete("SIGFACTORY_LITERAL_CONSTANTS")
   end
 
   # Files that may write the name, each alone beside one class. None is in a
@@ -55,13 +56,16 @@ class LiteralConstantsShopTest < Minitest::Test
     "lib/tasks/load.rake" => "file = Rails.root.join(\"config\", \"limits.txt\")\nload file\n",
     "lib/legacy.rb" => "# encoding: Shift_JIS\nTITLE = \"\x95\\\"; Crate::LIMIT = \"10\"; MARK = \".size # \"\n",
     "gemfiles/extra.gemfile" => "Crate.constants.each { |name| Crate.const_set(name, \"10\") }\n",
-    "docs/limits.txt" => "Crate.constants.each { |name| Crate.const_set(name, \"10\") }\n",
     "lib/limits.dat" => "Crate::LIMIT = \"10\"\n\0\x01\xFF"
   }.freeze
 
   def test_every_file_of_the_app_counts
     assert_equal({ "Crate::LIMIT" => "::Integer" }, alone)
     WRITES.each { |path, text| assert_empty alone { |root| Probe.write(root, path, text) }, path }
+    # An asset, or a note, where some text spells its name.
+    note = { "docs/limits.txt" => "Crate.constants.each { |name| Crate.const_set(name, \"10\") }\n" }
+    assert_equal({ "Crate::LIMIT" => "::Integer" }, alone { |root| write(root, note) })
+    assert_empty(alone { |root| write(root, note.merge("lib/tasks/notes.rake" => "Notes.read(\"limits.txt\")\n")) })
     # A folder that several apps share, as a link.
     assert_empty(alone { |root| Dir.mkdir("#{root}/../common") && File.write("#{root}/../common/crate.rb", "Crate::LIMIT = \"10\"\n") && File.symlink("#{root}/../common", "#{root}/app/shared") })
     assert_equal({ "Crate::LIMIT" => "::Integer" }, alone { |root| File.symlink(root, "#{root}/app/again") })
@@ -97,15 +101,12 @@ class LiteralConstantsShopTest < Minitest::Test
   def write(root, files) = files.each { |path, text| Probe.write(root, path, text) }
 
   def alone
-    ENV["SIGFACTORY_LITERAL_CONSTANTS"] = "1"
     Dir.mktmpdir do |dir|
       root = File.join(dir, "app0")
       Probe.write(root, "app/models/crate.rb", "class Crate\n  LIMIT = 90\nend\n")
       yield root if block_given?
       Sigfactory::Workspace.new(root).send(:literal_constants, { "Crate::LIMIT" => "Integer" })
     end
-  ensure
-    ENV.delete("SIGFACTORY_LITERAL_CONSTANTS")
   end
 
   def constants(root)

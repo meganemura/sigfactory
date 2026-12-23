@@ -200,17 +200,18 @@ class CLITest < Minitest::Test
     in_copy do |dir|
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
-      assert_equal 75, out.lines.count { !_1.start_with?("  ") }
+      assert_equal 84, out.lines.count { !_1.start_with?("  ") }
       refute_includes out, "ActiveRecord::Base methods:"
       assert_includes out, "Tracking::Carrier methods: the signatures the app reads do not declare Tracking::Carrier, so sigfactory writes its methods untyped, as the booted app reports them\n  fix: declare it in a signature file under sig/\n"
       assert out.end_with?(<<~TEXT), out
-        activesupport: 54 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        activesupport: 63 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         factory_bot: 10 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         globalid: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        loofah: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         mail: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         rack: 7 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         rack-session: 3 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
-        rails-html-sanitizer: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        rails-html-sanitizer: 4 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         railties: 11 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         sqlite3: 3 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
           sigfactory has no type of its own for them yet; sigfactory untyped --all lists each
@@ -218,7 +219,7 @@ class CLITest < Minitest::Test
 
       status, all, = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status
-      assert_equal 593, all.lines.count { !_1.start_with?("  ") }
+      assert_equal 659, all.lines.count { !_1.start_with?("  ") }
       assert_includes all, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
       refute_includes all, "sigfactory untyped --all lists each"
       refute_match(/ReceiptMailer what its actions return/, out)
@@ -226,10 +227,14 @@ class CLITest < Minitest::Test
         Comment association commentable: a polymorphic association can hold a record of any model
         Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one
           fix: declare the methods Comment hands to commentable in a signature file under sig/
-        Comment::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Comment method destroy: sigfactory has a type for it, and app/models/comment.rb:7 may give destroy another body or value on one object or while the app runs, so it stays untyped
+          fix: give that object another name to answer, or declare destroy on Comment in the app's own signature files if you know its type there
+        Comment method destroy!: its type reads through `Comment#destroy`, which stays untyped here, so it does not hold either
+          fix: give `Comment#destroy` its type, and this one follows
+        Comment::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Coupon attribute code: UpcaseString is a type sigfactory does not know
           fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
-        Coupon::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Coupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Coupon::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Coupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Customer attribute preferences: a JSON column has no declared shape
           fix: give the attribute a type class of its own (attribute :preferences, YourType.new), then declare it in config/sigfactory.rb
         Customer attribute settings: a serialized column holds whatever its coder loads
@@ -254,6 +259,8 @@ class CLITest < Minitest::Test
           fix: add the missing methods to the library's signature
         ActionCable::Connection::Base library methods: the library defines 6 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
+        ActionController::Base::HelperMethods method cookies: its type reads through `ActionController::Cookies#cookies`, which stays untyped here, so it does not hold either
+          fix: give `ActionController::Cookies#cookies` its type, and this one follows
         ActionMailer::Base library methods: the library defines 86 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
         ActionMailer::TrackedDelivery methods: the signatures the app reads do not declare ActionMailer::TrackedDelivery, so sigfactory writes its methods untyped, as the booted app reports them
@@ -262,37 +269,53 @@ class CLITest < Minitest::Test
           fix: declare it in a signature file under sig/
         ActionView::Base library methods: the library defines 42 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
+        ActiveModel::Errors method full_messages: sigfactory types it only while ActiveModel::Errors#full_messages of activemodel is the method it checked, and here DistinctMessages is prepended and answers first, so it stays untyped
+          fix: leave ActiveModel::Errors#full_messages to activemodel, or declare this method in the app's own signature files if you know its type there
         ActiveModel::Errors method count_text: the app defines it on a library class, and sigfactory writes what the app defines untyped
         ActiveRecord::Base library methods: the library defines 34 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
         ActiveSupport::CurrentAttributes library methods: the library defines 9 methods on the class that its signature does not declare, so sigfactory writes them untyped, as the booted app reports them
           fix: add the missing methods to the library's signature
+        Array method compact_blank: activesupport's compact_blank has a type only where nothing answers compact_blank ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of compact_blank), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare compact_blank on the app's class in the app's own signature files if you know its type there
+        Array method to_sentence: activesupport's to_sentence has a type only where nothing answers to_sentence ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of to_sentence), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare to_sentence on the app's class in the app's own signature files if you know its type there
         CGI::EscapeExt added methods: libraries add methods to Ruby's module, and no signature declares 5 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Comment association commentable: a polymorphic association can hold a record of any model
         Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one
           fix: declare the methods Comment hands to commentable in a signature file under sig/
-        Comment::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Comment method destroy: sigfactory has a type for it, and app/models/comment.rb:7 may give destroy another body or value on one object or while the app runs, so it stays untyped
+          fix: give that object another name to answer, or declare destroy on Comment in the app's own signature files if you know its type there
+        Comment method destroy!: its type reads through `Comment#destroy`, which stays untyped here, so it does not hold either
+          fix: give `Comment#destroy` its type, and this one follows
+        Comment::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Comment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Coupon attribute code: UpcaseString is a type sigfactory does not know
           fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
-        Coupon::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Coupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Coupon::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Coupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Customer attribute preferences: a JSON column has no declared shape
           fix: give the attribute a type class of its own (attribute :preferences, YourType.new), then declare it in config/sigfactory.rb
         Customer attribute settings: a serialized column holds whatever its coder loads
         Customer store accessor theme: the store settings declares no type for its keys
-        Customer::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Customer::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Customer::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Customer::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Fiber added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         GiftCoupon attribute code: UpcaseString is a type sigfactory does not know
           fix: add to config/sigfactory.rb: Sigfactory.attribute_type "UpcaseString", reads: <class a read returns>, writes: [<classes an assignment accepts>]
-        GiftCoupon::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on GiftCoupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        GiftCoupon::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on GiftCoupon::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Hash method compact_blank: activesupport's compact_blank has a type only where nothing answers compact_blank ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of compact_blank), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare compact_blank on the app's class in the app's own signature files if you know its type there
         Kernel added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
+        LineItem method destroy: sigfactory has a type for it, and app/models/line_item.rb:10 may give destroy another body or value on one object or while the app runs, so it stays untyped
+          fix: give that object another name to answer, or declare destroy on LineItem in the app's own signature files if you know its type there
+        LineItem method destroy!: its type reads through `LineItem#destroy`, which stays untyped here, so it does not hold either
+          fix: give `LineItem#destroy` its type, and this one follows
         LineItem method summary: app/services/overrides/error_summary_override.rb:6 may give it another body after the boot, so its arguments and result stay untyped
-        LineItem::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on LineItem::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        LineItem::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on LineItem::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         OpenSSL::Random added methods: libraries add methods to Ruby's module, and no signature declares 1 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
-        Order::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Order::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Order::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Order::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Rails::Application::Configuration options: Rails answers the options set on the configuration by method_missing, so sigfactory writes each untyped
         Report table reports: neither the schema file nor the database sigfactory could ask has it, so the class answers the query methods untyped and a record answers no column
           fix: create the table with a migration; sigfactory reads the app again when db/schema.rb changes
@@ -300,6 +323,22 @@ class CLITest < Minitest::Test
           fix: declare it in a signature file under sig/
         Shop::Application methods: the signatures the app reads do not declare Shop::Application, so sigfactory writes its methods untyped, as the booted app reports them
           fix: declare it in a signature file under sig/
+        Shop::Application method routes: railties's routes has a type only where nothing answers routes ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of routes), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare routes on the app's class in the app's own signature files if you know its type there
+        String method demodulize: activesupport's demodulize has a type only where nothing answers demodulize ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of demodulize), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare demodulize on the app's class in the app's own signature files if you know its type there
+        String method parameterize: activesupport's parameterize has a type only where nothing answers parameterize ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of parameterize), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare parameterize on the app's class in the app's own signature files if you know its type there
+        String method remove: activesupport's remove has a type only where nothing answers remove ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of remove), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare remove on the app's class in the app's own signature files if you know its type there
+        String method singularize: activesupport's singularize has a type only where nothing answers singularize ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of singularize), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare singularize on the app's class in the app's own signature files if you know its type there
+        String method squish: activesupport's squish has a type only where nothing answers squish ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of squish), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare squish on the app's class in the app's own signature files if you know its type there
+        String method truncate: activesupport's truncate has a type only where nothing answers truncate ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of truncate), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare truncate on the app's class in the app's own signature files if you know its type there
+        String method underscore: activesupport's underscore has a type only where nothing answers underscore ahead of the method it read after the app booted, and app/services/overrides/error_summary_override.rb:20 may (a module mixed in where the boot does not run it, or a definition of underscore), so it stays untyped
+          fix: mix modules in where a class body or a boot block runs, or declare underscore on the app's class in the app's own signature files if you know its type there
         String added methods: libraries add methods to Ruby's class, and no signature declares 3 of them, so sigfactory writes them untyped, as the booted app reports them
           fix: declare a method in one of the app's signature files to give it a type
         Thread added methods: libraries add methods to Ruby's class, and no signature declares 2 of them, so sigfactory writes them untyped, as the booted app reports them
@@ -322,13 +361,13 @@ class CLITest < Minitest::Test
           fix: declare it in a signature file under sig/
         Tracking::Scan methods: the signatures the app reads do not declare Tracking::Scan, so sigfactory writes the methods its library defines untyped, around its columns and associations, as the booted app reports them
           fix: declare it in a signature file under sig/
-        Tracking::Scan::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Tracking::Scan::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Tracking::Scan::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Tracking::Scan::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Tracking::Shipment methods: the signatures the app reads do not declare Tracking::Shipment, so sigfactory writes the methods its library defines untyped, around its columns and associations, as the booted app reports them
           fix: declare it in a signature file under sig/
-        Tracking::Shipment::ActiveRecord_AssociationRelation methods delete_all, in_batches, update_all: a shipped contract types them on Tracking::Shipment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
+        Tracking::Shipment::ActiveRecord_AssociationRelation methods in_batches: a shipped contract types them on Tracking::Shipment::ActiveRecord_Relation, and no contract has read the association relation's answers, which load its records with a def of its own (exec_queries), so they stay untyped
         Tracking::Weight methods: the signatures the app reads do not declare Tracking::Weight, so sigfactory writes its methods untyped, as the booted app reports them
           fix: declare it in a signature file under sig/
-        actionpack: 1 class or module that no signature the app reads declares, written untyped as the booted app reports them
+        actionpack: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         factory_bot: 10 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         sqlite3: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
           sigfactory has no type of its own for them yet; sigfactory untyped --all lists each
@@ -346,7 +385,7 @@ class CLITest < Minitest::Test
       assert_includes entries, { "owner" => "ActiveRecord::Base", "subject" => "methods",
                                  "reason" => "the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)",
                                  "fix" => nil, "library" => "activerecord" }
-      assert_equal 593, entries.size
+      assert_equal 659, entries.size
     end
   end
 

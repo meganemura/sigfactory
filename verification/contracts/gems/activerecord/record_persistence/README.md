@@ -11,20 +11,24 @@ The results are the ones the gem ships (`gives`), for the record of each model. 
 - `save!` and `update!` give true, nil where a callback raises `ActiveRecord::Rollback`, or raise.
 - `assign_attributes` gives nothing to use.
 - `increment`, `decrement`, `toggle`, `increment!`, and `decrement!` give the record.
+- `destroy` gives the record, true where the record's own destroy callbacks call it again, false where a callback halts, and nil where one raises `ActiveRecord::Rollback`.
+- `touch` gives whether it wrote one row, and nil inside `no_touching` or where a callback raises `ActiveRecord::Rollback`. Where `touch_later` put a touch off before, as a `belongs_to` with `touch: true` does, it ends in a multiple assignment and gives `[nil, nil]`, so its type is `(bool | [ nil, nil ])?`.
 - `destroy!` gives the record, or true where the record's own destroy callbacks call it again, and raises where a callback halts or raises `ActiveRecord::Rollback`. It takes no argument.
 
-`save`, `save!`, and `destroy!` have no registry entry: they take the options of a save, untyped, and a block. The registry entry of the others must give the result the contract holds. Where it does not, or where a premise does not hold, or the app holds another method under the name, the method is untyped, with the reason that `sigfactory untyped` lists. `update`, `update!`, and `toggle!` give what `save` or `save!` gives, so where `save` or `save!` is untyped, they are untyped too: an app or a gem that defines `save` on a model takes their types away.
+`save`, `save!`, `destroy`, `destroy!`, and `touch` have no registry entry: the first two take the options of a save, untyped, and a block. The registry entry of the others must give the result the contract holds. Where it does not, or where a premise does not hold, or the app holds another method under the name, the method is untyped, with the reason that `sigfactory untyped` lists. `update`, `update!`, and `toggle!` give what `save` or `save!` gives, so where `save` or `save!` is untyped, they are untyped too: an app or a gem that defines `save` on a model takes their types away.
 
 The pipeline writes nothing for these methods, so this contract writes nothing there.
 
 ## What it stands on
 
 - The marker lines of `stands_on` in the locked Active Record and Active Model: each method, and the defs it reaches on the way to the row: `save` and `save!` of `Suppressor`, `Transactions`, `Validations`, and `Persistence`, `create_or_update` of `Callbacks` and `Persistence`, `with_transaction_returning_status`, `update_attribute`, Active Model's `assign_attributes`, and `destroy` of `Transactions`, `Callbacks`, and `Persistence` with the record's `freeze`.
-- `record_persistence_conformance.rb` runs on the booted application. On a table of its own in memory, it runs each method, with a failed validation for `save`, `save!`, `update`, `update!`, and `toggle!`, with a suppressed class for `save` and `save!`, with an `after_update` callback that raises `ActiveRecord::Rollback` for `save`, `save!`, `update`, `update!`, and `toggle!`, with a row that is gone for `update_columns` and `update_column`, and for `destroy!` with a `before_destroy` that halts, an `after_destroy` that raises `ActiveRecord::Rollback`, and a `before_destroy` that calls it again. It also checks which def answers each name on the record, and that `save` and `save!` run `Suppressor`, `Transactions`, `Validations`, and `Persistence` in that order.
+- `record_persistence_conformance.rb` runs on the booted application. On a table of its own in memory, it runs each method, with a failed validation for `save`, `save!`, `update`, `update!`, and `toggle!`, with a suppressed class for `save` and `save!`, with an `after_update` callback that raises `ActiveRecord::Rollback` for `save`, `save!`, `update`, `update!`, and `toggle!`, with a row that is gone for `update_columns` and `update_column`, and for `destroy!` with a `before_destroy` that halts, an `after_destroy` that raises `ActiveRecord::Rollback`, and a `before_destroy` that calls it again. It runs `destroy` the same way, and `touch` on a row, with no row, inside `no_touching`, with a rollback, and after `touch_later`. It also checks which def answers each name on the record, and that `save` and `save!` run `Suppressor`, `Transactions`, `Validations`, and `Persistence` in that order.
 
 ## What it assumes
 
 - A record answers these methods with Active Record's own defs. The gem withholds the type where the app holds another.
+
+- No gem answers `run_callbacks`, `with_connection`, or a method of a kind of callback, such as `_run_destroy_callbacks`, on a model with a body of its own. Where a file of the app defines one, the types go (`kept_names:`), and so they do where the app or a gem answers `freeze`, `create_or_update`, or `with_transaction_returning_status` ahead of Active Record (`calls:`).
 
 ## What Lean proves
 
@@ -33,6 +37,7 @@ The pipeline writes nothing for these methods, so this contract writes nothing t
 - `save_is_bool_or_nil`: for every app, `save`, `update`, and `toggle!` return a bool or nil for every outcome of a save, and raise for none of them.
 - `save_bang_is_true_or_nil`: `save!` and `update!` give true or nil, or raise.
 - `destroy_bang_is_record_or_true`: `destroy!` gives the record it froze, or true while the record's own destroy callbacks run, or raises.
-- `agrees_sound`: the checker that `certify` asks about holds the result each shipped type writes to the result the model gives, for all fourteen methods.
+- `agrees_sound`: the checker that `certify` asks about holds the result each shipped type writes to the result the model gives, for all sixteen methods.
+- `touch_needs_each_member`: some touch gives each member of the type of `touch`, so none can be left out.
 
 The counters and `toggle` end in `self`, and `update_columns` in `affected_rows == 1`, which the model takes as written.

@@ -19,6 +19,20 @@ class LateChangesTest < Minitest::Test
     rows.select { _1.path == "app/services/late.rb" }.map { [_1.owners, _1.names] }
   end
 
+  # A file that is loaded later may write a class below a model, which the
+  # booted app does not hold: a variable of the model holds its objects too.
+  def test_a_class_below_a_model_reaches_the_model
+    again = "belongs_to :customer, class_name: \"Coupon\""
+    assert_equal [[ORDER, ["customer"]]], found("class Below < Order\n  #{again}\nend")
+    assert_equal [[ORDER, ["customer"]]], found("module Late\n  class Below < ::Order; end\n  class Lower < Below\n    #{again}\n  end\nend")
+    assert_equal [[ORDER, ["customer"]]], found("Below.#{again}", "app/below.rb" => "class Below < Order\nend")
+    # A class that the texts write in the namespace stands ahead of the model.
+    assert_empty found("module Late\n  class Order; end\n  class Below < Order\n    #{again}\n  end\nend")
+    # Only a model's own objects are in a variable of the model.
+    assert_empty found("class Below < ApplicationRecord\n  #{again}\nend")
+    assert_empty found("class Apart < Struct.new(:a)\n  #{again}\nend")
+  end
+
   def go(code) = "class Late\n  def go(any, name) = #{code}\nend"
 
   def test_a_call_on_a_model_that_spells_the_name_counts
@@ -149,6 +163,42 @@ class LateChangesTest < Minitest::Test
     own = "class Late\n  def from!(text) = text\n  def go = from!(1)\n  def names = %i[from!]\nend"
     assert_empty found(own)
     assert_includes found("#{own}\nclass Later\n  def go(rows) = rows.from!(\"orders\")\nend"), [ANY, %w[placed_at total]]
+  end
+
+  # What a record keeps its values in takes one with no cast and no check.
+  def test_a_write_of_what_a_record_keeps_its_values_in
+    columns = [ANY, %w[placed_at total]]
+    associations = [ANY, %w[customer markdown_body]]
+    ["any.instance_variable_set(:@attributes, name)", "any.instance_variable_get(:@attributes)[name]", "any.instance_eval { @attributes = 1 }", "any.instance_eval(\"@attributes = 1\")",
+     "any.instance_variable_set(name, 1)", "any.instance_variable_set(\"@\#{name}\", 1)", "any.allocate.init_with(name)"].each { |code| assert_includes found(go(code)), columns, code }
+    ["any.instance_variable_get(:@association_cache)[name] = 1", "any.association_instance_set(name, 1)", "any.send(:association_instance_set, :customer, 1)",
+     "(kept = any.association(name); kept.target = 1)", "any.association(name).target = 1", "any.association(name).add_to_target(1)", "any.association(name).target << 1"].each { |code| assert_includes found(go(code)), associations, code }
+    ["any.association(:customer).target = 1", "any.association(:customer).inversed_from(1)", "any.association(:customer).public_send(:target=, 1)",
+     "(any.association(:customer).target, name = 1, 2)"].each { |code| assert_includes found(go(code)).map(&:last).flatten, "customer", code }
+    assert_equal [[ORDER, %w[placed_at total]]], found("class Order\n  def go = @attributes = nil\nend")
+    # A class that stands alone takes the columns of another table.
+    assert_equal [[ORDER, %w[placed_at total]]], found(go("any.becomes(Order)"))
+  end
+
+  # A record of the class that the association holds is what it would take.
+  def test_a_record_that_puts_itself_into_an_association
+    held = lambda do |code, holding = { "customer" => ["Order"] }|
+      Sigfactory::LateChanges.new({ "a.rb" => code }, names: NAMES, columns: %w[placed_at total], models: MODELS, holding:).definitions.flat_map(&:names).include?("customer")
+    end
+    own = ->(code) { "class Order\n  #{code}\nend" }
+
+    ["def go(any) = any.association(:customer).target = self", "def go = super&.tap { it.association(:customer).target ||= self }"].each { |code| refute held.(own.(code)), code }
+    ["def self.go(any) = any.association(:customer).target = self", "def go(any) = any.association(:customer).target = any", "def go(any) = any.association(:customer).add_to_target(self)",
+     "def go(any) = any.run { any.association(:customer).target = self }", "def go(any) = any.instance_eval { association(:customer).target = self }",
+     "def go(any, name) = any.association(name).target = self"].each { |code| assert held.(own.(code)), code }
+    assert held.(own.("def go(any) = any.association(:customer).target = self"), { "customer" => ["Shop::Cart"] })
+    assert held.("class Order\n  module Late\n    def go(any) = any.association(:customer).target = self\n  end\nend")
+  end
+
+  def test_what_leaves_the_values_of_a_record_as_they_are
+    ["any.target = 1", "any.association(:customer).target", "any.association(:customer).reload", "instance_variable_set(\"@\#{name}\", any)", "any.instance_variable_set(:@other, 1)",
+     "any.instance_variable_set(\"@is_\#{name}\", 1)", "any.becomes(ApplicationRecord)", "@attributes = any"].each { |code| assert_empty found(go(code)), code }
+    assert_empty found("FactoryBot.define { factory(:order) { association :customer } }\nclass Late\n  def go(any) = any.target = 1\nend")
   end
 
   def test_another_class_under_the_name_of_a_model

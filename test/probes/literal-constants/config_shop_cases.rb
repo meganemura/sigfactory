@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 # A YAML file that Rails runs as a template writes the constant.
-# SIGFACTORY_LITERAL_CONSTANTS=1 turns the types on that this attacks.
 SHOP = { "write" => {
   "app/models/config_probe.rb" => <<~SRC,
     class ConfigProbe

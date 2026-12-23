@@ -10,7 +10,8 @@
 # touch and without; toggle! gives true; save gives true and false,
 # save! true or a raise, and true for a suppressed class; and save,
 # save!, update, update!, and toggle! give nil and write nothing where an
-# after_update callback raises ActiveRecord::Rollback. It also checks
+# after_update callback raises ActiveRecord::Rollback; destroy gives
+# the record, true, false, or nil, and touch a bool, nil, or two nils. It also checks
 # that a record answers each with the def of the locked files, and that
 # save and save! run Suppressor, Transactions, Validations, and
 # Persistence, in that order. It runs in the bundle
@@ -44,7 +45,9 @@ Contracts::Conformance.run("record_persistence", database: :memory, plan: :requi
     toggle: [ActiveRecord::Persistence, persistence], toggle!: [ActiveRecord::Persistence, persistence],
     increment!: [ActiveRecord::Callbacks, callbacks], decrement!: [ActiveRecord::Persistence, persistence],
     save: [ActiveRecord::Suppressor, suppressor], save!: [ActiveRecord::Suppressor, suppressor],
-    destroy!: [ActiveRecord::Persistence, persistence]
+    destroy!: [ActiveRecord::Persistence, persistence],
+    destroy: [ActiveRecord::Transactions, File.join(root, "lib/active_record/transactions.rb")],
+    touch: [ActiveRecord::NoTouching, File.join(root, "lib/active_record/no_touching.rb")]
   }
   answered.each do |name, (owner, file)|
     check.holds("a record answers #{name} with #{owner} of the locked file") do
@@ -74,6 +77,16 @@ check.holds("destroy runs Transactions, Callbacks, and Persistence") do
     method = method.super_method
   end
   owners == [ActiveRecord::Transactions, ActiveRecord::Callbacks, ActiveRecord::Persistence]
+end
+
+check.holds("touch runs NoTouching, TouchLater, Transactions, Callbacks, and Persistence") do
+  method = record.instance_method(:touch)
+  owners = []
+  while method
+    owners << method.owner
+    method = method.super_method
+  end
+  owners == [ActiveRecord::NoTouching, ActiveRecord::TouchLater, ActiveRecord::Transactions, ActiveRecord::Callbacks, ActiveRecord::Persistence]
 end
 
 check.observing do
@@ -162,6 +175,33 @@ end
 check.holds("a destroy! that the record's own destroy callbacks run gives true") do
   twice = again.create!(label: "twice")
   twice.destroy!.equal?(twice) && twice.inner == true
+end
+check.holds("destroy gives the record itself, true in its own callbacks, false where one halts, and nil for a rollback") do
+  doomed = record.create!(label: "doomed")
+  # Its own class: the first call in a callback opens the way for a second.
+  inner = Class.new(ActiveRecord::Base) do
+    self.table_name = "sigfactory_persisted_records"
+    def self.name = "SigfactoryInnerRecord"
+    attr_accessor :inner
+    before_destroy { self.inner = destroy }
+  end.create!(label: "inner")
+  halted, rolled_back = undestroyed.map { _1.create!(label: "kept row").destroy }
+  doomed.destroy.equal?(doomed) && inner.destroy.equal?(inner) && inner.inner == true && halted == false && rolled_back.nil?
+end
+check.holds("touch gives true, false where no row is left, and nil inside no_touching and for a rollback") do
+  touched = record.create!(label: "touched")
+  untouched = Class.new(ActiveRecord::Base) do
+    self.table_name = "sigfactory_persisted_records"
+    def self.name = "SigfactoryUntouchedRecord"
+    after_touch { raise ActiveRecord::Rollback }
+  end.create!(label: "untouched")
+  seen = [touched.touch, touched.touch(:created_at, time: Time.now), record.no_touching { touched.touch }, untouched.touch]
+  record.where(id: touched.id).delete_all
+  seen == [true, true, nil, nil] && touched.touch == false
+end
+check.holds("touch gives two nils where touch_later put a touch off") do
+  later = record.create!(label: "later")
+  record.transaction { later.touch_later; later.touch } == [nil, nil]
 end
 check.holds("update_columns and update_column give false where no row is left") do
       gone = record.create!(label: "gone")

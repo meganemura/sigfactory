@@ -16,6 +16,8 @@ module Sigfactory
 
     self.@with_fixes_supported: bool
 
+    self.@untyped_answers_supported: bool
+
     @library_texts: [ untyped, Hash[String, String] ]?
 
     @overloads_key: String?
@@ -41,6 +43,8 @@ module Sigfactory
 
     # The nodes under which the checker keeps a call with a block of its own.
     BLOCK_CALLS: Array[String]
+
+    UNTYPED_ANSWERS: String
 
     # scarp stopped before it checked anything, with what it printed.
     class Failed < StandardError
@@ -87,6 +91,12 @@ module Sigfactory
     # types as SteepJoins does. Body inference asks for it, a check never.
     # : () -> bool
     def self.exact_joins_supported?: () -> bool
+
+    # Whether the installed scarp binary knows `--untyped-answers`, which
+    # types calls on an untyped receiver as SteepJoins does. Body inference
+    # goes without those types where it does not.
+    # : () -> bool
+    def self.untyped_answers_supported?: () -> bool
 
     # The usage line of the installed scarp binary, which names its flags.
     # : () -> String
@@ -234,7 +244,8 @@ module Sigfactory
     # : (untyped, Integer, Integer) -> bool
     def holds_place?: (untyped, Integer, Integer) -> bool
 
-    # An independent terminal literal survives an earlier overload choice.
+    # An independent terminal literal survives an earlier overload choice, and
+    # so do the literals of one class that every branch at the end gives.
     # @rbs file: Hash[String, untyped]
     # @rbs rows: Array[Results::Result]
     # @rbs root: untyped
@@ -242,6 +253,14 @@ module Sigfactory
     # @rbs unknown: Set[[Integer, String, bool]]
     # : (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[Integer, String, bool]]) -> Array[Results::Result]
     def with_literal_exits: (Hash[String, untyped], Array[Results::Result], untyped, Hash[untyped, untyped], Set[[ Integer, String, bool ]]) -> Array[Results::Result]
+
+    LITERALS: Hash[Symbol, String]
+
+    # The nodes a body may end with, one for each branch at its end, and nil
+    # for a branch that the text leaves out, which gives nil.
+    # @rbs node: untyped
+    # : (untyped) -> Array[untyped]
+    def terminal_values: (untyped) -> Array[untyped]
 
     # A def that ends with a respond_to block takes the union of its arms
     # (FormatArms).

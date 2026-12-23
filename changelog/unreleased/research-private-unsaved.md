@@ -1,0 +1,1 @@
+- The interface of a record that may not be saved (`Order::_Unsaved`) no longer names a private method, neither one of a module the model includes nor one of the model's own that hides a public method of an ancestor. An interface has no private member, so it said that any code may call the method, and `RBS::Test` refused every record from `new`.

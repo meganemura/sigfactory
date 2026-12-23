@@ -10,8 +10,8 @@ module Sigfactory
   # A row is a claim about the library's own code, so each stands on
   # something that was checked: one for a gem on a shipped contract with
   # the bodies it was read from (Contracts.places), one for Ruby's own
-  # methods, whose code is C, on a test that hands the method an object with
-  # nothing but an object's own methods, on each Ruby that CI runs.
+  # methods, whose code is C, on calls that hand each method some sixty
+  # values on each Ruby (verification/library_places/).
   class LibraryPlaces
     # What a method, as the checker names it ("::Hash#key?"), does with the
     # value at a place. asks holds the methods that every call which comes
@@ -22,7 +22,9 @@ module Sigfactory
     # that may do one of these. asks then holds methods that every object
     # answers and that some way calls on it, as to_s. calls names the methods
     # that the way runs on an object of the app's own, such as a view: the
-    # row says nothing where the app may answer one of them.
+    # row says nothing where the app may answer one of them. shapes says which
+    # calls it is about, by the number of arguments and whether a block comes
+    # with them ("2&"); nil is any call.
     #
     # A method that ends in #* is every method of the class that no row names
     # and that the caller found the class to answer (Interfaces.elements), and
@@ -41,28 +43,54 @@ module Sigfactory
 
       attr_reader calls(): Array[String]
 
-      def self.new: (String method, Integer | String place, Array[String] asks, Array[String] passes, bool any, Array[String] calls) -> instance
-                  | (method: String, place: Integer | String, asks: Array[String], passes: Array[String], any: bool, calls: Array[String]) -> instance
+      attr_reader shapes(): Array[String]?
 
-      def self.members: () -> [ :method, :place, :asks, :passes, :any, :calls ]
+      def self.new: (String method, Integer | String place, Array[String] asks, Array[String] passes, bool any, Array[String] calls, Array[String]? shapes) -> instance
+                  | (method: String, place: Integer | String, asks: Array[String], passes: Array[String], any: bool, calls: Array[String], shapes: Array[String]?) -> instance
 
-      def members: () -> [ :method, :place, :asks, :passes, :any, :calls ]
+      def self.members: () -> [ :method, :place, :asks, :passes, :any, :calls, :shapes ]
+
+      def members: () -> [ :method, :place, :asks, :passes, :any, :calls, :shapes ]
     end
 
-    # A key is only hashed and compared with `eql?`, which every object
-    # answers. `Hash#[]` is no such row: a default block takes the key.
+    # What Ruby's own methods ask, from calls of the methods themselves on
+    # each Ruby that sigfactory supports: verification/library_places/ makes
+    # the values and writes this file. No line of it is written by hand.
+    SEEN: Hash[String, untyped]
+
+    # The Rubies those calls ran on, as "4.0". Another one may take a value
+    # that these refuse, as `sleep(nil)` runs since 3.3, so it gets no row.
+    RUBIES: Array[String]
+
     RUBY: Array[Place]
 
-    @places: Hash[[ String, Integer | String ], Place]
+    # The methods those rows speak of, which the booted app is asked about,
+    # and the digest that says which ones its answer is for.
+    METHODS: Array[String]
+
+    ASKED: String
+
+    # The rows of Ruby's own methods that hold in an app: a value typed as a
+    # String may be of a class of a gem that writes `+` again, so the row of
+    # a method that something wrote again goes. Nothing is known where no
+    # app was booted, or on a Ruby that the rows were not seen on.
+    # @rbs core: Facts::CorePlaces?
+    # @rbs ruby: String -- Facts#ruby
+    # : (Facts::CorePlaces?, String) -> Array[Place]
+    def self.standing: (Facts::CorePlaces?, String) -> Array[Place]
+
+    @places: Hash[[ String, Integer | String ], Array[Place]]
 
     # @rbs places: Array[Place]
     # : (?Array[Place]) -> void
     def initialize: (?Array[Place]) -> void
 
+    # The row that holds for a call, whatever shape of those given it has.
     # @rbs method: String
     # @rbs place: Integer | String
-    # : (String, Integer | String) -> Place?
-    def at: (String, Integer | String) -> Place?
+    # @rbs shapes: Array[String]? -- the shapes the call may have, nil where its text does not show them
+    # : (String, Integer | String, Array[String]?) -> Place?
+    def at: (String, Integer | String, Array[String]?) -> Place?
 
     KEYS: String
   end

@@ -97,7 +97,7 @@ module VerifiedGeneration
         bodies = premise_bodies(contract)
         premises = contract.premises.filter_map do |p|
           body = bodies[[p.gem, p.path, p.key]]
-          next if (p.where_loaded && body&.state == "unloaded") || (p.where_written && body&.state == "unwritten")
+          next if (p.where_loaded && %w[unloaded missing].include?(body&.state)) || (p.where_written && body&.state == "unwritten")
           "⟨#{option(body&.state)}, #{option(body&.digest)}, #{p.bodies.to_json}⟩"
         end
         premises << "⟨none, none, []⟩" if contract.withdrawn
@@ -159,7 +159,7 @@ module VerifiedGeneration
                end
       parameters = if member.answered_by
                      base = member.owner.delete_suffix("::<<self")
-                     (a&.parameters || []) if model_made?(base, base != member.owner) || (base == member.owner && (configured_application?(base) || route_parameters?(base) || controller_renders?(base)))
+                     (a&.parameters || []) if model_made?(base, base != member.owner) || (base == member.owner ? expanded_owner?(base) || inherits_in_core?(base) : controller_helpers?(base))
                    else
                      contracted_method(member.owner, member.name)&.parameters
                    end
@@ -168,6 +168,9 @@ module VerifiedGeneration
       shape = nil if member.answered_by && a&.ahead&.any? { _1.kind == "class" }
       shape = nil if displaced_call(member, answers, originals)
       shape = nil if replaced_core(member, answers, originals) || misnamed(member, answers)
+      # A type parameter of the owner under another name is no class that
+      # Lean is given.
+      shape = nil if undeclared_parameter(member)
       # Something may extend the relation, or it is of a class the type
       # does not name, so the file leaves the name untyped. That refusal is
       # outside the formal model, the same way a displaced lookup is: the
@@ -303,9 +306,8 @@ module VerifiedGeneration
     end)
     setters = public_names.filter_map { _1[/\A([A-Za-z_]\w*)=\z/, 1] }
     # The writers take a request's parameters as Signatures#permitted_parameters
-    # gives them: on unless SIGFACTORY_PERMITTED_PARAMS=0, where a signature
-    # declares the class.
-    permitted = ENV["SIGFACTORY_PERMITTED_PARAMS"] != "0" && writer.known?(Sigfactory::Signatures::PARAMETERS)
+    # gives them, where a signature declares the class.
+    permitted = writer.known?(Sigfactory::Signatures::PARAMETERS)
     # A writer that the booted class answers with a method of another's than
     # Rails, or that the app's own files define, takes what that method takes.
     reopened = model.replaced.keys + writer.observed_namespace(model.name).defined_methods.reject(&:singleton).map(&:name)

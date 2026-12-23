@@ -1,0 +1,60 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "platform_agent/platform_matches: PlatformAgent#match?",
+      "premises": [
+        {
+          "gem": "platform_agent",
+          "path": "lib/platform_agent.rb",
+          "key": "PlatformAgent#match?@0",
+          "bodies": [
+            "67864ffbbbc7378380c34db79e5d1ec4d29ada8b1e8bd33dd379579c54f28939"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "PlatformAgent",
+          "name": "match?",
+          "gem": "platform_agent",
+          "path": "lib/platform_agent.rb",
+          "shape": "(untyped pattern)",
+          "type": "(untyped pattern) -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "PlatformAgent#match?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the user agent's to_s gives a String, as Ruby's own does"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

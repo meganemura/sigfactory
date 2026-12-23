@@ -13,11 +13,20 @@ module Sigfactory
   module SteepJoins
     KEY: Symbol
 
-    # Runs the block with joins that keep untyped, where on is true.
+    ANSWERS: Symbol
+
+    # Runs the block with joins that keep untyped, where on is true, and with
+    # the types that calls by some names have on an untyped receiver.
     # @rbs on: bool
+    # @rbs answers: Hash[String, String]
     # @rbs &: () -> untyped
-    # : (bool) { () -> untyped } -> untyped
-    def self.exact: (bool) { () -> untyped } -> untyped
+    # : (bool, ?Hash[String, String]) { () -> untyped } -> untyped
+    def self.exact: (bool, ?Hash[String, String]) { () -> untyped } -> untyped
+
+    # Steep's type of an answer's text.
+    # @rbs text: String
+    # : (String) -> untyped
+    def self.type: (String) -> untyped
 
     # Whether a type is untyped or holds it, as `::Array[untyped]` does.
     # @rbs type: untyped
@@ -32,6 +41,8 @@ module Sigfactory
       def no_subtyping?: (sub_type: untyped, super_type: untyped, **untyped) -> untyped
 
       def type_hash: (untyped, hint: untyped) -> untyped
+
+      def type_send: (untyped, **untyped) -> untyped
     end
 
     # Steep's own methods, where joins keep untyped.
@@ -61,6 +72,13 @@ module Sigfactory
       # : (sub_type: untyped, super_type: untyped, **untyped) -> untyped
       def no_subtyping?: (sub_type: untyped, super_type: untyped, **untyped) -> untyped
 
+      # A call by a name that gives one type whoever answers it, on a value
+      # with no type. A block that breaks gives the call another value.
+      # @rbs node: untyped
+      # @rbs options: untyped
+      # : (untyped, **untyped) -> untyped
+      def type_send: (untyped, **untyped) -> untyped
+
       # The keys and the values of a hash literal, each untyped where one
       # of them is.
       # @rbs hash_node: untyped
@@ -76,6 +94,10 @@ module Sigfactory
       # @rbs other: untyped
       # : (untyped, untyped) -> untyped
       def exact_join: (untyped, untyped) -> untyped
+
+      # @rbs node: untyped
+      # : (untyped) -> bool
+      def breaks?: (untyped) -> bool
 
       # :untyped for a key or a value the checker did not type, and for a
       # `**` of anything but a Hash with both typed.
@@ -143,6 +165,8 @@ module Sigfactory
 
     @steepfile: String
 
+    @untyped_answers: Hash[String, String]
+
     @exact_joins: bool
 
     @raise_ends: Set[[ String, Integer, Integer ]]
@@ -164,6 +188,8 @@ module Sigfactory
     @file_owners: Hash[String, String]
 
     @raking: bool
+
+    @modules_at: Hash[String, Hash[Integer, String]]
 
     @mixed_at: Hash[String, Hash[Integer, String]]
 
@@ -347,6 +373,15 @@ module Sigfactory
     # : (^(String) -> bool, ^(String) -> String?, ?^(String) -> String?) -> void
     def implementing: (^(String) -> bool, ^(String) -> String?, ?^(String) -> String?) -> void
 
+    # Takes the self given to implementing away from the modules that other
+    # objects may hold too: a type is written for every object that runs the
+    # method, and what the classes that the texts name answer says nothing of
+    # another. A check only looks for what none of the known ones answers, so
+    # it is given each self again.
+    # @rbs elsewhere: ^(String) -> bool
+    # : (^(String) -> bool) -> void
+    def held_elsewhere: (^(String) -> bool) -> void
+
     # Names the lines where a def or a block that runs before its model's
     # row is written opens, by path, each with the type of that model's
     # record when it may not be saved. The checker then reads self there
@@ -414,6 +449,12 @@ module Sigfactory
     # @rbs notes: Hash[String, Hash[Integer, String]]
     # : (Hash[String, Hash[Integer, String]]) -> void
     def mixed_at: (Hash[String, Hash[Integer, String]]) -> void
+
+    # Names the lines that open a module which classes with nothing in common
+    # hold, by path, each with the type of an instance of it (ModuleSelf).
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    # : (Hash[String, Hash[Integer, String]]) -> void
+    def modules_at: (Hash[String, Hash[Integer, String]]) -> void
 
     # Hands the checker the app's templates, each read as a method body of
     # its view at a path of its own (Templates). Until then it reads none.
@@ -782,12 +823,23 @@ module Sigfactory
     # : (bool) -> void
     def exact_joins: (bool) -> void
 
+    # Body inference gives a call by one of these names on a value with no
+    # type the type it says, `bool`, `bool?`, `String`, or `Integer`
+    # (AnswerTypes). A check knows none.
+    # : (Hash[String, String]) -> void
+    def untyped_answers: (Hash[String, String]) -> void
+
     # The calls of raise and fail, by the place of their names, that give
     # their exit no value where the checker reached Kernel's
     # (Workspace#raise_ends). They change what the results say, not what
     # the checker reads.
     # : (Set[[String, Integer, Integer]]) -> void
     def raise_ends: (Set[[ String, Integer, Integer ]]) -> void
+
+    # Whether a signature declares a class or module of the name.
+    # @rbs name: String
+    # : (String) -> bool
+    def signed?: (String) -> bool
 
     # : () -> [^(String) -> bool, ^(String) -> String?, ^(String) -> String?]
     def implemented: () -> [ ^(String) -> bool, ^(String) -> String?, ^(String) -> String? ]
@@ -812,6 +864,9 @@ module Sigfactory
 
     # : () -> Hash[String, Hash[Integer, String]]
     def mixed_notes: () -> Hash[String, Hash[Integer, String]]
+
+    # : () -> Hash[String, Hash[Integer, String]]
+    def module_notes: () -> Hash[String, Hash[Integer, String]]
 
     private
 

@@ -22,6 +22,11 @@ class NeededFilesTest < Minitest::Test
     assert_equal FILES.keys, Sigfactory::NeededFiles.of(FILES, BESIDE.except("CartTest")).keys
   end
 
+  # So does what a note of the check names.
+  def test_a_file_stays_where_a_note_names_it
+    assert_equal FILES.keys, Sigfactory::NeededFiles.of(FILES, BESIDE, ["::CartTest & ::Held | ::Cart & ::Held"]).keys
+  end
+
   # A name that no file declares is passed over.
   def test_a_name_with_no_file_changes_nothing
     assert_equal ["a.rbs"], Sigfactory::NeededFiles.of({ "a.rbs" => "class ::A < ::B\nend\n" }, { "B" => "b.rbs" }).keys

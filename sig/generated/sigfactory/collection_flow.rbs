@@ -62,7 +62,8 @@ module Sigfactory
     # one, and variables that of each such write of an instance variable.
     # stores has the calls by line whose every store it accepted, and
     # refused the other stores in what it typed as a collection. handed has
-    # the calls that are given a tuple or a record, which they may change.
+    # the calls that are given a tuple or a record, which they may change, but
+    # for a new hash that nothing else holds.
     # places has where the checker typed a variable as one of those: a write
     # of a local by its column, one of an instance variable by its name, and
     # a call by its name, whose receiver is one. nested has the same of a
@@ -118,6 +119,10 @@ module Sigfactory
     # class is not named, since one of a library is filled as an array is.
     # A range does not change, and a relation takes records of its model alone.
     COLLECTION: Regexp
+
+    # The classes of one value, which are never below an Array, a Hash, or a
+    # Set, though a union of one with a list has methods of both.
+    ONE: Regexp
 
     # The type of a tuple or a record, alone or in a union. The checker
     # gives each place of one a type of its own, and keeps it there whatever
@@ -175,7 +180,9 @@ module Sigfactory
 
     # COLLECTION, with the classes that a call on one shows to be below an
     # Array, a Hash, or a Set: `class Ids < ::Array[::Integer]` in a signature
-    # gives its elements a type that its own name does not say.
+    # gives its elements a type that its own name does not say. A call
+    # on a union says so of each class in it but the ones of one value, since
+    # `(::Ids | ::Array[::Tag])#last` reaches the method of Array for both.
     # @rbs calls: Array[Parameters::Call]
     # : (Array[Parameters::Call]) -> Regexp
     def self.holding: (Array[Parameters::Call]) -> Regexp
@@ -185,8 +192,8 @@ module Sigfactory
     # @rbs writes: Array[Reassigned::LocalWrite]
     # @rbs assignments: Array[Results::Assignment]
     # @rbs calls: Array[Parameters::Call]
-    # : (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) -> Typed
-    def self.typed: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) -> Typed
+    # : (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) ?{ (Parameters::Call, Integer | String, String) -> bool } -> Typed
+    def self.typed: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) ?{ (Parameters::Call, Integer | String, String) -> bool } -> Typed
 
     attr_reader defs: Set[[ String, Integer ]]
 
@@ -323,6 +330,18 @@ module Sigfactory
 
     # : (Widened::Held) -> Array[[String, Integer]]
     def lines_of: (Widened::Held) -> Array[[ String, Integer ]]
+
+    # The names whose collection, or a part of it, a write puts where no name
+    # of this scan stands for it: a global, a constant, an attribute of
+    # another object, the default of a lambda's parameter.
+    # @rbs fn: Prism::DefNode
+    # @rbs value: Prism::Node
+    # : (Prism::DefNode, Prism::Node) -> Array[String]
+    def kept_elsewhere: (Prism::DefNode, Prism::Node) -> Array[String]
+
+    # @rbs fn: Prism::DefNode
+    # : (Prism::DefNode) -> Array[Symbol]
+    def parameter_names: (Prism::DefNode) -> Array[Symbol]
 
     # @rbs names: Set[String]
     # @rbs edges: Array[[String, String]]

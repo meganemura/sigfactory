@@ -35,6 +35,34 @@ class ReplacedCallsTest < Minitest::Test
     assert_equal [2, 3, 4, 5], lines.map(&:last).sort
   end
 
+  # The object of a struct runs what Object and Struct define.
+  def test_a_def_of_a_class_made_from_nothing_answers_what_every_object_runs
+    row = "ROW = Struct.new(:id) { def count = 7 }\n"
+    ["class Object\n  def go = count\nend\n", "class Struct\n  def go = count\nend\n", "def go\n  count\nend\n"].each do |text|
+      assert_equal 1, affected("#{text}#{row}", call("count", 2, ["::Kernel#count"])).first.size, text
+    end
+    assert_empty affected("class Box\n  def go = count\nend\n#{row}", call("count", 2, ["::Kernel#count"])).first
+  end
+
+  # What nothing reads holds the lines of its own statement alone.
+  def test_a_call_whose_value_goes_nowhere_holds_its_statement
+    source = "class Box\n  def go\n    7.count(\n      2\n    )\n    n = 1\n    n\n  end\nend\nclass Integer\n  def count = 7\nend\n"
+    count = call("count", 3, ["::Integer#count"]).with(receiver_type: "::Integer", arguments: [["2", "::Integer"]])
+    assert_equal [{}, Set[["a.rb", 3], ["a.rb", 4], ["a.rb", 5]]], affected(source, count)
+    assert_equal [["a.rb", 2]], affected(source.sub("7.count(", "x = 7.count("), count).first.keys
+    hold = ->(call, **more) { Sigfactory::ReplacedCalls.new({ "a.rb" => source }, { "a.rb" => source }, Sigfactory::Receivers.hierarchy(parents: {}, modules: Set.new, mixins: {}), ->(name) { LIBRARY.include?(name) }, **more).affected([call]).first.keys }
+    assert_empty hold.(count)
+    # A signature may say more of the call than what it gives.
+    assert_equal [["a.rb", 2]], hold.(count, readers: Set["::Integer#count"])
+    assert_equal [["a.rb", 2]], hold.(count, stops: Set[:count])
+    # The other body may put a value in what it is handed, or in its own list.
+    [{ receiver_type: "::Array[::Integer]" }, { arguments: [["2", "::Integer"], ["xs", "[::Integer]"]] }, { keywords: { "of" => "{ a: ::Integer }" } }, { spread: "a splat" },
+     { receiver: nil, receiver_type: nil, reached: ["::Array#count"] }].each { |held| assert_equal [["a.rb", 2]], hold.(count.with(**held)), held.inspect }
+    # A reader of the project's own changes nothing, as sigfactory says.
+    reader = ["::Kit#count"]
+    assert_equal [["a.rb", 2]], hold.(count.with(reached: ["::Integer#count", *reader], arguments: []))
+  end
+
   # A body of a class below the type holds the def the same way, whatever
   # the texts define on the library's own classes.
   def test_a_call_that_a_class_below_answers_holds_its_def
@@ -109,7 +137,65 @@ class ReplacedCallsTest < Minitest::Test
     assert_empty held.("module Quiet\n  def answer = 7\nend\n", "::Box#answer")
   end
 
+  # They narrow a value with no type by it as well, and a class below
+  # BasicObject may answer it by method_missing.
+  def test_a_test_of_a_value_with_no_type_counts
+    ask = call("is_a?", 3, ["::Kernel#is_a?"]).with(kind: "untyped", receiver_type: "untyped", reached: [])
+    ["def is_a?(other) = true", "def nil? = true"].each_with_index do |own, i|
+      found = affected("class Box\n  #{own}\n  def go(x) = x.is_a?(String) ? x : 1\nend\n", ask).first.keys
+      assert_equal i.zero? ? [["a.rb", 3]] : [], found
+    end
+    bare = ->(up, name) { "class Box < #{up}\n  def #{name}(*) = true\n  def go(x) = x.is_a?(String) ? x : 1\nend\n" }
+    assert_equal [["a.rb", 3]], affected(bare.("BasicObject", "method_missing"), ask).first.keys
+    assert_empty affected(bare.("BasicObject", "other"), ask).first
+    assert_empty affected(bare.("Object", "method_missing"), ask).first
+  end
+
+  # A module's call on self reaches the class that holds the module, and a
+  # class made from nothing holds what its block, a class below it, or code
+  # that takes it mixes in.
+  def test_a_def_of_a_made_class_answers_for_the_modules_it_holds
+    helper = "module Money\n  def note\n    [1].count\n  end\nend\n"
+    own = "def count = 7"
+    held = ->(rest, **more) { affected("#{helper}#{rest}\n", call(*COUNT), modules: %w[Money], **more).first.keys }
+    ["Pin = Class.new do\n  include Money\n  #{own}\nend", "def go\n  kind = Struct.new(:a) do\n    #{own}\n  end\n  kind.include(Money)\nend",
+     "def go(kind)\n  Class.new do\n    include kind\n    #{own}\n  end\nend", "Pin = Struct.new(:a) do\n  #{own}\nend\nTop = Class.new(Pin) { include Money }"].each do |rest|
+      assert_includes held.(rest), ["a.rb", 2], rest
+    end
+    ["Pin = Struct.new(:a) do\n  #{own}\nend", "Pin = Class.new do\n  include Comparable\n  #{own}\nend", "Pin = Class.new do\n  include Money\n  def size = 7\nend"].each do |rest|
+      assert_empty held.(rest), rest
+    end
+  end
+
+  def test_a_class_below_a_made_class_holds_modules_by_its_name
+    source = "module Money\n  def note\n    [1].count\n  end\nend\nclass Top < Struct.new(:a) { def count = 7 }\nend\nclass Pin < Top\nend\n"
+    held = lambda do |mixins|
+      hierarchy = Sigfactory::Receivers.hierarchy(parents: {}, modules: Set["Money"], mixins:)
+      Sigfactory::ReplacedCalls.new({ "a.rb" => source }, { "a.rb" => source }, hierarchy, ->(name) { LIBRARY.include?(name) }).affected([call(*COUNT)]).first.keys
+    end
+    assert_equal [["a.rb", 2]], held.({ "Pin" => ["Money"] })
+    assert_empty held.({ "Other" => ["Money"] })
+  end
+
   # The object may answer a call on self with what no def of its class shows.
+  # What the known holders of a module answer says nothing of an object that
+  # code hands the module to, or that holds a module of Ruby's own.
+  def test_a_module_that_objects_out_of_sight_may_hold
+    unseen = lambda do |code, name, library: false|
+      texts = { "a.rb" => code }
+      Sigfactory::ReplacedCalls.new(texts, texts, Sigfactory::Receivers.hierarchy(parents: {}, modules: %w[Loud Quiet].to_set, mixins: { "Quiet" => %w[Loud] }), ->(each) { LIBRARY.include?(each) }).held_unseen?(name, library)
+    end
+    handing = "class Run\n  def go(kind) = kind.include(Quiet)\nend"
+
+    assert unseen.(handing, "Quiet")
+    assert unseen.(handing, "Loud")
+    assert unseen.(handing, "Quiet::ClassMethods")
+    assert unseen.("class Run\n  def go(kind, mod) = kind.include(mod)\nend", "Loud")
+    assert unseen.("class Box\nend", "Comparable", library: true)
+    refute unseen.("class Box\n  include Quiet\nend", "Quiet")
+    refute unseen.(handing, "Run")
+  end
+
   def test_a_module_that_runs_on_an_object_of_a_made_class_is_given
     given = lambda do |code|
       texts = { "a.rb" => code }

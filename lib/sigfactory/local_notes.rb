@@ -214,7 +214,8 @@ module Sigfactory
       names
     end
 
-    # The parameters of a block that its code writes.
+    # The parameters of a block that its code writes, or that a default gives
+    # a value: a note of the def names no local of the block.
     # @rbs block: Prism::BlockNode | Prism::LambdaNode
     #: (Prism::BlockNode | Prism::LambdaNode) -> Set[Symbol]
     def self.rewritten(block)
@@ -230,6 +231,7 @@ module Sigfactory
         inner = node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode) ? depth + 1 : depth
         queue.concat(node.compact_child_nodes.reject { |child| Reassigned::SCOPES.any? { child.is_a?(_1) } }.map { [_1, inner] })
       end
+      each_node(block.parameters) { |part| found << part.name if part.is_a?(Prism::OptionalParameterNode) }
       names & found
     end
 
