@@ -41,6 +41,7 @@ require_relative "settled_locals"
 require_relative "factory_names"
 require_relative "test_blocks"
 require_relative "library_gaps"
+require_relative "literal_shapes"
 require_relative "match_values"
 require_relative "test_nils"
 require_relative "built_values"
@@ -1328,6 +1329,7 @@ module Sigfactory
       found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
       found = without_ranged_rand(project, found, paths)
       found = without_given_paths(project, found)
+      found = without_literal_shapes(project, found)
       found = without_first_values(project, without_unnamed_class(project, found))
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
@@ -1504,6 +1506,33 @@ module Sigfactory
       end
       found = calls.group_by(&:path)
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(found.fetch(path, [])) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the refusals of what `scan` and `each_cons`
+    # give where the literal they are called with says more than their
+    # signature (LiteralShapes). The checker reads the files that hold one
+    # again, with a call of the exact type in its place.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_literal_shapes(project, checked)
+      refused = checked.map(&:first).select { LiteralShapes.may?(_1) }.group_by(&:path)
+      files = ruby_texts(project).slice(*refused.keys).select { |_, text| LiteralShapes::CALLED.match?(text) }
+      return checked if files.empty?
+
+      calls = project.calls(files.keys).group_by(&:path)
+      read = files.to_h { |path, text| [path, LiteralShapes.new(text, calls.fetch(path, []))] }
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 
@@ -1959,7 +1988,7 @@ module Sigfactory
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       wide = WideArguments.new(facts) { text_of(_1) }
       kept = presented(checked, facts)
-             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || (!TestNils.nil?(diagnostic) && (settled.settled?(diagnostic) || gaps.known?(diagnostic))) || own_mixin?(diagnostic, facts) }
+             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || structs.answered?(diagnostic) || answering.answers?(diagnostic) || loaded.brought?(diagnostic) || factories.answered?(diagnostic) || blocks.answered?(diagnostic) || (!TestNils.nil?(diagnostic) && (settled.settled?(diagnostic) || gaps.known?(diagnostic))) || own_mixin?(diagnostic, facts) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
              .filter_map { |diagnostic, call| wide.settle(diagnostic, call) }
       needed = Needed.new((@decisions || Results::NONE).interfaces)

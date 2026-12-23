@@ -8,8 +8,12 @@ module Sigfactory
   #
   # Only keywords written out as names count, and only of Ruby's own class: a
   # text of the app that opens OpenStruct, gives the constant another value,
-  # or may define a `new` or an `initialize` there keeps the refusal. What an
-  # OpenStruct answers afterwards is not asked here.
+  # or may define a `new` or an `initialize` there keeps the refusal.
+  #
+  # It finds the refusals of what an OpenStruct answers too, as `label.name`
+  # and `label.color = "dark"`. It takes any name with no argument, giving
+  # nil for one it does not hold, and any name with `=`, which no signature
+  # says. `label.name(2)` raises and stays refused.
   #
   # It is pure: a diagnostic, the text of its file, and the texts of the app
   # in. It knows Prism and nothing of Steep or files.
@@ -17,6 +21,8 @@ module Sigfactory
     NAME: String
 
     REFUSED: String
+
+    MISSING: Regexp
 
     @texts: ^() -> Hash[String, String]
 
@@ -36,7 +42,19 @@ module Sigfactory
     # : (Diagnostic) -> bool
     def taken?: (Diagnostic) -> bool
 
+    # Whether the diagnostic refuses a method that an OpenStruct answers with
+    # what it holds.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def answered?: (Diagnostic) -> bool
+
     private
+
+    # Whether the name at the place is called with nothing, or written to.
+    # @rbs node: Prism::Node
+    # @rbs at: [Integer, Integer]
+    # : (Prism::Node, [Integer, Integer]) -> bool
+    def held?: (Prism::Node, [ Integer, Integer ]) -> bool
 
     # Whether the place is one of the keywords of an `OpenStruct.new` that
     # is given nothing but keywords, each with its name written out.

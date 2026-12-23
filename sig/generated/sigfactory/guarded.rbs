@@ -124,12 +124,13 @@ module Sigfactory
     # super in the def of the name within, and through a send or a method
     # object. A class method runs with its class as self, which is no
     # controller's object: `new` in `def self.parse` is not the action. A
-    # block in it may run on any object.
+    # block in it may run on any object. The nodes of without are not read.
     # @rbs node: Prism::Node
     # @rbs within: Symbol?
     # @rbs found: Set[Symbol?]
-    # : (Prism::Node, Symbol?, Set[Symbol?]) -> void
-    def self.called_on_self: (Prism::Node, Symbol?, Set[Symbol?]) -> void
+    # @rbs without: Array[Prism::Node]
+    # : (Prism::Node, Symbol?, Set[Symbol?], ?without: Array[Prism::Node]) -> void
+    def self.called_on_self: (Prism::Node, Symbol?, Set[Symbol?], ?without: Array[Prism::Node]) -> void
 
     # Whether a call makes a class and runs its block as the class's body.
     # @rbs node: Prism::CallNode

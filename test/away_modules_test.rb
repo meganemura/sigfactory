@@ -42,5 +42,12 @@ class AwayModulesTest < Minitest::Test
     refute noted?({ "app/models/concerns/listed.rb" => LISTED }, { "script/run.rb" => "Orders.include(kind)\n" })
     refute noted?({ "app/models/concerns/listed.rb" => LISTED.sub("public_send(list_name)", "on(owner) { send(list_name) }") })
     refute noted?({ "lib/any.rb" => "on(owner) { send(name) }\n" })
+    # A file the check leaves out.
+    assert noted?({}, { "lib/listed.rb" => LISTED })
+    assert noted?({}, { "lib/listed.rb" => "module Shop\n#{LISTED}end\n" })
+    refute noted?({}, { "lib/paging.rb" => "module Paging\n  def paging = send(name)\nend\n" })
+    refute noted?({}, { "lib/listed.rb" => "#{LISTED}send(ARGV.first)\n" })
+    refute noted?({}, { "lib/listed.rb" => LISTED.sub("public_send(list_name)", "on(owner) { send(list_name) }") })
+    refute noted?({}, { "lib/listed.rb" => LISTED.sub("  def n", "  class Any < Orders\n    def go = send(name)\n  end\n  def n") })
   end
 end

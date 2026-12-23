@@ -31,6 +31,18 @@ module Sigfactory
     # : (Array[Prism::Node], Array[Facts::Controller]) -> Set[String]
     def self.names: (Array[Prism::Node], Array[Facts::Controller]) -> Set[String]
 
+    # The outermost modules of a tree that are among the names and open no
+    # class, each with the name of what stands around it.
+    # @rbs tree: Prism::Node
+    # @rbs names: Set[String]
+    # @rbs around: String
+    # : (Prism::Node, Set[String], ?String) -> Array[[Prism::Node, String]]
+    def self.nodes: (Prism::Node, Set[String], ?String) -> Array[[ Prism::Node, String ]]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.classes?: (Prism::Node) -> bool
+
     # The name of the module that the node opens in the one around it.
     # @rbs node: Prism::ModuleNode | Prism::ClassNode
     # @rbs around: String

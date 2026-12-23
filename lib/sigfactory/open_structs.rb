@@ -13,14 +13,19 @@ module Sigfactory
   #
   # Only keywords written out as names count, and only of Ruby's own class: a
   # text of the app that opens OpenStruct, gives the constant another value,
-  # or may define a `new` or an `initialize` there keeps the refusal. What an
-  # OpenStruct answers afterwards is not asked here.
+  # or may define a `new` or an `initialize` there keeps the refusal.
+  #
+  # It finds the refusals of what an OpenStruct answers too, as `label.name`
+  # and `label.color = "dark"`. It takes any name with no argument, giving
+  # nil for one it does not hold, and any name with `=`, which no signature
+  # says. `label.name(2)` raises and stays refused.
   #
   # It is pure: a diagnostic, the text of its file, and the texts of the app
   # in. It knows Prism and nothing of Steep or files.
   class OpenStructs
     NAME = "OpenStruct" #: String
     REFUSED = "Ruby::UnexpectedKeywordArgument" #: String
+    MISSING = /\AType `::OpenStruct` does not have method/ #: Regexp
 
     # @rbs @texts: ^() -> Hash[String, String]
     # @rbs @text: ^(String) -> String?
@@ -47,7 +52,30 @@ module Sigfactory
       text.include?(NAME) && given?(Prism.parse(text).value, [diagnostic.line, diagnostic.column]) && !own?
     end
 
+    # Whether the diagnostic refuses a method that an OpenStruct answers with
+    # what it holds.
+    # @rbs diagnostic: Diagnostic
+    #: (Diagnostic) -> bool
+    def answered?(diagnostic)
+      return false unless diagnostic.id == "Ruby::NoMethod" && diagnostic.message.match?(MISSING)
+
+      held?(Prism.parse(@text.call(diagnostic.path) || "").value, [diagnostic.line, diagnostic.column]) && !own?
+    end
+
     private
+
+    # Whether the name at the place is called with nothing, or written to.
+    # @rbs node: Prism::Node
+    # @rbs at: [Integer, Integer]
+    #: (Prism::Node, [Integer, Integer]) -> bool
+    def held?(node, at)
+      if node.is_a?(Prism::CallNode) && (name = node.message_loc) && name.start_line == at.first
+        # The checker puts a refused write on its `=`.
+        return true if node.attribute_write? && (value = node.arguments&.location) && at.last.between?(name.start_character_column, value.start_character_column - 1)
+        return node.arguments.nil? && !node.block.is_a?(Prism::BlockArgumentNode) if name.start_character_column == at.last
+      end
+      node.compact_child_nodes.any? { held?(_1, at) }
+    end
 
     # Whether the place is one of the keywords of an `OpenStruct.new` that
     # is given nothing but keywords, each with its name written out.

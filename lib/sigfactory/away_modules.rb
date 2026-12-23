@@ -51,6 +51,28 @@ module Sigfactory
       defs.reject { |name, own| own.empty? || own.intersect?(answered) || used.include?(last(name)) }.keys.to_set
     end
 
+    # The outermost modules of a tree that are among the names and open no
+    # class, each with the name of what stands around it.
+    # @rbs tree: Prism::Node
+    # @rbs names: Set[String]
+    # @rbs around: String
+    #: (Prism::Node, Set[String], ?String) -> Array[[Prism::Node, String]]
+    def self.nodes(tree, names, around = "")
+      return [] if names.empty?
+
+      name = around
+      if tree.is_a?(Prism::ModuleNode) || tree.is_a?(Prism::ClassNode)
+        name = opened(tree, around)
+        return [[tree, around]] if names.include?(name) && !classes?(tree)
+      end
+      tree.compact_child_nodes.flat_map { nodes(_1, names, name) }
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.classes?(node) = node.is_a?(Prism::ClassNode) || node.is_a?(Prism::SingletonClassNode) || node.compact_child_nodes.any? { classes?(_1) }
+    private_class_method :classes?
+
     # The name of the module that the node opens in the one around it.
     # @rbs node: Prism::ModuleNode | Prism::ClassNode
     # @rbs around: String

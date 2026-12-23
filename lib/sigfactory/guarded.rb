@@ -161,11 +161,14 @@ module Sigfactory
     def self.unwalked(files, others = {}, controllers: [])
       found = Set.new #: Set[Symbol?]
       apart = Assigned.run(others).values.map { Prism.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
-      apart.each { called_on_self(_1, nil, found) }
-      trees = files.values.map { Prism.parse(_1).value }
+      trees = files.values.map { Prism.parse(_1).value } #: Array[Prism::Node]
       away = controllers.empty? ? Set.new : AwayModules.names(trees + apart, controllers) #: Set[String]
-      trees.each do |tree|
-        pending = [[tree, false, "", false]] #: Array[[Prism::Node, bool, String, bool]]
+      # No other reader sees the classes of a file the check leaves out, so
+      # an away module that holds one is read whole, as the rest of the file.
+      alone = apart.flat_map { AwayModules.nodes(_1, away) } #: Array[[Prism::Node, String]]
+      apart.each { called_on_self(_1, nil, found, without: alone.map(&:first)) }
+      [*trees.map { [_1, ""] }, *alone].each do |tree, outside|
+        pending = [[tree, false, outside, false]] #: Array[[Prism::Node, bool, String, bool]]
         until pending.empty?
           pair = pending.pop or break
           node, in_class, around, off = pair
@@ -207,15 +210,18 @@ module Sigfactory
     # super in the def of the name within, and through a send or a method
     # object. A class method runs with its class as self, which is no
     # controller's object: `new` in `def self.parse` is not the action. A
-    # block in it may run on any object.
+    # block in it may run on any object. The nodes of without are not read.
     # @rbs node: Prism::Node
     # @rbs within: Symbol?
     # @rbs found: Set[Symbol?]
-    #: (Prism::Node, Symbol?, Set[Symbol?]) -> void
-    def self.called_on_self(node, within, found)
+    # @rbs without: Array[Prism::Node]
+    #: (Prism::Node, Symbol?, Set[Symbol?], ?without: Array[Prism::Node]) -> void
+    def self.called_on_self(node, within, found, without: [])
       pending = [[node, :object]] #: Array[[Prism::Node, Symbol]]
       while (pair = pending.pop)
         child, place = pair
+        next if without.any? { _1.equal?(child) }
+
         case child
         when Prism::ClassNode, Prism::ModuleNode then place = :body
         when Prism::DefNode then place = place == :body && child.receiver.is_a?(Prism::SelfNode) ? :class : :object

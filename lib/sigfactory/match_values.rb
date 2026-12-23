@@ -112,6 +112,26 @@ module Sigfactory
       !inside.nil? && open.one? && !open.fetch(0)[2]
     end
 
+    # How many groups a pattern has, or nil where the text does not settle
+    # it. The source is read without the x flag.
+    # @rbs source: String
+    #: (String) -> Integer?
+    def self.groups(source)
+      return if UNREAD.match?(source)
+
+      count = 0
+      at = 0
+      while at < source.size
+        case source[at]
+        when "\\" then at += 1
+        when "[" then at = class_end(source, at) || (return)
+        when "(" then count += 1 if source[at + 1] != "?"
+        end
+        at += 1
+      end
+      count
+    end
+
     # Where the `[` at the place ends.
     # @rbs source: String
     # @rbs at: Integer

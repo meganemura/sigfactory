@@ -65,6 +65,12 @@ module Sigfactory
     # : (String, Integer) -> bool
     def self.always?: (String, Integer) -> bool
 
+    # How many groups a pattern has, or nil where the text does not settle
+    # it. The source is read without the x flag.
+    # @rbs source: String
+    # : (String) -> Integer?
+    def self.groups: (String) -> Integer?
+
     # Where the `[` at the place ends.
     # @rbs source: String
     # @rbs at: Integer
