@@ -4,9 +4,9 @@ require "test_helper"
 require "tmpdir"
 
 # With SIGFACTORY_CLOSED_WORLD=1, a parameter of a public method takes the
-# union of what every call passes, where no text that a library or Ruby holds
-# spells the method's name. The classes here are invented; the shop boots
-# with them. Each method's name says why its parameter has a type, or has none.
+# union of what every call passes, where no text of a library or of Ruby may
+# run the method with an argument. The classes here are invented; the shop
+# boots with them. Each method's name says why its parameter has a type, or has none.
 class PublicCallersTest < Minitest::Test
   PACKER = <<~RUBY
     class CratePacker
@@ -45,6 +45,9 @@ class PublicCallersTest < Minitest::Test
       def self.packed_on_the_class(size) = size
 
       def deliver(size) = size
+
+      # The libraries call only methods of this name that take nothing.
+      def verified?(size) = size
 
       def coerce(size) = size
 
@@ -92,6 +95,7 @@ class PublicCallersTest < Minitest::Test
         packer.packed_and_overridden(1)
         CratePacker.packed_on_the_class(1)
         packer.deliver(1)
+        packer.verified?(1)
         packer.coerce(1)
         packer[1]
       end
@@ -118,6 +122,7 @@ class PublicCallersTest < Minitest::Test
                      "packed_with_a_default" => "::Integer | ::String",
                      "packed_through_an_unknown_value" => "::Symbol",
                      "packed_as_an_unknown_value_is" => "::Integer",
+                     "verified?" => "::Integer",
                      "self.packed_on_the_class" => "::Integer" },
                    given(dir).reject { |_, type| type == "untyped" })
     ensure
@@ -204,7 +209,7 @@ class PublicCallersTest < Minitest::Test
     status, _out, err = Shop.sigfactory(dir, "rbs")
     assert_equal 0, status, err
     names.flat_map do |name|
-      File.read(File.join(dir, "sig/sigfactory/#{name}.rbs")).scan(/def ((?:self\.)?[\w\[\]]+): \(\??(.*?) size[,)]/)
+      File.read(File.join(dir, "sig/sigfactory/#{name}.rbs")).scan(/def ((?:self\.)?[\w\[\]?]+): \(\??(.*?) size[,)]/)
     end.to_h
   end
 end
