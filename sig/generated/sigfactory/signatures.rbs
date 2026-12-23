@@ -874,6 +874,10 @@ module Sigfactory
       # What a decision holds for a method that gives back its argument.
       GIVEN: Array[String]
 
+      @handed: Hash[String, Array[[ [ String, String ], String ]]]?
+
+      @facts: Facts
+
       @models: Hash[String, Model]
 
       @shared: Hash[String, Array[String]]
@@ -906,7 +910,7 @@ module Sigfactory
 
       @controller_tests: Set[String]
 
-      @tested_routes: Array[String]?
+      @mixing: Hash[String, Array[Facts::Namespace]]?
 
       @library_runs: Hash[String, Array[Facts::LibraryRun]]?
 
@@ -940,7 +944,7 @@ module Sigfactory
 
       @library: Hash[String, Facts::Outside]
 
-      @facts: Facts
+      @tested_routes: Array[String]?
 
       @record_hosts: Set[String]?
 
@@ -1332,6 +1336,11 @@ module Sigfactory
       # @rbs name: String
       # : (String) -> String?
       def handed_type: (String) -> String?
+
+      # The classes and modules that include or prepend the module named.
+      # @rbs name: String
+      # : (String) -> Array[Facts::Namespace]
+      def mixing: (String) -> Array[Facts::Namespace]
 
       # The modules of Action View that ActionView::Base holds and declares
       # itself. A helper module that includes one of them again, as a gem's

@@ -1,0 +1,1 @@
+- `sigfactory rbs` with `Sigfactory.infer_types = true` takes about a third less time on an app with a few hundred classes, 407 seconds where it took 625 on one of about 780 parameters. Each round searched the names, the views, and the mixins of the whole project again for every parameter. The types it writes are the same.
