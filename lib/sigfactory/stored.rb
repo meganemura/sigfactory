@@ -6,7 +6,6 @@ require "set"
 require_relative "mentions"
 require_relative "needs"
 require_relative "results"
-require_relative "ruby_calls"
 
 module Sigfactory
   # The parameters that a method keeps in an instance variable, as
@@ -38,9 +37,6 @@ module Sigfactory
     # Calls that read a variable of an object by a name, or read them all.
     BY_NAME = %i[instance_variable_get instance_variables instance_values instance_variable_names].to_set.freeze #: Set[Symbol]
 
-    # Calls of a method by a name, or of a block that someone kept.
-    INDIRECT = (%i[send public_send __send__ method public_method instance_method to_proc call yield binding] + Mentions::ELSEWHERE.to_a).to_set.freeze #: Set[Symbol]
-
     attr_reader :methods #: Hash[String, Array[Needs::Method]]
 
     # @rbs @stores: Array[Store]
@@ -50,10 +46,9 @@ module Sigfactory
     # @rbs @publics: ^(String) -> Array[String]
     # @rbs @texts: Array[String]
     # @rbs @mentions: Mentions
-    # @rbs @on_their_own: Set[[Symbol, bool]]?
     # @rbs @called: Hash[String, Set[Symbol]]?
     # @rbs @told: Hash[String, Set[Symbol]]?
-    # @rbs @named: Hash[String, Array[Needs::Method]]?
+    # @rbs @passing: Hash[String, Set[Symbol]]?
     # @rbs @run: Hash[Prism::node, Store]
     # @rbs @kept: Hash[Prism::node, Store]
     # @rbs @found: Hash[[String, Symbol], Array[Needs::Method]?]?
@@ -169,7 +164,7 @@ module Sigfactory
       initializes = @stores.any? && initialized_again?
       @stores.each do |store|
         @kept[store.node] = store
-        @run[store.node] = store unless store.method.node.name == :initialize ? initializes : again?(store.method)
+        @run[store.node] = store unless store.method.node.name == :initialize && initializes
       end
     end
 
@@ -181,6 +176,17 @@ module Sigfactory
       return [] if @run.empty?
 
       Stored.pairs(node).filter_map { |target, value| [target.name, value] if @run.key?(target) }
+    end
+
+    # The variables of a class that a method stores in which may run again on
+    # the same object. Who may start it is no list that ends (a library runs
+    # `done=` for `assign_attributes(done: true)`), so a read of one is a
+    # read of the parameter only until some code has run (Needs::Way). An
+    # initialize runs once.
+    #: (String owner) -> Set[Symbol]
+    def passing(owner)
+      known = @passing ||= {} #: Hash[String, Set[Symbol]]
+      known[owner] ||= @run.values.select { |store| store.method.node.name != :initialize && (@family.call(store.owner)&.include?(owner) != false) }.to_set(&:variable)
     end
 
     # The variable that a call on self gives back, where every method it may
@@ -445,98 +451,6 @@ module Sigfactory
         end
         found
       end
-    end
-
-    # Whether a run of the method may run it again on the same object before
-    # it ends. The variable may then hold another value. It goes by the
-    # places that spell the method's name. One in no def of a class may run
-    # at any time, as an alias, a block, or a string of code does. One in a
-    # def counts where the run may reach that def: by its name, whoever
-    # answers, or since Ruby or a library calls it by itself. A call whose
-    # name the text does not give, and code that got the object, count too.
-    #: (Needs::Method method) -> bool
-    def again?(method)
-      name = method.node.name
-      return true if by_itself?(name) || !method.node.parameters&.block.nil? || @mentions.made.include?(name) || @mentions.coded.include?(name)
-      return true if @mentions.calls.fetch(name, []).any? { _1.spot.nil? || _1.loose }
-
-      reached = Set.new #: Set[[Symbol, bool]]
-      waiting = [method] #: Array[Needs::Method]
-      while (current = waiting.pop)
-        called = [] #: Array[[Symbol, bool]]
-        # `super` runs another def of the name, once.
-        above = [] #: Array[[Symbol, bool]]
-        Stored.each_node(current.node) do |node|
-          return true if hands_on?(node) || (current.equal?(method) && node.is_a?(Prism::YieldNode))
-
-          called.concat(names_in(node))
-          above << [current.node.name, false] if node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
-        end
-        return true if called.include?([name, false])
-
-        called.concat(above)
-        called.each { |each, on_class| waiting.concat(defs_named(each, on_class)) if reached.add?([each, on_class]) }
-      end
-      on_their_own.include?([name, false])
-    end
-
-    # Whether Ruby or a library may call a method of the name with no text
-    # that says so where it does: a hook, a conversion, or a callback that a
-    # class names.
-    #: (Symbol name) -> bool
-    def by_itself?(name) = RubyCalls.may_call?(name) || name == :method_missing || name == :respond_to_missing?
-
-    # The defs that a call of a name may run. On a class of the app it runs
-    # one of the class itself, or of a module that may be one of its own.
-    # What a mailer does with the name runs on an object that it makes then.
-    #: (Symbol name, bool on_class) -> Array[Needs::Method]
-    def defs_named(name, on_class)
-      named = @named ||= @methods.values.flatten.group_by { _1.node.name.to_s }
-      found = named[name.to_s] || []
-      on_class ? found.select { |each| (parts = each.key.partition("#"))[1].empty? || module?(parts.fetch(0)) } : found
-    end
-
-    # Every name that the defs which run by themselves may call, and those
-    # that these call, each with whether it is called on a class.
-    #: () -> Set[[Symbol, bool]]
-    def on_their_own
-      @on_their_own ||= begin
-        found = Set.new #: Set[[Symbol, bool]]
-        waiting = @methods.values.flatten.select { |each| by_itself?(each.node.name) || @mentions.outside.include?(each.node.name) } #: Array[Needs::Method]
-        while (current = waiting.pop)
-          Stored.each_node(current.node) do |node|
-            names_in(node).each { |each, on_class| waiting.concat(defs_named(each, on_class)) if found.add?([each, on_class]) }
-          end
-        end
-        found
-      end #: Set[[Symbol, bool]]
-    end
-
-    # Whether a node calls something that the text does not name, or gives
-    # self to someone.
-    #: (Prism::node node) -> bool
-    def hands_on?(node)
-      return INDIRECT.include?(node.name) && !constant?(node.receiver) || (node.arguments&.arguments || []).any?(Prism::SelfNode) if node.is_a?(Prism::CallNode)
-
-      !node.is_a?(Prism::ArgumentsNode) && node.compact_child_nodes.any?(Prism::SelfNode)
-    end
-
-    #: (Prism::node? node) -> bool
-    def constant?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
-
-    # The names of the methods that a node may call, each with whether it is
-    # called on a class of the app. A symbol may be the name of one, as
-    # `after(:save)` has.
-    #: (Prism::node node) -> Array[[Symbol, bool]]
-    def names_in(node)
-      found = case node
-              when Prism::CallNode then return [[node.name, @mentions.a_class?(node.receiver)]]
-              when Prism::SymbolNode, Prism::StringNode then [node.unescaped.scrub.to_sym]
-              when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then [node.read_name, node.write_name]
-              when Prism::CallTargetNode then [node.name]
-              else []
-              end #: Array[Symbol]
-      found.map { |name| [name, false] }
     end
   end
 end

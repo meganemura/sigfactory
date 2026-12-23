@@ -6,8 +6,7 @@ module Sigfactory
   # class around it. It is pure: the texts in, the places out. It knows Prism
   # and nothing of the checker, files, or Rails.
   #
-  # Stored asks it who may run a method again and who else may read a
-  # variable. A list of the ways to do so is never whole (an alias, a def in
+  # Stored asks it who may read a variable. A list of the ways to do so is never whole (an alias, a def in
   # a block, a string of code), so it goes by the places: one that is not
   # known to be harmless counts.
   class Mentions
@@ -47,13 +46,9 @@ module Sigfactory
     # Calls that take a method away from who may call it.
     HIDERS: Set[Symbol]
 
-    attr_reader calls: Hash[Symbol, Array[Around]]
-
     attr_reader bare: Hash[Symbol, Array[Around]]
 
     attr_reader reads: Hash[Symbol, Array[Around]]
-
-    attr_reader outside: Set[Symbol]
 
     attr_reader variables: Set[Symbol]
 
@@ -69,8 +64,6 @@ module Sigfactory
 
     attr_reader modules: Set[String]
 
-    @classes: Set[String]
-
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> void
     def initialize: (Hash[String, String]) -> void
@@ -82,11 +75,6 @@ module Sigfactory
 
     # : (String name) -> String
     def last: (String name) -> String
-
-    # Whether a receiver is a class or a module that the app defines, which is
-    # no object that keeps a parameter.
-    # : (Prism::node? node) -> bool
-    def a_class?: (Prism::node? node) -> bool
 
     private
 
@@ -117,12 +105,12 @@ module Sigfactory
     def aliased: (Prism::AliasMethodNode node) -> void
 
     # A symbol, or a string that may be a name.
-    # : (String word, Around around) -> void
-    def spell: (String word, Around around) -> void
+    # : (String word) -> void
+    def spell: (String word) -> void
 
     # A string that defines a method, or names a variable, is code to someone.
     # What `"#{@x}"` reads is a part of the code around it.
-    # : (Prism::StringNode | Prism::InterpolatedStringNode node, Around around) -> void
-    def text: (Prism::StringNode | Prism::InterpolatedStringNode node, Around around) -> void
+    # : (Prism::StringNode | Prism::InterpolatedStringNode node) -> void
+    def text: (Prism::StringNode | Prism::InterpolatedStringNode node) -> void
   end
 end

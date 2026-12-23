@@ -70,21 +70,39 @@ module Sigfactory
     # What a way through the body has asked so far. asked is nil on a way
     # that no run ends on. names holds the locals that hold the parameter.
     # quiet says that no call but the ones on the parameter ran before.
-    # ended holds what a way that stopped had asked by then.
+    # ended holds what a way that stopped had asked by then. passing holds the
+    # variables that a second run of the method that wrote them may write
+    # again, and stale the names that may hold another value since some code
+    # has run: a read of one asks nothing for sure.
     class Way
       attr_accessor asked: Hash[String, bool]?
 
       attr_accessor names: Set[Symbol]
 
-      attr_accessor quiet: bool
+      attr_reader quiet: bool
+
+      attr_accessor stale: Set[Symbol]
+
+      attr_reader passing: Set[Symbol]
 
       attr_accessor ended: Hash[String, bool]
 
-      # : (Hash[String, bool]? asked, Set[Symbol] names, bool quiet, ?Hash[String, bool] ended) -> void
-      def initialize: (Hash[String, bool]? asked, Set[Symbol] names, bool quiet, ?Hash[String, bool] ended) -> void
+      @quiet: bool
+
+      # : (Hash[String, bool]? asked, Set[Symbol] names, bool quiet, ?Hash[String, bool] ended, ?passing: Set[Symbol], ?stale: Set[Symbol]) -> void
+      def initialize: (Hash[String, bool]? asked, Set[Symbol] names, bool quiet, ?Hash[String, bool] ended, ?passing: Set[Symbol], ?stale: Set[Symbol]) -> void
 
       # : () -> Way
       def copy: () -> Way
+
+      # Code that the text does not show may have run, the parameter's own
+      # methods aside.
+      # : (bool value) -> bool
+      def quiet=: (bool value) -> bool
+
+      # Some code has run, and may have run the method that stores again.
+      # : () -> void
+      def stir: () -> void
 
       # : () -> bool
       def ended?: () -> bool
@@ -132,6 +150,10 @@ module Sigfactory
 
       # The calls with no receiver that no run ends normally after.
       RAISES: Array[Symbol]
+
+      # The calls on any value that run no code of the app, where the app
+      # gives the name no method of its own.
+      QUESTIONS: Array[Symbol]
 
       # The nodes that run no code of anyone's: literals and reads.
       STILL: Array[singleton(Prism::Node)]
@@ -252,11 +274,21 @@ module Sigfactory
       # : (Prism::node node, Way way) -> void
       def lose: (Prism::node node, Way way) -> void
 
-      # : (Symbol name, Way way, ?first: bool, ?on: Prism::CallNode?) -> void
-      def ask: (Symbol name, Way way, ?first: bool, ?on: Prism::CallNode?) -> void
+      # sure says that the value is the parameter's, and not maybe another one
+      # that a variable holds by now.
+      # : (Symbol name, Way way, ?first: bool, ?on: Prism::CallNode?, ?sure: bool) -> void
+      def ask: (Symbol name, Way way, ?first: bool, ?on: Prism::CallNode?, ?sure: bool) -> void
 
-      # : (Symbol name, bool held, Way way) -> void
-      def give: (Symbol name, bool held, Way way) -> void
+      # : (Symbol name, bool held, Way way, ?stale: bool) -> void
+      def give: (Symbol name, bool held, Way way, ?stale: bool) -> void
+
+      # Whether a value that holds the parameter may be another one by now.
+      # : (Prism::node node, Way way) -> bool
+      def stale?: (Prism::node node, Way way) -> bool
+
+      # Whether a key of a hash is one whose hash is Ruby's own.
+      # : (Prism::node node) -> bool
+      def plain_key?: (Prism::node node) -> bool
 
       # : (Prism::node node, Way way) -> bool
       def holds?: (Prism::node node, Way way) -> bool
@@ -287,6 +319,7 @@ module Sigfactory
     # (Stored): stored knows the writes, reader the variable that a call on
     # self gives back, and asks what the methods that a call reaches ask of
     # the variables, where the call is on self or on the object just made.
+    # passing holds the variables that code which runs may write again.
     class Through < Data
       attr_reader stored(): Stored
 
@@ -294,12 +327,14 @@ module Sigfactory
 
       attr_reader asks(): ^(Prism::CallNode, Set[Symbol], ^(Prism::node) -> bool) -> Hash[String, bool]
 
-      def self.new: (Stored stored, ^(Prism::CallNode) -> Symbol? reader, ^(Prism::CallNode, Set[Symbol], ^(Prism::node) -> bool) -> Hash[String, bool] asks) -> instance
-                  | (stored: Stored, reader: ^(Prism::CallNode) -> Symbol?, asks: ^(Prism::CallNode, Set[Symbol], ^(Prism::node) -> bool) -> Hash[String, bool]) -> instance
+      attr_reader passing(): Set[Symbol]
 
-      def self.members: () -> [ :stored, :reader, :asks ]
+      def self.new: (Stored stored, ^(Prism::CallNode) -> Symbol? reader, ^(Prism::CallNode, Set[Symbol], ^(Prism::node) -> bool) -> Hash[String, bool] asks, Set[Symbol] passing) -> instance
+                  | (stored: Stored, reader: ^(Prism::CallNode) -> Symbol?, asks: ^(Prism::CallNode, Set[Symbol], ^(Prism::node) -> bool) -> Hash[String, bool], passing: Set[Symbol]) -> instance
 
-      def members: () -> [ :stored, :reader, :asks ]
+      def self.members: () -> [ :stored, :reader, :asks, :passing ]
+
+      def members: () -> [ :stored, :reader, :asks, :passing ]
     end
 
     # The locals that a part of a body writes, in blocks and patterns too.

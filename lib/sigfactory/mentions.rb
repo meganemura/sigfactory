@@ -3,7 +3,6 @@
 
 require "prism"
 require "set"
-require_relative "ruby_calls"
 
 module Sigfactory
   # Where the texts of the app spell a name: each call, symbol, alias, word of
@@ -11,8 +10,7 @@ module Sigfactory
   # class around it. It is pure: the texts in, the places out. It knows Prism
   # and nothing of the checker, files, or Rails.
   #
-  # Stored asks it who may run a method again and who else may read a
-  # variable. A list of the ways to do so is never whole (an alias, a def in
+  # Stored asks it who may read a variable. A list of the ways to do so is never whole (an alias, a def in
   # a block, a string of code), so it goes by the places: one that is not
   # known to be harmless counts.
   class Mentions
@@ -41,10 +39,8 @@ module Sigfactory
     # Calls that take a method away from who may call it.
     HIDERS = %i[private protected private_class_method undef_method remove_method].to_set.freeze #: Set[Symbol]
 
-    attr_reader :calls #: Hash[Symbol, Array[Around]] -- the places that call a name or spell it, but on a class of the app
     attr_reader :bare #: Hash[Symbol, Array[Around]] -- those that call it on self, with no argument
     attr_reader :reads #: Hash[Symbol, Array[Around]] -- the reads of an instance variable
-    attr_reader :outside #: Set[Symbol] -- the names in the symbols and strings that stand in no def
     attr_reader :variables #: Set[Symbol] -- the instance variables that a symbol, a string, or a string of code spells
     attr_reader :coded #: Set[Symbol] -- the words of the strings of code
     attr_reader :made #: Set[Symbol] -- the methods that something else than a def in the body of a class makes
@@ -54,15 +50,11 @@ module Sigfactory
 
     attr_reader :modules #: Set[String] -- the modules that the texts open
 
-    # @rbs @classes: Set[String]
-
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> void
     def initialize(texts)
-      @calls = Hash.new { |hash, key| hash[key] = [] }
       @bare = Hash.new { |hash, key| hash[key] = [] }
       @reads = Hash.new { |hash, key| hash[key] = [] }
-      @outside = Set.new
       @variables = Set.new
       @coded = Set.new
       @made = Set.new
@@ -71,7 +63,6 @@ module Sigfactory
       @delegating = Set.new
       @modules = Set.new
       trees = texts.transform_values { Prism.parse(_1).value }
-      @classes = Set.new
       trees.each_value { |tree| classes_in(tree) }
       top = Around.new(owner: nil, module: false, spot: nil, name: nil, loose: false)
       trees.each { |path, tree| walk(tree, path, top, true) }
@@ -93,11 +84,6 @@ module Sigfactory
     #: (String name) -> String
     def last(name) = name[/\w+\z/].to_s
 
-    # Whether a receiver is a class or a module that the app defines, which is
-    # no object that keeps a parameter.
-    #: (Prism::node? node) -> bool
-    def a_class?(node) = (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && @classes.include?(node.name.to_s)
-
     private
 
     #: (Prism::node tree) -> void
@@ -106,10 +92,8 @@ module Sigfactory
       while (node = queue.pop)
         case node
         when Prism::ClassNode
-          @classes << node.name.to_s
           above = node.superclass
           @above[node.name.to_s] << last(above.slice) if above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode)
-        when Prism::ModuleNode then @classes << node.name.to_s
         end
         queue.concat(node.compact_child_nodes)
       end
@@ -141,20 +125,15 @@ module Sigfactory
       when Prism::InstanceVariableReadNode then @reads[node.name] << around
       when Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode then @reads[node.name] << around
       when Prism::AliasMethodNode then aliased(node)
-      when Prism::SymbolNode then spell(node.unescaped, around)
+      when Prism::SymbolNode then spell(node.unescaped)
       when Prism::AssocNode
-        # The key of a hash names no method that someone runs by the name, as
-        # `task report: :environment` shows. It may still be read as one.
-        key = node.key
-        if key.is_a?(Prism::SymbolNode)
-          @calls[key.unescaped.scrub.to_sym] << around
+        # The key of a hash names no variable that someone reads.
+        if node.key.is_a?(Prism::SymbolNode)
           walk(node.value, path, around, static)
           return
         end
-      when Prism::StringNode, Prism::InterpolatedStringNode then text(node, around)
+      when Prism::StringNode, Prism::InterpolatedStringNode then text(node)
       when Prism::UndefNode then node.names.each { |each| @hidden[last(around.owner.to_s)] << each.unescaped.scrub.to_sym if each.is_a?(Prism::SymbolNode) }
-      when Prism::CallTargetNode then @calls[node.name] << around
-      when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then [node.read_name, node.write_name].each { @calls[_1] << around }
       when Prism::CallNode
         call(node, around)
         return if ATTRIBUTES.include?(node.name) && node.receiver.nil? && !holds_def?(node)
@@ -180,7 +159,6 @@ module Sigfactory
       @made << words.fetch(0) if DEFINERS.include?(node.name) && !words.empty?
       @hidden[last(around.owner.to_s)].merge(words) if HIDERS.include?(node.name)
       @delegating << last(around.owner.to_s) if node.name.to_s.include?("deleg") && constant_in?(arguments)
-      @calls[node.name] << around unless a_class?(receiver)
       @bare[node.name] << around if (receiver.nil? || receiver.is_a?(Prism::SelfNode)) && arguments.empty?
     end
 
@@ -205,20 +183,17 @@ module Sigfactory
     end
 
     # A symbol, or a string that may be a name.
-    #: (String word, Around around) -> void
-    def spell(word, around)
+    #: (String word) -> void
+    def spell(word)
       word = word.scrub
-      name = word.to_sym
-      @variables << name if word.start_with?("@")
-      @calls[name] << around
-      @outside << name if around.spot.nil?
+      @variables << word.to_sym if word.start_with?("@")
     end
 
     # A string that defines a method, or names a variable, is code to someone.
     # What `"#{@x}"` reads is a part of the code around it.
-    #: (Prism::StringNode | Prism::InterpolatedStringNode node, Around around) -> void
-    def text(node, around)
-      spell(node.unescaped, around) if node.is_a?(Prism::StringNode)
+    #: (Prism::StringNode | Prism::InterpolatedStringNode node) -> void
+    def text(node)
+      spell(node.unescaped) if node.is_a?(Prism::StringNode)
       plain = (node.is_a?(Prism::StringNode) ? node.unescaped : node.parts.map { _1.is_a?(Prism::StringNode) ? _1.unescaped : " " }.join).scrub
       code = plain.match?(/\bdef\b/)
       return unless code || plain.match?(/@[a-z_]/)

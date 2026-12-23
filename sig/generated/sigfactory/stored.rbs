@@ -41,9 +41,6 @@ module Sigfactory
     # Calls that read a variable of an object by a name, or read them all.
     BY_NAME: Set[Symbol]
 
-    # Calls of a method by a name, or of a block that someone kept.
-    INDIRECT: Set[Symbol]
-
     attr_reader methods: Hash[String, Array[Needs::Method]]
 
     @stores: Array[Store]
@@ -60,13 +57,11 @@ module Sigfactory
 
     @mentions: Mentions
 
-    @on_their_own: Set[[ Symbol, bool ]]?
-
     @called: Hash[String, Set[Symbol]]?
 
     @told: Hash[String, Set[Symbol]]?
 
-    @named: Hash[String, Array[Needs::Method]]?
+    @passing: Hash[String, Set[Symbol]]?
 
     @run: Hash[Prism::node, Store]
 
@@ -127,6 +122,14 @@ module Sigfactory
     # parameter.
     # : (Prism::node node) -> Array[[Symbol, Prism::node]]
     def written: (Prism::node node) -> Array[[ Symbol, Prism::node ]]
+
+    # The variables of a class that a method stores in which may run again on
+    # the same object. Who may start it is no list that ends (a library runs
+    # `done=` for `assign_attributes(done: true)`), so a read of one is a
+    # read of the parameter only until some code has run (Needs::Way). An
+    # initialize runs once.
+    # : (String owner) -> Set[Symbol]
+    def passing: (String owner) -> Set[Symbol]
 
     # The variable that a call on self gives back, where every method it may
     # reach is Ruby's own reader of it.
@@ -240,46 +243,5 @@ module Sigfactory
     # Whether some text may run an initialize a second time on an object.
     # : () -> bool
     def initialized_again?: () -> bool
-
-    # Whether a run of the method may run it again on the same object before
-    # it ends. The variable may then hold another value. It goes by the
-    # places that spell the method's name. One in no def of a class may run
-    # at any time, as an alias, a block, or a string of code does. One in a
-    # def counts where the run may reach that def: by its name, whoever
-    # answers, or since Ruby or a library calls it by itself. A call whose
-    # name the text does not give, and code that got the object, count too.
-    # : (Needs::Method method) -> bool
-    def again?: (Needs::Method method) -> bool
-
-    # Whether Ruby or a library may call a method of the name with no text
-    # that says so where it does: a hook, a conversion, or a callback that a
-    # class names.
-    # : (Symbol name) -> bool
-    def by_itself?: (Symbol name) -> bool
-
-    # The defs that a call of a name may run. On a class of the app it runs
-    # one of the class itself, or of a module that may be one of its own.
-    # What a mailer does with the name runs on an object that it makes then.
-    # : (Symbol name, bool on_class) -> Array[Needs::Method]
-    def defs_named: (Symbol name, bool on_class) -> Array[Needs::Method]
-
-    # Every name that the defs which run by themselves may call, and those
-    # that these call, each with whether it is called on a class.
-    # : () -> Set[[Symbol, bool]]
-    def on_their_own: () -> Set[[ Symbol, bool ]]
-
-    # Whether a node calls something that the text does not name, or gives
-    # self to someone.
-    # : (Prism::node node) -> bool
-    def hands_on?: (Prism::node node) -> bool
-
-    # : (Prism::node? node) -> bool
-    def constant?: (Prism::node? node) -> bool
-
-    # The names of the methods that a node may call, each with whether it is
-    # called on a class of the app. A symbol may be the name of one, as
-    # `after(:save)` has.
-    # : (Prism::node node) -> Array[[Symbol, bool]]
-    def names_in: (Prism::node node) -> Array[[ Symbol, bool ]]
   end
 end

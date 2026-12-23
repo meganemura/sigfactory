@@ -102,7 +102,16 @@ class StoredTest < Minitest::Test
       "def m(x)\n  @x = x\n  read\nend\ndef read\n  @x.title\nrescue NoMethodError\n  1\nend" => nil,
       "def m(x)\n  @x = x\n  read\nend\ndef read = catch(:a) { throw :a; @x.title }" => nil,
       "def m(x)\n  @x = x\n  read { return 1 }\nend\ndef read\n  yield\n  @x.title\nend" => nil,
-      "def m(x)\n  @x = x\n  [1].each { break }\n  @x.title\nend" => ["title"]
+      # Code that runs may store another value ahead of the read.
+      "def m(x)\n  @x = x\n  [1].each { break }\n  @x.title\nend" => nil,
+      "def m(x)\n  @x = x\n  other\n  @x.title\nend\ndef other = 1" => nil,
+      "def m(x)\n  @x = x\n  read\nend\ndef read\n  other\n  @x.title\nend\ndef other = 1" => nil,
+      "def m(x)\n  @x = x\n  y = Loaded\n  @x.title\nend" => nil,
+      "def m(x)\n  @x = x\n  y = { self => 1 }\n  @x.title\nend" => nil,
+      "def m(x)\n  @x = x\n  other\n  y = @x\n  y.title\nend\ndef other = 1" => nil,
+      "def m(x)\n  other\n  @x = x\n  y = @x\n  other\n  y.title\nend\ndef other = 1" => ["title"],
+      "def m(x)\n  @x = x\n  @x.title\n  @x.name\nend" => ["title"],
+      "def m(x)\n  @x = x\n  other\n  @x = x\n  @x.title\nend\ndef other = 1" => nil
     }.each do |body, expected|
       expected.nil? ? assert_nil(asked(klass(body), "Q#m x"), body) : assert_equal(expected, asked(klass(body), "Q#m x"), body)
       assert_raises(NoMethodError, body) { build(klass(body)).new.m(Blank.new) } if expected
@@ -118,10 +127,10 @@ class StoredTest < Minitest::Test
       "def m(x)\n  @x = x\n  instance_variable_set(:@x, \"\")\n  @x.upcase\nend",
       "def m(x)\n  @x = x\n  @x ||= \"\"\n  @x.upcase\nend",
       # The method runs again on the same object before the read.
-      "def m(x, again = true)\n  @x = x\n  m(\"\", false) if again\n  @x.upcase\nend",
-      "def m(x, again = true)\n  @x = x\n  n if again\n  @x.upcase\nend\ndef n = o\ndef o = m(\"\", false)",
-      "def m(x, again = true)\n  @x = x\n  send(:m, \"\", false) if again\n  @x.upcase\nend",
-      "def m(x, again = true)\n  @x = x\n  R.turn(self) if again\n  @x.upcase\nend",
+      "def m(x, again = true)\n  @x = x\n  m(\"\", false) if again.itself\n  @x.upcase\nend",
+      "def m(x, again = true)\n  @x = x\n  n if again.itself\n  @x.upcase\nend\ndef n = o\ndef o = m(\"\", false)",
+      "def m(x, again = true)\n  @x = x\n  send(:m, \"\", false) if again.itself\n  @x.upcase\nend",
+      "def m(x, again = true)\n  @x = x\n  R.turn(self) if again.itself\n  @x.upcase\nend",
       "def m(x, &block)\n  @x = x\n  block&.call\n  @x.upcase\nend",
       "def m(x)\n  @x = x\n  yield if block_given?\n  @x.upcase\nend",
       "def m(x)\n  @x = x\n  @hook&.call\n  @x.upcase\nend"
@@ -129,7 +138,8 @@ class StoredTest < Minitest::Test
     assert_nil asked("class Q\n  def m(x)\n    @x = x\n    n\n    @x.upcase\n  end\n  def n = nil\nend\nclass P < Q\n  def n = @x = \"\"\nend\n", "Q#m x", below: { "P" => "Q" })
   end
 
-  # The method runs again through a place that names it in no plain call.
+  # The method runs again by a way that names it in no plain call, or that a
+  # library goes.
   def test_a_method_that_runs_again_by_another_way
     again = "def m(x)\n  @x = x\n  if @done.nil?\n    @done = 1\n    GO\n  end\n  @x.upcase\nend\n"
     {
@@ -145,7 +155,8 @@ class StoredTest < Minitest::Test
         assert_equal "", build(source).new.m(Blank.new), source
       end
     end
-    assert_equal ["upcase"], asked(klass(again.sub("GO", "other") + "def other = to_s\ndef third = m(1)"), "Q#m x")
+    library = "def assign(all) = all.each { |name, value| public_send(\"#{name}=\", value) }\ndef done=(_)\n  m(\"\")\nend\n"
+    assert_nil asked(klass(again.sub("GO", "assign(done: true)")) + klass(library), "Q#m x")
   end
 
   # Another body answers the reader's name on some object of the class.
