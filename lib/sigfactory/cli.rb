@@ -39,7 +39,7 @@ module Sigfactory
              sigfactory check [--json | --format json] [--frozen] [--no-baseline] [PATH ...]
              sigfactory baseline
              sigfactory unchecked [--json] [PATH ...]
-             sigfactory untyped [--json] [--all | --roots | --lines]
+             sigfactory untyped [--json] [--all | --roots | --lines [--passed REPORT]]
              sigfactory assumed [--json] [PATH ...]
              sigfactory stats [--json] [--frozen] [--evidence PATH] [PATH ...]
              sigfactory templates DIR
@@ -78,12 +78,14 @@ module Sigfactory
       command, *args = argv
       options = { json: false, frozen: false, baseline: true, all: false } #: Hash[Symbol, bool]
       evidence = nil #: String?
+      passed = nil #: String?
       parser = OptionParser.new
       parser.on("--format FORMAT", %w[json]) { options[:json] = true } if command == "check"
       parser.on("--json") { options[:json] = true } if %w[facts check unchecked untyped assumed stats].include?(command)
       parser.on("--all") { options[:all] = true } if command == "untyped"
       parser.on("--roots") { options[:roots] = true } if command == "untyped"
       parser.on("--lines") { options[:lines] = true } if command == "untyped"
+      parser.on("--passed REPORT") { |value| passed = value } if command == "untyped"
       parser.on("--frozen") { options[:frozen] = true } if %w[check checked stats].include?(command)
       parser.on("--no-baseline") { options[:baseline] = false } if command == "check"
       parser.on("--evidence PATH") { |value| evidence = value } if command == "stats"
@@ -100,7 +102,8 @@ module Sigfactory
       when "unchecked" then unchecked(paths, json: options.fetch(:json))
       when "untyped"
         return usage if options.values_at(:roots, :lines, :all).count(true) > 1
-        return lines(json: options.fetch(:json)) if options[:lines]
+        return usage if passed && !options[:lines]
+        return lines(json: options.fetch(:json), passed:) if options[:lines]
 
         options[:roots] ? roots(json: options.fetch(:json)) : untyped(json: options.fetch(:json), all: options.fetch(:all))
       when "assumed" then assumed(paths, json: options.fetch(:json))
@@ -429,7 +432,7 @@ module Sigfactory
       end
       wanted = scope(paths, project, facts) or return 2
       checked = checked(project, facts, wanted, untyped: !shelf.nil?)
-      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, AnsweringClasses.new(facts) { outlines(project, facts) }))
+      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, AnsweringClasses.new(facts, ->(path) { text_of(path) }) { outlines(project, facts) }))
       found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
       report(result, json: json, shelf: !shelf.nil?, reads: reads)
@@ -569,6 +572,8 @@ module Sigfactory
       said.each { @out.puts _1 }
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
+      # The baseline holds what the next check finds, in the templates too.
+      read_templates(project, facts)
       unsaved = unsaved_code(project, facts)
       denied = denied_claims(declared, facts, sources)
       written = touched.count { File.file?(File.join(root, _1)) }
@@ -858,6 +863,15 @@ module Sigfactory
 
     end
 
+    # Hands the checker the app's templates and routes, each compiled to
+    # Ruby, unless config/sigfactory.rb turns them off.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Project, Facts) -> void
+    def read_templates(project, facts)
+      project.templating(Templates.read(facts, @workspace.contracts) + Templates.routes(facts)) if facts.check_templates
+    end
+
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
     # lines of the code that runs before a model's row is written, which
@@ -908,9 +922,7 @@ module Sigfactory
       @pure_results = decisions.methods.select { _1.pure && _1.type && !_1.singleton }.map { "#{_1.owner}##{_1.name}" }
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
-      # config/sigfactory.rb turns the templates on; until then the checker
-      # reads none of them, and a check prints what it printed before.
-      project.templating(Templates.read(facts, @workspace.contracts) + Templates.routes(facts)) if facts.check_templates
+      read_templates(project, facts)
       unsaved = note_code(project, facts, declared, sources, decisions)
       [project, facts, denied_claims(declared, facts, sources), unsaved, declared, sources, decisions]
     end
@@ -1156,7 +1168,7 @@ module Sigfactory
     #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose(project, facts, denied, unsaved, paths, untyped:)
       checked = checked(project, facts, paths, untyped: untyped)
-      explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, AnsweringClasses.new(facts) { outlines(project, facts) })
+      explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, AnsweringClasses.new(facts, ->(path) { text_of(path) }) { outlines(project, facts) })
     end
 
     # What the checker says of the files, without the refusals of a call on an
@@ -1469,9 +1481,18 @@ module Sigfactory
     # The methods where one line of RBS would settle the most calls, with
     # the line to start from. The tests count as callers and get no line.
     # A parameter that has a type is not where a call lost its own.
+    # passed is a file that `sigtap report --json` wrote: what the tests gave
+    # each parameter then stands beside the question.
     # @rbs json: bool
-    #: (json: bool) -> Integer
-    def lines(json:)
+    # @rbs passed: String?
+    #: (json: bool, ?passed: String?) -> Integer
+    def lines(json:, passed: nil)
+      begin
+        values = passed ? PassedValues.read(File.read(passed, encoding: "UTF-8")) : PassedValues.new
+      rescue SystemCallError, JSON::ParserError, KeyError => e
+        @err.puts "sigfactory: #{passed} is no report of sigtap (`sigtap run --untyped --dir DIR -- COMMAND`, then `sigtap report DIR --json`): #{e.message}"
+        return 2
+      end
       prepared = prepare(frozen: false) or return 2
       project, facts, _, _, declared, sources = prepared
       texts = ruby_texts(project).reject { |path, _| path.start_with?("test/", "spec/") }
@@ -1489,7 +1510,8 @@ module Sigfactory
       written = open.to_set { claimed(_1) }
       closed.each { |claim| methods[claimed(claim)]&.parameters&.each { settled << "#{claimed(claim)} #{_1.name}" } }
       advice = LineAdvice.new(texts, calls: project.calls(project.checked_files.select { _1.end_with?(".rb") }), methods:, results:, written:, settled:)
-      rows = advice.rows(project.classes_answering(advice.asks.values.uniq))
+      fitting = project.classes_answering(advice.asks.values.uniq)
+      rows = advice.rows(fitting, passed: values, plain: project.plain_classes(fitting.values.flatten | values.names))
       rows.each { |row| @out.puts(json ? JSON.generate(row.to_h) : row.to_s) }
       @err.puts "#{count(rows.sum(&:count), "call")} of #{advice.untyped_calls} with an untyped receiver lead back to a parameter; " \
                 "each count is the most a line can settle, since a call may meet the next untyped value behind it"

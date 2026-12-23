@@ -6,6 +6,7 @@ require "ripper"
 require "yaml"
 require_relative "inputs"
 require_relative "schema_file"
+require_relative "handed_locals"
 
 # Reads the facts of a booted Rails app: its models, each attribute's Ruby
 # types, its associations, enums, and scopes, the shape of every class and
@@ -80,13 +81,13 @@ module Sigfactory
   # @rbs!
   #   self.@check_templates: bool
 
-  @check_templates = false
+  @check_templates = true
 
   # Whether the checker reads the app's templates, each as a method of the
   # view of its controller or mailer, and sigfactory check prints what it
-  # finds there. config/sigfactory.rb turns it on:
+  # finds there. config/sigfactory.rb turns it off:
   #
-  #   Sigfactory.check_templates = true
+  #   Sigfactory.check_templates = false
   #
   # @rbs on: bool
   #: (bool) -> void
@@ -299,6 +300,28 @@ end
 
 #: () -> bool
 def self.active_model_type_attributes = @active_model_type_attributes
+
+# @rbs!
+#   self.@graphql_type_arguments: bool
+
+@graphql_type_arguments = false
+
+# Whether a keyword of a GraphQL mutation's or resolver's `resolve`, and a
+# reader of an input object, has the type that graphql-ruby hands it for
+# the argument the app declares. config/sigfactory.rb turns it on:
+#
+#   Sigfactory.graphql_type_arguments = true
+#
+# @rbs on: bool
+#: (bool) -> void
+def self.graphql_type_arguments=(on)
+  raise ArgumentError, "config/sigfactory.rb: graphql_type_arguments takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @graphql_type_arguments = on
+end
+
+#: () -> bool
+def self.graphql_type_arguments = @graphql_type_arguments
 
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
@@ -515,8 +538,9 @@ def self.active_model_type_attributes = @active_model_type_attributes
       object = application_object
       endpoints = endpoints(root)
       forms = forms(root)
+      graphql = graphql()
       facts = {
-        sigfactory: 93,
+        sigfactory: 94,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -535,7 +559,7 @@ def self.active_model_type_attributes = @active_model_type_attributes
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
                                                                     typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)] + endpoint_classes(endpoints) +
-                                                                    value_classes([{ attributes: (forms || []).flat_map { _1.fetch(:attributes) }, virtual_attributes: [] }])),
+                                                                    value_classes([{ attributes: (forms || []).flat_map { _1.fetch(:attributes) }, virtual_attributes: [] }]) + graphql_values(graphql) + graphql_definitions),
         referenced: referenced,
         indexed: indexed(reader, referenced || []),
         delegate_links: evidence&.links(models) || {},
@@ -564,7 +588,8 @@ def self.active_model_type_attributes = @active_model_type_attributes
         anonymous_concerns: anonymous_concerns(root, inputs),
         application_object: object,
         endpoints: endpoints,
-        forms: forms
+        forms: forms,
+        graphql: graphql
       }
       # After every other fact is read: asking an owner for a method can
       # load the owner, and the rest describes the app as it was booted.
@@ -631,6 +656,33 @@ def self.active_model_type_attributes = @active_model_type_attributes
 
       require_relative "forms"
       Forms.read(root)
+    end
+
+    # What the app's GraphQL schemas hand to each resolver and input object
+    # (GraphqlArguments), nil where the app does not ask for their types or
+    # has no schema.
+    #: () -> Hash[Symbol, untyped]?
+    def self.graphql
+      return nil unless Sigfactory.graphql_type_arguments
+
+      require_relative "graphql_arguments"
+      GraphqlArguments.read
+    end
+
+    # The classes that the arguments' types name.
+    # @rbs graphql: Hash[Symbol, untyped]?
+    #: (Hash[Symbol, untyped]?) -> Array[String]
+    def self.graphql_values(graphql)
+      return [] unless graphql
+
+      (graphql.fetch(:arguments) + graphql.fetch(:readers)).flat_map { _1.fetch(:reads) || [] }.grep(/\A::/).map { _1.delete_prefix("::") }.uniq
+    end
+
+    # What graphql-ruby runs the block of `field`, `argument`, and an enum's
+    # `value` on, whether the app asks for the types of the arguments or not.
+    #: () -> Array[String]
+    def self.graphql_definitions
+      defined?(::GraphQL::Schema::Field) ? ["GraphQL::Schema::Field", "GraphQL::Schema::Argument", "GraphQL::Schema::EnumValue"] : []
     end
 
     # The endpoints of the Grape APIs the app holds (Endpoints), nil where
@@ -2953,10 +3005,10 @@ def self.active_model_type_attributes = @active_model_type_attributes
       gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }
       ruby = RbConfig::CONFIG.values_at("rubylibdir", "rubyarchdir").compact.filter_map { real(_1) }.map { "#{_1}/" }
       own = "#{File.realpath(__dir__ || ".")}/"
-      # What a Proc, or an object of a class below it, asks for a method.
-      procs = ObjectSpace.each_object(Proc.singleton_class).flat_map { Module.instance_method(:ancestors).bind_call(_1) }.uniq.filter_map { Namespaces::MODULE_NAME.bind_call(_1) }.sort
-      $LOADED_FEATURES.sort.each do |feature|
-        next unless feature.end_with?(".rb") && (file = real(feature)) && !file.start_with?(own)
+      # Where a library file is, or nil for one that is not asked: the app's
+      # own, which FrameWrites reads, sigfactory's, and a prompt's.
+      placed = lambda do |file|
+        next if file.start_with?(own)
 
         dir, name = gems.select { file.start_with?(_1.first) }.max_by { _1.first.size }
         unless dir
@@ -2965,13 +3017,44 @@ def self.active_model_type_attributes = @active_model_type_attributes
           dir = ruby.find { file.start_with?(_1) } || "#{File.dirname(file)}/"
           name = file.delete_prefix(dir).split("/").first.to_s.delete_suffix(".rb")
         end
-        next if BindingUses::PROMPTS.include?(name)
+        "#{name} #{file.delete_prefix(dir)}" unless BindingUses::PROMPTS.include?(name)
+      end
+      $LOADED_FEATURES.sort.each do |feature|
+        next unless feature.end_with?(".rb") && (file = real(feature)) && (at = placed.call(file))
 
-        at = "#{name} #{file.delete_prefix(dir)}"
-        line = BindingUses.writer(File.read(file, encoding: "UTF-8"), asserts: at == BindingUses::ASSERTIONS_FILE, procs:) or next
+        line = BindingUses.writer(File.read(file, encoding: "UTF-8"), asserts: at == BindingUses::ASSERTIONS_FILE) or next
         return "#{at}:#{line}"
       end
+      proc_methods.each do |name, file, line|
+        # A method of a string that names no file shows no text to read, so
+        # it counts, unless the text that ran the string is not asked.
+        ran = file[/\A\(eval at (.+):\d+\)\z/, 1]
+        path = real(ran || file) or return "#{name} #{file}"
+        at = placed.call(path) or next
+        return "#{at}:#{line}" if ran || BindingUses.own?(File.read(path, encoding: "UTF-8"), line)
+      end
       nil
+    end
+
+    # Each method that a Proc, or an object of a class below it, answers and
+    # that Ruby code wrote, a refinement's included, with its place. The
+    # methods are asked and not the texts, since a text may open Proc under
+    # any name, or from a string.
+    #: () -> Array[[String, String, Integer]]
+    def self.proc_methods
+      owners = ObjectSpace.each_object(Proc.singleton_class).flat_map { Module.instance_method(:ancestors).bind_call(_1) }.uniq
+      owners += ObjectSpace.each_object(Refinement).select { owners.include?(_1.target) }
+      methods = owners.flat_map do |owner|
+        names = %i[instance_methods private_instance_methods].flat_map { Module.instance_method(_1).bind_call(owner, false) }
+        names.filter_map do |name|
+          file, line = Module.instance_method(:instance_method).bind_call(owner, name).source_location
+          next unless file && line && !file.start_with?("<internal:")
+
+          place = [name.to_s, file, line] #: [String, String, Integer]
+          place
+        end
+      end
+      methods.uniq.sort
     end
 
     # Each module with no name that extends ActiveSupport::Concern and has
@@ -3594,14 +3677,15 @@ def self.active_model_type_attributes = @active_model_type_attributes
       # partial runs in the view that renders it, so the view a partial
       # has where no render counts, the view of no one owner, is kept too.
       streamed = renderers(root, facts, places, owners, streams: true)
+      handed = HandedLocals.read(root, facts.filter_map { _1[:code] && template_tree(_1[:code]) })
       facts.each do |fact|
         place = places.fetch(fact[:path])
         partial = place.respond_to?(:partial?) && place.partial?
-        fact[:owners], fact[:rendered_by], fact[:undeclared_locals] = in_views(fact, place, partial, rendered, contexts)
-        other = in_views(fact, place, partial, streamed, contexts)
+        fact[:owners], fact[:rendered_by], fact[:undeclared_locals] = in_views(fact, place, partial, rendered, contexts, handed)
+        other = in_views(fact, place, partial, streamed, contexts, handed)
         same = other == [fact[:owners], fact[:rendered_by], fact[:undeclared_locals]]
         fact[:streamed] = same ? nil : { owners: other[0], rendered_by: other[1], undeclared_locals: other[2] }
-        fact[:unrendered] = unrendered(fact, partial, contexts) if fact[:rendered_by] || fact[:streamed]&.[](:rendered_by)
+        fact[:unrendered] = unrendered(fact, place, partial, contexts, handed) if fact[:rendered_by] || fact[:streamed]&.[](:rendered_by)
         fact[:default_render] = partial ? [] : default_render(root, fact[:path], place)
         # A partial that no render Reflect reads names, in a folder no
         # owner holds, runs where a render with a name Reflect cannot read
@@ -3642,8 +3726,9 @@ def self.active_model_type_attributes = @active_model_type_attributes
     # @rbs partial: bool
     # @rbs rendered: Hash[String, Array[[String?, String?]]]
     # @rbs contexts: Hash[String, untyped]
-    #: (Hash[Symbol, untyped], untyped, bool, Hash[String, Array[[String?, String?]]], Hash[String, untyped]) -> [Array[String], Array[String]?, Array[String]?]
-    def self.in_views(fact, place, partial, rendered, contexts)
+    # @rbs handed: HandedLocals
+    #: (Hash[Symbol, untyped], untyped, bool, Hash[String, Array[[String?, String?]]], Hash[String, untyped], HandedLocals) -> [Array[String], Array[String]?, Array[String]?]
+    def self.in_views(fact, place, partial, rendered, contexts, handed)
       calls = partial ? rendered.fetch(place.virtual, []) : [] #: Array[[String?, String?]]
       owners = [fact[:owner]].compact #: Array[String]
       by = nil #: Array[String]?
@@ -3658,7 +3743,7 @@ def self.active_model_type_attributes = @active_model_type_attributes
         owners = known
         by = calls.select(&:first).filter_map(&:last).uniq.sort
       end
-      locals = undeclared_locals(fact[:code], owners, contexts) if fact[:code] && partial && fact[:locals].nil?
+      locals = undeclared_locals(fact[:code], owners, contexts, handed, place) if fact[:code] && partial && fact[:locals].nil?
       [owners, by, locals]
     end
 
@@ -3666,11 +3751,13 @@ def self.active_model_type_attributes = @active_model_type_attributes
     # no render counts: the view of no one owner, and the locals of a
     # partial with no strict locals there.
     # @rbs fact: Hash[Symbol, untyped]
+    # @rbs place: untyped
     # @rbs partial: bool
     # @rbs contexts: Hash[String, untyped]
-    #: (Hash[Symbol, untyped], bool, Hash[String, untyped]) -> Hash[Symbol, untyped]
-    def self.unrendered(fact, partial, contexts)
-      locals = undeclared_locals(fact[:code], [], contexts) if fact[:code] && partial && fact[:locals].nil?
+    # @rbs handed: HandedLocals
+    #: (Hash[Symbol, untyped], untyped, bool, Hash[String, untyped], HandedLocals) -> Hash[Symbol, untyped]
+    def self.unrendered(fact, place, partial, contexts, handed)
+      locals = undeclared_locals(fact[:code], [], contexts, handed, place) if fact[:code] && partial && fact[:locals].nil?
       { owners: [], rendered_by: nil, undeclared_locals: locals }
     end
 
@@ -4038,17 +4125,23 @@ def self.active_model_type_attributes = @active_model_type_attributes
     # The bare names a partial with no strict locals reads that its view
     # does not answer: Action View makes each local a render passes a
     # local variable of the compiled method, so such a name is a local and
-    # not a call. The view of a partial no one owns is any owner's. Where
-    # no view is known, every bare name stays a call.
+    # not a call. The local comes ahead of a method of the view, so a name
+    # the view answers is a local too where a render may hand it on
+    # (HandedLocals). The view of a partial no one owns is any owner's.
+    # Where no view is known, every bare name stays a call.
     # @rbs code: String
     # @rbs owners: Array[String]
     # @rbs contexts: Hash[String, untyped]
-    #: (String, Array[String], Hash[String, untyped]) -> Array[String]
-    def self.undeclared_locals(code, owners, contexts)
+    # @rbs handed: HandedLocals
+    # @rbs place: untyped
+    #: (String, Array[String], Hash[String, untyped], HandedLocals, untyped) -> Array[String]
+    def self.undeclared_locals(code, owners, contexts, handed, place)
       views = owners.empty? ? contexts.values : owners.filter_map { contexts[_1] }
       return [] if views.empty?
 
-      bare_names(template_tree(code)).uniq.reject { |name| views.all? { _1.method_defined?(name) || _1.private_method_defined?(name) } }.sort
+      bare_names(template_tree(code)).uniq.reject do |name|
+        views.all? { _1.method_defined?(name) || _1.private_method_defined?(name) } && !handed.to?(place.name, place.prefix, name)
+      end.sort
     end
 
     # Library classes with a method_missing whose calls a signature can
@@ -5258,8 +5351,8 @@ def self.active_model_type_attributes = @active_model_type_attributes
         bases = read.any? { _1[:self_type] == VIEW } ? [VIEW] : [] #: Array[String]
         read.each do |namespace|
           klass = namespace[:superclass] && lookup(namespace[:superclass])
-          while klass.is_a?(Class) && klass.name && !klass.equal?(Object) && !klass.equal?(BasicObject)
-            bases << klass.name unless own.include?(klass.name)
+          while klass.is_a?(Class) && (name = MODULE_NAME.bind_call(klass)) && !klass.equal?(Object) && !klass.equal?(BasicObject)
+            bases << name unless own.include?(name)
             klass = klass.superclass || break
           end
         end
@@ -5582,7 +5675,7 @@ def self.active_model_type_attributes = @active_model_type_attributes
       # @rbs declared: Set[String]?
       #: (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
       def views(helpers, own, declared)
-        holders = @classes.select { !_1.singleton_class? && _1.respond_to?(:_helpers) }
+        holders = helped
         generated = holders.map(&:_helpers).to_set
         gem = ->(name) { declared && !own.include?(name) && !declared.include?(name) && !name.start_with?("Sigfactory::") }
         # Rails mixes the app's helpers into a gem's controller too, as
@@ -5704,9 +5797,10 @@ def self.active_model_type_attributes = @active_model_type_attributes
       #: (untyped) -> Array[untyped]
       def nested(mod)
         expected = @expected || Set.new
-        shared = library_module?(mod.name)
+        owner = MODULE_NAME.bind_call(mod)
+        shared = library_module?(owner)
         loadable(mod).filter_map do |name, value|
-          path = "#{mod.name}::#{name}"
+          path = "#{owner}::#{name}"
           found = named(value, path)
           found if found && (!shared || expected.include?(path) || !library_module?(path) || reopened?(found))
         end
@@ -6050,9 +6144,15 @@ def self.active_model_type_attributes = @active_model_type_attributes
       # @rbs mod: untyped
       #: (untyped) -> bool
       def helper?(mod)
-        helpers = @helpers ||= @classes.select { !_1.singleton_class? && _1.respond_to?(:_helpers) }.flat_map { _1._helpers.ancestors }.to_set
+        helpers = @helpers ||= helped.flat_map { _1._helpers.ancestors }.to_set
         helpers.include?(mod)
       end
+
+      # The classes with a helper module. A class's own respond_to? would run
+      # its respond_to_missing?, which may answer any name with yes, or
+      # raise, and the app's code is not asked.
+      #: () -> Array[untyped]
+      def helped = @classes.select { !_1.singleton_class? && _1.singleton_class.method_defined?(:_helpers) }
 
       # The methods of a gem's module that the app opens which no file of
       # the app defines, as "name" or "self.name": the gem's own, which the
