@@ -1325,7 +1325,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
+      "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
     # The keys each value of an expansion fills, which a template of it
@@ -1355,7 +1355,9 @@ def self.graphql_type_arguments = @graphql_type_arguments
       "controller_renders" => %w[controller partials templates],
       "attachment_names" => %w[names],
       "default_time_zone" => [], #: Array[String]
-      "whole_responses" => [] #: Array[String]
+      "whole_responses" => [], #: Array[String]
+      "tag_elements" => %w[element],
+      "void_tag_elements" => %w[void]
     }.freeze #: Hash[String, Array[String]]
 
     # The keys the first overload of a controller's render takes, as the
@@ -1517,6 +1519,11 @@ def self.graphql_type_arguments = @graphql_type_arguments
       rescue NameError
         [] #: Array[Hash[String, String]]
       end,
+      # Action View's tag builder has a method for each HTML element, which
+      # it makes from text (TagBuilder.define_element and its two kin): one
+      # that takes content, and one for an element that holds none.
+      "tag_elements" => -> { TagElements.read("element", %i[opt key keyrest block]) },
+      "void_tag_elements" => -> { TagElements.read("void", %i[key keyrest block]) },
       # Active Support's railtie gives Time.zone_default the zone of
       # config.time_zone, and Time.zone gives it where a request set none.
       # The value is a gate, as plain_renders is.
@@ -2516,6 +2523,29 @@ def self.graphql_type_arguments = @graphql_type_arguments
           (written.size > 1 || (written.any? && node.is_a?(Prism::SymbolNode))) && split.any? { |parts| parts.last(written.size) == written }
         else false
         end
+      end
+    end
+
+    # The methods of Action View's tag builder that take what an element
+    # takes. Which of them return an element is for the contract to say, by
+    # the compiled code of each (Definitions.compiled?): these are names.
+    module TagElements
+      BUILDER = "ActionView::Helpers::TagHelper::TagBuilder" #: String
+
+      # The public methods the builder itself has whose parameters are of
+      # the kinds given, each under the key a template names it by.
+      # @rbs key: String
+      # @rbs kinds: Array[Symbol]
+      #: (String, Array[Symbol]) -> Array[Hash[String, String]]
+      def self.read(key, kinds)
+        return [] unless Object.const_defined?(:ActionView)
+
+        builder = Object.const_get(BUILDER) #: untyped
+        Module.instance_method(:public_instance_methods).bind_call(builder, false).select do |name|
+          Module.instance_method(:instance_method).bind_call(builder, name).parameters.map(&:first) == kinds
+        end.map { { key => _1.to_s } }
+      rescue NameError
+        [] #: Array[Hash[String, String]]
       end
     end
 
@@ -4311,7 +4341,10 @@ def self.graphql_type_arguments = @graphql_type_arguments
     # Library classes with a method_missing whose calls a signature can
     # name all the same. A collector of formats has a method for each
     # registered format, and its method_missing raises for any other name.
-    NAMED_CALLS = %w[ActionController::MimeResponds::Collector].freeze #: Array[String]
+    # The tag builder has a method for each HTML element, and any other name
+    # the app calls on `tag` is declared from its text (Outline.tags); a
+    # refusal of one more is left out (AnsweringClasses).
+    NAMED_CALLS = %w[ActionController::MimeResponds::Collector ActionView::Helpers::TagHelper::TagBuilder].freeze #: Array[String]
 
     # Whether the class or module of the name answers a call it does not
     # define, through a method_missing of its own on either side. A

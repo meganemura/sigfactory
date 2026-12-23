@@ -589,7 +589,9 @@ module Sigfactory
     # "generated" for a line inside the body of a def that defines the
     # method when it runs, as `class_eval` with `__FILE__` and `__LINE__`
     # names such a line, with that def's key (as Bodies writes it) in
-    # defined_by,
+    # defined_by, "compiled" for a method a library makes from text in a
+    # batch, whose compiled code returns what the calls the contract names
+    # give (Definitions.compiled?),
     # "unread" where the line cannot be read, and "none" where the owner
     # does not define the name. reads is the instance variable the method
     # reads when it is Ruby's own attribute reader, as attr_reader and

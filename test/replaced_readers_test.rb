@@ -54,6 +54,20 @@ class ReplacedReadersTest < Minitest::Test
                                     streamed: nil, unrendered: nil, code:, unread: nil)
   end
 
+  # A type stands on the bodies its method calls on self, so another body
+  # of one of them takes it away as another body of the method does.
+  def test_another_body_of_a_method_it_calls_takes_the_type_away
+    typed = [member("Coupon", "code", calls: ["Coupon#spell", "Report#print"])]
+    contracts = [C::Contract.new(name: "shop/readers", premises: [], typed:, guards: [], assumed: [C::LIBRARY_VALUES])]
+    {
+      "def go = Coupon.class_eval { private def spell = 7 }" => ["#spell", "Coupon#code"],
+      "def go(coupon) = coupon.define_singleton_method(:spell) { 7 }" => ["#spell", "Coupon#code"],
+      "def go = Report.define_method(:print) { 7 }" => ["#print", "Coupon#code"],
+      "def go = Coupon.define_method(:other) { 7 }" => [],
+      "def go = Report.define_method(:spell) { 7 }" => []
+    }.each { |text, keys| assert_equal keys, found(text, contracts:).keys.sort, text }
+  end
+
   def test_a_body_on_one_object_takes_the_type_away
     {
       "def go(coupon)\n  def coupon.code = 7\nend" => ["Coupon#code"],
@@ -363,7 +377,7 @@ class ReplacedReadersTest < Minitest::Test
   def test_a_method_that_the_typed_one_calls_counts
     calling = [C::Contract.new(name: "shop/calls", premises: [], typed: [member("Report", "total", closed: true, calls: ["Coupon#code"])], guards: [], assumed: [])]
     text = "module Odd\n  def code = 7\nend\nCoupon.prepend(Odd) if go"
-    assert_equal ["#code"], found(text, path: "config/initializers/late.rb", contracts: calling).keys
+    assert_equal ["#code", "Report#total"], found(text, path: "config/initializers/late.rb", contracts: calling).keys.sort
     assert_empty found("class Checkout\n  def code = 7\nend", path: "config/initializers/late.rb", contracts: calling)
   end
 

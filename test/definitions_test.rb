@@ -224,6 +224,48 @@ class DefinitionsTest < Minitest::Test
     assert_equal "def", typed("Sheet", "fold").fetch(:defined_as)
   end
 
+  # A library that makes many methods from one text, as Action View makes
+  # the elements of its tag builder, leaves no line that shows one. Ruby's
+  # own code of the method says what it returns.
+  BATCH = <<~'RUBY'
+    module DefinitionsProbe
+      class Press
+        def self.batch(codes) = class_eval(codes.join("\n"), __FILE__, 1)
+        batch([
+          "def card(text = nil, wide: true, **rest, &block) = print_out(:card, text, wide, rest, &block)",
+          "def note(text = nil, &block)\nif text || block\nprint_out(:note, text, &block)\nelse\nprint_blank(:note)\nend\nend",
+          "def plain(text) = text",
+          "def added(text) = print_out(text) + text",
+          "def kept(text) = @kept = print_out(text)",
+          "def perhaps(text)\nprint_out(text) if text\nend",
+          "def other(text) = print_back(text)",
+          "def elsewhere(text) = Press.new.print_out(text)",
+          "def early(text)\nreturn text if text\nprint_out(text)\nend",
+          "def saved(text)\nprint_out(text)\nrescue ArgumentError\ntext\nend",
+          "def in_a_block(text) = [1].each { print_out(text) }",
+          "def around(text) = yield(print_out(text))"
+        ])
+        private
+          def print_out(*) = :sheet
+          def print_blank(*) = :blank
+          def print_back(*) = :back
+      end
+    end
+  RUBY
+
+  def test_a_method_of_a_batch_is_known_by_its_compiled_code
+    File.write(File.join(@dir, "press.rb"), BATCH)
+    load File.join(@dir, "press.rb")
+    names = %w[card note plain added kept perhaps other elsewhere early saved in_a_block around]
+    kinds = lambda do |calls|
+      asked = names.map { { "owner" => "DefinitionsProbe::Press", "name" => _1, "compiled" => calls }.compact }
+      Sigfactory::Definitions.typed(asked, @dir).to_h { [_1.fetch(:name), _1.fetch(:defined_as)] }
+    end
+    assert_equal %w[card note], kinds.(%w[print_out print_blank]).select { _2 == "compiled" }.keys
+    assert_equal %w[card], kinds.(%w[print_out]).select { _2 == "compiled" }.keys
+    assert_empty(kinds.(nil).select { _2 == "compiled" })
+  end
+
   # Ruby names the line of the def for every other name of it. The one
   # `alias` of the file that gives the name is what defines it. An
   # alias_method, two aliases of the name, and an alias of another def

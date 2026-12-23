@@ -158,6 +158,16 @@ module Sigfactory
 # front of it, or on Class, or the app may put another class under the name.
 # The booted app is asked who answers it, and the app's texts on each run.
 #
+# compiled names the methods, on self, that the method's compiled code may
+# call. It is for a method a library makes from text it evaluates in a
+# batch, as Action View makes `div` and each other element of its tag
+# builder: Ruby names a line of the file that is in no def, so neither a
+# def nor a generator can be shown to hold it. The booted app reads the
+# compiled code itself, and the type stands where the method returns what
+# one of these calls gives, on every way out, and calls nothing else
+# (Definitions.compiled?). Such a member is a template, made by no
+# generator: expands gives the names.
+#
 # partial says that type answers only the calls that name one value of
 # its expansion, as FactoryBot's `create(:user)` names one factory. Such
 # members of one method join: Signatures writes their overloads, in the
@@ -184,7 +194,8 @@ Member = Data.define(
   :partial, #: bool
   :calls, #: Array[String]
   :closed, #: bool
-  :makes #: Array[String]
+  :makes, #: Array[String]
+  :compiled #: Array[String]
 )
 
 class Member
@@ -208,13 +219,14 @@ class Member
   # @rbs calls: Array[String]
   # @rbs closed: bool
   # @rbs makes: Array[String]
-  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String]) -> void
-  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil, partial: false, calls: [], closed: false, makes: []) = super
+  # @rbs compiled: Array[String]
+  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?compiled: Array[String]) -> void
+  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil, partial: false, calls: [], closed: false, makes: [], compiled: []) = super
 
-  # The member as the shipped file writes it: makes only where it names a
-  # class.
+  # The member as the shipped file writes it: makes and compiled only
+  # where they name something.
   #: () -> Hash[Symbol, untyped]
-  def to_row = makes.empty? ? to_h.except(:makes) : to_h
+  def to_row = to_h.reject { |key, value| %i[makes compiled].include?(key) && value.empty? }
 
   # How a `by:` list names the method.
   #: () -> String
@@ -511,6 +523,15 @@ end
     def self.answering(contracts)
       contracts.flat_map(&:typed).filter_map { (ancestor = _1.answered_by) && [[_1.owner, _1.name], ancestor] }.to_h
                .merge(contracts.flat_map(&:typed).flat_map(&:makes).uniq.to_h { [[factory(_1), "new"], "Class"] })
+    end
+
+    # The calls that the compiled code of each such method may make, by the
+    # owner and name the contracts type (Member#compiled): the booted app
+    # reads that code where it answers for the method.
+    # @rbs contracts: Array[Contract]
+    #: (Array[Contract]) -> Hash[[String, String], Array[String]]
+    def self.compiled(contracts)
+      contracts.flat_map(&:typed).reject { _1.compiled.empty? }.to_h { [[_1.owner, _1.name], _1.compiled] }
     end
 
     # The object of a class, as an owner is written.
@@ -875,7 +896,8 @@ end
                                registry: optional(member, "registry", typed_at), partial: member.key?("partial") ? boolean(member["partial"], "#{typed_at}.partial") : false,
                                calls: member.key?("calls") ? list(member["calls"], "#{typed_at}.calls").map { string(_1, "#{typed_at}.calls") } : [],
                                closed: member.key?("closed") ? boolean(member["closed"], "#{typed_at}.closed") : false,
-                               makes: member.key?("makes") ? list(member["makes"], "#{typed_at}.makes").map { string(_1, "#{typed_at}.makes") } : [])
+                               makes: member.key?("makes") ? list(member["makes"], "#{typed_at}.makes").map { string(_1, "#{typed_at}.makes") } : [],
+                               compiled: member.key?("compiled") ? list(member["compiled"], "#{typed_at}.compiled").map { string(_1, "#{typed_at}.compiled") } : [])
             # A template is filled by the app's values. A member that is no
             # template and names an expansion is gated by it: it stands once
             # where the app holds a value and not where it holds none.
@@ -892,6 +914,12 @@ end
               end
             elsif entry.registry
               raise Invalid, "#{typed_at}: a member that names a registry entry is answered by an ancestor of a class made for each model"
+            elsif entry.compiled.any?
+              # The names of such methods are the template, and the code of
+              # each is what is read, so nothing else says how it was made.
+              unless entry.name.include?("%{") && entry.generator.nil? && entry.defined_by.nil? && entry.reads.nil? && [entry.owner, entry.reaches.to_s].none? { _1.include?("%{") }
+                raise Invalid, "#{typed_at}: a member read from its compiled code has a template name, and no generator, defined_by, reads, or owner with %{...}"
+              end
             elsif entry.generator.nil? != [entry.owner, entry.name, entry.reaches.to_s].none? { _1.include?("%{") }
               raise Invalid, "#{typed_at}: a member's owner, name, or reaches holds %{...} exactly when a generator makes the method"
             end

@@ -125,6 +125,16 @@ module Sigfactory
     # front of it, or on Class, or the app may put another class under the name.
     # The booted app is asked who answers it, and the app's texts on each run.
     #
+    # compiled names the methods, on self, that the method's compiled code may
+    # call. It is for a method a library makes from text it evaluates in a
+    # batch, as Action View makes `div` and each other element of its tag
+    # builder: Ruby names a line of the file that is in no def, so neither a
+    # def nor a generator can be shown to hold it. The booted app reads the
+    # compiled code itself, and the type stands where the method returns what
+    # one of these calls gives, on every way out, and calls nothing else
+    # (Definitions.compiled?). Such a member is a template, made by no
+    # generator: expands gives the names.
+    #
     # partial says that type answers only the calls that name one value of
     # its expansion, as FactoryBot's `create(:user)` names one factory. Such
     # members of one method join: Signatures writes their overloads, in the
@@ -172,12 +182,14 @@ module Sigfactory
 
       attr_reader makes(): Array[String]
 
-      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands, String? answered_by, Array[String] by, String? registry, bool partial, Array[String] calls, bool closed, Array[String] makes) -> instance
-                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, answered_by: String?, by: Array[String], registry: String?, partial: bool, calls: Array[String], closed: bool, makes: Array[String]) -> instance
+      attr_reader compiled(): Array[String]
 
-      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes ]
+      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands, String? answered_by, Array[String] by, String? registry, bool partial, Array[String] calls, bool closed, Array[String] makes, Array[String] compiled) -> instance
+                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, answered_by: String?, by: Array[String], registry: String?, partial: bool, calls: Array[String], closed: bool, makes: Array[String], compiled: Array[String]) -> instance
 
-      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes ]
+      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes, :compiled ]
+
+      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes, :compiled ]
     end
 
     class Member
@@ -201,11 +213,12 @@ module Sigfactory
       # @rbs calls: Array[String]
       # @rbs closed: bool
       # @rbs makes: Array[String]
-      # : (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String]) -> void
-      def initialize: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String]) -> void
+      # @rbs compiled: Array[String]
+      # : (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?compiled: Array[String]) -> void
+      def initialize: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?compiled: Array[String]) -> void
 
-      # The member as the shipped file writes it: makes only where it names a
-      # class.
+      # The member as the shipped file writes it: makes and compiled only
+      # where they name something.
       # : () -> Hash[Symbol, untyped]
       def to_row: () -> Hash[Symbol, untyped]
 
@@ -529,6 +542,13 @@ module Sigfactory
     # @rbs contracts: Array[Contract]
     # : (Array[Contract]) -> Hash[[String, String], String]
     def self.answering: (Array[Contract]) -> Hash[[ String, String ], String]
+
+    # The calls that the compiled code of each such method may make, by the
+    # owner and name the contracts type (Member#compiled): the booted app
+    # reads that code where it answers for the method.
+    # @rbs contracts: Array[Contract]
+    # : (Array[Contract]) -> Hash[[String, String], Array[String]]
+    def self.compiled: (Array[Contract]) -> Hash[[ String, String ], Array[String]]
 
     # The object of a class, as an owner is written.
     # : (String) -> String

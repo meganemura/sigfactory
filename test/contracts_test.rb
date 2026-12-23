@@ -302,6 +302,8 @@ class ContractsTest < Minitest::Test
       actionview/html_results: ActionView::Helpers::OutputSafetyHelper#safe_join
       actionview/html_results: ActionView::Helpers::TagHelper#content_tag
       actionview/html_results: ActionView::Helpers::TagHelper#tag
+      actionview/html_results: ActionView::Helpers::TagHelper::TagBuilder#%{element}
+      actionview/html_results: ActionView::Helpers::TagHelper::TagBuilder#%{void}
       actionview/html_results: ActionView::Helpers::UrlHelper#button_to
       actionview/html_results: ActionView::Helpers::UrlHelper#link_to
       actionview/html_results: String#html_safe
