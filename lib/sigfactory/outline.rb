@@ -785,7 +785,7 @@ module Sigfactory
     # The calls that make a writer of an instance variable, whose name they
     # take with no @. The writer runs on any object of the class, so its
     # write counts though no text names the variable.
-    WRITER_MACROS = %w[attr_writer attr_accessor attr attr_internal attr_internal_writer attr_internal_accessor].freeze #: Array[String]
+    WRITER_MACROS = %w[attr_writer attr_accessor attr attr_internal attr_internal_writer attr_internal_accessor class_attribute].freeze #: Array[String]
 
     # The calls that take a variable's name and leave it as it is, and
     # instance_variable_set, whose object writes_on reads.
@@ -809,9 +809,29 @@ module Sigfactory
       end
       return [] unless WRITER_MACROS.include?(called)
 
+      if called == "class_attribute" && (options = given.last).is_a?(Prism::KeywordHashNode)
+        return [] if no_instance_writer?(options)
+
+        given = given[0...-1].to_a
+      end
       given = [root] unless given.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
       mark = called.start_with?("attr_internal") ? "@_" : "@"
       literals(given).map { "#{mark}#{_1}" }
+    end
+
+    # Whether the options of a class_attribute leave the instances with no
+    # writer, as a literal false of instance_writer does, or one of
+    # instance_accessor with no other option that the text does not settle.
+    # @rbs options: Prism::KeywordHashNode
+    #: (Prism::KeywordHashNode) -> bool
+    def self.no_instance_writer?(options)
+      given = {} #: Hash[String, Prism::Node]
+      options.elements.each do |pair|
+        return false unless pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode)
+
+        given[key.unescaped] = pair.value
+      end
+      (given["instance_writer"] || given["instance_accessor"]).is_a?(Prism::FalseNode)
     end
 
     # The symbols and strings written under the nodes.
@@ -1050,12 +1070,12 @@ module Sigfactory
     #: (Prism::Node) -> Array[[String, String, Integer, Integer]]
     def self.own_variable_sets_in(tree)
       statements = tree.is_a?(Prism::ProgramNode) ? tree.statements.body : [] #: Array[Prism::Node]
-      statements.flat_map do |node|
+      statements.flat_map do |node| #$ [String, String, Integer, Integer]
         path = node.is_a?(Prism::ClassNode) ? node.constant_path : nil
         body = node.is_a?(Prism::ClassNode) ? node.body : nil
         next [] unless path.is_a?(Prism::ConstantReadNode) && body
 
-        body.compact_child_nodes.flat_map do |child|
+        body.compact_child_nodes.flat_map do |child| #$ [String, String, Integer, Integer]
           next [] unless child.is_a?(Prism::DefNode) && child.receiver.nil?
 
           own_calls(child).map { |call, variable| ["::#{path.name}", variable, call.location.start_line, call.location.start_offset] }
@@ -1240,8 +1260,8 @@ module Sigfactory
           # A binding hands self to code the text does not show, such as a
           # template that ERB runs.
           found << [nil, line] if args.empty?
-        when :attr_writer, :attr_accessor, :attr
-          found.concat(attribute_names(args, line)) unless node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+        when :attr_writer, :attr_accessor, :attr, :attr_internal, :attr_internal_writer, :attr_internal_accessor, :class_attribute
+          found.concat(attribute_names(node.name, args, line)) unless node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
         when :to_proc
           receiver = node.receiver
           found << [nil, line] unless receiver.is_a?(Prism::SymbolNode) && !FORWARDERS.include?(receiver.unescaped)
@@ -1249,7 +1269,7 @@ module Sigfactory
           if name == "instance_variable_set"
             found << [literal.(args[1]), line]
           elsif name && ATTRIBUTE_WRITERS.include?(Literal.symbol(name))
-            found.concat(attribute_names(args.drop(1), line))
+            found.concat(attribute_names(name.to_sym, args.drop(1), line))
           elsif name ? FORWARDERS.include?(name) : (args.size >= 3 || splat)
             found << [nil, line]
           end
@@ -1288,24 +1308,31 @@ module Sigfactory
         when Prism::CallNode
           # An attribute writer made here is made on another self.
           if ATTRIBUTE_WRITERS.include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
-            found.concat(attribute_names(node.arguments&.arguments || [], node.location.start_line))
+            found.concat(attribute_names(node.name, node.arguments&.arguments || [], node.location.start_line))
           end
         end
       end
       found
     end
 
-    ATTRIBUTE_WRITERS = %i[attr_writer attr_accessor attr].freeze #: Array[Symbol]
+    ATTRIBUTE_WRITERS = WRITER_MACROS.map(&:to_sym).freeze #: Array[Symbol]
 
     # The variables of the writers an attribute macro makes: each literal
     # name's, or any variable (nil) for a name the text does not give.
+    # @rbs macro: Symbol
     # @rbs args: Array[Prism::Node]
     # @rbs line: Integer
-    #: (Array[Prism::Node], Integer) -> Array[[String?, Integer]]
-    def self.attribute_names(args, line)
+    #: (Symbol, Array[Prism::Node], Integer) -> Array[[String?, Integer]]
+    def self.attribute_names(macro, args, line)
+      if macro == :class_attribute && (options = args.last).is_a?(Prism::KeywordHashNode)
+        return [] if no_instance_writer?(options)
+
+        args = args[0...-1].to_a
+      end
+      mark = macro.start_with?("attr_internal") ? "@_" : "@"
       args.map do |arg|
         name = arg.is_a?(Prism::SymbolNode) || arg.is_a?(Prism::StringNode) ? arg.unescaped : nil
-        [name && "@#{name}", line]
+        [name && "#{mark}#{name}", line]
       end
     end
 
@@ -1594,7 +1621,7 @@ module Sigfactory
       result = Prism.parse(text)
       return [] unless result.success?
 
-      result.value.statements.body.flat_map do |node|
+      result.value.statements.body.flat_map do |node| #$ [String, String, Reference]
         next [] unless node.is_a?(Prism::CallNode) && (target = node.receiver && written(node.receiver))
 
         how, arguments = if %i[include extend].include?(node.name)
@@ -1851,7 +1878,7 @@ module Sigfactory
     # @rbs hooks: Array[String]
     #: (String, ?hooks: Array[String]) -> Array[[String, String]]
     def self.attribute_writers(text, hooks: [])
-      return [] unless text.include?("attr_writer") || text.include?("attr_accessor")
+      return [] unless text.match?(/\b(?:attr_writer|attr_accessor|attr_internal\w*|class_attribute)\b/)
 
       reader = Reader.new(hooks)
       reader.read(Prism.parse(text).value)
@@ -2605,6 +2632,27 @@ module Sigfactory
     # them, because a later statement can change what an earlier one
     # defined: a visibility call, an alias, a second def.
     class Reader
+      # The receivers that are the class's own singleton class, as written.
+      SINGLETON_CLASS = ["singleton_class", "self.singleton_class"].freeze #: Array[String]
+      # The macros read on one. Ruby takes the visibility around a call for
+      # an attribute only on the class whose body it is, so each is public.
+      ON_SINGLETON_CLASS = %i[attr_reader attr_writer attr_accessor attr attr_internal attr_internal_accessor attr_internal_reader attr_internal_writer
+                              delegate alias_method].freeze #: Array[Symbol]
+      # Active Support's macros that define on the class or module and on
+      # its instances, with the names each defines for a name it is given.
+      # Redefined::MACROS lists the same, and a test holds the two together.
+      SHARED_ATTRIBUTES = {
+        class_attribute: %w[%s %s= %s?],
+        cattr_accessor: %w[%s %s=], mattr_accessor: %w[%s %s=], cattr_reader: %w[%s], mattr_reader: %w[%s],
+        cattr_writer: %w[%s=], mattr_writer: %w[%s=],
+        thread_cattr_accessor: %w[%s %s=], thread_mattr_accessor: %w[%s %s=], thread_cattr_reader: %w[%s], thread_mattr_reader: %w[%s],
+        thread_cattr_writer: %w[%s=], thread_mattr_writer: %w[%s=]
+      }.freeze #: Hash[Symbol, Array[String]]
+      # Active Support's attributes whose variable has another name.
+      INTERNAL_ATTRIBUTES = {
+        attr_internal: %w[%s %s=], attr_internal_accessor: %w[%s %s=], attr_internal_reader: %w[%s], attr_internal_writer: %w[%s=]
+      }.freeze #: Hash[Symbol, Array[String]]
+
       # A call of the writer can store a value the assignments in the file never show.
       attr_reader :attribute_writers #: Array[[String, String]]
 
@@ -2746,6 +2794,10 @@ module Sigfactory
           if node.receiver.nil?
             macro(node, frame)
             (said = Outline.ran(node)) && !frame.singleton && frame.builder.ran << said
+          elsif !frame.singleton && SINGLETON_CLASS.include?(node.receiver&.slice) && ON_SINGLETON_CLASS.include?(node.name)
+            # Ruby gives an attribute the visibility around it only where
+            # the class of the body is the one the call is on.
+            macro(node, Frame.new(frame.builder, true, frame.nesting))
           end
         when Prism::AliasMethodNode then alias_of(node.new_name, node.old_name, frame)
         when Prism::UndefNode then node.names.each { remove(literal(_1), frame) }
@@ -3085,6 +3137,8 @@ module Sigfactory
       #: (Prism::CallNode, Frame) -> Array[[bool, String]]
       def macro(node, frame)
         arguments = node.arguments&.arguments || []
+        shared_attributes(node.name, arguments, frame) if SHARED_ATTRIBUTES.key?(node.name)
+        internal_attributes(node.name, arguments, frame) if INTERNAL_ATTRIBUTES.key?(node.name)
         case node.name
         when :include, :extend then mix(node.name, arguments, frame)
         when :public, :private, :protected then visibility(node.name.to_s, arguments, frame)
@@ -3244,6 +3298,80 @@ module Sigfactory
         end
       end
 
+      # Active Support's attributes of a class or module: each literal name
+      # is a method of the class or module itself, and one of its instances
+      # unless an option says false, all public whatever visibility is
+      # around the call. An option whose value the text does not settle, or
+      # a splat of options, leaves the instance's methods out, and
+      # class_attribute's predicate too. class_attribute is a method of
+      # Class, so in a module's body it is another method or an error.
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      #: (Symbol, Array[Prism::Node], Frame) -> void
+      def shared_attributes(name, arguments, frame)
+        return if frame.singleton || (name == :class_attribute && frame.builder.kind != "class")
+
+        options = arguments.last
+        given = { "instance_accessor" => true, "instance_reader" => nil, "instance_writer" => nil, "instance_predicate" => true } #: Hash[String, bool?]
+        settled = true
+        if options.is_a?(Prism::KeywordHashNode)
+          options.elements.each do |pair|
+            key = pair.is_a?(Prism::AssocNode) ? literal(pair.key) : nil
+            next settled = false unless key && pair.is_a?(Prism::AssocNode)
+            next unless given.key?(key)
+
+            case pair.value
+            when Prism::TrueNode then given[key] = true
+            when Prism::FalseNode, Prism::NilNode then given[key] = false
+            else settled = false
+            end
+          end
+        end
+        both = given["instance_accessor"]
+        # class_attribute takes the accessor's option as the default of the
+        # other two; the others ask for both of them.
+        on_instance = %w[instance_reader instance_writer].to_h do |key|
+          value = given[key]
+          [key, settled && (name == :class_attribute ? (value.nil? ? both : value) : both && value != false)]
+        end
+        arguments.filter_map { literal(_1) }.each do |attribute|
+          # The instance's writer of class_attribute is Ruby's own, so it
+          # writes the variable of the name. An option that is not settled
+          # may ask for it.
+          @attribute_writers << ["::#{frame.builder.name}", "@#{attribute}"] if name == :class_attribute && (!settled || on_instance["instance_writer"])
+          SHARED_ATTRIBUTES.fetch(name).each do |form|
+            next if form == "%s?" && !(settled && given["instance_predicate"])
+
+            writer = form.end_with?("=")
+            parameters = writer ? [Facts::Parameter.new(kind: "req", name: name == :class_attribute ? "value" : "val")] : [] #: Array[Facts::Parameter]
+            method = form.sub("%s", attribute)
+            put(frame.builder, true, method, "public", parameters, [:shared, name, method])
+            next unless on_instance[writer ? "instance_writer" : "instance_reader"]
+
+            put(frame.builder, false, method, "public", parameters, [:shared, name, method])
+          end
+        end
+      end
+
+      # Active Support's attr_internal and its two halves: attributes whose
+      # variable has another name, public whatever visibility is around
+      # them, since the call that makes each runs in a method of its own.
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      #: (Symbol, Array[Prism::Node], Frame) -> void
+      def internal_attributes(name, arguments, frame)
+        arguments.filter_map { literal(_1) }.each do |attribute|
+          INTERNAL_ATTRIBUTES.fetch(name).each do |form|
+            method = form.sub("%s", attribute)
+            parameters = form.end_with?("=") ? [Facts::Parameter.new(kind: "req", name: nil)] : [] #: Array[Facts::Parameter]
+            @attribute_writers << ["::#{frame.builder.name}", "@_#{attribute}"] unless frame.singleton || parameters.empty?
+            put(frame.builder, frame.singleton, method, "public", parameters, [:internal, method])
+          end
+        end
+      end
+
       # Active Support's delegate, which every Rails app has: a method per
       # name that forwards its arguments, public whatever visibility is
       # around it unless private: true says so, named with the prefix the
@@ -3292,8 +3420,10 @@ module Sigfactory
       end
 
       # An alias is a copy of the method as it is now, with its visibility.
-      # The method of a superclass or a library is not in the text, so an
-      # alias of one is not settled.
+      # The method of a superclass or a library is not in the text. Ruby
+      # raises where there is none, so the alias is a method for sure, and
+      # only its parameters and its visibility are not known: it is written
+      # to take anything, and public, which refuses no call.
       # @rbs new_name: Prism::Node
       # @rbs old_name: Prism::Node
       # @rbs frame: Frame
@@ -3302,8 +3432,12 @@ module Sigfactory
         added = literal(new_name) or return nil
         builder = frame.builder
         key = [frame.singleton, literal(old_name).to_s] #: [bool, String]
-        method = builder.defined[key] or return nil
         target = [frame.singleton, added] #: [bool, String]
+        unless builder.defined.key?(key)
+          put(builder, frame.singleton, added, "public", FORWARDING, [:copied, Object.new])
+          return target
+        end
+        method = builder.defined.fetch(key)
         origin = builder.origins.fetch(key)
         # In a class, an alias of the definition the name already has changes
         # nothing, not even the visibility it has now; a module replaces it.

@@ -187,7 +187,9 @@ module Sigfactory
       # needs no Steepfile. With one and its collection, the libraries it
       # names say which classes and modules outside the app's code have no
       # signature, and the facts describe those.
-      project, declared = library_declarations
+      # The facts on disk name the libraries the app could call before, so
+      # the app is read once unless that changed, as in declared_facts.
+      project, declared = library_declarations(@workspace.facts)
       facts = if project && declared
                 read = @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
                                            checked: project.checked_files)
@@ -283,14 +285,16 @@ module Sigfactory
 
     # The project and the declarations with the libraries the Steepfile
     # names, nil when there is no Steepfile or its collection is not
-    # installed.
-    #: () -> [Project, Declarations]?
-    def library_declarations
+    # installed. The project is read as the facts say.
+    # @rbs facts: Facts?
+    #: (Facts?) -> [Project, Declarations]?
+    def library_declarations(facts)
       return nil unless File.file?(File.join(@workspace.root, Init::STEEPFILE))
 
       project = open_project
       return nil if project.missing_collection
 
+      read_as(project, facts)
       [project, declarations(project)]
     end
 
@@ -713,11 +717,12 @@ module Sigfactory
     #: (Array[String], json: bool) -> Integer
     def assumed(paths, json:)
       prepared = prepare(frozen: false) or return 2
-      project, facts, _, unsaved, declared, sources = prepared
+      project, facts, _, unsaved, declared, sources, decisions = prepared
       wanted = scope(paths, project, facts) or return 2
       contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
       built_with_new(ruby_texts(project), facts, json:) if facts.infer_types
+      named_sends(project, facts, declared, decisions, json:) if facts.infer_types
       unless facts.held_constants.empty?
         method = "#{count(facts.held_constants.size, "constant")} written with a literal"
         @out.puts(json ? JSON.generate({ method:, assumed: LiteralConstants::PREMISE }) : "#{method}: #{LiteralConstants::PREMISE}")
@@ -738,6 +743,25 @@ module Sigfactory
         sentence = "#{place.what}, taken never to build an object of the app without initialize"
         @out.puts(json ? JSON.generate({ path: place.path, line: place.line, assumed: sentence }) : "#{place.path}:#{place.line}: #{sentence}")
       end
+    end
+
+    # Each send that counts for the names of the app's own callers. One that
+    # may run any name could define any method, so each type from the code of
+    # methods may stand on it: how many do shows once the premise is
+    # withdrawn.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs decisions: Results::Decisions
+    # @rbs json: bool
+    #: (Project, Facts, Declarations, Results::Decisions, json: bool) -> void
+    def named_sends(project, facts, declared, decisions, json:)
+      places = @workspace.named_sends(project.checked_files, facts, declared)
+      return if places.empty?
+
+      places.each { |path, line| @out.puts(json ? JSON.generate({ path:, line:, assumed: GivenNames::PREMISE }) : "#{path}:#{line}: #{GivenNames::PREMISE}") }
+      typed = [*decisions.methods, *decisions.variables, *decisions.parameters].count(&:type)
+      @err.puts "#{count(places.size, "send")} read for the names that the app's callers pass; up to #{count(typed, "type")} from the code of methods may stand on #{places.size == 1 ? "it" : "them"}"
     end
 
     # Type, call, and verification coverage over the checked files.
