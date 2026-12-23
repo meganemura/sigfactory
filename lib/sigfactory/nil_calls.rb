@@ -60,7 +60,7 @@ module Sigfactory
     # Data class is no nil, and the last is only a result.
     OPERATOR_INTERFACES = [
       *%w[Add Subtract Times Divide Modulo Power LessThan GreaterThan LessThanOrEqual GreaterThanOrEqual LeftShift].map { "RBS::Ops::_#{_1}" },
-      "Comparable::_CompareToZero", "_RationalDiv", "String::_EncodeFallbackAref", "_DataClass", "Time::_TimeoutNSecs"
+      "Comparable::_CompareToZero", "Kernel::_RationalDiv", "String::_EncodeFallbackAref", "Data::_DataClass", "Time::_TimeoutNSecs"
     ].freeze #: Array[String]
     MISSING = "method_missing" #: String
     PREPENDED = /\Aprepend of ([A-Z][\w:]*)\z/ #: Regexp
