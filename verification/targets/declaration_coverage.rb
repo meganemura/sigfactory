@@ -37,6 +37,9 @@ class DeclarationCoverage
         end
       end
     end
+    @blockless = Sigfactory::Needs.new(files, ->(_, _) { [] }).methods.filter_map do |key, defs|
+      key.delete_prefix("::") if defs.none? { Sigfactory::Interfaces.takes_block?(_1.node) }
+    end.to_set
     @variables = Set.new
     code = Sigfactory::Assigned::Code.new(files)
     [code.classes, code.modules].each do |bodies|
@@ -112,6 +115,19 @@ class DeclarationCoverage
     !type.is_a?(RBS::Types::Bases::Any)
   end
 
+  # The overloads that a caller may fit. One of a method that takes no block
+  # may be there for its body alone, with a block that never returns
+  # (Interfaces::ALONE): its untyped parameters hold no caller to anything,
+  # and no caller fits it.
+  def functions(key, decl)
+    types = decl.overloads.map(&:method_type)
+    types = types.reject { |type| type.block && type.block.type.return_type.to_s.end_with?("::#{Sigfactory::Interfaces::ALONE}") } if @blockless.include?(key)
+    types.map(&:type)
+  end
+
+  # An overload may ask for a parameter that the def gives a default, so a
+  # slot is told by its place or its name, and not by whether a call may
+  # leave it out.
   def parameter_keys(parameters)
     counts = Hash.new(0)
     trailing = false
@@ -121,9 +137,13 @@ class DeclarationCoverage
 
       trailing = true if %w[opt rest].include?(kind)
       kind = "post" if trailing && kind == "req"
-      index = %w[key keyreq].include?(kind) ? param.name : counts[kind]
-      keys << [kind, index]
-      counts[kind] += 1
+      if %w[key keyreq].include?(kind)
+        keys << ["key", param.name]
+      else
+        kind = "place" if %w[req opt].include?(kind)
+        keys << [kind, counts[kind]]
+        counts[kind] += 1
+      end
     end
   end
 
@@ -131,14 +151,12 @@ class DeclarationCoverage
     return {} unless function.is_a?(RBS::Types::Function)
 
     types = {}
-    { "req" => function.required_positionals, "opt" => function.optional_positionals,
-      "post" => function.trailing_positionals }.each do |kind, params|
+    { "place" => function.required_positionals + function.optional_positionals, "post" => function.trailing_positionals }.each do |kind, params|
       params.each_with_index { |param, index| types[[kind, index]] = param.type }
     end
     types[["rest", 0]] = function.rest_positionals.type if function.rest_positionals
     types[["keyrest", 0]] = function.rest_keywords.type if function.rest_keywords
-    function.required_keywords.each { |name, param| types[["keyreq", name.to_s]] = param.type }
-    function.optional_keywords.each { |name, param| types[["key", name.to_s]] = param.type }
+    function.required_keywords.merge(function.optional_keywords).each { |name, param| types[["key", name.to_s]] = param.type }
     types
   end
 
@@ -150,9 +168,8 @@ class DeclarationCoverage
         name = "#{owner}::#{name}" unless owner.empty? || decl.name.absolute?
         collect(decl.members, name, methods, variables)
       when RBS::AST::Members::MethodDefinition
-        functions = decl.overloads.map { _1.method_type.type }
-        methods["#{owner}##{decl.name}"].concat(functions) if decl.instance?
-        methods["#{owner}.#{decl.name}"].concat(functions) if decl.singleton?
+        methods["#{owner}##{decl.name}"].concat(functions("#{owner}##{decl.name}", decl)) if decl.instance?
+        methods["#{owner}.#{decl.name}"].concat(functions("#{owner}.#{decl.name}", decl)) if decl.singleton?
       when RBS::AST::Members::InstanceVariable
         variables[[owner, decl.name]] = decl.type if concrete?(decl.type)
       end
