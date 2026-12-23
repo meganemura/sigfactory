@@ -160,8 +160,11 @@ module Sigfactory
     # @rbs rake: bool
     # requires lists each file a checked file requires at its top.
     # @rbs requires: Array[String]
-    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String]) -> Facts
-    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]], ?rake: bool, ?requires: Array[String]) -> Facts
+    # brief leaves out what the texts of the libraries say, whose reading
+    # takes most of the time.
+    # @rbs brief: bool
+    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
+    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
 
     # The environment bin/rails runner boots the app in, as Rails picks it.
     # : () -> String
@@ -320,8 +323,15 @@ module Sigfactory
     # So are facts that do not answer for a method a contract stands on,
     # as the facts an older sigfactory wrote do not.
     # @rbs reading: Array[String]
-    # : (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
-    def fresh_facts: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
+    # brief says that the caller asks again, so a first boot may leave out
+    # what the texts of the libraries say.
+    # @rbs brief: bool
+    # : (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool) -> Facts
+    def fresh_facts: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool) -> Facts
+
+    # Whether the facts are to say what the texts of the libraries hold.
+    # : () -> bool
+    def reads_library_texts?: () -> bool
 
     # The facts with the values a run fills from the checked files
     # (Contracts::CHECKED_EXPANSIONS), which the facts never keep: the

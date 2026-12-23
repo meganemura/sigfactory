@@ -290,8 +290,11 @@ module Sigfactory
     # @rbs rake: bool
     # requires lists each file a checked file requires at its top.
     # @rbs requires: Array[String]
-    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String]) -> Facts
-    def reflect(claims, declared = nil, referenced = nil, read = [], checked: [], helpers: test_requires, rake: checked.any? { RakeFiles.file?(_1) }, requires: own_requires(checked))
+    # brief leaves out what the texts of the libraries say, whose reading
+    # takes most of the time.
+    # @rbs brief: bool
+    #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
+    def reflect(claims, declared = nil, referenced = nil, read = [], checked: [], helpers: test_requires, rake: checked.any? { RakeFiles.file?(_1) }, requires: own_requires(checked), brief: false)
       reason = unbootable
       raise BootFailed.new(reason, "") if reason
       return read_text(declared, referenced, read, checked) if plain?
@@ -324,14 +327,15 @@ module Sigfactory
           { owner: member.owner, name: member.name, bodies: Contracts.asked([contract]).map(&:to_h) }
         end
         expanded = Contracts.expanded(@contracts)
-        sent = sent_by_parameter
+        closed = @closed_world && !brief
+        sent = brief ? [] : sent_by_parameter #: Array[String]
         File.write(request, JSON.generate({ answers: claims.request.transform_values(&:to_h), declared: declared, referenced: referenced&.map(&:to_h), libraries: libraries,
                                             bodies: (bodies unless bodies.empty?), typed_methods: (typed unless typed.empty?),
                                             named_classes: Contracts.named_classes(@contracts),
                                             expansions: (expanded unless expanded.empty?),
                                             test_libraries: ({ patches: patches, requires: helpers.map { |feature, helper| { feature: feature, helper: helper } }, modules: Specs::FRAMEWORKS.keys,
                                                                matcher_bodies: Contracts.asked(matchers).map(&:to_h), groups: groups.flat_map { _1.spec_groups.to_a }.to_h, shared: groups.flat_map(&:spec_shared), delegates: delegates, folders: groups.flat_map { _1.spec_folders.to_a }.to_h, group_bodies: Contracts.asked(groups + group_rules + lets).map(&:to_h) } if declared),
-                                            requires: requires, library_calls: sent, library_runs: (taking(checked).map { |each| [each.name, each.parameters.map { [_1.kind, _1.name] }] } if @closed_world), outside: sent.empty? && !@closed_world ? sent : outside_requires,
+                                            requires: requires, library_calls: sent, library_runs: (taking(checked).map { |each| [each.name, each.parameters.map { [_1.kind, _1.name] }] } if closed), outside: sent.empty? && !closed ? sent : outside_requires,
                                             rake_files: ({ feature: RakeFiles::FEATURE } if declared && rake),
                                             library_files: (LibraryFiles.among(checked) if declared) }),
                    encoding: "UTF-8")
@@ -637,8 +641,11 @@ module Sigfactory
     # So are facts that do not answer for a method a contract stands on,
     # as the facts an older sigfactory wrote do not.
     # @rbs reading: Array[String]
-    #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
-    def fresh_facts(declared, libraries:, checked: [], reading: [])
+    # brief says that the caller asks again, so a first boot may leave out
+    # what the texts of the libraries say.
+    # @rbs brief: bool
+    #: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool) -> Facts
+    def fresh_facts(declared, libraries:, checked: [], reading: [], brief: false)
       unheld = @unheld
       raise BootFailed.new(unheld, "") if unheld
 
@@ -665,11 +672,11 @@ module Sigfactory
       # And of the calls of the libraries that may reach a method of theirs.
       sent = libraries && current ? sent_by_parameter : [] #: Array[String]
       # And whether one may run a method that no boot loads, as a test's.
-      unworded = libraries && current && @closed_world && !(taking(checked) - (current.library_runs || []).map { _1.with(place: nil) }).empty?
+      unworded = libraries && current && @closed_world && (current.library_runs.nil? || !(taking(checked) - current.library_runs.map { _1.with(place: nil) }).empty?)
       uncalled = current && (unworded || !(sent - current.library_calls.keys).empty? || (!sent.empty? && !(outside_requires - current.inputs.files.keys).empty?))
       # And of each file a library runs, which object it runs on.
       unrun = libraries && LibraryFiles.among(checked) != (current&.library_files&.files || []).map(&:path)
-      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires) if current.nil? || unbrought || uncalled || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
+      return reflect(claims, names, referenced, reading, checked: checked, helpers: helpers, rake: rake, requires: requires, brief: brief && current.nil?) if current.nil? || unbrought || uncalled || other_ruby?(current) || (libraries && current.outside.nil?) || unasked || unread || unrequired || unraked || unrun || claims.unanswered(current.answers) || Contracts.unanswered?(@contracts, current.bodies, current.typed_methods, current.expansions)
 
       inputs = current.inputs.reread(@root)
       changes = inputs.changes_since(current.inputs)
@@ -680,6 +687,10 @@ module Sigfactory
       write_facts(refreshed)
       refreshed
     end
+
+    # Whether the facts are to say what the texts of the libraries hold.
+    #: () -> bool
+    def reads_library_texts? = !plain? && (@closed_world || !sent_by_parameter.empty?)
 
     # The facts with the values a run fills from the checked files
     # (Contracts::CHECKED_EXPANSIONS), which the facts never keep: the

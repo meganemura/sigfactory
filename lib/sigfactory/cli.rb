@@ -322,10 +322,14 @@ module Sigfactory
     # @rbs project: Project
     #: (Project) -> [Declarations, Facts]
     def declared_facts(project)
-      read_as(project, @workspace.facts)
+      known = @workspace.facts
+      read_as(project, known)
       declared = declarations(project)
-      facts = fresh_facts(project, declared)
-      return [declared, facts] unless read_as(project, facts)
+      # The second read says what the texts of the libraries hold: that
+      # takes most of the time, and what the first says of it goes unused.
+      brief = known.nil? && @workspace.reads_library_texts?
+      facts = fresh_facts(project, declared, brief: brief)
+      return [declared, facts] unless read_as(project, facts) || brief
 
       declared = declarations(project)
       [declared, fresh_facts(project, declared)]
@@ -368,9 +372,10 @@ module Sigfactory
 
     # @rbs project: Project
     # @rbs declared: Declarations
-    #: (Project, Declarations) -> Facts
-    def fresh_facts(project, declared)
-      facts = @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files, reading: standard_libraries(project))
+    # @rbs brief: bool
+    #: (Project, Declarations, ?brief: bool) -> Facts
+    def fresh_facts(project, declared, brief: false)
+      facts = @workspace.fresh_facts(declared, libraries: project.missing_collection.nil?, checked: project.checked_files, reading: standard_libraries(project), brief: brief)
       # The second read of declared_facts reads the Rake files' facts.
       project.raking(!(facts.rake_files&.extends || []).empty?)
       project.running(facts.file_owners)
