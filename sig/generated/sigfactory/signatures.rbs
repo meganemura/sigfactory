@@ -758,8 +758,6 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @library_runs: Hash[String, Array[Facts::LibraryRun]]?
-
       @facts: Facts
 
       @models: Hash[String, Model]
@@ -791,6 +789,10 @@ module Sigfactory
       @ahead: Hash[String, Array[[ Regexp, String ]]]
 
       @routed: Set[String]
+
+      @view_helpers: Hash[Array[String], Set[String]]
+
+      @library_runs: Hash[String, Array[Facts::LibraryRun]]?
 
       @relation_names: Array[String]?
 
@@ -824,10 +826,6 @@ module Sigfactory
 
       @library: Hash[String, Facts::Outside]
 
-      @controller_tests: Set[String]
-
-      @view_helpers: Hash[Array[String], Set[String]]
-
       @base_helpers: Array[String]
 
       @mixed_helper_holders: Hash[String, Array[String]]?
@@ -837,6 +835,8 @@ module Sigfactory
       @mailer_forwards: bool
 
       @mailer_redelivers: bool
+
+      @job_road: bool
 
       @delegates: bool
 
@@ -857,6 +857,8 @@ module Sigfactory
       @shipped_contract_names: Set[[ String, String ]]?
 
       @resting: Array[[ String, Contracts::Contract ]]
+
+      @controller_tests: Set[String]
 
       @tested_routes: Array[String]?
 
@@ -1589,18 +1591,33 @@ module Sigfactory
       # : (Array[String]) -> Array[Parameters::Method]
       def own_class_publics: (Array[String]) -> Array[Parameters::Method]
 
-      # Research (SIGFACTORY_MAILER_PARAMETERS=1): the public actions of
-      # the app's own mailers, as Parameters takes them. Rails runs an
-      # action by name, but only from a delivery that a class call of the
-      # action's name built, with the arguments of that call: deliver_now
-      # hands them on as they came, and deliver_later hands them through
-      # Active Job, which gives back a plain value or a record as the same
-      # class only where Reflect says so (delivered_later) and the contract
-      # of the delivery job stands. So the class call, or the call on the
-      # mailer that `with` gives, counts as a call of the action; every
-      # other reason a public method stays open holds here too.
-      # : () -> Array[Parameters::Method]
-      def own_mailer_actions: () -> Array[Parameters::Method]
+      # The jobs of the app and the actions of its mailers, whose callers
+      # name the class and not the method: what Performed takes. Each method
+      # has the reason why Active Job, or an override, may hand it other
+      # arguments. lent holds, by owner and name, why a library that has the
+      # class of a mailer may run the action.
+      # : () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[String, String], String] }
+      def own_deliveries: () -> { jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Performed::Family, mailers_of: Performed::Family, lent: Hash[[ String, String ], String] }
+
+      # The type of self in an instance method of each class and module of the
+      # app's own: the class, or the classes that mix the module in, the
+      # highest of each family. A module that a class extends, or that no
+      # class mixes in, has none.
+      # : () -> Hash[String, String?]
+      def own_selves: () -> Hash[String, String?]
+
+      # The classes named, each with the ones below it, and with every class
+      # and module whose code runs on it or on one of its objects.
+      # @rbs names: Array[String]
+      # : (Array[String]) -> Performed::Family
+      def family: (Array[String]) -> Performed::Family
+
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # @rbs callers: Array[String]
+      # @rbs stands: bool -- whether the contract of the road through Active Job does
+      # : (String, Facts::Method, Array[String], bool) -> Parameters::Method
+      def delivered: (String, Facts::Method, Array[String], bool) -> Parameters::Method
 
       # Why something other than a call of new that the checker sees may run
       # the initialize of the class or module named, nil when nothing can.
@@ -1618,6 +1635,12 @@ module Sigfactory
       # @rbs callers: Array[String]
       # : (String, String, Array[String]) -> String?
       def overridden: (String, String, Array[String]) -> String?
+
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs callers: Array[String]
+      # : (String, String, Array[String]) -> String?
+      def overridden_below: (String, String, Array[String]) -> String?
 
       # Notes a method of a class or module of the app's own that the
       # skeleton writes from its body alone: its result is untyped unless

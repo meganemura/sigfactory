@@ -30,6 +30,7 @@ require_relative "rest_keys"
 require_relative "repeated_reads"
 require_relative "overrides"
 require_relative "parameters"
+require_relative "performed"
 require_relative "passed_on"
 require_relative "plain"
 require_relative "overridden_calls"
@@ -3079,6 +3080,11 @@ module Sigfactory
       takers = writer.own_parameters(templates: project.reads_templates?)
       # Rails takes what `tag.div(...)` passes, so it is no method to decide for.
       publics = @closed_world ? writer.own_publics(every: true, templates: project.reads_templates?).reject { _1.parameters.equal?(TAG_PARAMETERS) } : [] #: Array[Parameters::Method]
+      deliveries = writer.own_deliveries if @closed_world
+      if deliveries
+        delivered = (deliveries[:jobs] + deliveries[:mailers]).to_set { [_1.owner, _1.name] }
+        publics.reject! { delivered.include?([_1.owner, _1.name]) }
+      end
       literals = @closed_world ? Parameters.defaults(Needs.new(sources, ->(_, _) { [] }).methods) : {} #: Hash[[String, String, String], String]
       # Research: the premise on a private method's callers (Parameters::SPELLED_CALLERS).
       fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }.merge(unread_code(project, checked, facts))) : nil
@@ -3268,11 +3274,12 @@ module Sigfactory
       end
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts, facts.templates, library: outside, replaced: replaced_halts(texts, facts))
-# Research: the parameters of a mailer's actions from the class calls
-# that deliver them (Signatures#own_mailer_actions).
-mailer_parameters = ENV["SIGFACTORY_MAILER_PARAMETERS"] == "1"
-mailer_actions = mailer_parameters ? writer.own_mailer_actions : [] #: Array[Parameters::Method]
-found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: Set[String]
+      # What runs a job or a mailer's action is written on its class
+      # (Performed), in a page as in a file.
+      if deliveries && !(deliveries[:jobs] + deliveries[:mailers]).empty?
+        performed = Performed.new(**deliveries, selves: writer.own_selves, records: Workspace.found_records(facts),
+          texts: texts.merge(read_pages.to_h { [_1.checked, _1.text] }), unread: unseen, spoken: code_files.last.except(*checked, *facts.templates.map(&:path)))
+      end
       strict_construction = ENV["SIGFACTORY_INITIALIZE_ARGUMENTS"] == "1"
       if strict_construction
         takers = Parameters.initializers(takers, code, facts.models.to_set { _1.name.delete_prefix("::") }, texts)
@@ -3486,7 +3493,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           parameters: Parameters.decide(takers, reached + paged, private_names + page_names, elsewhere: unread_calls, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
                                                                      new_shape: strict_construction || ENV["SIGFACTORY_NEW_SHAPE"] == "1", fitted: fitted, defaults: (literals if @closed_world)) +
                       (@closed_world ? Parameters.decide_public(publics, reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals) : []) +
-                      (mailer_parameters ? Parameters.carried(Parameters.decide_public(mailer_actions, reached, names, closed_world_unread(checked).merge(unchecked)), found_records) : []),
+                      (performed ? performed.decide(reached + paged, names + page_names, unread_words.merge(unchecked), unchecked, literals) : []),
           interfaces: []
         )
         unless reasons.empty?
@@ -4337,7 +4344,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     
     KEYED_SWITCHES = %w[
       SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
-      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS

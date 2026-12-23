@@ -425,31 +425,6 @@ module Sigfactory
       end
     end
 
-    # The classes Active Job gives back as themselves, or as a class that
-    # the same type holds: nil, true, and false, Integer and Float, which
-    # it keeps; Symbol, which its own serializer writes; and String, which
-    # it gives back as a String for a subclass too. A model's record comes
-    # back as the record of its class that the Global ID locator finds.
-    CARRIED = %w[nil bool true false ::Integer ::Float ::String ::Symbol].freeze #: Array[String]
-
-    # Research (SIGFACTORY_MAILER_PARAMETERS=1): the decisions of a
-    # mailer's actions where deliver_later may run them, with each type
-    # that Active Job could give back as another class left untyped.
-    # records holds the models whose class method find is Active Record's,
-    # which the Global ID locator calls.
-    # @rbs decisions: Array[Decision]
-    # @rbs records: Set[String]
-    #: (Array[Decision], Set[String]) -> Array[Decision]
-    def self.carried(decisions, records)
-      decisions.map do |decision|
-        type = decision.type or next decision
-        lost = Results.arms(type).find { !CARRIED.include?(_1) && !records.include?(_1) }
-        next decision unless lost
-
-        decision.with(type: nil, reason: "deliver_later hands it through Active Job, which may give back #{lost} as another class, so sigfactory leaves it untyped")
-      end
-    end
-
     # How many positional arguments a call of the send family hands the
     # method it names, when that count is plain: no splat, no keyword, and
     # a call that consumes its selector at once (IMMEDIATE). nil otherwise,

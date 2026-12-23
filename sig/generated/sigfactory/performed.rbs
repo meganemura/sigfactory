@@ -1,0 +1,535 @@
+# Generated from lib/sigfactory/performed.rb with RBS::Inline
+
+module Sigfactory
+  # The parameters of a job's `perform` and of a mailer's action, from every
+  # call that names the job or the mailer. It is pure: the methods, the texts
+  # of the app, and the calls the checker found in them in, a decision per
+  # parameter out. Parameters does the deciding; this says which calls run
+  # the method and what each of them passes.
+  #
+  #     PackJob.perform_later(order)            # runs PackJob#perform later
+  #     PackJob.set(wait: 1.hour).perform_later(order)
+  #     PackJob.new(order)                      # when someone enqueues it
+  #     ShopMailer.packed(order).deliver_later  # runs ShopMailer#packed later
+  #
+  # What goes through the queue comes back as Active Job makes it anew: a
+  # record as the saved one that `find` gives, a list as a new list, a
+  # String of another class as a String. A class that is not on that list
+  # leaves the parameter untyped.
+  #
+  # A job and a mail are run by their class. So what matters is where the class
+  # goes: a job whose class the app hands to other code as a value, or names in
+  # a schedule, may run with anything, and so may one whose `arguments` the
+  # app's code changes. A mailer whose class goes nowhere is reached by the
+  # calls written on it alone, whatever else has a method of the same name.
+  # That Active Job runs the method with
+  # what the call passed is the booted app's and the contracts' to say, in
+  # each method's open reason (Signatures::Writer#own_deliveries).
+  #
+  # It knows Prism, and nothing of the checker, Rails, or files.
+  class Performed
+    # The calls that name a job by its class. `new` runs nothing, but the job
+    # it makes may be enqueued anywhere, with the arguments it holds.
+    LATER: String
+
+    ROAD: Array[String]
+
+    # The words that name a method on the way, which a symbol may call.
+    NAMES: Array[String]
+
+    # Active Job's test helpers and rspec-rails' matchers, which compare the
+    # class they are handed with that of an enqueued job, and the calls that
+    # name a group of tests or say what a stub stands for.
+    HELPERS: Set[Symbol]
+
+    # The calls that say which method a stub stands for, and call none.
+    STUBS: Set[Symbol]
+
+    # The matchers whose second argument names a mailer's action.
+    MAILED: Set[Symbol]
+
+    # The macros of Active Job whose block takes the job first.
+    CALLBACKS: Set[Symbol]
+
+    # The blocks that run where they are written, on the self around them.
+    PLAIN_BLOCKS: Set[Symbol]
+
+    # The files that no one runs.
+    PROSE: Array[String]
+
+    # The files whose capitalized words are no constants.
+    DATA: Array[String]
+
+    # What Active Job gives back as it was: Results.union sorts the rest.
+    KEPT: Array[String]
+
+    # What gives the class of something, or a class by its name.
+    SOURCES: Set[Symbol]
+
+    # The calls on a class or a list of them that give it on.
+    KEEPS: Set[Symbol]
+
+    # The calls whose block runs on the class they are sent to.
+    ON_CLASS: Set[Symbol]
+
+    # Where a call on the way is written. job is the constant it names, on
+    # itself or through `set`, me the class whose instance is self there, and
+    # owner the class around it, "" outside of any class and def. bare says
+    # that the call names no receiver but self, and held is the instance
+    # variable that is the receiver.
+    class Site < Data
+      attr_reader job(): String?
+
+      attr_reader me(): String?
+
+      attr_reader owner(): String?
+
+      attr_reader bare(): bool
+
+      attr_reader held(): String?
+
+      def self.new: (String? job, String? me, String? owner, bool bare, String? held) -> instance
+                  | (job: String?, me: String?, owner: String?, bare: bool, held: String?) -> instance
+
+      def self.members: () -> [ :job, :me, :owner, :bare, :held ]
+
+      def members: () -> [ :job, :me, :owner, :bare, :held ]
+    end
+
+    # The mailers and jobs by a class: each class with itself and the ones
+    # below it, and the modules and classes whose code runs on one of them.
+    class Family < Data
+      attr_reader below(): Hash[String, Array[String]]
+
+      attr_reader homes(): Hash[String, Set[String]]
+
+      def self.new: (Hash[String, Array[String]] below, Hash[String, Set[String]] homes) -> instance
+                  | (below: Hash[String, Array[String]], homes: Hash[String, Set[String]]) -> instance
+
+      def self.members: () -> [ :below, :homes ]
+
+      def members: () -> [ :below, :homes ]
+    end
+
+    # A use of a job's `arguments` that is more than a read of one of them.
+    # owner is the class it is written in where the job is one of that
+    # class, and at the place of the one that is written, where the text says.
+    class Use < Data
+      attr_reader path(): String
+
+      attr_reader line(): Integer
+
+      attr_reader owner(): String?
+
+      attr_reader kind(): String
+
+      attr_reader at(): Integer?
+
+      def self.new: (String path, Integer line, String? owner, String kind, Integer? at) -> instance
+                  | (path: String, line: Integer, owner: String?, kind: String, at: Integer?) -> instance
+
+      def self.members: () -> [ :path, :line, :owner, :kind, :at ]
+
+      def members: () -> [ :path, :line, :owner, :kind, :at ]
+    end
+
+    # What one text holds.
+    class Text < Data
+      attr_reader sites(): Hash[[ Integer, String ], Array[Site]]
+
+      attr_reader handed(): Array[[ String, Integer ]]
+
+      attr_reader uses(): Array[Use]
+
+      attr_reader quiet(): Array[[ Integer, String ]]
+
+      attr_reader helped(): Array[[ String, Integer, Symbol ]]
+
+      attr_reader stubbed(): Array[[ Integer, String, Symbol ]]
+
+      attr_reader strings(): Array[[ String, Integer ]]
+
+      attr_reader loose(): Array[Integer]
+
+      attr_reader aimed(): Array[[ String, Integer, String, String ]]
+
+      attr_reader lent(): Array[[ String, Integer ]]
+
+      attr_reader kept(): Array[[ [ Integer, Symbol ], Integer ]]
+
+      attr_reader passed(): Set[[ Integer, Symbol ]]
+
+      attr_reader valued(): Array[String]
+
+      attr_reader made(): Array[[ String, String? ]]
+
+      attr_reader defines(): Set[Symbol]
+
+      def self.new: (Hash[[ Integer, String ], Array[Site]] sites, Array[[ String, Integer ]] handed, Array[Use] uses, Array[[ Integer, String ]] quiet, Array[[ String, Integer, Symbol ]] helped, Array[[ Integer, String, Symbol ]] stubbed, Array[[ String, Integer ]] strings, Array[Integer] loose, Array[[ String, Integer, String, String ]] aimed, Array[[ String, Integer ]] lent, Array[[ [ Integer, Symbol ], Integer ]] kept, Set[[ Integer, Symbol ]] passed, Array[String] valued, Array[[ String, String? ]] made, Set[Symbol] defines) -> instance
+                  | (sites: Hash[[ Integer, String ], Array[Site]], handed: Array[[ String, Integer ]], uses: Array[Use], quiet: Array[[ Integer, String ]], helped: Array[[ String, Integer, Symbol ]], stubbed: Array[[ Integer, String, Symbol ]], strings: Array[[ String, Integer ]], loose: Array[Integer], aimed: Array[[ String, Integer, String, String ]], lent: Array[[ String, Integer ]], kept: Array[[ [ Integer, Symbol ], Integer ]], passed: Set[[ Integer, Symbol ]], valued: Array[String], made: Array[[ String, String? ]], defines: Set[Symbol]) -> instance
+
+      def self.members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :loose, :aimed, :lent, :kept, :passed, :valued, :made, :defines ]
+
+      def members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :loose, :aimed, :lent, :kept, :passed, :valued, :made, :defines ]
+    end
+
+    @jobs: Array[Parameters::Method]
+
+    @mailers: Array[Parameters::Method]
+
+    @below: Hash[String, Array[String]]
+
+    @homes: Hash[String, Set[String]]
+
+    @family: Hash[String, Array[String]]
+
+    @lent: Hash[[ String, String ], String]
+
+    @others: Hash[String, Text]
+
+    @defines: Set[Symbol]
+
+    @loose: String?
+
+    @lent_job: String?
+
+    @free: Set[Parameters::Method]
+
+    @actions: Set[String]
+
+    @records: Set[String]
+
+    @selves: Hash[String, String?]
+
+    @home_names: Set[String]
+
+    @own_names: Set[String]
+
+    @mixed_names: Set[String]
+
+    @made: Hash[String, Array[String?]]
+
+    @texts: Hash[String, Text]
+
+    @performs: Hash[String, Parameters::Method]
+
+    @last: Hash[String, Array[String]]
+
+    @closed: Hash[String, String]
+
+    @quiet: Hash[[ String, Integer, String ], Integer]
+
+    # jobs_of and mailers_of say which classes are jobs and mailers, lent why a
+    # library may run a mailer's action once it holds the class, by owner
+    # and name, selves the type of self in a def of each class and module of
+    # the app whose objects are known, and records the models whose record
+    # comes back through Active Record's own find. unread holds the texts
+    # whose calls the checker does not give, and spoken the ones that are no
+    # Ruby.
+    # @rbs jobs: Array[Parameters::Method]
+    # @rbs mailers: Array[Parameters::Method]
+    # @rbs jobs_of: Family
+    # @rbs mailers_of: Family
+    # @rbs lent: Hash[[String, String], String]
+    # @rbs selves: Hash[String, String?]
+    # @rbs records: Set[String]
+    # @rbs texts: Hash[String, String]
+    # @rbs unread: Hash[String, String]
+    # @rbs spoken: Hash[String, String]
+    # : (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[String, String], String], selves: Hash[String, String?], records: Set[String], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String]) -> void
+    def initialize: (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[ String, String ], String], selves: Hash[String, String?], records: Set[String], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String]) -> void
+
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs names: Array[Parameters::Name]
+    # @rbs unread: Hash[String, String] -- each word that a file with no answer of the checker may call a mailer's action by
+    # @rbs unchecked: Hash[String, String] -- the same of the files that the checker failed on
+    # @rbs defaults: Hash[[String, String, String], String]
+    # : (Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], Hash[String, String], Hash[[String, String, String], String]) -> Array[Parameters::Decision]
+    def decide: (Array[Parameters::Call], Array[Parameters::Name], Hash[String, String], Hash[String, String], Hash[[ String, String, String ], String]) -> Array[Parameters::Decision]
+
+    private
+
+    # The calls as calls of `perform`: one for each method that a call on the
+    # way runs, and one with no known receiver for a call that may name any
+    # job. A call that the method cannot take raises before the body runs.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs lost: Hash[String, String]
+    # : (Array[Parameters::Call], Hash[String, String]) -> Array[Parameters::Call]
+    def performed: (Array[Parameters::Call], Hash[String, String]) -> Array[Parameters::Call]
+
+    # The calls with what a mailer's action gets: a delivery runs it now with
+    # what the call passed, or later with what Active Job gives back.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs lost: Hash[String, String]
+    # : (Array[Parameters::Call], Hash[String, String]) -> Array[Parameters::Call]
+    def mailed: (Array[Parameters::Call], Hash[String, String]) -> Array[Parameters::Call]
+
+    # The jobs whose class the call names, and whether it may name any.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> [Array[String], bool]
+    def named_by: (Parameters::Call) -> [ Array[String], bool ]
+
+    # The classes whose value may be the class of a job, or a job's call.
+    UNKNOWN: Array[String]
+
+    # The call with the class in place of the word self, where the text says
+    # whose object self is.
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> Parameters::Call
+    def own_self: (Parameters::Call) -> Parameters::Call
+
+    # The call with the types of what the method gets. The value itself
+    # arrives by perform_now, what Active Job gives back by perform_later,
+    # and either by a job that is only made here and by a mail.
+    # @rbs call: Parameters::Call
+    # @rbs lost: Hash[String, String]
+    # @rbs way: String
+    # : (Parameters::Call, Hash[String, String], String) -> Parameters::Call
+    def through: (Parameters::Call, Hash[String, String], String) -> Parameters::Call
+
+    # The type of what Active Job gives back for a value of the type, nil
+    # where that is not known.
+    # @rbs type: String
+    # : (String) -> String?
+    def given_back: (String) -> String?
+
+    # Where the texts hand on the class of the method, or name it, so that
+    # other code may run it whatever the calls say.
+    # @rbs method: Parameters::Method
+    # @rbs spoken: Hash[String, String]
+    # : (Parameters::Method, Hash[String, String]) -> String?
+    def handed: (Parameters::Method, Hash[String, String]) -> String?
+
+    # The last names of the classes and of every class and module whose code
+    # runs on one of them.
+    # @rbs classes: Array[String]
+    # : (Array[String]) -> Set[String]
+    def around: (Array[String]) -> Set[String]
+
+    # The classes on which, or on whose objects, the code of a class or a
+    # module runs, none for the top of a file. nil where the text does not
+    # say which class or module it is.
+    # @rbs owner: String?
+    # : (String?) -> Array[String]?
+    def run_on: (String?) -> Array[String]?
+
+    # Where Ruby code hands on the class of the method as a value.
+    # @rbs method: Parameters::Method
+    # : (Parameters::Method) -> String?
+    def passed_on: (Parameters::Method) -> String?
+
+    # Whether an object of the method's class goes to other code.
+    # @rbs method: Parameters::Method
+    # : (Parameters::Method) -> bool
+    def lent?: (Parameters::Method) -> bool
+
+    # Why a file that the checker does not read may run the method, nil where
+    # no call in one can name its class.
+    # @rbs method: Parameters::Method
+    # : (Parameters::Method) -> String?
+    def unread_run: (Parameters::Method) -> String?
+
+    # @rbs name: String
+    # : (String) -> String
+    def last: (String) -> String
+
+    # @rbs method: Parameters::Method
+    # : (Parameters::Method) -> Array[String]
+    def classes_of: (Parameters::Method) -> Array[String]
+
+    # The names in the texts that something may call the method by. A symbol or
+    # a string runs a method of the class only where the class, or code that
+    # runs on it, takes it: `ShopMailer.send(:packed)`, or `after_action
+    # :packed` in its body.
+    # @rbs method: Parameters::Method
+    # @rbs names: Array[Parameters::Name]
+    # : (Parameters::Method, Array[Parameters::Name]) -> Array[Parameters::Name]
+    def aimed_at: (Parameters::Method, Array[Parameters::Name]) -> Array[Parameters::Name]
+
+    # The calls that may run the job, without a `perform` on an instance
+    # variable that every write in the app's texts makes a new object of
+    # another class.
+    # @rbs job: Parameters::Method
+    # @rbs calls: Array[Parameters::Call]
+    # : (Parameters::Method, Array[Parameters::Call]) -> Array[Parameters::Call]
+    def on_job: (Parameters::Method, Array[Parameters::Call]) -> Array[Parameters::Call]
+
+    # The calls that may run an action of the mailer: one of its name on
+    # another object runs that object's.
+    # @rbs mailer: Parameters::Method
+    # @rbs calls: Array[Parameters::Call]
+    # : (Parameters::Method, Array[Parameters::Call]) -> Array[Parameters::Call]
+    def on_class: (Parameters::Method, Array[Parameters::Call]) -> Array[Parameters::Call]
+
+    # @rbs job: Parameters::Method
+    # @rbs names: Array[Parameters::Name]
+    # : (Parameters::Method, Array[Parameters::Name]) -> String?
+    def named: (Parameters::Method, Array[Parameters::Name]) -> String?
+
+    # @rbs job: Parameters::Method
+    # @rbs unchecked: Hash[String, String]
+    # : (Parameters::Method, Hash[String, String]) -> String?
+    def failed: (Parameters::Method, Hash[String, String]) -> String?
+
+    # The changes of a job's arguments, by the owner of the perform that they
+    # reach and the parameter that takes the changed one, nil for all.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Hash[[String, String?], String]
+    def changed: (Array[Parameters::Call]) -> Hash[[ String, String? ], String]
+
+    # The classes of the jobs whose arguments a use on a receiver may change.
+    # @rbs use: Use
+    # @rbs calls: Array[Parameters::Call]
+    # : (Use, Array[Parameters::Call]) -> Array[String]
+    def held: (Use, Array[Parameters::Call]) -> Array[String]
+
+    # A call that takes the class of the job as an argument, which the text
+    # alone may not show, as `run(self.class)` and `run(job.class)`.
+    # @rbs job: Parameters::Method
+    # @rbs calls: Array[Parameters::Call]
+    # : (Parameters::Method, Array[Parameters::Call]) -> String?
+    def given_out: (Parameters::Method, Array[Parameters::Call]) -> String?
+
+    # @rbs call: Parameters::Call
+    # : (Parameters::Call) -> bool
+    def delivery?: (Parameters::Call) -> bool
+
+    # The symbols that a stub or a matcher takes, which call nothing. Where
+    # the app defines a method of such a name itself, they count.
+    # : () -> Hash[[String, Integer, String], Integer]
+    def quiet: () -> Hash[[ String, Integer, String ], Integer]
+
+    # @rbs names: Array[Parameters::Name]
+    # : (Array[Parameters::Name]) -> Array[Parameters::Name]
+    def without_quiet: (Array[Parameters::Name]) -> Array[Parameters::Name]
+
+    # What a walk carries down the tree: the names of the classes around the
+    # node, whether self is an object of the innermost one, a parameter of a
+    # callback's block that holds the job, and the call whose argument the
+    # node is part of.
+    class Frame < Data
+      attr_reader nesting(): Array[String]
+
+      attr_reader kind(): String
+
+      attr_reader me(): bool
+
+      attr_reader body(): bool
+
+      attr_reader within(): bool
+
+      attr_reader jobs(): Array[Symbol]
+
+      attr_reader call(): Symbol?
+
+      attr_reader to(): String?
+
+      attr_reader scopes(): Array[Integer]
+
+      def self.new: (Array[String] nesting, String kind, bool me, bool body, bool within, Array[Symbol] jobs, Symbol? call, String? to, Array[Integer] scopes) -> instance
+                  | (nesting: Array[String], kind: String, me: bool, body: bool, within: bool, jobs: Array[Symbol], call: Symbol?, to: String?, scopes: Array[Integer]) -> instance
+
+      def self.members: () -> [ :nesting, :kind, :me, :body, :within, :jobs, :call, :to, :scopes ]
+
+      def members: () -> [ :nesting, :kind, :me, :body, :within, :jobs, :call, :to, :scopes ]
+    end
+
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> Text
+    def scan: (String, String) -> Text
+
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    # @rbs frame: Frame
+    # @rbs path: String
+    # @rbs wraps: bool
+    # @rbs found: Text
+    # : (Prism::Node, Prism::Node?, Frame, String, bool, Text) -> void
+    def walk: (Prism::Node, Prism::Node?, Frame, String, bool, Text) -> void
+
+    # @rbs call: Prism::CallNode
+    # @rbs block: Prism::BlockNode
+    # @rbs frame: Frame
+    # : (Prism::CallNode, Prism::BlockNode, Frame) -> Frame
+    def in_block: (Prism::CallNode, Prism::BlockNode, Frame) -> Frame
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def constant?: (Prism::Node?) -> bool
+
+    # A constant that may be a job's class: as a receiver it runs what the
+    # call says, and as an argument of a test's helper nothing.
+    # @rbs node: Prism::ConstantReadNode | Prism::ConstantPathNode
+    # @rbs parent: Prism::Node?
+    # @rbs frame: Frame
+    # @rbs found: Text
+    # : (Prism::ConstantReadNode | Prism::ConstantPathNode, Prism::Node?, Frame, Text) -> void
+    def constant: (Prism::ConstantReadNode | Prism::ConstantPathNode, Prism::Node?, Frame, Text) -> void
+
+    # @rbs node: Prism::CallNode
+    # @rbs parent: Prism::Node?
+    # @rbs frame: Frame
+    # @rbs path: String
+    # @rbs wraps: bool
+    # @rbs found: Text
+    # : (Prism::CallNode, Prism::Node?, Frame, String, bool, Text) -> void
+    def called: (Prism::CallNode, Prism::Node?, Frame, String, bool, Text) -> void
+
+    # @rbs node: Prism::LocalVariableReadNode | Prism::LocalVariableWriteNode
+    # @rbs frame: Frame
+    # : (Prism::LocalVariableReadNode | Prism::LocalVariableWriteNode, Frame) -> [Integer, Symbol]
+    def local: (Prism::LocalVariableReadNode | Prism::LocalVariableWriteNode, Frame) -> [ Integer, Symbol ]
+
+    # Whether a call on a class may run a job or a mailer's action, or give
+    # the class on.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def hands?: (Prism::CallNode) -> bool
+
+    # Whether the call may give the class of a job or a mailer to code that
+    # the text does not show: the class of a value, a class by a computed
+    # name, or a list of classes. One that only takes another call, as
+    # `error.class.name`, hands nothing on.
+    # @rbs node: Prism::CallNode
+    # @rbs parent: Prism::Node?
+    # @rbs frame: Frame
+    # : (Prism::CallNode, Prism::Node?, Frame) -> bool
+    def source?: (Prism::CallNode, Prism::Node?, Frame) -> bool
+
+    # The receiver that a chain of calls starts from.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Prism::Node?
+    def innermost: (Prism::Node?) -> Prism::Node?
+
+    # @rbs name: String
+    # : (String) -> bool
+    def mailer?: (String) -> bool
+
+    # The constant that a call on the way names, through `set` and `with` too.
+    # @rbs receiver: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def job_of: (Prism::Node?) -> String?
+
+    # The place that `arguments[0]` reads or writes, nil for any other use.
+    # @rbs node: Prism::CallNode
+    # @rbs parent: Prism::Node?
+    # : (Prism::CallNode, Prism::Node?) -> Integer?
+    def place: (Prism::CallNode, Prism::Node?) -> Integer?
+
+    # Whether the receiver is an object of the class around it: self, or the
+    # job that a callback's block takes.
+    # @rbs receiver: Prism::Node?
+    # @rbs frame: Frame
+    # : (Prism::Node?, Frame) -> bool
+    def job?: (Prism::Node?, Frame) -> bool
+
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs frame: Frame
+    # @rbs kind: String
+    # @rbs at: Integer?
+    # : (String, Integer, Frame, String, Integer?) -> Use
+    def use: (String, Integer, Frame, String, Integer?) -> Use
+  end
+end

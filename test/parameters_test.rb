@@ -646,22 +646,6 @@ end
     assert_equal({ "item" => "::Integer" }, arity.(method, [call], [dynamic]))
     assert_match(/names the method it calls at run time/, arity.(method, [call], [dynamic.with(passes: nil)]).fetch("item"))
   end
-  # Research (SIGFACTORY_MAILER_PARAMETERS): a mailer action's class call
-  # reaches the action, so its type comes from the calls; deliver_later
-  # then keeps a type only where Active Job gives every class of it back
-  # as that class.
-  def test_a_class_call_of_a_mailer_action_types_it_and_active_job_keeps_only_the_carried_classes
-    action = method("notice", owner: "::ParcelMailer", callers: ["::ParcelMailer", "singleton(::ParcelMailer)"]).with(forwarders: ["::ParcelMailer.notice"])
-    on_class = ->(type) { call("notice", [["lvar", type]], reached: ["::ParcelMailer.notice"], receiver: "const", receiver_type: "singleton(::ParcelMailer)") }
-    decided = ->(type) { P.carried(P.decide_public([action], [on_class.(type)], [], {}), Set["::Order"]).to_h { [_1.parameter, _1.type || _1.reason] } }
-    assert_equal({ "item" => "::Order" }, decided.("::Order"))
-    assert_equal({ "item" => "::Integer | ::String | ::Symbol | nil" }, decided.("(::Integer | ::String | ::Symbol | nil)"))
-    assert_match(/Active Job, which may give back ::ActiveSupport::SafeBuffer as another class/, decided.("::ActiveSupport::SafeBuffer").fetch("item"))
-    assert_match(/may give back ::Customer as another class/, decided.("(::Customer | nil)").fetch("item"), "a model whose find is the app's own")
-    symbol = P::Name.new(path: PATH, line: 9, owner: "::ParcelSender", name: "notice", how: "symbol", passes: nil)
-    assert_match(/:notice at .* names it/, P.decide_public([action], [on_class.("::Order")], [symbol], {}).first.reason)
-  end
-
   def filter_names(source, actions: ["stow"])
     path = "app/controllers/boxes_controller.rb"
     text = "class BoxesController < ActionController::Base\n#{source}\nend"
