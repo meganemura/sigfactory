@@ -386,7 +386,7 @@ module Sigfactory
         # one goes somewhere, or its own code or a class of Ruby's holds the call.
         far = call.name == "new" && site&.owner && (site.block || @spread.include?(last(site.owner.to_s)))
         classes = run_on(site&.owner)
-        classes ||= [] if far && !@rooted.include?(last(site&.owner.to_s))
+        classes ||= [] if far && !@rooted.include?(last(site&.owner.to_s)) #: Array[String]?
         return [classes.select { @below.key?(_1) }, true] if far && classes && @lent_job
         return classes ? [classes.select { @below.key?(_1) }, false] : [[], true]
       end
