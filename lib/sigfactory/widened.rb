@@ -164,7 +164,7 @@ module Sigfactory
 
         within = (called[path] || []).select { (place.last..row.entry.node.location.end_line).cover?(_1.line) }
         spot = writes.select { _1.path == path }.group_by { [_1.line, _1.column] } #: Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]
-        stands << place if within.none? { |call| (!wide?(call.receiver_type) && changing.call(call)) || below?(call) } && seen?(row, nodes, within, wanted, spot, given)
+        stands << place if within.none? { |call| (!wide?(call.receiver_type) && changing.call(call)) || below?(call) } && seen?(row, nodes, within, wanted, spot)
       end
       changed = lines != @lines
       @notes = notes
@@ -354,16 +354,15 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # @rbs notes: Hash[String, String]
     # @rbs writes: Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]
-    # @rbs given: Hash[[String, String], Array[String]]
-    #: (Held, Array[Prism::Node], Array[Parameters::Call], Hash[String, String], Hash[[Integer, Integer], Array[Reassigned::LocalWrite]], Hash[[String, String], Array[String]]) -> bool
-    def seen?(held, nodes, calls, notes, writes, given)
+    #: (Held, Array[Prism::Node], Array[Parameters::Call], Hash[String, String], Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]) -> bool
+    def seen?(held, nodes, calls, notes, writes)
       fn = held.entry.node
       above = {} #: Hash[Prism::Node, Prism::Node]
       above = above.compare_by_identity
       nodes.each { |node| node.compact_child_nodes.each { above[_1] = node } }
       rows = calls.group_by { [_1.line, _1.name] } #: Hash[[Integer, String], Array[Parameters::Call]]
       unnoted = targets(nodes).select { held.unsafe.include?("#{fn.name}:#{_1}") }.to_set
-      return false if reread?(held, nodes, above, rows, writes, given)
+      return false if reread?(held, nodes, above, rows, writes)
 
       fed = fed(nodes, above, rows)
       # The value of a write has the type of its right side, whatever the
@@ -403,25 +402,29 @@ module Sigfactory
     # note reaches: from where it came. `a = [o.items].first; a << "x"` leaves
     # the checker its type of `o.items`. How the list got from there to the
     # changed name has too many forms to follow, so this asks the def and not
-    # the value: with two reads of collections from outside it, one of them
-    # taking its elements' type, each may be the changed one.
+    # the value: with two reads from outside it that may give a collection, one
+    # of them taking its elements' type, each may be the changed one. A value
+    # with no type counts, since a note may be what took its type away
+    # (`w = [o]; w.first.items << "x"`).
     # @rbs held: Held
     # @rbs nodes: Array[Prism::Node]
     # @rbs above: Hash[Prism::Node, Prism::Node]
     # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
     # @rbs writes: Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]
-    # @rbs given: Hash[[String, String], Array[String]]
-    #: (Held, Array[Prism::Node], Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], Hash[[Integer, Integer], Array[Reassigned::LocalWrite]], Hash[[String, String], Array[String]]) -> bool
-    def reread?(held, nodes, above, rows, writes, given)
+    #: (Held, Array[Prism::Node], Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]) -> bool
+    def reread?(held, nodes, above, rows, writes)
       fn = held.entry.node
-      sources = parameters(fn).count do |name, _|
-        held.unsafe.include?("#{fn.name}:#{name}") && given.fetch([fn.name.to_s, name.to_s], []).any? { !wide?(_1) }
-      end
+      sources = parameters(fn).count { |name, _| held.unsafe.include?("#{fn.name}:#{name}") }
       typed = 0
       nodes.each do |node|
-        next unless outside?(node, above, rows, held.unsafe)
-
-        use = use(node, above, rows, writes)
+        if node.is_a?(Prism::BlockArgumentNode)
+          call = above.fetch(node, nil)
+          use = call.is_a?(Prism::CallNode) ? passed(rows.fetch([call.location.start_line, call.name.to_s], [])) : :typed
+        elsif outside?(node, above, rows, held.unsafe)
+          use = use(node, above, rows, writes)
+          use = :named if use == :typed && node.is_a?(Prism::CallNode) && unknown?(rows.fetch([node.location.start_line, node.name.to_s], []))
+        else next
+        end
         sources += 1 unless use == :none
         typed += 1 if use == :typed
       end
@@ -449,10 +452,8 @@ module Sigfactory
         return false if (on.nil? || on.is_a?(Prism::SelfNode)) && unsafe.include?(node.name.to_s)
         return false if node.name == :new && (on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode))
 
-        # A call on a value with no type gives one with no type, and one of
-        # Ruby's own on a collection of such gives none from its receiver.
         found = rows.fetch([node.location.start_line, node.name.to_s], [])
-        found.empty? || !found.all? { |row| row.receiver_type.to_s.match?(/\A[\[{]/) || row.receiver_type.to_s.match?(CORE) || ENDS.include?(row.reached) || (!row.reached.empty? && row.reached.all? { _1.match?(OWN) }) }
+        found.empty? || !found.all? { |row| row.receiver_type.to_s.match?(/\A[\[{]/) || collection?(row.receiver_type) || ENDS.include?(row.reached) || (!row.reached.empty? && row.reached.all? { _1.match?(OWN) }) }
       else false
       end
     end
@@ -464,6 +465,35 @@ module Sigfactory
 
       found = rows.fetch([call.location.start_line, call.name.to_s], [])
       !found.empty? && found.all? { |row| !row.reached.empty? && row.reached.all? { _1.match?(TESTED) } }
+    end
+
+    # What a place takes of a value whose type there the checker gave: named
+    # where the type says that elements may be there and not which.
+    #: (Array[String?]) -> (:none | :named | :typed)
+    def taken(types)
+      return :typed unless !types.empty? && types.all? { bare?(_1) }
+
+      types.any? { _1.to_s.include?("untyped") } ? :named : :none
+    end
+
+    # Whether a type is a collection of Ruby's own whose elements have no
+    # type, so that a method of its class says which body runs.
+    #: (String?) -> bool
+    def collection?(type) = !type.nil? && type != "untyped" && type.match?(CORE)
+
+    # Whether each call the checker found had a receiver with no type, and
+    # so gave a value with none.
+    #: (Array[Parameters::Call]) -> bool
+    def unknown?(found) = !found.empty? && found.all? { _1.receiver_type == "untyped" }
+
+    # What a method that a call runs by its name gives (`map(&:items)`),
+    # which no node of the call's own shows: nothing where the elements are
+    # of Ruby's own classes, whose methods give what those classes hold.
+    #: (Array[Parameters::Call]) -> (:none | :named | :typed)
+    def passed(found)
+      return :named if unknown?(found) || (!found.empty? && found.all? { _1.receiver_type && collection?(_1.receiver_type) })
+
+      !found.empty? && found.all? { |row| (type = row.receiver_type) && !type.include?("untyped") && type.scan(/::[A-Z][\w:]*/).all? { PLAIN.include?(_1) } } ? :none : :typed
     end
 
     # What becomes of a value: none where it holds no collection whose
@@ -489,14 +519,16 @@ module Sigfactory
         return :typed unless outer.receiver.equal?(node)
 
         found = rows.fetch([outer.location.start_line, outer.name.to_s], [])
-        !found.empty? && found.all? { _1.receiver_type && wide?(_1.receiver_type) && !below?(_1) } ? :none : :typed
+        return :typed if found.empty? || found.any? { !wide?(_1.receiver_type) || below?(_1) }
+
+        found.any? { _1.receiver_type.nil? || _1.receiver_type.include?("untyped") } ? :named : :none
       when Prism::ArgumentsNode
         call = above.fetch(outer, nil)
         return :typed unless call.is_a?(Prism::CallNode)
 
         found = rows.fetch([call.location.start_line, call.name.to_s], [])
         place = outer.arguments.index { _1.equal?(node) } || 0
-        !found.empty? && found.all? { |row| (type = row.arguments.fetch(place, nil)&.last) && row.spread.nil? && bare?(type) } ? :none : :typed
+        taken(found.map { |row| row.arguments.fetch(place, nil)&.last if row.spread.nil? })
       when Prism::AssocNode
         pairs = above.fetch(outer, nil)
         call = pairs.is_a?(Prism::KeywordHashNode) && (around = above.fetch(pairs, nil)) && above.fetch(around, nil)
@@ -504,11 +536,11 @@ module Sigfactory
         return :typed unless call.is_a?(Prism::CallNode) && key.is_a?(Prism::SymbolNode) && outer.value.equal?(node)
 
         found = rows.fetch([call.location.start_line, call.name.to_s], [])
-        !found.empty? && found.all? { |row| (type = row.keywords.fetch(key.unescaped, nil)) && row.spread.nil? && bare?(type) } ? :none : :typed
+        taken(found.map { |row| row.keywords.fetch(key.unescaped, nil) if row.spread.nil? })
       when Prism::LocalVariableWriteNode
         found = writes.fetch([outer.location.start_line, outer.location.start_character_column], [])
-        return :none if !found.empty? && found.all? { bare?(_1.type) }
-        return :typed unless found.none? { wide?(_1.type) }
+        taken = taken(found.map(&:type))
+        return taken unless taken == :typed && !found.empty? && found.none? { wide?(_1.type) }
 
         above.fetch(outer, nil).is_a?(Prism::StatementsNode) ? :named : :typed
       when Prism::InstanceVariableWriteNode then above.fetch(outer, nil).is_a?(Prism::StatementsNode) ? :named : :typed

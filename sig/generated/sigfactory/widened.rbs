@@ -193,24 +193,24 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # @rbs notes: Hash[String, String]
     # @rbs writes: Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]
-    # @rbs given: Hash[[String, String], Array[String]]
-    # : (Held, Array[Prism::Node], Array[Parameters::Call], Hash[String, String], Hash[[Integer, Integer], Array[Reassigned::LocalWrite]], Hash[[String, String], Array[String]]) -> bool
-    def seen?: (Held, Array[Prism::Node], Array[Parameters::Call], Hash[String, String], Hash[[ Integer, Integer ], Array[Reassigned::LocalWrite]], Hash[[ String, String ], Array[String]]) -> bool
+    # : (Held, Array[Prism::Node], Array[Parameters::Call], Hash[String, String], Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]) -> bool
+    def seen?: (Held, Array[Prism::Node], Array[Parameters::Call], Hash[String, String], Hash[[ Integer, Integer ], Array[Reassigned::LocalWrite]]) -> bool
 
     # Whether the def may read a changed collection again by a way that no
     # note reaches: from where it came. `a = [o.items].first; a << "x"` leaves
     # the checker its type of `o.items`. How the list got from there to the
     # changed name has too many forms to follow, so this asks the def and not
-    # the value: with two reads of collections from outside it, one of them
-    # taking its elements' type, each may be the changed one.
+    # the value: with two reads from outside it that may give a collection, one
+    # of them taking its elements' type, each may be the changed one. A value
+    # with no type counts, since a note may be what took its type away
+    # (`w = [o]; w.first.items << "x"`).
     # @rbs held: Held
     # @rbs nodes: Array[Prism::Node]
     # @rbs above: Hash[Prism::Node, Prism::Node]
     # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
     # @rbs writes: Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]
-    # @rbs given: Hash[[String, String], Array[String]]
-    # : (Held, Array[Prism::Node], Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], Hash[[Integer, Integer], Array[Reassigned::LocalWrite]], Hash[[String, String], Array[String]]) -> bool
-    def reread?: (Held, Array[Prism::Node], Hash[Prism::Node, Prism::Node], Hash[[ Integer, String ], Array[Parameters::Call]], Hash[[ Integer, Integer ], Array[Reassigned::LocalWrite]], Hash[[ String, String ], Array[String]]) -> bool
+    # : (Held, Array[Prism::Node], Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]) -> bool
+    def reread?: (Held, Array[Prism::Node], Hash[Prism::Node, Prism::Node], Hash[[ Integer, String ], Array[Parameters::Call]], Hash[[ Integer, Integer ], Array[Reassigned::LocalWrite]]) -> bool
 
     # Whether a node gives a value that something outside the def may hold:
     # a constant, a global, what a block or a method above gives, or a call
@@ -226,6 +226,27 @@ module Sigfactory
     # Whether a call only tests what its block gives.
     # : (Prism::Node?, Hash[[Integer, String], Array[Parameters::Call]]) -> bool
     def tested?: (Prism::Node?, Hash[[ Integer, String ], Array[Parameters::Call]]) -> bool
+
+    # What a place takes of a value whose type there the checker gave: named
+    # where the type says that elements may be there and not which.
+    # : (Array[String?]) -> (:none | :named | :typed)
+    def taken: (Array[String?]) -> (:none | :named | :typed)
+
+    # Whether a type is a collection of Ruby's own whose elements have no
+    # type, so that a method of its class says which body runs.
+    # : (String?) -> bool
+    def collection?: (String?) -> bool
+
+    # Whether each call the checker found had a receiver with no type, and
+    # so gave a value with none.
+    # : (Array[Parameters::Call]) -> bool
+    def unknown?: (Array[Parameters::Call]) -> bool
+
+    # What a method that a call runs by its name gives (`map(&:items)`),
+    # which no node of the call's own shows: nothing where the elements are
+    # of Ruby's own classes, whose methods give what those classes hold.
+    # : (Array[Parameters::Call]) -> (:none | :named | :typed)
+    def passed: (Array[Parameters::Call]) -> (:none | :named | :typed)
 
     # What becomes of a value: none where it holds no collection whose
     # elements have a type, or nothing takes it; named where it only goes to
