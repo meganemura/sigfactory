@@ -16,6 +16,10 @@ module Sigfactory
   # It takes one thing for granted: no library puts a method on nil after
   # the app has booted.
   class NilCalls
+    @passed: Hash[[ String, String ], Array[String]]?
+
+    @refining: Set[String]?
+
     @found: Hash[String, bool]
 
     @written: Set[String]
@@ -42,6 +46,13 @@ module Sigfactory
 
     # The classes and modules where Ruby looks for a method of nil.
     ANCESTORS: Array[String]
+
+    # How the checkers write nil's type.
+    NIL: Array[String]
+
+    # A type that holds nil alone somewhere, as `::Array[nil]` does, where
+    # `::Array[::Item | nil]` does not.
+    ALONE: Regexp
 
     # A name that an ordinary call writes. An operator is left out, since
     # the checkers answer some of them themselves.
@@ -94,15 +105,16 @@ module Sigfactory
     # : (String) -> bool
     def raises?: (String) -> bool
 
-    # The defs that hold a call of one of the names on a value the checker
-    # takes for nil and nothing else, each with the reason, and the lines of
-    # those defs. Such a call gives no value, and the def that stands on it
-    # none either, so a nil that the checker sees wrongly would hide what
-    # the code gives.
+    # The names that a call of the round takes away: one called on a value
+    # that the checker takes for nil and nothing else, itself or by a block
+    # pass (`list.map(&:label)`). What the checker takes for nil may hold
+    # something else, since a block or a loop wrote it, and it drops the
+    # branch of a call that never returns with every value the branch gives.
+    # A file that uses refinements of a module from outside the app may give
+    # nil any name, so each name called there is out too.
     # @rbs calls: Array[Parameters::Call]
-    # @rbs names: Set[String]
-    # : (Array[Parameters::Call], Set[String]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
-    def alone: (Array[Parameters::Call], Set[String]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
+    # : (Array[Parameters::Call]) -> Set[String]
+    def taken: (Array[Parameters::Call]) -> Set[String]
 
     private
 
@@ -140,8 +152,17 @@ module Sigfactory
     # : (String, String) -> Set[String]
     def spelled: (String, String) -> Set[String]
 
-    # @rbs path: String
-    # : (String) -> Array[[Integer, Integer]]
-    def spans: (String) -> Array[[ Integer, Integer ]]
+    # The paths of the texts that use a module no text makes.
+    # : () -> Set[String]
+    def refining: () -> Set[String]
+
+    # The symbols that a call hands on as its block, by the file and the
+    # name of the call.
+    # : () -> Hash[[String, String], Array[String]]
+    def passed: () -> Hash[[ String, String ], Array[String]]
+
+    # The modules that the texts make, as a text.
+    # : () -> String
+    def own_modules: () -> String
   end
 end

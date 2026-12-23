@@ -3184,6 +3184,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # declare so: the files written at the end hold no such line.
       nil_calls = nil_calls(facts, declared, texts, apart, elsewhere.mixed) if ENV["SIGFACTORY_NIL_CALLS"] == "1"
       raising = Set.new #: Set[String]
+      taken = Set.new #: Set[String]
       read = lambda do |found|
         files = found.transform_values { Signatures.unmarked(_1) }
         raising.empty? ? files : files.merge(NIL_SIGNATURE => Signatures::HEADER + NilCalls.signature(raising))
@@ -3204,9 +3205,14 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           methods = methods.map { |method| (library = method.library) ? method.with(bounds: project.declared_bounds(library, method.name, method.singleton)) : method }
         end
         observed = project.calls(typed)
-        # A name found in this round is declared in the next one, so a round
-        # that finds one is not the last.
-        more = nil_calls ? NilCalls.refused(observed).select { nil_calls.raises?(_1) } - raising.to_a : [] #: Array[String]
+        # A name found in this round is declared in the next one, and one that
+        # a call of this round takes away no more, for good: a round that
+        # changes the names is not the last.
+        raising_next = raising
+        if nil_calls
+          taken.merge(nil_calls.taken(observed))
+          raising_next = (raising | NilCalls.refused(observed).select { nil_calls.raises?(_1) }) - taken
+        end
         observed = NilCalls.told(observed, raising) unless raising.empty?
         repeats = repeated.add(RepeatedReads.of(texts, observed, pure))
         repeat_lines = repeats.flat_map { |(path, _), found| found.lines.map { [path, _1] } }.to_set #: Set[[String, Integer]]
@@ -3243,13 +3249,6 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           reasons = reasons.merge(shadowed)
           unfollowed_lines.merge(affected)
           other_lines.merge(affected)
-          results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
-        end
-        if nil_calls && raising.any?
-          alone, on_lines = nil_calls.alone(observed, raising)
-          reasons = reasons.merge(alone) { |_, held, _| held }
-          unfollowed_lines.merge(on_lines)
-          other_lines.merge(on_lines)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
         replaced_calls, on_lines = elsewhere.affected(observed)
@@ -3355,8 +3354,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
             why ? row.with(type: nil, reason: why, pure: false) : row
           end)
         end
-        raising.merge(more)
-        if more.empty? && Results.settled?(decisions, found)
+        named_same = raising_next == raising
+        raising = raising_next
+        if named_same && Results.settled?(decisions, found)
           # The types of a list's elements are asked for once the types
           # they read have settled, and the rounds go on from the tuples,
           # since a caller of one may gain a type or lose one.

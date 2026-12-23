@@ -4,7 +4,7 @@
 # takes the type of the other class where nil cannot answer the name. In the
 # first cases it cannot; in the others something gives nil the name, or the
 # def gives a value past the call that raised.
-NAMES = %w[plain kept aside late early tried modified ensured aliased missing_no mixed tuned to_text shown].freeze
+NAMES = %w[plain kept past apart stored aside late early tried modified ensured aliased missing_no mixed tuned to_text].freeze
 
 SHOP = {
   "write" => {
@@ -45,7 +45,7 @@ SHOP = {
       def past
         name = 1
         begin
-          name = pick(2).plain
+          name = pick(2).past
         rescue NoMethodError
           name
         end
@@ -58,22 +58,18 @@ SHOP = {
       end
       def convert = pick(1).to_str
       def converted = String.try_convert(pick(2))
+      def beside = pick(1).apart
       def alone
         box = nil
         [1].each { box = NilBox.new }
-        [box.plain].first
+        [box.apart].first
       end
       def alone_in_a_variable
         @box = nil
         fill
-        [@box.plain].first
+        [@box.stored].first
       end
       def fill = @box = NilBox.new
-      def shown(on = true)
-        box = nil
-        fill
-        on ? @box.shown : 1
-      end
     end
   RUBY
 }.freeze
@@ -94,5 +90,6 @@ CASES = [
   ["an ensure that returns", nil, "5", "NilShop#ensured"],
   ["a conversion that asks for the name", nil, "nil", "NilShop#converted"],
   ["a local that a block writes", nil, '"a"', "NilShop#alone"],
+  ["a name that a call on nil alone takes away", nil, '"a"', "NilShop#beside"],
   ["a variable that another method writes", nil, '"a"', "NilShop#alone_in_a_variable"]
 ].freeze

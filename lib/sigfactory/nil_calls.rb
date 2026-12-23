@@ -36,9 +36,16 @@ module Sigfactory
     # @rbs @modules: Set[String]
     # @rbs @written: Set[String]
     # @rbs @found: Hash[String, bool]
+    # @rbs @refining: Set[String]?
+    # @rbs @passed: Hash[[String, String], Array[String]]?
 
     # The classes and modules where Ruby looks for a method of nil.
     ANCESTORS = %w[NilClass Object Kernel BasicObject].freeze #: Array[String]
+    # How the checkers write nil's type.
+    NIL = %w[nil ::NilClass].freeze #: Array[String]
+    # A type that holds nil alone somewhere, as `::Array[nil]` does, where
+    # `::Array[::Item | nil]` does not.
+    ALONE = /(?<!\| )(?<![\w:])(?:nil|::NilClass)\b(?! \|)/ #: Regexp
     # A name that an ordinary call writes. An operator is left out, since
     # the checkers answer some of them themselves.
     PLAIN = /\A[a-z_][A-Za-z0-9_]*[?!=]?\z/ #: Regexp
@@ -62,7 +69,7 @@ module Sigfactory
         next unless call.kind == "no_method" && call.name.match?(PLAIN)
 
         arms = Results.arms(call.receiver_type.to_s)
-        call.name if arms.size > 1 && arms.include?("nil")
+        call.name if arms.intersect?(NIL) && !(arms - NIL).empty?
       end.uniq
     end
 
@@ -107,9 +114,9 @@ module Sigfactory
       @modules = kinds.filter_map { |name, kind_of| last(name) if kind_of == "module" }.to_set
       @written = texts.each_value.flat_map { Outline.constant_writes(_1) }.compact.to_set
       @open, named = definitions.partition { |each| each.names.nil? || (each.names || []).any?(Regexp) }
-      @named = {}
+      @named = {} #: Hash[String, Array[Redefined::Definition]]
       named.each { |each| (each.names || []).each { |name| (@named[name.to_s] ||= []) << each } }
-      @found = {}
+      @found = {} #: Hash[String, bool]
     end
 
     # Whether a call of the name on nil raises.
@@ -121,29 +128,23 @@ module Sigfactory
       !given?(name) && !missing?
     end
 
-    # The defs that hold a call of one of the names on a value the checker
-    # takes for nil and nothing else, each with the reason, and the lines of
-    # those defs. Such a call gives no value, and the def that stands on it
-    # none either, so a nil that the checker sees wrongly would hide what
-    # the code gives.
+    # The names that a call of the round takes away: one called on a value
+    # that the checker takes for nil and nothing else, itself or by a block
+    # pass (`list.map(&:label)`). What the checker takes for nil may hold
+    # something else, since a block or a loop wrote it, and it drops the
+    # branch of a call that never returns with every value the branch gives.
+    # A file that uses refinements of a module from outside the app may give
+    # nil any name, so each name called there is out too.
     # @rbs calls: Array[Parameters::Call]
-    # @rbs names: Set[String]
-    #: (Array[Parameters::Call], Set[String]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
-    def alone(calls, names)
-      reasons = {} #: Hash[[String, Integer], String]
-      lines = Set.new #: Set[[String, Integer]]
+    #: (Array[Parameters::Call]) -> Set[String]
+    def taken(calls)
+      found = Set.new #: Set[String]
       calls.each do |call|
-        next unless names.include?(call.name) && Results.arms(call.receiver_type.to_s) == ["nil"]
-
-        lines << [call.path, call.line]
-        spans(call.path).each do |from, to|
-          next unless call.line.between?(from, to)
-
-          reasons[[call.path, from]] ||= "it calls `#{call.name}` on line #{call.line} on a value that the checker takes for nil"
-          (from..to).each { lines << [call.path, _1] }
-        end
+        type = call.receiver_type.to_s
+        found << call.name if refining.include?(call.path) || (!type.empty? && (Results.arms(type) - NIL).empty?)
+        found.merge(passed.fetch([call.path, call.name], [])) if [type, *call.arguments.map(&:last)].any? { _1.match?(ALONE) }
       end
-      [reasons, lines]
+      found
     end
 
     private
@@ -205,16 +206,37 @@ module Sigfactory
       text ? Outline.spelled_names(Prism.parse(text).value, [name]).to_set : Set[name]
     end
 
-    # @rbs path: String
-    #: (String) -> Array[[Integer, Integer]]
-    def spans(path)
-      nodes = [Prism.parse(@texts.fetch(path, "")).value] #: Array[Prism::Node]
-      found = [] #: Array[[Integer, Integer]]
-      nodes.each do |node|
-        nodes.concat(node.compact_child_nodes)
-        found << [node.location.start_line, node.location.end_line] if node.is_a?(Prism::DefNode)
-      end
-      found
+    # The paths of the texts that use a module no text makes.
+    #: () -> Set[String]
+    def refining
+      @refining ||= @texts.filter_map { |path, text| path if text.match?(/\busing\b/) && ClosedWorld.refined_classes({ path => text, "" => own_modules }).nil? }.to_set
     end
+
+    # The symbols that a call hands on as its block, by the file and the
+    # name of the call.
+    #: () -> Hash[[String, String], Array[String]]
+    def passed
+      held = @passed
+      return held if held
+
+      found = {} #: Hash[[String, String], Array[String]]
+      @texts.each do |path, text|
+        next unless text.match?(/&\s*:/)
+
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::CallNode) && (block = node.block).is_a?(Prism::BlockArgumentNode)
+
+          symbol = block.expression
+          (found[[path, node.name.to_s]] ||= []) << symbol.unescaped if symbol.is_a?(Prism::SymbolNode)
+        end
+      end
+      @passed = found
+    end
+
+    # The modules that the texts make, as a text.
+    #: () -> String
+    def own_modules = @modules.map { "module #{_1}\nend\n" }.join
   end
 end

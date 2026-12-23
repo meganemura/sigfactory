@@ -80,14 +80,22 @@ class NilCallsTest < Minitest::Test
     assert_empty Sigfactory::NilCalls.refused([call("name", "::Item | nil", kind: "typed")])
   end
 
-  def test_the_call_on_nil_alone_holds_its_def
-    found = calls("class Shop\n  def show\n    item = nil\n    item.label\n  end\nend\n")
-    reasons, lines = found.alone([call("label", "nil", line: 4)], Set["label"])
+  def test_a_call_on_nil_alone_takes_the_name_away
+    found = calls("list.map(&:label)\nlist.select(&:good?)\n")
 
-    assert_equal({ ["app/a.rb", 2] => "it calls `label` on line 4 on a value that the checker takes for nil" }, reasons)
-    assert_equal [2, 3, 4, 5], lines.map(&:last).sort
-    assert_empty found.alone([call("label", "::Item | nil", line: 4)], Set["label"]).first
-    assert_empty found.alone([call("label", "nil", line: 4)], Set.new).first
+    assert_equal Set["size"], found.taken([call("size", "nil"), call("name", "::Item | nil"), call("bare", nil), call("price", "::Item")])
+    assert_equal Set["size"], found.taken([call("size", "::NilClass")])
+    assert_equal Set["label"], found.taken([call("map", "::Array[nil]"), call("select", "::Array[::Item | nil]")])
+    assert_equal Set["label"], found.taken([call("map", "::Array[::Item]", arguments: [["nil", "nil"]])])
+    assert_empty found.taken([call("map", "::Array[(::Item | nil)] | nil")])
+  end
+
+  def test_a_file_that_uses_refinements_from_outside_takes_every_name_it_calls
+    call = [call("label", "::Item | nil")]
+
+    assert_equal Set["label"], calls("using Library::Quiet\n").taken(call)
+    assert_empty calls("module Calm\n  refine(Item) { def other = 1 }\nend\nusing Calm\n").taken(call)
+    assert_empty calls("# using less memory\n").taken(call)
   end
 
   def test_the_line_on_nil_is_no_method_that_a_call_reaches
@@ -111,7 +119,7 @@ class NilCallsTest < Minitest::Test
     Sigfactory::NilCalls.new(answers, [], Sigfactory::Redefined.definitions(texts), texts, mixed, kinds:, declared:) { nil }
   end
 
-  def call(name, type, kind: "no_method", line: 1, reached: [])
-    Sigfactory::Parameters::Call.new(path: "app/a.rb", line:, name:, kind:, receiver: "lvar", receiver_type: type, reached:, arguments: [], keywords: {}, spread: nil)
+  def call(name, type, kind: "no_method", line: 1, reached: [], arguments: [])
+    Sigfactory::Parameters::Call.new(path: "app/a.rb", line:, name:, kind:, receiver: "lvar", receiver_type: type, reached:, arguments:, keywords: {}, spread: nil)
   end
 end
