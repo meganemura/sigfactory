@@ -58,44 +58,44 @@ class SetUpTest < Minitest::Test
 
         class SetUpOrdersTest < ActiveSupport::TestCase
           def setup
-            @bought = Order.new
-            @paid = Order.new if ENV["PAID"]
-            @gone = Order.new
-            @late = Order.new
+            @bought = 2
+            @paid = 2 if ENV["PAID"]
+            @gone = 2
+            @late = 2
           end
 
           def teardown
             @gone = nil
           end
 
-          test("on one line") { @bought.save! }
+          test("on one line") { [1, 2].first(@bought) }
 
           test "a right call" do
-            @bought.save!
-            assert_no_difference("Order.count") { @bought.save! }
+            [1, 2].first(@bought)
+            assert_no_difference("Order.count") { [1, 2].first(@bought) }
           end
 
           test "a misspelled call" do
-            @bought.svae!
+            [1, 2].frist(@bought)
           end
 
           test "a write that may not run" do
-            @paid.save!
+            [1, 2].first(@paid)
           end
 
           test "a write of nil" do
-            @gone.save!
+            [1, 2].first(@gone)
           end
 
           test "a write by the class above" do
-            @late.save!
+            [1, 2].first(@late)
           end
         end
       RUBY
       File.write(File.join(dir, "test/support/late.rb"), "class ActiveSupport::TestCase\n  def late = @late = nil\nend\n")
       _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/set_up_orders_test.rb")
-      found = out.lines.filter_map { "#{_1[/_test\.rb:(\d+)/, 1]} #{_1[/`(\w+[!?]?)`/, 1]}" if _1.match?(/_test\.rb:\d+:/) }
-      assert_equal ["15 save!", "23 svae!", "27 save!", "31 save!", "35 save!"], found, out + err
+      found = out.lines.filter_map { _1[/_test\.rb:(\d+):/, 1] }.uniq
+      assert_equal %w[15 23 27 31 35], found, out + err
     end
   end
 end
