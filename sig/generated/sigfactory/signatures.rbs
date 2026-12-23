@@ -3395,29 +3395,29 @@ module Sigfactory
       # takes. pluck and pick, whose results differ by column, take READS.
       HASHES: Hash[String, String]
 
-      @model: Facts::Model
-
-      @facts: Facts
-
-      @skeleton: Skeleton
-
-      @name: String
-
-      @relation: String
-
-      @proxy: String
-
-      @associated: String
-
-      @grouped: String
-
-      @either: String
-
-      @joinless: bool
+      @key_reads: String
 
       @extended: ExtendedRelations
 
-      @key_reads: String
+      @joinless: bool
+
+      @either: String
+
+      @grouped: String
+
+      @associated: String
+
+      @proxy: String
+
+      @relation: String
+
+      @name: String
+
+      @skeleton: Skeleton
+
+      @facts: Facts
+
+      @model: Facts::Model
 
       @string_id: bool
 
@@ -3432,6 +3432,8 @@ module Sigfactory
       @scope_interfaces: Hash[String, String]
 
       @overloads: Hash[String, Hash[Registry::Entry, Array[String]]]
+
+      @infers: bool
 
       @supered: Hash[String, Array[String]]
 
@@ -3508,7 +3510,8 @@ module Sigfactory
       def supered_unsaved: (Array[String]) -> Array[String]
 
       # Keeps the line of a generated method that the model's own def
-      # replaces, where its super reaches Rails' own.
+      # replaces, where its super reaches Rails' own. Only the types read
+      # from bodies need it.
       # @rbs name: String
       # @rbs line: String
       # : (String, String) -> void

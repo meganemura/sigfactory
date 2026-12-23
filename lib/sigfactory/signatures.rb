@@ -6512,6 +6512,7 @@ module Sigfactory
       # @rbs @unsaved: Hash[String, String]
       # @rbs @scope_interfaces: Hash[String, String]
       # @rbs @overloads: Hash[String, Hash[Registry::Entry, Array[String]]]
+      # @rbs @infers: bool
       # @rbs @supered: Hash[String, Array[String]]
       # @rbs @supered_unsaved: Array[String]
       # @rbs @parts: [Array[String], Array[String], Array[String], Array[String]]?
@@ -6561,6 +6562,7 @@ module Sigfactory
         @overloads = {} #: Hash[String, Hash[Registry::Entry, Array[String]]]
         # The generated methods the model's own defs replace and reach with
         # super, by the kind of Rails' module that holds them.
+        @infers = facts.infer_types #: bool
         @supered = {} #: Hash[String, Array[String]]
         @supered_unsaved = [] #: Array[String]
       end
@@ -6718,14 +6720,21 @@ module Sigfactory
       end
 
       # Keeps the line of a generated method that the model's own def
-      # replaces, where its super reaches Rails' own.
+      # replaces, where its super reaches Rails' own. Only the types read
+      # from bodies need it.
       # @rbs name: String
       # @rbs line: String
       #: (String, String) -> void
       def supered(name, line)
-        return unless ENV["SIGFACTORY_SUPER_RESULT"] == "1"
+        return unless @infers
 
         kind = @model.supers[name] or return
+        # Rails' own column writer gives back the value it was handed, cast or
+        # not: `super("7")` on an Integer column gives "7", and the writer's
+        # line says what the column takes. An association's writer raises for
+        # a value of another class, so its line holds.
+        return if kind == "attribute" && name.end_with?("=")
+
         # A saved record's column or association reader keeps its type, but
         # one that may not be saved can read nil before the row is written,
         # and the def may give anything from that nil, so the unsaved
