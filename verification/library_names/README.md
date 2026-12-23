@@ -13,3 +13,5 @@ A private method gets the type of its parameter from the calls that the app's te
 `shop_cases.rb` has one form of each and a control.
 
 The type is right only when no call of a library, with the count of arguments that the method takes, can join the name. A call of a library that writes a part of the name (`send("#{name}=", values)`) can run every private method whose name has that part. One that writes no part of it (a prefix and a suffix that the app hands over, the kind and the name of a callback) can run a method whose name the app's texts hold in pieces.
+
+`given_names_shop_cases.rb` has the other direction: a send by a parameter's name, where every caller in the texts writes a symbol, and a call that Ruby or a library makes by itself (`new`, `Model.new(relay: name)`, `print`, `grep`, a Hash's default, `perform_now`, a validator) hands over another one. The parameter of the private method that the send reaches has to stay untyped in each.
