@@ -1404,7 +1404,8 @@ module Sigfactory
         return everyone_answers?(name, on: "NilClass") if type == "nil"
         return %w[TrueClass FalseClass].any? { everyone_answers?(name, on: _1) } if %w[bool true false].include?(type)
 
-        owner = type.delete_prefix("::")
+        # The mark of a record that may not be saved names no other method.
+        owner = (type[/\A(::[\w:]+) & \1::_Unsaved\z/, 1] || type).delete_prefix("::")
         space = namespace_named(owner)
         return true if space.nil? || space.kind != "class" || outside?(owner)
 

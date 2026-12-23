@@ -1,0 +1,139 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "sigfactory/needs"
+
+# What a body surely asks of a parameter: the methods that each run which
+# ends without an exception has called on the value it was given, and which
+# of them come before anything else may run. Where a table names a form,
+# Ruby's own answer decides the row: the test runs the body too.
+class NeedsTest < Minitest::Test
+  Needs = Sigfactory::Needs
+
+  # Answers every call, and keeps the names it was asked for.
+  class Recorder < BasicObject
+    def initialize(names) = @names = names
+
+    def method_missing(name, *)
+      @names << name.to_s
+      ::Kernel.raise ::NoMethodError, "asked for #{name}"
+    end
+
+    def respond_to_missing?(*) = false
+    def class = ::Object
+    def ==(_other) = false
+    def ! = false
+  end
+
+  # The needs of the parameter x of a def m with this body.
+  def needs(body, head: "x, other = nil", reading: :value, place: 0, targets: nil)
+    text = "class Q\n  def m(#{head})\n#{body.gsub(/^/, "    ")}\n  end\nend\n"
+    assert Prism.parse(text).success?, text
+    Needs.new({ "q.rb" => text }, targets || ->(_, _) { [] }).of("::Q#m", place)&.fetch(reading)
+  end
+
+  # "title" is asked on every way, and first where nothing else ran ahead.
+  def test_a_call_that_every_run_makes_is_asked_first
+    ["x.title", "x.title.to_s", "\"a \#{x.title}\"", "y = x\ny.title", "return x.title", "[x.title]", "if x.title then 1 end", "x.title && other",
+     "begin\n  x.title\nensure\n  1\nend", "x&.title", "case x.title when 1 then 2 end", "while x.title\n  break\nend"].each do |body|
+      assert_equal({ "title" => true }, needs(body), body)
+    end
+  end
+
+  def test_a_call_after_something_else_is_asked_and_not_first
+    ["other.call\nx.title", "@log\nother.call; x.title", "[other.size, x.title]", "raise ArgumentError if other\nx.title", "defined?(other.level)\nx.title", "\"\#@log\"\nx.title"].each do |body|
+      assert_equal({ "title" => false }, needs(body), body)
+    end
+  end
+
+  # Each of these bodies ends well for a value that has no title.
+  def test_a_call_that_some_run_leaves_out_is_not_asked
+    ["x.title if other", "other && x.title", "other&.push(x.title)", "@old = true\n@old ||= x.title", "@old = nil\n@old &&= x.title", "$needs_old ||= 1\n$needs_old ||= x.title",
+     "@@old = 1\n@@old ||= x.title", "[].each { x.title }", "-> { x.title }", "begin\n  x.title\nrescue NoMethodError\n  1\nend", "x.title rescue 1", "return 1 unless other\nx.title",
+     "[1].each { break }\nother ? x.title : 1", "case other when nil then 1 else x.title end", "until true\n  x.title\nend", "begin\n  x.title\nensure\n  return 1\nend",
+     "def self.late = x.title\n1", "defined?(x.title)"].each do |body|
+      assert_empty needs(body), body
+      ran = Object.new.tap { _1.instance_eval("def m(x, other = nil)\n#{body.gsub("@@old", "$needs_shared")}\nend", __FILE__, __LINE__) }
+      ran.m(Recorder.new([]))
+    end
+  end
+
+  def test_nil_and_false_take_their_own_ways
+    body = "return 1 if x.nil?\nx.title"
+    assert_equal %w[nil? title], needs(body).keys.sort
+    assert_equal ["nil?"], needs(body, reading: :null).keys
+    assert_equal({ "title" => true }, needs("x && x.title"))
+    assert_empty needs("x && x.title", reading: :null)
+    assert_empty needs("x && x.title", reading: :falsy)
+    assert_empty needs("x&.title", reading: :null)
+    assert_equal({ "title" => true }, needs("x&.title", reading: :falsy))
+  end
+
+  # A write may put another value in the name, and code that runs later may
+  # write it at any time.
+  def test_a_name_that_may_hold_another_value_is_not_the_parameter
+    ["x = 7\nx.title", "x ||= other\nx.title if other", "other.each { x = _1 }\nx.title", "change = -> { x = 7 }\nchange.call\nx.title", "x, y = other\nx.title"].each do |body|
+      assert_empty needs(body), body
+    end
+  end
+
+  # A node that Needs does not know may skip its parts and run anything.
+  def test_a_node_that_may_not_run_its_parts_asks_nothing
+    ["/\#{x.title}/o", "1 if (other)..(x.title)", "END { x.title }", "begin\n  break if other\nend while x.title"].each { assert_empty needs(_1), _1 }
+  end
+
+  CHAIN = <<~RUBY
+    class Q
+      def m(x) = one(x)
+      def one(x) = two(1, name: x)
+      def two(a, name:) = name.title
+      def spread(x, rest) = two(1, name: x, **rest)
+      def twice(x) = two(1, name: x, name: 7)
+      def again(x) = two(x = 7, name: x)
+      def blocked(x) = late(x) { return 1 }
+      def late(x)
+        yield
+        x.title
+      end
+      def soon(x) = early(x) { return 1 }
+      def early(x)
+        x.title
+        yield
+      end
+      def middle(x) = shifted(x)
+      def shifted(x = 1, y)
+        x.title
+      end
+    end
+  RUBY
+
+  def test_a_need_goes_from_a_method_to_the_methods_that_hand_the_value_on
+    needs = Needs.new({ "q.rb" => CHAIN }, ->(_, call) { call.receiver ? [] : ["::Q##{call.name}"] })
+    asked = %w[m one spread twice again blocked soon middle].to_h { [_1, needs.of("::Q##{_1}", 0).fetch(:value)] }
+    title = { "title" => true }
+    assert_equal({ "m" => title, "one" => title, "spread" => {}, "twice" => {}, "again" => {}, "blocked" => {}, "soon" => title, "middle" => {} }, asked)
+  end
+
+  # The depth of a chain and the order of its defs do not decide it.
+  def test_a_chain_of_any_depth_is_followed
+    defs = (0...30).map { "def m#{_1}(x) = m#{_1 + 1}(x)" } + ["def m30(x) = x.title"]
+    [defs, defs.reverse].each do |order|
+      needs = Needs.new({ "q.rb" => "class Q\n#{order.join("\n")}\nend\n" }, ->(_, call) { ["::Q##{call.name}"] })
+      assert_equal({ "title" => true }, needs.of("::Q#m0", 0).fetch(:value))
+    end
+  end
+
+  def test_a_method_reached_by_two_defs_asks_what_both_ask
+    text = "class Q\n  def m(x) = pick(x)\nend\nclass A\n  def pick(x)\n    x.title\n    x.size\n  end\nend\nclass B\n  def pick(x) = x.size\nend\n"
+    needs = Needs.new({ "q.rb" => text }, ->(_, _) { ["::A#pick", "::B#pick"] })
+    assert_equal ["size"], needs.of("::Q#m", 0).fetch(:value).keys
+  end
+
+  def test_a_parameter_that_gathers_or_is_taken_apart_has_no_place
+    text = "class Q\n  def m((a, b), c = 1, *d, e:, f: 2, **g, &h) = a.title\n  def n(a = 1, b) = a.title\nend\n"
+    needs = Needs.new({ "q.rb" => text }, ->(_, _) { [] })
+    assert_empty needs.of("::Q#m", 0).fetch(:value)
+    assert_equal [1, "e", "f"], Needs.places(needs.methods.fetch("::Q#m").last.node).keys
+    assert_empty Needs.places(needs.methods.fetch("::Q#n").last.node)
+  end
+end
