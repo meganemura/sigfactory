@@ -134,6 +134,18 @@ module Sigfactory
     # at once.
     ALL_AT_ONCE: Array[Symbol]
 
+    # The macros that give a method of the app another name, another object to
+    # run on, or a body that no def shows.
+    RENAMES: Set[Symbol]
+
+    # The classes whose methods every object of the app has, or every class,
+    # list, or block of it, "" for the top of a text.
+    EVERYONE: Set[String]
+
+    # What may stand behind a method object of a kept object. Any other use of
+    # it can give the object back, as receiver does.
+    ON_METHODS: Array[Symbol]
+
     # A text with its tree, read once: where each node stands, and the nodes
     # that may hold a value, by their names.
     class Source
@@ -152,6 +164,10 @@ module Sigfactory
       attr_reader bodies: Array[Prism::ClassNode | Prism::ModuleNode]
 
       attr_reader words: Array[String]
+
+      attr_reader written: Hash[String, Array[Prism::Node]]
+
+      attr_reader renamed: Set[String]
 
       @names: Hash[Prism::Node, String]
 
@@ -206,6 +222,12 @@ module Sigfactory
     @above: Set[String]
 
     @lookup: String?
+
+    @bodies: Set[String]?
+
+    @renamed: Set[String]?
+
+    @fronted: Hash[String, bool]
 
     @family: Family
 
@@ -283,6 +305,10 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def named?: (Prism::Node) -> bool
 
+    # Every class and module that a text opens.
+    # : () -> Set[String]
+    def bodies: () -> Set[String]
+
     # What a class found by a computed name does, which may be any class of
     # the app, or why the app does not keep it to itself.
     # : () -> (Kept | String)
@@ -314,7 +340,13 @@ module Sigfactory
     # : (Source, Prism::CaseNode) -> void
     def tested: (Source, Prism::CaseNode) -> void
 
-    # Whether a pattern writes a local, which may be the whole value.
+    # Whether a constant of a case is a class that tests a value with Ruby's
+    # own `===`, and no lambda or the like that the text puts in it.
+    # : (Prism::ConstantReadNode | Prism::ConstantPathNode) -> bool
+    def compares?: (Prism::ConstantReadNode | Prism::ConstantPathNode) -> bool
+
+    # Whether a pattern writes a local, which may be the whole value, or hands
+    # the value to the `===` of a constant that is not Ruby's.
     # : (Prism::Node) -> bool
     def binds?: (Prism::Node) -> bool
 
@@ -400,6 +432,28 @@ module Sigfactory
     # The methods of the app that a call runs, nil where that is not sure.
     # : (Source, Prism::CallNode) -> Array[[Source, Prism::DefNode]]?
     def answering: (Source, Prism::CallNode) -> Array[[ Source, Prism::DefNode ]]?
+
+    # : (Prism::Node) -> bool
+    def constant?: (Prism::Node) -> bool
+
+    # Whether a text puts a module in front of the class, or of an object that
+    # the text does not name.
+    # : (String) -> bool
+    def fronted?: (String) -> bool
+
+    # The names that an alias or a macro gives a method, or takes one by. A
+    # method of such a name may run with no call that spells it.
+    # : () -> Set[String]
+    def renamed: () -> Set[String]
+
+    # Whether a body of the app may answer the call in place of the method of
+    # Ruby, Rails, or a test library that the name says.
+    # : (Source, Prism::CallNode) -> bool
+    def app_answers?: (Source, Prism::CallNode) -> bool
+
+    # Whether the app gives every object a method of the name.
+    # : (Symbol) -> bool
+    def reopened?: (Symbol) -> bool
 
     # Whether the app has a method of the name of its own, on any class.
     # : (Symbol) -> bool

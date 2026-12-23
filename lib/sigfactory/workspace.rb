@@ -3447,7 +3447,7 @@ module Sigfactory
         names = DataNames.settled(names, lost)
         page_names = DataNames.settled(page_names, lost)
       end
-      kept = plainly && @closed_world ? kept_objects(writer, names + page_names, unseen) : {} #: Hash[[String, bool], KeptObjects::Kept]
+      kept = plainly && @closed_world && ENV["SIGFACTORY_KEPT_OBJECTS"] == "1" ? kept_objects(writer, names + page_names, unseen) : {} #: Hash[[String, bool], KeptObjects::Kept]
       publics = writer.own_publics(every: true, templates: project.reads_templates?, kept: kept.keys.to_set { |owner, own| [owner.delete_prefix("::"), own] }).reject { _1.parameters.equal?(TAG_PARAMETERS) } unless kept.empty?
       modules = writer.own_modules
       related = writer.related_classes(overrides.loose, overrides.unread)
@@ -4984,7 +4984,7 @@ module Sigfactory
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_ACCESSOR_CALLERS
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SEEN_CALLERS SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_WIDENED_COLLECTIONS SIGFACTORY_LITERAL_RESULTS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_KEPT_OBJECTS SIGFACTORY_SEEN_CALLERS SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_WIDENED_COLLECTIONS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

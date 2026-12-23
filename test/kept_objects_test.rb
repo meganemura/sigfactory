@@ -79,6 +79,74 @@ class KeptObjectsTest < Minitest::Test
     assert_equal [[1, "fill"]], held("name.constantize.fill(1)", shelf)
   end
 
+  # Another name of the class, and what hands out more than the text says.
+  def test_a_text_that_may_reach_more_than_it_names
+    assert_includes held("Object::Cart.new.put(1)"), [1, "put"]
+    shelf = "class Shelf\n  class Cart\n    def put(item) = item\n  end\nend\n"
+    refute_includes held("Shelf::Cart.new.put(1)", shelf), [1, "put"]
+    ["Object.subclasses.first.new", "row.class.descendants", "TracePoint.new(:call) { }", "eval(code)", "eval(\"Cart.new\")", "work.binding", "error.receiver",
+     "Cart.new.method(:put).owner", "keep = Cart.new.method(:put)"].each { |text| assert handed?(text), text }
+    refute handed?("ApplicationRecord.descendants.each { }\nregister(&Cart.new.method(:put))\nmodule_eval(\"def total = 1\")")
+    assert handed?("alias $two $one\n$one = Cart.new")
+  end
+
+  # The objects of a class made with a block have defs that no class shows.
+  def test_a_class_made_with_a_block_is_not_kept
+    ["Struct.new(:id)", "Data.define(:id)", "Class.new"].each do |made|
+      assert handed?(body: "Cart = #{made} do\n  def put(item) = Registry.add(self)\nend\n"), made
+    end
+    assert handed?(body: "class Cart < Struct.new(:id) { def put(item) = Registry.add(self) }\nend\n")
+    refute handed?(body: "class Cart < Struct.new(:id)\n  def put(item) = item\nend\n")
+  end
+
+  # A second name runs the method with no call that spells it.
+  def test_a_method_with_a_second_name
+    ["alias add put", "alias_method :add, :put", "delegate :put, to: :class"].each do |line|
+      assert_includes cart("total = 1", body: CART.sub("def put", "#{line}\n  def put")).named, "put", line
+    end
+    assert_includes cart("class Shop\n  def_delegator :@cart, :put\nend\n").named, "put"
+    refute_includes cart("total = 1").named, "put"
+  end
+
+  # Another body may answer than the def that a text shows.
+  def test_a_value_goes_only_to_a_def_that_surely_answers
+    shop = "class Shop\n  def self.take(cart) = 1\n  def go = keep(Cart.new)\n  def keep(cart) = 1\nend\n"
+    refute handed?(shop, "Shop.take(Cart.new)")
+    assert handed?(shop, "class Mall < Shop\n  def keep(cart) = Registry.add(cart)\nend\n", above: ["Shop"])
+    assert handed?(shop, "class Shop\n  prepend Loud\nend\nmodule Loud\n  def keep(cart) = Registry.add(cart)\nend\n")
+    assert handed?(shop, "Shop.take(Cart.new)\nShop.singleton_class.prepend(Loud)\nmodule Loud\n  def take(cart) = Registry.add(cart)\nend\n")
+    assert handed?(shop, "Shop.take(Cart.new)\ndef Shop.take(cart) = 1\n")
+    assert handed?(shop, "Shop.take(Cart.new)\nShop.define_singleton_method(:take) { |cart| Registry.add(cart) }")
+  end
+
+  # A macro of a test or an iterator keeps what it is given to itself only
+  # where the app has no method of the name that may answer.
+  def test_a_name_that_the_app_gives_a_method_too
+    setup = "class CartTest\n  setup { Cart.new }\nend\n"
+    refute handed?(setup)
+    refute handed?(setup, "class ShopTest\n  def setup = 1\nend\n")
+    assert handed?(setup, "class ShopTest\n  def self.setup = Registry.add(yield)\nend\n")
+    assert handed?("describe(Cart) { }", "def describe(cart) = Registry.add(cart)")
+    refute handed?("Cart.new.blank?", "class Shop\n  def blank? = true\nend\n")
+    assert handed?("Cart.new.blank?", "class Object\n  def blank? = Registry.add(self)\nend\n")
+  end
+
+  # What `||=`, a removal, and a get by name give is what the variable held.
+  def test_a_variable_that_is_read_another_way
+    ["(@cart ||= nil).put(1)", "remove_instance_variable(:@cart).put(1)", "instance_variable_get(:@cart).put(1)"].each do |line|
+      assert_includes held("@cart = Cart.new\n#{line}"), [2, "put"], line
+    end
+    assert_includes held("@@cart = Cart.new\nShop.class_variable_get(:@@cart).put(1)"), [2, "put"]
+  end
+
+  # The constant of a case may be no class of Ruby's kind.
+  def test_a_case_hands_its_value_to_what_it_names
+    refute handed?("case Cart.new\nwhen Shop then 1\nend")
+    assert handed?("TAKES = ->(cart) { Registry.add(cart) }\ncase Cart.new\nwhen TAKES then 1\nend")
+    assert handed?("case Cart.new\nwhen Shop then 1\nend", "class Shop\n  def self.===(cart) = Registry.add(cart)\nend")
+    assert handed?("TAKES = ->(cart) { Registry.add(cart) }\nCart.new in TAKES")
+  end
+
   def test_the_elements_of_a_list_are_followed
     refute handed?("carts = [Cart.new, Cart.new]\ncarts.each { |cart| cart.put(1) }")
     assert handed?("carts = [Cart.new, Cart.new]\ncarts.each { |cart| Registry.add(cart) }")
