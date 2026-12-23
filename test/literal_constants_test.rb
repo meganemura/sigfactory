@@ -25,6 +25,30 @@ class LiteralConstantsTest < Minitest::Test
     VALUES.each { |value, type| assert_equal({ "Shop::NAME" => type }, types("class Shop\n  NAME = #{value}\nend\n"), value) }
   end
 
+  # A send of a name that the text gives is the call of it, and a command
+  # that starts Ruby may hold the write in pieces.
+  def test_a_write_through_a_sent_name_or_a_command_takes_every_type
+    shop = "class Shop\n  LIMIT = 3\nend\n"
+    ["Shop.public_send(:to_enum, ARGV[0].to_sym, ARGV[1], 1).each { nil }", "Shop.singleton_class.send(:alias_method, :small, ARGV[0])",
+     "Shop.singleton_class.send(:def_delegator, :itself, ARGV[0])", "puts `rails runner 'Shop.const_\#{:set}(:A, 1)'`", "system(\"ruby\", \"-e\", \"Shop.const_\#{:set}(ARGV[0], 1)\")",
+     "puts `ruby -e 'Shop.\#{ARGV[0]}(1)'`"].each do |line|
+      assert_empty types(shop, line), line
+    end
+    ["Shop.public_send(:to_enum, :each).each { nil }", "Shop.singleton_class.send(:alias_method, :small, :name)", "puts `rails runner 'Shop.name'`", "puts \"shop.\#{ARGV[0]}\"",
+     "puts \"https://shop.\#{ARGV[0]}/x\""].each do |line|
+      assert_equal({ "Shop::LIMIT" => "::Integer" }, types(shop, line), line)
+    end
+  end
+
+  # A script that the app loads runs with it, however the load spells it.
+  def test_a_script_of_its_own_that_the_app_loads_counts
+    texts = { "app/shop.rb" => "class Shop\n  LIMIT = 3\nend\n", "bin/bench" => "#!/usr/bin/env ruby\nrunner = Kernel\nputs runner\n" }
+    assert_equal({ "Shop::LIMIT" => "::Integer" }, Sigfactory::LiteralConstants.types(texts, [], []))
+    ["load(Rails.root.join(\"bin/be\" \"nch\"))", "def go\n  start = \"bin/be\"\n  load(Rails.root.join(\"\#{start}nch\"))\nend"].each do |line|
+      assert_empty Sigfactory::LiteralConstants.types(texts.merge("app/late.rb" => "#{line}\n"), [], []), line
+    end
+  end
+
   def test_other_values_have_no_type
     ["nil", "build", "60 / 7", "60.5 * 2", "ENV[\"A\"]", "[1].map { _1 }", "[1].sort.freeze", "OTHER", "1..nil", "[1]&.freeze"].each do |value|
       assert_empty types("class Shop\n  NAME = #{value}\nend\n"), value

@@ -13,6 +13,14 @@ module Sigfactory
   # lands on is often a local or a constant that no text gives a class, and
   # a rule that asks for the receiver would have to know every such object.
   class ReplacedCalls
+    @bare: bool
+
+    @modules: Hash[String, Array[[ Integer, Integer ]]]
+
+    @around: Set[String]?
+
+    @made: Array[Redefined::Definition]
+
     @by_name: bool
 
     @unwritten: Array[[ String, Integer, String ]]
@@ -40,7 +48,8 @@ module Sigfactory
     # The checkers narrow a value by the answer of these, whichever class
     # gives it, so a definition on any class counts. They narrow by `==`,
     # `<`, and `<=` too, but keep in the union the class that a definition
-    # of its own is on.
+    # of its own is on. A class below BasicObject has none of them, so its
+    # method_missing gives the answer.
     BY_NAME: Array[String]
 
     # The last names of the modules whose methods may run on an object that
@@ -154,10 +163,23 @@ module Sigfactory
 
     # The places of the defs that stand in the block of a call that makes a
     # class from nothing, such as `Point = Struct.new(:x) do`: Redefined
-    # gives them no owner, and their class is no library's.
+    # gives them no owner, and their class is no library's. They answer the
+    # calls that a module makes on self where the class holds the module.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Set[[String, Integer]]
     def made_classes: (Hash[String, String]) -> Set[[ String, Integer ]]
+
+    # The last names of the modules that a class made so holds, in its block
+    # or by its name, as `class Point` that is opened again or a class below
+    # it does, or nil for any module.
+    # @rbs texts: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # : (Hash[String, String], Receivers::Hierarchy) -> Set[String]?
+    def in_made: (Hash[String, String], Receivers::Hierarchy) -> Set[String]?
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def made?: (Prism::Node) -> bool
 
     # The definitions that may land on an object of a library's class: one
     # on such a class, one on an object that the text does not name the
@@ -186,6 +208,14 @@ module Sigfactory
     # @rbs reached: Array[String]
     # : (String, Array[String]) -> String?
     def place: (String, Array[String]) -> String?
+
+    # The place in a class made from nothing that may answer the call, where
+    # the class may hold the module that the call stands in.
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs name: String
+    # : (String, Integer, String) -> String?
+    def held: (String, Integer, String) -> String?
 
     # @rbs kind: Symbol
     # @rbs name: String

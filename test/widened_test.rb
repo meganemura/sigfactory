@@ -70,7 +70,9 @@ class WidenedTest < Minitest::Test
   end
 
   def test_a_source_that_the_def_reads_again_holds_it
-    refute read("x = f.list\nx << 1\nf.list", ["go:x"], INTS)[1]
+    refute read("x = f.list\nx << 1\nf.list.last", ["go:x"], INTS)[1]
+    refute read("x = [f.list].first\nx << 1\nf.list.last", ["go:x"], INTS)[1]
+    assert read("x = f.list\nx << 1\nf.list", ["go:x"], INTS, [call(4, "<<", "::Array[untyped]")])[1]
     assert read("x = f.list\nx << 1\nx", ["go:x"], INTS, [call(4, "<<", "::Array[untyped]")])[1]
   end
 

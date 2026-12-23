@@ -1,0 +1,2 @@
+- With types from bodies on, a method of the app that reads the id of its record no longer gives a type without nil on a record from `new`: `Gift.new.label_number` is untyped there, and keeps its type on a saved record.
+- A method of a module that calls a name on self (`def badge = content_tag(:b, "x")`) loses its type where a class that the code makes from nothing includes the module and defines the name: `Class.new do include BadgeHelper; def content_tag(*) = 7 end`.

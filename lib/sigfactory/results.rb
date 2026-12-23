@@ -594,8 +594,8 @@ module Sigfactory
       # nil and false, joined with the write's own type. A variable with no
       # decided type, as one another class or a reflective write may change,
       # leaves the body untyped.
-      if !method.singleton && found.body == "untyped" && found.returns.empty? && (memo = memos[[place, method.name]])
-        kept = memo_type(variables[[method.owner, memo[0]]]&.type, memo[1])
+      if found.body == "untyped" && found.returns.empty? && (memo = memos[[place, method.name]])
+        kept = memo_type(variables[[method.owner, method.singleton ? "self.#{memo[0]}" : memo[0]]]&.type, memo[1])
         return typed(kept, "its result", " (the def at #{place}), #{left}") if kept
       end
 
@@ -696,7 +696,7 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs ancestors: Hash[String, Array[String]]?
     # hosted, where the caller gives it, is what is known of the classes
-    # and modules (a research switch, `SIGFACTORY_MODULE_VARIABLES=1`). A
+    # and modules. A
     # module's variable lives on the objects of the classes that mix the
     # module in, so its writes are every write that can land on such an
     # object (Receivers.shared?), the module's own and its hosts' alike,
@@ -766,7 +766,11 @@ module Sigfactory
             in_module ? Receivers.shared?(hosted, owner.delete_prefix("::"), other.delete_prefix("::")) : within.include?(other) && mixed.include?(other.delete_prefix("::"))
           end
           writes = (writes + landing).uniq
-          writer = external.find { |klass, variable| variable == name && Receivers.shared?(hosted, owner.delete_prefix("::"), klass.delete_prefix("::")) }&.first
+          reader = owner.delete_prefix("::")
+          writer = external.find do |klass, variable|
+            other = klass.delete_prefix("::")
+            variable == name && Receivers.shared?(hosted, reader, other) && !(within.include?(klass) && unmixed?(hosted, reader, other))
+          end&.first
           # A host may read a module's variable before any write.
           family ||= in_module
           in_module = false
@@ -872,6 +876,24 @@ module Sigfactory
       return true if hierarchy.parents.key?(host) || hierarchy.views.include?(host)
 
       hierarchy.modules.include?(host) && lone_path?(hierarchy, host, seen)
+    end
+
+    # The modules of Ruby and its standard libraries that every object has.
+    EVERYWHERE = %w[Kernel PP::ObjectMixin JSON::Ext::Generator::GeneratorMethods::Object].to_set.freeze #: Set[String]
+
+    # Whether a module of the texts is mixed into nothing they show, so its
+    # attribute writer runs on no object of the reader's class. The class's
+    # superclasses must all be known, since a library's class may mix in a
+    # module that the texts only reopen. Workspace.mixed_writes counts a
+    # writer whose module a text may mix in unseen.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs reader: String
+    # @rbs writer: String
+    #: (Receivers::Hierarchy, String, String) -> bool
+    def self.unmixed?(hierarchy, reader, writer)
+      return false if EVERYWHERE.include?(writer) || hierarchy.open.include?(writer) || !hierarchy.modules.include?(writer)
+
+      !hierarchy.hosts.key?(writer) && !hierarchy.modules.include?(reader) && Receivers.ancestry(hierarchy.parents, reader).last
     end
 
     # The modules the classes mix in, and the modules those mix in.

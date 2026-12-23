@@ -78,7 +78,39 @@ def given (name : String) : List String :=
   else if name == "to_date" then ["Date"]
   else if ["strftime", "to_s", "to_fs", "to_formatted_s", "rfc2822", "rfc822", "httpdate", "xmlschema", "iso8601", "rfc3339"].contains name then ["String"]
   else if ["past?", "future?", "today?", "tomorrow?", "yesterday?", "next_day?", "prev_day?", "between?", "before?", "after?"].contains name then ["FalseClass", "TrueClass"]
+  else if name == "change" then ["ActiveSupport::TimeWithZone"]
+  else if name == "-" then ["Float", "Rational"]
   else []
+
+/-- What the argument of `-` is, as far as a checker knows. -/
+inductive Known where
+  | time
+  | nothing
+  deriving DecidableEq, Repr
+
+/-- What an overload takes: no value, a time, or any value. An argument
+    with no known class fits each of them. -/
+inductive Takes where
+  | bottom
+  | time
+  | any
+  deriving DecidableEq, Repr
+
+def fits : Known → Takes → Bool
+  | .nothing, _ => true
+  | .time, .bottom => false
+  | .time, _ => true
+
+/-- The overloads of `-`, each with whether its result has a type. -/
+def minus : List (Takes × Bool) := [(.bottom, false), (.time, true), (.any, false)]
+
+/-- Whether the first overload that fits gives a type. -/
+def typed (argument : Known) (overloads : List (Takes × Bool)) : Option Bool :=
+  (overloads.find? (fun row => fits argument row.1)).map (·.2)
+
+/-- Only an argument known to be a time gives a number, and without the
+    first overload an argument that nothing is known of would too. -/
+theorem minus_types : typed .time minus = some true ∧ typed .nothing minus = some false ∧ typed .nothing minus.tail = some true := by decide
 
 /-- What the conformance saw: each method with the classes it gave. -/
 def agrees (seen : List (String × List String)) : Bool :=

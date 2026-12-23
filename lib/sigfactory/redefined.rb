@@ -1382,6 +1382,64 @@ module Sigfactory
       end.to_h
     end
 
+    # The trees a string macro makes, one for each literal argument the
+    # texts pass, with that argument, or nil where the call is no such
+    # macro. A macro is a class_eval statement written right in a def's
+    # body, of a string whose interpolations each read one required
+    # positional parameter the def never writes, in a def whose every call
+    # in the texts passes a literal symbol or string there (macro_calls).
+    # @rbs node: Prism::CallNode
+    # @rbs text: Prism::Node
+    # @rbs definition: Prism::DefNode
+    # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
+    #: (Prism::CallNode, Prism::Node, Prism::DefNode, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[[Prism::Node, Prism::SymbolNode | Prism::StringNode]]?
+    def self.macro_sources(node, text, definition, macros)
+      return unless text.is_a?(Prism::InterpolatedStringNode)
+      return unless %i[class_eval module_eval class_exec module_exec].include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+
+      statements = definition.body
+      # The first statement, and no default that runs code (runs_first?
+      # below), so none runs before it that may give the parameter another
+      # value (`binding.local_variable_set`) or change the string it holds
+      # in place. A default that calls a method of self with nothing, as
+      # `strict_loading: strict_loading_by_default` does, hands it neither
+      # the parameter nor this frame, and no code reads what it gives
+      # before the string runs.
+      return unless statements.is_a?(Prism::StatementsNode) && statements.body.first.equal?(node)
+
+      requireds = definition.parameters&.requireds || []
+      names = requireds.map { _1.is_a?(Prism::RequiredParameterNode) ? _1.name : nil }
+      read = nil #: Symbol?
+      return unless text.parts.all? do |part|
+        next true if part.is_a?(Prism::StringNode)
+        next false unless part.is_a?(Prism::EmbeddedStatementsNode)
+
+        inner = part.statements&.body || []
+        one = inner.first
+        next false unless inner.size == 1 && one.is_a?(Prism::LocalVariableReadNode) && names.include?(one.name) && (read.nil? || read == one.name)
+
+        read = one.name
+      end
+      return if read.nil? || writes?(definition, read) || runs_first?(definition, apart: true)
+
+      index = names.index(read)
+      calls = macros[definition.name]
+      return unless index && calls
+
+      made = [] #: Array[[Prism::Node, Prism::SymbolNode | Prism::StringNode]]
+      calls.each do |arguments|
+        value = arguments[index]
+        return unless value.is_a?(Prism::SymbolNode) || value.is_a?(Prism::StringNode)
+
+        source = text.parts.map { _1.is_a?(Prism::StringNode) ? _1.unescaped : value.unescaped }.join
+        parsed = Prism.parse(source)
+        return unless parsed.success?
+
+        made << [parsed.value, value]
+      end
+      made
+    end
+
     # The method a call comes to and the arguments it gets there, through
     # each send of a name that the text gives.
     # @rbs node: Prism::CallNode
@@ -3322,64 +3380,18 @@ end
         @prepends << [definition, modules]
       end
 
-      # The trees a string macro makes, one for each literal argument the
-      # texts pass, or nil where the call is no such macro, each with the
-      # class or module whose body calls the macro on itself, where one does:
-      # there the string runs on that one alone. A macro is a
-      # class_eval statement written right in a def's body, of a string
-      # whose interpolations each read one required positional parameter
-      # the def never writes, in a def whose every call in the texts
-      # passes a literal symbol or string there (Redefined.macro_calls).
+      # The trees a string macro makes (Redefined.macro_sources), each with
+      # the class or module whose body calls the macro on itself, where one
+      # does: there the string runs on that one alone.
       # @rbs node: Prism::CallNode
       # @rbs text: Prism::Node
       #: (Prism::CallNode, Prism::Node) -> Array[[Prism::Node, String?]]?
       def expansions(node, text)
         macros = @macros
         definition = @def
-        return unless macros && definition && @at.nil? && text.is_a?(Prism::InterpolatedStringNode)
-        return unless %i[class_eval module_eval class_exec module_exec].include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+        return unless macros && definition && @at.nil?
 
-        statements = definition.body
-        # The first statement, and no default that runs code (runs_first?
-        # below), so none runs before it that may give the parameter another
-        # value (`binding.local_variable_set`) or change the string it holds
-        # in place. A default that calls a method of self with nothing, as
-        # `strict_loading: strict_loading_by_default` does, hands it neither
-        # the parameter nor this frame, and no code reads what it gives
-        # before the string runs.
-        return unless statements.is_a?(Prism::StatementsNode) && statements.body.first.equal?(node)
-
-        requireds = definition.parameters&.requireds || []
-        names = requireds.map { _1.is_a?(Prism::RequiredParameterNode) ? _1.name : nil }
-        read = nil #: Symbol?
-        return unless text.parts.all? do |part|
-          next true if part.is_a?(Prism::StringNode)
-          next false unless part.is_a?(Prism::EmbeddedStatementsNode)
-
-          inner = part.statements&.body || []
-          one = inner.first
-          next false unless inner.size == 1 && one.is_a?(Prism::LocalVariableReadNode) && names.include?(one.name) && (read.nil? || read == one.name)
-
-          read = one.name
-        end
-        return if read.nil? || Redefined.writes?(definition, read) || Redefined.runs_first?(definition, apart: true)
-
-        index = names.index(read)
-        calls = macros[definition.name]
-        return unless index && calls
-
-        trees = [] #: Array[[Prism::Node, String?]]
-        calls.each do |arguments|
-          value = arguments[index]
-          return unless value.is_a?(Prism::SymbolNode) || value.is_a?(Prism::StringNode)
-
-          source = text.parts.map { _1.is_a?(Prism::StringNode) ? _1.unescaped : value.unescaped }.join
-          parsed = Prism.parse(source)
-          return unless parsed.success?
-
-          trees << [parsed.value, @hierarchy.body_of(value)]
-        end
-        trees
+        Redefined.macro_sources(node, text, definition, macros)&.map { |tree, value| [tree, @hierarchy.body_of(value)] }
       end
 
       # @rbs node: Prism::CallNode
@@ -3799,11 +3811,39 @@ end
       #: (Prism::CallNode, Scope) -> String?
       def made_from(node, scope)
         called = "#{node.receiver&.slice&.delete_prefix("::")}.#{node.name}"
-        return Redefined::MADE if %w[Struct.new Data.define].include?(called)
+        return mixed_entry(node, scope) if %w[Struct.new Data.define].include?(called)
         return unless called == "Class.new"
 
         given = node.arguments&.arguments || [] #: Array[Prism::Node]
-        given.empty? ? Redefined::MADE : entry(owners_of(given.first, scope))
+        given.empty? ? mixed_entry(node, scope) : entry(owners_of(given.first, scope))
+      end
+
+      # The nesting entry of a class that a call makes from nothing. No
+      # constant names it, but the methods of a module that its block mixes
+      # in run on its objects, where its defs answer first. So the defs count
+      # as the module's own where each mixer of the block is a statement of
+      # it that includes constants, and as any class's otherwise.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      #: (Prism::CallNode, Scope) -> String
+      def mixed_entry(node, scope)
+        block = node.block
+        body = block.body if block.is_a?(Prism::BlockNode)
+        nodes = [body].compact #: Array[Prism::Node]
+        mixers = [] #: Array[Prism::CallNode]
+        nodes.each do |each|
+          mixers << each if each.is_a?(Prism::CallNode) && Outline::MIXERS.include?(each.name)
+          nodes.concat(each.compact_child_nodes)
+        end
+        return Redefined::MADE if mixers.empty?
+
+        statements = body.is_a?(Prism::StatementsNode) ? body.body : [] #: Array[Prism::Node]
+        owners = mixers.flat_map do |mixer|
+          given = mixer.arguments&.arguments || [] #: Array[Prism::Node]
+          named = mixer.name == :include && mixer.receiver.nil? && statements.include?(mixer)
+          given.map { |each| owners_of(each, scope) if named && (each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)) }
+        end
+        owners.empty? || owners.any?(&:nil?) ? Redefined::ANY : entry(owners.compact.flatten.uniq)
       end
 
       # @rbs receiver: Prism::Node?

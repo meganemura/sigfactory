@@ -6,11 +6,15 @@ require "fileutils"
 require "json"
 require "optparse"
 require_relative "answering_classes"
+require_relative "asked_first"
 require_relative "assigned"
 require_relative "changed_reads"
 require_relative "condition_self"
 require_relative "guarded"
 require_relative "guards"
+require_relative "module_self"
+require_relative "unnamed_class"
+require_relative "open_splats"
 require_relative "helper_self"
 require_relative "test_helper_self"
 require_relative "init"
@@ -829,7 +833,8 @@ module Sigfactory
     # under `noted` each Ruby file of the app that the checker reads with
     # notes (Implements and the notes of the check), with a digest of the
     # file and of the text, which keeps every line and column of the file
-    # and adds only comments; calls.json is the checker's calls over those
+    # and adds comments, and an `end` to a def with `=` that takes one;
+    # calls.json is the checker's calls over those
     # texts, read with the signatures check reads. A tool that runs the
     # checker on the plain files reads none of the notes, so without the
     # noted texts it cannot see the calls only they resolve.
@@ -1107,6 +1112,8 @@ module Sigfactory
     # @rbs sources: Array[Outline::Namespace]
     #: (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
     def mixed_code(project, facts, declared, sources)
+      types = Signatures.module_selves(facts, declared, sources, @workspace.contracts)
+      project.modules_at(ruby_texts(project).transform_values { ModuleSelf.notes(_1, types) }.reject { |_, notes| notes.empty? })
       modules, known = Signatures.mixed_helpers(facts, declared, sources, @workspace.contracts)
       checked = ruby_texts(project)
       tests = checked.select { |path, _| TestHelperSelf.test?(path) }
@@ -1265,7 +1272,8 @@ module Sigfactory
     end
 
     # What the checker says of the files, without the refusals of a call on an
-    # element of `Array(value)` with an untyped value (WrappedLists), and of a
+    # element of `Array(value)` with an untyped value (WrappedLists), of a
+    # call that hands on a list or hash of unknown size (OpenSplats), and of a
     # nil that a test of the app rules out where the checker does not follow
     # the test: it reads the files again with what the test says of the reader
     # written out in front of it (ReaderTests).
@@ -1275,8 +1283,16 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
-      found = without_ranged_rand(project, in_other_forms(project, untyped, paths), paths)
-      found = without_condition_self(project, facts, without_rake_self(project, facts, found))
+      declared = nil #: Declarations?
+      signed = ->(owner, kind, name) { (declared ||= declarations(project)).member?(owner, kind, name) } #: ^(String, Symbol, String) -> bool
+      splats = OpenSplats.new(signed) { text_of(_1) }
+      asked = AskedFirst.new { text_of(_1) }
+      found = in_other_forms(project, untyped, paths).reject { |diagnostic,| splats.unknown?(diagnostic) }
+      asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
+      found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
+      found = without_ranged_rand(project, found, paths)
+      found = without_unnamed_class(project, found)
+      found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
         # Tests that the check leaves out run in no process of the app.
@@ -1299,26 +1315,52 @@ module Sigfactory
         changed = effects.of(names) or next false
         changed.all? { |change| names.all? { columns[_1.split("#").first.to_s]&.include?(change) } }
       end #: ^(Array[String]) -> bool
-      places = ReaderTests.of(files, calls, pure, rows, changes_nothing, single_defs(files, facts))
+      bodies = single_defs(files, facts)
+      places = ReaderTests.of(files, ReaderTests.filled(calls), pure, rows, changes_nothing, bodies)
       return found if places.empty?
 
       before = ChangedReads.of(files, calls, pure, read_only, writes, keys:).map { [_1.path, _1.line, _1.owner, _1.name] }
-      gone = ReaderTests.turns(places).flat_map do |turn|
-        told = files.to_h { |path, text| [path, turn.key?(path) ? ReaderTests.written(text, turn.fetch(path)) : text] }
-        changed = [] #: Array[ChangedReads::Read]
-        after = project.telling(turn) do
-          again = project.diagnostics(turn.keys).map(&:first)
-          changed = ChangedReads.of(told, calls_named(project, facts, turn.keys), pure, read_only, writes, keys:, guessed: true)
-          # A file the checker fails on has no refusal left, and shows none gone.
-          turn = turn.except(*project.failed.keys)
-          again
+      gone = Set.new #: Set[Diagnostic]
+      behind = [] #: Array[[Diagnostic, (Call | Read)?]]
+      NILS_BEHIND.times do
+        seen = [] #: Array[Parameters::Call]
+        gone = Set.new
+        behind = []
+        ReaderTests.turns(places).each do |turn|
+          told = files.to_h { |path, text| [path, turn.key?(path) ? ReaderTests.written(text, turn.fetch(path)) : text] }
+          changed = [] #: Array[ChangedReads::Read]
+          said = [] #: Array[[Diagnostic, (Call | Read)?]]
+          project.telling(turn) do
+            said = project.diagnostics(turn.keys)
+            here = calls_named(project, facts, turn.keys)
+            seen.concat(here)
+            changed = ChangedReads.of(told, here, pure, read_only, writes, keys:, guessed: true)
+            # A file the checker fails on has no refusal left, and shows none gone.
+            turn = turn.except(*project.failed.keys)
+            said.map(&:first)
+          end
+          changed = changed.reject { before.include?([_1.path, _1.line, _1.owner, _1.name]) }.group_by(&:path)
+          turn.each do |path, rows_of|
+            here = rows.select { _1.path == path }
+            after = said.map(&:first).select { _1.path == path }
+            left = ReaderTests.gone(files.fetch(path), rows_of, here, after, (changed[path] || []).map(&:line))
+            gone.merge(left)
+            ReaderTests.behind(files.fetch(path), rows_of, here, after, left).each do |row|
+              behind << [row, said.assoc(row)&.last] unless splats.unknown?(row) || (asks && asked.answered?(row))
+            end
+          end
         end
-        changed = changed.reject { before.include?([_1.path, _1.line, _1.owner, _1.name]) }.group_by(&:path)
-        turn.flat_map do |path, rows_of|
-          ReaderTests.gone(files.fetch(path), rows_of, rows.select { _1.path == path }, after.select { _1.path == path }, (changed[path] || []).map(&:line))
-        end
-      end.to_set
-      found.reject { |row, _| gone.include?(row) }
+        break if behind.none? { |row, _| ReaderTests.nil?(row) }
+
+        # A call on the nil had no type, so only now does a test of
+        # `order.coupon&.code` show which reader it asks.
+        more = ReaderTests.of(files, ReaderTests.filled(calls, seen), pure, rows + behind.map(&:first), changes_nothing, bodies)
+        break if more == places
+
+        places = more
+      end
+      kept = found.reject { |row, _| gone.include?(row) }
+      behind.empty? ? kept : (kept + behind.uniq(&:first)).each_with_index.sort_by { |(row, _), at| [row.path, row.line, row.column, at] }.map(&:first)
     end
 
     # The diagnostics of the files, where one that holds a form the checker
@@ -1528,6 +1570,57 @@ module Sigfactory
         again
       end
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the calls that a class with no name, or a value
+    # with a method of its own, answers (UnnamedClass). The checker reads the
+    # files again where such a class has one above it.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_unnamed_class(project, checked)
+      rows = checked.map(&:first).select { [UnnamedClass::UNDECLARED, "Ruby::NoMethod"].include?(_1.id) }.group_by(&:path)
+      known = ->(name) { project.signed?(name) } #: ^(String) -> bool
+      read = ruby_texts(project).slice(*rows.keys).filter_map { |path, text| [path, UnnamedClass.new(text, rows.fetch(path), known)] if UnnamedClass.may?(text) }.to_h
+      return checked if read.empty?
+
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      after = texts.empty? ? [] : project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end #: Array[Diagnostic]
+      gone = read.flat_map { |path, one| one.gone(texts.key?(path) ? after.select { _1.path == path } : nil) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the calls in a module that each class holding
+    # it answers, while the class they have in common does not (ModuleSelf).
+    # The checker reads those files again with the classes as self.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_module_self(project, facts, checked)
+      refused = checked.map(&:first).select { ModuleSelf.refused(_1) }.group_by(&:path)
+      return checked if refused.empty?
+
+      types = Signatures.module_selves(facts, declarations(project), outlines(project, facts), @workspace.contracts, typed: true)
+      texts = ruby_texts(project).slice(*refused.keys).filter_map do |path, text|
+        notes = ModuleSelf.notes(text, types.slice(*refused.fetch(path).filter_map { ModuleSelf.refused(_1) }))
+        [path, Implements.instances(text, notes)] unless notes.empty?
+      end.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| ModuleSelf.gone(refused.fetch(path), after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 
