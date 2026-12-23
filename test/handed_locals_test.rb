@@ -48,8 +48,52 @@ class HandedLocalsTest < Minitest::Test
       %(turbo_stream.replace("row", partial: "row", locals: options)),
       %(class Row\n  def call = render("row", { session: order })\nend),
       %(class Row\n  has_rows locals: { session: 1 }\nend),
-      %(class Row\n  has_rows { render "row", session: 1 }\nend)
+      %(class Row\n  has_rows { render "row", session: 1 }\nend),
+      %(alias show render),
+      %(public_send("render", "row", options))
     ].each { |text| assert handed(text), text }
+  end
+
+  def test_every_option_that_names_a_local_counts_also_with_a_computed_value
+    [
+      %(render partial: "row", object: order, as: ("sess" + "ion").to_sym),
+      %(render partial: "row", collection: orders, as: kind),
+      %(render partial: "row", collection: orders, as: "\#{kind}"),
+      %(render partial: "row", collection: orders, :as => kind),
+      %q(render partial: "row", object: order, as: :"sess\x69on"),
+      %(render partial: "cart", layout: "row", collection: orders, as: kind),
+      %(render partial: "cart", spacer_template: "row", locals: options),
+      %(render layout: "row", locals: options),
+      %(render partial: "row", kind => order),
+      %q(render partial: "row", "lo\x63als": options),
+      %q(render partial: "r\x6fw", locals: options),
+      %(options = { partial: "row", object: order }\noptions[:as] = kind\nrender(options)),
+      %(render(options.merge(as: kind))),
+      %(json.partial! "row", options),
+      %(json.partial! partial: "row", **options),
+      %(json.partial! "row", session: order),
+      %(json.rows orders, partial: "row", as: kind)
+    ].each { |text| assert handed(text), text }
+    [
+      %(render partial: "cart", object: order, as: kind),
+      %(render partial: "row", object: order, as: :order),
+      %(render partial: "row", object: order, as: nil),
+      %(json.partial! "cart", options)
+    ].each { |text| refute handed(text), text }
+  end
+
+  def test_the_layout_of_a_partial_gets_the_name_of_its_object_and_a_collection_gets_two_more
+    [
+      %(render partial: "orders/session", object: order, layout: "row"),
+      %(render partial: order, layout: "row"),
+      %(render partial: name, collection: orders, layout: "row")
+    ].each { |text| assert handed(text), text }
+    refute handed(%(render partial: "orders/session", layout: "row"))
+    %w[session_counter session_iteration].each do |name|
+      assert handed(%(render partial: "row", collection: orders, as: :session), name)
+      assert handed(%(render partial: "session", collection: orders), name, partial: "session")
+      refute handed(%(render "session"), name, partial: "session")
+    end
   end
 
   def test_a_name_no_render_can_hand_on_stays_a_method

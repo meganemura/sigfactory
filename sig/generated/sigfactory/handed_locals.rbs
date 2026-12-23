@@ -24,10 +24,21 @@ module Sigfactory
     # The options that name the partials those reach.
     NAMING: Array[String]
 
-    # The methods that render, and the options that hold the locals.
+    # The methods that render, the last one Jbuilder's, which takes the
+    # locals among its options.
     RENDERS: Array[String]
 
+    # The option that holds the locals, and the one that names the local of
+    # an object or a collection.
     LOCALS: String
+
+    AS: String
+
+    # What Action View adds to the name of a collection's local.
+    COUNTS: Regexp
+
+    # Files that render no page, and give routes a name by `as:`.
+    ROUTES: Regexp
 
     @any: bool
 
@@ -86,19 +97,54 @@ module Sigfactory
 
     # The arguments of a render. The first, when it is a string, names a
     # partial or a template.
+    # @rbs called: untyped
     # @rbs node: untyped
-    # : (untyped) -> void
-    def walk_render: (untyped) -> void
+    # : (untyped, untyped) -> void
+    def walk_render: (untyped, untyped) -> void
+
+    # The options of a render with no name ahead of them. A splat's names
+    # are written where its hash is made, unless each option is a local.
+    # @rbs node: untyped
+    # @rbs called: String
+    # : (untyped, String) -> void
+    def options: (untyped, String) -> void
+
+    # The partials a hash names, each nil where the text does not spell it,
+    # or one nil where it names none.
+    # @rbs node: untyped
+    # : (untyped) -> Array[String?]
+    def partials: (untyped) -> Array[String?]
+
+    # A string with no escape in it, which Ripper gives as it is written.
+    # @rbs node: untyped
+    # : (untyped) -> String?
+    def literal: (untyped) -> String?
+
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def hash?: (untyped) -> bool
 
     # Whether the text spells each key of a render's locals.
     # @rbs node: untyped
     # : (untyped) -> bool
     def spelled_out?: (untyped) -> bool
 
-    # A render's `locals:` whose names the text does not spell.
+    # Whether the text spells a name whole, as a label, a symbol, or a
+    # string.
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def spelled?: (untyped) -> bool
+
+    # A hash that hands on a local whose name the text does not spell: in
+    # `locals:`, or as the name that `as:` gives an object or a collection,
+    # whose counter has a name made of it.
     # @rbs node: untyped
     # : (untyped) -> void
     def options_name: (untyped) -> void
+
+    # @rbs node: untyped
+    # : (untyped) -> bool
+    def none?: (untyped) -> bool
 
     # Any name may be a local of the partials, of every one where the text
     # does not name one.
@@ -130,5 +176,13 @@ module Sigfactory
     # @rbs node: untyped
     # : (untyped) -> void
     def own_name: (untyped) -> void
+
+    # The layout of a partial gets its locals: an object has the name of the
+    # partial there, or one that the text does not give, as in
+    # `partial: order, layout: "frame"`.
+    # @rbs options: Hash[String?, untyped]
+    # @rbs own: bool
+    # : (Hash[String?, untyped], bool) -> void
+    def layout_name: (Hash[String?, untyped], bool) -> void
   end
 end

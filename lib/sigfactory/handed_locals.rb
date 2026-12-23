@@ -26,11 +26,22 @@ module Sigfactory
     OWN = %w[object collection].freeze #: Array[String]
 
     # The options that name the partials those reach.
-    NAMING = %w[partial layout].freeze #: Array[String]
+    NAMING = %w[partial layout spacer_template].freeze #: Array[String]
 
-    # The methods that render, and the options that hold the locals.
-    RENDERS = %w[render render_to_string].freeze #: Array[String]
+    # The methods that render, the last one Jbuilder's, which takes the
+    # locals among its options.
+    RENDERS = %w[render render_to_string partial!].freeze #: Array[String]
+
+    # The option that holds the locals, and the one that names the local of
+    # an object or a collection.
     LOCALS = "locals" #: String
+    AS = "as" #: String
+
+    # What Action View adds to the name of a collection's local.
+    COUNTS = /_(?:counter|iteration)\z/ #: Regexp
+
+    # Files that render no page, and give routes a name by `as:`.
+    ROUTES = %r{(?:\A|/)config/routes(?:/|\.rb\z)} #: Regexp
 
     # @rbs @names: Set[String]
     # @rbs @open: Set[String]
@@ -43,7 +54,7 @@ module Sigfactory
     #: (String, Array[untyped]) -> HandedLocals
     def self.read(root, templates)
       folders = Dir.children(root).reject { ASIDE.include?(_1) || _1.start_with?(".") }.sort
-      files = folders.flat_map { |folder| Dir.glob("#{folder}/**/*.rb", base: root) }
+      files = folders.flat_map { |folder| Dir.glob("#{folder}/**/*.rb", base: root) }.grep_v(ROUTES)
       trees = files.filter_map do |path|
         Ripper.sexp(File.read(File.join(root, path), encoding: "UTF-8"))
       rescue StandardError
@@ -76,6 +87,7 @@ module Sigfactory
     #: (String, String, String) -> bool
     def to?(partial, folder, name)
       return true if @all || @open.include?(partial) || @names.include?(name)
+      return true if name.match?(COUNTS) && to?(partial, folder, name.sub(COUNTS, ""))
       return false unless partial == name
 
       @any || @own.include?(name) || File.basename(folder) == ActiveSupport::Inflector.pluralize(name)
@@ -94,39 +106,46 @@ module Sigfactory
 
       case node[0]
       when :class, :module, :sclass then return node.each { walk(_1, true) }
-      when :def, :defs then @any ||= node.flatten.include?("to_partial_path")
+      when :alias then @all ||= node[2].flatten.any? { RENDERS.include?(_1) }
+      when :def, :defs
+        name = node[0] == :def ? node[1][1] : node[3][1]
+        @any ||= node.flatten.include?("to_partial_path") || name == "model_name"
         # The app's own `render` hands on what it is given in its own way.
-        @all ||= RENDERS.include?(node[0] == :def ? node[1][1] : node[3][1])
+        @all ||= RENDERS.include?(name)
         return node.each { walk(_1, false) }
       when :method_add_block
         return walk_block(node, declaring)
       when :command
         return walk_arguments(node[2]) if declaring
-        return walk_render(node[2]) if render?(node[1])
+        return walk_render(node[1], node[2]) if render?(node[1])
       when :command_call
         if render?(node[3])
           walk(node[1], declaring)
-          return walk_render(node[4])
+          return walk_render(node[3], node[4])
         end
       when :method_add_arg
         called = node[1].is_a?(Array) && node[1][0] == :fcall
         return walk_arguments(node[2]) if declaring && called
-        return walk_render(node[2]) if called && render?(node[1][1])
+        return walk_render(node[1][1], node[2]) if called && render?(node[1][1])
 
         if node[1].is_a?(Array) && node[1][0] == :call && render?(node[1][3])
           walk(node[1][1], declaring)
-          return walk_render(node[2])
+          return walk_render(node[1][3], node[2])
         end
       when :bare_assoc_hash, :hash
         own_name(node)
         options_name(node)
       when :assoc_new
+        option = Reflect.option_name(node[1])
         # The name of a partial is no name of a local.
-        return walk(node[1], false) if NAMING.include?(Reflect.option_name(node[1]).to_s) && Reflect.string_literal(node[2])
+        return walk(node[1], false) if NAMING.include?(option.to_s) && literal(node[2])
+        return walk(node[2], false) if [LOCALS, AS, *OWN].include?(option)
       when :@label then @names << node[1].delete_suffix(":")
       when :symbol
-        # `send(:render, ...)`, and `options[:locals] = row`.
-        @all ||= RENDERS.include?(node[1][1]) || node[1][1] == LOCALS
+        # `send(:render, ...)`, `options[:locals] = row`, and
+        # `options[:object] = order`.
+        @all ||= [*RENDERS, LOCALS, AS].include?(node[1][1])
+        @any ||= OWN.include?(node[1][1])
         spelled(node[1])
       when :array then spelled(node[1])
       when :string_content then spelled(node[1]) if node.size == 2
@@ -159,9 +178,10 @@ module Sigfactory
 
     # The arguments of a render. The first, when it is a string, names a
     # partial or a template.
+    # @rbs called: untyped
     # @rbs node: untyped
-    #: (untyped) -> void
-    def walk_render(node)
+    #: (untyped, untyped) -> void
+    def walk_render(called, node)
       list = node
       list = list[1] while list.is_a?(Array) && %i[arg_paren args_add_block].include?(list[0])
       # `render(*given)` and `render(...)` show nothing.
@@ -175,37 +195,79 @@ module Sigfactory
         return
       end
 
-      named = Reflect.string_literal(list[0])
-      open_to([named]) if list.drop(1).any? { !spelled_out?(_1) }
+      named = literal(list[0])
+      given = hash?(list[0]) ? [] : list.drop(1) #: Array[untyped]
+      open_to([named]) if given.any? { !spelled_out?(_1) }
+      options(list[0], called[1]) if hash?(list[0])
       list.each_with_index { |item, index| walk(item, false) unless index.zero? && named }
     end
+
+    # The options of a render with no name ahead of them. A splat's names
+    # are written where its hash is made, unless each option is a local.
+    # @rbs node: untyped
+    # @rbs called: String
+    #: (untyped, String) -> void
+    def options(node, called)
+      pairs, splats = entries_of(node).partition { _1[0] == :assoc_new }
+      return if pairs.all? { Reflect.option_name(_1[1]) } && (splats.empty? || called != RENDERS.last)
+
+      open_to(partials(node))
+    end
+
+    # The partials a hash names, each nil where the text does not spell it,
+    # or one nil where it names none.
+    # @rbs node: untyped
+    #: (untyped) -> Array[String?]
+    def partials(node)
+      named = entries_of(node).filter_map { [literal(_1[2])] if _1[0] == :assoc_new && NAMING.include?(Reflect.option_name(_1[1]).to_s) }.flatten(1)
+      named.empty? ? [nil] : named
+    end
+
+    # A string with no escape in it, which Ripper gives as it is written.
+    # @rbs node: untyped
+    #: (untyped) -> String?
+    def literal(node)
+      text = Reflect.string_literal(node)
+      text unless text&.include?("\\")
+    end
+
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def hash?(node) = node.is_a?(Array) && %i[hash bare_assoc_hash].include?(node[0])
 
     # Whether the text spells each key of a render's locals.
     # @rbs node: untyped
     #: (untyped) -> bool
     def spelled_out?(node)
-      return false unless node.is_a?(Array) && %i[hash bare_assoc_hash].include?(node[0])
-
-      entries_of(node).all? do |pair|
-        key = pair[1]
-        next false unless pair[0] == :assoc_new
-        next true if Reflect.option_name(key)
-
-        content = key[1] if %i[dyna_symbol string_literal].include?(key[0])
-        content.is_a?(Array) && content.size == 2 && content[0] == :string_content && content[1][0] == :@tstring_content
-      end
+      hash?(node) && entries_of(node).all? { |pair| pair[0] == :assoc_new && spelled?(pair[1]) }
     end
 
-    # A render's `locals:` whose names the text does not spell.
+    # Whether the text spells a name whole, as a label, a symbol, or a
+    # string.
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def spelled?(node)
+      return false unless node.is_a?(Array)
+      return true if Reflect.option_name(node)
+
+      content = node[1] if %i[dyna_symbol string_literal].include?(node[0])
+      content.is_a?(Array) && content.size == 2 && content[0] == :string_content && content[1][0] == :@tstring_content
+    end
+
+    # A hash that hands on a local whose name the text does not spell: in
+    # `locals:`, or as the name that `as:` gives an object or a collection,
+    # whose counter has a name made of it.
     # @rbs node: untyped
     #: (untyped) -> void
     def options_name(node)
       options = entries_of(node).select { _1[0] == :assoc_new }.to_h { [Reflect.option_name(_1[1]), _1[2]] } #: Hash[String?, untyped]
-      return if !options.key?(LOCALS) || spelled_out?(options[LOCALS])
-
-      named = NAMING.filter_map { options[_1] }
-      open_to(named.empty? ? [nil] : named.map { Reflect.string_literal(_1) })
+      hidden = (options.key?(LOCALS) && !spelled_out?(options[LOCALS])) || (options.key?(AS) && !spelled?(options[AS]) && !none?(options[AS]))
+      open_to(partials(node)) if hidden
     end
+
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def none?(node) = node.is_a?(Array) && node[0] == :var_ref && node[1][0] == :@kw && node[1][1] == "nil"
 
     # Any name may be a local of the partials, of every one where the text
     # does not name one.
@@ -240,6 +302,7 @@ module Sigfactory
     #: (String) -> void
     def name(text)
       @names << (text.include?("\\") ? "\"#{text}\"".undump : text)
+      @all ||= RENDERS.include?(text)
     rescue RuntimeError, EncodingError
       @all ||= text.match?(/\A(?:\w|\\.)+\z/m)
     end
@@ -251,14 +314,29 @@ module Sigfactory
     def own_name(node)
       entries = entries_of(node).select { _1[0] == :assoc_new }
       options = entries.to_h { |pair| [Reflect.option_name(pair[1]), pair[2]] } #: Hash[String?, untyped]
-      return unless OWN.any? { options.key?(_1) }
+      own = OWN.any? { options.key?(_1) }
+      layout_name(options, own) if options.key?("layout") && (own || options.key?("partial"))
+      return unless own
 
-      named = NAMING.filter_map { options[_1] }.map { Reflect.string_literal(_1) }
+      named = NAMING.filter_map { options[_1] }.map { literal(_1) }
       # A hash made on its own or grown by a splat gets its partial elsewhere.
       return @any ||= node[0] == :hash || node.flatten.include?(:assoc_splat) if named.empty?
       return @any = true if named.any?(&:nil?)
 
       named.each { @own << File.basename(_1.to_s) }
+    end
+
+    # The layout of a partial gets its locals: an object has the name of the
+    # partial there, or one that the text does not give, as in
+    # `partial: order, layout: "frame"`.
+    # @rbs options: Hash[String?, untyped]
+    # @rbs own: bool
+    #: (Hash[String?, untyped], bool) -> void
+    def layout_name(options, own)
+      partial = literal(options["partial"])
+      return open_to([literal(options["layout"])]) unless partial
+
+      @names << File.basename(partial) if own
     end
   end
 end
