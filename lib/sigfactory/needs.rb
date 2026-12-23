@@ -528,6 +528,10 @@ module Sigfactory
         when Prism::ParenthesesNode
           body = node.body
           body.is_a?(Prism::StatementsNode) && body.body.size == 1 && holds?(body.body.fetch(0), way)
+        # `x || other` is x wherever x is neither nil nor false, and
+        # `x && other` where it is one of them.
+        when Prism::OrNode then @reading == :value && holds?(node.left, way)
+        when Prism::AndNode then @reading != :value && holds?(node.left, way)
         else false
         end
       end
