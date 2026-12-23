@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "elsewhere"
 require_relative "results"
 
 module Sigfactory
@@ -132,9 +133,26 @@ module Sigfactory
     # @rbs texts: Hash[String, String] -- every text of the app
     #: (Hash[String, String]) -> Set[String]?
     def self.carried(texts)
-      return nil if texts.each_value.any? { |text| !text.valid_encoding? || text.match?(CARRIERS) }
+      return nil unless texts.each_value.all?(&:valid_encoding?)
 
-      texts.each_value.flat_map { |text| text.scan(/\bmethod\b\s*\(?\s*:?["']?(\w+[?!=]?)/).flatten }.to_set
+      written = texts.each_value.map { |text| text.match?(CARRIERS) ? code(text) : text }
+      return nil if written.any? { |text| text.match?(CARRIERS) }
+
+      written.flat_map { |text| text.scan(/\bmethod\b\s*\(?\s*:?["']?(\w+[?!=]?)/).flatten }.to_set
+    end
+
+    # A text without its comments, where "the method of a line" is no call,
+    # and a template's Ruby without what it prints.
+    # @rbs text: String
+    #: (String) -> String
+    def self.code(text)
+      ruby = text.include?("<%") && !Prism.parse_success?(text) ? Elsewhere.ruby_of(text) : text
+      result = Prism.parse(ruby)
+      return ruby unless result.success?
+
+      bytes = ruby.b
+      result.comments.each { |comment| bytes[comment.location.start_offset...comment.location.end_offset] = " " * comment.location.length }
+      bytes.force_encoding(ruby.encoding)
     end
 
     # Whether Rails alone runs the lambdas that the app hands to a callback

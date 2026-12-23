@@ -73,6 +73,12 @@ module Sigfactory
     # : (Hash[String, String]) -> Set[String]?
     def self.carried: (Hash[String, String]) -> Set[String]?
 
+    # A text without its comments, where "the method of a line" is no call,
+    # and a template's Ruby without what it prints.
+    # @rbs text: String
+    # : (String) -> String
+    def self.code: (String) -> String
+
     # Whether Rails alone runs the lambdas that the app hands to a callback
     # macro.
     # @rbs texts: Hash[String, String] -- every text of the app
