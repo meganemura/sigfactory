@@ -88,6 +88,15 @@ FORMS = {
   "trace of a return" => "def go\n  seen = nil\n  TracePoint.new(:return) { |t| seen = t.return_value if t.method_id == :shown }.enable { Row.new.drop }\n  seen\nend",
 }.freeze
 
+# Whether a method is private or protected, as the booted app says. HIDDEN
+# names the ones that are in the text being read.
+HIDDEN = [] #: Array[String]
+
+def asked(**given)
+  kind = Sigfactory::VoidResults::Asked
+  kind.new(**given.slice(*kind.members))
+end
+
 def methods_of(text)
   found = []
   walk = lambda do |node, owner|
@@ -100,7 +109,7 @@ def methods_of(text)
     end
   end
   walk.call(Prism.parse(text).value, nil)
-  found.group_by { _1.first(2) }.map { |(owner, name), rows| Sigfactory::VoidResults::Asked.new(owner:, name:, singleton: false, places: rows.map { ["a.rb", _1.last] }, action: false, arounds: []) }
+  found.group_by { _1.first(2) }.map { |(owner, name), rows| asked(owner:, name:, singleton: false, places: rows.map { ["a.rb", _1.last] }, hidden: HIDDEN.include?(name), action: false, arounds: []) }
 end
 
 def answer(text, value)
@@ -118,13 +127,15 @@ def answer(text, value)
   text.empty? ? "raised" : Marshal.load(text)
 end
 
-rows = FORMS.select { |name, _| ARGV.empty? || ARGV.include?(name) }.map do |name, form|
-  text = "#{ROW}#{form}\n"
-  read = answer(text, "7") != answer(text, "nil")
-  asked = methods_of(text)
-  void = Sigfactory::VoidResults.new({ "a.rb" => text }, {}, [], ->(_, _) { false }).dropped(asked, ->(_, _) { true }).map(&:name)
-  verdict = void.include?("shown") ? (read ? "MISS" : "void") : (read ? "read" : "left")
-  puts format("%-6s %s%s", verdict, name, answer(text, "7") == "raised" ? " (raised)" : "")
-  verdict
+if $PROGRAM_NAME == __FILE__
+  rows = FORMS.select { |name, _| ARGV.empty? || ARGV.include?(name) }.map do |name, form|
+    text = "#{ROW}#{form}\n"
+    read = answer(text, "7") != answer(text, "nil")
+    asked = methods_of(text)
+    void = Sigfactory::VoidResults.new({ "a.rb" => text }, {}, [], ->(_, _) { false }).dropped(asked, ->(_, _) { true }).map(&:name)
+    verdict = void.include?("shown") ? (read ? "MISS" : "void") : (read ? "read" : "left")
+    puts format("%-6s %s%s", verdict, name, answer(text, "7") == "raised" ? " (raised)" : "")
+    verdict
+  end
+  puts rows.tally.map { |k, v| "#{k} #{v}" }.join(", ")
 end
-puts rows.tally.map { |k, v| "#{k} #{v}" }.join(", ")
