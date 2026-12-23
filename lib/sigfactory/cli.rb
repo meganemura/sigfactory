@@ -1282,6 +1282,7 @@ module Sigfactory
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
       found = without_ranged_rand(project, in_other_forms(project, untyped, paths), paths)
+      found = without_condition_self(project, facts, found)
       found = without_ruled_nils(project, facts, without_nil_given(project, facts, without_set_up(project, found)))
       if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
         # Tests that the check leaves out run in no process of the app.
@@ -1481,6 +1482,32 @@ module Sigfactory
         again
       end
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
+      checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The diagnostics without the calls of a condition that a controller
+    # hands to a macro, which runs it on the controller and not on the class
+    # (ConditionSelf). The checker reads those files again so.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_condition_self(project, facts, checked)
+      controllers = facts.controllers.to_set(&:name)
+      refused = checked.map(&:first).select { ConditionSelf.may?(_1, controllers) }.group_by(&:path)
+      return checked if refused.empty?
+
+      read = ruby_texts(project).slice(*refused.keys).to_h { |path, text| [path, ConditionSelf.new(text, refused.fetch(path))] }
+      texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
+      return checked if texts.empty?
+
+      after = project.telling({}, in_place: texts) do
+        again = project.diagnostics(texts.keys).map(&:first)
+        # A file the checker fails on has no refusal left, and shows none gone.
+        texts = texts.except(*project.failed.keys)
+        again
+      end
+      gone = texts.keys.flat_map { |path| read.fetch(path).gone(after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
     end
 
