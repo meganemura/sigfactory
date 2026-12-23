@@ -1649,9 +1649,10 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     # @rbs project: Project
     # @rbs doubted: Set[[String, Integer]] -- the lines where the checker may read a value wrong, and of the defs that hold one
+    # @rbs calls: Array[Parameters::Call]
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
-    # : (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
-    def with_blocks: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[ String, Integer ]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    # : (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[String, Integer]], Array[Parameters::Call]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_blocks: (Results::Decisions, Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Project, Set[[ String, Integer ]], Array[Parameters::Call]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
 
     # Whether Ruby hands an object of a class to a block of two parameters
     # as it is: it takes one apart that answers `to_ary`.

@@ -46,7 +46,7 @@ class BlockTypesTest < Minitest::Test
   def types(yields, whole: true)
     names = yields.each_with_index.map { |places, index| places.each_index.map { "#{index}_#{_1}" } }
     given = yields.each_with_index.flat_map { |places, index| places.each_with_index.map { |types, place| ["#{index}_#{place}", [types].flatten] } }.to_h
-    B.types(B::Found.new(lines: 1..2, name: "each", yields: names), given) { whole }
+    B.types(B::Found.new(lines: 1..2, name: "each", yields: names, bound: {}), given) { whole }
   end
 
   def test_the_type_of_each_place
@@ -78,7 +78,7 @@ class BlockTypesTest < Minitest::Test
   end
 
   # The blocks sigfactory writes for a project with this text, by method.
-  def blocks_of(text, on: true)
+  def blocks_of(text)
     Dir.mktmpdir do |root|
       File.write(File.join(root, "desk.gemspec"), "Gem::Specification.new { |s| s.name = \"desk\"; s.version = \"1\" }\n")
       FileUtils.mkdir_p([File.join(root, "lib"), File.join(root, "config")])
@@ -90,18 +90,14 @@ class BlockTypesTest < Minitest::Test
         assert_equal 0, status, out + err
         Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.flat_map { File.read(_1).scan(/def (\w+[?!]?): .*?\?\{ \((.*?)\) -> untyped \}/) }.reject { _2 == "?" }.to_h
       end
-      assert_empty blocks.call, "off by default"
-      ENV["SIGFACTORY_BLOCK_TYPES"] = "1"
       found = blocks.call
       assert_equal found, blocks.call, "from the decisions on disk"
       found
     end
-  ensure
-    ENV.delete("SIGFACTORY_BLOCK_TYPES")
   end
 
   # What stays `(?)` has the reason in its comment.
-  def test_a_project_with_the_switch_on
+  def test_a_project
     found = { "bare" => "", "own" => "::Desk", "each" => "self, ::Integer", "two" => "::String | ::Symbol, ::Array[untyped]", "in_a_loop" => "" }
     assert_equal found, blocks_of(<<~APP)
       class Desk
@@ -152,10 +148,33 @@ class BlockTypesTest < Minitest::Test
       "class Pair\n  def to_ary = [\"a\", :b]\nend\n",
       "class Pair\n  def method_missing(name, *) = name == :to_ary ? [1, 2] : super\n  def respond_to_missing?(*) = true\nend\n",
       "class Pair\n  define_method(:to_ary) { [1, 2] }\nend\n",
-      "class Pair < Array\nend\n"
+      "class Pair < Array\nend\n",
+      "Pair = Struct.new(:to_ary)\n",
+      "class Pair\n  attr_reader :to_ary\nend\n"
     ].each do |pair|
       found = blocks_of("#{pair}class Desk\n  def one = yield(Pair.new)\n  def two = yield(Pair.new, 1)\nend\n")
       assert_equal({ "two" => "::Pair, ::Integer" }, found, pair)
     end
+  end
+
+  # A block may run on another object, where self and what it gives are that
+  # object's. Ruby's own iterators run it on the def's.
+  def test_a_value_that_hangs_on_self_in_a_block
+    found = { "by_exec" => "untyped, ::Integer", "by_class" => "untyped, ::Integer", "by_own" => "untyped, ::String", "by_lambda" => "untyped, ::Order", "by_local" => "untyped, ::Integer", "by_times" => "self, ::Integer" }
+    assert_equal found, blocks_of(<<~APP)
+      class Order
+      end
+      class Desk
+        def name = "desk"
+        def by_exec = Order.new.instance_exec { yield self, 1 }
+        def by_class
+          Class.new { yield self, 1 }
+        end
+        def by_own = Order.new.instance_exec { yield name, "a" }
+        def by_lambda = [1].each(&-> (_) { yield self, Order.new })
+        def by_local = Order.new.instance_exec { me = self; yield me, 1 }
+        def by_times = 2.times { yield self, 1 }
+      end
+    APP
   end
 end

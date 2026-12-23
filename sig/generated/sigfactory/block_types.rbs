@@ -23,7 +23,11 @@ module Sigfactory
   # knows Prism and nothing of Steep or files.
   module BlockTypes
     # A def of the rule: the lines it spans, its name, and the locals that
-    # hold what each `yield` passes, place by place.
+    # hold what each `yield` passes, place by place. bound has the locals
+    # whose value may hang on what self is, or on a local, in a block or a
+    # lambda, each with the calls that run the blocks around it, by line and
+    # name, and nil for a lambda: `other.instance_exec { yield self, 1 }`
+    # gives the other object.
     class Found < Data
       attr_reader lines(): Range[Integer]
 
@@ -31,12 +35,14 @@ module Sigfactory
 
       attr_reader yields(): Array[Array[String]]
 
-      def self.new: (Range[Integer] lines, String name, Array[Array[String]] yields) -> instance
-                  | (lines: Range[Integer], name: String, yields: Array[Array[String]]) -> instance
+      attr_reader bound(): Hash[String, Array[[ Integer, String ]?]]
 
-      def self.members: () -> [ :lines, :name, :yields ]
+      def self.new: (Range[Integer] lines, String name, Array[Array[String]] yields, Hash[String, Array[[ Integer, String ]?]] bound) -> instance
+                  | (lines: Range[Integer], name: String, yields: Array[Array[String]], bound: Hash[String, Array[[ Integer, String ]?]]) -> instance
 
-      def members: () -> [ :lines, :name, :yields ]
+      def self.members: () -> [ :lines, :name, :yields, :bound ]
+
+      def members: () -> [ :lines, :name, :yields, :bound ]
     end
 
     # The calls that may take or run the block of the frame they stand in
@@ -54,6 +60,17 @@ module Sigfactory
     # @rbs text: String
     # : (String) -> [Array[Found], String]
     def self.read: (String) -> [ Array[Found], String ]
+
+    # The blocks and lambdas around each yield of the def (Found).
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> Hash[Prism::Node, Array[[Integer, String]?]]
+    def self.blocks_around: (Prism::DefNode) -> Hash[Prism::Node, Array[[ Integer, String ]?]]
+
+    # Whether the value is the same on any self: nothing in it reads self,
+    # one of its variables, or a local, which may hold what self gave.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.apart?: (Prism::Node) -> bool
 
     # The yields of a def of the rule, nil for any other.
     # @rbs node: Prism::DefNode

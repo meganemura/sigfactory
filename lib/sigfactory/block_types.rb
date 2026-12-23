@@ -28,11 +28,16 @@ module Sigfactory
   # knows Prism and nothing of Steep or files.
   module BlockTypes
     # A def of the rule: the lines it spans, its name, and the locals that
-    # hold what each `yield` passes, place by place.
+    # hold what each `yield` passes, place by place. bound has the locals
+    # whose value may hang on what self is, or on a local, in a block or a
+    # lambda, each with the calls that run the blocks around it, by line and
+    # name, and nil for a lambda: `other.instance_exec { yield self, 1 }`
+    # gives the other object.
     Found = Data.define(
       :lines, #: Range[Integer]
       :name, #: String
-      :yields #: Array[Array[String]]
+      :yields, #: Array[Array[String]]
+      :bound #: Hash[String, Array[[Integer, String]?]]
     )
 
     # The calls that may take or run the block of the frame they stand in
@@ -62,16 +67,53 @@ module Sigfactory
         queue.concat(node.compact_child_nodes)
         next unless node.is_a?(Prism::DefNode) && (yields = yields_of(node))
 
+        around = blocks_around(node)
+        bound = {} #: Hash[String, Array[[Integer, String]?]]
         names = yields.each_with_index.map do |each, index|
           (each.arguments&.arguments || []).each_with_index.map do |value, place|
             name = "#{LOCAL}_#{node.location.start_offset}_#{index}_#{place}"
+            blocks = around.fetch(each)
+            bound[name] = blocks unless blocks.empty? || apart?(value)
             edits << [value.location.start_offset, "(#{name} = ("] << [value.location.end_offset, "))"]
             name
           end
         end
-        found << Found.new(lines: node.location.start_line..node.location.end_line, name: node.name.to_s, yields: names)
+        found << Found.new(lines: node.location.start_line..node.location.end_line, name: node.name.to_s, yields: names, bound: bound)
       end
       [found.sort_by { _1.lines.first }, written(text, edits)]
+    end
+
+    # The blocks and lambdas around each yield of the def (Found).
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> Hash[Prism::Node, Array[[Integer, String]?]]
+    def self.blocks_around(node)
+      found = {} #: Hash[Prism::Node, Array[[Integer, String]?]]
+      found.compare_by_identity
+      none = [] #: Array[[Integer, String]?]
+      queue = [[node, none]] #: Array[[Prism::Node, Array[[Integer, String]?]]]
+      while (each, blocks = queue.shift)
+        found[each] = blocks if each.is_a?(Prism::YieldNode)
+        each.compact_child_nodes.each do |child|
+          call = child.is_a?(Prism::BlockNode) && each.is_a?(Prism::CallNode) ? [each.location.start_line, each.name.to_s] : nil #: [Integer, String]?
+          queue << [child, child.is_a?(Prism::BlockNode) || child.is_a?(Prism::LambdaNode) ? [*blocks, call] : blocks]
+        end
+      end
+      found
+    end
+
+    # Whether the value is the same on any self: nothing in it reads self,
+    # one of its variables, or a local, which may hold what self gave.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.apart?(node)
+      case node
+      when Prism::SelfNode, Prism::InstanceVariableReadNode, Prism::ClassVariableReadNode, Prism::LocalVariableReadNode, Prism::ItLocalVariableReadNode, Prism::YieldNode then false
+      when Prism::CallNode then !node.receiver.nil? && node.compact_child_nodes.all? { apart?(_1) }
+      when Prism::StatementsNode, Prism::ParenthesesNode, Prism::ArgumentsNode, Prism::ArrayNode, Prism::HashNode, Prism::AssocNode, Prism::KeywordHashNode, Prism::InterpolatedStringNode, Prism::EmbeddedStatementsNode
+        node.compact_child_nodes.all? { apart?(_1) }
+      when Prism::StringNode, Prism::SymbolNode, Prism::IntegerNode, Prism::FloatNode, Prism::TrueNode, Prism::FalseNode, Prism::NilNode, Prism::ConstantReadNode, Prism::ConstantPathNode then true
+      else false
+      end
     end
 
     # The yields of a def of the rule, nil for any other.
