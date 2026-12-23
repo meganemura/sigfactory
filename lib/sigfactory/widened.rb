@@ -137,7 +137,8 @@ module Sigfactory
         end
 
         within = (called[path] || []).select { (place.last..row.entry.node.location.end_line).cover?(_1.line) }
-        stands << place if within.none? { |call| (!wide?(call.receiver_type) && changing.call(call)) || below?(call) } && seen?(row, nodes, within, wanted)
+        spot = writes.select { _1.path == path }.group_by { [_1.line, _1.column] } #: Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]
+        stands << place if within.none? { |call| (!wide?(call.receiver_type) && changing.call(call)) || below?(call) } && seen?(row, nodes, within, wanted, spot, given)
       end
       changed = lines != @lines
       @notes = notes
@@ -326,21 +327,25 @@ module Sigfactory
     # @rbs nodes: Array[Prism::Node]
     # @rbs calls: Array[Parameters::Call]
     # @rbs notes: Hash[String, String]
-    #: (Held, Array[Prism::Node], Array[Parameters::Call], Hash[String, String]) -> bool
-    def seen?(held, nodes, calls, notes)
+    # @rbs writes: Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]
+    # @rbs given: Hash[[String, String], Array[String]]
+    #: (Held, Array[Prism::Node], Array[Parameters::Call], Hash[String, String], Hash[[Integer, Integer], Array[Reassigned::LocalWrite]], Hash[[String, String], Array[String]]) -> bool
+    def seen?(held, nodes, calls, notes, writes, given)
       fn = held.entry.node
       above = {} #: Hash[Prism::Node, Prism::Node]
       above = above.compare_by_identity
       nodes.each { |node| node.compact_child_nodes.each { above[_1] = node } }
       rows = calls.group_by { [_1.line, _1.name] } #: Hash[[Integer, String], Array[Parameters::Call]]
       unnoted = targets(nodes).select { held.unsafe.include?("#{fn.name}:#{_1}") }.to_set
+      return false if reread?(held, nodes, above, rows, writes, given)
+
       fed = fed(nodes, above, rows)
       # The value of a write has the type of its right side, whatever the
       # note says of the name.
       return false unless nodes.all? do |node|
         case node
         when Prism::LocalVariableWriteNode
-          !notes.key?(node.name.to_s) || (used_wide?(node, above, rows) && made_here?(node.value, nodes, rows, held.unsafe.include?("#{fn.name}:#{node.name}")))
+          !notes.key?(node.name.to_s) || used_wide?(node, above, rows)
         when Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode
           !notes.key?(node.name.to_s) || used_wide?(node, above, rows)
         when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode
@@ -368,49 +373,109 @@ module Sigfactory
       end
     end
 
-    # Whether nothing in the def but the name it is written to reads the
-    # collection of a value again: it is made here, or the def asks its
-    # source for nothing else. A name with a note, a variable, and a call on
-    # self are read by their own names (seen?).
-    # @rbs node: Prism::Node
+    # Whether the def may read a changed collection again by a way that no
+    # note reaches: from where it came. `a = [o.items].first; a << "x"` leaves
+    # the checker its type of `o.items`. How the list got from there to the
+    # changed name has too many forms to follow, so this asks the def and not
+    # the value: with two reads of collections from outside it, one of them
+    # taking its elements' type, each may be the changed one.
+    # @rbs held: Held
     # @rbs nodes: Array[Prism::Node]
+    # @rbs above: Hash[Prism::Node, Prism::Node]
     # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
-    # @rbs unsafe: bool
-    #: (Prism::Node?, Array[Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], bool) -> bool
-    def made_here?(node, nodes, rows, unsafe)
-      return true unless unsafe
+    # @rbs writes: Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]
+    # @rbs given: Hash[[String, String], Array[String]]
+    #: (Held, Array[Prism::Node], Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], Hash[[Integer, Integer], Array[Reassigned::LocalWrite]], Hash[[String, String], Array[String]]) -> bool
+    def reread?(held, nodes, above, rows, writes, given)
+      fn = held.entry.node
+      sources = parameters(fn).count do |name, _|
+        held.unsafe.include?("#{fn.name}:#{name}") && given.fetch([fn.name.to_s, name.to_s], []).any? { !wide?(_1) }
+      end
+      typed = 0
+      nodes.each do |node|
+        next unless outside?(node, above, rows, held.unsafe)
 
+        use = use(node, above, rows, writes)
+        sources += 1 unless use == :none
+        typed += 1 if use == :typed
+      end
+      sources > 1 && typed.positive?
+    end
+
+    # Whether a node gives a value that something outside the def may hold:
+    # a constant, a global, what a block or a method above gives, or a call
+    # that is not one of Ruby's own. What Ruby's own give comes from their
+    # receiver and arguments, which are nodes of their own here.
+    # @rbs node: Prism::Node
+    # @rbs above: Hash[Prism::Node, Prism::Node]
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # @rbs unsafe: Set[String]
+    #: (Prism::Node, Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], Set[String]) -> bool
+    def outside?(node, above, rows, unsafe)
       case node
-      when Prism::ParenthesesNode, Prism::StatementsNode, Prism::BeginNode, Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::CaseNode, Prism::WhenNode,
-           Prism::OrNode, Prism::AndNode, Prism::RescueNode, Prism::RescueModifierNode
-        node.compact_child_nodes.all? { made_here?(_1, nodes, rows, true) }
-      when Prism::ConstantReadNode, Prism::ConstantPathNode, Prism::GlobalVariableReadNode, Prism::ClassVariableReadNode, Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode
-        false
+      when Prism::ConstantReadNode, Prism::ConstantPathNode
+        !above[node].is_a?(Prism::ConstantPathNode)
+      when Prism::GlobalVariableReadNode, Prism::ClassVariableReadNode, Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode
+        true
       when Prism::CallNode
         on = node.receiver
-        return true if on.nil? || on.is_a?(Prism::SelfNode)
+        # seen? asks about a call on self that may give a changed one.
+        return false if (on.nil? || on.is_a?(Prism::SelfNode)) && unsafe.include?(node.name.to_s)
+        return false if node.name == :new && (on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode))
 
-        found = rows[[node.location.start_line, node.name.to_s]]
-        core = found && !found.empty? && found.all? { |row| !row.reached.empty? && row.reached.all? { _1.match?(OWN) } }
-        if core
-          fresh = !CollectionFlow::PLACE_BACK.include?(node.name) && !CollectionFlow::SELF_RETURNING.include?(node.name) && !node.name.end_with?("!") &&
-                  found.none? { _1.receiver_type.to_s.match?(CollectionFlow::NESTED) }
-          return fresh || made_here?(on, nodes, rows, true)
-        end
-        root = root_of(on)
-        return true if node.name == :new && node.receiver.equal?(root) && (root.is_a?(Prism::ConstantReadNode) || root.is_a?(Prism::ConstantPathNode))
-
-        nodes.count { _1.class == root.class && _1.slice == root.slice } == 1
-      else true
+        found = rows.fetch([node.location.start_line, node.name.to_s], [])
+        found.empty? || !found.all? { |row| row.receiver_type.to_s.match?(/\A[\[{]/) || (!row.reached.empty? && row.reached.all? { _1.match?(OWN) }) }
+      else false
       end
     end
 
-    # What the first call of a chain is made on, or that call where it is one
-    # on self.
-    #: (Prism::Node) -> Prism::Node
-    def root_of(node)
-      on = node.receiver if node.is_a?(Prism::CallNode)
-      on ? root_of(on) : node
+    # What becomes of a value: none where it holds no collection whose
+    # elements have a type, or nothing takes it; named where it only goes to
+    # a name or out of the def, which a note or type widens; and typed where
+    # the checker may take its elements' type.
+    # @rbs node: Prism::Node
+    # @rbs above: Hash[Prism::Node, Prism::Node]
+    # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
+    # @rbs writes: Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]
+    #: (Prism::Node, Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]) -> (:none | :named | :typed)
+    def use(node, above, rows, writes)
+      outer = above.fetch(node, nil)
+      loop do
+        around = above.fetch(outer, nil)
+        break unless outer.is_a?(Prism::ParenthesesNode) || (outer.is_a?(Prism::StatementsNode) && around.is_a?(Prism::ParenthesesNode) && outer.body.last.equal?(node))
+
+        node = outer
+        outer = around
+      end
+      case outer
+      when Prism::CallNode
+        return :typed unless outer.receiver.equal?(node)
+
+        found = rows.fetch([outer.location.start_line, outer.name.to_s], [])
+        !found.empty? && found.all? { _1.receiver_type && wide?(_1.receiver_type) && !below?(_1) } ? :none : :typed
+      when Prism::ArgumentsNode
+        call = above.fetch(outer, nil)
+        return :typed unless call.is_a?(Prism::CallNode)
+
+        found = rows.fetch([call.location.start_line, call.name.to_s], [])
+        place = outer.arguments.index { _1.equal?(node) } || 0
+        !found.empty? && found.all? { |row| (type = row.arguments.fetch(place, nil)&.last) && row.spread.nil? && wide?(type) } ? :none : :typed
+      when Prism::LocalVariableWriteNode
+        found = writes.fetch([outer.location.start_line, outer.location.start_character_column], [])
+        return :none if !found.empty? && found.all? { wide?(_1.type) }
+
+        above.fetch(outer, nil).is_a?(Prism::StatementsNode) ? :named : :typed
+      when Prism::InstanceVariableWriteNode then above.fetch(outer, nil).is_a?(Prism::StatementsNode) ? :named : :typed
+      when Prism::StatementsNode
+        return :none unless outer.body.last.equal?(node)
+
+        above.fetch(outer, nil).is_a?(Prism::DefNode) ? :named : :typed
+      when Prism::DefNode then :named
+      when Prism::EmbeddedStatementsNode, Prism::WhenNode, Prism::WhileNode, Prism::UntilNode then :none
+      when Prism::RescueNode then :none
+      when Prism::IfNode, Prism::UnlessNode then outer.predicate.equal?(node) ? :none : :typed
+      else :typed
+      end
     end
 
     # The names of blocks' parameters that are bound only by blocks of calls
