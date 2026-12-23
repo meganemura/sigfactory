@@ -21,9 +21,6 @@ module Sigfactory
   class AskedFirst
     REFUSED: String
 
-    # The nodes whose body may run on another object.
-    BLOCKS: Array[singleton(Prism::Node)]
-
     # A method that a value said it answers: the value as written, nil for
     # self, and the name.
     class Answered < Data
@@ -41,9 +38,9 @@ module Sigfactory
       def members: () -> [ :value, :name, :hidden ]
     end
 
-    @trees: Hash[String, Prism::Node]
-
     @text: ^(String) -> String?
+
+    @trees: Hash[String, Prism::Node]
 
     # Whether a def of the text may answer `respond_to?` in place of Ruby's.
     # @rbs text: String
@@ -73,25 +70,11 @@ module Sigfactory
     # : (Prism::CallNode, Diagnostic) -> bool
     def refused?: (Prism::CallNode, Diagnostic) -> bool
 
-    # What each test that holds at the end of the path says.
+    # What each test that holds at the end of the path says. In a block that
+    # does not hold the test, self may be another object.
     # @rbs path: Array[Prism::Node]
     # : (Array[Prism::Node]) -> Array[Answered]
     def known: (Array[Prism::Node]) -> Array[Answered]
-
-    # What holds after a statement that leaves the code otherwise.
-    # @rbs statement: Prism::Node
-    # : (Prism::Node) -> Array[Answered]
-    def after: (Prism::Node) -> Array[Answered]
-
-    # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> bool
-    def leaves?: (Prism::Node?) -> bool
-
-    # What the condition says where it is true, or where it is false.
-    # @rbs condition: Prism::Node
-    # @rbs holds: bool
-    # : (Prism::Node, bool) -> Array[Answered]
-    def said: (Prism::Node, bool) -> Array[Answered]
 
     # @rbs test: Prism::CallNode
     # : (Prism::CallNode) -> Array[Answered]

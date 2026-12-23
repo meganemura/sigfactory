@@ -169,9 +169,9 @@ class RecordEndsTest < Minitest::Test
     assert_equal Set["row", "fill", "desk"], Sigfactory::TupleEnds.stored("$a = desk.row\nLIST[0] ||= fill\n@b = kept\nx = held")
   end
 
-  # The switch writes the record, and a method whose hash a caller changes
-  # stays untyped.
-  def test_a_project_with_the_switch_on
+  # The record is written, and a method whose hash a caller changes stays
+  # untyped.
+  def test_a_project_with_records
     Dir.mktmpdir do |root|
       File.write(File.join(root, "desk.gemspec"), "Gem::Specification.new { |s| s.name = \"desk\"; s.version = \"1\" }\n")
       FileUtils.mkdir_p([File.join(root, "lib"), File.join(root, "config")])
@@ -187,18 +187,12 @@ class RecordEndsTest < Minitest::Test
       APP
       Shop.sigfactory(root, "init")
       File.write(File.join(root, "config/sigfactory.rb"), "Sigfactory.infer_types = true\n")
-      types = lambda do
-        status, _, err = Shop.sigfactory(root, "rbs")
-        assert_equal 0, status, err
-        JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods").to_h { [_1["name"], _1["type"]] }.slice("row", "label", "spoiled", "named")
-      end
-      assert_equal({ "row" => nil, "label" => nil, "spoiled" => nil, "named" => nil }, types.call)
-      ENV["SIGFACTORY_RECORD_RESULTS"] = "1"
+      status, _, err = Shop.sigfactory(root, "rbs")
+      assert_equal 0, status, err
+      types = JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))).fetch("methods").to_h { [_1["name"], _1["type"]] }.slice("row", "label", "spoiled", "named")
       row = "{ :\"data-id\" => ::Integer, id: ::Integer, name: ::String, tags: untyped }"
-      assert_equal({ "row" => row, "label" => "::String", "spoiled" => nil, "named" => nil }, types.call)
+      assert_equal({ "row" => row, "label" => "::String", "spoiled" => nil, "named" => nil }, types)
       assert_includes File.read(File.join(root, "sig/sigfactory/desk.rbs")), "-> #{row}\n"
     end
-  ensure
-    ENV.delete("SIGFACTORY_RECORD_RESULTS")
   end
 end

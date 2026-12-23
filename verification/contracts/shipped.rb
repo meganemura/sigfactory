@@ -194,7 +194,7 @@ module Contracts
           raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it says nothing of what one asks" unless folder.gem
 
           premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
-          place = Sigfactory::LibraryPlaces::Place.new(method: "::#{method}", **row.slice(:place, :asks, :passes, :any))
+          place = Sigfactory::LibraryPlaces::Place.new(method: "::#{method}", shapes: nil, **row.slice(:place, :asks, :passes, :any))
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: asks #{method} #{row.fetch(:place)}", premises:, typed: [], guards: [], assumed: assumed(folder),
                                               places: [place])
         end
@@ -334,7 +334,7 @@ module Contracts
     # the type parses.
     STAND_INS = { scope: "scope", model: "Model", listed: "Listed", singular: "singular", application: "Application", accessor: "accessor", names: ":name",
                   statement: "statement", definition: "Definition", table: "Table", strategy: "strategy",
-                  controller: "Controller", parameters: "Parameters", routes: "Routes", templates: ":name", partials: ":name" }.freeze
+                  controller: "Controller", parameters: "Parameters", routes: "Routes", templates: ":name", partials: ":name", traits: "(:name)" }.freeze
 
     # The member of the methods that one def of the library makes for each
     # value the app holds. Its evidence is the generator's reviewed body:

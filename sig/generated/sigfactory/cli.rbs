@@ -553,6 +553,14 @@ module Sigfactory
     # : (Project, Array[[Diagnostic, (Call | Read)?]], Array[String]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_ranged_rand: (Project, Array[[ Diagnostic, (Call | Read)? ]], Array[String]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The diagnostics without the refusals that hold a local to the value
+    # it was first given (FirstValues). The checker reads the files that may
+    # hold one again, with a note on each such local.
+    # @rbs project: Project
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_first_values: (Project, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # The diagnostics without the refusals of a nil that a test cannot read,
     # since its class's `setup` writes the variable first (SetUp). The checker
     # reads the files that may hold one again, with a local that has no nil in
@@ -613,13 +621,21 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps, MatchValues). The checker reads the files that hold one again, with the
-    # nil ruled out of each such receiver, so a misspelled call stays.
+    # LibraryGaps, MatchValues, TestedValues). The checker reads the files
+    # that hold one again, with the nil ruled out of each such receiver, so a
+    # misspelled call stays.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_ruled_nils: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # What says whether a test in front of a call rules its nil out.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs paths: Array[String]
+    # : (Project, Facts, Array[String]) -> TestedValues
+    def tested_values: (Project, Facts, Array[String]) -> TestedValues
 
     # Whether each definition the app has of the writer is a def that takes a
     # nil as Rails' own writer does.

@@ -92,7 +92,7 @@ end + [
 
       private
 
-      def keep(word) = word
+      def keep(word) = word || nil
     end
   RUBY
 ]

@@ -16,6 +16,8 @@ module Sigfactory
 
     self.@with_fixes_supported: bool
 
+    self.@untyped_answers_supported: bool
+
     @refusals: KeptRefusals
 
     @checked_key: String?
@@ -29,6 +31,8 @@ module Sigfactory
     # Tells sigfactory which checker to use whatever is installed: "steep" or
     # "scarp".
     CHECKER: String
+
+    UNTYPED_ANSWERS: String
 
     # scarp stopped before it checked anything, with what it printed.
     class Failed < StandardError
@@ -75,6 +79,12 @@ module Sigfactory
     # types as SteepJoins does. Body inference asks for it, a check never.
     # : () -> bool
     def self.exact_joins_supported?: () -> bool
+
+    # Whether the installed scarp binary knows `--untyped-answers`, which
+    # types calls on an untyped receiver as SteepJoins does. Body inference
+    # goes without those types where it does not.
+    # : () -> bool
+    def self.untyped_answers_supported?: () -> bool
 
     # The usage line of the installed scarp binary, which names its flags.
     # : () -> String

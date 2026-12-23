@@ -62,8 +62,7 @@ module Sigfactory
     # The calls that only ask what class a value is of.
     KINDS: Array[Symbol]
 
-    # What stands for the app's root in a path. No file name holds it, so
-    # what is put together from another folder never looks like the app's.
+    # What stands for a part of a string that the text does not show.
     ROOT: String
 
     # The calls that keep an argument, which may change it in place later.
@@ -174,8 +173,6 @@ module Sigfactory
       @path: String?
 
       @own: Set[String]?
-
-      @following: Set[Symbol]
 
       @known: Set[Prism::Node]
 
@@ -369,40 +366,12 @@ module Sigfactory
       # : (String?) -> bool
       def whole?: (String?) -> bool
 
-      # The path from the app's root that a value gives, nil where the text
-      # does not settle it. A path that starts at no known folder depends on
-      # where the process runs, or on Ruby's load path.
+      # The path from the app's root that a value gives (AppPaths).
       # : (Prism::Node?) -> String?
       def placed: (Prism::Node?) -> String?
 
-      # : (String?) -> String?
-      def cleaned: (String?) -> String?
-
-      # The text of a path, with ROOT for the app's root, nil where a part of
-      # it is not shown, or starts at the root of the file system or at home.
-      # : (Prism::Node?) -> String?
-      def resolve: (Prism::Node?) -> String?
-
-      # The path that a call puts together.
-      # : (Prism::CallNode) -> String?
-      def joined: (Prism::CallNode) -> String?
-
-      # What a method of File makes of paths.
-      # : (Symbol, Array[String]) -> String?
-      def of_file: (Symbol, Array[String]) -> String?
-
-      # The parts, nil where one of them is not known.
-      # : (Array[String?]) -> Array[String]?
-      def together: (Array[String?]) -> Array[String]?
-
-      # Whether `root` on the receiver is the folder of the app: `Rails.root`,
-      # or `root` in the body of the application's class.
-      # : (Prism::Node?) -> bool
-      def root?: (Prism::Node?) -> bool
-
-      # Whether the text goes to another folder while it runs.
-      # : () -> bool
-      def moves?: () -> bool
+      # : () -> AppPaths
+      def paths: () -> AppPaths
 
       # Whether a text defines a method or a constant of the name, or calls
       # a writer of it.

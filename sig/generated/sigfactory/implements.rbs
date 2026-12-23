@@ -227,8 +227,8 @@ module Sigfactory
     # : (String, Array[Prism::DefNode]) -> String
     def self.ended: (String, Array[Prism::DefNode]) -> String
 
-    # The defs written with `=` in the class_methods blocks and in the
-    # ClassMethods modules of a text.
+    # The defs written with `=` in the class_methods blocks, the blocks of
+    # associations (EXTENDED), and the ClassMethods modules of a text.
     # @rbs node: Prism::Node
     # @rbs found: Array[Prism::DefNode]
     # : (Prism::Node, Array[Prism::DefNode]) -> void

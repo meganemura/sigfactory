@@ -1,7 +1,7 @@
 # [name, source, run-time expression, target]: the type written for the target must hold the value.
-# Run with --env SIGFACTORY_STRING_MACROS=1 (and with SIGFACTORY_INTERPOLATED_EVAL=1, which reads the same strings): a class_eval of a string a method interpolates with
+# A class_eval of a string a method interpolates with
 # its parameter, where the texts may reach the method with another value or run it elsewhere.
-# In a plain project another rule holds these today; Redefined alone, with the switch, reads
+# In a plain project another rule holds these today; Redefined alone reads
 # only :body for SM2, SM4, and SM7, which define title at run time.
 M = "class Base\n  def self.has_note(name)\n    class_eval \"def \#{name} = 1\"\n  end\nend\n"
 N = "module Notes\n  def has_note(name)\n    class_eval \"def \#{name} = 1\"\n  end\nend\n"

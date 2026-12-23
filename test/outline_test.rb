@@ -1089,6 +1089,7 @@ end
   def test_the_defs_that_ruby_may_read_late_or_never
     assert_equal [3], Sigfactory::Outline.after_return("def one = 1\nreturn if big\ndef two = 2\n")
     assert_empty Sigfactory::Outline.after_return("def one\n  return 1\nend\ndef two = 2\n")
+    assert_equal [3, 4], Sigfactory::Outline.after_return("alias a b\nreturn if big\nalias c d\nCrate.alias_method(:e, :f)\n")
     early = ->(body) { Sigfactory::Outline.called_early("class Box\n#{body}\ndef title = 1\nend") }
     ["EMPTY = new", "EMPTY = Box.new(1)", "EMPTY = title", "ALL = [1].map { self.new(_1) }"].each { assert_equal [3], early.(_1), _1 }
     ["EMPTY = Tag.new", "EMPTY = 1", "def self.make = new"].each { assert_empty early.(_1), _1 }

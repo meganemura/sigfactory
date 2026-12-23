@@ -155,6 +155,9 @@ module Sigfactory
     # Calls that put a module's methods ahead of a class's own.
     MIXERS: Array[Symbol]
 
+    # A text with none of these words mixes nothing in.
+    MIXING: Regexp
+
     # Whether, after the app booted, something in the texts may answer the
     # name ahead of the method a library defines: a definition of the name
     # the texts make (may_define?), or a mixin the boot may not have run

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "conditions"
 require_relative "diagnosis"
 
 module Sigfactory
@@ -24,9 +25,6 @@ module Sigfactory
   # Steep or files.
   class AskedFirst
     REFUSED = "Ruby::NoMethod" #: String
-
-    # The nodes whose body may run on another object.
-    BLOCKS = [Prism::BlockNode, Prism::LambdaNode].freeze #: Array[singleton(Prism::Node)]
 
     # A method that a value said it answers: the value as written, nil for
     # self, and the name.
@@ -95,69 +93,16 @@ module Sigfactory
       at?(call.location, diagnostic) && diagnostic.message.end_with?("does not have method `#{call.name}`")
     end
 
-    # What each test that holds at the end of the path says.
+    # What each test that holds at the end of the path says. In a block that
+    # does not hold the test, self may be another object.
     # @rbs path: Array[Prism::Node]
     #: (Array[Prism::Node]) -> Array[Answered]
     def known(path)
-      found = [] #: Array[Answered]
-      path.each_cons(2) do |node, inner|
-        next if node.nil? || inner.nil?
+      Conditions.holding(path).flat_map do |held|
+        test = held.test
+        next [] unless held.truth && test.is_a?(Prism::CallNode)
 
-        found.reject! { _1.value.nil? } if BLOCKS.any? { _1 === node }
-        case node
-        when Prism::AndNode then found.concat(said(node.left, true)) if inner.equal?(node.right)
-        when Prism::OrNode then found.concat(said(node.left, false)) if inner.equal?(node.right)
-        when Prism::IfNode then found.concat(said(node.predicate, inner.equal?(node.statements))) unless inner.equal?(node.predicate)
-        when Prism::UnlessNode then found.concat(said(node.predicate, !inner.equal?(node.statements))) unless inner.equal?(node.predicate)
-        when Prism::StatementsNode
-          node.body.take_while { !_1.equal?(inner) }.each { found.concat(after(_1)) }
-        end
-      end
-      found
-    end
-
-    # What holds after a statement that leaves the code otherwise.
-    # @rbs statement: Prism::Node
-    #: (Prism::Node) -> Array[Answered]
-    def after(statement)
-      case statement
-      when Prism::IfNode then return said(statement.predicate, false) if statement.subsequent.nil? && leaves?(statement.statements)
-      when Prism::UnlessNode then return said(statement.predicate, true) if statement.else_clause.nil? && leaves?(statement.statements)
-      when Prism::OrNode then return said(statement.left, true) if leaves?(statement.right)
-      when Prism::AndNode then return said(statement.left, false) if leaves?(statement.right)
-      end
-      []
-    end
-
-    # @rbs node: Prism::Node?
-    #: (Prism::Node?) -> bool
-    def leaves?(node)
-      node = node.body.last if node.is_a?(Prism::StatementsNode)
-      case node
-      when Prism::ReturnNode, Prism::NextNode, Prism::BreakNode then true
-      when Prism::CallNode then node.receiver.nil? && node.name == :raise
-      else false
-      end
-    end
-
-    # What the condition says where it is true, or where it is false.
-    # @rbs condition: Prism::Node
-    # @rbs holds: bool
-    #: (Prism::Node, bool) -> Array[Answered]
-    def said(condition, holds)
-      case condition
-      when Prism::ParenthesesNode
-        body = condition.body
-        only = body.body.first if body.is_a?(Prism::StatementsNode) && body.body.size == 1
-        only ? said(only, holds) : []
-      when Prism::AndNode then holds ? said(condition.left, true) + said(condition.right, true) : []
-      when Prism::OrNode then holds ? [] : said(condition.left, false) + said(condition.right, false)
-      when Prism::CallNode
-        receiver = condition.receiver
-        return receiver ? said(receiver, !holds) : [] if condition.name == :!
-
-        holds ? asked(condition) : []
-      else []
+        held.outside ? asked(test).reject { _1.value.nil? } : asked(test)
       end
     end
 

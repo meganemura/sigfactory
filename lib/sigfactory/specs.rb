@@ -157,19 +157,32 @@ module Sigfactory
     # @rbs program: Prism::ProgramNode
     # @rbs path: String
     #: (Prism::ProgramNode, String) -> Array[Group]
-    def self.groups(program, path)
-      found = [] #: Array[Group]
+    def self.groups(program, path) = blocks(program, path).map(&:first)
+
+    # The same groups, each by its name with the first and the last line of
+    # what runs on its class: the lines after the one its block opens on.
+    # @rbs program: Prism::ProgramNode
+    # @rbs path: String
+    #: (Prism::ProgramNode, String) -> Array[[String, Integer, Integer]]
+    def self.spans(program, path) = blocks(program, path).map { |group, last| [group.name, group.line + 1, last] }
+
+    # The groups, each with the line its block ends on.
+    # @rbs program: Prism::ProgramNode
+    # @rbs path: String
+    #: (Prism::ProgramNode, String) -> Array[[Group, Integer]]
+    def self.blocks(program, path)
+      found = [] #: Array[[Group, Integer]]
       queue = program.statements.body.dup
       until queue.empty?
         node = queue.shift
         line = opening(node) or next
         arguments = node.is_a?(Prism::CallNode) ? node.arguments : nil
-        found << Group.new(line: line, name: name(path, line), type: type(arguments), infer: missing_type?(arguments))
+        found << [Group.new(line: line, name: name(path, line), type: type(arguments), infer: missing_type?(arguments)), node.location.end_line]
         block = node.is_a?(Prism::CallNode) ? node.block : nil
         body = block.is_a?(Prism::BlockNode) ? block.body : nil
         queue.concat(body.body) if body.is_a?(Prism::StatementsNode)
       end
-      found.sort_by(&:line)
+      found.sort_by { |group, _| group.line }
     end
 
     # The modules a file mixes into example groups: each constant that

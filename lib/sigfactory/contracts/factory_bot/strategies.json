@@ -257,6 +257,7 @@
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
         "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own",
         "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
       ],
       "string_ids": false,
@@ -483,6 +484,96 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#append_traits@0",
+          "bodies": [
+            "38d957f6759ace6edc46895df152d0903e67e8c875a5b1e13ceb1b0b7be5e553"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#aggregate_from_traits_and_self@0",
+          "bodies": [
+            "15407c7ad9735e48306bca7be5ac9fe8d361dac2c9e7c7f88de92ea2e3c5f128"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#to_create@0",
+          "bodies": [
+            "0796e443ea4d077b6df6686dae46401b1ea2defbc31e6e53fc5a1cb94be130cf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#constructor@0",
+          "bodies": [
+            "187258da9a5135e30d18b8a1e9c5058444c9f336fa39d62c421de01edef760fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#callbacks@0",
+          "bodies": [
+            "5b627d4f8341678a3c6a1a9bb5cf57048e1cf6c8adb671ae36fa55a293c08bf3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_from_definition@0",
+          "bodies": [
+            "27f2ec3c8705dfc100d6cc094330be381e6fd7ff267b01d51c090f5400aedc62"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_to_create@0",
+          "bodies": [
+            "1da49f9b608f843c63bf6f1448f6e4b7d40d8a241a48c0c88570e40059158754"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_constructor@0",
+          "bodies": [
+            "bf54b69ba4b1a1f311a51f07190088438bac0d1ff2c83058b1b3eec66736a425"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.add_callbacks@0",
+          "bodies": [
+            "4766baad7d1428fb56b81914cb9d9e00494d30d15e1f79b5eb0ef14a0f998c24"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -492,7 +583,7 @@
           "gem": "factory_bot",
           "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
           "shape": "(untyped name, *untyped traits_and_overrides)",
-          "type": "(%{names}, *untyped, **untyped) ?{ (untyped) -> untyped } -> ::%{model}",
+          "type": "(%{names}, *%{traits}, **untyped) ?{ (untyped) -> untyped } -> ::%{model}",
           "defined_by": null,
           "statement": "define_syntax_method(strategy_name) do |name, *traits_and_overrides, &block|",
           "reads": null,
@@ -522,7 +613,16 @@
             "ActiveRecord::Inheritance::ClassMethods#find_sti_class",
             "FactoryBot::Factory#compiled_to_create",
             "FactoryBot::Evaluation#create",
-            "FactoryBot::Factory#with_traits"
+            "FactoryBot::Factory#with_traits",
+            "FactoryBot::Definition#append_traits",
+            "FactoryBot::Definition#aggregate_from_traits_and_self",
+            "FactoryBot::Definition#to_create",
+            "FactoryBot::Definition#constructor",
+            "FactoryBot::Definition#callbacks",
+            "FactoryBot::DefinitionHierarchy.build_from_definition",
+            "FactoryBot::DefinitionHierarchy.build_to_create",
+            "FactoryBot::DefinitionHierarchy.build_constructor",
+            "FactoryBot::DefinitionHierarchy.add_callbacks"
           ],
           "registry": null,
           "partial": true,
@@ -535,6 +635,7 @@
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
         "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own",
         "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
       ],
       "string_ids": false,
@@ -801,7 +902,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1027,6 +1129,96 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#append_traits@0",
+          "bodies": [
+            "38d957f6759ace6edc46895df152d0903e67e8c875a5b1e13ceb1b0b7be5e553"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#aggregate_from_traits_and_self@0",
+          "bodies": [
+            "15407c7ad9735e48306bca7be5ac9fe8d361dac2c9e7c7f88de92ea2e3c5f128"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#to_create@0",
+          "bodies": [
+            "0796e443ea4d077b6df6686dae46401b1ea2defbc31e6e53fc5a1cb94be130cf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#constructor@0",
+          "bodies": [
+            "187258da9a5135e30d18b8a1e9c5058444c9f336fa39d62c421de01edef760fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#callbacks@0",
+          "bodies": [
+            "5b627d4f8341678a3c6a1a9bb5cf57048e1cf6c8adb671ae36fa55a293c08bf3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_from_definition@0",
+          "bodies": [
+            "27f2ec3c8705dfc100d6cc094330be381e6fd7ff267b01d51c090f5400aedc62"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_to_create@0",
+          "bodies": [
+            "1da49f9b608f843c63bf6f1448f6e4b7d40d8a241a48c0c88570e40059158754"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_constructor@0",
+          "bodies": [
+            "bf54b69ba4b1a1f311a51f07190088438bac0d1ff2c83058b1b3eec66736a425"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.add_callbacks@0",
+          "bodies": [
+            "4766baad7d1428fb56b81914cb9d9e00494d30d15e1f79b5eb0ef14a0f998c24"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -1036,7 +1228,7 @@
           "gem": "factory_bot",
           "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
           "shape": "(untyped name, *untyped traits_and_overrides)",
-          "type": "(%{names}, *untyped, **untyped) ?{ (untyped) -> untyped } -> ::%{model}",
+          "type": "(%{names}, *%{traits}, **untyped) ?{ (untyped) -> untyped } -> ::%{model}",
           "defined_by": null,
           "statement": "define_syntax_method(strategy_name) do |name, *traits_and_overrides, &block|",
           "reads": null,
@@ -1066,7 +1258,16 @@
             "ActiveRecord::Inheritance::ClassMethods#find_sti_class",
             "FactoryBot::Factory#compiled_to_create",
             "FactoryBot::Evaluation#create",
-            "FactoryBot::Factory#with_traits"
+            "FactoryBot::Factory#with_traits",
+            "FactoryBot::Definition#append_traits",
+            "FactoryBot::Definition#aggregate_from_traits_and_self",
+            "FactoryBot::Definition#to_create",
+            "FactoryBot::Definition#constructor",
+            "FactoryBot::Definition#callbacks",
+            "FactoryBot::DefinitionHierarchy.build_from_definition",
+            "FactoryBot::DefinitionHierarchy.build_to_create",
+            "FactoryBot::DefinitionHierarchy.build_constructor",
+            "FactoryBot::DefinitionHierarchy.add_callbacks"
           ],
           "registry": null,
           "partial": true,
@@ -1078,7 +1279,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1322,7 +1524,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1528,6 +1731,96 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#append_traits@0",
+          "bodies": [
+            "38d957f6759ace6edc46895df152d0903e67e8c875a5b1e13ceb1b0b7be5e553"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#aggregate_from_traits_and_self@0",
+          "bodies": [
+            "15407c7ad9735e48306bca7be5ac9fe8d361dac2c9e7c7f88de92ea2e3c5f128"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#to_create@0",
+          "bodies": [
+            "0796e443ea4d077b6df6686dae46401b1ea2defbc31e6e53fc5a1cb94be130cf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#constructor@0",
+          "bodies": [
+            "187258da9a5135e30d18b8a1e9c5058444c9f336fa39d62c421de01edef760fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#callbacks@0",
+          "bodies": [
+            "5b627d4f8341678a3c6a1a9bb5cf57048e1cf6c8adb671ae36fa55a293c08bf3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_from_definition@0",
+          "bodies": [
+            "27f2ec3c8705dfc100d6cc094330be381e6fd7ff267b01d51c090f5400aedc62"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_to_create@0",
+          "bodies": [
+            "1da49f9b608f843c63bf6f1448f6e4b7d40d8a241a48c0c88570e40059158754"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_constructor@0",
+          "bodies": [
+            "bf54b69ba4b1a1f311a51f07190088438bac0d1ff2c83058b1b3eec66736a425"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.add_callbacks@0",
+          "bodies": [
+            "4766baad7d1428fb56b81914cb9d9e00494d30d15e1f79b5eb0ef14a0f998c24"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -1537,7 +1830,7 @@
           "gem": "factory_bot",
           "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
           "shape": "(untyped name, *untyped traits_and_overrides)",
-          "type": "(%{names}, *untyped, **untyped) ?{ (untyped) -> untyped } -> (::%{model} & ::%{model}::_Unsaved)",
+          "type": "(%{names}, *%{traits}, **untyped) ?{ (untyped) -> untyped } -> (::%{model} & ::%{model}::_Unsaved)",
           "defined_by": null,
           "statement": "define_syntax_method(strategy_name) do |name, *traits_and_overrides, &block|",
           "reads": null,
@@ -1565,7 +1858,16 @@
             "FactoryBot::Strategy::Stub#result",
             "ActiveRecord::Inheritance::ClassMethods#new",
             "ActiveRecord::Inheritance::ClassMethods#find_sti_class",
-            "FactoryBot::Factory#with_traits"
+            "FactoryBot::Factory#with_traits",
+            "FactoryBot::Definition#append_traits",
+            "FactoryBot::Definition#aggregate_from_traits_and_self",
+            "FactoryBot::Definition#to_create",
+            "FactoryBot::Definition#constructor",
+            "FactoryBot::Definition#callbacks",
+            "FactoryBot::DefinitionHierarchy.build_from_definition",
+            "FactoryBot::DefinitionHierarchy.build_to_create",
+            "FactoryBot::DefinitionHierarchy.build_constructor",
+            "FactoryBot::DefinitionHierarchy.add_callbacks"
           ],
           "registry": null,
           "partial": true,
@@ -1577,7 +1879,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1855,6 +2158,7 @@
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
         "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own",
         "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
       ],
       "string_ids": false,
@@ -2084,6 +2388,96 @@
         },
         {
           "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#append_traits@0",
+          "bodies": [
+            "38d957f6759ace6edc46895df152d0903e67e8c875a5b1e13ceb1b0b7be5e553"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#aggregate_from_traits_and_self@0",
+          "bodies": [
+            "15407c7ad9735e48306bca7be5ac9fe8d361dac2c9e7c7f88de92ea2e3c5f128"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#to_create@0",
+          "bodies": [
+            "0796e443ea4d077b6df6686dae46401b1ea2defbc31e6e53fc5a1cb94be130cf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#constructor@0",
+          "bodies": [
+            "187258da9a5135e30d18b8a1e9c5058444c9f336fa39d62c421de01edef760fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#callbacks@0",
+          "bodies": [
+            "5b627d4f8341678a3c6a1a9bb5cf57048e1cf6c8adb671ae36fa55a293c08bf3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_from_definition@0",
+          "bodies": [
+            "27f2ec3c8705dfc100d6cc094330be381e6fd7ff267b01d51c090f5400aedc62"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_to_create@0",
+          "bodies": [
+            "1da49f9b608f843c63bf6f1448f6e4b7d40d8a241a48c0c88570e40059158754"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_constructor@0",
+          "bodies": [
+            "bf54b69ba4b1a1f311a51f07190088438bac0d1ff2c83058b1b3eec66736a425"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.add_callbacks@0",
+          "bodies": [
+            "4766baad7d1428fb56b81914cb9d9e00494d30d15e1f79b5eb0ef14a0f998c24"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
           "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
           "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
           "bodies": [
@@ -2100,7 +2494,7 @@
           "gem": "factory_bot",
           "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
           "shape": "(untyped name, untyped amount, *untyped traits_and_overrides)",
-          "type": "(%{names}, untyped amount, *untyped, **untyped) ?{ (untyped) -> untyped } -> ::Array[::%{model}]",
+          "type": "(%{names}, untyped amount, *%{traits}, **untyped) ?{ (untyped) -> untyped } -> ::Array[::%{model}]",
           "defined_by": null,
           "statement": "define_syntax_method(\"#{strategy_name}_list\") do |name, amount, *traits_and_overrides, &block|",
           "reads": null,
@@ -2131,6 +2525,15 @@
             "FactoryBot::Factory#compiled_to_create",
             "FactoryBot::Evaluation#create",
             "FactoryBot::Factory#with_traits",
+            "FactoryBot::Definition#append_traits",
+            "FactoryBot::Definition#aggregate_from_traits_and_self",
+            "FactoryBot::Definition#to_create",
+            "FactoryBot::Definition#constructor",
+            "FactoryBot::Definition#callbacks",
+            "FactoryBot::DefinitionHierarchy.build_from_definition",
+            "FactoryBot::DefinitionHierarchy.build_to_create",
+            "FactoryBot::DefinitionHierarchy.build_constructor",
+            "FactoryBot::DefinitionHierarchy.add_callbacks",
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
@@ -2144,6 +2547,7 @@
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
         "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own",
         "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
       ],
       "string_ids": false,
@@ -2421,7 +2825,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -2650,6 +3055,96 @@
         },
         {
           "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#append_traits@0",
+          "bodies": [
+            "38d957f6759ace6edc46895df152d0903e67e8c875a5b1e13ceb1b0b7be5e553"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#aggregate_from_traits_and_self@0",
+          "bodies": [
+            "15407c7ad9735e48306bca7be5ac9fe8d361dac2c9e7c7f88de92ea2e3c5f128"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#to_create@0",
+          "bodies": [
+            "0796e443ea4d077b6df6686dae46401b1ea2defbc31e6e53fc5a1cb94be130cf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#constructor@0",
+          "bodies": [
+            "187258da9a5135e30d18b8a1e9c5058444c9f336fa39d62c421de01edef760fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#callbacks@0",
+          "bodies": [
+            "5b627d4f8341678a3c6a1a9bb5cf57048e1cf6c8adb671ae36fa55a293c08bf3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_from_definition@0",
+          "bodies": [
+            "27f2ec3c8705dfc100d6cc094330be381e6fd7ff267b01d51c090f5400aedc62"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_to_create@0",
+          "bodies": [
+            "1da49f9b608f843c63bf6f1448f6e4b7d40d8a241a48c0c88570e40059158754"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_constructor@0",
+          "bodies": [
+            "bf54b69ba4b1a1f311a51f07190088438bac0d1ff2c83058b1b3eec66736a425"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.add_callbacks@0",
+          "bodies": [
+            "4766baad7d1428fb56b81914cb9d9e00494d30d15e1f79b5eb0ef14a0f998c24"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
           "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
           "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
           "bodies": [
@@ -2666,7 +3161,7 @@
           "gem": "factory_bot",
           "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
           "shape": "(untyped name, untyped amount, *untyped traits_and_overrides)",
-          "type": "(%{names}, untyped amount, *untyped, **untyped) ?{ (untyped) -> untyped } -> ::Array[::%{model}]",
+          "type": "(%{names}, untyped amount, *%{traits}, **untyped) ?{ (untyped) -> untyped } -> ::Array[::%{model}]",
           "defined_by": null,
           "statement": "define_syntax_method(\"#{strategy_name}_list\") do |name, amount, *traits_and_overrides, &block|",
           "reads": null,
@@ -2697,6 +3192,15 @@
             "FactoryBot::Factory#compiled_to_create",
             "FactoryBot::Evaluation#create",
             "FactoryBot::Factory#with_traits",
+            "FactoryBot::Definition#append_traits",
+            "FactoryBot::Definition#aggregate_from_traits_and_self",
+            "FactoryBot::Definition#to_create",
+            "FactoryBot::Definition#constructor",
+            "FactoryBot::Definition#callbacks",
+            "FactoryBot::DefinitionHierarchy.build_from_definition",
+            "FactoryBot::DefinitionHierarchy.build_to_create",
+            "FactoryBot::DefinitionHierarchy.build_constructor",
+            "FactoryBot::DefinitionHierarchy.add_callbacks",
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
@@ -2709,7 +3213,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -2964,7 +3469,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -3173,6 +3679,96 @@
         },
         {
           "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#append_traits@0",
+          "bodies": [
+            "38d957f6759ace6edc46895df152d0903e67e8c875a5b1e13ceb1b0b7be5e553"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#aggregate_from_traits_and_self@0",
+          "bodies": [
+            "15407c7ad9735e48306bca7be5ac9fe8d361dac2c9e7c7f88de92ea2e3c5f128"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#to_create@0",
+          "bodies": [
+            "0796e443ea4d077b6df6686dae46401b1ea2defbc31e6e53fc5a1cb94be130cf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#constructor@0",
+          "bodies": [
+            "187258da9a5135e30d18b8a1e9c5058444c9f336fa39d62c421de01edef760fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#callbacks@0",
+          "bodies": [
+            "5b627d4f8341678a3c6a1a9bb5cf57048e1cf6c8adb671ae36fa55a293c08bf3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_from_definition@0",
+          "bodies": [
+            "27f2ec3c8705dfc100d6cc094330be381e6fd7ff267b01d51c090f5400aedc62"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_to_create@0",
+          "bodies": [
+            "1da49f9b608f843c63bf6f1448f6e4b7d40d8a241a48c0c88570e40059158754"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_constructor@0",
+          "bodies": [
+            "bf54b69ba4b1a1f311a51f07190088438bac0d1ff2c83058b1b3eec66736a425"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.add_callbacks@0",
+          "bodies": [
+            "4766baad7d1428fb56b81914cb9d9e00494d30d15e1f79b5eb0ef14a0f998c24"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
           "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
           "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
           "bodies": [
@@ -3189,7 +3785,7 @@
           "gem": "factory_bot",
           "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
           "shape": "(untyped name, untyped amount, *untyped traits_and_overrides)",
-          "type": "(%{names}, untyped amount, *untyped, **untyped) ?{ (untyped) -> untyped } -> ::Array[(::%{model} & ::%{model}::_Unsaved)]",
+          "type": "(%{names}, untyped amount, *%{traits}, **untyped) ?{ (untyped) -> untyped } -> ::Array[(::%{model} & ::%{model}::_Unsaved)]",
           "defined_by": null,
           "statement": "define_syntax_method(\"#{strategy_name}_list\") do |name, amount, *traits_and_overrides, &block|",
           "reads": null,
@@ -3218,6 +3814,15 @@
             "ActiveRecord::Inheritance::ClassMethods#new",
             "ActiveRecord::Inheritance::ClassMethods#find_sti_class",
             "FactoryBot::Factory#with_traits",
+            "FactoryBot::Definition#append_traits",
+            "FactoryBot::Definition#aggregate_from_traits_and_self",
+            "FactoryBot::Definition#to_create",
+            "FactoryBot::Definition#constructor",
+            "FactoryBot::Definition#callbacks",
+            "FactoryBot::DefinitionHierarchy.build_from_definition",
+            "FactoryBot::DefinitionHierarchy.build_to_create",
+            "FactoryBot::DefinitionHierarchy.build_constructor",
+            "FactoryBot::DefinitionHierarchy.add_callbacks",
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
@@ -3230,7 +3835,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -3508,6 +4114,7 @@
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
         "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own",
         "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
       ],
       "string_ids": false,
@@ -3737,6 +4344,96 @@
         },
         {
           "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#append_traits@0",
+          "bodies": [
+            "38d957f6759ace6edc46895df152d0903e67e8c875a5b1e13ceb1b0b7be5e553"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#aggregate_from_traits_and_self@0",
+          "bodies": [
+            "15407c7ad9735e48306bca7be5ac9fe8d361dac2c9e7c7f88de92ea2e3c5f128"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#to_create@0",
+          "bodies": [
+            "0796e443ea4d077b6df6686dae46401b1ea2defbc31e6e53fc5a1cb94be130cf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#constructor@0",
+          "bodies": [
+            "187258da9a5135e30d18b8a1e9c5058444c9f336fa39d62c421de01edef760fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#callbacks@0",
+          "bodies": [
+            "5b627d4f8341678a3c6a1a9bb5cf57048e1cf6c8adb671ae36fa55a293c08bf3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_from_definition@0",
+          "bodies": [
+            "27f2ec3c8705dfc100d6cc094330be381e6fd7ff267b01d51c090f5400aedc62"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_to_create@0",
+          "bodies": [
+            "1da49f9b608f843c63bf6f1448f6e4b7d40d8a241a48c0c88570e40059158754"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_constructor@0",
+          "bodies": [
+            "bf54b69ba4b1a1f311a51f07190088438bac0d1ff2c83058b1b3eec66736a425"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.add_callbacks@0",
+          "bodies": [
+            "4766baad7d1428fb56b81914cb9d9e00494d30d15e1f79b5eb0ef14a0f998c24"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
           "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
           "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
           "bodies": [
@@ -3753,7 +4450,7 @@
           "gem": "factory_bot",
           "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
           "shape": "(untyped name, *untyped traits_and_overrides)",
-          "type": "(%{names}, *untyped, **untyped) ?{ (untyped) -> untyped } -> ::Array[::%{model}]",
+          "type": "(%{names}, *%{traits}, **untyped) ?{ (untyped) -> untyped } -> ::Array[::%{model}]",
           "defined_by": null,
           "statement": "define_syntax_method(\"#{strategy_name}_pair\") do |name, *traits_and_overrides, &block|",
           "reads": null,
@@ -3784,6 +4481,15 @@
             "FactoryBot::Factory#compiled_to_create",
             "FactoryBot::Evaluation#create",
             "FactoryBot::Factory#with_traits",
+            "FactoryBot::Definition#append_traits",
+            "FactoryBot::Definition#aggregate_from_traits_and_self",
+            "FactoryBot::Definition#to_create",
+            "FactoryBot::Definition#constructor",
+            "FactoryBot::Definition#callbacks",
+            "FactoryBot::DefinitionHierarchy.build_from_definition",
+            "FactoryBot::DefinitionHierarchy.build_to_create",
+            "FactoryBot::DefinitionHierarchy.build_constructor",
+            "FactoryBot::DefinitionHierarchy.add_callbacks",
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
@@ -3797,6 +4503,7 @@
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
         "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own",
         "no after(:create) or after(:all) callback of a factory sets its record's key or a column the database holds NOT NULL to nil"
       ],
       "string_ids": false,
@@ -4074,7 +4781,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -4303,6 +5011,96 @@
         },
         {
           "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#append_traits@0",
+          "bodies": [
+            "38d957f6759ace6edc46895df152d0903e67e8c875a5b1e13ceb1b0b7be5e553"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#aggregate_from_traits_and_self@0",
+          "bodies": [
+            "15407c7ad9735e48306bca7be5ac9fe8d361dac2c9e7c7f88de92ea2e3c5f128"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#to_create@0",
+          "bodies": [
+            "0796e443ea4d077b6df6686dae46401b1ea2defbc31e6e53fc5a1cb94be130cf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#constructor@0",
+          "bodies": [
+            "187258da9a5135e30d18b8a1e9c5058444c9f336fa39d62c421de01edef760fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#callbacks@0",
+          "bodies": [
+            "5b627d4f8341678a3c6a1a9bb5cf57048e1cf6c8adb671ae36fa55a293c08bf3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_from_definition@0",
+          "bodies": [
+            "27f2ec3c8705dfc100d6cc094330be381e6fd7ff267b01d51c090f5400aedc62"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_to_create@0",
+          "bodies": [
+            "1da49f9b608f843c63bf6f1448f6e4b7d40d8a241a48c0c88570e40059158754"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_constructor@0",
+          "bodies": [
+            "bf54b69ba4b1a1f311a51f07190088438bac0d1ff2c83058b1b3eec66736a425"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.add_callbacks@0",
+          "bodies": [
+            "4766baad7d1428fb56b81914cb9d9e00494d30d15e1f79b5eb0ef14a0f998c24"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
           "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
           "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
           "bodies": [
@@ -4319,7 +5117,7 @@
           "gem": "factory_bot",
           "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
           "shape": "(untyped name, *untyped traits_and_overrides)",
-          "type": "(%{names}, *untyped, **untyped) ?{ (untyped) -> untyped } -> ::Array[::%{model}]",
+          "type": "(%{names}, *%{traits}, **untyped) ?{ (untyped) -> untyped } -> ::Array[::%{model}]",
           "defined_by": null,
           "statement": "define_syntax_method(\"#{strategy_name}_pair\") do |name, *traits_and_overrides, &block|",
           "reads": null,
@@ -4350,6 +5148,15 @@
             "FactoryBot::Factory#compiled_to_create",
             "FactoryBot::Evaluation#create",
             "FactoryBot::Factory#with_traits",
+            "FactoryBot::Definition#append_traits",
+            "FactoryBot::Definition#aggregate_from_traits_and_self",
+            "FactoryBot::Definition#to_create",
+            "FactoryBot::Definition#constructor",
+            "FactoryBot::Definition#callbacks",
+            "FactoryBot::DefinitionHierarchy.build_from_definition",
+            "FactoryBot::DefinitionHierarchy.build_to_create",
+            "FactoryBot::DefinitionHierarchy.build_constructor",
+            "FactoryBot::DefinitionHierarchy.add_callbacks",
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
@@ -4362,7 +5169,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -4617,7 +5425,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -4826,6 +5635,96 @@
         },
         {
           "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#append_traits@0",
+          "bodies": [
+            "38d957f6759ace6edc46895df152d0903e67e8c875a5b1e13ceb1b0b7be5e553"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#aggregate_from_traits_and_self@0",
+          "bodies": [
+            "15407c7ad9735e48306bca7be5ac9fe8d361dac2c9e7c7f88de92ea2e3c5f128"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#to_create@0",
+          "bodies": [
+            "0796e443ea4d077b6df6686dae46401b1ea2defbc31e6e53fc5a1cb94be130cf"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#constructor@0",
+          "bodies": [
+            "187258da9a5135e30d18b8a1e9c5058444c9f336fa39d62c421de01edef760fd"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition.rb",
+          "key": "FactoryBot::Definition#callbacks@0",
+          "bodies": [
+            "5b627d4f8341678a3c6a1a9bb5cf57048e1cf6c8adb671ae36fa55a293c08bf3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_from_definition@0",
+          "bodies": [
+            "27f2ec3c8705dfc100d6cc094330be381e6fd7ff267b01d51c090f5400aedc62"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_to_create@0",
+          "bodies": [
+            "1da49f9b608f843c63bf6f1448f6e4b7d40d8a241a48c0c88570e40059158754"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.build_constructor@0",
+          "bodies": [
+            "bf54b69ba4b1a1f311a51f07190088438bac0d1ff2c83058b1b3eec66736a425"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
+          "path": "lib/factory_bot/definition_hierarchy.rb",
+          "key": "FactoryBot::DefinitionHierarchy.add_callbacks@0",
+          "bodies": [
+            "4766baad7d1428fb56b81914cb9d9e00494d30d15e1f79b5eb0ef14a0f998c24"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "factory_bot",
           "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
           "key": "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method@0",
           "bodies": [
@@ -4842,7 +5741,7 @@
           "gem": "factory_bot",
           "path": "lib/factory_bot/strategy_syntax_method_registrar.rb",
           "shape": "(untyped name, *untyped traits_and_overrides)",
-          "type": "(%{names}, *untyped, **untyped) ?{ (untyped) -> untyped } -> ::Array[(::%{model} & ::%{model}::_Unsaved)]",
+          "type": "(%{names}, *%{traits}, **untyped) ?{ (untyped) -> untyped } -> ::Array[(::%{model} & ::%{model}::_Unsaved)]",
           "defined_by": null,
           "statement": "define_syntax_method(\"#{strategy_name}_pair\") do |name, *traits_and_overrides, &block|",
           "reads": null,
@@ -4871,6 +5770,15 @@
             "ActiveRecord::Inheritance::ClassMethods#new",
             "ActiveRecord::Inheritance::ClassMethods#find_sti_class",
             "FactoryBot::Factory#with_traits",
+            "FactoryBot::Definition#append_traits",
+            "FactoryBot::Definition#aggregate_from_traits_and_self",
+            "FactoryBot::Definition#to_create",
+            "FactoryBot::Definition#constructor",
+            "FactoryBot::Definition#callbacks",
+            "FactoryBot::DefinitionHierarchy.build_from_definition",
+            "FactoryBot::DefinitionHierarchy.build_to_create",
+            "FactoryBot::DefinitionHierarchy.build_constructor",
+            "FactoryBot::DefinitionHierarchy.add_callbacks",
             "FactoryBot::StrategySyntaxMethodRegistrar#define_singular_strategy_method"
           ],
           "registry": null,
@@ -4883,7 +5791,8 @@
       "answered": [],
       "assumed": [
         "the factories, traits, and strategies the booted app holds are the ones the tests run with: no test file calls FactoryBot.modify, FactoryBot.reload, or register_strategy, or defines a factory outside the definition files",
-        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods"
+        "no class of the tests defines build, create, or build_stubbed ahead of FactoryBot::Syntax::Methods",
+        "no callback that runs before the save gives its record a save! of its own"
       ],
       "string_ids": false,
       "forwards": [],
