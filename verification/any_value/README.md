@@ -14,3 +14,5 @@ At commit 162fc18bd544b4d759abd1ba2948806e21979171 with scarp and Ruby 3.4.10:
 - `flags.rb`, 61 forms: none is wrong.
 - `callers.rb`: `check` prints no line on a caller. The form "a value of an interface" prints `WRONG` because the form itself asks the value for its name before it hands it on.
 - `random.rb`, seeds 1 to 3 with 60 defs and 4 to 6 with 45: none is wrong. It leaves the assignment out unless `PUT=1`.
+
+At commit 495f5b49ee6ceb98eca5a19c861c2a8bc12ef69b, `forms.rb`, `forms_assign.rb` (22 more ways to write the assignment), and `random.rb` with `PUT=1`, seeds 11 and 12 with 50 defs each, have no wrong form.
