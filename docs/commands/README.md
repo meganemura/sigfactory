@@ -24,9 +24,9 @@ Boots the app, reads its models, and writes `.sigfactory/facts.json`. With `--js
 
 ### Facts in git
 
-The facts are a cache: sigfactory makes them again when they are missing or out of date. The first run in an app writes `.sigfactory/.gitignore`, which leaves out the facts, `.sigfactory/results.json` (the types from the method bodies), and `.sigfactory/cache/`. The file is yours from then on: remove a line to commit what it names. Committed facts spare CI the boot, and a committed `results.json` spares it the rounds, but both change with most changes of the code, so two branches often conflict there.
+The facts are a cache: sigfactory makes them again when they are missing or out of date. The first run in an app writes `.sigfactory/.gitignore`, which leaves out the facts, `.sigfactory/results.json` (the types from the method bodies), and `.sigfactory/cache/`. They change with most changes of the code, so in git two branches would often conflict there.
 
-An app that committed its facts with an older sigfactory gets no `.gitignore`, and nothing changes for it. To stop committing them, run:
+An app that committed its facts with an older sigfactory takes them out of git once:
 
 ```sh
 git rm -r --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes
