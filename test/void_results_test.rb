@@ -245,6 +245,10 @@ class VoidResultsTest < Minitest::Test
      "class Other\n def go = Shop.new(self)\nend"].each do |text|
       assert_equal text.start_with?("class Other"), controller("", texts: use.merge("c.rb" => text)), text
     end
+    route = "routes.each do |route|\n  controller = route.defaults[:controller]\n  keep(controller) if controller && \"\#{controller}\" != \"\"\nend\n"
+    assert controller("", texts: use.merge("c.rb" => route)), "it is the name that a route gives"
+    refute controller("", texts: use.merge("c.rb" => "#{route}controller = Shop.current"))
+    refute controller("", texts: use.merge("c.rb" => "#{route}def go(controller) = keep(controller)"))
     refute controller("", texts: use, words: ["= render Shop.new(controller)"])
     assert controller("", texts: use, words: ["= controller.name"])
   end

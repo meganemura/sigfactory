@@ -44,6 +44,8 @@ module Sigfactory
     # Ruby's own calls that hand their block what the receiver holds.
     ITERATORS: Array[String]
 
+    @routes: Set[Symbol]
+
     @path: String
 
     @foreign: Hash[String, Set[Symbol]]
@@ -88,6 +90,17 @@ module Sigfactory
     # @rbs value: bool
     # : (Prism::Node?, String?, bool, bool) -> void
     def read: (Prism::Node?, String?, bool, bool) -> void
+
+    # The locals of a def, or of the text outside any, that hold the name a
+    # route gives, as `controller = route.defaults[:controller]` does: every
+    # place that sets one takes such a key.
+    # @rbs scope: Prism::Node
+    # : (Prism::Node) -> Set[Symbol]
+    def routes: (Prism::Node) -> Set[Symbol]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def key?: (Prism::Node) -> bool
 
     # @rbs node: Prism::CallNode
     # @rbs owner: String?

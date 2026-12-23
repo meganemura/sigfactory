@@ -47,6 +47,7 @@ module Sigfactory
     # @rbs @leaks: Set[String]
     # @rbs @foreign: Hash[String, Set[Symbol]]
     # @rbs @path: String
+    # @rbs @routes: Set[Symbol]
 
     # texts are read as Ruby, the templates' among them; words are not.
     # @rbs texts: Hash[String, String]
@@ -57,10 +58,13 @@ module Sigfactory
       @leaks = Set.new
       @foreign = {}
       @path = ""
+      @routes = Set.new
       @leaks << ANY if words.any? { _1.match?(PASSED) }
       texts.each do |path, text|
         @path = path
-        read(Prism.parse(text).value, nil, false, true)
+        tree = Prism.parse(text).value
+        @routes = routes(tree)
+        read(tree, nil, false, true)
       end
     end
 
@@ -123,10 +127,19 @@ module Sigfactory
         read(node.body, inner, false, true)
       when Prism::SingletonClassNode then read(node.body, owner, false, true)
       when Prism::DefNode
+        around = @routes
+        @routes = routes(node)
         read(node.parameters, owner, node.receiver.nil?, true)
         read(node.body, owner, node.receiver.nil?, true)
+        @routes = around
       when Prism::SelfNode then @leaks << owner if value && object && owner
-      when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then @leaks << ANY if value && node.name.match?(NAMED)
+      when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode then @leaks << ANY if value && node.name.match?(NAMED) && !@routes.include?(node.name)
+      # What stands left of && is given only where it is no object, and a text
+      # takes a string of what stands in it.
+      when Prism::AndNode
+        read(node.left, owner, object, false)
+        read(node.right, owner, object, value)
+      when Prism::EmbeddedStatementsNode then (node.statements&.body || []).each { read(_1, owner, object, false) }
       when Prism::IfNode, Prism::UnlessNode
         read(node.predicate, owner, object, false)
         (node.compact_child_nodes - [node.predicate]).each { read(_1, owner, object, value) }
@@ -134,6 +147,35 @@ module Sigfactory
       when Prism::CallNode then call(node, owner, object, value)
       else node.compact_child_nodes.each { read(_1, owner, object, true) }
       end
+    end
+
+    # The locals of a def, or of the text outside any, that hold the name a
+    # route gives, as `controller = route.defaults[:controller]` does: every
+    # place that sets one takes such a key.
+    # @rbs scope: Prism::Node
+    #: (Prism::Node) -> Set[Symbol]
+    def routes(scope)
+      found = Set.new #: Set[Symbol]
+      others = Set.new #: Set[Symbol]
+      queue = scope.compact_child_nodes #: Array[Prism::Node]
+      while (node = queue.shift)
+        next if node.is_a?(Prism::DefNode)
+
+        queue.concat(node.compact_child_nodes)
+        case node
+        when Prism::LocalVariableWriteNode then (key?(node.value) ? found : others) << node.name
+        when Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableTargetNode then others << node.name
+        when Prism::ParametersNode then others.merge(node.slice.scan(/[a-z_]\w*/).map { _1.to_s.to_sym })
+        end
+      end
+      found - others
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def key?(node)
+      key = node.is_a?(Prism::CallNode) && node.name == :[] ? node.arguments&.arguments&.first : nil
+      (key.is_a?(Prism::SymbolNode) || key.is_a?(Prism::StringNode)) && key.unescaped == "controller"
     end
 
     # @rbs node: Prism::CallNode
