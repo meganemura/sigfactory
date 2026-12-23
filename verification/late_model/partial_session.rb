@@ -13,7 +13,13 @@ class PartialSession < Minitest::Test
         end
       SRC
       key = {"literal" => ":session", "escaped" => ':"sess\x69on"', "composed" => '("sess" + "ion").to_sym'}.fetch(ENV.fetch("FORM","escaped"))
-      Probe.write(root, "app/views/orders/show.html.erb", %Q{<%= render "orders/row", { #{key} => "ok" } %>\n})
+      render = case ENV.fetch("VIA", "hash")
+               when "hash" then %Q{render "orders/row", { #{key} => "ok" }}
+               when "object" then %Q{render partial: "orders/row", object: "ok", as: #{key}}
+               when "collection" then %Q{render partial: "orders/row", collection: ["ok"], as: #{key}}
+               else raise ArgumentError
+               end
+      Probe.write(root, "app/views/orders/show.html.erb", "<%= #{render} %>\n")
       Probe.write(root, "app/views/orders/_row.html.erb", "<%= session.upcase %>\n")
       script = 'require "./config/environment"; puts OrdersController.render(template: "orders/show", layout: false).strip'
       out, err, ok = Bundler.with_unbundled_env { Open3.capture3(RbConfig.ruby, "-e", script, chdir: root) }
