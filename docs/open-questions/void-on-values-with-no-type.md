@@ -15,7 +15,7 @@ A method that is no action keeps the strict reading: any call of its name counts
 
 ## Size
 
-At 2026-12-23, SIZE.
+At 2026-12-23, `void` stands on 17 more methods of Writebook, 25 of Lobsters, and 1 of CodeTriage with the change that brought this reading, most of them actions named `index` or `destroy`. The lines of the check stayed the same on all three.
 
 ## What would settle it
 
