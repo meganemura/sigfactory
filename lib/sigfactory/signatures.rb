@@ -1527,6 +1527,12 @@ module Sigfactory
           (patch.includes + patch.prepends).any? { answers?(_1, :instance, name) || added?(_1, name) }
       end
 
+      # The names of the methods that a signature gives a block in every
+      # overload: those declared, and those of the signatures written.
+      # @rbs written: Declarations
+      #: (Declarations) -> Set[String]
+      def taking_blocks(written) = @declared.taking_blocks | written.taking_blocks
+
       # Whether a value of the type may answer the name in a way that the
       # checker does not know. Of nil, true, and false it is known what they
       # answer. An object of a class of the app's own answers what its
