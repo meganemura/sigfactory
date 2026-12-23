@@ -69,9 +69,11 @@ module Sigfactory
   # the view classes out. It knows Prism and the facts, and nothing of
   # the checker or files.
   module ViewVariables
-    # The variables Action Controller keeps out of the view: each of its
-    # protected instance variables starts with an underscore.
-    PROTECTED = /\A@_/ #: Regexp
+    # The variables no controller gives the view: the protected ones of
+    # Action Controller, which start with an underscore, and the buffer that
+    # Action View sets on the view itself and the code of every ERB template
+    # ends with. The buffer is no variable of the app's, so it is no row.
+    PROTECTED = /\A@(?:_|output_buffer\z)/ #: Regexp
 
     # The calls that end the request without a render of the action's
     # template, as a `return` after them does.
