@@ -14,16 +14,32 @@ module Sigfactory
   # through. A group that a match may leave out, as `(b)?` or one side of a
   # `|`, keeps the finding.
   #
+  #     title.gsub(/\b(\w)/) { $1.upcase }
+  #
+  # A block of `gsub`, `sub`, or `scan` runs for each match alone, and so does
+  # the branch of a `when`. `Regexp.last_match(1)` reads what `$1` does.
+  #
   # A later match in the same method gives the variables new values, and many
   # methods match, so no call may run between the match and the read of the
-  # variable. A local that is written once, from such a variable, holds what
-  # the variable gave.
+  # variable, but for a few that match nothing (STILL). A local that is
+  # written once, from such a variable, holds what the variable gave.
   #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
   class MatchValues
     # The variables of a match that hold no group.
     WHOLE: Array[Symbol]
+
+    # The methods that run a block for each match of their pattern, and those
+    # whose value says whether it matched.
+    EACH: Array[Symbol]
+
+    ASK: Array[Symbol]
+
+    # Methods of Ruby's own that match nothing. One of the app's under such a
+    # name is written in Ruby, and a method written in Ruby has variables of a
+    # match of its own.
+    STILL: Array[Symbol]
 
     LEAVES: Array[Class]
 
@@ -33,7 +49,7 @@ module Sigfactory
 
     @trees: Hash[String, Prism::ProgramNode]
 
-    @matches: ^() -> bool
+    @defines: ^(String) -> bool
 
     @text: ^(String) -> String?
 
@@ -57,10 +73,12 @@ module Sigfactory
 
     # matches says whether the app may define a method that matches (`=~` or
     # `match`) itself.
-    # @rbs matches: ^() -> bool
+    # Whether a file of the app defines a method of the name, and the text of
+    # a file by its path.
+    # @rbs defines: ^(String) -> bool
     # @rbs &text: (String) -> String?
-    # : (^() -> bool) { (String) -> String? } -> void
-    def initialize: (^() -> bool) { (String) -> String? } -> void
+    # : (^(String) -> bool) { (String) -> String? } -> void
+    def initialize: (^(String) -> bool) { (String) -> String? } -> void
 
     # @rbs diagnostic: Diagnostic
     # : (Diagnostic) -> bool
@@ -81,6 +99,11 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def variable?: (Prism::Node?) -> bool
+
+    # The group that the node reads: `$1` or `Regexp.last_match(1)`.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Integer?
+    def group_of: (Prism::Node?) -> Integer?
 
     # What the one write of a local gives it, where the write is a statement
     # above the read.
@@ -103,6 +126,13 @@ module Sigfactory
     # : (Array[Prism::Node], Prism::Node, Prism::Node) -> bool
     def behind?: (Array[Prism::Node], Prism::Node, Prism::Node) -> bool
 
+    # Whether the call runs its block for each match of such a pattern.
+    # @rbs call: Prism::CallNode
+    # @rbs read: Prism::Node
+    # @rbs program: Prism::Node
+    # : (Prism::CallNode, Prism::Node, Prism::Node) -> bool
+    def each_match?: (Prism::CallNode, Prism::Node, Prism::Node) -> bool
+
     # @rbs statement: Prism::Node
     # @rbs read: Prism::Node
     # @rbs program: Prism::Node
@@ -115,6 +145,13 @@ module Sigfactory
     # @rbs program: Prism::Node
     # : (Prism::Node, Prism::Node, Prism::Node) -> bool
     def matches?: (Prism::Node, Prism::Node, Prism::Node) -> bool
+
+    # Whether the node is a pattern whose every match gives what is read.
+    # @rbs node: Prism::Node?
+    # @rbs read: Prism::Node
+    # @rbs program: Prism::Node
+    # : (Prism::Node?, Prism::Node, Prism::Node) -> bool
+    def pattern?: (Prism::Node?, Prism::Node, Prism::Node) -> bool
 
     # The pattern a node is: written out, or a constant that the file writes
     # once, with one.

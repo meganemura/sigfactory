@@ -1729,7 +1729,7 @@ module Sigfactory
       settled = SettledLocals.new(writers(facts)) { text_of(_1) }
       gaps = LibraryGaps.new(writers(facts)) { text_of(_1) }
       defines = writers(facts)
-      matched = MatchValues.new(-> { defines.call("=~", nil) }) { text_of(_1) }
+      matched = MatchValues.new(->(name) { defines.call(name, nil) }) { text_of(_1) }
       built = built_values(project, facts)
       tested = tested_values(project, facts, checked.map(&:first).select { TestNils.nil?(_1) }.map(&:path).uniq)
       shown = ->(row) { TestNils.nil?(row) && (settled.settled?(row) || gaps.known?(row) || matched.given?(row) || tested.given?(row) || built.given?(row)) } #: ^(Diagnostic) -> bool

@@ -18,16 +18,34 @@ module Sigfactory
   # through. A group that a match may leave out, as `(b)?` or one side of a
   # `|`, keeps the finding.
   #
+  #     title.gsub(/\b(\w)/) { $1.upcase }
+  #
+  # A block of `gsub`, `sub`, or `scan` runs for each match alone, and so does
+  # the branch of a `when`. `Regexp.last_match(1)` reads what `$1` does.
+  #
   # A later match in the same method gives the variables new values, and many
   # methods match, so no call may run between the match and the read of the
-  # variable. A local that is written once, from such a variable, holds what
-  # the variable gave.
+  # variable, but for a few that match nothing (STILL). A local that is
+  # written once, from such a variable, holds what the variable gave.
   #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
   class MatchValues
     # The variables of a match that hold no group.
     WHOLE = %i[$` $& $'].freeze #: Array[Symbol]
+
+    # The methods that run a block for each match of their pattern, and those
+    # whose value says whether it matched.
+    EACH = %i[gsub gsub! sub sub! scan].freeze #: Array[Symbol]
+    ASK = %i[=~ match ===].freeze #: Array[Symbol]
+
+    # Methods of Ruby's own that match nothing. One of the app's under such a
+    # name is written in Ruby, and a method written in Ruby has variables of a
+    # match of its own.
+    STILL = %i[
+      upcase downcase capitalize swapcase to_s to_str to_i to_f to_r to_c to_sym strip lstrip rstrip chomp chop reverse length size empty? hex oct ord ljust rjust center
+      + - * / % == != < > <= >= ! succ next
+    ].freeze #: Array[Symbol]
 
     LEAVES = [Prism::ReturnNode, Prism::NextNode, Prism::BreakNode].freeze #: Array[Class]
 
@@ -36,7 +54,7 @@ module Sigfactory
     UNREAD = /\(\?(?:<[a-z_]|'|\(|#)|\\[gkKQE]|\(\?[a-z]*x/i #: Regexp
 
     # @rbs @text: ^(String) -> String?
-    # @rbs @matches: ^() -> bool
+    # @rbs @defines: ^(String) -> bool
     # @rbs @trees: Hash[String, Prism::ProgramNode]
 
     # What stands in a source for the value of an `#{}`.
@@ -115,11 +133,13 @@ module Sigfactory
 
     # matches says whether the app may define a method that matches (`=~` or
     # `match`) itself.
-    # @rbs matches: ^() -> bool
+    # Whether a file of the app defines a method of the name, and the text of
+    # a file by its path.
+    # @rbs defines: ^(String) -> bool
     # @rbs &text: (String) -> String?
-    #: (^() -> bool) { (String) -> String? } -> void
-    def initialize(matches, &text)
-      @matches = matches
+    #: (^(String) -> bool) { (String) -> String? } -> void
+    def initialize(defines, &text)
+      @defines = defines
       @text = text
       @trees = {}
     end
@@ -139,7 +159,7 @@ module Sigfactory
         way = down(program) { _1.equal?(value) } or return false
         read = value
       end
-      !read.nil? && variable?(read) && behind?(way, read, program) && !@matches.call
+      !read.nil? && variable?(read) && behind?(way, read, program)
     end
 
     private
@@ -166,7 +186,19 @@ module Sigfactory
 
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool
-    def variable?(node) = node.is_a?(Prism::NumberedReferenceReadNode) || (node.is_a?(Prism::BackReferenceReadNode) && WHOLE.include?(node.name))
+    def variable?(node) = !group_of(node).nil? || (node.is_a?(Prism::BackReferenceReadNode) && WHOLE.include?(node.name))
+
+    # The group that the node reads: `$1` or `Regexp.last_match(1)`.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Integer?
+    def group_of(node)
+      return node.number if node.is_a?(Prism::NumberedReferenceReadNode)
+      return unless node.is_a?(Prism::CallNode) && node.name == :last_match && %w[Regexp ::Regexp].include?(node.receiver&.slice)
+
+      given = node.arguments&.arguments || []
+      number = given.first
+      number.value if given.one? && number.is_a?(Prism::IntegerNode) && !number.value.negative?
+    end
 
     # What the one write of a local gives it, where the write is a statement
     # above the read.
@@ -226,14 +258,28 @@ module Sigfactory
           return child.equal?(around.statements) && matches?(around.predicate, read, program)
         when Prism::AndNode
           return matches?(around.left, read, program) if child.equal?(around.right)
+        when Prism::WhenNode
+          return child.equal?(around.statements) && !@defines.call("===") && around.conditions.all? { pattern?(_1, read, program) }
+        when Prism::BlockNode
+          return false unless child.equal?(around.body)
         when Prism::CallNode, Prism::ArgumentsNode, Prism::MultiWriteNode, Prism::ArrayNode, Prism::LocalVariableWriteNode, Prism::ParenthesesNode, Prism::EmbeddedStatementsNode, Prism::InterpolatedStringNode
-          return false if around.compact_child_nodes.take_while { !_1.equal?(child) }.any? { calls?(_1) }
           # A block runs when the call says so.
-          return false if around.is_a?(Prism::CallNode) && child.equal?(around.block)
+          return each_match?(around, read, program) if around.is_a?(Prism::CallNode) && child.equal?(around.block)
+          return false if around.compact_child_nodes.take_while { !_1.equal?(child) }.any? { calls?(_1) }
         else return false
         end
       end
       false
+    end
+
+    # Whether the call runs its block for each match of such a pattern.
+    # @rbs call: Prism::CallNode
+    # @rbs read: Prism::Node
+    # @rbs program: Prism::Node
+    #: (Prism::CallNode, Prism::Node, Prism::Node) -> bool
+    def each_match?(call, read, program)
+      given = call.arguments&.arguments || []
+      EACH.include?(call.name) && !call.receiver.nil? && given.one? && !@defines.call(call.name.to_s) && pattern?(given.first, read, program)
     end
 
     # @rbs statement: Prism::Node
@@ -255,12 +301,24 @@ module Sigfactory
     #: (Prism::Node, Prism::Node, Prism::Node) -> bool
     def matches?(test, read, program)
       return matches?(test.right, read, program) if test.is_a?(Prism::AndNode)
-      return false unless test.is_a?(Prism::CallNode) && test.name == :=~
+      return false unless test.is_a?(Prism::CallNode) && ASK.include?(test.name) && test.block.nil? && !@defines.call(test.name.to_s)
 
-      pattern = [test.receiver, test.arguments&.arguments&.first].filter_map { pattern_of(_1, program) }.first or return false
-      return true unless read.is_a?(Prism::NumberedReferenceReadNode)
+      # `"(a)" === line` compares two texts.
+      sides = test.name == :=== ? [test.receiver] : [test.receiver, test.arguments&.arguments&.first]
+      sides.any? { pattern?(_1, read, program) }
+    end
 
-      !pattern.extended? && self.class.always?(source_of(pattern), read.number)
+    # Whether the node is a pattern whose every match gives what is read.
+    # @rbs node: Prism::Node?
+    # @rbs read: Prism::Node
+    # @rbs program: Prism::Node
+    #: (Prism::Node?, Prism::Node, Prism::Node) -> bool
+    def pattern?(node, read, program)
+      pattern = pattern_of(node, program) or return false
+      number = group_of(read)
+      return true if number.nil? || number.zero?
+
+      !pattern.extended? && self.class.always?(source_of(pattern), number)
     end
 
     # The pattern a node is: written out, or a constant that the file writes
@@ -290,7 +348,13 @@ module Sigfactory
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
     def calls?(node)
-      each(node) { |one| return true unless QUIET.include?(one.class) }
+      each(node) do |one|
+        next if QUIET.include?(one.class) || (one.is_a?(Prism::CallNode) && one.block.nil? && STILL.include?(one.name)) || !group_of(one).nil?
+        # `Regexp` in front of `last_match`, and what such a call is given.
+        next if one.is_a?(Prism::ArgumentsNode) || (one.is_a?(Prism::ConstantReadNode) && one.name == :Regexp) || one.is_a?(Prism::EmbeddedStatementsNode) || one.is_a?(Prism::StatementsNode)
+
+        return true
+      end
       false
     end
 
