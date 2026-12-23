@@ -74,7 +74,9 @@ module Contracts
         "ActiveRecord::QueryMethods#excluding!: self.where_clause += build_where_clause(primary_key => ids).invert",
         [["ActiveRecord::QueryMethods#with: spawn.with!(*args)", "ActiveRecord::QueryMethods#with!: self.with_values |= args",
           "ActiveRecord::QueryMethods#with_recursive: spawn.with_recursive!(*args)", "ActiveRecord::QueryMethods#with_recursive!: self.with_values |= args"],
-          ["ActiveRecord::QueryMethods#with: spawn._with!(process_with_args(args))", "ActiveRecord::QueryMethods#with_recursive: spawn._with_recursive!(process_with_args(args))"]]
+          ["ActiveRecord::QueryMethods#with: spawn._with!(process_with_args(args))", "ActiveRecord::QueryMethods#with!: def with!(*args) = _with!(process_with_args(args)) # :nodoc:",
+            "ActiveRecord::QueryMethods#with_recursive!: def with_recursive!(*args) = _with_recursive!(process_with_args(args)) # :nodoc:",
+            "ActiveRecord::QueryMethods#with_recursive: spawn._with_recursive!(process_with_args(args))"]]
       ],
       "lib/active_record/relation/spawn_methods.rb" => [
         "ActiveRecord::SpawnMethods#spawn: already_in_scope?(model.scope_registry) ? model.all : clone",
