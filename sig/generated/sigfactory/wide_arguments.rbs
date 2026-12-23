@@ -28,17 +28,10 @@ module Sigfactory
 
     RELATION_LISTS: Array[String]
 
-    # The calls that give the names their receiver holds, and a change that
-    # may take a name out of a Hash or give a String another text.
-    SAME: Array[Symbol]
+    # A value of Ruby's own that has no class below it.
+    PLAIN: Regexp
 
-    MERGES: Array[Symbol]
-
-    CHANGES: Regexp
-
-    SCOPES: Array[singleton(Prism::Node)]
-
-    @writers: Set[String]?
+    @writers: Hash[String, Array[String]]?
 
     @programs: Hash[String, Prism::Node]
 
@@ -68,11 +61,23 @@ module Sigfactory
     # : (Facts::Model, Registry::Entry) -> Hash[String, String]?
     def taken: (Facts::Model, Registry::Entry) -> Hash[String, String]?
 
-    # Each name that some class or module of the app has a writer for: Rails
-    # hands a key to the writer of its name, and which class a writer reaches
-    # is not asked.
-    # : () -> Set[String]
-    def writers: () -> Set[String]
+    # Each name that a writer may take on a record of the model: Rails hands
+    # a key to the writer of its name. A writer of another model is none of
+    # this one's, unless one descends from the other. Which model a module's
+    # writer reaches is not asked.
+    # @rbs model: Facts::Model
+    # : (Facts::Model) -> Array[String]
+    def writers: (Facts::Model) -> Array[String]
+
+    # The classes and modules of the app that have a writer of each name.
+    # : () -> Hash[String, Array[String]]
+    def owners: () -> Hash[String, Array[String]]
+
+    # Whether the class is the other one or descends from it.
+    # @rbs name: String?
+    # @rbs other: String
+    # : (String?, String) -> bool
+    def kin?: (String?, String) -> bool
 
     # @rbs diagnostic: Diagnostic
     # @rbs call: Call
@@ -81,14 +86,25 @@ module Sigfactory
     # : (Diagnostic, Call, Hash[String, String], Symbol?) -> [Diagnostic, (Call | Read)?]?
     def queried: (Diagnostic, Call, Hash[String, String], Symbol?) -> [ Diagnostic, (Call | Read)? ]?
 
-    # The keys that the text shows in the Hash and the call does not take, or
-    # takes with no value of the Hash's type, as keywords of the call.
-    # @rbs found: Hash[String, bool]
+    # Whether each type that the Hash's value has may be the value of a key
+    # that the text shows. A key that the text does not show may hold any.
+    # @rbs shown: ShownValues::Shown
     # @rbs value: String
     # @rbs taken: Hash[String, String]
-    # @rbs argument: Argument
-    # : (Hash[String, bool], String, Hash[String, String], Argument) -> Array[Argument]
-    def wrong_keys: (Hash[String, bool], String, Hash[String, String], Argument) -> Array[Argument]
+    # : (ShownValues::Shown, String, Hash[String, String]) -> bool
+    def fits?: (ShownValues::Shown, String, Hash[String, String]) -> bool
+
+    # Whether the member of a type is one whose text says which types take
+    # it: a value of Ruby's own that spells itself, or a record of a model.
+    # `self` and a class that the facts do not hold may descend from any.
+    # @rbs member: String
+    # : (String) -> bool
+    def settled?: (String) -> bool
+
+    # @rbs member: String
+    # @rbs accepted: String
+    # : (String, String) -> bool
+    def record?: (String, String) -> bool
 
     # A call with its keys written out: the arguments that are only wide are
     # left out, and the refusal goes where each other one is sure to fit.
@@ -137,10 +153,9 @@ module Sigfactory
     # shows none of the others, else nil.
     # @rbs type: String
     # @rbs accepted: String
-    # @rbs value: Prism::Node
     # @rbs path: Array[Prism::Node]
-    # : (String, String, Prism::Node, Array[Prism::Node]) -> Symbol?
-    def kind: (String, String, Prism::Node, Array[Prism::Node]) -> Symbol?
+    # : (String, String, Array[Prism::Node]) -> Symbol?
+    def kind: (String, String, Array[Prism::Node]) -> Symbol?
 
     # The same for one member of the value's type.
     # @rbs member: String
@@ -160,57 +175,6 @@ module Sigfactory
     # @rbs receiver: Symbol?
     # : (String, String, Symbol?) -> String?
     def hash_value: (String, String, Symbol?) -> String?
-
-    # The symbol keys that the text shows in a Hash, or in the Hashes of a
-    # list, each with whether the Hash's type is the type of its value: of a
-    # Hash with several keys it is the union, which leaves out an untyped one.
-    # @rbs node: Prism::Node?
-    # @rbs path: Array[Prism::Node]
-    # @rbs seen: Array[Symbol]
-    # : (Prism::Node?, Array[Prism::Node], ?Array[Symbol]) -> Hash[String, bool]
-    def keys: (Prism::Node?, Array[Prism::Node], ?Array[Symbol]) -> Hash[String, bool]
-
-    # The keys of a call that adds some to its receiver's, and of a `map`
-    # whose block ends in a Hash. `list[:name] = value` counts with no type.
-    # @rbs node: Prism::CallNode
-    # @rbs path: Array[Prism::Node]
-    # @rbs seen: Array[Symbol]
-    # : (Prism::CallNode, Array[Prism::Node], Array[Symbol]) -> Hash[String, bool]
-    def called: (Prism::CallNode, Array[Prism::Node], Array[Symbol]) -> Hash[String, bool]
-
-    # The names that the text shows a String or a Symbol, or a list of them,
-    # may be.
-    # @rbs node: Prism::Node?
-    # @rbs path: Array[Prism::Node]
-    # @rbs seen: Array[Symbol]
-    # : (Prism::Node?, Array[Prism::Node], ?Array[Symbol]) -> Array[String]
-    def names: (Prism::Node?, Array[Prism::Node], ?Array[Symbol]) -> Array[String]
-
-    # The expressions a value may come from, each with the locals already
-    # followed: through parentheses, branches, a call that keeps the value, a
-    # local with each of its writes, and a constant of the same file. A local
-    # that some call may change shows nothing.
-    # @rbs node: Prism::Node?
-    # @rbs path: Array[Prism::Node]
-    # @rbs seen: Array[Symbol]
-    # : (Prism::Node?, Array[Prism::Node], Array[Symbol]) -> Array[[Prism::Node, Array[Symbol]]]
-    def sources: (Prism::Node?, Array[Prism::Node], Array[Symbol]) -> Array[[ Prism::Node, Array[Symbol] ]]
-
-    # What the file writes to a constant of the name.
-    # @rbs name: Symbol
-    # @rbs path: Array[Prism::Node]
-    # : (Symbol, Array[Prism::Node]) -> Array[Prism::Node]
-    def constant: (Symbol, Array[Prism::Node]) -> Array[Prism::Node]
-
-    # What is written to a local in its scope, and each `local[key] = value`.
-    # @rbs name: Symbol
-    # @rbs path: Array[Prism::Node]
-    # : (Symbol, Array[Prism::Node]) -> Array[Prism::Node]
-    def local: (Symbol, Array[Prism::Node]) -> Array[Prism::Node]
-
-    # @rbs node: Prism::Node
-    # : (Prism::Node) -> Array[Prism::Node]
-    def nodes_of: (Prism::Node) -> Array[Prism::Node]
 
     # @rbs path: String
     # : (String) -> Prism::Node

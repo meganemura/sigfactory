@@ -1,0 +1,1 @@
+- A Hash or a text that a local holds is read as it is at the call. `sigfactory check` no longer names a key that the local gets after the call, in another block, or on another branch, or one that an earlier write held, and it still names a wrong key after a `delete`, a `case`, or `||=`.

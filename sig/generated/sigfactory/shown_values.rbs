@@ -1,0 +1,320 @@
+# Generated from lib/sigfactory/shown_values.rb with RBS::Inline
+
+module Sigfactory
+  # What the text of a file shows of a value: the keys of a Hash and the
+  # names that a String, a Symbol, or a list of them spells. It follows the
+  # value back through branches, calls that keep or change names, a constant
+  # of the file, a block's parameter over a list, and a local.
+  #
+  # A write of a local counts only where its value can reach the read: it
+  # stands before the read, or in a loop or a block around both, no later
+  # write on the same way stands between them, and it is not on a branch
+  # that the read is not on. A block's own local is another one than a local
+  # of the same name in the next block. A change of a Hash adds or takes
+  # away what it names, and one that names nothing hides every key.
+  #
+  # What it shows is evidence and never the whole truth: a value may come
+  # another way. Where it says `whole`, no other way was left out.
+  #
+  # It is pure: a node with the nodes around it in. It knows Prism and
+  # nothing of types, files, or Rails.
+  class ShownValues
+    # keys are the keys of a Hash, or of the Hashes of a list, each with
+    # whether the text writes nil under it. whole says that the text shows
+    # every key and name, list that the value is an Array, and none that it
+    # may be nil.
+    class Shown < Data
+      attr_reader keys(): Hash[String, bool]
+
+      attr_reader names(): Array[String]
+
+      attr_reader whole(): bool
+
+      attr_reader list(): bool
+
+      attr_reader none(): bool
+
+      def self.new: (Hash[String, bool] keys, Array[String] names, bool whole, bool list, bool none) -> instance
+                  | (keys: Hash[String, bool], names: Array[String], whole: bool, list: bool, none: bool) -> instance
+
+      def self.members: () -> [ :keys, :names, :whole, :list, :none ]
+
+      def members: () -> [ :keys, :names, :whole, :list, :none ]
+    end
+
+    NONE: Shown
+
+    NOTHING: Shown
+
+    UNKNOWN: Shown
+
+    # Calls that give back what their receiver holds.
+    SAME: Array[Symbol]
+
+    # Calls of a String or a Symbol that Ruby answers the same for the same
+    # text.
+    TEXTS: Array[Symbol]
+
+    # Calls that add the names of their arguments.
+    ADDS: Array[Symbol]
+
+    # Calls whose block gets each element of a list as its first parameter.
+    EACH: Array[Symbol]
+
+    # Changes of a local: what adds its arguments, what adds them to a list,
+    # what takes names away, and any other that may do either.
+    MERGED: Array[Symbol]
+
+    PUSHED: Array[Symbol]
+
+    TAKEN: Array[Symbol]
+
+    KEPT: Array[Symbol]
+
+    CHANGES: Regexp
+
+    # Calls with no receiver that do not come back.
+    ENDS: Array[Symbol]
+
+    SCOPES: Array[singleton(Prism::Node)]
+
+    # What happens to a local: a write of the value at the end of the path,
+    # or of one the text does not show, the same where it is nil (`||=`), and
+    # a change by the call there.
+    class Event < Data
+      attr_reader kind(): :write | :default | :change
+
+      attr_reader path(): Array[Prism::Node]?
+
+      def self.new: (:write | :default | :change kind, Array[Prism::Node]? path) -> instance
+                  | (kind: :write | :default | :change, path: Array[Prism::Node]?) -> instance
+
+      def self.members: () -> [ :kind, :path ]
+
+      def members: () -> [ :kind, :path ]
+    end
+
+    # What the text shows of the value at the end of the path, which starts
+    # at the program.
+    # @rbs path: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Shown
+    def self.of: (Array[Prism::Node]) -> Shown
+
+    # @rbs path: Array[Prism::Node]
+    # @rbs seen: Array[Prism::Node]
+    # : (Array[Prism::Node], Array[Prism::Node]) -> Shown
+    def read: (Array[Prism::Node], Array[Prism::Node]) -> Shown
+
+    private
+
+    # A branch that is not there gives nil.
+    # @rbs path: Array[Prism::Node]
+    # @rbs node: Prism::Node?
+    # @rbs seen: Array[Prism::Node]
+    # : (Array[Prism::Node], Prism::Node?, Array[Prism::Node]) -> Shown
+    def below: (Array[Prism::Node], Prism::Node?, Array[Prism::Node]) -> Shown
+
+    # @rbs path: Array[Prism::Node]
+    # @rbs nodes: Array[Prism::Node?]
+    # @rbs seen: Array[Prism::Node]
+    # : (Array[Prism::Node], Array[Prism::Node?], Array[Prism::Node]) -> Shown
+    def either: (Array[Prism::Node], Array[Prism::Node?], Array[Prism::Node]) -> Shown
+
+    # @rbs all: Array[Shown]
+    # : (Array[Shown]) -> Shown
+    def join: (Array[Shown]) -> Shown
+
+    # The first value, or the one the block gives where the first may be nil.
+    # @rbs held: Shown
+    # @rbs &other: () -> Shown
+    # : (Shown) { () -> Shown } -> Shown
+    def otherwise: (Shown) { () -> Shown } -> Shown
+
+    # @rbs path: Array[Prism::Node]
+    # @rbs elements: Array[Prism::Node]
+    # @rbs seen: Array[Prism::Node]
+    # : (Array[Prism::Node], Array[Prism::Node], Array[Prism::Node]) -> Shown
+    def hash: (Array[Prism::Node], Array[Prism::Node], Array[Prism::Node]) -> Shown
+
+    # A Hash with the value under the key, whose names are those the key
+    # may have. `"customers.name"` names a column of another table.
+    # @rbs path: Array[Prism::Node]
+    # @rbs key: Prism::Node
+    # @rbs value: Prism::Node?
+    # @rbs seen: Array[Prism::Node]
+    # : (Array[Prism::Node], Prism::Node, Prism::Node?, Array[Prism::Node]) -> Shown
+    def key: (Array[Prism::Node], Prism::Node, Prism::Node?, Array[Prism::Node]) -> Shown
+
+    # @rbs path: Array[Prism::Node]
+    # @rbs node: Prism::CallNode
+    # @rbs seen: Array[Prism::Node]
+    # : (Array[Prism::Node], Prism::CallNode, Array[Prism::Node]) -> Shown
+    def call: (Array[Prism::Node], Prism::CallNode, Array[Prism::Node]) -> Shown
+
+    # @rbs path: Array[Prism::Node]
+    # @rbs node: Prism::CallNode
+    # @rbs seen: Array[Prism::Node]
+    # : (Array[Prism::Node], Prism::CallNode, Array[Prism::Node]) -> Array[Shown]
+    def arguments: (Array[Prism::Node], Prism::CallNode, Array[Prism::Node]) -> Array[Shown]
+
+    # The block gives each element, by its last value or by one method.
+    # @rbs path: Array[Prism::Node]
+    # @rbs held: Shown
+    # @rbs block: Prism::Node?
+    # @rbs seen: Array[Prism::Node]
+    # : (Array[Prism::Node], Shown, Prism::Node?, Array[Prism::Node]) -> Shown
+    def mapped: (Array[Prism::Node], Shown, Prism::Node?, Array[Prism::Node]) -> Shown
+
+    # @rbs held: Shown
+    # : (Shown) -> Shown
+    def compacted: (Shown) -> Shown
+
+    # Some keys of a Hash. The checker's type of it still speaks of the
+    # values that went away, so it is no longer whole.
+    # @rbs held: Shown
+    # @rbs keys: Hash[String, bool]
+    # : (Shown, Hash[String, bool]) -> Shown
+    def left: (Shown, Hash[String, bool]) -> Shown
+
+    # A Hash with more keys. One that is written again takes a value away.
+    # @rbs held: Shown
+    # @rbs given: Array[Shown]
+    # : (Shown, Array[Shown]) -> Shown
+    def added: (Shown, Array[Shown]) -> Shown
+
+    # @rbs held: Shown
+    # @rbs given: Array[Shown]
+    # : (Shown, Array[Shown]) -> Shown
+    def only: (Shown, Array[Shown]) -> Shown
+
+    # @rbs held: Shown
+    # @rbs given: Array[Shown]
+    # : (Shown, Array[Shown]) -> Shown
+    def without: (Shown, Array[Shown]) -> Shown
+
+    # What the file writes to a constant of the name.
+    # @rbs path: Array[Prism::Node]
+    # @rbs node: Prism::ConstantReadNode
+    # @rbs seen: Array[Prism::Node]
+    # : (Array[Prism::Node], Prism::ConstantReadNode, Array[Prism::Node]) -> Shown
+    def constant: (Array[Prism::Node], Prism::ConstantReadNode, Array[Prism::Node]) -> Shown
+
+    # @rbs path: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Array[Array[Prism::Node]]
+    def paths: (Array[Prism::Node]) -> Array[Array[Prism::Node]]
+
+    # A local at a read. A read that is met again on its own way, as in
+    # `row = row.merge(...)` in a loop, adds nothing.
+    # @rbs path: Array[Prism::Node]
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # @rbs depth: Integer
+    # @rbs seen: Array[Prism::Node]
+    # : (Array[Prism::Node], Prism::Node, Symbol, Integer, Array[Prism::Node]) -> Shown
+    def local: (Array[Prism::Node], Prism::Node, Symbol, Integer, Array[Prism::Node]) -> Shown
+
+    # What a change leaves: `row[:name] = text`, `row.delete(:name)`.
+    # @rbs held: Shown
+    # @rbs path: Array[Prism::Node]
+    # @rbs seen: Array[Prism::Node]
+    # : (Shown, Array[Prism::Node], Array[Prism::Node]) -> Shown
+    def changed: (Shown, Array[Prism::Node], Array[Prism::Node]) -> Shown
+
+    # The first parameter of a block that gets each element of a list: the
+    # path ends with the block.
+    # @rbs path: Array[Prism::Node]
+    # @rbs name: Symbol
+    # @rbs seen: Array[Prism::Node]
+    # : (Array[Prism::Node], Symbol, Array[Prism::Node]) -> Shown
+    def parameter: (Array[Prism::Node], Symbol, Array[Prism::Node]) -> Shown
+
+    # @rbs given: Prism::Node?
+    # @rbs name: Symbol
+    # : (Prism::Node?, Symbol) -> bool
+    def first?: (Prism::Node?, Symbol) -> bool
+
+    # Stands ahead of the events where a write is sure to come first.
+    START: Event
+
+    # What reaches a read of the local, in order, and the block whose own
+    # local it is where no write is sure to come before the read.
+    # @rbs path: Array[Prism::Node]
+    # @rbs name: Symbol
+    # @rbs depth: Integer
+    # : (Array[Prism::Node], Symbol, Integer) -> [Array[Event], Array[Prism::Node]?]
+    def reaching: (Array[Prism::Node], Symbol, Integer) -> [ Array[Event], Array[Prism::Node]? ]
+
+    # What runs in the node at the end of the path before its child does.
+    # In a loop and a block, all of it may.
+    # @rbs path: Array[Prism::Node]
+    # @rbs child: Prism::Node
+    # @rbs name: Symbol
+    # @rbs depth: Integer
+    # : (Array[Prism::Node], Prism::Node, Symbol, Integer) -> [Array[Event], bool]
+    def before: (Array[Prism::Node], Prism::Node, Symbol, Integer) -> [ Array[Event], bool ]
+
+    # All that a node may do to the local, where it may run in part or more
+    # than once: `break` and an error leave after any of its writes.
+    # @rbs path: Array[Prism::Node]
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol
+    # @rbs depth: Integer
+    # : (Array[Prism::Node], Prism::Node?, Symbol, Integer) -> Array[Event]
+    def maybe: (Array[Prism::Node], Prism::Node?, Symbol, Integer) -> Array[Event]
+
+    # What the node at the end of the path does by itself.
+    # @rbs path: Array[Prism::Node]
+    # @rbs name: Symbol
+    # @rbs depth: Integer
+    # : (Array[Prism::Node], Symbol, Integer) -> [Array[Event], bool]
+    def own: (Array[Prism::Node], Symbol, Integer) -> [ Array[Event], bool ]
+
+    # What the node at the end of the path does to the local in the end, and
+    # whether nothing from before it is left: a write is sure to run, or the
+    # code after it never does.
+    # @rbs path: Array[Prism::Node]
+    # @rbs name: Symbol
+    # @rbs depth: Integer
+    # : (Array[Prism::Node], Symbol, Integer) -> [Array[Event], bool]
+    def flow: (Array[Prism::Node], Symbol, Integer) -> [ Array[Event], bool ]
+
+    # A body that a rescue follows may have run in part.
+    # @rbs path: Array[Prism::Node]
+    # @rbs node: Prism::BeginNode
+    # @rbs name: Symbol
+    # @rbs depth: Integer
+    # : (Array[Prism::Node], Prism::BeginNode, Symbol, Integer) -> [Array[Event], bool]
+    def begins: (Array[Prism::Node], Prism::BeginNode, Symbol, Integer) -> [ Array[Event], bool ]
+
+    # @rbs path: Array[Prism::Node]
+    # @rbs node: Prism::LocalVariableWriteNode | Prism::LocalVariableOrWriteNode | Prism::LocalVariableAndWriteNode | Prism::LocalVariableOperatorWriteNode
+    # : (Array[Prism::Node], Prism::LocalVariableWriteNode | Prism::LocalVariableOrWriteNode | Prism::LocalVariableAndWriteNode | Prism::LocalVariableOperatorWriteNode) -> [Array[Event], bool]
+    def write: (Array[Prism::Node], Prism::LocalVariableWriteNode | Prism::LocalVariableOrWriteNode | Prism::LocalVariableAndWriteNode | Prism::LocalVariableOperatorWriteNode) -> [ Array[Event], bool ]
+
+    # `attributes, rest = { name: text }, 3`
+    # @rbs path: Array[Prism::Node]
+    # @rbs node: Prism::MultiWriteNode
+    # @rbs name: Symbol
+    # @rbs depth: Integer
+    # : (Array[Prism::Node], Prism::MultiWriteNode, Symbol, Integer) -> [Array[Event], bool]
+    def targets: (Array[Prism::Node], Prism::MultiWriteNode, Symbol, Integer) -> [ Array[Event], bool ]
+
+    # @rbs node: Prism::BeginNode
+    # : (Prism::BeginNode) -> Array[Prism::RescueNode]
+    def rescues: (Prism::BeginNode) -> Array[Prism::RescueNode]
+
+    # @rbs node: untyped
+    # @rbs name: Symbol
+    # @rbs depth: Integer
+    # : (untyped, Symbol, Integer) -> bool
+    def changes?: (untyped, Symbol, Integer) -> bool
+
+    # @rbs flows: Array[[Array[Event], bool]]
+    # : (Array[[Array[Event], bool]]) -> [Array[Event], bool]
+    def in_order: (Array[[ Array[Event], bool ]]) -> [ Array[Event], bool ]
+
+    # @rbs flows: Array[[Array[Event], bool]]
+    # : (Array[[Array[Event], bool]]) -> [Array[Event], bool]
+    def one_of: (Array[[ Array[Event], bool ]]) -> [ Array[Event], bool ]
+  end
+end

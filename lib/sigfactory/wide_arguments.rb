@@ -5,6 +5,7 @@ require "prism"
 require_relative "diagnosis"
 require_relative "facts"
 require_relative "registry"
+require_relative "shown_values"
 require_relative "signatures"
 
 module Sigfactory
@@ -33,18 +34,13 @@ module Sigfactory
     LISTS = %w[create create!].freeze #: Array[String]
     RELATION_LISTS = %w[build new].freeze #: Array[String]
 
-    # The calls that give the names their receiver holds, and a change that
-    # may take a name out of a Hash or give a String another text.
-    SAME = %i[compact dup clone freeze to_h to_s to_sym symbolize_keys itself].freeze #: Array[Symbol]
-    MERGES = %i[merge reverse_merge with_defaults].freeze #: Array[Symbol]
-    CHANGES = /!\z|\A(?:delete|delete_if|keep_if|shift|clear|replace|concat|<<|insert|prepend|\[\]=)\z/ #: Regexp
-
-    SCOPES = [Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::ProgramNode].freeze #: Array[singleton(Prism::Node)]
+    # A value of Ruby's own that has no class below it.
+    PLAIN = /\A(?:nil|bool|true|false|-?\d+|"[^"]*"|:\w+[?!]?|::(?:String|Symbol|Integer|Float))\z/ #: Regexp
 
     # @rbs @facts: Facts
     # @rbs @text: ^(String) -> String?
     # @rbs @programs: Hash[String, Prism::Node]
-    # @rbs @writers: Set[String]?
+    # @rbs @writers: Hash[String, Array[String]]?
 
     # text gives the text of a file by its path from the root.
     # @rbs facts: Facts
@@ -83,7 +79,7 @@ module Sigfactory
     def taken(model, entry)
       case entry.kind
       when :conditions then Signatures.conditions(model, @facts)
-      when :attributes then Signatures.assignments(model).tap { |names| writers.each { names[_1] ||= "untyped" } }
+      when :attributes then Signatures.assignments(model).tap { |names| writers(model).each { names[_1] ||= "untyped" } }
       when :column_values then Signatures.column_values(model, @facts)
       when :columns
         return unless entry.directions
@@ -94,13 +90,37 @@ module Sigfactory
       end
     end
 
-    # Each name that some class or module of the app has a writer for: Rails
-    # hands a key to the writer of its name, and which class a writer reaches
-    # is not asked.
-    #: () -> Set[String]
-    def writers
-      @writers ||= (@facts.namespaces.flat_map { _1.defined_methods + _1.generated_methods } + @facts.models.flat_map(&:generated_methods))
-                   .filter_map { _1.name[/\A(\w+)=\z/, 1] }.concat(@facts.models.flat_map(&:accessors)).to_set
+    # Each name that a writer may take on a record of the model: Rails hands
+    # a key to the writer of its name. A writer of another model is none of
+    # this one's, unless one descends from the other. Which model a module's
+    # writer reaches is not asked.
+    # @rbs model: Facts::Model
+    #: (Facts::Model) -> Array[String]
+    def writers(model)
+      written = @writers ||= owners
+      written.filter_map { |name, owners| name if owners.any? { @facts.model(_1).nil? || kin?(_1, model.name) || kin?(model.name, _1) } }
+    end
+
+    # The classes and modules of the app that have a writer of each name.
+    #: () -> Hash[String, Array[String]]
+    def owners
+      found = Hash.new { |hash, name| hash[name] = [] } #: Hash[String, Array[String]]
+      @facts.namespaces.each { |one| (one.defined_methods + one.generated_methods).each { |method| found[method.name.delete_suffix("=")] << one.name if method.name.match?(/\A\w+=\z/) } }
+      @facts.models.each do |model|
+        names = model.generated_methods.filter_map { _1.name[/\A(\w+)=\z/, 1] } + model.accessors
+        names.each { found[_1] << model.name }
+      end
+      found
+    end
+
+    # Whether the class is the other one or descends from it.
+    # @rbs name: String?
+    # @rbs other: String
+    #: (String?, String) -> bool
+    def kin?(name, other)
+      return false unless name
+
+      name == other || kin?(@facts.namespace(name)&.superclass, other)
     end
 
     # @rbs diagnostic: Diagnostic
@@ -114,33 +134,50 @@ module Sigfactory
       path = call_at(program(diagnostic.path), call.method, at) or return same
       node = path.last
       given = node.is_a?(Prism::CallNode) ? node.arguments&.arguments : nil
-      return same unless given && given.size == 1
+      return same unless given && (given.size == 1 || (taken.value?(Signatures::DIRECTION) && given[0...-1].to_a.all? { _1.is_a?(Prism::SymbolNode) && taken.key?(_1.unescaped) }))
 
-      written = given.fetch(0)
-      return pairs(diagnostic, call, taken, written, path) if written.is_a?(Prism::KeywordHashNode) || written.is_a?(Prism::HashNode)
+      written = given.fetch(-1)
+      return pairs(diagnostic, call, taken, written, [*path, *[(_ = node).arguments, written]]) if written.is_a?(Prism::KeywordHashNode) || written.is_a?(Prism::HashNode)
 
-      argument = call.arguments.first
+      argument = call.arguments.last
       return same unless argument && argument.keyword.nil? && argument.symbol.nil?
 
       value = hash_value(argument.type, call.method, receiver) or return same
-      wrong = wrong_keys(keys(written, path), value, taken, argument)
-      wrong.empty? ? nil : [diagnostic, call.with(arguments: wrong)]
+      shown = ShownValues.of([*path, *[(_ = node).arguments, written]])
+      wrong = shown.keys.reject { |name, empty| (accepted = taken[name]) && !(empty && fit("nil", accepted).nil?) }
+      return if wrong.empty? && fits?(shown, value, taken)
+      return same if wrong.empty? && shown.keys.size > 1
+
+      wrong = shown.keys if wrong.empty?
+      written = wrong.map { |name, empty| Argument.new(keyword: name, symbol: nil, type: empty ? "nil" : value, at: argument.value_at, value_at: argument.value_at, inside: []) }
+      [diagnostic, call.with(arguments: written)]
     end
 
-    # The keys that the text shows in the Hash and the call does not take, or
-    # takes with no value of the Hash's type, as keywords of the call.
-    # @rbs found: Hash[String, bool]
+    # Whether each type that the Hash's value has may be the value of a key
+    # that the text shows. A key that the text does not show may hold any.
+    # @rbs shown: ShownValues::Shown
     # @rbs value: String
     # @rbs taken: Hash[String, String]
-    # @rbs argument: Argument
-    #: (Hash[String, bool], String, Hash[String, String], Argument) -> Array[Argument]
-    def wrong_keys(found, value, taken, argument)
-      found.filter_map do |name, typed|
-        accepted = taken[name]
-        next if accepted && (!typed || Diagnosis.members(Diagnosis.saved(value)).any? { fit(_1, accepted) })
+    #: (ShownValues::Shown, String, Hash[String, String]) -> bool
+    def fits?(shown, value, taken)
+      return true if !shown.whole || shown.keys.empty?
 
-        Argument.new(keyword: name, symbol: nil, type: value, at: argument.value_at, value_at: argument.value_at, inside: [])
-      end
+      accepted = shown.keys.keys.map { taken.fetch(_1) }
+      Diagnosis.members(Diagnosis.saved(value)).all? { |member| !settled?(member) || accepted.any? { fit(member, _1) || record?(member, _1) } }
+    end
+
+    # Whether the member of a type is one whose text says which types take
+    # it: a value of Ruby's own that spells itself, or a record of a model.
+    # `self` and a class that the facts do not hold may descend from any.
+    # @rbs member: String
+    #: (String) -> bool
+    def settled?(member) = PLAIN.match?(member) || !@facts.model(member.delete_prefix("::")).nil?
+
+    # @rbs member: String
+    # @rbs accepted: String
+    #: (String, String) -> bool
+    def record?(member, accepted)
+      Diagnosis.members(accepted).any? { kin?(member.delete_prefix("::"), _1.delete_prefix("::")) }
     end
 
     # A call with its keys written out: the arguments that are only wide are
@@ -168,11 +205,12 @@ module Sigfactory
     #: (Diagnostic, Call, Hash[String, String], Prism::AssocNode, Array[Prism::Node]) -> Symbol?
     def pair(diagnostic, call, taken, pair, path)
       key = pair.key
+      path += [pair]
       return computed(diagnostic, key, pair.value, taken, path) unless key.is_a?(Prism::SymbolNode)
 
       argument = call.arguments.find { _1.keyword == key.unescaped }
       accepted = taken[key.unescaped.to_s]
-      kind(argument.type, accepted, pair.value, path) if argument && accepted
+      kind(argument.type, accepted, path + [pair.value]) if argument && accepted
     end
 
     # `column => :desc`: a key that code computes may name a column. The call
@@ -185,12 +223,12 @@ module Sigfactory
     #: (Diagnostic, Prism::Node, Prism::Node, Hash[String, String], Array[Prism::Node]) -> Symbol?
     def computed(diagnostic, key, value, taken, path)
       return unless taken.value?(Signatures::DIRECTION)
-      return if names(key, path).any? { !taken.key?(_1) && !_1.include?(".") }
+      return if ShownValues.of(path + [key]).names.any? { !taken.key?(_1) && !_1.include?(".") }
 
       refused = MISMATCH.match(diagnostic.message)&.[](1) if place(value) == [diagnostic.line, diagnostic.column]
       written = value.is_a?(Prism::SymbolNode) || value.is_a?(Prism::StringNode)
       type = refused || (written ? "::Symbol" : nil) or return
-      kind(type, Signatures::DIRECTION, value, path) && :wide
+      kind(type, Signatures::DIRECTION, path + [value]) && :wide
     end
 
     # A refusal that names one argument and the type it goes to, as a writer
@@ -207,7 +245,7 @@ module Sigfactory
       called = path.reverse.find { _1.is_a?(Prism::CallNode) && !_1.equal?(path.last) }
       return false unless called.is_a?(Prism::CallNode) && enum?(called.name.to_s, literals(accepted))
 
-      kind(type, accepted, path.fetch(-1), path) == :wide
+      kind(type, accepted, path) == :wide
     end
 
     # @rbs method: String
@@ -222,16 +260,15 @@ module Sigfactory
     # shows none of the others, else nil.
     # @rbs type: String
     # @rbs accepted: String
-    # @rbs value: Prism::Node
     # @rbs path: Array[Prism::Node]
-    #: (String, String, Prism::Node, Array[Prism::Node]) -> Symbol?
-    def kind(type, accepted, value, path)
+    #: (String, String, Array[Prism::Node]) -> Symbol?
+    def kind(type, accepted, path)
       found = Diagnosis.members(Diagnosis.saved(type)).map { fit(_1, accepted) }
       return unless found.all?
       return :sure unless found.include?(:wide)
 
       known = literals(accepted)
-      :wide if names(value, path).all? { known.include?(_1) }
+      :wide if ShownValues.of(path).names.all? { known.include?(_1) }
     end
 
     # The same for one member of the value's type.
@@ -280,118 +317,6 @@ module Sigfactory
       symbols, others = keys.partition { _1.match?(/\A:(?!:)|\A::Symbol\z/) }
       held[(comma + 1)..-1].to_s.strip if symbols.any? && others.all? { _1.match?(/\A"|\A::String\z/) }
     end
-
-    # The symbol keys that the text shows in a Hash, or in the Hashes of a
-    # list, each with whether the Hash's type is the type of its value: of a
-    # Hash with several keys it is the union, which leaves out an untyped one.
-    # @rbs node: Prism::Node?
-    # @rbs path: Array[Prism::Node]
-    # @rbs seen: Array[Symbol]
-    #: (Prism::Node?, Array[Prism::Node], ?Array[Symbol]) -> Hash[String, bool]
-    def keys(node, path, seen = [])
-      found = {} #: Hash[String, bool]
-      sources(node, path, seen).each do |source, known|
-        case source
-        when Prism::HashNode, Prism::KeywordHashNode
-          source.elements.each { |pair| found[(_ = pair.key).unescaped] = source.elements.size == 1 if pair.is_a?(Prism::AssocNode) && pair.key.is_a?(Prism::SymbolNode) }
-        when Prism::ArrayNode then source.elements.each { found.update(keys(_1, path, known)) }
-        when Prism::CallNode then found.update(called(source, path, known))
-        end
-      end
-      found
-    end
-
-    # The keys of a call that adds some to its receiver's, and of a `map`
-    # whose block ends in a Hash. `list[:name] = value` counts with no type.
-    # @rbs node: Prism::CallNode
-    # @rbs path: Array[Prism::Node]
-    # @rbs seen: Array[Symbol]
-    #: (Prism::CallNode, Array[Prism::Node], Array[Symbol]) -> Hash[String, bool]
-    def called(node, path, seen)
-      given = node.arguments&.arguments || []
-      found = {} #: Hash[String, bool]
-      if MERGES.include?(node.name)
-        [node.receiver, *given].each { found.update(keys(_1, path, seen)) }
-      elsif node.name == :[]= && given.first.is_a?(Prism::SymbolNode)
-        found[(_ = given.first).unescaped] = false
-      elsif %i[map collect].include?(node.name) && node.block.is_a?(Prism::BlockNode)
-        body = (_ = node.block).body
-        found.update(keys(body.body.last, path, seen)) if body.is_a?(Prism::StatementsNode)
-      end
-      found
-    end
-
-    # The names that the text shows a String or a Symbol, or a list of them,
-    # may be.
-    # @rbs node: Prism::Node?
-    # @rbs path: Array[Prism::Node]
-    # @rbs seen: Array[Symbol]
-    #: (Prism::Node?, Array[Prism::Node], ?Array[Symbol]) -> Array[String]
-    def names(node, path, seen = [])
-      sources(node, path, seen).flat_map do |source, known|
-        case source
-        when Prism::StringNode, Prism::SymbolNode then [source.unescaped.to_s]
-        when Prism::ArrayNode then source.elements.flat_map { names(_1, path, known) }
-        else [] #: Array[String]
-        end
-      end
-    end
-
-    # The expressions a value may come from, each with the locals already
-    # followed: through parentheses, branches, a call that keeps the value, a
-    # local with each of its writes, and a constant of the same file. A local
-    # that some call may change shows nothing.
-    # @rbs node: Prism::Node?
-    # @rbs path: Array[Prism::Node]
-    # @rbs seen: Array[Symbol]
-    #: (Prism::Node?, Array[Prism::Node], Array[Symbol]) -> Array[[Prism::Node, Array[Symbol]]]
-    def sources(node, path, seen)
-      known = seen
-      from = case node
-      when nil then return []
-      when Prism::ParenthesesNode then [node.body]
-      when Prism::StatementsNode then [node.body.last]
-      when Prism::IfNode then [node.statements, node.subsequent]
-      when Prism::UnlessNode then [node.statements, node.else_clause]
-      when Prism::ElseNode then [node.statements]
-      when Prism::OrNode then [node.left, node.right]
-      when Prism::ConstantReadNode, Prism::LocalVariableReadNode
-        return [] if seen.include?(node.name)
-
-        known = seen + [node.name]
-        node.is_a?(Prism::ConstantReadNode) ? constant(node.name, path) : local(node.name, path)
-      when Prism::CallNode
-        return [[node, seen]] unless SAME.include?(node.name) && node.block.nil?
-
-        [node.receiver]
-      else return [[node, seen]]
-      end #: Array[Prism::Node?]
-      from.flat_map { sources(_1, path, known) }
-    end
-
-    # What the file writes to a constant of the name.
-    # @rbs name: Symbol
-    # @rbs path: Array[Prism::Node]
-    #: (Symbol, Array[Prism::Node]) -> Array[Prism::Node]
-    def constant(name, path) = nodes_of(path.fetch(0)).select { _1.is_a?(Prism::ConstantWriteNode) && _1.name == name }.map { (_ = _1).value }
-
-    # What is written to a local in its scope, and each `local[key] = value`.
-    # @rbs name: Symbol
-    # @rbs path: Array[Prism::Node]
-    #: (Symbol, Array[Prism::Node]) -> Array[Prism::Node]
-    def local(name, path)
-      scope = path.reverse.find { SCOPES.include?(_1.class) } or return []
-      nodes = nodes_of(scope)
-      calls = nodes.select { _1.is_a?(Prism::CallNode) && (read = _1.receiver).is_a?(Prism::LocalVariableReadNode) && read.name == name }
-      added, others = calls.partition { (_ = _1).name == :[]= }
-      return [] if others.any? { CHANGES.match?((_ = _1).name) }
-
-      nodes.select { _1.is_a?(Prism::LocalVariableWriteNode) && _1.name == name }.map { (_ = _1).value } + added
-    end
-
-    # @rbs node: Prism::Node
-    #: (Prism::Node) -> Array[Prism::Node]
-    def nodes_of(node) = [node, *node.compact_child_nodes.flat_map { nodes_of(_1) }]
 
     # @rbs path: String
     #: (String) -> Prism::Node

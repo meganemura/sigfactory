@@ -1,0 +1,167 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "hegel"
+require "sigfactory/shown_values"
+
+# What the text shows of a value, held to what the same text gives when it
+# runs.
+class ShownValuesTest < Minitest::Test
+  include Hegel::Syntax::Methods
+
+  Shown = Sigfactory::ShownValues
+
+  # What each `take(...)` of the text is given, in the order of the text.
+  def shown(text)
+    found = [] #: Array[Sigfactory::ShownValues::Shown]
+    walk = lambda do |path|
+      node = path.last
+      if node.is_a?(Prism::CallNode) && node.name == :take
+        found << Shown.of([*path, node.arguments, node.arguments.arguments.first])
+      end
+      node.compact_child_nodes.each { walk.(path + [_1]) }
+    end
+    walk.([Prism.parse(text).value])
+    found
+  end
+
+  def keys(text) = shown(text).map { _1.keys.keys }
+
+  def names(text) = shown(text).map(&:names)
+
+  def test_a_write_counts_only_where_its_value_reaches_the_read
+    {
+      "row = { a: 1 }\ntake(row)\nrow = { b: 1 }\ntake(row)" => [%w[a], %w[b]],
+      "one { row = { a: 1 }; take(row) }\ntwo { row = { b: 1 }; take(row) }" => [%w[a], %w[b]],
+      "one = -> { row = { a: 1 }; take(row) }\ntwo = -> { row = { b: 1 }; take(row) }" => [%w[a], %w[b]],
+      "row = { a: 1 }\n[1].each { |_; row| row = { b: 1 }; take(row) }\ntake(row)" => [%w[b], %w[a]],
+      "row = { a: 1 }\n[1].each { take(row); row = { b: 1 } }" => [%w[a b]],
+      "row = { a: 1 }\nif text\n  row = { b: 1 }\n  take(row)\nelse\n  take(row)\nend\ntake(row)" => [%w[b], %w[a], %w[a b]],
+      "if text\n  row = { a: 1 }\n  return take(row)\nend\nrow = { b: 1 } unless row\ntake(row)" => [%w[a], %w[b]],
+      "row = { a: 1 }\nreturn if text\ntake(row)" => [%w[a]],
+      "if text then row = { a: 1 } else raise \"none\" end\ntake(row)" => [%w[a]],
+      "row = { a: 1 }\nbegin\n  row = { b: 1 }\n  work\nrescue\n  take(row)\nend\ntake(row)" => [%w[a b], %w[a b]],
+      "row = { a: 1 }\nrow = { b: row[:a] }\ntake(row)" => [%w[b]],
+      "row = { a: 1 }\nrow = row.merge(b: 1) if text\ntake(row)" => [%w[a b]],
+      "row = { a: 1 }\nwhile text\n  take(row)\n  row = row.merge(b: 1)\nend" => [%w[a b]],
+      "row = { a: 1 }\ndef show = take(row)" => [[]],
+      "row, other = { a: 1 }, { b: 1 }\ntake(row)\ntake(other)" => [%w[a], %w[b]],
+      "row, other = given\ntake(row)" => [[]],
+      "take(row = { a: 1 })\nother = row = { b: 1 }\ntake(other)" => [%w[a], %w[b]]
+    }.each { |text, expected| assert_equal expected, keys(text), text }
+  end
+
+  def test_a_change_adds_or_takes_what_it_names
+    {
+      "row = { a: 1, b: 1 }\nrow.delete(:b)\ntake(row)" => %w[a],
+      "row = { a: 1, b: 1 }\nrow.delete(key)\ntake(row)" => [],
+      "take({ a: 1, b: 1 }.except(:b))" => %w[a],
+      "take({ a: 1, b: 1 }.slice(:b))" => %w[b],
+      "take({ a: 1, b: 1 }.slice(*given))" => [],
+      "take({ a: nil, b: 1 }.compact)" => %w[b],
+      "row = { a: nil, b: 1 }\nrow.compact!\ntake(row)" => %w[b],
+      "row = { a: 1 }\nrow.transform_values!(&:to_s)\ntake(row)" => %w[a],
+      "row = { a: 1 }\nrow.transform_keys!(&:succ)\ntake(row)" => [],
+      "row = { a: 1 }\nrow[:b] ||= 1\nrow.store(:c, 1)\nrow.update(d: 1)\nrow.merge!(e: 1)\ntake(row)" => %w[a b c d e],
+      "row = {}\n%i[a b].each { |key| row[key] = 1 }\ntake(row)" => %w[a b],
+      "rows = [{ a: 1 }]\nrows << { b: 1 }\nrows += [{ c: 1 }]\ntake(rows)" => %w[a b c],
+      "row = { a: 1 } if text\nrow ||= { b: 1 }\ntake(row)" => %w[a b],
+      "row = { a: 1 }\nrow ||= { b: 1 }\ntake(row)" => %w[a],
+      "row = { a: 1 }\nrow.clear\ntake(row)" => [],
+      "row = { a: 1 }\ntake(row)\nrow.clear" => %w[a],
+      "take({ a: 1 } || { b: 1 })" => %w[a],
+      "take(given || { b: 1 })" => %w[b],
+      "take([1].map { |one| row = { a: one }; row })" => %w[a],
+      "take(**{ a: 1 }, b: 1)" => %w[a b],
+      "take(%w[a b].index_with { 1 })" => %w[a b],
+      "take(\"customers.name\": 1, a: 1)" => %w[a]
+    }.each { |text, expected| assert_equal [expected], keys(text), text }
+  end
+
+  def test_the_names_a_text_spells
+    {
+      "take(\"PAID\".downcase)" => %w[paid],
+      "state = \"PAID\"\nstate = state.downcase\ntake(state)" => %w[paid],
+      "state = case text\nwhen 1 then \"a\"\nwhen 2 then :b\nelse \"c\"\nend\ntake(state)" => %w[a b c],
+      "state = (work; \"a\") rescue \"b\"\ntake(state)" => %w[a b],
+      "state = text && \"a\"\ntake(state)" => %w[a],
+      "state ||= \"a\"\ntake(state)" => %w[a],
+      "%w[a b].each { |state| take(state) }" => %w[a b],
+      "%w[a b].each { take(_1) }" => %w[a b],
+      "%w[a b].each { take(it) }" => %w[a b],
+      "rows.each { |state| take(state) }" => [],
+      "%w[a b].each { |state| state = \"c\"; take(state) }" => %w[c],
+      "take(%w[A B].map(&:downcase))" => %w[a b],
+      "take(%w[a b].first)" => %w[a],
+      "take(%w[a b].sample)" => %w[a b],
+      "take([\"a\", text])" => %w[a],
+      "STATE = \"a\"\ntake(STATE)" => %w[a],
+      "state = \"a\"\nstate << \"b\"\ntake(state)" => [],
+      "take(\"a\".sub(\"a\", \"b\"))" => []
+    }.each { |text, expected| assert_equal [expected], names(text), text }
+  end
+
+  # Statements that change a Hash, and the ways that lead to them.
+  STEPS = [
+    "row = { a: 1 }", "row = { b: 1 }", "row = row.merge(c: 1)", "row[:d] = 1", "row.delete(:a)", "row = other.dup", "other = { e: 1 }", "other = row.dup",
+    "row, other = other.dup, row.dup", "row ||= { f: 1 }", "take(row, :line)", "take(row, :line)",
+    "if text", "else", "[1, 2, 3].each do", "begin", "rescue Stop", "stop", "break", "end", "end"
+  ].freeze
+
+  # The steps as a program: a step that has no place where it stands is left
+  # out, and what is open at the end is closed.
+  def program(steps)
+    open = [] #: Array[String]
+    lines = steps.filter_map do |step|
+      case step
+      when "if text", "begin", /\A\[/ then open << step
+      when "else" then open.last == "if text" ? open[-1] = "else" : next
+      when "rescue Stop" then open.last == "begin" ? open[-1] = "rescue" : next
+      when "end" then open.pop || next
+      when "break" then next unless open.any?(/\A\[/)
+
+        next "break if text"
+      end
+      step
+    end
+    ["row = { a: 1 }", "other = { b: 1 }", *lines, *open.map { "end" }, "take(row, :line)"].each_with_index.map { |line, index| line.sub(":line", (index + 1).to_s) }.join("\n")
+  end
+
+  # Runs the text once, each `text` with the next bit.
+  class Runner
+    Stop = Class.new(StandardError)
+    attr_reader :taken
+
+    def initialize(bits, taken)
+      @bits = bits
+      @taken = taken
+    end
+
+    def text = (@bits.shift || false)
+    def stop = (raise Stop if text)
+    def take(row, line) = (@taken[line] ||= []) << row.keys.map(&:to_s)
+
+    # `text` in the program is the method above.
+    def run(program)
+      eval("Stop = ShownValuesTest::Runner::Stop unless defined?(Stop)\n#{program}", binding, "steps", 0) # rubocop:disable Security/Eval
+    rescue Stop
+      nil
+    end
+  end
+
+  # In a loop and before a rescue, a way counts that no run may take: which
+  # statement raises is not asked, nor how often a block runs.
+  def test_the_keys_shown_are_the_keys_that_some_run_gives
+    Hegel.test(test_cases: 400, seed: 11) do |tc|
+      text = program(tc.draw(arrays(sampled_from(STEPS), min_size: 1, max_size: 12)))
+      taken = {} #: Hash[Integer, Array[Array[String]]]
+      (0...256).each { |bits| Runner.new(Array.new(8) { bits[_1] == 1 }, taken).run(text) }
+      lines = text.lines.each_with_index.filter_map { |line, index| index + 1 if line.start_with?("take") }
+      lines.zip(shown(text)) do |line, one|
+        given = (taken[line] || next).flatten.uniq
+        assert_empty given - one.keys.keys, "missed at #{line}:\n#{text}" if one.whole
+        assert_empty one.keys.keys - given, "too many at #{line}:\n#{text}" unless text.match?(/each|begin/)
+      end
+    end
+  end
+end
