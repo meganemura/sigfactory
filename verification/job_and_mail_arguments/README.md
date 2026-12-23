@@ -31,3 +31,12 @@ At commit d0505ec133835579ba4e4dcf2180d7c00df0b68e with scarp, the 12 wrong form
 - `ActiveRecord::Relation.prepend` in a method: `j_relation_late`.
 - `Module.include(*[Widens])`: `j_roots_splat`.
 - `job.with(arguments: ["wide"]) { ... }`: `j_with_attributes`, `j_with_self`.
+
+At commit 44be80fa83c81e18ee5e358c2a00f17544b95711 the 14 are untyped. `loosened_forms.rb` writes 22 more, around the changes that this commit leaves out as harmless. With scarp 6 are untyped, `j_record_plain` is the record control, 6 have a type that holds the value (`j_argument_read_above`, `j_record_aliased`, `j_record_cached`, `j_record_discriminate`, `j_record_instantiate`, `j_record_scoped` give back the plain value), and 9 are wrong:
+
+- A class that a call makes below a mailer hands other arguments on: `m_made_super`, `m_made_include`. The same for a job is untyped.
+- A record is found by the name of its class: `j_record_class_name`, `j_record_class`, and `def self.to_s` in the model, `j_written_to_s`.
+- A file of the boot that a method loads again: `j_booted_again`.
+- A later change of `relation`, `allocate`, or `instantiate_instance_of` of the model, which changes every finder and not the job alone: `j_record_relation`, `j_record_allocate`, `j_record_instance_of`.
+
+A record that `create!` has just given has no type on the way through a job in these shops, so a form about records reads one back (`Tag2.last!`).
