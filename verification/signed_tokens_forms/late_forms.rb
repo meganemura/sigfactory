@@ -44,3 +44,6 @@ bare["j_alias", "class << Base64\n      def odd(*, **) = OddText.new\n      alia
 bare["j_const_set", "Object.send(:remove_const, :Base64)\n    Object.const_set(:Base64, OddAnswer)"]
 bare["j_undef", "Base64.singleton_class.send(:remove_method, :urlsafe_encode64, :strict_encode64)\n    def Base64.method_missing(*, **) = OddText.new"]
 bare["j_every", "Base64.singleton_methods.each { |name| Base64.define_singleton_method(name) { |*, **| OddText.new } }"]
+# The same gap in the finders that main types already.
+shop("n_many_find_by", "", "#{MK}Holder.find(900).recs.find_by(id: 900)", FIND.merge(holder["#{keys} do\n    def find_by(*) = OddRow.new\n  end"]))
+shop("n_many_signed", "", "#{MK}Holder.find(900).recs.find_signed(Rec.find(900).signed_id)", FIND.merge(holder["#{keys} do\n    def find_by(*) = OddRow.new\n  end"]))

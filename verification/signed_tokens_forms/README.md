@@ -10,3 +10,10 @@ At commit 80c0ebb4ad67c4d9cd621c9415778cd5382b86f7, Rails 8.1.4.1, Ruby 3.4.10, 
 - `g_definition_later`: a definition gets a `generate_token` of its own, reached by a name that the text computes. That is the stated premise on hidden names.
 
 The other forms have no type or a right one.
+
+`late_forms.rb` writes 32 more, run at commit ee28436957acc46eeb1fe5207a300745e1816991 with scarp, their values taken from the booted shop. At that commit every form named above is untyped, but `g_definition_later` and the `m_` ones. Two of the new ones are wrong:
+
+- `j_const_set`: `Object.const_set(:Base64, OddAnswer)`, whose object answers in method_missing; `signed_id` keeps String.
+- `i_many_block`: a `has_many` with a block that defines `find_by`; `find_by_token_for` on the association keeps the record's type. At 57a1d3f0 `find_signed` has the same gap (`n_many_signed`), and `find_by` has not (`n_many_find_by`).
+
+The `h_` forms define an encoder's name beside the change, which alone takes the type, so the `j_` forms are the test of each change.
