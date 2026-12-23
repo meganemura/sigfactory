@@ -84,7 +84,9 @@ module Sigfactory
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
     # whose self may be any object. A "run" name is a word of a string that
-    # is run as code, nil where the text does not give the string.
+    # is run as code, nil where the text does not give the string. A "page"
+    # name is one of a string given to ERB, which may run it apart from the
+    # object around it, so it calls the public methods alone.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -539,6 +541,9 @@ module Sigfactory
       end
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} names its method at run time, #{left}" if sent
 
+      ran = in_a_string(method, names, %w[run page])
+      return "#{ran}, #{left}" if ran
+
       "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty? && loose(method, by_name).empty?
     end
 
@@ -772,9 +777,10 @@ module Sigfactory
     # Why code in a string may call the method: the checker reads no string.
     # @rbs method: Method
     # @rbs names: Array[Name]
-    #: (Method, Array[Name]) -> String?
-    def self.in_a_string(method, names)
-      name = names.find { _1.how == "run" && (_1.name.nil? || _1.name == called_as(method)) } or return
+    # @rbs hows: Array[String]
+    #: (Method, Array[Name], ?Array[String]) -> String?
+    def self.in_a_string(method, names, hows = ["run"])
+      name = names.find { hows.include?(_1.how) && (_1.name.nil? || _1.name == called_as(method)) } or return
       "the string run as code at #{name.path}:#{name.line} may call it"
     end
 
@@ -1111,6 +1117,11 @@ module Sigfactory
         node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, Frame.new(kind: "loose", name: nil)) }
         return
       when Prism::AssocNode
+        # `render inline: "<%= label(1) %>"` runs a template that no file
+        # holds. The key counts in any hash, which a call may take later.
+        if %w[SymbolNode StringNode].include?(node.key.class.name.to_s.split("::").last) && node.key.slice.delete("\"':") == "inline"
+          code_words(node.value).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "run", passes: nil) }
+        end
         # `price: 1` keys a hash or a keyword; the value may still name one.
         walk(node.value, nesting, path, found, false, blocked, frame) if node.value
         walk(node.key, nesting, path, found, false, blocked, frame) unless node.key.is_a?(Prism::SymbolNode)
@@ -1145,6 +1156,7 @@ module Sigfactory
         note.(node.name.to_s, blocked) if blocked && own
         publishes(node).each { note.(_1, "published") }
         run_words(node).each { note.(_1, "run") }
+        page_words(node).each { note.(_1, "page") }
         taken = blocked == "block" || !ITERATORS.include?(node.name.to_s) ? "block" : "iterated"
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
         node.compact_child_nodes.each do |part|
@@ -1219,11 +1231,37 @@ module Sigfactory
       return [] unless ClosedWorld::STRING_EVALS.include?(node.name)
 
       code = node.arguments&.arguments&.first or return []
+      code_words(code)
+    end
+
+    # The words of a value that is run as code, with nil where the text does
+    # not give the whole string. true, false, and nil are no code.
+    # @rbs code: Prism::Node
+    #: (Prism::Node) -> Array[String?]
+    def self.code_words(code)
+      case code
       # The fixed words of an interpolated string stand beside the nil that
       # says that the text does not give the whole.
-      return [nil, *spelled_words(code.parts).reject { _1.include?("\0") }] if code.is_a?(Prism::InterpolatedStringNode)
+      when Prism::InterpolatedStringNode then [nil, *spelled_words(code.parts).reject { _1.include?("\0") }]
+      when Prism::StringNode then code.unescaped.scan(/[a-zA-Z_]\w*[?!]?/).map(&:to_s).uniq
+      when Prism::TrueNode, Prism::FalseNode, Prism::NilNode then []
+      else [nil]
+      end
+    end
 
-      code.is_a?(Prism::StringNode) ? code.unescaped.scan(/[a-zA-Z_]\w*[?!]?/).map(&:to_s).uniq : [nil]
+    # The calls that give a file's text, each file of the app being read on
+    # its own.
+    FILE_READS = %i[read binread].freeze #: Array[Symbol]
+
+    # The words of the string that `ERB.new` takes, or nil alone where the
+    # text does not give it and it is no file's.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String?]
+    def self.page_words(node)
+      return [] unless node.name == :new && node.receiver&.slice&.delete_prefix("::") == "ERB"
+
+      code = node.arguments&.arguments&.first or return []
+      code.is_a?(Prism::CallNode) && FILE_READS.include?(code.name) ? [] : code_words(code)
     end
 
     # The names a `public` or `protected` call with arguments may publish:

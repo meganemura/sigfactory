@@ -33,6 +33,7 @@ require_relative "parameters"
 require_relative "passed_on"
 require_relative "plain"
 require_relative "overridden_calls"
+require_relative "page_holds"
 require_relative "plain_shadows"
 require_relative "query_names"
 require_relative "raises"
@@ -2975,6 +2976,24 @@ module Sigfactory
       project.reads_templates? ? others : others.merge(ruby)
     end
 
+    # The names that a file which is no Ruby may call a method by, each with
+    # the first path that holds it: a word in the ERB of a config file, which
+    # Rails runs, and a name after a dot in any such file, as a line of a
+    # schedule or a Procfile writes a call.
+    # @rbs read: Array[String]
+    #: (Array[String]) -> Hash[String, String]
+    def spoken(read)
+      _ruby, templates, rest = code_files
+      texts = templates.merge(rest).except(*read, *other_texts([]).keys)
+      found = {} #: Hash[String, String]
+      texts.sort.each do |path, text|
+        text = text.scrub
+        text.scan(/\.\s*([a-z_]\w*[?!]?)/) { |word,| found[word.to_s] ||= path }
+        text.scan(/<%(.*?)%>/m) { |code,| code.to_s.scan(/[a-z_]\w*[?!]?/) { |word| found[word.to_s] ||= path } }
+      end
+      found
+    end
+
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
     # check does not read), with the first path that holds it.
@@ -3043,15 +3062,23 @@ module Sigfactory
       sources = Assigned.run(left_out(sources.keys + facts.templates.map(&:path))).merge(sources)
       overrides = Overrides.new(sources, outlines, facts.namespaces.to_set(&:name), unread:, hooks: HOOKS)
       methods = writer.own_methods(overrides).reject { tag_element?(facts, outlines, _1) }
+      # A template calls the app's helpers with what its page holds. The
+      # rounds read those calls alone: a template gives no result, and its
+      # variables have a rule of their own (ViewVariables).
+      read_pages = @closed_world && facts.check_templates ? Templates.read(facts, @contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
+      project.templating(read_pages) unless read_pages.empty?
       takers = writer.own_parameters(templates: project.reads_templates?)
       publics = @closed_world ? writer.own_publics(every: true, templates: project.reads_templates?) : [] #: Array[Parameters::Method]
       literals = @closed_world ? Parameters.defaults(Needs.new(sources, ->(_, _) { [] }).methods) : {} #: Hash[[String, String, String], String]
       # Research: the premise on a private method's callers (Parameters::SPELLED_CALLERS).
       fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }.merge(unread_code(project, checked, facts))) : nil
       unseen = unread_code(project, checked, facts)
-      unread_words = @closed_world ? Parameters.words(unseen) : {} #: Hash[String, String]
+      unread_words = @closed_world ? spoken(checked + facts.templates.map(&:path)).merge(Parameters.words(unseen)) : {} #: Hash[String, String]
       unread_calls = Elsewhere.new(unseen) unless plain? && unseen.empty?
       names = checked.flat_map { |path| Parameters.names_in(path, File.read(File.join(@root, path), encoding: "UTF-8")) }
+      # A send by a computed name in a template may run a method of the view,
+      # which mixes in each helper, so it counts for every method.
+      page_names = read_pages.flat_map { |page| Parameters.names_in(page.path, page.text) }.map { %w[dynamic public].include?(_1.how) ? _1.with(owner: nil) : _1 }
       modules = writer.own_modules
       related = writer.related_classes(overrides.loose, overrides.unread)
       ancestors = writer.ancestor_classes
@@ -3223,6 +3250,12 @@ module Sigfactory
         found.defs.each { |line, why| named[[path, line]] = why }
         found.lines.each { early_lines << [path, _1] }
       end
+      unless read_pages.empty?
+        page_texts = read_pages.to_h { [_1.checked, _1.text] }
+        page_holds = PageHolds.new(page_texts, page_texts.transform_values { FrameWrites.scan(_1, by_name).lines }, pure: declared.pure | RepeatedReads::KNOWN,
+          replaced: ReplacedCalls.new(every_text, page_texts, hierarchy, ->(name) { declared.library?(name) }, booted: { ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_set(&:name) }),
+          overridden: OverriddenCalls.new(page_texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot)))
+      end
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       code = Assigned::Code.new(texts, facts.templates, library: outside, replaced: replaced_halts(texts, facts))
 # Research: the parameters of a mailer's actions from the class calls
@@ -3378,6 +3411,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           end
         end
         reached = reached.map { collections.arguments(_1) }
+        paged = page_holds ? page_holds.calls(project.template_calls, project.template_local_writes) : [] #: Array[Parameters::Call]
         unless macro_sends.empty?
           reached = reached.map do |call|
             first = call.arguments.first
@@ -3439,9 +3473,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
                                    writers: kept_arguments) +
                    CurrentAttributes.decide(current, reached, names, unchecked, read_only: hash_reads),
           variables: variables,
-          parameters: Parameters.decide(takers, reached, private_names, elsewhere: unread_calls, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
+          parameters: Parameters.decide(takers, reached + paged, private_names + page_names, elsewhere: unread_calls, unchecked: unchecked, arity: ENV["SIGFACTORY_SEND_ARITY"] == "1",
                                                                      new_shape: strict_construction || ENV["SIGFACTORY_NEW_SHAPE"] == "1", fitted: fitted, defaults: (literals if @closed_world)) +
-                      (@closed_world ? Parameters.decide_public(publics, reached, names, unread_words.merge(unchecked), defaults: literals) : []) +
+                      (@closed_world ? Parameters.decide_public(publics, reached + paged, names + page_names, unread_words.merge(unchecked), defaults: literals) : []) +
                       (mailer_parameters ? Parameters.carried(Parameters.decide_public(mailer_actions, reached, names, closed_world_unread(checked).merge(unchecked)), found_records) : []),
           interfaces: []
         )

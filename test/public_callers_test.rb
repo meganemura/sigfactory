@@ -32,6 +32,12 @@ class PublicCallersTest < Minitest::Test
 
       def packed_by_a_view(size) = size
 
+      def packed_by_a_string(size) = size
+
+      def packed_by_a_schedule(size) = size
+
+      def packed_by_a_setting(size) = size
+
       def packed_by_nobody(size) = size
 
       def packed_and_overridden(size) = size
@@ -79,6 +85,10 @@ class PublicCallersTest < Minitest::Test
         packer.public_send(:packed_by_a_name, "large")
         packer.packed_by_a_task(1)
         packer.packed_by_a_view(1)
+        packer.packed_by_a_string(1)
+        packer.instance_eval("packed_by_a_string(:small)")
+        packer.packed_by_a_schedule(1)
+        packer.packed_by_a_setting(1)
         packer.packed_and_overridden(1)
         CratePacker.packed_on_the_class(1)
         packer.deliver(1)
@@ -88,6 +98,8 @@ class PublicCallersTest < Minitest::Test
     end
   RUBY
   TASK = "task(:pack_crates) { CratePacker.new.packed_by_a_task(\"large\") }\n"
+  SCHEDULE = "pack:\n  command: CratePacker.new.packed_by_a_schedule('large')\n"
+  SETTING = "size: <%= CratePacker.new.then { packed_by_a_setting('large') } %>\n"
   VIEW = "<%= CratePacker.new.packed_by_a_view(\"large\") %>\n"
 
   def test_a_public_parameter_takes_what_every_caller_passes
@@ -95,7 +107,8 @@ class PublicCallersTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
       { "app/models/crate_packer.rb" => PACKER, "app/models/small_crate_packer.rb" => SMALL, "app/channels/crate_channel.rb" => CHANNEL,
-        "app/models/crate_caller.rb" => CALLER, "lib/tasks/crates.rake" => TASK, "app/views/crates/_packed.html.erb" => VIEW }.each { |path, text| Probe.write(dir, path, text) }
+        "app/models/crate_caller.rb" => CALLER, "lib/tasks/crates.rake" => TASK, "config/recurring.yml" => SCHEDULE, "config/crates.yml" => SETTING,
+        "app/views/crates/_packed.html.erb" => VIEW }.each { |path, text| Probe.write(dir, path, text) }
       File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
       assert_equal ["untyped"], given(dir).values.uniq, "off without the switch"
 
@@ -112,11 +125,85 @@ class PublicCallersTest < Minitest::Test
     end
   end
 
-  # The type of the first parameter of each method that the packers write.
-  def given(dir)
+  HELPER = <<~RUBY
+    module CratesHelper
+      def crate_from_a_page(size) = size
+
+      def crate_from_two_pages(size) = size
+
+      def crate_from_code_and_a_page(size) = crate_from_a_helper(size)
+
+      def crate_from_a_page_and_a_name(size) = size
+
+      def crate_from_an_inline_page(size) = size
+
+      def crate_from_a_page_unread(size) = size
+
+      def crate_with_the_list_of_a_page(size) = size
+
+      def crate_with_the_page(size) = size
+
+      def crate_with_a_local_of_the_page(size) = size
+
+      private
+
+      def crate_from_a_helper(size) = size
+    end
+  RUBY
+  CONTROLLER = <<~RUBY
+    class CratesController < ActionController::Base
+      def index
+        helpers.crate_from_code_and_a_page("small")
+      end
+
+      def show
+        render inline: "<%= crate_from_an_inline_page('large') %>"
+      end
+    end
+  RUBY
+  PAGE = <<~ERB
+    <%= crate_from_a_page("large") %>
+    <%= crate_from_two_pages("large") %>
+    <%= crate_from_code_and_a_page("large") %>
+    <%= crate_from_a_page_and_a_name("large") %>
+    <%= [1].map { |size| public_send(:crate_from_a_page_and_a_name, size) } %>
+    <%= crate_from_an_inline_page(1) %>
+    <%= crate_from_a_page_unread(1) %>
+    <%= crate_with_the_list_of_a_page([1]) %>
+    <%= crate_with_the_page(self) %>
+    <% size = 1 %>
+    <% [2].each { size = "large" } %>
+    <%= crate_with_a_local_of_the_page(size) %>
+  ERB
+  PARTIAL = "<%= crate_from_two_pages(1) %>\n"
+  UNREAD = "%p= crate_from_a_page_unread('large')\n"
+
+  # A template that the checker reads is a caller like any other.
+  def test_a_helper_takes_what_every_page_passes
+    Shop.require!(self)
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      { "app/helpers/crates_helper.rb" => HELPER, "app/controllers/crates_controller.rb" => CONTROLLER, "app/views/crates/index.html.erb" => PAGE,
+        "app/views/crates/_size.html.erb" => PARTIAL, "app/views/crates/_unread.html.haml" => UNREAD }.each { |path, text| Probe.write(dir, path, text) }
+      File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
+      ENV["SIGFACTORY_CLOSED_WORLD"] = "1"
+      types = given(dir, %w[crates_helper])
+      assert_equal({ "crate_from_a_page" => "::String",
+                     "crate_from_two_pages" => "::Integer | ::String",
+                     "crate_from_code_and_a_page" => "::String",
+                     "crate_from_a_helper" => "::String" },
+                   types.reject { |_, type| type == "untyped" })
+      assert_equal 10, types.size
+    ensure
+      ENV.delete("SIGFACTORY_CLOSED_WORLD")
+    end
+  end
+
+  # The type of the first parameter of each method that the files write.
+  def given(dir, names = %w[crate_packer small_crate_packer crate_channel])
     status, _out, err = Shop.sigfactory(dir, "rbs")
     assert_equal 0, status, err
-    %w[crate_packer small_crate_packer crate_channel].flat_map do |name|
+    names.flat_map do |name|
       File.read(File.join(dir, "sig/sigfactory/#{name}.rbs")).scan(/def ((?:self\.)?[\w\[\]]+): \(\??(.*?) size[,)]/)
     end.to_h
   end

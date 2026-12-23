@@ -181,6 +181,20 @@ class ParametersTest < Minitest::Test
     ['c.instance_eval("unstow(5)")', "c.instance_eval { size }", 'puts("x = stow(5)")'].each { |text| assert_equal({ "item" => "::Integer" }, decide(method, [call], P.names_in(PATH, text)), text) }
   end
 
+  # A template that no file holds is a string run as code too. ERB may run
+  # one apart from the object around it, so it opens a public method alone.
+  def test_a_template_in_a_string_that_may_name_it_opens_it
+    reason = { "item" => "the string run as code at app/models/crate.rb:1 may call it, so sigfactory leaves its parameters untyped" }
+    pages = ['render(inline: "<%= stow(5) %>")', 'page = { "inline" => "<%= stow(5) %>" }', "render(inline: page)", 'render inline: "<%= #{name} %>"']
+    strings = ['ERB.new("<%= stow(5) %>").result', "::ERB.new(page)"]
+    plain = ['render(inline: "<%= size %>")', "serve(inline: true)", 'ERB.new(File.read("stow.erb")).result', 'ERB.new("<%= size %>")', 'Page.new("stow(5)")']
+    typed = { "item" => "::Integer" }
+    pages.each { |text| assert_equal [reason, reason], [decide(method, [call], P.names_in(PATH, text)), public_decide(method, [call], P.names_in(PATH, text))], text }
+    strings.each { |text| assert_equal [typed, reason], [decide(method, [call], P.names_in(PATH, text)), public_decide(method, [call], P.names_in(PATH, text))], text }
+    plain.each { |text| assert_equal [typed, typed], [decide(method, [call], P.names_in(PATH, text)), public_decide(method, [call], P.names_in(PATH, text))], text }
+    assert_equal reason, public_decide(method, [call], P.names_in(PATH, 'c.instance_eval("x = stow(5)")'))
+  end
+
   # An iterator of the checked code's own may run its block on any object.
   def test_a_block_of_an_iterator_the_code_defines_opens_it
     text = "class Other\n  def go(c) = c.map { stow(5) }\n  def map(&) = instance_exec(&)\nend"
