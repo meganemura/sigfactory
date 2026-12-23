@@ -212,6 +212,11 @@ module Sigfactory
     # : (Held, Array[Prism::Node], Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], Hash[[Integer, Integer], Array[Reassigned::LocalWrite]]) -> bool
     def reread?: (Held, Array[Prism::Node], Hash[Prism::Node, Prism::Node], Hash[[ Integer, String ], Array[Parameters::Call]], Hash[[ Integer, Integer ], Array[Reassigned::LocalWrite]]) -> bool
 
+    # The name of an instance variable that a node reads, or of a method that
+    # it calls on self.
+    # : (Prism::Node) -> Symbol?
+    def own_name: (Prism::Node) -> Symbol?
+
     # Whether a node gives a value that something outside the def may hold:
     # a constant, a global, what a block or a method above gives, or a call
     # that is not one of Ruby's own. What Ruby's own give comes from their
@@ -219,9 +224,8 @@ module Sigfactory
     # @rbs node: Prism::Node
     # @rbs above: Hash[Prism::Node, Prism::Node]
     # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
-    # @rbs unsafe: Set[String]
-    # : (Prism::Node, Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], Set[String]) -> bool
-    def outside?: (Prism::Node, Hash[Prism::Node, Prism::Node], Hash[[ Integer, String ], Array[Parameters::Call]], Set[String]) -> bool
+    # : (Prism::Node, Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]]) -> bool
+    def outside?: (Prism::Node, Hash[Prism::Node, Prism::Node], Hash[[ Integer, String ], Array[Parameters::Call]]) -> bool
 
     # Whether a call only tests what its block gives.
     # : (Prism::Node?, Hash[[Integer, String], Array[Parameters::Call]]) -> bool

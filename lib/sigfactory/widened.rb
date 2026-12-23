@@ -420,7 +420,10 @@ module Sigfactory
         if node.is_a?(Prism::BlockArgumentNode)
           call = above.fetch(node, nil)
           use = call.is_a?(Prism::CallNode) ? passed(rows.fetch([call.location.start_line, call.name.to_s], [])) : :typed
-        elsif outside?(node, above, rows, held.unsafe)
+        elsif held.unsafe.include?(own_name(node).to_s)
+          # seen? asks what the checker says of it here.
+          use = :named
+        elsif outside?(node, above, rows)
           use = use(node, above, rows, writes)
           use = :named if use == :typed && node.is_a?(Prism::CallNode) && unknown?(rows.fetch([node.location.start_line, node.name.to_s], []))
         else next
@@ -431,6 +434,16 @@ module Sigfactory
       sources > 1 && typed.positive?
     end
 
+    # The name of an instance variable that a node reads, or of a method that
+    # it calls on self.
+    #: (Prism::Node) -> Symbol?
+    def own_name(node)
+      case node
+      when Prism::InstanceVariableReadNode then node.name
+      when Prism::CallNode then node.name if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+      end
+    end
+
     # Whether a node gives a value that something outside the def may hold:
     # a constant, a global, what a block or a method above gives, or a call
     # that is not one of Ruby's own. What Ruby's own give comes from their
@@ -438,9 +451,8 @@ module Sigfactory
     # @rbs node: Prism::Node
     # @rbs above: Hash[Prism::Node, Prism::Node]
     # @rbs rows: Hash[[Integer, String], Array[Parameters::Call]]
-    # @rbs unsafe: Set[String]
-    #: (Prism::Node, Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]], Set[String]) -> bool
-    def outside?(node, above, rows, unsafe)
+    #: (Prism::Node, Hash[Prism::Node, Prism::Node], Hash[[Integer, String], Array[Parameters::Call]]) -> bool
+    def outside?(node, above, rows)
       case node
       when Prism::ConstantReadNode, Prism::ConstantPathNode
         !above[node].is_a?(Prism::ConstantPathNode)
@@ -448,8 +460,6 @@ module Sigfactory
         true
       when Prism::CallNode
         on = node.receiver
-        # seen? asks about a call on self that may give a changed one.
-        return false if (on.nil? || on.is_a?(Prism::SelfNode)) && unsafe.include?(node.name.to_s)
         return false if node.name == :new && (on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode))
 
         found = rows.fetch([node.location.start_line, node.name.to_s], [])

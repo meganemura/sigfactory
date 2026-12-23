@@ -58,7 +58,14 @@ item = lambda do |name, files, change, read|
   lines = ["o = Src.new", *change.gsub(/(?<![A-Za-z:])S(?![A-Za-z])/, "o.items").split("; "), *read.split("; ")]
   [name, files.merge("probe.rb" => "require_relative \"src\"\nclass Q\n  def go(f = false)\n#{lines.map { "    #{_1}\n" }.join}  end\nend\n"), "Q.new.go", "Q#go"]
 end
+# The changed list comes from a variable, and an object that the author typed
+# gives the same list.
+KEPT = { "filled at once" => "@w = [s.items]", "filled after" => "@w = []; @w << s.items" }.map do |name, fill|
+  ["a variable #{name}", FILES.merge("sig/q.rbs" => "class Q\n  attr_reader held: Src\nend\n", "probe.rb" => "require_relative \"src\"\nclass Q\n  attr_reader :held\n  def initialize(s) = (@held = s; #{fill})\n  def go = (a = @w.first; a << 'x'; held.items.last)\nend\n"), "Q.new(Src.new).go", "Q#go"]
+end.freeze
+
 CASES = [
+  *KEPT,
   *CHANGES.map { item.(_1, FILES, _1, "o.items.last") },
   *HELD_BELOW.map { item.("below, #{_1}", BELOW, _1, "[o.items].flat_map { |e| e }.last") },
   *READS.map { |name, read| item.("read by #{name}", FILES, "a = [S].first; a << 'x'", read) },
@@ -66,6 +73,10 @@ CASES = [
   *["[o.items].each { |a| b = a; b << 'x'; return a.last }", "[o.items].tap { |a, _| b = a; b << 'x'; return a.last }", "o.items.then { |a| b = a; b << 'x'; return a.last }"].map do |change|
     ["a block, #{change}", FILES.merge("probe.rb" => "require_relative \"src\"\nclass Q\n  def go(f = false)\n    o = Src.new\n    #{change}\n  end\nend\n"), "Q.new.go", "Q#go"]
   end,
+  # The object that holds the list goes through a list of its own, whose note
+  # takes the type of what comes out of it away.
+  *["w = [o]; a = w.first.items; a << 'x'", "w = [o]; w.last.items.push('x')", "w = [o]; w.each { |s| s.items << 'x' }", "w = []; w << o; a = w[0].items; a << 'x'", "h = { k: o }; a = h[:k].items; a << 'x'",
+    "w = [o]; b = w.map(&:items); b.first << 'x'", "a = [o].map(&:items).first; a << 'x'", "@w = [o]; a = @w.first.items; a << 'x'", "w = [o.items]; w.first << 'x'"].map { item.("held, #{_1}", FILES, _1, "o.items.last") },
   # A def that reads it once keeps what no element gives.
   item.("one read", FILES, "a = S; a << 'x'", "a.size")
 ].freeze
