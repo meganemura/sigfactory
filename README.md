@@ -8,7 +8,7 @@ The first share includes every method asked about. The second excludes names fix
 
 | Run | sigfactory | codetriage | lobsters | writebook |
 | --- | --- | --- | --- | --- |
-| 2026-12-23T2007Z-0507363 | 0507363 | failed (exit 1) |  | failed (exit 1) |
+| 2026-12-23T2007Z-0507363 | 0507363 | failed (exit 1) | failed (exit 1) | failed (exit 1) |
 | 2026-12-23T1841Z-cc7d7bb | cc7d7bb | 111 errors, 1257 untyped; gem 75 lines, 808 untyped, methods 130/318, ivars 41/123; renamable 112/318; free names 112/249; template refusals 0; free with tests 173/246 | 211 errors, 3631 untyped; gem 164 lines, 3567 untyped, methods 468/778, ivars 123/225; renamable 319/776; free names 319/641; template refusals 0; free with tests 395/637 | 1342 errors, 2861 untyped; gem 19 lines, 963 untyped, methods 249/540, ivars 13/60; renamable 290/542; free names 290/470; template refusals 0; free with tests 348/470 |
 | 2026-12-23T1651Z-4af637c | 4af637c | failed (exit 1) | failed (exit 1) | failed (exit 1) |
 | 2026-12-23T1311Z-aa3b616 | aa3b616 | 111 errors, 1257 untyped; gem 71 lines, 809 untyped, methods 130/318, ivars 41/123; renamable 112/318; free names 112/249; template refusals 0; free with tests 173/249 | 211 errors, 3631 untyped; gem 182 lines, 3569 untyped, methods 463/778, ivars 123/225; renamable 319/776; free names 319/641; template refusals 0; free with tests 394/641 | 1342 errors, 2861 untyped; gem 24 lines, 994 untyped, methods 230/540, ivars 13/60; renamable 290/542; free names 290/470; template refusals 0; free with tests 335/470 |
