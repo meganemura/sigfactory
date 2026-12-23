@@ -88,6 +88,30 @@ class CheckScriptsTest < Minitest::Test
     end
   end
 
+  # A Rake file may require its tasks from a `.rb` file, whatever its name.
+  # A name that Rake does not give main stays refused.
+  def test_a_file_that_defines_tasks_runs_on_main_with_rakes_dsl
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "app/services/order_tasks.rb"), <<~RUBY)
+        module OrderTasks
+        end
+
+        if defined?(Rake)
+          desc "Count the orders"
+          namespace :orders do
+            task count: :environment do
+              Order.cuont
+            end
+          end
+          dsc "Misspelled"
+        end
+      RUBY
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      assert_equal %w[8 11], out.lines.filter_map { _1[/order_tasks\.rb:(\d+):/, 1] }, out + err
+    end
+  end
+
   def test_a_rake_file_runs_on_main_with_rakes_dsl
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)

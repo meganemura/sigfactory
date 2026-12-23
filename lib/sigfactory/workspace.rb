@@ -250,6 +250,15 @@ module Sigfactory
     #: (Facts) -> bool
     def other_ruby?(facts) = facts.ruby != Inputs::RUBY
 
+    # Whether a checked file defines Rake's tasks: a Rake file, or a `.rb`
+    # file that calls `task` at its top level, which a Rake file requires.
+    # @rbs checked: Array[String]
+    #: (Array[String]) -> bool
+    def tasks?(checked)
+      checked.any? { RakeFiles.file?(_1) } ||
+        checked.any? { |path| path.end_with?(".rb") && RakeFiles::DEFINES.match?(File.read(File.join(@root, path), encoding: "UTF-8").scrub) }
+    end
+
     # Boots the app in a child process, reads its models, asks it about
     # each name the claims of the app's own signature files name, and
     # writes the facts. The child writes to a scratch file, and the facts
@@ -280,7 +289,7 @@ module Sigfactory
     # requires lists each file a checked file requires at its top.
     # @rbs requires: Array[String]
     #: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String]) -> Facts
-    def reflect(claims, declared = nil, referenced = nil, read = [], checked: [], helpers: test_requires, rake: checked.any? { RakeFiles.file?(_1) }, requires: own_requires(checked))
+    def reflect(claims, declared = nil, referenced = nil, read = [], checked: [], helpers: test_requires, rake: tasks?(checked), requires: own_requires(checked))
       reason = unbootable
       raise BootFailed.new(reason, "") if reason
       return read_text(declared, referenced, read, checked) if plain?
@@ -646,7 +655,7 @@ module Sigfactory
       # The facts follow the requires of the test helpers, which no input names.
       unrequired = libraries && current&.test_libraries&.map { [_1.feature, _1.helper] } != helpers
       # And whether a checked file is a Rake file, which no input names either.
-      rake = libraries && checked.any? { RakeFiles.file?(_1) }
+      rake = libraries && tasks?(checked)
       unraked = current && current.rake_files.nil? == rake
       # And the requires of the checked files, which are not all inputs.
       requires = own_requires(checked)

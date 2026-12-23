@@ -131,6 +131,12 @@ module Sigfactory
     # : (Facts) -> bool
     def other_ruby?: (Facts) -> bool
 
+    # Whether a checked file defines Rake's tasks: a Rake file, or a `.rb`
+    # file that calls `task` at its top level, which a Rake file requires.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> bool
+    def tasks?: (Array[String]) -> bool
+
     # Boots the app in a child process, reads its models, asks it about
     # each name the claims of the app's own signature files name, and
     # writes the facts. The child writes to a scratch file, and the facts
