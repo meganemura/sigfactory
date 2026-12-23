@@ -47,7 +47,7 @@ module Dashboard
   # Said only where a table shows such a count.
   def self.interface_note(samples)
     shown = samples.values.compact.any? do |sample|
-      %w[default body].any? { |setting| COLUMNS.any? { sample.dig(setting, _1.downcase.sub("returns", "results"), "interface").to_i.positive? } }
+      %w[default body interfaces].any? { |setting| COLUMNS.any? { sample.dig(setting, _1.downcase.sub("returns", "results"), "interface").to_i.positive? } }
     end
     return "" unless shown
 
@@ -107,6 +107,9 @@ module Dashboard
         <details class="trend"><summary>Experiment · infer types from method bodies</summary>
         <p>The same applications with <code>Sigfactory.infer_types = true</code>. These measurements stay separate from the defaults.</p>
         #{generation_table(samples, "body")}</details>
+        <details class="trend" open><summary>Experiment · add interfaces for parameters</summary>
+        <p>The same again with <code>SIGFACTORY_INTERFACES=1</code>, which is off unless you set it. A parameter whose class no call settles gets an RBS interface: the methods its method's body calls on it.</p>
+        #{generation_table(samples, "interfaces")}</details>
         #{interface_note(samples)}
         #{coverage(history)}
         <p>Default skeletons preserve method shapes. To fill in parameters we need evidence about callers. Dynamic dispatch can hide those callers, and a later write can invalidate a field type. Tracking these dependencies is an open research problem.</p>
