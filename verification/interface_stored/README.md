@@ -26,8 +26,8 @@ The lines are the same, but for the number that Steep gives a type variable in o
 
 1. **One store.** `@x = x`, or `@x, @y = x, y` with as many values as names, is the only write of `@x` in every class that self may be: the class, those above and below it, and the modules they mix in. `x` holds the caller's value there. `||=`, `&&=`, `+=`, a `rescue => @x`, and an attribute writer are other writes.
 2. **No write by name.** No text sets a variable of that name, or of a name it computes, on an object that may be one of these (`Outline.variable_sets`, as for the types of variables).
-3. **A reader is Ruby's own.** `x` or `self.x` reads the variable where `attr_reader :x` makes the method and nothing else may answer the name.
-4. **The method does not run again inside itself.** For a method other than `initialize`, the names it calls, and the names the app's defs of those names call, never lead back to its own name, and none of them passes `self` on. Otherwise the variable may hold the value of the second call when the first one reads it.
+3. **A reader is Ruby's own.** `x` or `self.x` reads the variable where `attr_reader :x` makes the method and nothing else may answer the name: no class above or below, no module of the app, and no def on one object or in a block.
+4. **The method does not run again inside itself.** For a method other than `initialize`, every place in every text that spells its name is looked at (`Mentions`): a call, a symbol, an alias, a word of a string of code. A place in no body of a class, or in a def that stands in none, refuses. A place in a def refuses where the run may reach that def: the names that the method calls, and the names that the app's defs of those names call, lead there, or Ruby or a library runs it by itself, as `to_s`, `method_missing`, or a callback that a class names. A call on a class of the app by its name, as `UserMailer.spam(user)`, is on no object that keeps a value. The method also hands `self` to nobody. Otherwise the variable may hold the value of the second call when the first one reads it.
 
 Points 1 and 2 are asked of the rules that decide the type of a variable. Each store gets a type that nothing else has, the type of the variable is decided from the writes as in every round, and the variable holds the parameter where that very type comes out. So a write that keeps a type away from a variable keeps the parameter away too.
 
@@ -71,7 +71,9 @@ It does not hold where something outside these texts reads the variables of the 
 
 By reading the list, about 9 parameters: `username`, `doc_path`, `line`, and the `name` and `text` of `Sound` among them.
 
-Four more things take the variable out:
+Every read of a variable of that name, and every call of its reader on self, in any text of the app, has to stand in one of those methods, or in the body of another class's own def. One in a block, in a string of code, in a def on one object, in a module, or in a file outside the check that opens the class takes the variable out.
+
+Four more things do:
 
 - A method of the class that gives the value back, since what its caller does with the answer is not followed.
 - A symbol or a string with the name of the variable or of its reader in a text that opens the class, as `delegate :title, to: :book` has.
@@ -96,7 +98,7 @@ This is a weaker sentence than one about every run of the body that has the para
 1. It never gives a new line at a caller. A caller that passes a value that may lack a method of S takes the interface away, also where that value surely lacks it.
 2. It is counted in a row of its own.
 3. It holds no type of a place: `File.join(@base, "blob")` says nothing yet, since no rule here shows that the class does nothing else with the value.
-4. Every run of `initialize` that ends keeps the value, and no class below has an `initialize` of its own that the checker may reach in its place. A public method that a class below answers itself asks only for what both ask.
+4. Every run of `initialize` that ends keeps the value, and no class below has an `initialize` of its own that the checker may reach in its place. A public method that a class below answers itself asks only for what both ask, and one that a class below makes private is not among them.
 
 What a class hands the variable on to is [an open question](../../docs/open-questions/stored-value-handed-on.md).
 

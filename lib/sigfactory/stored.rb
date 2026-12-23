@@ -50,7 +50,7 @@ module Sigfactory
     # @rbs @publics: ^(String) -> Array[String]
     # @rbs @texts: Array[String]
     # @rbs @mentions: Mentions
-    # @rbs @on_their_own: Set[Symbol]?
+    # @rbs @on_their_own: Set[[Symbol, bool]]?
     # @rbs @called: Hash[String, Set[Symbol]]?
     # @rbs @told: Hash[String, Set[Symbol]]?
     # @rbs @named: Hash[String, Array[Needs::Method]]?
@@ -285,7 +285,7 @@ module Sigfactory
     # The names of the instance methods that the app's modules define.
     #: () -> Set[Symbol]
     def modules
-      @modules ||= @methods.keys.filter_map { |key| (parts = key.partition("#"))[1] == "#" && module?(parts.fetch(0)) && parts.fetch(2).to_sym }.to_set #: Set[Symbol]
+      @modules ||= @methods.keys.map { _1.partition("#") }.select { |owner, side, _| !side.empty? && module?(owner) }.to_set { |_, _, name| name.to_sym }
     end
 
     #: (String owner) -> bool
@@ -460,24 +460,24 @@ module Sigfactory
       return true if by_itself?(name) || !method.node.parameters&.block.nil? || @mentions.made.include?(name) || @mentions.coded.include?(name)
       return true if @mentions.calls.fetch(name, []).any? { _1.spot.nil? || _1.loose }
 
-      reached = Set.new #: Set[Symbol]
+      reached = Set.new #: Set[[Symbol, bool]]
       waiting = [method] #: Array[Needs::Method]
       while (current = waiting.pop)
-        called = [] #: Array[Symbol]
+        called = [] #: Array[[Symbol, bool]]
         # `super` runs another def of the name, once.
-        above = [] #: Array[Symbol]
+        above = [] #: Array[[Symbol, bool]]
         Stored.each_node(current.node) do |node|
           return true if hands_on?(node) || (current.equal?(method) && node.is_a?(Prism::YieldNode))
 
           called.concat(names_in(node))
-          above << current.node.name if node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
+          above << [current.node.name, false] if node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
         end
-        return true if called.include?(name)
+        return true if called.include?([name, false])
 
         called.concat(above)
-        called.each { |each| waiting.concat(defs_named(each)) if reached.add?(each) }
+        called.each { |each, on_class| waiting.concat(defs_named(each, on_class)) if reached.add?([each, on_class]) }
       end
-      on_their_own.include?(name)
+      on_their_own.include?([name, false])
     end
 
     # Whether Ruby or a library may call a method of the name with no text
@@ -486,26 +486,30 @@ module Sigfactory
     #: (Symbol name) -> bool
     def by_itself?(name) = RubyCalls.may_call?(name) || name == :method_missing || name == :respond_to_missing?
 
-    #: (Symbol name) -> Array[Needs::Method]
-    def defs_named(name)
-      @named ||= @methods.values.flatten.group_by { _1.node.name.to_s }
-      @named.fetch(name.to_s, [])
+    # The defs that a call of a name may run. On a class of the app it runs
+    # one of the class itself, or of a module that may be one of its own.
+    # What a mailer does with the name runs on an object that it makes then.
+    #: (Symbol name, bool on_class) -> Array[Needs::Method]
+    def defs_named(name, on_class)
+      named = @named ||= @methods.values.flatten.group_by { _1.node.name.to_s }
+      found = named[name.to_s] || []
+      on_class ? found.select { |each| (parts = each.key.partition("#"))[1].empty? || module?(parts.fetch(0)) } : found
     end
 
     # Every name that the defs which run by themselves may call, and those
-    # that these call.
-    #: () -> Set[Symbol]
+    # that these call, each with whether it is called on a class.
+    #: () -> Set[[Symbol, bool]]
     def on_their_own
       @on_their_own ||= begin
-        found = Set.new #: Set[Symbol]
+        found = Set.new #: Set[[Symbol, bool]]
         waiting = @methods.values.flatten.select { |each| by_itself?(each.node.name) || @mentions.outside.include?(each.node.name) } #: Array[Needs::Method]
         while (current = waiting.pop)
           Stored.each_node(current.node) do |node|
-            names_in(node).each { |each| waiting.concat(defs_named(each)) if found.add?(each) }
+            names_in(node).each { |each, on_class| waiting.concat(defs_named(each, on_class)) if found.add?([each, on_class]) }
           end
         end
         found
-      end #: Set[Symbol]
+      end #: Set[[Symbol, bool]]
     end
 
     # Whether a node calls something that the text does not name, or gives
@@ -520,17 +524,19 @@ module Sigfactory
     #: (Prism::node? node) -> bool
     def constant?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
 
-    # The names of the methods that a node may call. A symbol may be the
-    # name of one, as `after(:save)` has.
-    #: (Prism::node node) -> Array[Symbol]
+    # The names of the methods that a node may call, each with whether it is
+    # called on a class of the app. A symbol may be the name of one, as
+    # `after(:save)` has.
+    #: (Prism::node node) -> Array[[Symbol, bool]]
     def names_in(node)
-      case node
-      when Prism::CallNode then [node.name]
-      when Prism::SymbolNode, Prism::StringNode then [node.unescaped.scrub.to_sym]
-      when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then [node.read_name, node.write_name]
-      when Prism::CallTargetNode then [node.name]
-      else []
-      end
+      found = case node
+              when Prism::CallNode then return [[node.name, @mentions.a_class?(node.receiver)]]
+              when Prism::SymbolNode, Prism::StringNode then [node.unescaped.scrub.to_sym]
+              when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then [node.read_name, node.write_name]
+              when Prism::CallTargetNode then [node.name]
+              else []
+              end #: Array[Symbol]
+      found.map { |name| [name, false] }
     end
   end
 end

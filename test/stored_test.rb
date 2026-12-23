@@ -129,6 +129,55 @@ class StoredTest < Minitest::Test
     assert_nil asked("class Q\n  def m(x)\n    @x = x\n    n\n    @x.upcase\n  end\n  def n = nil\nend\nclass P < Q\n  def n = @x = \"\"\nend\n", "Q#m x", below: { "P" => "Q" })
   end
 
+  # The method runs again through a place that names it in no plain call.
+  def test_a_method_that_runs_again_by_another_way
+    again = "def m(x)\n  @x = x\n  if @done.nil?\n    @done = 1\n    GO\n  end\n  @x.upcase\nend\n"
+    {
+      "again(\"\")" => ["alias again m", "alias_method :again, :m", "define_method(:again) { |y| m(y) }", "class_eval \"def again(y) = m(y)\"", "def method_missing(_, y) = m(y)"],
+      "\"\#{itself}\"" => ["def to_s = m(\"\")"],
+      "[*itself]" => ["def to_a = [m(\"\")]"],
+      "(case 1 when itself then 1 end)" => ["def ===(_) = m(\"\")"],
+      "(KEPT << itself) && HOOK.call" => ["KEPT = []\nHOOK = -> { KEPT.last.m(\"\") }"]
+    }.each do |go, all|
+      all.each do |more|
+        source = klass(again.sub("GO", go) + more)
+        assert_nil asked(source, "Q#m x"), source
+        assert_equal "", build(source).new.m(Blank.new), source
+      end
+    end
+    assert_equal ["upcase"], asked(klass(again.sub("GO", "other") + "def other = to_s\ndef third = m(1)"), "Q#m x")
+  end
+
+  # Another body answers the reader's name on some object of the class.
+  def test_a_reader_that_another_body_answers
+    read = "class Q\n  attr_reader :x\n  def m(x)\n    @x = x\n    self.x.title\n  end\nend\n"
+    assert_equal ["title"], asked(read, "Q#m x")
+    assert_nil asked("#{read}class P < Q\n  def x = \"\"\nend\n", "Q#m x", below: { "P" => "Q" })
+    assert_nil asked("#{read}class R\n  def go(all)\n    def all.x = \"\"\n  end\nend\n", "Q#m x")
+    assert_nil asked("#{read}module R\n  def x = \"\"\nend\n", "Q#m x")
+  end
+
+  # Something else than the methods of the class reads the variable.
+  def test_a_variable_that_is_read_elsewhere
+    kept = "class Q\n  attr_reader :x\n  def initialize(x) = @x = x\n  def read = @x.nil?\nend\n"
+    assert_equal [Interfaces::TOP], asked("#{kept}class R\n  def read = @x.title\nend\n", "Q#initialize x")
+    [
+      "class R\n  def go = Class.new(Q) { def cry = @x.title }\nend", "class R\n  def go = Class.new(Q) { def cry = x.title }\nend",
+      "class R\n  def go = Q.class_eval { def cry = @x.title }\nend", "ready { Q.class_eval { def cry = @x.title } }",
+      "module R\n  def cry = @x.title\nend", "class R\n  def go(all)\n    def all.cry = @x.title\n  end\nend",
+      "class R\n  def go = Q.class_eval(\"def cry = @x.title\")\nend", "class Q\n  def_delegators TO, :title\nend", "TO = :@x"
+    ].each { |more| refute_equal [Interfaces::TOP], asked("#{kept}#{more}\n", "Q#initialize x"), more }
+  end
+
+  # A class below takes the one public method that asks away.
+  def test_a_public_method_that_a_class_below_hides
+    kept = "class Q\n  def initialize(x) = @x = x\n  def one = @x.title\nend\n"
+    assert_equal %w[title kept], asked("#{kept}class P < Q\nend\n", "Q#initialize x", below: { "P" => "Q" })
+    ["private def one = @x.title", "private :one", "undef one", "undef_method :one"].each do |more|
+      assert_nil asked("#{kept}class P < Q\n  #{more}\nend\n", "Q#initialize x", below: { "P" => "Q" }), more
+    end
+  end
+
   # An object that the run makes keeps the value and is asked at once.
   def test_an_object_made_for_one_call
     made = "class R\n  def initialize(x) = @x = x\n  def call = @x.title\n  def maybe = rand > 2 ? @x.title : 1\nend\n"

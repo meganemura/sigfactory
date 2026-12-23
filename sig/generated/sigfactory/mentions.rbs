@@ -83,6 +83,11 @@ module Sigfactory
     # : (String name) -> String
     def last: (String name) -> String
 
+    # Whether a receiver is a class or a module that the app defines, which is
+    # no object that keeps a parameter.
+    # : (Prism::node? node) -> bool
+    def a_class?: (Prism::node? node) -> bool
+
     private
 
     # : (Prism::node tree) -> void
@@ -107,11 +112,6 @@ module Sigfactory
     # Whether a node is a list of words, or a splat of one.
     # : (Prism::node node) -> bool
     def words_alone?: (Prism::node node) -> bool
-
-    # Whether a receiver is a class or a module that the app defines, which is
-    # no object that keeps a parameter.
-    # : (Prism::node? node) -> bool
-    def a_class?: (Prism::node? node) -> bool
 
     # : (Prism::AliasMethodNode node) -> void
     def aliased: (Prism::AliasMethodNode node) -> void

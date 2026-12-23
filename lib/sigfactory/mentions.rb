@@ -93,6 +93,11 @@ module Sigfactory
     #: (String name) -> String
     def last(name) = name[/\w+\z/].to_s
 
+    # Whether a receiver is a class or a module that the app defines, which is
+    # no object that keeps a parameter.
+    #: (Prism::node? node) -> bool
+    def a_class?(node) = (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && @classes.include?(node.name.to_s)
+
     private
 
     #: (Prism::node tree) -> void
@@ -137,6 +142,15 @@ module Sigfactory
       when Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode then @reads[node.name] << around
       when Prism::AliasMethodNode then aliased(node)
       when Prism::SymbolNode then spell(node.unescaped, around)
+      when Prism::AssocNode
+        # The key of a hash names no method that someone runs by the name, as
+        # `task report: :environment` shows. It may still be read as one.
+        key = node.key
+        if key.is_a?(Prism::SymbolNode)
+          @calls[key.unescaped.scrub.to_sym] << around
+          walk(node.value, path, around, static)
+          return
+        end
       when Prism::StringNode, Prism::InterpolatedStringNode then text(node, around)
       when Prism::UndefNode then node.names.each { |each| @hidden[last(around.owner.to_s)] << each.unescaped.scrub.to_sym if each.is_a?(Prism::SymbolNode) }
       when Prism::CallTargetNode then @calls[node.name] << around
@@ -184,11 +198,6 @@ module Sigfactory
       node.is_a?(Prism::ArrayNode) && node.elements.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
     end
 
-    # Whether a receiver is a class or a module that the app defines, which is
-    # no object that keeps a parameter.
-    #: (Prism::node? node) -> bool
-    def a_class?(node) = (node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)) && @classes.include?(node.name.to_s)
-
     #: (Prism::AliasMethodNode node) -> void
     def aliased(node)
       made = node.new_name
@@ -210,14 +219,14 @@ module Sigfactory
     #: (Prism::StringNode | Prism::InterpolatedStringNode node, Around around) -> void
     def text(node, around)
       spell(node.unescaped, around) if node.is_a?(Prism::StringNode)
-      plain = (node.is_a?(Prism::StringNode) ? node.unescaped : node.parts.grep(Prism::StringNode).map(&:unescaped).join(" ")).scrub
+      plain = (node.is_a?(Prism::StringNode) ? node.unescaped : node.parts.map { _1.is_a?(Prism::StringNode) ? _1.unescaped : " " }.join).scrub
       code = plain.match?(/\bdef\b/)
       return unless code || plain.match?(/@[a-z_]/)
 
       (code && node.is_a?(Prism::InterpolatedStringNode) ? "#{plain} #{node.parts.map(&:slice).join.scrub}" : plain).scan(/@?[[:alpha:]_]\w*[?!]?/) do |word|
         word = word.to_s
         @variables << word.to_sym if word.start_with?("@")
-        @coded << word.to_sym
+        @coded << word.to_sym if code
       end
     end
   end

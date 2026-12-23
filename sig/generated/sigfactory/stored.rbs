@@ -60,7 +60,7 @@ module Sigfactory
 
     @mentions: Mentions
 
-    @on_their_own: Set[Symbol]?
+    @on_their_own: Set[[ Symbol, bool ]]?
 
     @called: Hash[String, Set[Symbol]]?
 
@@ -257,13 +257,16 @@ module Sigfactory
     # : (Symbol name) -> bool
     def by_itself?: (Symbol name) -> bool
 
-    # : (Symbol name) -> Array[Needs::Method]
-    def defs_named: (Symbol name) -> Array[Needs::Method]
+    # The defs that a call of a name may run. On a class of the app it runs
+    # one of the class itself, or of a module that may be one of its own.
+    # What a mailer does with the name runs on an object that it makes then.
+    # : (Symbol name, bool on_class) -> Array[Needs::Method]
+    def defs_named: (Symbol name, bool on_class) -> Array[Needs::Method]
 
     # Every name that the defs which run by themselves may call, and those
-    # that these call.
-    # : () -> Set[Symbol]
-    def on_their_own: () -> Set[Symbol]
+    # that these call, each with whether it is called on a class.
+    # : () -> Set[[Symbol, bool]]
+    def on_their_own: () -> Set[[ Symbol, bool ]]
 
     # Whether a node calls something that the text does not name, or gives
     # self to someone.
@@ -273,9 +276,10 @@ module Sigfactory
     # : (Prism::node? node) -> bool
     def constant?: (Prism::node? node) -> bool
 
-    # The names of the methods that a node may call. A symbol may be the
-    # name of one, as `after(:save)` has.
-    # : (Prism::node node) -> Array[Symbol]
-    def names_in: (Prism::node node) -> Array[Symbol]
+    # The names of the methods that a node may call, each with whether it is
+    # called on a class of the app. A symbol may be the name of one, as
+    # `after(:save)` has.
+    # : (Prism::node node) -> Array[[Symbol, bool]]
+    def names_in: (Prism::node node) -> Array[[ Symbol, bool ]]
   end
 end
