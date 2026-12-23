@@ -41,11 +41,10 @@ sigfactory は、起動した Rails アプリからモデルを読み取り、�
 Ruby 3.4 以上と Steep 2.1 が必要です。
 Rails 8.1.4.1 と SQLite で動作を確認しています。
 
-sigfactory はモデルを読むために `bin/rails runner` でアプリを起動します（`init`、`facts`、`rbs` と、facts が古いときの `check`）。
+sigfactory はモデルを読むために `bin/rails runner` でアプリを起動します（`init`、`facts`、`rbs` と、facts がないか古いときの `check`）。
 テーブルは `db/schema.rb` か `db/structure.sql` から読むので、Rails 8.1 以上で SQLite か PostgreSQL を使うアプリでは、データベースは止まっていてもかまいません。
 データベースに聞くのは、ビューや Active Record の知らない型のカラムのように、このファイルだけでは決まらないテーブルだけです。
 ほかのアダプターを使うアプリ、カラムの型が変わりうる形でアダプターに手を加えているアプリ、それより古い Rails のアプリでは、接続できるデータベースが必要です。
-`check --frozen` はアプリを起動しません。
 
 ## クイックスタート
 
@@ -69,13 +68,21 @@ Rails や他の gem のシグネチャは、起動したアプリから構造を
 アプリに `rbs_collection.yaml` がある場合はそのまま活用し、コレクションに含まれない部分だけを sigfactory が補います。
 
 `init` は最後に、コミットするファイルを示します（`Steepfile`、`config/sigfactory.rb`、`.sigfactory/`、`sig/sigfactory/`）。
-大きなアプリでは後ろの 2 つが数十 MB になり、その大半は facts です。
-アプリの分は `.sigfactory/facts.json` に、gem の分は `.sigfactory/facts/<gem 名>.json` に分かれています。
-これらをコミットすると、CI で `sigfactory check --frozen` を実行できます。
-`--frozen` はコミットされた facts とシグネチャを読み、アプリを起動しないので、データベースも要りません。
-facts やシグネチャが古いと終了コード 2 で終わるため、新しい facts が要る変更は、誰かが `sigfactory rbs` を実行して書かれたものをコミットするまで CI で失敗します。
-`.sigfactory/cache/` はなければ書き直されるので、git に入れなくてもかまいません。
-facts とシグネチャも git に入れない場合は、CI で `sigfactory check` の前に `sigfactory rbs` を実行します。
+`.sigfactory/` のうち git に入るのはベースラインだけです。
+アプリから読み取った facts（`.sigfactory/facts.json` と `.sigfactory/facts/`）は数十 MB になることがあり、なければ sigfactory が作り直すので、sigfactory が書く `.sigfactory/.gitignore` で git の対象から外しています。
+`sig/sigfactory/` のシグネチャは git に入れます。
+エディタ、コーディングエージェント、Steep 単体がアプリを起動せずに型を読めて、型の変化も差分で見えるからです。
+
+CI では `RAILS_ENV=development bundle exec sigfactory check --frozen` を実行します。
+アプリのテストと同じようにアプリを起動して facts を読み、シグネチャは書き換えません。
+環境は `sigfactory rbs` を実行するときと同じにします（指定しなければ `development` です）。
+`RAILS_ENV=test` ではルートや gem が変わり、シグネチャも変わるからです。
+コミットされたシグネチャが今のアプリから作られるものと違えば、終了コード 2 で終わります。
+そのため、新しいシグネチャが要る変更は、誰かが `sigfactory rbs` を実行して書かれたものをコミットするまで CI で失敗します。
+CI でアプリを起動したくない場合は、`.sigfactory/.gitignore` から `/facts.json` と `/facts/` を消して、facts もコミットします。
+そうすると `check --frozen` は、facts が古いときだけアプリを起動します。
+以前から facts をコミットしているアプリはそのまま使えます。
+やめる手順は[コマンドの説明](docs/commands/README.ja.md#facts-と-git)にあります。
 
 手動でセットアップする場合は、`sig` を読み込む `Steepfile` を用意して `sigfactory rbs` と `sigfactory check` を実行します。
 
@@ -272,7 +279,7 @@ sigfactory 独自の型はまだ付きません。
 | `sigfactory assumed [PATH ...]` | `check` が前提を置いて通した箇所（モデルのメソッドは保存済みのレコードで実行される、など）と、出荷する型それぞれの前提を一覧表示する。アプリで成り立たない前提があれば、その文を `config/sigfactory.rb` に `Sigfactory.does_not_hold "..."` と書き写すと、それに立つ型は untyped のままになる |
 | `sigfactory templates DIR` | アプリのテンプレートを、各行をテンプレートの同じ行に置いた Ruby として書き出す。型検査器が注釈をつけて読む Ruby ファイルも書き出し、型検査器が見つけた呼び出しを添える。リネームの道具が読む形（`templates.json`、コンパイルしたファイル、`noted/`、`calls.json`） |
 | `DIR` 内のルート | Rails 8 以降では `templates.json` の `routes` に変換先を記録し、ルートの定義行にアクションの呼び出しを置きます。`unsettled_routes` に変換できない宛先と理由を、各ビューの `default_render` に既定で表示するアクションを記録します。`check_templates` でルートも検査します。 |
-| `sigfactory checked [--frozen] DIR` | 同じものを書く。`--frozen` なら `check --frozen` と同じく記録済みの facts と署名を使う。ただしテンプレートは `check_templates` が on のときだけ。`check` がファイルの代わりに読むもの。Steepfile は検査に使うものに、アプリのすべての Ruby ファイル（テスト、`db/`、`config/`、Rake タスク、スクリプト）の検査を足したもので、リネームの道具がすべての呼び出しを見られる |
+| `sigfactory checked [--frozen] DIR` | 同じものを書く。`--frozen` なら `check --frozen` と同じく、コミット済みのシグネチャが今のアプリと合うかを確かめる。ただしテンプレートは `check_templates` が on のときだけ。`check` がファイルの代わりに読むもの。Steepfile は検査に使うものに、アプリのすべての Ruby ファイル（テスト、`db/`、`config/`、Rake タスク、スクリプト）の検査を足したもので、リネームの道具がすべての呼び出しを見られる |
 
 | `sigfactory facts [--json]` | アプリを起動してモデル情報を読み取り、`.sigfactory/facts.json` と `.sigfactory/facts/` に書き出す |
 

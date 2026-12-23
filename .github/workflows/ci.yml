@@ -207,17 +207,20 @@ jobs:
   # or an error is new, so a case main still fails does not stop a change
   # that leaves it as it was. Rows are cached by the code that wrote them,
   # so the side that shares the base's lib/, exe/, and lock is read from
-  # the cache main saved, and four machines share the rest.
+  # the cache main saved, and four machines share the rest. A push to main
+  # runs the same comparison in the Reviews workflow, which saves the rows,
+  # so it does not run here a second time.
   probes:
     needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    if: needs.changes.outputs.tests == 'true' && !(github.workflow == 'CI' && github.event_name == 'push')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         shard: [0, 1, 2, 3]
     env:
-      SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/../probe-cache
+      # A path with .. in it is one that actions/cache refuses with a warning.
+      SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/tmp/probe-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -233,8 +236,9 @@ jobs:
         run: bundle install
         env:
           BUNDLE_FROZEN: "true"
-      # A pull request keys its cache on the base it compares with, and a
-      # push on its own commit, which is the base of the next pull request.
+      # A pull request keys its cache on the base it compares with. The
+      # Reviews workflow saves each push to main under its own code, which is
+      # the base of the next pull request.
       - id: key
         env:
           EVENT: ${{ github.event_name }}
@@ -243,29 +247,57 @@ jobs:
           if [ "$EVENT" = pull_request ]; then side=HEAD^1; fi
           trees=$(for path in lib exe Gemfile.lock; do git rev-parse "$side:$path"; done | sha256sum | cut -c1-16)
           echo "trees=$trees" >> "$GITHUB_OUTPUT"
+      # A new case moves the ones after it to another shard, so each shard
+      # reads the rows of all four.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.SIGFACTORY_PROBE_CACHE }}
-          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-${{ github.sha }}
+          key: probes-0-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
           restore-keys: |
-            probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
-            probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-
+            probes-0-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
+            probes-0-${{ hashFiles('bin/probe') }}-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-1-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
+          restore-keys: |
+            probes-1-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
+            probes-1-${{ hashFiles('bin/probe') }}-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-2-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
+          restore-keys: |
+            probes-2-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
+            probes-2-${{ hashFiles('bin/probe') }}-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-3-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-any
+          restore-keys: |
+            probes-3-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
+            probes-3-${{ hashFiles('bin/probe') }}-
+      - run: touch "$RUNNER_TEMP/started"
       # scarp alone, as the other jobs of a push or a pull request check.
       - run: bundle exec bin/probe --checker scarp -j 4 --base HEAD^1 --shard ${{ matrix.shard }}/4 test/probes
+      # A row this run did not read belongs to other code. Saved again, the
+      # rows of every commit would pile up in each cache.
+      - if: always()
+        run: if [ -d "$SIGFACTORY_PROBE_CACHE" ]; then find "$SIGFACTORY_PROBE_CACHE" -name '*.json' ! -newer "$RUNNER_TEMP/started" -delete; fi
       # The rows are saved also when the job fails, so a rerun reads them.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always()
         with:
           path: ${{ env.SIGFACTORY_PROBE_CACHE }}
-          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-${{ github.sha }}
+          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-${{ github.sha }}-${{ github.run_attempt }}
 
   # The Verified RBS comparison of the shop: Lean checks the candidates,
   # the withdrawal, and the emitted overloads the Writer gives for the
-  # committed facts (verification/lean/selection.rb), and a false guard
+  # shop's facts (verification/lean/selection.rb), and a false guard
   # fails the job. A change to the Writer, the contracts, or the fixture
   # that the Lean models do not take would otherwise merge on green and
-  # show only as a failed coverage measurement after it. It reads the
-  # committed facts, so the shop's bundle is not installed. It runs on
+  # show only as a failed coverage measurement after it. It boots
+  # the shop once for the facts, so the shop's bundle is installed. It runs on
   # every pull request, docs only included, as the Lean side asked: the
   # gate is cheap next to the test job, and a skip would read as a pass.
   verified:
@@ -278,6 +310,11 @@ jobs:
         with:
           ruby-version: "3.4"
           bundler-cache: true
+      - name: Install the fixture's bundle
+        working-directory: test/fixture/shop
+        run: bundle install
+        env:
+          BUNDLE_FROZEN: "true"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.elan

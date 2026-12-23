@@ -6,7 +6,7 @@
 # classes, as `.sigfactory/results.json` holds them after a run with
 # infer_types on.
 #
-#   ruby verification/targets/slots.rb <results.json> <output folder> [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--signatures SIG_DIR] [--app DIR]
+#   ruby verification/targets/slots.rb <results.json> <output folder> [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--app DIR]
 #
 # It writes slots.json (the shape of the KPI group) and slots.tsv (one row
 # a cause). --roles names a tab-separated file of cause and owner, which
@@ -29,13 +29,6 @@
 # variable, and a method its run did not see typed, is counted as
 # unsplit, and the three add up to typed. Without the file gamma is null
 # with the reason, and never zero.
-#
-# A switch can type a method in the signatures with no decision of the
-# rounds, as SIGFACTORY_ATTRIBUTE_WRITER does for Ruby's own writer
-# (`[Value] (Value) -> Value`); results.json then holds no row for it, and
-# the slot would leave the total instead of counting as typed. With
-# --signatures (the app's sig/sigfactory), each such writer that
-# results.json does not hold counts as a typed result.
 #
 # A Rails app has db/ checked by default, so results.json holds a row for
 # each method of a migration. With --app (the app's folder) the slots of a
@@ -117,34 +110,6 @@ module Slots
   # there, or has it as its type. Such a slot stays among the untyped ones
   # with its cause, and is counted apart from the typed ones.
   def self.interface?(row) = !row["interface"].nil? || Sigfactory::InterfaceOnly.in?(row["type"])
-
-  WRITER = /\A\s*(?:%a\{[^}]*\}\s*)*def ([a-z_]\w*=): \[Value\] \(Value\) (?:\?\{[^}]*\}\s*)?-> Value\s*\z/
-  OWNER = /\A\s*(?:class|module) (::[\w:]+)/
-
-  # The instance writers the written signatures type `[Value] (Value) ->
-  # Value`, each as a typed method row. The writer declares every class
-  # and module by its full name, so a name line sets the owner of the defs
-  # under it.
-  def self.signature_writers(dir)
-    Dir.glob(File.join(dir, "**", "*.rbs")).sort.flat_map do |path|
-      owner = nil
-      File.foreach(path).filter_map do |line|
-        if (found = line.match(OWNER))
-          owner = found[1]
-          next
-        end
-        name = line[WRITER, 1]
-        { "owner" => owner, "name" => name, "singleton" => false, "type" => "[Value] (Value) -> Value" } if owner && name
-      end
-    end
-  end
-
-  # results.json with the typed writers of the signatures it does not hold.
-  def self.with_writers(results, writers)
-    held = results.fetch("methods", []).to_set { [_1["owner"], _1["name"], _1["singleton"] == true] }
-    added = writers.reject { held.include?([_1["owner"], _1["name"], false]) }.uniq { [_1["owner"], _1["name"]] }
-    results.merge("methods" => results.fetch("methods", []) + added)
-  end
 
   # The classes and modules that a text defines, by full name.
   def self.defined(node, nesting = [])
@@ -298,20 +263,18 @@ end
 if $PROGRAM_NAME == __FILE__
   roles = {}
   split = nil
-  writers = []
   ledger = nil
   app = nil
   OptionParser.new do |o|
-    o.banner = "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--signatures SIG_DIR] [--app DIR]"
+    o.banner = "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--app DIR]"
     o.on("--ledger FILE") { |file| ledger = Slots.ledger(File.read(file)) }
     o.on("--gamma FILE") { |file| split = JSON.parse(File.read(file)) }
-    o.on("--signatures DIR") { |dir| writers = Slots.signature_writers(dir) }
     o.on("--app DIR") { |dir| app = dir }
     o.on("--roles FILE") { |file| File.readlines(file, chomp: true).each { cause, role = _1.split("\t", 2); roles[cause] = role.to_s } }
   end.parse!(ARGV)
-  abort "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--signatures SIG_DIR] [--app DIR]" unless ARGV.size == 2
+  abort "usage: ruby verification/targets/slots.rb RESULTS_JSON OUTPUT_FOLDER [--ledger LEDGER_TSV] [--gamma SPLIT_JSON] [--roles FILE] [--app DIR]" unless ARGV.size == 2
   results, out = ARGV
-  rows = Slots.with_writers(JSON.parse(File.read(results)), writers)
+  rows = JSON.parse(File.read(results))
   rows = Slots.without_db(rows, app) if app
   report = Slots.report(rows, split, ledger)
   FileUtils.mkdir_p(out)

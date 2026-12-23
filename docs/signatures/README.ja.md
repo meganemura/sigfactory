@@ -146,6 +146,15 @@ Railties はそのインスタンスを `@application` に持ちます。
 起動後に動くコードがコントローラーに別の `respond_to` を与えるときも同じです。
 `respond_to` の戻り値は `untyped` のままです。
 
+アプリのタイムゾーンの時刻が返す値にも型が付きます。
+`Time.current` でも、時刻のカラムでも同じです。
+`year`、`hour`、`to_i` などは `() -> ::Integer`、`to_date` は `() -> ::Date` です。
+`strftime`、`iso8601`、`to_fs` などの書式は `::String` を返し、`past?`、`today?`、`before?` などの問い合わせは `bool` を返します。
+これらの本体は Ruby 自身の `Time` と `Date` のメソッドを呼ぶので、それに誰が答えるかも起動したアプリに尋ねます。
+型の根拠になるメソッドにアプリや gem が別の本体を与えたときと、`ActiveSupport::TimeWithZone` を継承するクラスがあるときは、`untyped` のままです。
+`placed_at - other` は、時刻を引くと Float、期間を引くと時刻になるので、`untyped` のままです。
+この型は、`Time.current` と同じく次の前提に頼っています。
+
 #### ライブラリが持つ値についての前提
 
 上に挙げた `Rails.application`、`request`、`response`、`flash`、`session`、`errors` の型と、`Time.zone`、`Time.current`、メーラーの `message`、Devise の `current_user` の型は、ライブラリが変数に持っている値の型です。
@@ -226,8 +235,9 @@ end
 
 `untyped` のまま残ったメソッドと変数は、`sigfactory untyped` が理由とともに示します。
 型は `.sigfactory/results.json` に、それが依存するもの(facts、アプリ自身の型定義ファイル、`Steepfile`、コレクションのロック、検査対象の各ファイル、sigfactory 自身のコード)から作ったキーとともに保存します。
-どれも変わっていなければ型検査器には何も聞かず、`sigfactory check --frozen` はファイルがコードと合わないときに止まります。
-facts と一緒にコミットしてください。
+どれも変わっていなければ型検査器には何も聞きません。
+このファイルは [facts と同じく](../commands/README.ja.md#facts-と-git) git に入れないキャッシュです。
+なければ `sigfactory check --frozen` がラウンドをもう一度行い、その結果とコミット済みのシグネチャを比べます。
 1 回の繰り返しは、検査対象の全ファイルの型検査 1 回で、scarp で検査するアプリでも Steep を使います。
 scarp はまだ `@x ||= value` の書き込みの型も、型のない引数がどのオーバーロードを選んだかも返さないためです。
 オープンソースの Rails アプリ 2 つでは、34 秒(3 回)と 171 秒(5 回)かかりました。

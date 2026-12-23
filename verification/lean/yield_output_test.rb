@@ -4,8 +4,9 @@ require_relative "../../lib/sigfactory"
 require_relative "yield_source"
 require "tmpdir"
 require "fileutils"
+require_relative "../../test/shop_facts"
 
-dir = File.expand_path("../../test/fixture/shop", __dir__)
+dir = ShopFacts.dir
 facts = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS))
 loader = RBS::EnvironmentLoader.new
 (facts.libraries&.loaded || []).each { loader.add(library: _1, version: nil) }

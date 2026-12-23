@@ -4,6 +4,7 @@
 require File.join(File.expand_path(ARGV.fetch(0)), "sigfactory")
 require "tmpdir"
 require "fileutils"
+require_relative "../../test/shop_facts"
 
 source = <<~RUBY
   class Checkout
@@ -19,7 +20,7 @@ source = <<~RUBY
     end
   end
 RUBY
-dir = File.expand_path("../../test/fixture/shop", __dir__)
+dir = ShopFacts.dir
 facts = Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS))
 loader = RBS::EnvironmentLoader.new
 (facts.libraries&.loaded || []).each { loader.add(library: _1, version: nil) }
