@@ -38,3 +38,16 @@ Condition 2 is open for the integration tests that have the helpers now. With `S
 ```bash
 BUNDLE_GEMFILE=<an app with Rails 8.1>/Gemfile bundle exec ruby verification/controller_test_routes/ways.rb [NAMES]
 ```
+
+## The owner of a method with a helper's name
+
+The rule as built takes a helper away when a text defines a method of its name, unless that method has an owner that is no test and no controller: a class of the app with no superclass, a record, a struct. `owners.rb` puts such a def in 48 places, each with a route of its own, runs a controller test in Rails 8.1, and holds the class of what the call gave against the declaration.
+
+```bash
+SIGFACTORY=<checkout> SHOP=<booted copy of the shop> ruby verification/controller_test_routes/owners.rb FOLDER [NAMES]
+```
+
+In 7 places the helper is declared as `String` and the call gives an Integer, for two reasons. 21 lose the helper rightly, 7 keep it rightly, and 6 lose it though the call gives the path. The other 7 (`extend` or `instance_eval(&block)` on the test itself, a def under a computed name) take every helper away, so run them in a group of their own.
+
+1. **The owner's name, and each name above it, is given by `class` alone.** With `Above = ActiveSupport::TestCase`, the body `class Above ... end` opens the test class. `Object.const_set(:Above, ActiveSupport::TestCase)` and `Up = ::Tested` inside a class do the same.
+2. **A def with a block between it and the class body has no known owner**, unless the call that takes the block is one the rule reads, as `Class.new` or `class_eval` on a constant. `def self.give = proc { def shelf_path = 1 }` gives the method to whoever runs the block.

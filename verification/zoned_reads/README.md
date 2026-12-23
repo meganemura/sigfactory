@@ -33,13 +33,13 @@ So the gates "a text makes such a time", "hands the class to something", and "`T
 
 ## What the built contract keeps
 
-`replaced.rb` asks the contract as it is built. It has 82 ways an app puts another body behind a method of a zoned time: on `Time`, `Comparable`, `DateAndTime::Calculations`, `Date`, and `TimeWithZone`, by `prepend`, `include`, `define_method`, an alias, a macro, a text of code, a computed name, a class below, an initializer. Ruby calls the method in a booted copy of the shop, and the type that `sigfactory rbs` writes for the same app is held against the class it gives.
+`replaced.rb` asks the contract as it is built. It has 90 ways an app puts another body behind a method of a zoned time: on `Time`, `Comparable`, `DateAndTime::Calculations`, `Date`, and `TimeWithZone`, by `prepend`, `include`, `define_method`, an alias, a macro, a text of code, a computed name, a class below, an initializer. Ruby calls the method in a booted copy of the shop, and the type that `sigfactory rbs` writes for the same app is held against the class it gives.
 
 ```bash
 SIGFACTORY=<checkout> SHOP=<booted copy of the shop> EACH=1 ruby verification/zoned_reads/replaced.rb FOLDER
 ```
 
-77 of the 82 lose the type. Five keep it and are wrong, all for one reason: the text writes the variable that holds the time.
+Against the contract as it was first built, 77 of the first 82 lose the type. Five keep it and are wrong, all for one reason: the text writes the variable that holds the time.
 
 - `zoned.instance_variable_set(:@time, value)` and `zoned.instance_variable_set(:@utc, value)`
 - `@time = value` in a block of `zoned.instance_eval`
@@ -52,3 +52,17 @@ Two more conditions:
 
 4. **No text writes `@time` or `@utc` of a zoned time in plain sight**, asked the way a reader's variable is asked in other contracts: a write on an object, in a text that `TimeWithZone` runs, or a writer macro on it.
 5. **A method that counts as Ruby's own has the original name that the conformance saw**: its own, or the alias that Ruby itself made, as `iso8601` for `xmlschema`.
+
+### After the fix
+
+With both conditions built, the five ways lose the type, and so does each reader that a gem's file replaces with one of Ruby's own bodies. Of eight more ways to write `@time` (a module that is included, one that extends, a proc run by `instance_exec`, a multiple write, a def at the top of a file), one is still wrong:
+
+```ruby
+class Object
+  def shift_it = @time = Struct.new(:year).new(:odd)
+end
+```
+
+The cause is older than the contract, and every shipped type of a value that a library keeps in a variable has it: `errors`, `request`, `response`, `Time.zone`, `Rails.application`. `Receivers.shared?` says that a write in `Object` lands on no object of a class whose ancestors it does not hold. The same write in `Kernel`, in `Comparable`, or at the top of a file takes the types away. Two classes are above every reader, and two more above every reader on a class's own object:
+
+6. **A write in `Object` or `BasicObject` lands on every reader, and one in `Module` or `Class` on every reader of a class's own object** (`Time.zone`, `Rails.application`).
