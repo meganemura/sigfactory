@@ -184,11 +184,6 @@ module Sigfactory
       end
     end
 
-    # Whether the research allowlist for a helper's write that no call on
-    # the view runs is on.
-    #: () -> bool
-    def self.helper_write_calls? = ENV["SIGFACTORY_HELPER_WRITE_CALLS"] == "1"
-
     # Whether a `respond_to` on self is a block the text settles, whose
     # every arm performs a response that renders no template. A missing
     # block, an arm with no block, a variant arm, a statement that is no
@@ -528,57 +523,9 @@ module Sigfactory
         helpers = members.flat_map(&:owners).uniq.flat_map do |owner|
           @facts.views.find { _1.owner == owner }&.helpers || []
         end
-        owners = members.flat_map(&:owners).uniq
         helpers.uniq.sort.find do |helper|
           body = @code.modules["::#{helper.delete_prefix("::")}"] or next false
-          body.defs.each_value.any? do |found|
-            Assigned::Code.writes(found.node).include?(name.to_sym) && !(ViewVariables.helper_write_calls? && unreached?(found.node.name, owners))
-          end
-        end
-      end
-
-      # Whether no call on a view of these owners can run the helper
-      # method (SIGFACTORY_HELPER_WRITE_CALLS=1), so its writes never land
-      # on that view. Every call of the name the texts and the templates
-      # hold must be settled: one on self or with no receiver in a
-      # template whose owners are none of these, or in a helper def that
-      # is itself unreached. A call with another receiver, one in a
-      # controller or any other class, one in a template with no owner,
-      # a second def of the name, a send or method that can reach it, and
-      # any symbol or string of the name keep the write. A cycle keeps it.
-      # Action View calls a route helper by a name it builds
-      # (polymorphic_url), and Ruby calls the methods every object has, so
-      # a name ending in _path or _url, or one Object answers, keeps it.
-      # Like the helper renders, this stands on Action View calling no
-      # other method of the app's helpers by a name of its own.
-      # @rbs method: Symbol
-      # @rbs owners: Array[String]
-      # @rbs seen: Set[Symbol]
-      #: (Symbol, Array[String], ?Set[Symbol]) -> bool
-      def unreached?(method, owners, seen = Set.new)
-        return false unless seen.add?(method)
-        return false if method.end_with?("_path", "_url") || Object.method_defined?(method) || Object.private_method_defined?(method)
-        return false if @facts.templates.any? { _1.code.nil? }
-        return false unless @code.modules.values.count { _1.defs.key?(method) } == 1 && @code.classes.values.none? { _1.defs.key?(method) }
-        return false if helper_opaque_reach?(method) || helper_named_elsewhere?(method)
-
-        helper_callers(method).all? do |caller|
-          call = caller.fetch(:call)
-          next false unless call.receiver.nil? || call.receiver.is_a?(Prism::SelfNode)
-
-          template = @by_path.fetch(caller.fetch(:path), nil)
-          if template
-            !template.owners.empty? && (template.owners & owners).empty?
-          else
-            node = caller.fetch(:def_node)
-            owner = caller.fetch(:owner)
-            next false unless node && owner && caller.fetch(:module)
-
-            found = @code.modules[owner]&.defs&.[](node.name)
-            next false unless found && found.path == caller.fetch(:path) && found.node.location.start_offset == node.location.start_offset
-
-            unreached?(node.name, owners, seen.dup)
-          end
+          body.defs.each_value.any? { Assigned::Code.writes(_1.node).include?(name.to_sym) }
         end
       end
 

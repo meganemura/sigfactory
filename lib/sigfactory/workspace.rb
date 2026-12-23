@@ -84,8 +84,6 @@ require_relative "captured_self"
 require_relative "view_variables"
 require_relative "bot_results"
 require_relative "void_results"
-require_relative "writer_calls"
-require_relative "accessor_callers"
 require_relative "kept_arguments"
 require_relative "memo_ends"
 require_relative "yielded_values"
@@ -1438,11 +1436,8 @@ module Sigfactory
         end
         # In a test file, a call with no receiver outside every class body
         # runs on the test, so it does not reach a library writer of a
-        # record. Research (SIGFACTORY_TEST_SELF=1), on the condition
-        # TEST_SELF, for a checked file; a file the check leaves out counts
-        # so in any case, as nothing read it before.
-        test_self = ENV["SIGFACTORY_TEST_SELF"] == "1" || others.key?(path)
-        bare = !(test_self && %w[spec test].include?(path.split("/").first))
+        # record. This stands for a file that the check leaves out.
+        bare = !(others.key?(path) && %w[spec test].include?(path.split("/").first))
         Outline.calls(text, writers - on_objects, bare_outside: bare).each { found[_1] ||= path }
         Outline.calls(text, on_objects.uniq, bare_outside: bare, classes:).each { found[_1] ||= path }
       end
@@ -3461,11 +3456,6 @@ module Sigfactory
         return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:), bounded: false)
       end
 
-      # Research (SIGFACTORY_UNSAVED_BODIES=1): the rounds read the code
-      # that runs before a row is written as `sigfactory check` reads it,
-      # with self a record that may not be saved, so a body that reads a
-      # column there gives what the column holds before the save.
-      project.unsaved_at(unsaved_notes(checked, facts)) if ENV["SIGFACTORY_UNSAVED_BODIES"] == "1"
       writer = Signatures::Writer.new(facts, declared, outlines, @contracts, written: writes, calls:)
       project.raise_ends(raise_ends(checked, facts, writer))
       sources = checked.to_h { |path| [path, code_text(path)] }
@@ -3529,9 +3519,6 @@ module Sigfactory
       reassigned = checked.to_h { |path| [path, Reassigned.scan(code_text(path))] }
       reads = checked.flat_map { |path| Outline.variable_reads(code_text(path)).map { |line, written, read| [path, line, written, read] } } #: Array[[String, Integer, String, String]]
       texts = by_own_names(checked.to_h { |path| [path, code_text(path)] })
-      accessor_sites = if ENV["SIGFACTORY_ACCESSOR_CALLERS"] == "1" && project.failed.empty?
-                         AccessorCallers.sites(texts, attributes, facts, closed_world_unread(checked))
-                       end
       hierarchy = receivers(texts.values, facts)
       # Research (SIGFACTORY_MACRO_SENDS=1): a send whose name is a
       # parameter every call of its method passes a literal for sends only
@@ -3866,7 +3853,6 @@ module Sigfactory
             type && write.within == "initialize" && !write.singleton ? write.with(type: type, input: nil) : write
           end
         end
-        counted = [] #: Array[[String, String]]
         reached = observed.map do |call|
           # An if keeps the block one value; `next call` made the checkers
           # read a break of the block type unsolved.
@@ -3884,16 +3870,6 @@ module Sigfactory
             by_macro && first ? call.with(arguments: [["sym", first[1]], *call.arguments.drop(1)]) : call
           end
         end
-        # Research: a call of Ruby's own writer stores its argument, and
-        # the checker reports no `@name =` for it (SIGFACTORY_WRITER_READS=1).
-        if ENV["SIGFACTORY_WRITER_READS"] == "1"
-          stored, counted = WriterCalls.decide(texts, reached, attributes)
-          assignments += stored.map { unfollowed_lines.include?([_1.path, _1.line]) ? _1.with(type: "untyped") : _1 }
-        elsif accessor_sites && !accessor_sites.empty?
-          direct = AccessorCallers.normalize(accessor_sites, reached)
-          stored, counted = WriterCalls.decide(texts, direct, accessor_sites.keys)
-          assignments += stored
-        end
         rows = results
         results = as_tuples(results, tuples, ->(tuple) { TupleEnds.kept?(tuple, rows, stored_calls) || TupleEnds.changed?(tuple, observed, assigned, passed) || TupleEnds.renamed?(tuple, observed, project.local_writes(typed), scopes) }) unless tuples.empty?
         results = as_records(results, records, twice, record_changes(observed, assigned, project.local_writes(typed), rows, keyed, handed, own, stored_calls, record_scopes)) unless records.empty?
@@ -3909,8 +3885,8 @@ module Sigfactory
         concerns.each { |row| written << [row.owner, row.name] }
         known = written.select { |owner, name| !owner.empty? && writer.declares_variable?(owner.delete_prefix("::"), name) }
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: decisions.variables, unchecked: unchecked,
-                                      ancestors: ancestors, hosted: (Workspace.patched(hierarchy, facts) if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"), mixins: hierarchy, counted: counted)
-        variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables, counted: counted)
+                                      ancestors: ancestors, hosted: (Workspace.patched(hierarchy, facts) if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"), mixins: hierarchy)
+        variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables)
         rooted = Workspace.written_by_every(assignments, attributes, everywhere)
         # A view's variable takes its controllers' types, so the writes the
         # checker does not see withhold the controllers' rows first.
@@ -4037,7 +4013,7 @@ module Sigfactory
           concerns.each { |row| written << [row.owner, row.name] }
           known = written.select { |owner, name| !owner.empty? && writer.declares_variable?(owner.delete_prefix("::"), name) }
           rows = Results.variables(assignments, declared: known, modules:, settled:, related:, attributes:, reads:, before: decisions.variables, ancestors:, mixins: hierarchy)
-          rows = Results.with_concerns(rows, assignments, concerns, hierarchy, known, attributes:, unchecked: {}, ancestors:, reads:, before: decisions.variables, counted: [])
+          rows = Results.with_concerns(rows, assignments, concerns, hierarchy, known, attributes:, unchecked: {}, ancestors:, reads:, before: decisions.variables)
           Workspace.mixed_writes(Workspace.set_writes(foreign_writes(rows), sets, related), assignments, mixins, modules)
         end #: ^(Array[Results::Assignment]) -> Array[Results::Variable]
         keeping = (Keeping.new(assignments: seen[2], readers:, decide:) if project.failed.empty?)
@@ -4962,17 +4938,6 @@ module Sigfactory
       nil
     end
 
-    # The lines where the checker reads self as a record that may not be
-    # saved, by path, as Project#unsaved_at takes them.
-    # @rbs checked: Array[String]
-    # @rbs facts: Facts
-    #: (Array[String], Facts) -> Hash[String, Hash[Integer, String]]
-    def unsaved_notes(checked, facts)
-      files = checked.to_h { [_1, code_text(_1)] }
-      notes, = Unsaved.notes(files, Unsaved.reached(files, facts.models))
-      notes.group_by(&:path).transform_values { |rows| rows.to_h { [_1.line, Signatures.unsaved(_1.owner.delete_prefix("::"))] } }
-    end
-
     # The research switches, each off unless set, that change what the
     # rounds decide. test/workspace_switches_test.rb holds every
     # `ENV["SIGFACTORY_..."]` of lib to this list, so a new switch cannot
@@ -5000,10 +4965,9 @@ module Sigfactory
     
     KEYED_SWITCHES = %w[
       SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
-      SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER SIGFACTORY_MACRO_SENDS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE
-      SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
-      SIGFACTORY_ACCESSOR_CALLERS
-      SIGFACTORY_UNSAVED_BODIES SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
+      SIGFACTORY_HANDED_ON SIGFACTORY_NEW_SHAPE SIGFACTORY_INTERFACES SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER SIGFACTORY_MACRO_SENDS SIGFACTORY_MODULE_VARIABLES
+      SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_WRITER_CALLS
+      SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_WIDENED_COLLECTIONS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 

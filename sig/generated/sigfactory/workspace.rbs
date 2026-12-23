@@ -1912,13 +1912,6 @@ module Sigfactory
     # : (String) -> Results::Decisions?
     def decisions: (String) -> Results::Decisions?
 
-    # The lines where the checker reads self as a record that may not be
-    # saved, by path, as Project#unsaved_at takes them.
-    # @rbs checked: Array[String]
-    # @rbs facts: Facts
-    # : (Array[String], Facts) -> Hash[String, Hash[Integer, String]]
-    def unsaved_notes: (Array[String], Facts) -> Hash[String, Hash[Integer, String]]
-
     # The research switches, each off unless set, that change what the
     # rounds decide. test/workspace_switches_test.rb holds every
     # `ENV["SIGFACTORY_..."]` of lib to this list, so a new switch cannot
