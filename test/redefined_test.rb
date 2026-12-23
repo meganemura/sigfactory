@@ -152,9 +152,6 @@ class RedefinedTest < Minitest::Test
   end
   # Each case leaves the def at line 2 to a later definition Ruby keeps.
   REPLACED = {
-    "def in a made class beside an include" => "module Box\n  def x = 1\nend\nkind = Class.new do\n  include Box\n  def x = 2\nend\nkind.new.x\n",
-    "def in a made class that extends itself" => "module Box\n  def x = 1\nend\nkind = Class.new do\n  extend Box\n  def self.x = 2\nend\nkind.x\n",
-    "def in a made Struct that includes a module it is given" => "module Box\n  def x = 1\nend\ndef make(mod)\n  kind = Struct.new(:y) do\n    include mod\n    def x = 2\n  end\n  kind.new.x\nend\n",
     "prepend named in a list" => "class Box\n  def x = 1\nend\n%i[prepend].each { Box.send(_1, M) }\n",
     "prepend on a receiver the text does not name" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:x) { 2 }\nend\npick.prepend(M)\n",
     "prepend on such a receiver of a module with a macro" => "class Box\n  def x = 1\nend\nmodule M\n  gives :x\nend\npick.prepend(M)\n",
@@ -235,6 +232,15 @@ class RedefinedTest < Minitest::Test
     "module_function of a name" => "module Box\n  def self.x = 1\n  def x = 2\n  module_function :x\nend\n",
     "delegate_missing_to" => "class Box\n  def method_missing(*) = 1\n  delegate_missing_to :other\nend\n"
   }.freeze
+
+  # No constant names such a class, but the module's method runs on its
+  # objects, where the class's own def answers first.
+  def test_a_def_of_a_class_made_from_nothing_counts_for_the_modules_that_its_block_mixes_in
+    ["Class.new do\n  include Box\n  def x = 2\nend", "Class.new do\n  extend Box\n  def self.x = 2\nend", "Struct.new(:y) do\n  include mod\n  def x = 2\nend",
+     "Class.new do\n  [Box].each { include(_1) }\n  def x = 2\nend"].each do |made|
+      assert_includes places("module Box\n  def x = 1\nend\ndef make(mod)\n  kind = #{made}\n  kind.new.x\n  7\nend\n").keys, [PATH, 2], made
+    end
+  end
 
   def test_each_later_definition_of_the_name_withdraws_the_def
     REPLACED.each do |label, text|
