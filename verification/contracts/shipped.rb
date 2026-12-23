@@ -881,18 +881,23 @@ module Contracts
       end
     end
 
-    # The Ruby files of a gem of the shop's lock that name the variable,
-    # by path.
+    # The Ruby files of a gem that name the variable, by path. A gem that
+    # the shop's lock lacks is read in every version the cache holds: a
+    # version nobody reviewed can only add a writer, and archived_files
+    # refuses a cache that lacks a reviewed one.
     def self.mentioning(lock, cache, name, variable)
-      gem = Inventory.packages(lock, cache).find { _1[:name] == name } or raise Refused, "the shop's lock holds no #{name}"
-      found = {}
-      Inventory.sources(File.join(cache, "#{gem.fetch(:id)}.gem")) do |path, entry|
-        next unless path.end_with?(".rb")
+      gem = Inventory.packages(lock, cache).find { _1[:name] == name }
+      ids = gem ? [gem.fetch(:id)] : Dir.glob("#{name}-[0-9]*.gem", base: cache).map { _1.delete_suffix(".gem") }.sort
+      raise Refused, "neither the shop's lock nor the cache holds #{name}: run `#{ARCHIVES}`" if ids.empty?
 
-        source = entry.read
-        found[path] = source if source.include?(variable)
+      ids.each_with_object({}) do |id, found|
+        Inventory.sources(File.join(cache, "#{id}.gem")) do |path, entry|
+          next unless path.end_with?(".rb")
+
+          source = entry.read
+          found[gem ? path : "#{path} of #{id}"] = source if source.include?(variable)
+        end
       end
-      found
     end
 
     # The lines of the tree that write the variable.
