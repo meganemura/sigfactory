@@ -3677,8 +3677,12 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       definitions = Redefined.definitions(whole)
       known.makes.merge(writer.makers(definitions))
       held = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
-      needs = Needs.new(texts, Interfaces.targets(calls, doubted, known), once: Interfaces.once(calls, whole), replaced: Interfaces.replaced(definitions, whole, held))
-      rows, refused = Interfaces.candidates(needs, known)
+      targets = Interfaces.targets(calls, doubted, known)
+      replaced = Interfaces.replaced(definitions, whole, held)
+      needs = Needs.new(texts, targets, once: Interfaces.once(calls, whole), replaced:)
+      any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
+                                                 narrowed: Interfaces.narrowed(calls, doubted), classes: Interfaces.classes(facts.namespaces.map(&:name), replaced))
+      rows, refused = Interfaces.candidates(needs, known, any)
       return refused if rows.empty?
 
       # Read only where a caller is refused, since it reads all of the code.
@@ -4143,15 +4147,21 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       FileUtils.mkdir_p(File.dirname(path))
       names = Interfaces.names(decisions.interfaces)
       needed = decisions.interfaces.select { Interfaces.at_every_call?(_1) }.filter_map { |each| (type = Interfaces.type(each, names)) && [[each.owner, each.method, each.parameter], type] }.to_h #: Hash[[String, String, String], String?]
+      free = decisions.interfaces.select { Interfaces.any?(_1) }.to_set { [_1.owner, _1.method, _1.parameter] } #: Set[[String, String, String]]
       # A row that the calls gave no type keeps its reason beside the
-      # interface: no call decided it.
+      # interface, or beside the mark that it takes any value: no call
+      # decided it.
       parameters = decisions.parameters.map do |each|
-        type = needed[[each.owner, each.method, each.parameter]]
-        type ? each.to_h.merge(interface: type) : each.to_h
+        spot = [each.owner, each.method, each.parameter] #: [String, String, String]
+        type = needed[spot]
+        if type then each.to_h.merge(interface: type)
+        elsif each.type.nil? && free.include?(spot) then each.to_h.merge(any: true)
+        else each.to_h
+        end
       end
       written = { key: key, methods: decisions.methods.map { |decision| decision.pure ? decision.to_h : decision.to_h.except(:pure) }, variables: decisions.variables.map(&:to_h),
                   parameters: parameters, hypotheses: @hypotheses } #: Hash[Symbol, untyped]
-      written[:interfaces] = decisions.interfaces.map { |each| each.to_h.merge(given: each.given.map(&:to_h)) } unless decisions.interfaces.empty?
+      written[:interfaces] = decisions.interfaces.map { |each| each.to_h.merge(given: each.given.map(&:to_h), **(Interfaces.any?(each) ? { any: true } : {})) } unless decisions.interfaces.empty?
       text = JSON.pretty_generate(written)
       File.write(path, "#{text}\n")
     end
