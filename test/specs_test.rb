@@ -430,6 +430,9 @@ class SpecsTest < Minitest::Test
       "def x = 1" => "defines x in a block or a def #{may}",
       "ex.instance_exec { extend Loud }" => "calls instance_exec #{may}",
       "allow(ex.example_group_instance).to receive(:x)" => "calls example_group_instance #{may}",
+      "ex.example_group.prepend(Loud)" => "calls example_group #{may}",
+      "ex.public_send(:example_group).prepend(Loud)" => "names example_group #{may}",
+      "RSpec.world.example_groups.each { |group| group.prepend(Loud) }" => "calls example_groups #{may}",
       "allow(ex.instance_variable_get(:@example_group_instance)).to receive(:x)" => "names example_group_instance #{may}",
       "allow_any_instance_of(self.class).to receive(:x)" => "calls allow_any_instance_of #{may}",
       "reset; Cache.extend(Loud); expect([1]).to include(1); self.class.name; puts self.class.name" => nil
@@ -443,8 +446,9 @@ class SpecsTest < Minitest::Test
     assert_nil changes.("RSpec.shared_context \"desk\" do\n  def desk = 1\nend\nRSpec.describe \"a\" do\n  before { extend Loud }\nend\n")
     # In the file of the let, by any name.
     own = ->(body) { Sigfactory::Outline.lets("RSpec.describe \"a\" do\n  let(:x) { 1 }\n  before { |ex| #{body} }\nend\n", path: "spec/a_spec.rb").first&.last }
-    assert_match(/gives the example as a value/, own.("allow(ex.example_group_instance).to receive(:x)").to_s)
-    assert_match(/gives the example as a value/, own.("allow(ex.instance_variable_get(\"@example_group_instance\")).to receive(:x)").to_s)
+    assert_match(/gives the example or its class as a value/, own.("allow(ex.example_group_instance).to receive(:x)").to_s)
+    assert_match(/gives the example or its class as a value/, own.("spoil(ex.example_group)").to_s)
+    assert_match(/gives the example or its class as a value/, own.("allow(ex.instance_variable_get(\"@example_group_instance\")).to receive(:x)").to_s)
     assert_match(/hands the class of the example/, own.("allow_any_instance_of(self.class).to receive(:x)").to_s)
     assert_nil own.("puts self.class.name")
     refute Sigfactory::Outline.prepends_to_groups?("RSpec.configure { |config| config.include Helpers }")

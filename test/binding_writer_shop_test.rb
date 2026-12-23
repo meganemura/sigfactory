@@ -38,5 +38,11 @@ class BindingWriterShopTest < Minitest::Test
     File.write(File.join(dir, "config/initializers/frames.rb"), "require #{File.join(outside, "frames.rb").inspect}\n")
     assert_equal "untyped", total.call
     assert_equal "frames frames.rb:2", facts.call
+
+    # The text of a module does not say that a Proc includes it.
+    File.write(File.join(outside, "frames.rb"), "module Frames\n  def clear = binding.local_variable_set(:size, nil)\n  def self.run(&block) = block.clear\nend\nProc.include(Frames)\n")
+    File.write(File.join(dir, "config/initializers/frames.rb"), "# The library changed.\n", mode: "a")
+    assert_equal "untyped", total.call
+    assert_equal "frames frames.rb:2", facts.call
   end
 end

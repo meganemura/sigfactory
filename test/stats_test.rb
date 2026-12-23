@@ -76,6 +76,26 @@ class StatsTest < Minitest::Test
     assert_nil cov.reason
   end
 
+  def test_a_call_on_a_value_known_by_its_needs_is_counted_apart
+    calls = [
+      { "kind" => "typed", "receiver_type" => "::Order" },
+      { "kind" => "typed", "receiver_type" => "::Ships::_Needs_label" },
+      { "kind" => "typed", "receiver_type" => "::_NeedsReview" },
+      { "kind" => "untyped", "receiver_type" => "untyped" }
+    ]
+    cov = Sigfactory::Stats.call_coverage([{ "path" => "app/a.rb", "status" => "typed", "calls" => calls }])
+
+    assert_equal [2, 1, 1, 4], [cov.typed, cov.interface, cov.untyped, cov.total]
+    assert_in_delta 50.0, cov.percentage
+  end
+
+  def test_a_result_known_by_its_needs_has_no_type
+    rbs = "class A\n  interface _Needs_label\n    def label: (?) -> untyped\n  end\n  def x: () -> _Needs_label\n  def y: () -> ::Integer\nend\n"
+    cov = Sigfactory::Stats.type_coverage({ "a.rb" => "class A\n  def x = 1\n  def y = 1\nend\n" }, [rbs])
+
+    assert_equal [1, 2], [cov.typed, cov.total]
+  end
+
   def test_call_coverage_flags_incomplete_runs_and_empty_vs_zero
     partial = Sigfactory::Stats.call_coverage([
       { "path" => "app/a.rb", "kind" => "ruby", "status" => "typed", "calls" => [{ "kind" => "typed" }, { "kind" => "error" }] },
@@ -157,6 +177,7 @@ class StatsTest < Minitest::Test
         typed: 5, total: 10, percentage: 50.0, reason: nil, files: 3, note: Sigfactory::Stats::TYPE_NOTE
       ),
       call_coverage: Sigfactory::Stats::CallCoverage.new(
+        interface: 0,
         typed: 80, untyped: 15, error: 5, total: 100, percentage: 80.0, reason: nil, files: 3, unread: 0, incomplete: false
       ),
       verified_coverage: Sigfactory::Stats::VerifiedCoverage.new(

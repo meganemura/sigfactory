@@ -104,4 +104,64 @@ class LineAdviceTest < Minitest::Test
     assert_equal "only its own class calls it: write the line in sig/; private alone gives no type, as the calls pass untyped values",
                  found.fetch("Label#keep").fetch("advice")
   end
+
+  SHELF = <<~'RUBY'
+    class Book
+      def title = "Ruby"
+      def pages = 3
+    end
+
+    class Leaflet
+      def title = "Sale"
+    end
+
+    class Shelf
+      def initialize(book)
+        @book = book
+      end
+
+      def label = @book.title.strip
+
+      def thick? = @book.pages.positive?
+    end
+
+    class Printer
+      def print(item, sheet, thing)
+        copy = item
+        copy.title.strip
+        sheet.each { |line| line.pages.round }
+        thing.zorp
+      end
+
+      def show(work) = cover(work)
+
+      private
+
+      def cover(work)
+        work.pages.round
+      end
+    end
+  RUBY
+
+  def test_a_class_with_every_method_the_code_calls_is_suggested
+    found = rows(SHELF)
+    shelf = found.fetch("Shelf#initialize")
+    assert_equal({ "book" => %w[pages title] }, shelf.fetch("asks"))
+    assert_equal({ "book" => %w[Book] }, shelf.fetch("candidates"))
+    assert_equal "def initialize: (untyped book) -> void", shelf.fetch("signature")
+    assert_equal %w[Book], found.fetch("Printer#show").fetch("candidates").fetch("work")
+  end
+
+  def test_what_is_made_from_a_value_does_not_count_as_the_value
+    printer = rows(SHELF).fetch("Printer#print")
+    assert_equal({ "item" => %w[title], "sheet" => %w[each], "thing" => %w[zorp] }, printer.fetch("asks"))
+    assert_equal({ "item" => %w[Book Leaflet] }, printer.fetch("candidates"))
+  end
+
+  def test_the_suggestion_is_printed_as_a_question
+    row = Sigfactory::LineAdvice::Row.new(count: 1, method: "Shelf#initialize", path: "lib/shelf.rb", line: 2, parameters: %w[book], use: "constructor",
+                                          passes: "untyped", signature: "def initialize: (untyped book) -> void",
+                                          asks: { "book" => %w[pages title] }, candidates: { "book" => %w[Book Leaflet] })
+    assert_equal "    is book a Book or Leaflet? the code calls pages, title on it", row.to_s.lines.last
+  end
 end

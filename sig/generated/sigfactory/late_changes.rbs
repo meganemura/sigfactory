@@ -33,6 +33,23 @@ module Sigfactory
 
     STATE_WRITERS: Set[Symbol]
 
+    # What gives a model another default scope, which may group its relation
+    # or extend it with a module, and the name such a change is noted by.
+    SCOPE_WRITERS: Set[Symbol]
+
+    DEFAULT_SCOPE: String
+
+    # What gives a relation other columns in place. The relation keeps its
+    # type, so each record that it gives after that is one of the model to a
+    # signature, and holds nil or another value under the name of a column.
+    # No text shows which objects are the same relation, so the name counts
+    # wherever a text spells it. `merge!` is a name of a Hash too, so it
+    # counts where it takes a relation of other columns, or a hash of them.
+    PROJECTS: Set[Symbol]
+
+    # The keys that merge! takes in place of a relation, and refuses others.
+    MERGED_KEYS: Set[String]
+
     # Calls that give a constant another value or take it away.
     CONSTANT_CALLS: Array[Symbol]
 
@@ -82,33 +99,35 @@ module Sigfactory
 
     NO_CLASS: Array[String]
 
-    @texts: Hash[String, String]
+    # the names that a method makes from the ones it is given
+    @made: Hash[Symbol, Array[String]]
 
-    @names: Set[String]
-
-    @columns: Array[String]
-
-    @models: Hash[String, Array[String]]
-
-    @trees: Hash[String, Prism::Node]
-
-    @written: Set[String]
-
-    @passing: Set[Symbol]
-
-    @own: Set[Symbol]
-
-    @found: Array[Redefined::Definition]
-
-    @path: String
+    @spelled: Hash[String, Array[String]]
 
     # the call whose string is read as code
     @at: Prism::Node?
 
-    @spelled: Hash[String, Array[String]]
+    @path: String
 
-    # the names that a method makes from the ones it is given
-    @made: Hash[Symbol, Array[String]]
+    @merging: bool
+
+    @found: Array[Redefined::Definition]
+
+    @own: Set[Symbol]
+
+    @passing: Set[Symbol]
+
+    @written: Set[String]
+
+    @trees: Hash[String, Prism::Node]
+
+    @models: Hash[String, Array[String]]
+
+    @columns: Array[String]
+
+    @names: Set[String]
+
+    @texts: Hash[String, String]
 
     # names are the ones that the models have a column, an association, or a
     # scope of, and columns those of columns. models gives, for each class or
@@ -166,6 +185,9 @@ module Sigfactory
     # : (Array[Prism::Node]) -> Array[String]
     def patterns: (Array[Prism::Node]) -> Array[String]
 
+    # : (Prism::Node) -> Regexp?
+    def shape: (Prism::Node) -> Regexp?
+
     # The nodes and all below them, but the code of a block or a lambda
     # where code is false: what it does is read where it stands.
     # @rbs nodes: Array[Prism::Node]
@@ -205,12 +227,21 @@ module Sigfactory
     # : (Array[Prism::Node], Frame) -> bool
     def from_caller?: (Array[Prism::Node], Frame) -> bool
 
+    # What gives the name back as it was: `name.to_s.pluralize` is another one.
+    KEEPS: Array[Symbol]
+
     NAME_PARTS: Array[singleton(Prism::Node)]
 
     # @rbs node: Prism::CallNode
     # @rbs frame: Frame
     # : (Prism::CallNode, Frame) -> void
     def visit_call: (Prism::CallNode, Frame) -> void
+
+    # Whether the call gives its receiver other columns in place. A class is
+    # no relation, and neither is what a method of the app's by the name is
+    # called on with no receiver.
+    # : (Prism::CallNode) -> bool
+    def projects?: (Prism::CallNode) -> bool
 
     # A literal string that a call runs as code is read as code there.
     # : (Prism::CallNode, Prism::Node?, Frame) -> void
@@ -228,10 +259,14 @@ module Sigfactory
     # : (Prism::Node?) -> bool
     def macro?: (Prism::Node?) -> bool
 
-    # The names that a macro is handed. Where its text computes one, it may
-    # be any that the file spells, as in `%i[placed_at].each { enum(_1) }`.
-    # : (Array[Prism::Node]) -> Array[String]
-    def handed: (Array[Prism::Node]) -> Array[String]
+    # The names that a macro is handed. One that the text computes may be any
+    # where on holds the models it is called on, since a text can build a
+    # name that it spells nowhere. On any other value it is one that the file
+    # spells: `serializer.serialize(order)` would else take every column.
+    # @rbs arguments: Array[Prism::Node]
+    # @rbs on: Array[String]?
+    # : (Array[Prism::Node], ?Array[String]?) -> Array[String]
+    def handed: (Array[Prism::Node], ?Array[String]?) -> Array[String]
 
     # : () -> Array[String]
     def file_names: () -> Array[String]
@@ -261,10 +296,16 @@ module Sigfactory
     # : (Prism::ConstantReadNode | Prism::ConstantPathNode, Frame) -> Array[String]?
     def constant_reached: (Prism::ConstantReadNode | Prism::ConstantPathNode, Frame) -> Array[String]?
 
+    # A relation outlives the boot, so the change counts where the boot ran
+    # it too: it is not settled.
+    # : (Prism::Node) -> void
+    def projected: (Prism::Node) -> void
+
     # @rbs node: Prism::Node
     # @rbs owners: Array[String]?
     # @rbs names: Array[String]?
-    # : (Prism::Node, Array[String]?, Array[String]?) -> void
-    def note: (Prism::Node, Array[String]?, Array[String]?) -> void
+    # @rbs settled: bool
+    # : (Prism::Node, Array[String]?, Array[String]?, ?settled: bool) -> void
+    def note: (Prism::Node, Array[String]?, Array[String]?, ?settled: bool) -> void
   end
 end

@@ -36,13 +36,15 @@ module KeepSamples
   end
 
   # Only the fields the page reads, each checked: the sample was written by
-  # a job that ran the app's own code.
+  # a job that ran the app's own code. "interface" counts what is known
+  # only by the methods it needs, which "typed" leaves out; a sample from
+  # before it was counted has no such key.
   def self.line(app, sample)
     row = { "target" => app, "at" => Time.iso8601(sample.fetch("at")).utc.iso8601,
             "sha" => commit(sample.fetch("sha")), "pin" => commit(sample.fetch("pin")), "files" => Integer(sample.fetch("files")) }
     SETTINGS.each do |setting, key|
       found = sample[key] or next
-      row[setting] = COUNTS.to_h { |name| [name, found.fetch(name).slice("typed", "total").transform_values { |n| Integer(n) }] }
+      row[setting] = COUNTS.to_h { |name| [name, found.fetch(name).slice("typed", "interface", "total").transform_values { |n| Integer(n) }] }
       row[setting]["partial"] = found["partial"] ? true : false
     end
     row
