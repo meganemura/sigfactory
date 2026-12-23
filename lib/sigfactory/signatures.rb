@@ -260,6 +260,8 @@ module Sigfactory
                       "or the root is no Pathname, so it stays untyped",
       "rails_environment" => "sigfactory types it as Active Support's own class of an environment, and here Rails.env is another object, " \
                              "or something put a method or a module on it, so it stays untyped",
+      "content_sanitizer" => "sigfactory types it as a safe list sanitizer of rails-html-sanitizer, and here Action Text holds another object, something put a method on it, " \
+                             "or a text writes its class variable, so it stays untyped",
       "migration_tables" => "sigfactory types its block with what the adapter of the app's database makes, and the booted app does not settle one adapter " \
                             "(its database configurations name several, its migration strategy is not Active Record's own, its adapter picks a compatibility behavior of its own, or its adapter makes tables with code sigfactory did not read), " \
                             "so it stays untyped",
@@ -3329,7 +3331,8 @@ module Sigfactory
       # of `map(&:to_s)`, and then looks for the first method itself. given
       # holds the last names of the modules that code gives to objects of
       # classes that no fact names, or nil for any (ReplacedCalls#given): the
-      # class of such an object may answer any name first. The last argument of
+      # class of such an object may answer any name first. A module's own object
+      # is none of them. The last argument of
       # the answer says that the object may be of any class.
       # @rbs overrides: Overrides
       # @rbs ran: ^(Redefined::Definition) -> bool
@@ -3359,7 +3362,7 @@ module Sigfactory
                 "#{first[0]}#{first[1] ? "." : "#"}#{name}"
               else
                 found = seen || Set.new #: Set[[String, bool]]
-                open = (anything && !outside?(owner)) || loose.include?(own) || holders.fetch(own, Set.new).intersect?(loose) || (namespace_named(owner)&.kind == "module" && (given.nil? || given.include?(last_name(owner))))
+                open = (anything && !outside?(owner)) || loose.include?(own) || holders.fetch(own, Set.new).intersect?(loose) || (!singleton && namespace_named(owner)&.kind == "module" && (given.nil? || given.include?(last_name(owner))))
                 overrides.unlisted(name, above | beside, ->(one, side) { listed.(one, side, name) || found.include?([one, side]) }, ran, of_class: !any && (singleton || other_class?(owner))) || (overrides.anywhere(name) if open)
               end
           end
@@ -3549,18 +3552,21 @@ module Sigfactory
       end
 
       # A method of the name in a module that a text mixes into a value: the
-      # value may be a class below the owner, or an object of it. A module that
-      # the owner holds already moves ahead of it only by a prepend.
+      # value may be a class below the owner, or an object of it. A class that
+      # the text has just made is below no other class than Object, and a module
+      # that the owner holds already moves ahead of it only by a prepend.
       # @rbs owner: String
       # @rbs name: String
       # @rbs overrides: Overrides
       #: (String, String, Overrides) -> String?
       def spread_ahead(owner, name, overrides)
-        return if overrides.spread.empty?
+        spread = overrides.spread
+        spread = overrides.fresh.merge(spread) if OBJECT_ANCESTORS.include?(owner) || namespace_named(owner)&.kind != "class"
+        return if spread.empty?
 
         own = [owner, *ancestors_of(owner, false).map(&:first)].to_set { last_name(_1) }
-        any = overrides.spread.fetch(nil, nil)
-        found = overrides.spread.find do |mixed, _|
+        any = spread.fetch(nil, nil)
+        found = spread.find do |mixed, _|
           next if mixed.nil? || mixed == last_name(owner) || (own.include?(mixed) && !overrides.spread_first.include?(mixed))
 
           places = namespaces_by_last.fetch(mixed, [mixed])

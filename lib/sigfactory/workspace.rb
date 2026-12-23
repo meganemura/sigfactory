@@ -4322,7 +4322,7 @@ module Sigfactory
       widened = Widened.new
       apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
-      shapes = call_shapes(texts, facts)
+      shapes = call_shapes(texts, facts, every_text, writes)
       replaced = Replaced.writes(code, facts.controllers)
       lets = memoized(texts, facts).map { |path, owner, name, line, refused| [path, owner, name, line, refused || named[[path, line]]] } #: Array[[String, String, String, Integer, String?]]
       # The readers whose value the checker takes to stand (RepeatedReads).
@@ -6122,22 +6122,48 @@ module Sigfactory
     SHAPED_TYPE = "::ActionController::Parameters"
 
     # The defs of the checked files whose one exit is a call shape, keyed by
-    # path and line, where a shipped contract that types permit stands in
-    # the app.
+    # path and line, where the shipped contracts that type permit, and each
+    # call after the shape, stand in the app, and no code gives one of them
+    # another body after the boot (written, as written_variables keys it).
+    # A shape says Parameters since no other value of a request answers
+    # permit, so it is none where an object of the app may (answers_permit?).
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    #: (Hash[String, String], Facts) -> Hash[[String, Integer], CallShapes::Found]
-    def call_shapes(texts, facts)
-      typing = @contracts.select { |contract| contract.typed.any? { [_1.owner, _1.name] == SHAPED_MEMBER } }
-      return {} unless Contracts.standing(typing, facts.bodies).any?(&:stands?)
+    # @rbs every_text: Hash[String, String]
+    # @rbs written: Hash[String, String]
+    #: (Hash[String, String], Facts, Hash[String, String], Hash[String, String]) -> Hash[[String, Integer], CallShapes::Found]
+    def call_shapes(texts, facts, every_text, written)
+      owner, permit = SHAPED_MEMBER
+      stands = Hash.new do |known, name|
+        typing = @contracts.select { |contract| contract.typed.any? { _1.owner == owner && _1.name == name } }
+        known[name] = !written.key?("#{owner}##{name}") && Contracts.standing(typing, facts.bodies).any?(&:stands?)
+      end #: Hash[String, bool]
+      return {} unless stands[permit]
 
       found = {} #: Hash[[String, Integer], CallShapes::Found]
       texts.each do |path, text|
         next unless Project.ruby?(path)
 
-        CallShapes.scan(text).each { found[[path, _1.line]] = _1 }
+        CallShapes.scan(text).each { |each| found[[path, each.line]] = each if each.through.all? { stands[_1] } }
       end
-      found
+      found.empty? || answers_permit?(every_text) ? {} : found
+    end
+
+    # Whether an object of the app may answer permit: a text defines it on
+    # whatever object, spells it as a name, which `scope :permit` and other
+    # makers of methods take, or has a method_missing. One that
+    # delegate_missing_to makes hands the name to an object that needs one of
+    # these to answer it.
+    # @rbs every_text: Hash[String, String]
+    #: (Hash[String, String]) -> bool
+    def answers_permit?(every_text)
+      permit = SHAPED_MEMBER.last
+      naming = every_text.select { |_, text| text.include?(permit) || text.include?("method_missing") }
+      return true if naming.each_value.any? { |text| text.include?(permit) && Outline.literals([Prism.parse(text).value]).include?(permit) }
+
+      definitions = Redefined.definitions(naming)
+      definitions.any? { _1.names&.include?("method_missing") && !_1.label.start_with?("delegate_missing_to") } ||
+        !ClosedWorld.defined_names(definitions, naming, [permit]).empty?
     end
 
     # A body the checker left untyped takes the shape's type where every

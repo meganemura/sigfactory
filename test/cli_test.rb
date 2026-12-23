@@ -211,7 +211,7 @@ class CLITest < Minitest::Test
         mail: 2 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         rack: 7 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         rack-session: 3 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
-        rails-html-sanitizer: 4 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
+        rails-html-sanitizer: 20 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         railties: 11 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
         sqlite3: 3 classes and modules that no signature the app reads declares, written untyped as the booted app reports them
           sigfactory has no type of its own for them yet; sigfactory untyped --all lists each
@@ -219,7 +219,7 @@ class CLITest < Minitest::Test
 
       status, all, = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status
-      assert_equal 659, all.lines.count { !_1.start_with?("  ") }
+      assert_equal 675, all.lines.count { !_1.start_with?("  ") }
       assert_includes all, "ActiveRecord::Base methods: the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)\n"
       refute_includes all, "sigfactory untyped --all lists each"
       refute_match(/ReceiptMailer what its actions return/, out)
@@ -385,7 +385,7 @@ class CLITest < Minitest::Test
       assert_includes entries, { "owner" => "ActiveRecord::Base", "subject" => "methods",
                                  "reason" => "the signatures the app reads do not declare ActiveRecord::Base, so sigfactory writes its methods untyped, as the booted app reports them (it comes from activerecord)",
                                  "fix" => nil, "library" => "activerecord" }
-      assert_equal 659, entries.size
+      assert_equal 675, entries.size
     end
   end
 

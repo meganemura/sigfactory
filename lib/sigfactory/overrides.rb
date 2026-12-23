@@ -60,6 +60,9 @@ module Sigfactory
     # A name that a text writes for a class or a module.
     CONSTANT = /\A(?:::)?[A-Z]\w*(?:::[A-Z]\w*)*\z/ #: Regexp
 
+    # A class made in place with nothing above it.
+    FRESH = /\A(?:::)?Class\.new(?:\(\))?\z/ #: Regexp
+
     # A class or module that an unread text states: the last names of what it
     # stands below and of what it mixes in, and its methods with the side of
     # each.
@@ -139,6 +142,8 @@ module Sigfactory
     # @rbs @taken: Hash[String, String]
     # @rbs @taken_any: String?
     # @rbs @spread: Hash[String?, String]
+    # @rbs @fresh: Hash[String, String]
+    # @rbs @class_known: bool
     # @rbs @spread_first: Set[String?]
 
     # The classes and modules of the unread texts.
@@ -153,6 +158,11 @@ module Sigfactory
     # name, each with the place. That class or object may be any. The key is
     # nil for a module that no constant names either.
     attr_reader :spread #: Hash[String?, String]
+
+    # The one module that a text mixes into a class it has just made with
+    # nothing above it, as `Class.new.include(Loud)` does, by the last name,
+    # each with the place. No other class stands above that one but Object.
+    attr_reader :fresh #: Hash[String, String]
 
     # The ones among them that a text prepends. Such a module stands ahead of a
     # class that holds it already, where an include or an extend adds nothing.
@@ -197,6 +207,8 @@ module Sigfactory
         settled.include?(each.host) || (!each.host.include?("::") && !held.include?(each.host) && known.include?(each.host)) || told.dig(each.host, each.how)&.include?(each.mixed)
       end
       @spread = {}
+      @fresh = {}
+      @class_known = !held.include?("Class")
       @spread_first = Set.new
       trees.each { |path, tree| spread_in(path, tree, nil, false) }
       # A constant that is written with a value names a class made there, or
@@ -621,9 +633,11 @@ module Sigfactory
         elsif sent || (Outline::MIXERS.include?(mixer) && (own ? moved || home.nil? : !CONSTANT.match?(receiver&.slice.to_s)))
           sent ? given.drop(1) : given
         end
+        made = @class_known && !sent && given.one? && Outline::MIXERS.include?(mixer) && FRESH.match?(receiver&.slice.to_s)
         mixed&.each do |each|
           module_name = each.nil? || each.is_a?(Prism::SelfNode) ? home : (last(each.slice) if CONSTANT.match?(each.slice))
-          @spread[module_name] ||= "#{path}:#{node.location.start_line}"
+          into = module_name && made ? @fresh : @spread #: Hash[untyped, String]
+          into[module_name] ||= "#{path}:#{node.location.start_line}"
           @spread_first << module_name if FIRST.include?(mixer)
         end
         spread_in_code(path, first, node.location.start_line) if Redefined::EVALS.include?(node.name)

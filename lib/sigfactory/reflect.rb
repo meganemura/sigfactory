@@ -360,7 +360,7 @@ def self.check_scripts = @check_scripts
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 121,
+        sigfactory: 122,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -1201,6 +1201,7 @@ def self.check_scripts = @check_scripts
       "application_routes" => %w[application routes],
       "rails_root" => [], #: Array[String]
       "rails_environment" => [], #: Array[String]
+      "content_sanitizer" => [], #: Array[String]
       "fixture_sets" => %w[accessor model names],
       "unsettled_fixture_sets" => %w[accessor],
       "factory_attributes" => %w[accessor],
@@ -1399,6 +1400,26 @@ def self.check_scripts = @check_scripts
 
         own = Module.instance_method(:instance_methods).bind_call(singleton, false) + Module.instance_method(:private_instance_methods).bind_call(singleton, false)
         own.empty? ? [{}] : [] #: Array[Hash[String, String]]
+      rescue NameError, TypeError
+        [] #: Array[Hash[String, String]]
+      end,
+      # The sanitizer of Action Text's helper, which the engine writes once
+      # Action View loads: an object of a safe list sanitizer's own class
+      # that nothing changed, where no text writes the class variable that
+      # holds it. The value is a gate.
+      "content_sanitizer" => lambda do
+        next [] unless Object.const_defined?(:ActionText) && Object.const_defined?(:ActionView)
+
+        Object.const_get("ActionView::Base")
+        held = Module.instance_method(:class_variable_get).bind_call(Object.const_get("ActionText::ContentHelper"), :@@sanitizer)
+        klass = %w[Rails::HTML4::SafeListSanitizer Rails::HTML5::SafeListSanitizer].map { Object.const_get(_1) }.find { |each| Object.instance_method(:instance_of?).bind_call(held, each) }
+        next [] unless klass
+
+        singleton = Object.instance_method(:singleton_class).bind_call(held)
+        own = Module.instance_method(:instance_methods).bind_call(singleton, false) + Module.instance_method(:private_instance_methods).bind_call(singleton, false)
+        next [] unless own.empty? && Module.instance_method(:ancestors).bind_call(singleton)[1].equal?(klass)
+
+        Subclasses.unspelled?(/@@sanitizer\b|class_variable_set/) ? [{}] : [] #: Array[Hash[String, String]]
       rescue NameError, TypeError
         [] #: Array[Hash[String, String]]
       end,

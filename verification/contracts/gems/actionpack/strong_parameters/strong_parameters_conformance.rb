@@ -60,6 +60,17 @@ Contracts::Conformance.run("strong_parameters") do |check|
       scalar == :raised && listed == :raised
   end
 
+  check.holds("permit after fetch gives Parameters, from the request and from the default hash") do
+    params = ActionController::Parameters.new(order: { note: "gift" }, list: [{ note: "a" }], text: "plain")
+    given = check.observing { [params.fetch(:order).permit(:note), params.fetch(:order, {}).permit(:note), params.fetch(:missing, {}).permit(:note)] }
+    others = %i[list text].map do |key|
+      check.observing { params.fetch(key, {}).permit(:note) }
+    rescue NoMethodError
+      :raised
+    end
+    given.all? { _1.instance_of?(ActionController::Parameters) } && given.first.to_h == { "note" => "gift" } && others.all?(:raised)
+  end
+
   check.holds("expect with one key and a flat list gives Parameters, and any other value there raises") do
     given = { order: { note: "gift" }, list: [{ note: "a" }], text: "plain", empty: {} }
     params = ActionController::Parameters.new(given)
@@ -73,6 +84,11 @@ Contracts::Conformance.run("strong_parameters") do |check|
     one.instance_of?(ActionController::Parameters) && others.all?(:raised)
   end
 
+  check.holds("compact, slice, and except give Parameters, permitted where the receiver was") do
+    permitted = ActionController::Parameters.new(note: "gift", edit: nil).permit(:note, :edit)
+    parts = check.observing { [permitted.compact, permitted.slice(:note), permitted.except(:note), permitted.slice] }
+    parts.all? { _1.instance_of?(ActionController::Parameters) && _1.permitted? } && parts.first.keys == %w[note]
+  end
   check.holds("merge and reverse_merge give Parameters, permitted where the receiver was") do
     permitted = ActionController::Parameters.new(order: { note: "gift" }).require(:order).permit(:note)
     merged = check.observing { permitted.merge(edit: 1) }
