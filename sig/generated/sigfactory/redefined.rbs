@@ -1440,6 +1440,16 @@ module Sigfactory
       # : (Prism::CallNode, Scope) -> String?
       def made_from: (Prism::CallNode, Scope) -> String?
 
+      # The nesting entry of a class that a call makes from nothing. No
+      # constant names it, but the methods of a module that its block mixes
+      # in run on its objects, where its defs answer first. So the defs count
+      # as the module's own where each mixer of the block is a statement of
+      # it that includes constants, and as any class's otherwise.
+      # @rbs node: Prism::CallNode
+      # @rbs scope: Scope
+      # : (Prism::CallNode, Scope) -> String
+      def mixed_entry: (Prism::CallNode, Scope) -> String
+
       # @rbs receiver: Prism::Node?
       # @rbs scope: Scope
       # : (Prism::Node?, Scope) -> Array[String]?
