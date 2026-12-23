@@ -117,6 +117,19 @@ The extra time includes refreshing the saved facts after a configuration change.
 The counts include all diagnostics.
 Some can come from missing types, such as the report that `resources` is unknown in the shop's routes.
 
+With `infer_types` on, a parameter of a public method still has no type, since any code may call the method.
+As an experiment, sigfactory can write what the method needs from it instead.
+Set the environment variable `SIGFACTORY_INTERFACES=1` for each command, and a parameter whose body always calls `name` gets an RBS interface with `name`:
+
+```rbs
+def greeting: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> ::String
+```
+
+`check` then refuses a call where sigfactory is sure that it fails, such as one that passes an `Order`, which has no `name`.
+Where it is not sure, as with a record that may be `nil` or a plain number, the parameter stays `untyped` and no call is refused.
+The interface does not say which class the value is, so `sigfactory stats` counts the calls on it on a line of their own, `interface only`, and not as typed.
+See [Parameters with an interface of what the body asks](docs/signatures/README.md#parameters-with-an-interface-of-what-the-body-asks).
+
 To check the app's tests too without changing the Steepfile, add `Sigfactory.check_tests = true` to `config/sigfactory.rb`.
 The checker then reads `test/` and `spec/` in the target that checks `app/`, from the Steepfile's text, and the file on disk stays as it is.
 Where no target or several check `app/`, or the Steepfile's text does not show the target's block under its name, no target reads them, and `sigfactory untyped` says why.
