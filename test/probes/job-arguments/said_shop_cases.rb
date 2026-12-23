@@ -8,8 +8,7 @@ MAILERS = {
   "Joined" => "",
   "Runs" => "private def process_action(*all) = super(all.first, *all.drop(1).map(&:to_s))",
   "Sends" => "private def send_action(name, *all) = super(name, *all.map(&:to_s))",
-  "Missing" => "def self.method_missing(name, *all) = super(name, *all.map(&:to_s))\n  def self.respond_to_missing?(*) = super",
-  "Said" => ""
+  "Missing" => "def self.method_missing(name, *all) = super(name, *all.map(&:to_s))\n  def self.respond_to_missing?(*) = super"
 }.freeze
 SHOP = {
   "write" => {
@@ -17,12 +16,14 @@ SHOP = {
     **MAILERS.to_h do |name, body|
       ["app/mailers/#{name.downcase}_mailer.rb", "class #{name}Mailer < ActionMailer::Base\n  #{body}\n  def packed(size) = mail(to: \"shop@example.com\", subject: size.inspect)\nend\n"]
     end,
+    "app/mailers/said_mailer.rb" => "class SaidMailer < ActionMailer::Base\n  def labeled(size) = mail(to: \"shop@example.com\", subject: size.inspect)\nend\n",
     "app/mailers/concerns/widens.rb" => "module Widens\n  extend ActiveSupport::Concern\n  class_methods { def widen = packed(\"wide\").deliver_now }\nend\n",
     "config/schedule.rb" => "every 1.day do\n  runner \"ListedJob.perform_later('wide')\"\nend\n",
     "script/nightly.sh" => "#!/bin/sh\nbin/rails runner \"NightlyJob.perform_later('wide')\"\n",
     "app/models/parcel_sender.rb" => <<~RUBY
       class ParcelSender
         def send_all
+          SaidMailer.labeled(1).deliver_now
           #{JOBS.map { "#{_1}Job.perform_later(1)" }.join("\n    ")}
           #{MAILERS.keys.map { "#{_1}Mailer.packed(1).deliver_now" }.join("\n    ")}
         end
@@ -41,5 +42,5 @@ CASES = [
   *%w[Told Listed Nightly].map { ["JW #{_1}", nil, '"wide"', "#{_1}Job#perform(size)"] },
   ["JW a job named in a sentence keeps its type", nil, "1", "SpokenJob#perform(size)"],
   *%w[Joined Runs Sends Missing].map { ["JW #{_1}", nil, '"wide"', "#{_1}Mailer#packed(size)"] },
-  ["JW a mailer named in a sentence keeps its type", nil, "1", "SaidMailer#packed(size)"]
+  ["JW a mailer named in a sentence keeps its type", nil, "1", "SaidMailer#labeled(size)"]
 ].freeze
