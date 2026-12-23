@@ -29,9 +29,6 @@ module Sigfactory
     # The method of Kernel that gives the class, or raises.
     KERNEL = { "to_i" => :Integer, "to_f" => :Float, "to_d" => :BigDecimal, "to_s" => :String }.freeze #: Hash[String, Symbol]
 
-    # The names whose own definition in a text takes away what an end shows.
-    SHOWS = [*KERNEL.values, :raise].freeze #: Array[Symbol]
-
     # What answers a conversion that its object has no method for. Every
     # object has a to_s, but one that starts from nothing.
     MISSING = "method_missing" #: String
@@ -56,7 +53,10 @@ module Sigfactory
       asked = texts.select { |_, text| text.match?(/to_[ifds]\b|method_missing/) }.sort.to_h
       return {} if asked.empty?
 
-      defined = SHOWS.select { |name| texts.each_value.any? { _1.match?(/(?:\bdef\s+(?:self\.)?|(?<!:):|["'])#{name}\b(?!:)/) } }
+      # Few conversions end with a call of Kernel, so a text is read for
+      # one of its names only when one does.
+      answered = {} #: Hash[Symbol, bool]
+      replaced = ->(name) { answered.fetch(name) { answered[name] = texts.each_value.any? { |text| replaced?(text, name) } } } #: ^(Symbol) -> bool
       bare = texts.each_value.any? { _1.match?(BARE) }
       missing = bare ? GIVES.keys : GIVES.keys - ["to_s"]
       found = {} #: Hash[String, String]
@@ -64,23 +64,53 @@ module Sigfactory
         quiet = Set.new.compare_by_identity #: Set[Prism::Node]
         nodes = [Prism.parse(text).value] #: Array[Prism::Node]
         nodes.each do |node|
-          named(node, quiet, defined).flat_map { _1 == MISSING ? missing : [_1] }.each { |name| found[name] ||= "#{path}:#{node.location.start_line}" }
+          named(node, quiet, replaced).flat_map { _1 == MISSING ? missing : [_1] }.each { |name| found[name] ||= "#{path}:#{node.location.start_line}" }
           nodes.concat(node.compact_child_nodes)
         end
       end
       found
     end
 
+    # Whether a text mentions a method of Kernel as anything but a call of
+    # it, a constant, or the old name of an `alias`. Those leave the method
+    # alone, and a list of what may replace it is never whole: a def, an
+    # `alias`, an `undef`, a `define_method`, a delegator, or a hash of
+    # names that a loop defines. A string counts where it is the name, or code that names
+    # it so.
+    # @rbs text: String
+    # @rbs name: Symbol
+    #: (String, Symbol) -> bool
+    def self.replaced?(text, name)
+      return false unless text.match?(/\b#{name}\b/)
+
+      quiet = Set.new.compare_by_identity #: Set[Prism::Node]
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes.any? do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::DefNode then node.name == name
+        when Prism::AliasMethodNode
+          quiet << node.old_name
+          false
+        when Prism::SymbolNode then node.unescaped == name.to_s && !quiet.include?(node)
+        when Prism::StringNode, Prism::XStringNode
+          node.unescaped == name.to_s || node.unescaped.match?(/(?:\b(?:def|alias|undef)\b.*\b|(?<!:):|["'])#{name}\b/)
+        else false
+        end
+      end
+    end
+    private_class_method :replaced?
+
     # The conversions, and method_missing, that a node may make strange. A
     # parent is asked before its children, and says which of them only call
     # one.
     # @rbs node: Prism::Node
     # @rbs quiet: Set[Prism::Node]
-    # @rbs defined: Array[Symbol]
-    #: (Prism::Node, Set[Prism::Node], Array[Symbol]) -> Array[String]
-    def self.named(node, quiet, defined)
+    # @rbs replaced: ^(Symbol) -> bool
+    #: (Prism::Node, Set[Prism::Node], ^(Symbol) -> bool) -> Array[String]
+    def self.named(node, quiet, replaced)
       case node
-      when Prism::DefNode then written(node, defined)
+      when Prism::DefNode then written(node, replaced)
       when Prism::BlockArgumentNode
         expression = node.expression
         quiet << expression if expression
@@ -121,16 +151,16 @@ module Sigfactory
     # A def of a conversion with an end that does not show its class, and
     # one of method_missing with an end that is not super.
     # @rbs node: Prism::DefNode
-    # @rbs defined: Array[Symbol]
-    #: (Prism::DefNode, Array[Symbol]) -> Array[String]
-    def self.written(node, defined)
+    # @rbs replaced: ^(Symbol) -> bool
+    #: (Prism::DefNode, ^(Symbol) -> bool) -> Array[String]
+    def self.written(node, replaced)
       name = node.name.to_s
       return [] unless GIVES.key?(name) || name == MISSING
 
       given = ends(node.body) + returned(node.body)
       return given.any? && given.all? { above?(_1) && !left?(_1) } ? [] : [name] if name == MISSING
 
-      given.all? { shown?(_1, name, defined) } ? [] : [name]
+      given.all? { shown?(_1, name, replaced) } ? [] : [name]
     end
     private_class_method :written
 
@@ -144,14 +174,14 @@ module Sigfactory
     # cast may be, or nothing at all.
     # @rbs node: Prism::Node
     # @rbs name: String
-    # @rbs defined: Array[Symbol]
-    #: (Prism::Node, String, Array[Symbol]) -> bool
-    def self.shown?(node, name, defined)
+    # @rbs replaced: ^(Symbol) -> bool
+    #: (Prism::Node, String, ^(Symbol) -> bool) -> bool
+    def self.shown?(node, name, replaced)
       return false if left?(node)
       return true if node.is_a?(Prism::NilNode) || above?(node) || GIVES.fetch(name).include?(node.class)
       return false unless node.is_a?(Prism::CallNode)
 
-      node.receiver ? node.name.to_s == name : (node.name == KERNEL.fetch(name) || node.name == :raise) && !defined.include?(node.name)
+      node.receiver ? node.name.to_s == name : (node.name == KERNEL.fetch(name) || node.name == :raise) && !replaced.call(node.name)
     end
     private_class_method :shown?
 

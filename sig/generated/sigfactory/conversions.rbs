@@ -21,9 +21,6 @@ module Sigfactory
     # The method of Kernel that gives the class, or raises.
     KERNEL: Hash[String, Symbol]
 
-    # The names whose own definition in a text takes away what an end shows.
-    SHOWS: Array[Symbol]
-
     # What answers a conversion that its object has no method for. Every
     # object has a to_s, but one that starts from nothing.
     MISSING: String
@@ -45,14 +42,25 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[String, String]
     def self.strange: (Hash[String, String]) -> Hash[String, String]
 
+    # Whether a text mentions a method of Kernel as anything but a call of
+    # it, a constant, or the old name of an `alias`. Those leave the method
+    # alone, and a list of what may replace it is never whole: a def, an
+    # `alias`, an `undef`, a `define_method`, a delegator, or a hash of
+    # names that a loop defines. A string counts where it is the name, or code that names
+    # it so.
+    # @rbs text: String
+    # @rbs name: Symbol
+    # : (String, Symbol) -> bool
+    def self.replaced?: (String, Symbol) -> bool
+
     # The conversions, and method_missing, that a node may make strange. A
     # parent is asked before its children, and says which of them only call
     # one.
     # @rbs node: Prism::Node
     # @rbs quiet: Set[Prism::Node]
-    # @rbs defined: Array[Symbol]
-    # : (Prism::Node, Set[Prism::Node], Array[Symbol]) -> Array[String]
-    def self.named: (Prism::Node, Set[Prism::Node], Array[Symbol]) -> Array[String]
+    # @rbs replaced: ^(Symbol) -> bool
+    # : (Prism::Node, Set[Prism::Node], ^(Symbol) -> bool) -> Array[String]
+    def self.named: (Prism::Node, Set[Prism::Node], ^(Symbol) -> bool) -> Array[String]
 
     # The arguments of a call that name a conversion and make none.
     # @rbs node: Prism::CallNode
@@ -62,9 +70,9 @@ module Sigfactory
     # A def of a conversion with an end that does not show its class, and
     # one of method_missing with an end that is not super.
     # @rbs node: Prism::DefNode
-    # @rbs defined: Array[Symbol]
-    # : (Prism::DefNode, Array[Symbol]) -> Array[String]
-    def self.written: (Prism::DefNode, Array[Symbol]) -> Array[String]
+    # @rbs replaced: ^(Symbol) -> bool
+    # : (Prism::DefNode, ^(Symbol) -> bool) -> Array[String]
+    def self.written: (Prism::DefNode, ^(Symbol) -> bool) -> Array[String]
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
@@ -75,9 +83,9 @@ module Sigfactory
     # cast may be, or nothing at all.
     # @rbs node: Prism::Node
     # @rbs name: String
-    # @rbs defined: Array[Symbol]
-    # : (Prism::Node, String, Array[Symbol]) -> bool
-    def self.shown?: (Prism::Node, String, Array[Symbol]) -> bool
+    # @rbs replaced: ^(Symbol) -> bool
+    # : (Prism::Node, String, ^(Symbol) -> bool) -> bool
+    def self.shown?: (Prism::Node, String, ^(Symbol) -> bool) -> bool
 
     # Whether the block written on a call may end the call with a value of
     # its own, as in `super { break "none" }`. A call that hands a value to

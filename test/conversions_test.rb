@@ -25,6 +25,21 @@ class ConversionsTest < Minitest::Test
     }.each { |text, names| assert_equal names, strange(text), text }
   end
 
+  # A conversion that ends with a call of Kernel shows the class only where
+  # no text gives the name of that method to anything else.
+  def test_a_method_of_kernel_that_a_text_replaces
+    ["alias Integer replacement", "undef Integer", "undef code, Integer", "alias_method :Integer, :replacement", "define_method(\"Integer\") { \"none\" }", "define_method(:Integer) { \"none\" }",
+     "%i[Integer].each { |name| define_method(name) { 1 } }", "{ Integer: :code }.each { |to, from| alias_method to, from }", "def self.Integer(value) = value", "class_eval \"alias Integer code\"",
+     "class_eval <<~CODE\n  def Integer(*) = 1\nCODE"].each do |text|
+      assert_equal %w[to_i], Sigfactory::Conversions.strange("app/a.rb" => "def to_i = Integer(code)", "lib/b.rb" => text).keys, text
+    end
+    assert_equal %w[to_i], strange("alias raise replacement\ndef to_i = raise")
+    assert_equal %w[to_s], strange("def String(value) = value\ndef to_i = Integer(code)\ndef to_s = String(code)")
+    ["Integer(3)", "::Integer", "value.is_a?(Integer)", "alias number Integer", "\"an Integer of it\"", "# alias Integer code", "Kernel.Integer(3)", "alias Float code"].each do |text|
+      assert_empty Sigfactory::Conversions.strange("app/a.rb" => "def to_i = Integer(code)", "lib/b.rb" => text), text
+    end
+  end
+
   # A block on the last call may leave it with a value of its own.
   def test_a_block_that_leaves_the_call_it_is_on
     ["def to_i = super { break \"none\" }", "def to_i = super() { |v| break \"none\" if v }", "def to_i = value.to_i { break \"none\" }", "def to_i = Integer(code) { next \"none\" }",
