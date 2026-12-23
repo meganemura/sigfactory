@@ -439,8 +439,9 @@ module Sigfactory
         return false if (on.nil? || on.is_a?(Prism::SelfNode)) && unsafe.include?(node.name.to_s)
         return false if node.name == :new && (on.is_a?(Prism::ConstantReadNode) || on.is_a?(Prism::ConstantPathNode))
 
+        # A call on a value with no type gives one with no type.
         found = rows.fetch([node.location.start_line, node.name.to_s], [])
-        found.empty? || !found.all? { |row| row.receiver_type.to_s.match?(/\A[\[{]/) || (!row.reached.empty? && row.reached.all? { _1.match?(OWN) }) }
+        found.empty? || !found.all? { |row| row.receiver_type.to_s.match?(/\A(?:[\[{]|untyped\z)/) || (!row.reached.empty? && row.reached.all? { _1.match?(OWN) }) }
       else false
       end
     end
@@ -476,6 +477,14 @@ module Sigfactory
         found = rows.fetch([call.location.start_line, call.name.to_s], [])
         place = outer.arguments.index { _1.equal?(node) } || 0
         !found.empty? && found.all? { |row| (type = row.arguments.fetch(place, nil)&.last) && row.spread.nil? && bare?(type) } ? :none : :typed
+      when Prism::AssocNode
+        pairs = above.fetch(outer, nil)
+        call = pairs.is_a?(Prism::KeywordHashNode) && (around = above.fetch(pairs, nil)) && above.fetch(around, nil)
+        key = outer.key
+        return :typed unless call.is_a?(Prism::CallNode) && key.is_a?(Prism::SymbolNode) && outer.value.equal?(node)
+
+        found = rows.fetch([call.location.start_line, call.name.to_s], [])
+        !found.empty? && found.all? { |row| (type = row.keywords.fetch(key.unescaped, nil)) && row.spread.nil? && bare?(type) } ? :none : :typed
       when Prism::LocalVariableWriteNode
         found = writes.fetch([outer.location.start_line, outer.location.start_character_column], [])
         return :none if !found.empty? && found.all? { bare?(_1.type) }
