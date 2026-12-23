@@ -93,7 +93,7 @@ module Sigfactory
         if node.is_a?(Prism::CallNode) && node.name == :present && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
           with = with(node)
           names = with && [*around.map { "#{_1}::#{with}" }, with].map { _1.delete_prefix("::") }
-          found[[node.location.start_line, node.location.start_column]] = Present.new(names: names, last: [node.location.end_line, node.location.end_column])
+          found[[node.location.start_line, node.location.start_character_column]] = Present.new(names: names, last: [node.location.end_line, node.location.end_character_column])
         end
         node.compact_child_nodes.each { within << [_1, around] }
       end

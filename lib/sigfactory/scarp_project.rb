@@ -154,7 +154,7 @@ module Sigfactory
           inner.concat(child.compact_child_nodes)
           case child
           when Prism::LocalVariableWriteNode
-            writes << [child.name, child.name_loc.start_line, child.name_loc.start_column]
+            writes << [child.name, child.name_loc.start_line, child.name_loc.start_character_column]
           when Prism::CallNode
             receiver = child.receiver
             handed << receiver.name if receiver.is_a?(Prism::LocalVariableReadNode) && untyped.include?([child.location.start_line, child.name.to_s])
