@@ -2219,11 +2219,14 @@ module Sigfactory
 
     # The defs of the checked files whose one exit is a call shape, keyed by
     # path and line, where the shipped contracts that type permit, and each
-    # call after the shape, stand in the app.
+    # call after the shape, stand in the app. A shape says Parameters since
+    # no other value of a request answers permit, so a permit that a text of
+    # the app defines, on whatever object, leaves none.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    # : (Hash[String, String], Facts) -> Hash[[String, Integer], CallShapes::Found]
-    def call_shapes: (Hash[String, String], Facts) -> Hash[[ String, Integer ], CallShapes::Found]
+    # @rbs every_text: Hash[String, String]
+    # : (Hash[String, String], Facts, Hash[String, String]) -> Hash[[String, Integer], CallShapes::Found]
+    def call_shapes: (Hash[String, String], Facts, Hash[String, String]) -> Hash[[ String, Integer ], CallShapes::Found]
 
     # A body the checker left untyped takes the shape's type where every
     # call the checker saw at the shape's start has a Parameters receiver.

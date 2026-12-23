@@ -4034,7 +4034,7 @@ module Sigfactory
       widened = Widened.new
       apart_writes = ENV["SIGFACTORY_COLLECTION_WRITES"] == "1"
       concerns = Assigned.concerns(code, facts.controllers, hierarchy)
-      shapes = call_shapes(texts, facts)
+      shapes = call_shapes(texts, facts, every_text)
       replaced = Replaced.writes(code, facts.controllers)
       lets = memoized(texts, facts).map { |path, owner, name, line, refused| [path, owner, name, line, refused || named[[path, line]]] } #: Array[[String, String, String, Integer, String?]]
       # The readers whose value the checker takes to stand (RepeatedReads).
@@ -5668,11 +5668,14 @@ module Sigfactory
 
     # The defs of the checked files whose one exit is a call shape, keyed by
     # path and line, where the shipped contracts that type permit, and each
-    # call after the shape, stand in the app.
+    # call after the shape, stand in the app. A shape says Parameters since
+    # no other value of a request answers permit, so a permit that a text of
+    # the app defines, on whatever object, leaves none.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    #: (Hash[String, String], Facts) -> Hash[[String, Integer], CallShapes::Found]
-    def call_shapes(texts, facts)
+    # @rbs every_text: Hash[String, String]
+    #: (Hash[String, String], Facts, Hash[String, String]) -> Hash[[String, Integer], CallShapes::Found]
+    def call_shapes(texts, facts, every_text)
       owner, permit = SHAPED_MEMBER
       stands = Hash.new do |known, name|
         typing = @contracts.select { |contract| contract.typed.any? { _1.owner == owner && _1.name == name } }
@@ -5686,7 +5689,10 @@ module Sigfactory
 
         CallShapes.scan(text).each { |each| found[[path, each.line]] = each if each.through.all? { stands[_1] } }
       end
-      found
+      return found if found.empty?
+
+      naming = every_text.select { |_, text| text.include?(permit) }
+      ClosedWorld.defined_names(Redefined.definitions(naming), naming, [permit]).empty? ? found : {}
     end
 
     # A body the checker left untyped takes the shape's type where every
