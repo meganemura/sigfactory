@@ -1406,6 +1406,14 @@ module Sigfactory
     # : (untyped, Hash[untyped, untyped], ?Set[[Integer, String]]?) -> bool
     def loop_source?: (untyped, Hash[untyped, untyped], ?Set[[ Integer, String ]]?) -> bool
 
+    # Whether a local is a parameter of a block, or of a lambda, that goes to
+    # one of the calls: another overload may hand it another value.
+    # @rbs local: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs choices: Set[[Integer, String]]
+    # : (untyped, Hash[untyped, untyped], Set[[Integer, String]]) -> bool
+    def handed_by_choice?: (untyped, Hash[untyped, untyped], Set[[ Integer, String ]]) -> bool
+
     # A bare break supplies nil even when the call normally returns self.
     # Nested blocks and loops establish their own jump targets.
     # : (Array[untyped], bool) -> bool

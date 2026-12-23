@@ -2246,7 +2246,9 @@ module Sigfactory
       [root, *parents.keys].each do |node|
         next unless %i[send csend].include?(node.type)
         next unless node.children.drop(2).any? { untyped_argument?(_1, typing) }
-        next unless overload_by_untyped?(node, typing)
+        # The checker records a call with a block on the block.
+        holder = call_holder(node, parents)
+        next unless overload_by_untyped?(node, typing, block: !holder.equal?(node), holder: holder)
 
         choices << [node.location.line, node.children[1].to_s]
       end
@@ -3078,6 +3080,7 @@ module Sigfactory
         when :while, :until, :while_post, :until_post, :for
           return true if partial_exit?(part, ->(_) { false })
         when :lvar
+          return true if choices && handed_by_choice?(part, parents, choices)
           next unless seen.add?(parts.first)
 
           unless indexed
@@ -3111,6 +3114,26 @@ module Sigfactory
           pending << parts.first << parts.last
         when :or, :and, :rescue, :or_asgn, :and_asgn, :array, :splat then pending.concat(parts)
         end
+      end
+      false
+    end
+
+    # Whether a local is a parameter of a block, or of a lambda, that goes to
+    # one of the calls: another overload may hand it another value.
+    # @rbs local: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs choices: Set[[Integer, String]]
+    #: (untyped, Hash[untyped, untyped], Set[[Integer, String]]) -> bool
+    def handed_by_choice?(local, parents, choices)
+      name = local.children.first
+      scope = parents[local]
+      while scope && !LOCAL_SCOPES.include?(scope.type)
+        if %i[block numblock itblock].include?(scope.type)
+          own = scope.type == :block ? within(scope.children[1]).any? { _1.type.end_with?("arg") && _1.children.first == name } : name.match?(/\A(?:_[1-9]|it)\z/)
+          taker = lambda_block?(scope) ? parents[scope] : scope.children.first
+          return %i[send csend].include?(taker&.type) && choices.include?([taker.location.line, taker.children[1].to_s]) if own
+        end
+        scope = parents[scope]
       end
       false
     end
@@ -3660,11 +3683,11 @@ module Sigfactory
             required: function.required_positionals.size + function.trailing_positionals.size,
             optional: function.optional_positionals.size, rest: !function.rest_positionals.nil?,
             required_keywords: function.required_keywords.keys.map(&:to_s), optional_keywords: function.optional_keywords.keys.map(&:to_s),
-            rest_keywords: !function.rest_keywords.nil?, block: block, returns: returns, any: false, yields: Overloads.yields(method_type.block)
+            rest_keywords: !function.rest_keywords.nil?, block: block, returns: returns, any: false, yields: Overloads.yields(method_type)
           )
         else
           Overloads::Overload.new(required: 0, optional: 0, rest: true, required_keywords: [], optional_keywords: [], rest_keywords: true,
-                                  block: block, returns: returns, any: true, yields: Overloads.yields(method_type.block))
+                                  block: block, returns: returns, any: true, yields: Overloads.yields(method_type))
         end
       end
     end
