@@ -2917,14 +2917,38 @@ module Sigfactory
         holders.fetch([owner, kind], Set.new).intersect?(holders.fetch([other, kind], Set.new))
       end
 
-      # Whether a class or module above the owner answers the method, the
-      # app's own aside: then a library may call it on the owner's objects.
+      # Whether a class or module outside the app's code answers the method
+      # on an object that runs the owner's: then a library may call it there.
+      # A module has none above it, so each class that holds it is asked, the
+      # library's own that mix it in and the views' of a helper among them,
+      # and one that no class is known to hold may stand below any.
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs method: String
       #: (String, bool, String) -> bool
       def library_above?(owner, singleton, method)
-        ancestors_of(owner, singleton).any? { |name, kind| outside?(name) && answers?(name, kind, method) }
+        side = singleton ? :singleton : :instance #: Symbol
+        held = holders.fetch([owner, side], Set.new).to_a
+        outer = singleton ? [] : mixed_outside(owner) #: Array[[String, Symbol]]
+        return true if !singleton && namespace_named(owner)&.kind == "module" && outer.empty? && held.none? { |name, kind| kind == :singleton || namespace_named(name)&.kind != "module" }
+
+        above = [[owner, side], *held].uniq.flat_map { |name, kind| ancestors_of(name, kind == :singleton) } + outer.flat_map { |name, kind| [[name, kind], *ancestors_of(name, kind == :singleton)] } #: Array[[String, Symbol]]
+        above.uniq.any? { |name, kind| outside?(name) && answers?(name, kind, method) }
+      end
+
+      # The classes and modules outside the app's code that mix the module
+      # in, each with the side it answers on, and the class of the views
+      # where it is a helper.
+      # @rbs owner: String
+      #: (String) -> Array[[String, Symbol]]
+      def mixed_outside(owner)
+        found = [] #: Array[[String, Symbol]]
+        @facts.patches.each do |patch|
+          found << [patch.name, :instance] if (patch.includes + patch.prepends).include?(owner)
+          found << [patch.name, :singleton] if patch.extends.include?(owner)
+        end
+        found << ["ActionView::Base", :instance] if @facts.views.any? { _1.helpers.include?(owner) }
+        found
       end
 
       # Whether no class or module under Kernel answers the names on an object
