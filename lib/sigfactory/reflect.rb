@@ -516,7 +516,7 @@ def self.active_model_type_attributes = @active_model_type_attributes
       endpoints = endpoints(root)
       forms = forms(root)
       facts = {
-        sigfactory: 90,
+        sigfactory: 92,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -2953,6 +2953,8 @@ def self.active_model_type_attributes = @active_model_type_attributes
       gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }
       ruby = RbConfig::CONFIG.values_at("rubylibdir", "rubyarchdir").compact.filter_map { real(_1) }.map { "#{_1}/" }
       own = "#{File.realpath(__dir__ || ".")}/"
+      # What a Proc, or an object of a class below it, asks for a method.
+      procs = ObjectSpace.each_object(Proc.singleton_class).flat_map { Module.instance_method(:ancestors).bind_call(_1) }.uniq.filter_map { Namespaces::MODULE_NAME.bind_call(_1) }.sort
       $LOADED_FEATURES.sort.each do |feature|
         next unless feature.end_with?(".rb") && (file = real(feature)) && !file.start_with?(own)
 
@@ -2966,7 +2968,7 @@ def self.active_model_type_attributes = @active_model_type_attributes
         next if BindingUses::PROMPTS.include?(name)
 
         at = "#{name} #{file.delete_prefix(dir)}"
-        line = BindingUses.writer(File.read(file, encoding: "UTF-8"), asserts: at == BindingUses::ASSERTIONS_FILE) or next
+        line = BindingUses.writer(File.read(file, encoding: "UTF-8"), asserts: at == BindingUses::ASSERTIONS_FILE, procs:) or next
         return "#{at}:#{line}"
       end
       nil

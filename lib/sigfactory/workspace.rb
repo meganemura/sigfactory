@@ -1105,6 +1105,29 @@ module Sigfactory
       end
     end
 
+    # The instance methods the app's texts define that a test may answer ahead
+    # of the route helpers, which Rails gives it in method_missing: each that
+    # may have the name of a helper or of method_missing itself, with its
+    # place, keyed as Signatures.ahead_key does. Which test has the owner
+    # above it is the writer's to say. A definition that says neither its
+    # owner nor its name counts for none: that no code hides one is taken
+    # for granted.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Hash[String, String]
+    def ahead_of_routes(texts, facts)
+      routes = [*facts.route_helpers, *Signatures::POLYMORPHIC_ROUTES, "main_app", Signatures::MISSING]
+      found = {} #: Hash[String, String]
+      Redefined.definitions(texts).each do |definition|
+        owners = definition.owners
+        next if (definition.settled && definition.singleton) || (owners.nil? && definition.names.nil?)
+
+        names = definition.names&.select { |name| routes.any? { name.is_a?(Regexp) ? name.match?(_1) : name == _1 } } || [//]
+        (owners || ["*"]).product(names).each { |owner, name| found[Signatures.ahead_key(owner.delete_prefix("::"), name)] ||= "#{definition.path}:#{definition.line}" }
+      end
+      found
+    end
+
     # The instance variables that a contract's reader reads and a checked
     # file writes, and the library's public writers of them that a checked
     # file calls, or its calls that group a relation, each with the first
@@ -1186,6 +1209,7 @@ module Sigfactory
       found.merge!(replaced_readers(typed, whole, facts, definitions, boot, mixed)) unless typed.empty? && facts.forms.nil?
       changed_params(every, compiled, uncompiled, facts).each { |name, place| found[name] ||= place }
       changed_forms(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
+      found.merge!(ahead_of_routes(whole, facts))
       typed.reject { _1.makes.empty? }.each do |member|
         { member.method_name => member.name, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
           place = ClosedWorld.spelled(every.merge(uncompiled), name)
@@ -1382,11 +1406,7 @@ module Sigfactory
     #: (Array[Contracts::Member], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
     def replaced_readers(typed, texts, facts, definitions, boot, mixed)
       booted = ran(facts)
-      skipped = {} #: Hash[String, Array[Range[Integer]]]
-      at_boot = lambda do |definition, files = booted|
-        path = definition.path
-        definition.settled && files.include?(path) && (skipped[path] ||= ClosedWorld.skipped(texts.fetch(path), boot)).none? { _1.cover?(definition.offset) }
-      end
+      at_boot = at_boot(texts, boot, booted)
       named, settled = known_classes(facts)
       chains = { "Object" => Set["Object"], "Kernel" => Set["Kernel"], "BasicObject" => Set["BasicObject"] } #: Hash[String, Set[String]?]
       [*named.keys, *settled.keys].each { |name| chains[name] ||= ancestors_of(name, named, settled, Set.new) }
@@ -1441,7 +1461,9 @@ module Sigfactory
         concern, offset = hosted[place]
         concern.nil? || offset.nil? || (mixed && !mixed.include?(concern) && at_boot.(definition.with(settled: true, offset:), files))
       end
-      late = definitions.reject { _1.names.nil? ? !any.include?(_1) : held.(_1) }
+      # The boot ran the def of a module that code after it mixes in, and
+      # the facts hold no more than that: the mixing comes later.
+      late = definitions.reject { _1.names.nil? ? !any.include?(_1) : held.(_1) && !anywhere.include?(_1) }
       made.each do |owner|
         late.each do |definition|
           next unless anywhere.include?(definition) || replaces?(definition, owner, chains, kinds, parents, boot: false, ran: booted.include?(definition.path))
@@ -1455,6 +1477,38 @@ module Sigfactory
       found.merge!(changed_models(late_changes(texts, facts, chains).reject { held.(_1, files) }, facts)) { |_, place, _| place }
     end
 
+    # Whether the boot ran a definition of the texts for sure, asked of the
+    # files that it ran unless the call names others.
+    # @rbs texts: Hash[String, String]
+    # @rbs boot: ClosedWorld::Boot
+    # @rbs ran: Set[String]
+    #: (Hash[String, String], ClosedWorld::Boot, Set[String]) -> ^(Redefined::Definition, ?Set[String]) -> bool
+    def at_boot(texts, boot, ran)
+      skipped = {} #: Hash[String, Array[Range[Integer]]]
+      lambda do |definition, files = ran|
+        path = definition.path
+        definition.settled && files.include?(path) && (skipped[path] ||= ClosedWorld.skipped(texts.fetch(path), boot)).none? { _1.cover?(definition.offset) }
+      end
+    end
+
+    # The definitions that may take the place of a def of the checked files:
+    # each one there, and each one of the other files that the boot did not
+    # run. What the boot ran is in the facts, which the family of a method
+    # compares its body with. A load of a computed path there may run any
+    # file of the app, and each of those is among the texts. An extend of an
+    # object there, as `config.extend(Macros)` of a spec's helper, gives any
+    # name here, while ReplacedCalls reads the names that the module has.
+    # @rbs checked: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Hash[String, String], Facts) -> Array[Redefined::Definition]
+    def later_definitions(checked, others, facts)
+      every = others.merge(checked)
+      definitions = Redefined.definitions(every)
+      ran = at_boot(every, ClosedWorld.boot(every, facts.load_hooks.to_set(&:name), definitions), ran(facts))
+      definitions.reject { !checked.key?(_1.path) && (Redefined::READ_APART.include?(_1.label) || ran.(_1)) }
+    end
+
     # What the changes take away of each model: the methods that Rails makes
     # for each column, association, and scope, and the types that a query
     # takes and gives for it.
@@ -1466,6 +1520,10 @@ module Sigfactory
       methods = Signatures.generated_names(facts.models)
       changes.each do |change|
         place = "#{change.path}:#{change.line}"
+        if change.names == [LateChanges::DEFAULT_SCOPE]
+          (change.owners || facts.models.map(&:name)).each { |model| found[Signatures.changed_key(model, LateChanges::DEFAULT_SCOPE)] ||= place }
+          next
+        end
         names = change.names&.grep(String)
         pattern = names ? /\A(?:#{Regexp.union(names.flat_map { methods.fetch(_1) }).source})\z/ : //
         (change.owners || facts.models.map(&:name)).each do |model|
@@ -2733,8 +2791,9 @@ module Sigfactory
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
                                     booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_set(&:name) } unless plain?))
       # A def whose name the texts define again on its owner is not
-      # evidence of what a call returns: Ruby keeps the last definition.
-      redefined = ClosedWorld.replaceable_defs(texts)
+      # evidence of what a call returns: Ruby keeps the last definition. A
+      # file that the check leaves out may define it again after the boot.
+      redefined = ClosedWorld.replaceable_defs(texts, among: plain? ? nil : later_definitions(texts, apart, facts))
       # Research: the static hypothesis (Redefined.places), for a plain
       # project, as a gem's derivation reads it. Every type of the run then
       # stands on it, so the signatures and the kept decisions say so.

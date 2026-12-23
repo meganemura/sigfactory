@@ -23,6 +23,9 @@ module Sigfactory
   # still run later and make a class below one of the app's. No namespace
   # lists that class, so it is one of the unread here.
   class Overrides
+    # A text without one of these words makes no such class and takes no method.
+    HANDS = /\b(?:Struct|Data|include|extend|prepend|unbind|(?:public_)?instance_method)\b/ #: Regexp
+
     # What a superclass is written as where it makes a new class of its own.
     MAKES = [["Struct", :new], ["Data", :define]].freeze #: Array[[String, Symbol]]
 
@@ -37,6 +40,23 @@ module Sigfactory
       :defined #: Set[[String, bool]]
     )
 
+    # A class that a call makes and gives methods by name, as
+    # `Tag = Struct.new(:title) { include Lab }` gives title. owner is the
+    # constant it is written to, nil for one that no constant names, which may
+    # stand below any module. names is nil where the call does not spell them.
+    Made = Data.define(
+      :owner, #: String?
+      :names, #: Set[String]?
+      :place #: String
+    )
+
+    # The calls that take a method as an object which `bind` can run on an
+    # object without the module.
+    TAKES = %i[instance_method public_instance_method].to_set.freeze #: Set[Symbol]
+
+    # The names of those calls where a text spells one apart from a call.
+    HANDED = %w[instance_method public_instance_method unbind].to_set.freeze #: Set[String]
+
     # The calls that run their block on an object of another class.
     MOVES = %i[class_eval class_exec module_eval module_exec instance_eval instance_exec define_method define_singleton_method new tap then].to_set.freeze #: Set[Symbol]
 
@@ -48,6 +68,9 @@ module Sigfactory
 
     # @rbs @named: Hash[String, Array[Redefined::Definition]]
     # @rbs @open: Array[Redefined::Definition]
+    # @rbs @made: Array[Made]
+    # @rbs @taken: Hash[String, String]
+    # @rbs @taken_any: String?
 
     # The classes and modules of the unread texts.
     attr_reader :unread #: Array[Space]
@@ -83,7 +106,24 @@ module Sigfactory
       @written_anywhere = {}
       unread.each { |path, text| variables(path, Prism.parse(text).value, [], true) }
       mix(texts)
+      @made = []
+      @taken = {}
+      @taken_any = nil
+      texts.each do |path, text|
+        next unless text.match?(HANDS)
+
+        root = Prism.parse(text).value
+        made(path, root, [], hands_on?(root))
+        take(path, root)
+      end
     end
+
+    # The place where a text takes a method of the name as an object, or takes
+    # one whose name it does not spell. The method can then run on an object
+    # that does not hold the module, where another body answers its calls.
+    # @rbs name: String
+    #: (String) -> String?
+    def taken(name) = @taken[name] || @taken_any
 
     # The place of a definition of the name that may answer ahead of a listed
     # method, or nil. listed says whether a namespace lists the method of an
@@ -102,11 +142,123 @@ module Sigfactory
       end
       return "#{found.label} at #{found.path}:#{found.line}" if found
 
+      made = @made.find { |each| each.names.nil? || each.names.include?(name) ? each.owner.nil? || below.(each.owner) : false } unless singleton
+      return "the member #{name} of the class made at #{made.place}" if made
+
       space = @unread.find { |each| each.defined.include?([name, singleton]) && below.(each.name) }
       space && "#{space.name}#{singleton ? "." : "#"}#{name} in #{space.path}"
     end
 
     private
+
+    # Records the classes that a text makes with a call that gives methods by
+    # name. handed says whether the text mixes a module into what is no
+    # constant, which may be such a class.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs handed: bool
+    #: (String, Prism::Node, Array[String], bool) -> void
+    def made(path, node, nesting, handed)
+      owned = nil #: String?
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        name = node.constant_path.slice
+        nesting = name.start_with?("::") ? [name.delete_prefix("::")] : [*nesting, name]
+        parent = node.superclass if node.is_a?(Prism::ClassNode)
+        if parent.is_a?(Prism::CallNode)
+          # What the class mixes in stands ahead of its parent, so the
+          # parent's names count where the parent mixes in itself.
+          note(path, parent, nesting.join("::"), handed) if parent.block && mixes?(parent)
+          (parent.compact_child_nodes + [node.body].compact).each { made(path, _1, nesting, handed) }
+          return
+        end
+      when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode
+        owned = [*nesting, node.name].join("::")
+      when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode
+        written = node.target.slice
+        owned = written.start_with?("::") ? written.delete_prefix("::") : [*nesting, written].join("::")
+      when Prism::CallNode
+        note(path, node, nil, handed)
+      end
+      if owned && (value = node.compact_child_nodes.last).is_a?(Prism::CallNode)
+        note(path, value, owned, handed)
+        value.compact_child_nodes.each { made(path, _1, nesting, handed) }
+      else
+        node.compact_child_nodes.each { made(path, _1, nesting, handed) }
+      end
+    end
+
+    # Records the class that one call makes, if it makes one. Struct.new and
+    # Data.define do, and another call may where its block mixes a module in.
+    # @rbs path: String
+    # @rbs call: Prism::CallNode
+    # @rbs owner: String?
+    # @rbs handed: bool
+    #: (String, Prism::CallNode, String?, bool) -> void
+    def note(path, call, owner, handed)
+      block = call.block
+      mixes = block.is_a?(Prism::BlockNode) && mixes?(block)
+      return unless makes?(call) || mixes
+
+      given = call.arguments&.arguments || [] #: Array[Prism::Node]
+      # `Class.new(Base) { include Lab }` names a parent and no method.
+      spelled = given.flat_map { |each| each.is_a?(Prism::KeywordHashNode) ? each.elements.map { |pair| pair.is_a?(Prism::AssocNode) ? pair.key : pair } : [each] }
+                     .reject { _1.is_a?(Prism::ConstantReadNode) || _1.is_a?(Prism::ConstantPathNode) }
+      names = spelled.filter_map { _1.unescaped if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+      unknown = names.size < spelled.size
+      return if names.empty? && !unknown
+      # One that no constant names stands below nothing the text does not mix.
+      return if owner.nil? && unknown && !mixes && !handed
+
+      @made << Made.new(owner: owner, names: unknown ? nil : names.to_set, place: "#{path}:#{call.location.start_line}")
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def mixes?(node)
+      nodes = [node] #: Array[Prism::Node]
+      nodes.any? do |each|
+        nodes.concat(each.compact_child_nodes)
+        each.is_a?(Prism::CallNode) && Outline::MIXERS.include?(each.name)
+      end
+    end
+
+    # Whether a text mixes a module into what is neither self nor a constant.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def hands_on?(node)
+      nodes = [node] #: Array[Prism::Node]
+      nodes.any? do |each|
+        nodes.concat(each.compact_child_nodes)
+        next unless each.is_a?(Prism::CallNode) && Outline::MIXERS.include?(each.name) && (receiver = each.receiver)
+
+        [Prism::SelfNode, Prism::ConstantReadNode, Prism::ConstantPathNode].none? { receiver.is_a?(_1) }
+      end
+    end
+
+    # Records the methods that a text takes as objects.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    #: (String, Prism::Node) -> void
+    def take(path, node)
+      nodes = [node] #: Array[Prism::Node]
+      nodes.each do |each|
+        nodes.concat(each.compact_child_nodes)
+        place = "#{path}:#{each.location.start_line}"
+        case each
+        when Prism::CallNode
+          if TAKES.include?(each.name)
+            name = each.arguments&.arguments&.first
+            name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? @taken[name.unescaped] ||= place : @taken_any ||= place
+          elsif each.name == :unbind
+            @taken_any ||= place
+          end
+        when Prism::SymbolNode, Prism::StringNode
+          @taken_any ||= place if HANDED.include?(each.unescaped)
+        end
+      end
+    end
 
     # @rbs name: String
     #: (String) -> String

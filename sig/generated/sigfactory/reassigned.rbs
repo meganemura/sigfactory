@@ -66,7 +66,8 @@ module Sigfactory
     # The nodes through which both checkers were seen to follow a write of a
     # local. In any other node the write counts as one they do not follow:
     # Steep reads none in an interpolation, and neither reads one in the
-    # value of a class variable's write or in a `case` with `in`.
+    # value of a class variable's write or in a `case` with `in`, and Steep
+    # reads none in a block argument.
     FOLLOWED: Array[singleton(Prism::Node)]
 
     # What one def does with its locals: each local's writes, as whether the

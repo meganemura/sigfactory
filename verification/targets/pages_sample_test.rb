@@ -19,15 +19,18 @@ class PagesSampleTest < Minitest::Test
 
   def test_partial_check_retains_default_when_the_experiment_fails
     Dir.mktmpdir do |app|
-      %w[app sig/sigfactory config].each { FileUtils.mkdir_p(File.join(app, _1)) }
+      %w[app db sig/sigfactory config].each { FileUtils.mkdir_p(File.join(app, _1)) }
       File.write("#{app}/Gemfile.lock", "    steep (2.1.0)\n    rails (8.2.0.alpha)\n")
       File.write("#{app}/app/a.rb", "class A; def f(x); end; end")
       File.write("#{app}/sig/sigfactory/a.rbs", "class A\n def f: (untyped) -> String\nend")
       calls = { typed: 2, total: 3, incomplete: false, reason: "private" }
       stats = JSON.generate(type_coverage: { typed: 1, total: 1 }, call_coverage: calls)
-      responses = lambda do |_, command, *_args|
+      asked = nil
+      responses = lambda do |_, command, *args|
         case command
-        when "stats" then stats
+        when "stats"
+          asked = args
+          stats
         when "check" then JSON.generate(id: "Sigfactory::NotChecked", message: "private")
         else raise "experiment failed"
         end
@@ -36,6 +39,8 @@ class PagesSampleTest < Minitest::Test
       sampler = PagesSample.dup
       sampler.define_singleton_method(:read, responses)
       capture_io { assert_raises(RuntimeError) { sampler.run(app, "a", "b", output) } }
+      # With db/ in it, stats counts methods that the inventory does not.
+      assert_equal %w[--frozen --json app], asked
       report = JSON.parse(File.read(output))
       assert_equal "8.2.0.alpha", report.dig("versions", "rails")
       assert_equal "2.1.0", report.dig("versions", "steep")

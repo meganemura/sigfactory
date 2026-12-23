@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses the keywords of `OpenStruct.new(id: 1)`. Where the signatures of another library name the class and do not say what `new` takes, the checker read it as one that takes nothing.

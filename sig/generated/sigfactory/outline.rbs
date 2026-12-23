@@ -810,9 +810,10 @@ module Sigfactory
     # : (Prism::Node, Array[Prism::CallNode]) -> String?
     def self.dynamic_lets: (Prism::Node, Array[Prism::CallNode]) -> String?
 
-    # The method, and the variable, where RSpec's Example keeps the object
-    # its block runs on.
-    EXAMPLE_READER: String
+    # The methods, and the variables, where RSpec's Example keeps the object
+    # its block runs on (`example_group_instance`) and the class of it
+    # (`example_group`), and where its World keeps every such class.
+    EXAMPLE_READER: Regexp
 
     # Whether a call is given the class of self, as
     # `allow_any_instance_of(self.class)` is, which may then define any

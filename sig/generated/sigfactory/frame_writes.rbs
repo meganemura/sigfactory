@@ -181,10 +181,6 @@ module Sigfactory
     # : (Prism::Node) -> Integer?
     def self.runs_string: (Prism::Node) -> Integer?
 
-    # Whether a string is written out and writes no local.
-    # : (Prism::Node) -> bool
-    def self.harmless?: (Prism::Node) -> bool
-
     # Whether the def reads a local or a parameter of its own, with the
     # first lines of the calls and writes around each read put in lines.
     # @rbs node: Prism::Node
