@@ -28,7 +28,7 @@ class LiteralConstantsTest < Minitest::Test
   # The class that the booted app held for each value beside a literal, and
   # the type.
   MADE = {
-    "5.minutes" => ["ActiveSupport::Duration", "::ActiveSupport::Duration"], "2.megabytes" => ["Integer", "::Integer"], "1.5.hours" => ["ActiveSupport::Duration", "::ActiveSupport::Duration"],
+    "2.megabytes" => ["Integer", "::Integer"],
     '"<b>".html_safe' => ["ActiveSupport::SafeBuffer", "::ActiveSupport::SafeBuffer"], 'Rails.root.join("log", "a.log")' => ["Pathname", "::Pathname"],
     'Rails.public_path.join("a").freeze' => ["Pathname", "::Pathname"], "Mutex.new" => ["Thread::Mutex", "::Thread::Mutex"], "new" => ["Shop", "::Shop"], "Rate.new(1)" => ["Shop::Rate", "::Shop::Rate"],
     "[1] + build" => ["Array", "::Array[untyped]"], "%w[a].to_set" => ["Set", "::Set[untyped]"], "%w[a].to_set.freeze" => ["Set", "::Set[untyped]"], "[1].index_by(&:name)" => ["Hash", "::Hash[untyped, untyped]"],
@@ -51,7 +51,7 @@ class LiteralConstantsTest < Minitest::Test
   end
 
   def test_a_value_that_turns_on_more_than_the_text_has_no_type
-    { "5.minutes + 1" => "ActiveSupport::Duration", "[1].map { break 7 }" => "Array", "[1].first" => "Integer", "[1].map" => "Enumerator", "Rate&.new" => "Shop::Rate", "build.new" => "Shop::Rate",
+    { "5.minutes" => "ActiveSupport::Duration", "5.minutes + 1" => "ActiveSupport::Duration", "[1].map { break 7 }" => "Array", "[1].first" => "Integer", "[1].map" => "Enumerator", "Rate&.new" => "Shop::Rate", "build.new" => "Shop::Rate",
       "Rails.root.join(name)" => "Pathname", "[1]&.to_set" => "Set", "name.html_safe" => "ActiveSupport::SafeBuffer", "OTHER.to_set" => "Set" }.each do |value, kind|
       assert_nil held(value, kind), value
     end

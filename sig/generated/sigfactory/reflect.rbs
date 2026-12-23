@@ -2610,6 +2610,10 @@ module Sigfactory
       # Whether each object of the class that a call of `new` gives is one of
       # that very class: `new` is Ruby's own. A text has a `new` of its own, also
       # Ruby's, and one marked as safe is made by its class too.
+      #
+      # A class with a `coerce` or a `method_missing` of its own is left out:
+      # `Time.now - 5.minutes` and `1.5 + 5.seconds` run, since a Duration
+      # stands in for its number, and signatures have no word for that.
       # @rbs kind: untyped
       # : (untyped) -> bool
       def made_plainly?: (untyped) -> bool

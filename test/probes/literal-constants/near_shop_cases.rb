@@ -36,6 +36,8 @@ SHOP = { "write" => {
       private_constant :STOCK
       ONLY = new
       ODD = OddProbe.new
+      STEADY = PaceProbe.new
+      COUNTED = CountedProbe.new
       SEEN = Set.new
       BY = ENV["NO_SUCH_NAME"] ? 1.hour : 3
       def self.wait = WAIT
@@ -47,10 +49,14 @@ SHOP = { "write" => {
       def self.stock = STOCK
       def self.only = ONLY
       def self.odd = ODD
+      def self.plain = STEADY
+      def self.counted = COUNTED
       def self.seen = SEEN
       def self.by = BY
     end
   SRC
+  "app/models/pace_probe.rb" => "class PaceProbe\nend\n",
+  "app/models/counted_probe.rb" => "class CountedProbe\n  def coerce(other) = [other, 1]\nend\n",
   "app/models/odd_probe.rb" => "class OddProbe\n  def self.new = :odd\nend\n",
   "app/models/listed_probe.rb" => <<~SRC
     class ListedProbe
@@ -83,6 +89,8 @@ CASES = [
   ["a lock", nil, "Mutex.new", "MadeProbe.lock"],
   ["a lock that is private", nil, "Mutex.new", "MadeProbe.stock"],
   ["an object of the class itself", nil, "class MadeProbe; end; MadeProbe.new", "MadeProbe.only"],
+  ["an object of another class", nil, "class PaceProbe; end; PaceProbe.new", "MadeProbe.plain"],
+  ["an object that stands in for a number", nil, "class CountedProbe; end; CountedProbe.new", "MadeProbe.counted"],
   ["a new of its own", nil, ":odd", "MadeProbe.odd"],
   ["a class with type parameters", nil, "Set.new", "MadeProbe.seen"],
   ["one of two", nil, "3", "MadeProbe.by"],

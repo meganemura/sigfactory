@@ -30,7 +30,7 @@ module Sigfactory
   #
   # Beside the literals it reads a few calls whose class the text settles
   # and the booted app confirms: `Mutex.new`, where `new` is Ruby's own,
-  # `5.minutes` and `2.megabytes`, `"<b>".html_safe`, a path from
+  # `2.megabytes`, `"<b>".html_safe`, a path from
   # `Rails.root.join`, a read of another such constant, and a call on a
   # list, a table of keys, or a range whose result is of one class whatever
   # it holds, as `LIST.to_set` and `LIST.index_by(&:name)` are.
@@ -49,8 +49,7 @@ module Sigfactory
       "of that name, or mixes a module that holds one into a class of the app, but what the booted app showed, the app hands no library a value that its Ruby texts and templates do not spell and that the library " \
       "then uses as the name of a constant, as the name of a method, or as code, and a computed require loads one of the app's texts or a library's file" #: String
 
-    # What Active Support gives a number for a time and for a size in bytes.
-    TIMES = %i[second seconds minute minutes hour hours day days week weeks fortnight fortnights month months year years].freeze #: Array[Symbol]
+    # What Active Support gives a number for a size in bytes.
     SIZES = %i[byte bytes kilobyte kilobytes megabyte megabytes gigabyte gigabytes terabyte terabytes petabyte petabytes exabyte exabytes].freeze #: Array[Symbol]
     # The classes that answer such a call, for a number and for a text.
     NUMBERS = %w[Integer Float Numeric Comparable Object Kernel BasicObject].freeze #: Array[String]
@@ -1084,10 +1083,8 @@ module Sigfactory
         arguments = node.arguments&.arguments || []
         if node.name == :freeze && arguments.empty?
           type(receiver) if rubys?(FREEZE)
-        elsif arguments.empty? && (receiver.is_a?(Prism::IntegerNode) || receiver.is_a?(Prism::FloatNode))
-          return if @answered.call(node.name.to_s, NUMBERS, false)
-
-          TIMES.include?(node.name) ? "::ActiveSupport::Duration" : (type(receiver) if SIZES.include?(node.name))
+        elsif arguments.empty? && SIZES.include?(node.name) && (receiver.is_a?(Prism::IntegerNode) || receiver.is_a?(Prism::FloatNode))
+          type(receiver) unless @answered.call(node.name.to_s, NUMBERS, false)
         elsif node.name == :html_safe && arguments.empty?
           "::ActiveSupport::SafeBuffer" if type(receiver) == "::String" && !@answered.call("html_safe", TEXTS, false)
         elsif node.name == :join && rooted?(receiver)

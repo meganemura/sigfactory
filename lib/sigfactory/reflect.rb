@@ -6242,11 +6242,16 @@ def self.check_scripts = @check_scripts
       # Whether each object of the class that a call of `new` gives is one of
       # that very class: `new` is Ruby's own. A text has a `new` of its own, also
       # Ruby's, and one marked as safe is made by its class too.
+      #
+      # A class with a `coerce` or a `method_missing` of its own is left out:
+      # `Time.now - 5.minutes` and `1.5 + 5.seconds` run, since a Duration
+      # stands in for its number, and signatures have no word for that.
       # @rbs kind: untyped
       #: (untyped) -> bool
       def made_plainly?(kind)
         name = MODULE_NAME.bind_call(kind)
         return false if name.nil? || Reflect.ask(kind, :<=, Module) || !lookup(name).equal?(kind)
+        return false if Reflect.ask(kind, :method_defined?, :coerce) || !Reflect.ask(kind, :instance_method, :method_missing).owner.equal?(BasicObject)
 
         found = Kernel.instance_method(:method).bind_call(kind, :new)
         found.owner.equal?(Class) || (name == "ActiveSupport::SafeBuffer" && found.source_location.nil?)

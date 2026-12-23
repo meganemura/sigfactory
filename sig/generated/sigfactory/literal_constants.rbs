@@ -18,7 +18,7 @@ module Sigfactory
   #
   # Beside the literals it reads a few calls whose class the text settles
   # and the booted app confirms: `Mutex.new`, where `new` is Ruby's own,
-  # `5.minutes` and `2.megabytes`, `"<b>".html_safe`, a path from
+  # `2.megabytes`, `"<b>".html_safe`, a path from
   # `Rails.root.join`, a read of another such constant, and a call on a
   # list, a table of keys, or a range whose result is of one class whatever
   # it holds, as `LIST.to_set` and `LIST.index_by(&:name)` are.
@@ -35,9 +35,7 @@ module Sigfactory
     # Taken as given, as a def body's type takes ClosedWorld::METHOD_PREMISE.
     PREMISE: String
 
-    # What Active Support gives a number for a time and for a size in bytes.
-    TIMES: Array[Symbol]
-
+    # What Active Support gives a number for a size in bytes.
     SIZES: Array[Symbol]
 
     # The classes that answer such a call, for a number and for a text.
