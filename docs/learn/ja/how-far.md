@@ -109,9 +109,9 @@ end
 ::: pin
 | | CodeTriage | Lobsters | Writebook |
 | --- | ---: | ---: | ---: |
-| クラスなどがわかった | 147 | 358 | 158 |
-| `interface` だけ | 43 | 169 | 59 |
-| まだ `untyped` | 485 | 1,096 | 647 |
+| クラスなどがわかった | 149 | 368 | 168 |
+| `interface` だけ | 43 | 173 | 59 |
+| まだ `untyped` | 483 | 1,082 | 637 |
 :::
 
 **ソラ**: まだ 7 割くらいが `untyped` だ。
@@ -121,7 +121,7 @@ end
 **ハル**: この目標には、「いくつまで」という数字をまだ決めていない。無理に型を書いて数を増やしても、意味がないから。
 
 ::: note
-この表は、同じ日の計測で、sigfactory のコミット [f67d29e](https://github.com/meganemura/sigfactory/commit/f67d29e5169b62dddbfa8f40e148fbec7f5370b6) のもの。`infer_types` と第9話の実験をオンにした。カラムのメソッドのように、Rails が作るものは入れていない。
+この表は、同じ日の計測で、sigfactory のコミット [74c7dff](https://github.com/meganemura/sigfactory/commit/74c7dff2590c0eef37e51995ef9bc477c3650f73) のもの。`infer_types` と第9話の実験をオンにした。カラムのメソッドのように、Rails が作るものは入れていない。
 :::
 
 ::: unpin

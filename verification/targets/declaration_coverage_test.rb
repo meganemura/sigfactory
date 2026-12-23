@@ -47,8 +47,8 @@ class DeclarationCoverageTest < Minitest::Test
         end
       end
     RBS
-    assert_equal({ typed: 0, interface: 0, total: 8, percentage: 0.0 }, default[:total])
-    assert_equal({ typed: 5, interface: 0, total: 8, percentage: 62.5 }, full[:total])
+    assert_equal({ typed: 0, interface: 0, total: 8, percentage: 0.0, void: 0 }, default[:total])
+    assert_equal({ typed: 5, interface: 0, total: 8, percentage: 62.5, void: 0 }, full[:total])
     assert_equal 3, full[:parameters][:typed]
     assert_equal 1, full[:ivars][:total]
     assert_equal 3, full[:results][:total]
@@ -92,6 +92,12 @@ class DeclarationCoverageTest < Minitest::Test
       assert_equal expected, [slots.count(&:typed), slots.count(&:interface)], type
       assert_equal expected, total.values_at(:typed, :interface), type
     end
+  end
+
+  def test_a_void_result_is_counted_apart_among_the_typed
+    report = inventory("class A; def f = nil; def g = nil; def h = nil; end").measure(["class A\n  def f: () -> void\n  def g: () -> void | (Integer) -> ::Integer\n  def h: () -> untyped\nend\n"])
+    assert_equal [2, 1, 3], report[:results].values_at(:typed, :void, :total)
+    assert_equal [2, 1], report[:total].values_at(:typed, :void)
   end
 
   def test_a_result_with_one_class_among_its_overloads_counts_once

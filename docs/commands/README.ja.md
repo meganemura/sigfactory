@@ -44,6 +44,21 @@
 `--json` を付けると標準出力にも JSON を出力します。
 アプリが起動しない場合は、アプリ側のエラーと失敗した旨の 1 行を表示して終了コード 1 で終了します。
 
+### facts と git
+
+facts はキャッシュです。
+なければ、または古ければ、sigfactory が作り直します。
+アプリでの最初の実行で `.sigfactory/.gitignore` を書き、facts、`.sigfactory/results.json`（メソッドの本体から求めた型）、`.sigfactory/cache/` を git の対象から外します。
+どれもコードを変えるたびに変わりやすく、git に入れるとブランチどうしでよく衝突するからです。
+
+以前の sigfactory で facts をコミットしたアプリは、一度だけ次を実行して git から外します。
+
+```sh
+git rm -r --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes
+bundle exec sigfactory rbs
+git add .sigfactory/.gitignore
+```
+
 ## `sigfactory rbs`
 
 facts とアプリ自身の RBS ファイルから `sig/sigfactory/` を生成します。
@@ -146,11 +161,14 @@ facts と RBS を最新の状態に更新してから、`Steepfile` を使って
   `path`、`line`、`column`、`severity`、`id`、`message` を含み、sigfactory が書き換えた診断には `model`、`kind`（`missing_column`、`missing_association`、`wrong_type`、`unsaved_read` のいずれか）、`name`、`suggestion` も付きます。
   Steep が検査できなかったコードは `kind` が `"not_checked"` になります。
 - `--frozen`
-  CI 向けのオプションで、アプリを起動しません。
-  コミット済みの `.sigfactory/facts.json` と `sig/sigfactory/` を読み込み、どちらかが古い場合はファイル名（変更された入力ファイル名を含む）を表示して終了コード 2 で終了します。
-  アプリ自身の RBS ファイルにコミット済み facts へ問い合わせていないクラス・メソッド・定数がある場合も、該当箇所を表示して終了コード 2 で終了します（例: `sigfactory: sig/order.rbs:3 names Order#total, which .sigfactory/facts.json does not answer; run sigfactory rbs`）。
+  CI 向けのオプションです。
+  コミット済みの `sig/sigfactory/` を `sigfactory rbs` が書くはずのものと比べ、シグネチャのファイルは書き換えません。
+  違うファイルがあれば、最初の 1 つと、実行した Ruby と `RAILS_ENV` を表示して終了コード 2 で終了します（例: `sigfactory: sig/sigfactory/order.rbs is not what sigfactory rbs writes here (Ruby 4.0, RAILS_ENV development); run sigfactory rbs and commit sig/sigfactory/`）。
   さらに、ベースラインにすでに解消された診断が残っている場合も終了コード 2 で終了するため、ベースラインが減る方向にしか進まないことを保証できます。
-  `.sigfactory/facts.json`、`sig/sigfactory/`、`.sigfactory/baseline.json` の 3 つをコミットして使います。
+  facts がないか古いときはアプリを読み直すので、CI にはアプリの起動に要るものが必要です。
+  CI の Ruby のマイナーバージョンと `RAILS_ENV` は、`sigfactory rbs` を実行する環境と同じにしてください。
+  `RAILS_ENV=test` ではルートや gem が変わり、シグネチャも変わるからです。
+  `sig/sigfactory/` と `.sigfactory/baseline.json` をコミットして使います。
 
 ## `sigfactory baseline`
 
@@ -283,7 +301,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
   分母が 0 または計測できない場合は、理由とともに `N/A`（`--json` では `null`）を表示します。
 - **オプション**
   `--json` は CI 向けに JSON オブジェクトを出力します。
-  `--frozen` はアプリを起動せず、コミット済みの facts とシグネチャを使います。
+  `--frozen` は `check --frozen` と同じく、コミット済みのシグネチャが今のアプリと合うかを確かめ、書き換えません。
   `PATH` を渡すと、型カバレッジと呼び出しカバレッジの対象をそのファイルに絞ります。
 
 ## `sigfactory templates DIR` と `sigfactory checked DIR`

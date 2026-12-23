@@ -26,6 +26,7 @@ module Sigfactory
     :inputs, #: Inputs
     :route_extensions, #: Array[String]
     :route_helpers, #: Array[String]
+    :route_overrides, #: Hash[String, Array[String]]
     :routes, #: Array[Facts::Route]
     :namespaces, #: Array[Facts::Namespace]
     :constants, #: Array[String]
@@ -70,12 +71,13 @@ module Sigfactory
     :rake_files, #: Facts::RakeFiles?
     :required_constants, #: Hash[String, Array[String]]
     :library_files, #: Facts::LibraryFiles?
-    :library_calls #: Hash[String, Array[Array[String?]?]]
+    :library_calls, #: Hash[String, Array[Array[String?]?]]
+    :unspelled #: Array[String]?
   )
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 99 #: Integer
+    FORMAT = 103 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -386,7 +388,12 @@ module Sigfactory
     # names such a line, with that def's key (as Bodies writes it) in
     # defined_by,
     # "unread" where the line cannot be read, and "none" where the owner
-    # does not define the name. reads is the instance variable the method
+    # does not define the name. Where a contract asks who answers a method of
+    # one of Ruby's own classes, or an alias (Contracts.core), defined_as is
+    # "ruby" for a method that Ruby itself defines under that name,
+    # "compiled" for another with no file, as a library's alias of `<`, and
+    # "library" for any other, and defined_by is the method that runs, as
+    # `Owner#name` with the name it was defined with. reads is the instance variable the method
     # reads when it is Ruby's own attribute reader, as attr_reader and
     # attr_internal make one, and nil for any other method. parameters
     # are the def's, as Method#parameters gives them, for a class the
@@ -432,7 +439,10 @@ module Sigfactory
 
     TYPED_STATES = %w[absent defined unloaded].freeze #: Array[String]
 
-    DEFINITIONS = %w[def statement generated unread none].freeze #: Array[String]
+    DEFINITIONS = %w[def statement generated unread none ruby compiled library].freeze #: Array[String]
+    # The answers to the question who answers a method, and not what a
+    # class defines (TypedMethod#defined_as).
+    RUNS = %w[ruby compiled library].freeze #: Array[String]
 
     # The keys a value the booted app gave for a template of a contract
     # (Reflect::EXPANSIONS) can fill, each with its form: a scope and a
@@ -1017,7 +1027,9 @@ end
       :accessors, #: Array[String]
       :unsaved, #: Unsaved
       :untyped, #: Array[Untyped]
-      :supers #: Hash[String, String]
+      :supers, #: Hash[String, String]
+      :replaced, #: Hash[String, String]
+      :takers #: Hash[String, String]
     )
 
     class Model
@@ -1025,9 +1037,15 @@ end
       # generates for a column ("attribute") or an association
       # ("association"), by name, as the booted class's lookup says. A
       # model built without it, as a test's is, holds none.
-      #: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String]) -> void
+      # replaced: each method Rails makes for a column, an association, or
+      # an enum that the booted class answers with another one, which is not
+      # a def of the model itself, by name, with what defines that one.
+      # takers: each method between the attributes a caller gives and their
+      # writers that is not Rails' and may give the writers something else,
+      # by name (`self.` before a class method), with what defines it.
+      #: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String], ?replaced: Hash[String, String], ?takers: Hash[String, String]) -> void
       def initialize(name:, superclass:, table:, primary_key:, path:, attributes:, virtual_attributes:, aliases:, associations:, enums:, scopes:, scope_extensions:, relation_methods:, proxy_methods:,
-                     class_method_owners:, generated_methods:, accessors:, unsaved:, untyped:, supers: {})
+                     class_method_owners:, generated_methods:, accessors:, unsaved:, untyped:, supers: {}, replaced: {}, takers: {})
         super
       end
 
@@ -1126,6 +1144,7 @@ end
         inputs: inputs.to_h,
         route_extensions: route_extensions,
         route_helpers: route_helpers,
+        route_overrides: route_overrides,
         routes: routes.map(&:to_h),
         namespaces: namespaces.map { Facts.namespace_value(_1) },
         constants: constants,
@@ -1183,6 +1202,7 @@ end
         test_libraries: test_libraries&.map { { feature: _1.feature, helper: _1.helper, gem: _1.gem, skipped: _1.skipped, error: _1.error, modules: _1.modules, group_modules: _1.group_modules, group_bodies: _1.group_bodies.map(&:to_h), patch_bodies: _1.patch_bodies.map(&:to_h), patch_methods: _1.patch_methods.map(&:to_json_value), group_dependencies: _1.group_dependencies, outside: _1.outside.map { |found| Facts.outside_value(found) }, named: _1.named.map { |found| Facts.outside_value(found) }, patches: _1.patches.map(&:to_json_value), includes: _1.includes.map { |mixin| { type: mixin.type, module: mixin.path } }, changed: _1.changed.map { |found| Facts.outside_value(found) } } },
         required_constants: required_constants,
         library_calls: library_calls,
+        unspelled: unspelled,
         rake_files: rake_files && { gem: rake_files.gem, skipped: rake_files.skipped, error: rake_files.error, extends: rake_files.extends, outside: rake_files.outside.map { Facts.outside_value(_1) } },
         library_files: library_files && { files: library_files.files.map(&:to_h), outside: library_files.outside.map { Facts.outside_value(_1) } }
       }
@@ -1259,6 +1279,7 @@ end
           ),
           route_extensions: each("route_extensions") { _1.as(String) },
           route_helpers: each("route_helpers") { _1.as(String) },
+          route_overrides: fetch("route_overrides", Hash).to_h { |name, held| [name, Reader.new(held, "facts.route_overrides[#{name.inspect}]").as(Array).map { |one| Reader.new(one, "facts.route_overrides[#{name.inspect}]").as(String) }] },
           routes: each("routes") { _1.route },
           namespaces: each("namespaces") { _1.namespace },
           constants: names("constants"),
@@ -1303,6 +1324,7 @@ end
           test_libraries: self["test_libraries"].value.nil? ? nil : each("test_libraries") { TestLibrary.new(feature: _1.fetch("feature", String), helper: _1.fetch("helper", String), gem: _1.optional("gem", String), skipped: _1.optional("skipped", String), error: _1.optional("error", String), modules: _1.names("modules"), group_modules: _1.names("group_modules"), group_bodies: _1.each("group_bodies") { |item| item.body }, patch_bodies: _1.each("patch_bodies") { |item| item.body }, patch_methods: _1.each("patch_methods") { |item| item.typed_method }, group_dependencies: _1.dependencies("group_dependencies"), outside: _1.each("outside") { |found| found.test_outside }, named: _1.each("named") { |found| found.test_outside }, patches: _1.each("patches") { |found| found.patch }, includes: _1.each("includes") { |mixin| Specs::Included.new(path: mixin.fetch("module", String), type: mixin.optional("type", String)) }, changed: _1.each("changed") { |found| found.test_outside }) },
           required_constants: dependencies("required_constants"),
           library_calls: passed("library_calls"),
+          unspelled: self["unspelled"].value.nil? ? nil : each("unspelled") { _1.as(String) },
           rake_files: self["rake_files"].value.nil? ? nil : self["rake_files"].then { |found| RakeFiles.new(gem: found.optional("gem", String), skipped: found.optional("skipped", String), error: found.optional("error", String), extends: found.names("extends"), outside: found.each("outside") { _1.test_outside }) },
           library_files: self["library_files"].value.nil? ? nil : self["library_files"].then { |found| LibraryFiles.new(files: found.each("files") { LibraryFile.new(path: _1.fetch("path", String), owner: _1.optional("owner", String), reason: _1.optional("reason", String)) }, outside: found.each("outside") { _1.test_outside }) }
         )
@@ -1522,7 +1544,9 @@ end
           accessors: each("accessors") { _1.as(String) },
           unsaved: self["unsaved"].unsaved,
           untyped: each("untyped") { Untyped.new(subject: _1.fetch("subject", String), reason: _1.fetch("reason", String), fix: _1.optional("fix", String), library: nil) },
-          supers: fetch("supers", Hash).to_h { |name, kind| [name, Reader.new(kind, "#{@at}.supers.#{name}").as(String)] }
+          supers: fetch("supers", Hash).to_h { |name, kind| [name, Reader.new(kind, "#{@at}.supers.#{name}").as(String)] },
+          replaced: fetch("replaced", Hash).to_h { |name, by| [name, Reader.new(by, "#{@at}.replaced.#{name}").as(String)] },
+          takers: fetch("takers", Hash).to_h { |name, by| [name, Reader.new(by, "#{@at}.takers.#{name}").as(String)] }
         )
       end
 

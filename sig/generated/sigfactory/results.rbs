@@ -361,12 +361,17 @@ module Sigfactory
     # it copies, where the text settles that (Outline.aliases). It has no
     # def for the checker to read, and returns what that def returns.
     # @rbs aliases: Hash[[String, String, bool], String]
-    # mattr_writers holds the writers Active Support's class-attribute
-    # macros define, where the texts settle that (MattrWriters). Each
-    # returns the argument it stores.
-    # @rbs mattr_writers: Set[[String, String, bool]]
-    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?mattr_writers: Set[[String, String, bool]]) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[ String, String ], [ String, String ]], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?class_forwards: Hash[[ String, String ], [ String, String ]], ?class_unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[ String, String ], String], ?aliases: Hash[[ String, String, bool ], String], ?mattr_writers: Set[[ String, String, bool ]]) -> Array[Decision]
+    # writers holds the attribute writers that give back what they are
+    # handed (KeptArguments).
+    # @rbs writers: Set[[String, String, bool]]
+    # away holds the places of the defs with a `return` in a block, where
+    # self may be another object than the one the def runs on
+    # (CapturedSelf). selfs is the switch SIGFACTORY_SELF_RESULTS: a result
+    # that is self is written so.
+    # @rbs away: Array[String]
+    # @rbs selfs: bool
+    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?selfs: bool) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[ String, String ], [ String, String ]], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?class_forwards: Hash[[ String, String ], [ String, String ]], ?class_unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[ String, String ], String], ?aliases: Hash[[ String, String, bool ], String], ?writers: Set[[ String, String, bool ]], ?away: Array[String], ?selfs: bool) -> Array[Decision]
 
     # One class named from the root, as a type prints it, with whether nil
     # is beside it: `::Parcel`, `::Parcel?`, `::Parcel | nil`.
@@ -408,9 +413,11 @@ module Sigfactory
     # @rbs unfollowed: Set[String]
     # @rbs loose: Set[String]
     # @rbs memos: Hash[[String, String], [String, String]]
-    # @rbs mattr_writers: Set[[String, String, bool]]
-    # : (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?mattr_writers: Set[[String, String, bool]]) -> [String?, String?]
-    def self.verdict: (Method, Array[Result], Set[String], ?readers: Hash[[ String, String ], String], ?variables: Hash[[ String, String ], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[ String, String ], [ String, String ]], ?mattr_writers: Set[[ String, String, bool ]]) -> [ String?, String? ]
+    # @rbs writers: Set[[String, String, bool]]
+    # @rbs away: Set[String]
+    # @rbs selfs: bool
+    # : (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?writers: Set[[String, String, bool]], ?away: Set[String], ?selfs: bool) -> [String?, String?]
+    def self.verdict: (Method, Array[Result], Set[String], ?readers: Hash[[ String, String ], String], ?variables: Hash[[ String, String ], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[ String, String ], [ String, String ]], ?writers: Set[[ String, String, bool ]], ?away: Set[String], ?selfs: bool) -> [ String?, String? ]
 
     # The type of `@x ||= value` from the variable's decided type and the
     # type of the value: the variable's arms that are truthy, with the
@@ -640,10 +647,12 @@ module Sigfactory
     def self.keys_lost?: (String) -> bool
 
     # Why the type may not be written, as the words a reason ends with, or
-    # nil when it may.
+    # nil when it may. selfs is true for a method's result where a switch
+    # writes self: it means the object that the method is called on.
     # @rbs type: String
-    # : (String) -> String?
-    def self.unwritten: (String) -> String?
+    # @rbs selfs: bool
+    # : (String, ?selfs: bool) -> String?
+    def self.unwritten: (String, ?selfs: bool) -> String?
 
     # The union of the types, the same whatever order they come in, with
     # each arm once and nil last.

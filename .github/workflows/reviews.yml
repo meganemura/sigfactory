@@ -21,8 +21,8 @@ on:
 permissions: {}
 
 jobs:
-  # A push that changes nothing sigfactory reads to write types needs no
-  # probes. Everything else is read.
+  # A push that changes nothing sigfactory reads to write types, and no
+  # case, needs no probes. Everything else is read.
   changes:
     runs-on: ubuntu-latest
     permissions:
@@ -38,14 +38,17 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: |
-          if git diff --quiet "$BEFORE" HEAD -- lib exe Gemfile.lock test/fixture/shop/sig/sigfactory test/fixture/collection/facts.json test/fixture/collection/facts; then
+          if git diff --quiet "$BEFORE" HEAD -- lib exe Gemfile.lock bin/probe test/probes test/fixture/shop/sig/sigfactory; then
             echo "types=false" >> "$GITHUB_OUTPUT"
           else
             echo "types=true" >> "$GITHUB_OUTPUT"
           fi
 
   # The known cases on the push and on the commit before it, as CI's probes
-  # job runs them, with every row whose verdict or type changed written out.
+  # job runs them on a pull request, with every row whose verdict or type
+  # changed written out. CI leaves them out on a push to main, so this job
+  # also saves the rows that the next pull requests compare with, and fails
+  # where a HOLE or an error is new.
   probes:
     needs: changes
     if: needs.changes.outputs.types == 'true'
@@ -57,7 +60,7 @@ jobs:
       matrix:
         shard: [0, 1, 2, 3]
     env:
-      SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/../probe-cache
+      SIGFACTORY_PROBE_CACHE: ${{ github.workspace }}/tmp/probe-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,28 +75,62 @@ jobs:
         run: bundle install
         env:
           BUNDLE_FROZEN: "true"
-      # CI's probes job on main saves its rows under the pushed commit's
-      # code, which is the base of the next push, so the base side is read
-      # from there.
+      # The last push saved its rows under its own code, so the base side is
+      # read from there. This one saves under the pushed code.
       - id: key
         env:
           BEFORE: ${{ github.event.before }}
         run: |
-          trees=$(for path in lib exe Gemfile.lock; do git rev-parse "$BEFORE:$path"; done | sha256sum | cut -c1-16)
-          echo "trees=$trees" >> "$GITHUB_OUTPUT"
+          trees() { for path in lib exe Gemfile.lock; do git rev-parse "$1:$path"; done | sha256sum | cut -c1-16; }
+          echo "before=$(trees "$BEFORE")" >> "$GITHUB_OUTPUT"
+          echo "after=$(trees HEAD)" >> "$GITHUB_OUTPUT"
+      # A new case moves the ones after it to another shard, so each shard
+      # reads the rows of all four.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.SIGFACTORY_PROBE_CACHE }}
-          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-${{ github.event.before }}
+          key: probes-0-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.before }}-any
           restore-keys: |
-            probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.trees }}-
-            probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-
-      # A new HOLE fails CI's own job; here every change is read, so the
-      # exit status is not what decides.
+            probes-0-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.before }}-
+            probes-0-${{ hashFiles('bin/probe') }}-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-1-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.before }}-any
+          restore-keys: |
+            probes-1-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.before }}-
+            probes-1-${{ hashFiles('bin/probe') }}-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-2-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.before }}-any
+          restore-keys: |
+            probes-2-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.before }}-
+            probes-2-${{ hashFiles('bin/probe') }}-
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-3-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.before }}-any
+          restore-keys: |
+            probes-3-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.before }}-
+            probes-3-${{ hashFiles('bin/probe') }}-
+      - run: touch "$RUNNER_TEMP/started"
+      # The review issues open also when this fails: the changes file is
+      # written before the exit, and the open job runs always.
       - env:
           BEFORE: ${{ github.event.before }}
-        run: bundle exec bin/probe --checker scarp -j 4 --base "$BEFORE" --shard ${{ matrix.shard }}/4 --changes "$RUNNER_TEMP/changes-${{ matrix.shard }}.json" test/probes || true
+        run: bundle exec bin/probe --checker scarp -j 4 --base "$BEFORE" --shard ${{ matrix.shard }}/4 --changes "$RUNNER_TEMP/changes-${{ matrix.shard }}.json" test/probes
+      # A row this run did not read belongs to other code. Saved again, the
+      # rows of every commit would pile up in each cache.
+      - if: always()
+        run: if [ -d "$SIGFACTORY_PROBE_CACHE" ]; then find "$SIGFACTORY_PROBE_CACHE" -name '*.json' ! -newer "$RUNNER_TEMP/started" -delete; fi
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always()
+        with:
+          path: ${{ env.SIGFACTORY_PROBE_CACHE }}
+          key: probes-${{ matrix.shard }}-${{ hashFiles('bin/probe') }}-${{ steps.key.outputs.after }}-${{ github.sha }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: review-changes-${{ matrix.shard }}
           path: ${{ runner.temp }}/changes-${{ matrix.shard }}.json

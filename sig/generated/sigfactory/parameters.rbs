@@ -84,7 +84,9 @@ module Sigfactory
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
     # whose self may be any object. A "run" name is a word of a string that
-    # is run as code, nil where the text does not give the string.
+    # is run as code, nil where the text does not give the string. A "page"
+    # name is one of a string given to ERB, which may run it apart from the
+    # object around it, so it calls the public methods alone.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -116,7 +118,7 @@ module Sigfactory
     # it. open is the reason every parameter stays untyped whatever the
     # calls say, nil when the calls decide.
     #
-    # Research (SIGFACTORY_CLASS_METHODS=1): a public class method is named
+    # A public class method is named
     # `self.name`, so its decisions key apart from an instance method of the
     # same name without a field the results file would carry for every
     # row. Its callers are the types a call of its name may be made on:
@@ -276,8 +278,9 @@ module Sigfactory
     # @rbs arity: bool
     # @rbs new_shape: bool
     # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
-    # : (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?fitted: Array[[Regexp, String]]?) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?fitted: Array[[ Regexp, String ]]?) -> Array[Decision]
+    # @rbs defaults: Hash[[String, String, String], String]? -- the type of each literal default, by owner, method, and parameter, where a call with no known receiver is weighed by what it passes
+    # : (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?fitted: Array[[Regexp, String]]?, ?defaults: Hash[[String, String, String], String]?) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?fitted: Array[[ Regexp, String ]]?, ?defaults: Hash[[ String, String, String ], String]?) -> Array[Decision]
 
     # Research, on only with SIGFACTORY_SPELLED_CALLERS=1: what the
     # parameters of a private method take for granted, which a run can
@@ -325,25 +328,29 @@ module Sigfactory
     # : (Method, Array[[Regexp, String]]) -> String?
     def self.assembled: (Method, Array[[ Regexp, String ]]) -> String?
 
-    # Research, on only with SIGFACTORY_CLOSED_WORLD=1: the parameters of
-    # the app's public methods, from every call of the method's name in the
-    # code sigfactory reads. It stands on an assumption, which a run can
-    # withdraw: no code outside the files the check reads (a library, a
-    # console, another app) calls one of these methods with an argument.
-    # A public method may be called on any receiver, so every call of its
-    # name must be one the checker resolved, on whatever receiver; a name
-    # that a symbol, a string, a call of the send family, or a file the
-    # check does not read holds keeps the parameters untyped, as does each
-    # reason own_publics gives (Rails runs it by name, a view mixes it in,
-    # a library declares the name, it overrides).
+    # The parameters of the app's public methods, from every call of the
+    # method's name (on with SIGFACTORY_CLOSED_WORLD=1).
+    #
+    # A public method may be called on any receiver and from anywhere. The
+    # method says itself (open) where something outside the app's text may
+    # run it: a library whose text holds its name as a word, Rails, or a view
+    # that is not read. In the app's text a symbol, a string, a call of the
+    # send family, or a file the check does not read that holds the name
+    # keeps the parameters untyped. Every call that is left passes its
+    # arguments, whether the checker resolved it or not: where the receiver
+    # is not known and the arguments fit, the call may reach the method, and
+    # it has to pass what the others do (Parameters.types).
+    #
+    # What no text shows is taken for granted, and a run can withdraw it.
     CLOSED_WORLD: String
 
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
     # @rbs unread: Hash[String, String]
-    # : (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Array[Decision]
-    def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Array[Decision]
+    # @rbs defaults: Hash[[String, String, String], String] -- the type of each literal default, by owner, method, and parameter
+    # : (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String]) -> Array[Decision]
+    def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[ String, String, String ], String]) -> Array[Decision]
 
     # The classes Active Job gives back as themselves, or as a class that
     # the same type holds: nil, true, and false, Integer and Float, which
@@ -401,6 +408,22 @@ module Sigfactory
     # @rbs names: Array[Name]
     # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
     def self.public_opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
+
+    # The calls of the name that may reach the method, though the checker
+    # does not say what they reach: the receiver has no type, or one that
+    # names no class. Ruby matches the arguments before the body runs, so a
+    # call whose arguments do not fit passes nothing.
+    # @rbs method: Method
+    # @rbs by_name: Hash[String, Array[Call]]
+    # : (Method, Hash[String, Array[Call]]) -> Array[Call]
+    def self.loose: (Method, Hash[String, Array[Call]]) -> Array[Call]
+
+    # The same for a private method, which only a call on self reaches, and
+    # for initialize, which a new on a value of no known class may run.
+    # @rbs method: Method
+    # @rbs by_name: Hash[String, Array[Call]]
+    # : (Method, Hash[String, Array[Call]]) -> Array[Call]
+    def self.unresolved: (Method, Hash[String, Array[Call]]) -> Array[Call]
 
     # The public methods, by owner and name, that only calls on self the
     # checker resolved can reach: Guarded then reads every way in, as it
@@ -466,8 +489,9 @@ module Sigfactory
     # @rbs any_receiver: bool
     # @rbs arity: bool
     # @rbs new_shape: bool
-    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
-    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
+    # @rbs weighed: Array[Call]? -- the unresolved calls that may reach it, where the caller of this method weighs what they pass
+    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool, ?weighed: Array[Call]?) -> String?
+    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool, ?weighed: Array[Call]?) -> String?
 
     # Why a call on any receiver may reach a private method: some class, a
     # subclass of the owner for one, makes the name public again. The
@@ -498,8 +522,9 @@ module Sigfactory
     # Why code in a string may call the method: the checker reads no string.
     # @rbs method: Method
     # @rbs names: Array[Name]
-    # : (Method, Array[Name]) -> String?
-    def self.in_a_string: (Method, Array[Name]) -> String?
+    # @rbs hows: Array[String]
+    # : (Method, Array[Name], ?Array[String]) -> String?
+    def self.in_a_string: (Method, Array[Name], ?Array[String]) -> String?
 
     # Whether an unresolved call of new is written on a constant whose type
     # the checker still knows as one class that is none of the callers. Such
@@ -528,12 +553,27 @@ module Sigfactory
     # : (Call, Set[String]) -> bool
     def self.builds?: (Call, Set[String]) -> bool
 
+    # The types of the defaults that are written as literals, by the owner,
+    # the method, and the parameter. A call that leaves the parameter out
+    # passes that value. A method that is defined twice may take either.
+    # @rbs methods: Hash[String, Array[Needs::Method]]
+    # : (Hash[String, Array[Needs::Method]]) -> Hash[[String, String, String], String]
+    def self.defaults: (Hash[String, Array[Needs::Method]]) -> Hash[[ String, String, String ], String]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.literal: (Prism::Node) -> String?
+
     # For each typed parameter, the union of what the calls pass, or nil
-    # and the first reason it cannot be.
+    # and the first reason it cannot be. A loose call may reach the method or
+    # not: it has to pass what the others pass.
     # @rbs method: Method
     # @rbs calls: Array[Call]
-    # : (Method, Array[Call]) -> Array[[String, [String?, String?]]]
-    def self.types: (Method, Array[Call]) -> Array[[ String, [ String?, String? ] ]]
+    # @rbs loose: Array[Call]
+    # @rbs defaults: Hash[[String, String, String], String]
+    # @rbs public: bool
+    # : (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[String, String, String], String], ?public: bool) -> Array[[String, [String?, String?]]]
+    def self.types: (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[ String, String, String ], String], ?public: bool) -> Array[[ String, [ String?, String? ] ]]
 
     # The type each typed parameter gets from the call, nil for one the
     # call leaves to its default; nil for the whole when the arguments do
@@ -617,6 +657,22 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> Array[String?]
     def self.run_words: (Prism::CallNode) -> Array[String?]
+
+    # The words of a value that is run as code, with nil where the text does
+    # not give the whole string. true, false, and nil are no code.
+    # @rbs code: Prism::Node
+    # : (Prism::Node) -> Array[String?]
+    def self.code_words: (Prism::Node) -> Array[String?]
+
+    # The calls that give a file's text, each file of the app being read on
+    # its own.
+    FILE_READS: Array[Symbol]
+
+    # The words of the string that `ERB.new` takes, or nil alone where the
+    # text does not give it and it is no file's.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String?]
+    def self.page_words: (Prism::CallNode) -> Array[String?]
 
     # The names a `public` or `protected` call with arguments may publish:
     # each literal, and nil for an argument the text does not settle. A def

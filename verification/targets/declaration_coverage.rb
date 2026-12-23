@@ -87,14 +87,16 @@ class DeclarationCoverage
     end
     results = (@methods.keys.to_set & returns).size
     answered = (@methods.keys.to_set & (needing - returns)).size
+    # `void` says that no caller reads the result: neither a class nor untyped.
+    nothing = (@methods.keys.to_set & returns).count { |key| void?(methods[key]) }
     held = variables.slice(*@variables).values
     kept = held.count { Sigfactory::InterfaceOnly.in?(_1.to_s) }
     ivars = held.size - kept
     {
-      results: ratio(results, @methods.size, answered),
+      results: ratio(results, @methods.size, answered).merge(void: nothing),
       parameters: ratio(typed, parameters, needed),
       ivars: ratio(ivars, @variables.size, kept),
-      total: ratio(results + typed + ivars, @methods.size + parameters + @variables.size, answered + needed + kept)
+      total: ratio(results + typed + ivars, @methods.size + parameters + @variables.size, answered + needed + kept).merge(void: nothing)
     }
   rescue RBS::ParsingError => e
     unavailable("invalid generated RBS: #{e.message.lines.first.strip}")
@@ -121,6 +123,13 @@ class DeclarationCoverage
     return { typed: 0, interface: 0, total: 0, percentage: nil, reason: "no slots in scope" } if total.zero?
 
     { typed: typed, interface: interface, total: total, percentage: (100.0 * typed / total).round(2) }
+  end
+
+  # Whether every overload that gives a result gives `void`. Such a result
+  # is in "typed" too, as stats counts it.
+  def void?(functions)
+    given = functions.map(&:return_type).select { concrete?(_1) }
+    given.any? && given.all?(RBS::Types::Bases::Void)
   end
 
   def concrete?(type)

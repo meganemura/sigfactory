@@ -65,7 +65,7 @@ class VoidResultsShopTest < Minitest::Test
     SRC
   }.freeze
   VOID = {
-    "crates_controller" => %w[create kept load_crate refuse show timed], "crate" => %w[right tell], "pallets_controller" => []
+    "crates_controller" => %w[create destroy kept load_crate refuse show timed], "crate" => %w[right tell], "pallets_controller" => []
   }.freeze
 
   def test_the_methods_whose_value_nobody_reads_are_void_where_the_switch_is_on

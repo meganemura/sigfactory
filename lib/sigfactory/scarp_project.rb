@@ -328,8 +328,9 @@ module Sigfactory
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     # @rbs every: bool
-    #: (?Array[String], ?untyped: bool, ?every: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def diagnostics(paths = [], untyped: false, every: false)
+    # @rbs hints: bool
+    #: (?Array[String], ?untyped: bool, ?every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics(paths = [], untyped: false, every: false, hints: false)
       # sigfactory builds the project before it writes the signatures a check
       # reads, so each check reads the files again. With --results, scarp
       # marks locals and assignments whose type came from an untyped overload
@@ -347,7 +348,7 @@ module Sigfactory
         else
           lines = lines_of_choice(file) unless every
           asked[path] = AskedDefs.only(source(path), lines) unless lines.nil? || lines.empty?
-          found.concat(source_diagnostics(file, untyped: untyped))
+          found.concat(source_diagnostics(file, untyped: untyped, hints: hints))
         end
       end
       # A file told of its tests is asked only which refusals are left, and
@@ -689,17 +690,33 @@ module Sigfactory
       files.keys.sort.flat_map do |path|
         file = files.fetch(path)
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
-        next [] if @templates.key?(path)
 
-        entries = file["locals"] || []
-        containers = entries.select { self.class.holds_elements?(_1.fetch("type")) }.map { [_1.dig("start", "line"), _1.dig("start", "column")] }
-        handed = containers.empty? ? Set.new : self.class.handed_writes(own_text(path), self.class.calls_from(file), containers.to_set)
-        entries.map do |entry|
-          place = [entry.dig("start", "line"), entry.dig("start", "column")]
-          Reassigned::LocalWrite.new(path: path, line: place[0], column: place[1],
-                                     name: entry.fetch("name"), type: self.class.exact(entry, entry.fetch("type")),
-                                     loose: self.class.exact(entry, entry.fetch("type")) != entry.fetch("type") || handed.include?(place))
-        end
+        @templates.key?(path) ? [] : local_writes_in(path, file)
+      end
+    end
+
+    #: () -> Array[Reassigned::LocalWrite]
+    def template_local_writes
+      files = files_with_results
+      @templates.keys.flat_map do |path|
+        file = files[path]
+        file && file["kind"] == "ruby" && file["status"] == "typed" ? local_writes_in(path, file) : []
+      end
+    end
+
+    # The writes of locals in one file of scarp's document.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    #: (String, Hash[String, untyped]) -> Array[Reassigned::LocalWrite]
+    def local_writes_in(path, file)
+      entries = file["locals"] || []
+      containers = entries.select { self.class.holds_elements?(_1.fetch("type")) }.map { [_1.dig("start", "line"), _1.dig("start", "column")] }
+      handed = containers.empty? ? Set.new : self.class.handed_writes(@templates[path]&.text || own_text(path), self.class.calls_from(file), containers.to_set)
+      entries.map do |entry|
+        place = [entry.dig("start", "line"), entry.dig("start", "column")]
+        Reassigned::LocalWrite.new(path: path, line: place[0], column: place[1],
+                                   name: entry.fetch("name"), type: self.class.exact(entry, entry.fetch("type")),
+                                   loose: self.class.exact(entry, entry.fetch("type")) != entry.fetch("type") || handed.include?(place))
       end
     end
 
@@ -710,27 +727,44 @@ module Sigfactory
       found = files.keys.sort.flat_map do |path|
         file = files.fetch(path)
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
-        next [] if @templates.key?(path)
 
-        root, parents = tree(path)
-        if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
-          file = with_index_arguments(file, root, parents) if root
-        end
-        calls = self.class.unread_hashes(own_text(path), self.class.calls_from(file))
-        next calls unless root
-
-        # The calls document lacks overload alternatives. A typed result
-        # selected with an unknown input cannot certify another argument.
-        choices = Set.new #: Set[[Integer, String]]
-        (file["calls"] || []).each do |entry|
-          next unless entry["kind"] == "typed" && entry["return_type"] != "untyped"
-          next unless (entry["arguments"] || []).any? { _1["type"] == "untyped" } || (entry["keywords"] || {}).value?("untyped")
-
-          choices << [entry.dig("start", "line"), entry.fetch("method_name")]
-        end
-        hold_loop_arguments(calls, root, parents, choices)
+        @templates.key?(path) ? [] : calls_in(path, file)
       end #: Array[Parameters::Call]
       Interfaces.unsettled(found)
+    end
+
+    #: () -> Array[Parameters::Call]
+    def template_calls
+      files = @files || check
+      found = @templates.keys.flat_map do |path|
+        file = files[path]
+        file && file["kind"] == "ruby" && file["status"] == "typed" ? calls_in(path, file) : []
+      end
+      Interfaces.unsettled(found)
+    end
+
+    # The calls of one file of scarp's document.
+    # @rbs path: String
+    # @rbs file: Hash[String, untyped]
+    #: (String, Hash[String, untyped]) -> Array[Parameters::Call]
+    def calls_in(path, file)
+      root, parents = tree(path)
+      if ENV["SIGFACTORY_INDEX_WRITE_VALUE"] == "1"
+        file = with_index_arguments(file, root, parents) if root
+      end
+      calls = self.class.unread_hashes(@templates[path]&.text || own_text(path), self.class.calls_from(file))
+      return calls unless root
+
+      # The calls document lacks overload alternatives. A typed result
+      # selected with an unknown input cannot certify another argument.
+      choices = Set.new #: Set[[Integer, String]]
+      (file["calls"] || []).each do |entry|
+        next unless entry["kind"] == "typed" && entry["return_type"] != "untyped"
+        next unless (entry["arguments"] || []).any? { _1["type"] == "untyped" } || (entry["keywords"] || {}).value?("untyped")
+
+        choices << [entry.dig("start", "line"), entry.fetch("method_name")]
+      end
+      hold_loop_arguments(calls, root, parents, choices)
     end
 
     # The files of scarp's document, which is the calls JSON a rename tool
@@ -1196,7 +1230,8 @@ module Sigfactory
     # @rbs file: Hash[String, untyped]
     #: (Hash[String, untyped]) -> Array[[Diagnostic, (Call | Read)?]]
     def signature_diagnostics(file)
-      file.fetch("diagnostics").map { [diagnostic(file, _1, "error"), nil] }
+      rows = file.fetch("diagnostics").reject { Project.written_deprecation?(file.fetch("path"), _1.fetch("code")) } #: Array[Hash[String, untyped]]
+      rows.map { [diagnostic(file, _1, "error"), nil] }
     end
 
     # @rbs file: Hash[String, untyped]
@@ -1210,8 +1245,9 @@ module Sigfactory
 
     # @rbs file: Hash[String, untyped]
     # @rbs untyped: bool
-    #: (Hash[String, untyped], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def source_diagnostics(file, untyped:)
+    # @rbs hints: bool
+    #: (Hash[String, untyped], untyped: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def source_diagnostics(file, untyped:, hints: false)
       path = Pathname(file.fetch("path"))
       return [[not_checked_file(path, file.fetch("unchecked")), nil]] unless file["status"] == "typed"
 
@@ -1221,9 +1257,9 @@ module Sigfactory
         [not_checked(path, code.dig("start", "line"), code.dig("start", "column"), "Steep stopped on this code, so it is not checked: #{code["message"]}"), nil]
       end #: Array[[Diagnostic, (Call | Read)?]]
       file.fetch("diagnostics").each do |reported|
-        next unless SEVERITIES.value?(reported["severity"]) && reported["code"] != UNEXPECTED
+        next unless (hints || SEVERITIES.value?(reported["severity"])) && reported["code"] != UNEXPECTED
 
-        row = diagnostic(file, reported, reported.fetch("severity"))
+        row = diagnostic(file, reported, reported["severity"] || "hint")
         if row.id == NO_METHOD
           row = row.with(nil_read: NilReads.key(node_of(reported, root, parents), reported.dig("call", "receiver_type"), parents))
         end
