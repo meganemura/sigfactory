@@ -430,6 +430,27 @@ module Sigfactory
     # : (Array[Row], Hash[Row, String], Hash[Row, String]) -> [Array[Row], Array[Decision]]
     def self.settle: (Array[Row], Hash[Row, String], Hash[Row, String]) -> [ Array[Row], Array[Decision] ]
 
+    # In place of a body's reading: nil fits the interface from now on.
+    LET: String
+
+    # Whether a value that the checker refuses may be refused for its nil
+    # alone, where the body does not take nil. A caller that may pass nil
+    # says nothing of the other callers, so the parameter takes nil then,
+    # and a value of a class without the methods is refused as before. The
+    # body reads such a parameter untyped, since nil has none of them.
+    # @rbs row: Row
+    # @rbs type: String -- as the checker prints it
+    # : (Row, String) -> bool
+    def self.let: (Row, String) -> bool
+
+    # The type of what a call passes to the parameter, nil where the text
+    # does not show it.
+    # @rbs row: Row
+    # @rbs node: Prism::CallNode
+    # @rbs call: Parameters::Call
+    # : (Row, Prism::CallNode, Parameters::Call) -> String?
+    def self.passed: (Row, Prism::CallNode, Parameters::Call) -> String?
+
     # Ruby's own new, as the checker names it for a class with no other.
     NEW: String
 

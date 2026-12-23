@@ -154,9 +154,6 @@ class InterfacesTest < Minitest::Test
   def test_any_other_line_takes_the_interface_away
     may = "the value passed at c.rb:2 may have what the body asks for, though its type does not show it"
     assert_equal may, refuted(line: 2, answers: [["::Integer", "name"]])
-    assert_equal may, refuted(line: 2, message: refusal("(::Integer | nil)"), answers: [["nil", "name"]])
-    # The checker may refuse one arm alone.
-    assert_equal may, refuted(line: 2, message: refusal("(::Card | nil)"))
     assert_equal may, refuted(line: 2, row: row(first: []))
     assert_equal may, refuted(line: 2, message: refusal("::Card", "::Sigfactory::_Needs_name_and_size"), row: row(asks: %w[name size], first: %w[name]))
     assert_equal may, refuted(line: 2, row: row(later: true))
@@ -184,6 +181,32 @@ class InterfacesTest < Minitest::Test
     assert_equal [row], gone.keys
     # A line that no row is near takes them all.
     assert_equal "the checker reads q.rb:1 in another way with it", refuted(path: "q.rb", line: 1, message: other)
+  end
+
+  # A caller that may pass nil is no reason to let the others pass anything:
+  # the parameter takes nil from then on, and the callers are asked again.
+  def test_a_value_that_may_be_nil_leaves_the_interface_to_the_others
+    let = Interfaces::LET
+    assert_equal let, refuted(line: 2, message: refusal("(::Card | nil)"))
+    assert_equal let, refuted(line: 9, column: 20, message: refusal("(::Card | nil)"))
+    taken = row.with(decision: row.decision.with(passes: ["nil"]))
+    may = "the value passed at c.rb:2 may have what the body asks for, though its type does not show it"
+    assert_equal may, refuted(line: 2, message: refusal("(::Card | nil)"), row: taken)
+    assert_equal may, refuted(line: 2, message: refusal("(::Card | false)"))
+    assert_equal may, refuted(line: 2, message: refusal("(bool | nil)"), row: row(later: true))
+
+    left, gone = Interfaces.settle([row], {}, { row => let })
+    assert_equal [[["nil"], "untyped"], []], [left.map { [_1.decision.passes, _1.decision.body] }.first, gone]
+    assert_equal ["::Sigfactory::_Needs_name?"], left.map { |each| Interfaces.type(each.decision, Interfaces.names([each.decision])) }
+  end
+
+  # A call that no overload takes says no type, so the call is asked.
+  def test_a_call_that_no_overload_takes_for_its_nil
+    whole = call(2).with(arguments: [["send", "(::Card | nil)"]])
+    row = self.row(body: "untyped")
+    line = Interfaces::Line.new(path: "c.rb", line: 2, column: 2, message: "Cannot find compatible overloading of method `m` of type `::Q`", gone: false, plain: false)
+    found = Interfaces.refuted([row], [line], calls: [whole], doubted: Set.new, texts: { "c.rb" => CALLER }, makes: Set.new, everyone: nil, may: ->(_, _) { false }, own: ->(name) { name == "Q" })
+    assert_equal [{}, { row => Interfaces::LET }], found
   end
 
   # The body asks for more on some way, hands it to who asks for more, or is

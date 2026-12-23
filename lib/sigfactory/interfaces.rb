@@ -608,14 +608,19 @@ module Sigfactory
           sure = (named & here).all? { _1.flag.nil? } && !line.plain && !around.guarded && !line.path.match?(TESTS) && around.starts.none? { doubted.include?([line.path, _1]) } &&
                  around.settled?(&given) &&
                  (named & here).all? { !_1.later && refuses?(_1.decision.asks, _1.first, passed.to_s, may) }
-          (named & here).each { found[_1] ||= "the value passed at #{place} may have what the body asks for, though its type does not show it" } unless sure
+          (named & here).each { |row| let(row, passed) ? looser[row] = LET : found[row] ||= "the value passed at #{place} may have what the body asks for, though its type does not show it" } unless sure
         elsif (name = line.message[UNFIT, 1]) && !line.gone && !(named = here.select { !_1.decision.given.empty? || _1.decision.body == BODIES.last }).empty?
           node = around.called(name)
           called = name == "new" ? %w[new initialize] : [name]
           group = by_line.fetch([line.path, (node&.message_loc || node&.location)&.start_line.to_i], []).select { called.include?(_1.name) }
           sure = !line.plain && !around.guarded && !line.path.match?(TESTS) && !node.nil? && group.one? && around.starts.none? { doubted.include?([line.path, _1]) } &&
                  named.all? { |row| !row.later && raises?(row, node, group.fetch(0), may) { |value| around.value?(value, &given) } }
-          named.each { found[_1] ||= "the value passed at #{place} may have what the body asks for, though its type does not show it" } unless sure
+          unless sure
+            types = named.to_h { |row| [row, node && group.one? ? passed(row, node, group.fetch(0)) : nil] }
+            free = named.select { |row| (type = types[row]) && let(row, type) }
+            free.each { looser[_1] = LET }
+            named.each { found[_1] ||= "the value passed at #{place} may have what the body asks for, though its type does not show it" } if free.empty?
+          end
         elsif !inside.empty?
           inside.each { looser[_1] = "untyped" }
         else
@@ -641,11 +646,40 @@ module Sigfactory
     def self.settle(rows, gone, looser)
       left = rows.filter_map do |row|
         if gone.key?(row) then row.always
+        elsif looser[row] == LET then row.with(decision: row.decision.with(passes: [*row.decision.passes, "nil"].uniq, body: BODIES.last))
         elsif looser.key?(row) then row.with(decision: row.decision.with(body: looser.fetch(row)))
         else row
         end
       end
       [left, gone.filter_map { |row, why| row.decision.with(asks: [], passes: [], body: BODIES.fetch(0), given: [], reason: why) unless row.always }]
+    end
+
+    # In place of a body's reading: nil fits the interface from now on.
+    LET = "nil" #: String
+
+    # Whether a value that the checker refuses may be refused for its nil
+    # alone, where the body does not take nil. A caller that may pass nil
+    # says nothing of the other callers, so the parameter takes nil then,
+    # and a value of a class without the methods is refused as before. The
+    # body reads such a parameter untyped, since nil has none of them.
+    # @rbs row: Row
+    # @rbs type: String -- as the checker prints it
+    #: (Row, String) -> bool
+    def self.let(row, type)
+      arms = Results.arms(type)
+      row.flag.nil? && !row.decision.passes.include?("nil") && arms.include?("nil") && !arms.all? { VALUES.include?(_1) }
+    end
+
+    # The type of what a call passes to the parameter, nil where the text
+    # does not show it.
+    # @rbs row: Row
+    # @rbs node: Prism::CallNode
+    # @rbs call: Parameters::Call
+    #: (Row, Prism::CallNode, Parameters::Call) -> String?
+    def self.passed(row, node, call)
+      return nil if call.spread || Needs.argument(node, row.place).nil?
+
+      row.place.is_a?(Integer) ? call.arguments[row.place]&.last : call.keywords[row.place]
     end
 
     # Ruby's own new, as the checker names it for a class with no other.
@@ -686,8 +720,8 @@ module Sigfactory
     #: (Row, Prism::CallNode, Parameters::Call, ^(String, String) -> bool) { (Prism::node) -> bool } -> bool
     def self.raises?(row, node, call, may, &settled)
       value = Needs.argument(node, row.place)
-      type = row.place.is_a?(Integer) ? call.arguments[row.place]&.last : call.keywords[row.place]
-      return false if value.nil? || type.nil? || call.spread || !settled.call(value)
+      type = passed(row, node, call)
+      return false if value.nil? || type.nil? || !settled.call(value)
       return refuses?(row.decision.asks, row.first, type, may) if row.flag.nil?
 
       flag = Needs.argument(node, row.flag)
