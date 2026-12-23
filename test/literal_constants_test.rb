@@ -25,6 +25,64 @@ class LiteralConstantsTest < Minitest::Test
     VALUES.each { |value, type| assert_equal({ "Shop::NAME" => type }, types("class Shop\n  NAME = #{value}\nend\n"), value) }
   end
 
+  # The class that the booted app held for each value beside a literal, and
+  # the type.
+  MADE = {
+    "5.minutes" => ["ActiveSupport::Duration", "::ActiveSupport::Duration"], "2.megabytes" => ["Integer", "::Integer"], "1.5.hours" => ["ActiveSupport::Duration", "::ActiveSupport::Duration"],
+    '"<b>".html_safe' => ["ActiveSupport::SafeBuffer", "::ActiveSupport::SafeBuffer"], 'Rails.root.join("log", "a.log")' => ["Pathname", "::Pathname"],
+    'Rails.public_path.join("a").freeze' => ["Pathname", "::Pathname"], "Mutex.new" => ["Thread::Mutex", "::Thread::Mutex"], "new" => ["Shop", "::Shop"], "Rate.new(1)" => ["Shop::Rate", "::Shop::Rate"],
+    "[1] + build" => ["Array", "::Array[untyped]"], "%w[a].to_set" => ["Set", "::Set[untyped]"], "%w[a].to_set.freeze" => ["Set", "::Set[untyped]"], "[1].index_by(&:name)" => ["Hash", "::Hash[untyped, untyped]"],
+    "{ a: 1 }.keys" => ["Array", "::Array[untyped]"], "{ a: 1 }.map { |k, v| k }" => ["Array", "::Array[untyped]"], '("a".."c").to_a' => ["Array", "::Array[untyped]"]
+  }.freeze
+
+  def held(value, kind, *texts, answered: ->(*) { false }, **) = types("class Shop\n  NAME = #{value}\nend\n", *texts, held: { "Shop::NAME" => kind }, mixed: -> { Set[] }, answered:, **)["Shop::NAME"]
+
+  def test_a_value_whose_class_the_text_and_the_booted_app_settle
+    MADE.each do |value, (kind, type)|
+      assert_equal type, held(value, kind), value
+      assert_nil held(value, "Other"), value
+      assert_nil held(value, kind, "Shop::NAME = :other\n"), value
+    end
+  end
+
+  # A method that the texts define may answer in place of Ruby's own.
+  def test_a_value_that_a_method_of_the_app_may_give_has_no_type
+    MADE.each { |value, (kind, _)| assert_nil held(value, kind, answered: ->(*) { true }), value }
+  end
+
+  def test_a_value_that_turns_on_more_than_the_text_has_no_type
+    { "5.minutes + 1" => "ActiveSupport::Duration", "[1].map { break 7 }" => "Array", "[1].first" => "Integer", "[1].map" => "Enumerator", "Rate&.new" => "Shop::Rate", "build.new" => "Shop::Rate",
+      "Rails.root.join(name)" => "Pathname", "[1]&.to_set" => "Set", "name.html_safe" => "ActiveSupport::SafeBuffer", "OTHER.to_set" => "Set" }.each do |value, kind|
+      assert_nil held(value, kind), value
+    end
+  end
+
+  def test_another_constant_gives_its_type
+    texts = ["class Shop\n  SMALL = 1\n  LARGE = SMALL * 2\n  EITHER = [ONE = \"a\", TWO = \"b\"]\n  LOOP = LOOP\n  NONE = BUILT\n  BUILT = build\nend\n"]
+    assert_equal({ "Shop::SMALL" => "::Integer", "Shop::LARGE" => "::Integer", "Shop::EITHER" => "::Array[untyped]", "Shop::ONE" => "::String", "Shop::TWO" => "::String" }, types(*texts))
+  end
+
+  # A library's constant of the name counts where a text may find it.
+  FAR = { "NAME" => ["Lib::Holder", "Lib::Below"] }.freeze
+  FINDING = ["class A < Lib::Holder\nend", "class A < Lib::Below\nend", "class A\n  include Lib::Holder\nend", "module Lib\n  class Holder\n  end\nend", "class Lib::Holder\nend", "module A\n  class ::Lib::Holder\n  end\nend",
+             "Base = Lib::Holder\nclass A < Base\nend", "Class.new(Lib::Holder)", "x = Lib::Holder", "A.include(Lib::Holder)", "A.send(:include, Lib::Holder)", "Lib::Holder.then { |x| A.include(x) }",
+             "class << build\n  class Holder\n  end\nend", "class A < build\nend", "class A < Lib[1]\nend", "Class.new(build)", "class A < Lib.const_get(:Holder)\nend", "x.y(Lib.const_get(:Holder))", "build(Lib::Holder)", "Lib.const_get(:X)::Holder.tap { |x| x }"].freeze
+  ASKING = ["class A < Struct.new(:a)\nend", "class A < Data.define(:a)\nend", "class A < Other[1]\nend", "Lib::Holder.call", "x.is_a?(Lib::Holder)", "Lib::Holder::OTHER.call", "case x\nwhen Lib::Holder then 1\nend", "begin\n  1\nrescue Lib::Holder\n  2\nend", "x.any?(Lib::Holder)", "class Holder\nend",
+            "module A\n  class Holder\n  end\nend"].freeze
+
+  def test_a_constant_of_a_library_counts_where_a_text_may_find_it
+    FINDING.each { |text| assert_nil held("1", "Integer", text, holders: FAR), text }
+    ASKING.each { |text| assert_equal "::Integer", held("1", "Integer", text, holders: FAR), text }
+    assert_equal "::Integer", held("1", "Integer", "Lib::Holder.call")
+    assert_nil held("1", "Integer", unread: ["<% class A < Lib::Holder; end %>"], holders: FAR)
+  end
+
+  def test_a_constant_of_a_library_counts_where_a_call_may_mix_its_module_in
+    [nil, Set["Below"]].each do |names|
+      assert_empty types("class Shop\n  NAME = 1\nend\n", held: { "Shop::NAME" => "Integer" }, holders: FAR, mixed: -> { names }, answered: ->(*) { false })
+    end
+  end
+
   # A send of a name that the text gives is the call of it, and a command
   # that starts Ruby may hold the write in pieces.
   def test_a_write_through_a_sent_name_or_a_command_takes_every_type

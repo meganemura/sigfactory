@@ -16,8 +16,10 @@ module Sigfactory
   # whose code sigfactory reads and never runs, where the parts that only a
   # booted Rails app answers are empty.
   # held_constants are the constants of the app's classes that hold a plain
-  # value, each with the value's class, where no library holds a constant of
-  # the name. The class is no type yet: Workspace#with_checked puts the type
+  # value, or an object that Ruby's own `new` made, each with the value's
+  # class, where no library's constant of the name is one that a read of the
+  # app could find. constant_holders has the other modules that hold one
+  # (Reflect#holders). The class is no type yet: Workspace#with_checked puts the type
   # the texts settle in its place for a run (LiteralConstants), and drops
   # the rest.
   Facts = Data.define(
@@ -32,6 +34,7 @@ module Sigfactory
     :namespaces, #: Array[Facts::Namespace]
     :constants, #: Array[String]
     :held_constants, #: Hash[String, String]
+    :constant_holders, #: Hash[String, Array[String]]
     :models, #: Array[Facts::Model]
     :tableless, #: Array[Facts::Tableless]
     :unloaded, #: Array[String]
@@ -1178,6 +1181,7 @@ end
         namespaces: namespaces.map { Facts.namespace_value(_1) },
         constants: constants,
         held_constants: held_constants,
+        constant_holders: constant_holders,
         models: models.map do |model|
           model.to_h.merge(
             attributes: model.attributes.map { _1.to_h.compact.merge(reads: _1.reads, writes: _1.writes) },
@@ -1315,6 +1319,7 @@ end
           namespaces: each("namespaces") { _1.namespace },
           constants: names("constants"),
           held_constants: fetch("held_constants", Hash).to_h { |path, name| [path, Reader.new(name, "facts.held_constants[#{path.inspect}]").as(String)] },
+          constant_holders: dependencies("constant_holders"),
           models: each("models") { _1.model },
           tableless: each("tableless") { Tableless.new(name: _1.fetch("name", String), table: _1.fetch("table", String)) },
           unloaded: each("unloaded") { _1.as(String) },

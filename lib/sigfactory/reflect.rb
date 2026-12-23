@@ -359,6 +359,7 @@ def self.check_scripts = @check_scripts
       endpoints = endpoints(root)
       forms = forms(root)
       graphql = graphql()
+      held = reader.held_constants
       facts = {
         sigfactory: 120,
         read_from: "app",
@@ -371,12 +372,13 @@ def self.check_scripts = @check_scripts
         routes: routes(root),
         namespaces: namespaces,
         constants: reader.values,
-        held_constants: reader.held_constants,
+        held_constants: held[0],
+        constant_holders: held[1],
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
         unloaded: (ignored = unloaded(root, inputs)),
         required: ignored & ran,
-        outside: declared && reader.outside(namespaces, declared, (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } +
+        outside: declared && reader.outside(namespaces, declared, (held[0].values.uniq - Namespaces::PLAIN.map(&:name)) + (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
@@ -6185,16 +6187,19 @@ def self.check_scripts = @check_scripts
       LITERAL_METHODS = { Array => %i[freeze], Hash => %i[freeze], String => %i[freeze], Integer => %i[+ - *] }.freeze #: Hash[Class, Array[Symbol]]
 
       # The constants the app's files set in the classes and modules read,
-      # by path, with the class of the value, where it is one of PLAIN with
-      # no method of its own. A name that any module holds from outside the
-      # app's files is left out, wherever that module is: a read before the
-      # app's assignment runs, or after a later mixin, could find that one.
-      # So is one that holds a value of another class anywhere, and every
-      # name where a class read, or one around it, answers
-      # const_missing itself.
-      #: () -> Hash[String, String]
+      # by path, with the class of the value, where it has no method of its
+      # own and is one of PLAIN or of a class that Ruby's own `new` makes. A
+      # name that a module holds from outside the app's files is left out
+      # where a read of the app could find that one (near): before the app's
+      # assignment runs, a class above or around answers. Any other such
+      # module stands in the second table, by the constant's name, with the
+      # ones that mix it in or inherit from it: code that the boot did not
+      # run may still name one of them. A name that holds a value of another
+      # class anywhere in the app is left out, and so is every name where a
+      # class read, or one around it, answers const_missing itself.
+      #: () -> [Hash[String, String], Hash[String, Array[String]]]
       def held_constants
-        none = {} #: Hash[String, String]
+        none = [{}, {}] #: [Hash[String, String], Hash[String, Array[String]]]
         return none unless LITERAL_METHODS.all? { |owner, names| names.all? { Reflect.ask(owner, :instance_method, _1).source_location.nil? } }
 
         around = @read.keys.flat_map { |name| parts = name.split("::"); (1..parts.size).map { parts.take(_1).join("::") } }.uniq.filter_map { lookup(_1) }
@@ -6205,7 +6210,8 @@ def self.check_scripts = @check_scripts
         @read.each do |path, mod|
           loadable(mod).each do |name, value|
             kind = Kernel.instance_method(:class).bind_call(value)
-            next unless PLAIN.include?(kind) && Kernel.instance_method(:singleton_methods).bind_call(value).empty?
+            next unless PLAIN.include?(kind) || made_plainly?(kind)
+            next unless Kernel.instance_method(:singleton_methods).bind_call(value).empty?
 
             found["#{path}::#{name}"] = [name, kind.name.to_s] if app_constant?(mod, name)
           end
@@ -6213,14 +6219,78 @@ def self.check_scripts = @check_scripts
         kinds = found.values.group_by(&:first).transform_values { |all| all.map(&:last).uniq }
         defined = Module.instance_method(:const_defined?)
         elsewhere = Set.new #: Set[Symbol]
-        Reflect.modules.each do |mod|
+        far = Hash.new { |hash, key| hash[key] = [] } #: Hash[Symbol, Array[untyped]]
+        modules = Reflect.modules
+        near = nil #: Set[untyped]?
+        modules.each do |mod|
           kinds.each_key do |name|
             next if elsewhere.include?(name) || !defined.bind_call(mod, name, false)
 
-            elsewhere << name unless app_constant?(mod, name) && kinds[name] == [kind_of(mod, name)]
+            if app_constant?(mod, name) then elsewhere << name unless kinds[name] == [kind_of(mod, name)]
+            elsif (near ||= near(modules, around)).include?(mod) then elsewhere << name
+            else far[name] << mod
+            end
           end
         end
-        found.reject { |_, (name, _)| elsewhere.include?(name) }.transform_values(&:last).sort.to_h
+        kept = found.reject { |_, (name, _)| elsewhere.include?(name) }
+        [kept.transform_values(&:last).sort.to_h, holders(modules, far.slice(*kept.values.map(&:first)))]
+      end
+
+      # Whether each object of the class that a call of `new` gives is one of
+      # that very class: `new` is Ruby's own. A text has a `new` of its own, also
+      # Ruby's, and one marked as safe is made by its class too.
+      # @rbs kind: untyped
+      #: (untyped) -> bool
+      def made_plainly?(kind)
+        name = MODULE_NAME.bind_call(kind)
+        return false if name.nil? || Reflect.ask(kind, :<=, Module) || !lookup(name).equal?(kind)
+
+        found = Kernel.instance_method(:method).bind_call(kind, :new)
+        found.owner.equal?(Class) || (name == "ActiveSupport::SafeBuffer" && found.source_location.nil?)
+      end
+
+      # The classes and modules whose constants a read in the app's code may
+      # find: the ones read and the ones around them, all that a class or
+      # module with one of them in its line descends from or mixes in, as a
+      # view with the app's helpers does, the lines that these have as
+      # objects, which a body of `class << self` reads, and the lines of
+      # Object, of a view, and of a class itself.
+      # @rbs modules: Array[untyped]
+      # @rbs around: Array[untyped]
+      #: (Array[untyped], Array[untyped]) -> Set[untyped]
+      def near(modules, around)
+        read = Set.new.compare_by_identity.merge(around)
+        found = Set.new.compare_by_identity.merge(Reflect.ask(Class, :ancestors))
+        view = lookup("ActionView::Base")
+        found.merge(Reflect.ask(view, :ancestors)) if view
+        modules.each do |mod|
+          line = Reflect.ask(mod, :ancestors)
+          next unless line.any? { read.include?(_1) }
+
+          found.merge(line)
+          found.merge(Reflect.ask(Kernel.instance_method(:singleton_class).bind_call(mod), :ancestors))
+        end
+        found.merge(read)
+      end
+
+      # The names of the modules, and of the ones with one of them in their
+      # line.
+      # @rbs modules: Array[untyped]
+      # @rbs far: Hash[Symbol, Array[untyped]]
+      #: (Array[untyped], Hash[Symbol, Array[untyped]]) -> Hash[String, Array[String]]
+      def holders(modules, far)
+        return {} if far.empty?
+
+        all = Set.new.compare_by_identity.merge(far.values.flatten(1))
+        below = Hash.new { |hash, key| hash[key] = [] }.compare_by_identity #: Hash[untyped, Array[String]]
+        modules.each do |mod|
+          held = Reflect.ask(mod, :ancestors).select { all.include?(_1) }
+          next if held.empty?
+
+          name = MODULE_NAME.bind_call(mod) or next
+          held.each { below[_1] << name }
+        end
+        far.to_h { |name, mods| [name.to_s, mods.flat_map { below[_1] }.uniq.sort] }.sort.to_h
       end
 
       # The class of the value the module's own constant holds, "" for one

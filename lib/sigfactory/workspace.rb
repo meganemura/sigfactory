@@ -644,7 +644,7 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, association_targets: {}, stand_ins: empty, core_places: nil, nil_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
-        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}
+        untyped_constants: empty, constants: empty, held_constants: {}, constant_holders: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}
       )
       write_facts(facts)
       facts
@@ -744,7 +744,7 @@ module Sigfactory
     #: (Facts, Array[String], Declarations) -> Facts
     def with_checked(facts, checked, declared)
       before = facts
-      facts = facts.with(held_constants: knowing(checked, facts, declared) { literal_constants(facts.held_constants) })
+      facts = facts.with(held_constants: knowing(checked, facts, declared) { literal_constants(facts, declared) })
       local = SpecConstants.new if facts.check_tests
       names = [] #: Array[String]
       rows = {} #: Hash[String, Array[Hash[String, String]]]
@@ -792,15 +792,57 @@ module Sigfactory
     # Ruby file of the app is read, checked or not, since each may write the
     # constant, as a test that stubs it does. It stands on
     # LiteralConstants::PREMISE.
-    # @rbs held: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[String, String]
-    def literal_constants(held)
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    #: (Facts, Declarations) -> Hash[String, String]
+    def literal_constants(facts, declared)
       none = {} #: Hash[String, String]
-      return none if held.empty? || !@literal_constants
+      return none if facts.held_constants.empty? || !@literal_constants
 
       texts, templates, others = code_files
-      types = LiteralConstants.types(texts, templates.values, others.values, skipped: NOT_CODE, linked: @linked)
-      held.filter_map { |path, name| (type = types[path]) && (type == "bool" ? name.match?(/\A(?:True|False)Class\z/) : type.match?(/\A::#{name}\b/)) ? [path, type] : nil }.to_h
+      handed = nil #: HandedModules?
+      names = -> { (handed ||= HandedModules.new(texts, texts.each_value.flat_map { Outline.of(_1) }, ->(name) { declared.library?(name) }, ClosedWorld.boot(texts, {}, Redefined.definitions(texts)))).names } #: ^() -> Set[String]?
+      LiteralConstants.types(texts, templates.values, others.values, skipped: NOT_CODE, linked: @linked, held: facts.held_constants, holders: facts.constant_holders, mixed: names,
+                                                                     answered: ->(name, owners, itself) { answered?(texts, facts, name, owners, itself) })
+    end
+
+    # Whether a definition of the texts may answer a method that Ruby or a
+    # library defines, on an object of one of the classes, or with itself on
+    # the class itself. The definition of a module may, as code may mix it
+    # in, and that of a class of the app's own only where the classes descend
+    # from it. A module of the texts that code prepends answers with its own
+    # definitions, which count alone.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs name: String
+    # @rbs owners: Array[String]
+    # @rbs itself: bool
+    #: (Hash[String, String], Facts, String, Array[String], bool) -> bool
+    def answered?(texts, facts, name, owners, itself)
+      line = owners.dup
+      line.each { |each| (above = facts.namespace(each)&.superclass) && !line.include?(above) && line << above }
+      Redefined.definitions(texts).any? do |each|
+        next if each.names.nil? && (given = each.label[/\Aprepend of (\S+)/, 1]) && module_text?(texts, given)
+        next unless ClosedWorld.gives_in_sight?(each, name) { Outline.spelled_names(Prism.parse(texts.fetch(each.path, "")).value, [name]).to_set }
+
+        each.owners.nil? || each.owners.any? do |owner|
+          owner = owner.delete_prefix("::")
+          next true if owner == Redefined::ANY || module_text?(texts, owner)
+          next !itself || each.singleton != true if %w[Object Kernel BasicObject].include?(owner)
+          next each.singleton != true if itself && %w[Class Module].include?(owner)
+
+          each.singleton != !itself && (line.include?(owner) || (itself && facts.namespace(owner).nil?))
+        end
+      end
+    end
+
+    # Whether the texts open a module of the name.
+    # @rbs texts: Hash[String, String]
+    # @rbs name: String
+    #: (Hash[String, String], String) -> bool
+    def module_text?(texts, name)
+      last = Regexp.escape(name.split("::").last.to_s)
+      texts.each_value.any? { _1.b.match?(/\bmodule\s+(?:\w+::)*#{last}\b/n) }
     end
 
     # Every file of the app that can hold code, each with its text: the Ruby

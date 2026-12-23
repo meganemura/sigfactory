@@ -1919,7 +1919,12 @@ module Sigfactory
       #: (String) -> String
       def constant_type(path)
         type = @facts.held_constants[path]
-        type && (type == "bool" || type.start_with?("::")) ? type : "untyped"
+        return "untyped" unless type && (type == "bool" || type.start_with?("::"))
+
+        name = type[/\A::((?:\w|::)+)\z/, 1]
+        return type if name.nil? || type == "bool"
+
+        known?(name) ? instance(name) : "untyped"
       end
 
       # The helper module Rails includes in a test of Action View

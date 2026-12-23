@@ -381,9 +381,30 @@ module Sigfactory
     # Ruby file of the app is read, checked or not, since each may write the
     # constant, as a test that stubs it does. It stands on
     # LiteralConstants::PREMISE.
-    # @rbs held: Hash[String, String]
-    # : (Hash[String, String]) -> Hash[String, String]
-    def literal_constants: (Hash[String, String]) -> Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # : (Facts, Declarations) -> Hash[String, String]
+    def literal_constants: (Facts, Declarations) -> Hash[String, String]
+
+    # Whether a definition of the texts may answer a method that Ruby or a
+    # library defines, on an object of one of the classes, or with itself on
+    # the class itself. The definition of a module may, as code may mix it
+    # in, and that of a class of the app's own only where the classes descend
+    # from it. A module of the texts that code prepends answers with its own
+    # definitions, which count alone.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs name: String
+    # @rbs owners: Array[String]
+    # @rbs itself: bool
+    # : (Hash[String, String], Facts, String, Array[String], bool) -> bool
+    def answered?: (Hash[String, String], Facts, String, Array[String], bool) -> bool
+
+    # Whether the texts open a module of the name.
+    # @rbs texts: Hash[String, String]
+    # @rbs name: String
+    # : (Hash[String, String], String) -> bool
+    def module_text?: (Hash[String, String], String) -> bool
 
     # Every file of the app that can hold code, each with its text: the Ruby
     # ones, the templates, and the rest. The rest counts too: a file no list

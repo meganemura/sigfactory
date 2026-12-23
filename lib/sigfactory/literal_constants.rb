@@ -23,7 +23,17 @@ module Sigfactory
   # or around may answer. So the rule asks about the last part alone: every
   # write of the name, on any owner, gives one type. Which owner answers,
   # and when, then does not matter. What a library holds under the name
-  # only the booted app can say (Facts#held_constants).
+  # only the booted app can say (Facts#held_constants). A library's constant
+  # that no class of the booted app can find counts where a text names the
+  # module that holds it, or one below that, to mix it in, to inherit from
+  # it, or to open it (Facts#constant_holders).
+  #
+  # Beside the literals it reads a few calls whose class the text settles
+  # and the booted app confirms: `Mutex.new`, where `new` is Ruby's own,
+  # `5.minutes` and `2.megabytes`, `"<b>".html_safe`, a path from
+  # `Rails.root.join`, a read of another such constant, and a call on a
+  # list, a table of keys, or a range whose result is of one class whatever
+  # it holds, as `LIST.to_set` and `LIST.index_by(&:name)` are.
   #
   # A text writes a constant without an assignment through a name and a
   # method that takes one. Both are looked for by their spelling, wherever
@@ -36,8 +46,40 @@ module Sigfactory
   module LiteralConstants
     # Taken as given, as a def body's type takes ClosedWorld::METHOD_PREMISE.
     PREMISE = "from the first read during the boot to the last, reloads included, no library holds, writes, or removes a constant " \
-      "of that name but what the booted app showed, the app hands no library a value that its Ruby texts and templates do not spell and that the library " \
+      "of that name, or mixes a module that holds one into a class of the app, but what the booted app showed, the app hands no library a value that its Ruby texts and templates do not spell and that the library " \
       "then uses as the name of a constant, as the name of a method, or as code, and a computed require loads one of the app's texts or a library's file" #: String
+
+    # What Active Support gives a number for a time and for a size in bytes.
+    TIMES = %i[second seconds minute minutes hour hours day days week weeks fortnight fortnights month months year years].freeze #: Array[Symbol]
+    SIZES = %i[byte bytes kilobyte kilobytes megabyte megabytes gigabyte gigabytes terabyte terabytes petabyte petabytes exabyte exabytes].freeze #: Array[Symbol]
+    # The classes that answer such a call, for a number and for a text.
+    NUMBERS = %w[Integer Float Numeric Comparable Object Kernel BasicObject].freeze #: Array[String]
+    TEXTS = %w[String Comparable Object Kernel BasicObject].freeze #: Array[String]
+    PATHS = %w[Pathname Object Kernel BasicObject].freeze #: Array[String]
+    # The classes that answer a call on a list, a table of keys, or a range.
+    LISTS = %w[Array Enumerable Comparable Object Kernel BasicObject].freeze #: Array[String]
+    TABLES = %w[Hash Enumerable Object Kernel BasicObject].freeze #: Array[String]
+    SPANS = %w[Range Enumerable Object Kernel BasicObject].freeze #: Array[String]
+    # What a call gives, whatever the values are, first with no block and then
+    # with one.
+    LISTED = { sort: "::Array[untyped]", uniq: "::Array[untyped]", compact: "::Array[untyped]", flatten: "::Array[untyped]", reverse: "::Array[untyped]",
+               to_a: "::Array[untyped]", "+": "::Array[untyped]", "-": "::Array[untyped]", "|": "::Array[untyped]", "&": "::Array[untyped]",
+               to_h: "::Hash[untyped, untyped]", index_with: "::Hash[untyped, untyped]", to_set: "::Set[untyped]", join: "::String", size: "::Integer", length: "::Integer" }.freeze #: Hash[Symbol, String]
+    LISTED_BY = { map: "::Array[untyped]", collect: "::Array[untyped]", flat_map: "::Array[untyped]", filter_map: "::Array[untyped]", select: "::Array[untyped]",
+                  filter: "::Array[untyped]", reject: "::Array[untyped]", sort: "::Array[untyped]", sort_by: "::Array[untyped]", uniq: "::Array[untyped]",
+                  partition: "::Array[untyped]", to_h: "::Hash[untyped, untyped]", index_by: "::Hash[untyped, untyped]", index_with: "::Hash[untyped, untyped]",
+                  group_by: "::Hash[untyped, untyped]" }.freeze #: Hash[Symbol, String]
+    KEYED = { keys: "::Array[untyped]", values: "::Array[untyped]", to_a: "::Array[untyped]", merge: "::Hash[untyped, untyped]", invert: "::Hash[untyped, untyped]",
+              slice: "::Hash[untyped, untyped]", except: "::Hash[untyped, untyped]", to_h: "::Hash[untyped, untyped]", transform_keys: "::Hash[untyped, untyped]",
+              size: "::Integer", length: "::Integer" }.freeze #: Hash[Symbol, String]
+    KEYED_BY = { map: "::Array[untyped]", collect: "::Array[untyped]", flat_map: "::Array[untyped]", filter_map: "::Array[untyped]", sort_by: "::Array[untyped]",
+                 select: "::Hash[untyped, untyped]", filter: "::Hash[untyped, untyped]", reject: "::Hash[untyped, untyped]", merge: "::Hash[untyped, untyped]",
+                 transform_keys: "::Hash[untyped, untyped]", transform_values: "::Hash[untyped, untyped]", to_h: "::Hash[untyped, untyped]" }.freeze #: Hash[Symbol, String]
+    SPANNED = { to_a: "::Array[untyped]", to_set: "::Set[untyped]" }.freeze #: Hash[Symbol, String]
+    SPANNED_BY = LISTED_BY.except(:uniq, :sort).freeze #: Hash[Symbol, String]
+    # What the type of an object made by a class starts with, before the class
+    # as the text writes it. The booted app says which class that is.
+    MADE = "new " #: String
 
     # The methods the types of a compound literal stand on: a text that may
     # define one, on any owner or in a refinement, takes those types away.
@@ -68,6 +110,8 @@ module Sigfactory
     READERS = %i[const_get const_defined? const_source_location autoload? private_constant public_constant deprecate_constant remove_const].freeze #: Array[Symbol]
     # The calls that only ask what class a value is of.
     KINDS = %i[is_a? kind_of? instance_of? === == !=].freeze #: Array[Symbol]
+    # The calls that ask that of each value they go through.
+    SIFTERS = %i[all? any? none? one? grep grep_v].freeze #: Array[Symbol]
     # What stands for a part of a string that the text does not show.
     ROOT = AppPaths::ROOT #: String
     # The calls that keep an argument, which may change it in place later.
@@ -100,6 +144,8 @@ module Sigfactory
     # quotes, as a symbol, assigned, or opened as a class.
     SPELLED = /(?:["']|::)([[:upper:]]\w*)["']|(?<!:):([[:upper:]]\w*)|#{ASSIGNED}|\b([[:upper:]]\w*)\s*,[^\n=]*=(?![=~>])
                |\brescue\b[^\n;]*=>\s*(?:[\w:]*::)?([[:upper:]]\w*)|\b(?:class|module|for)\s+(?:[\w:]*::)?([[:upper:]]\w*)/x #: Regexp
+    # The module that such a text mixes in, inherits from, or opens.
+    NEARING = /(?:\b(?:include|extend|prepend|class|module)\b[\s(]*|<\s*)((?:::)?[[:upper:]]\w*(?:::[[:upper:]]\w*)*)/ #: Regexp
     # The methods of FREEZE and ARITHMETIC such a text defines.
     DEFINED = /\b(?:def\s+(?:[\w:]+\.)?|alias\s+:?)(freeze\b|[-+*](?!\*))/ #: Regexp
     # The encodings whose bytes Prism, Ruby, and a search here read alike. In
@@ -129,8 +175,18 @@ module Sigfactory
     # @rbs others: Array[String]
     # @rbs skipped: Array[String]
     # @rbs linked: bool
-    #: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool) -> Hash[String, String]
-    def self.types(texts, templates = [], others = [], skipped: [], linked: false)
+    # held has the class of the value of each constant that the booted app
+    # holds, and holders the modules of libraries that hold one of the name.
+    # mixed gives the last names of the modules that a text may mix into
+    # anything, nil for any. answered says whether a definition of the texts
+    # may answer a name on an object of one of the classes, or on the class
+    # itself.
+    # @rbs held: Hash[String, String]?
+    # @rbs holders: Hash[String, Array[String]]
+    # @rbs mixed: (^() -> Set[String]?)?
+    # @rbs answered: ^(String, Array[String], bool) -> bool
+    #: (Hash[String, String], ?Array[String], ?Array[String], ?skipped: Array[String], ?linked: bool, ?held: Hash[String, String]?, ?holders: Hash[String, Array[String]], ?mixed: (^() -> Set[String]?)?, ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
+    def self.types(texts, templates = [], others = [], skipped: [], linked: false, held: nil, holders: {}, mixed: nil, answered: ->(_, _, _) { true })
       none = {} #: Hash[String, String]
       ruby, rest = others.partition { ruby?(_1) }
       trees = texts.transform_values { tree(_1) }
@@ -150,7 +206,7 @@ module Sigfactory
       templates.each { reader.template(_1) }
       rest.each { reader.search(_1) }
       reader.run
-      reader.types
+      reader.types(held:, holders:, mixed:, answered:)
     end
 
     # Whether Ruby runs the text, whatever its file is called.
@@ -199,6 +255,17 @@ module Sigfactory
       # @rbs @macros: Hash[Symbol, Array[Array[Prism::Node]]]
       # @rbs @apart: Set[String]
       # @rbs @started: bool
+      # @rbs @near: Set[String]
+      # @rbs @opened: Set[String]
+      # @rbs @asked: Set[Prism::Node]
+      # @rbs @within: Set[String]
+      # @rbs @anywhere: bool
+      # @rbs @settled: Hash[String, String?]
+      # @rbs @held: Hash[String, String]?
+      # @rbs @holders: Hash[String, Array[String]]
+      # @rbs @mixed: (^() -> Set[String]?)?
+      # @rbs @answered: ^(String, Array[String], bool) -> bool
+      # @rbs @path_of: String?
 
       # unplaced are the trees of the texts whose path says nothing here.
       # handed has the names that a read a send calls by can give
@@ -235,6 +302,17 @@ module Sigfactory
         @passing = false
         @elsewhere = false
         @program = nil
+        @near = Set.new
+        @opened = Set.new
+        @asked = Set.new.compare_by_identity
+        @within = Set.new
+        @anywhere = false
+        @settled = {}
+        @held = nil
+        @holders = {}
+        @mixed = nil
+        @answered = ->(_, _, _) { true }
+        @path_of = nil
       end
 
       #: () -> void
@@ -272,21 +350,24 @@ module Sigfactory
       def search(text)
         text = text.scrub
         @unknown = true if text.match?(CODE)
+        text.scan(NEARING) { @near << $1.to_s.split("::").last.to_s }
         text.scan(SPELLED) { |names| @spelled.merge([*names].compact) }
         text.scan(DEFINED) { define($1.to_s) }
       end
 
-      #: () -> Hash[String, String]
-      def types
+      # @rbs held: Hash[String, String]?
+      # @rbs holders: Hash[String, Array[String]]
+      # @rbs mixed: (^() -> Set[String]?)?
+      # @rbs answered: ^(String, Array[String], bool) -> bool
+      #: (?held: Hash[String, String]?, ?holders: Hash[String, Array[String]], ?mixed: (^() -> Set[String]?)?, ?answered: ^(String, Array[String], bool) -> bool) -> Hash[String, String]
+      def types(held: nil, holders: {}, mixed: nil, answered: @answered)
         none = {} #: Hash[String, String]
         return none if @unknown || (@passing && @elsewhere)
 
+        @held, @holders, @mixed, @answered = held, holders, mixed, answered
         @writes.group_by(&:name).each_with_object(none) do |(name, writes), found|
-          kinds = writes.map { type(_1.value) }.uniq
-          type = kinds.first
-          next if type.nil? || kinds.size > 1 || @reopened.include?(name) || @spelled.include?(name)
-
-          writes.each { |write| (path = write.path) && found[path] = type }
+          type = settled(name) or next
+          writes.each { |write| (path = write.path) && (held.nil? || held.key?(path)) && found[path] = type }
         end
       end
 
@@ -301,6 +382,9 @@ module Sigfactory
           path = Outline.written(node.constant_path)
           # `class A::B` opens A as well, a class or a module and no literal.
           path ? path.split("::").each { write(_1) } : write(nil)
+          open(path, nesting)
+          asked([node.constant_path])
+          below(node.superclass) if node.is_a?(Prism::ClassNode)
           nesting = nested(nesting, path)
         when Prism::SymbolNode, Prism::StringNode, Prism::XStringNode
           spell(node.unescaped) unless @known.include?(node)
@@ -314,7 +398,10 @@ module Sigfactory
           reopen(node.expression)
           nesting = nil
         when Prism::BlockNode, Prism::LambdaNode then nesting = nil
-        when Prism::WhenNode then known(node.conditions)
+        when Prism::WhenNode
+          known(node.conditions)
+          asked(node.conditions)
+        when Prism::RescueNode then asked(node.exceptions)
         when Prism::DefNode
           reopen(node.receiver)
           @passing = true if node.name == :load && supers?(node.body)
@@ -323,7 +410,7 @@ module Sigfactory
           @spelled << node.name.to_s
           nesting = nil
         when Prism::ProgramNode then @program = node
-        when Prism::StatementsNode then nil
+        when Prism::StatementsNode, Prism::ArrayNode, Prism::ParenthesesNode then nil
         when Prism::AssocNode then inline(node)
         when Prism::ConstantWriteNode
           write(node.name.to_s, node.value, nesting && !nesting.empty? ? [*nesting, node.name].join("::") : nil)
@@ -333,6 +420,8 @@ module Sigfactory
         when Prism::ConstantPathOrWriteNode, Prism::ConstantPathAndWriteNode, Prism::ConstantPathOperatorWriteNode then write(node.target.name&.to_s)
         when Prism::ConstantPathTargetNode then write(node.name&.to_s)
         when Prism::ConstantReadNode, Prism::ConstantPathNode
+          @near << node.name.to_s unless @asked.include?(node)
+          asked([node.parent]) if node.is_a?(Prism::ConstantPathNode)
           @unknown = true if compiler?(node) || (%i[Kernel Struct].include?(node.name) && !@known.include?(node))
           # ERB::Util only escapes text, and RubyVM::YJIT only sets the compiler.
           return if %w[ERB::Util RubyVM::YJIT].include?(node.slice.delete_prefix("::"))
@@ -355,6 +444,99 @@ module Sigfactory
       end
 
       private
+
+      # The one type that every write of the name gives, nil for none, and
+      # while the type of the name itself is looked for.
+      #: (String) -> String?
+      def settled(name)
+        return @settled[name] if @settled.key?(name)
+
+        @settled[name] = nil
+        writes = @writes.select { _1.name == name }
+        return if writes.empty? || @reopened.include?(name) || @spelled.include?(name) || reached?(name)
+
+        around = @path_of
+        types = writes.map do |write|
+          @path_of = write.path
+          type(write.value)
+        end.uniq
+        @path_of = around
+        type = types.first
+        @settled[name] = type && types.size == 1 ? agreed(type, writes) : nil
+      end
+
+      # The type, where the class of each value that the booted app holds
+      # agrees, with the name of the class for an object that one makes.
+      # @rbs type: String
+      # @rbs writes: Array[Write]
+      #: (String, Array[Write]) -> String?
+      def agreed(type, writes)
+        held = @held
+        return type.start_with?(MADE) ? nil : type unless held
+
+        classes = writes.filter_map { |write| (path = write.path) && held[path] }.uniq
+        return if classes.empty?
+        return classes.all? { _1.match?(/\A(?:True|False)Class\z/) } ? type : nil if type == "bool"
+
+        name = classes.first.to_s
+        return if classes.size > 1
+        return type if type.match?(/\A::#{Regexp.escape(name)}(?!\w|::)/)
+
+        written = type.delete_prefix(MADE).delete_prefix("::")
+        "::#{name}" if type.start_with?(MADE) && "::#{name}".end_with?("::#{written}") && !@answered.call("new", [name], true)
+      end
+
+      # Whether a text may bring a library's constant of the name near: it
+      # opens the module that holds one, or hands on one of its last name, as
+      # a class that inherits from it does.
+      #: (String) -> bool
+      def reached?(name)
+        holders = @holders.fetch(name, []) #: Array[String]
+        return false if holders.empty?
+
+        last = holders.to_set { _1.split("::").last.to_s }
+        return true if @anywhere || last.intersect?(@near) || last.intersect?(@spelled)
+        return true if holders.any? { |holder| @opened.include?(holder) || @within.any? { holder.start_with?(_1) || holder.include?("::#{_1}") } }
+
+        mixed = @mixed&.call
+        mixed.nil? || last.intersect?(mixed)
+      end
+
+      # A class or module that the text opens, by its full name where the
+      # classes around it settle one.
+      # @rbs path: String?
+      # @rbs nesting: Array[String]?
+      #: (String?, Array[String]?) -> void
+      def open(path, nesting)
+        parts = path.to_s.delete_prefix("::").split("::")
+        return @near.merge(parts) unless nesting
+
+        around = path.to_s.start_with?("::") ? [] : nesting #: Array[String]
+        parts.each_index { @opened << [*around, *parts.take(_1 + 1)].join("::") }
+      end
+
+      # A superclass that a call gives is one of the class or module it is
+      # called on, as `ActiveRecord::Migration[8.1]` is, or a new one of
+      # Ruby's own, or any.
+      #: (Prism::Node?) -> void
+      def below(node)
+        return if node.nil? || node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+        return @anywhere = true unless node.is_a?(Prism::CallNode)
+
+        name = Outline.written(node.receiver)&.delete_prefix("::")
+        if name && node.name == :[]
+          @near << name.split("::").last.to_s
+          @within << "#{name}::"
+        elsif !(%w[Struct Data].include?(name) && %i[new define].include?(node.name))
+          @anywhere = true
+        end
+      end
+
+      # The constants that a call or a path only asks something of. Any
+      # other one is handed on, and the text no longer shows what inherits
+      # from it or mixes it in.
+      #: (Array[Prism::Node?]) -> void
+      def asked(nodes) = @asked.merge(nodes.compact)
 
       # @rbs name: String?
       # @rbs value: Prism::Node?
@@ -486,6 +668,8 @@ module Sigfactory
         arguments = node.arguments&.arguments || []
         first = arguments.first
         defines(first) if DEFINERS.include?(node.name)
+        asked([node.receiver]) unless GivenNames::KEEPERS.include?(node.name)
+        asked(arguments) if KINDS.include?(node.name) || SIFTERS.include?(node.name)
         known(arguments) if READERS.include?(node.name) || node.receiver&.slice == "ENV"
         # Kernel and Struct in any other place may be the receiver of a load
         # or a new later, which then says no name of them.
@@ -527,6 +711,7 @@ module Sigfactory
         when :autoload then write(literal(node.receiver.nil? || arguments.size == 2 ? first : nil))
         when :concerning then @unknown = true unless literal(first)
         when :new
+          below(first) if %w[Class ::Class].include?(node.receiver&.slice)
           # `Struct.new("Limit")` writes Struct::Limit.
           named = first.nil? || literal(first) || first.is_a?(Prism::KeywordHashNode)
           @unknown = true if %w[Struct ::Struct].include?(node.receiver&.slice) && !named
@@ -542,6 +727,7 @@ module Sigfactory
         when :const_get
           # The class of a computed name can turn a string into code.
           name = literal(first)
+          @near << name.split("::").last.to_s if name
           @unknown = true if name && name.split("::").any? { _1 == "ERB" || Outline::STRING_RUNNERS.include?(_1) }
         when :[]= then @unknown = true if literal(first) == "inline"
         end
@@ -880,9 +1066,10 @@ module Sigfactory
           body.is_a?(Prism::StatementsNode) && body.body.size == 1 ? type(body.body.first) : nil
         when Prism::RangeNode
           ends = [node.left, node.right].map { type(_1) }.uniq
-          "::Range[#{ends.first}]" if ends.size == 1 && ends.first
+          "::Range[#{ends.first}]" if ends.size == 1 && ends.first && !ends.first.to_s.start_with?(MADE)
         when Prism::ArrayNode then "::Array[untyped]"
         when Prism::HashNode then "::Hash[untyped, untyped]"
+        when Prism::ConstantReadNode then settled(node.name.to_s)
         when Prism::CallNode then called(node)
         end
       end
@@ -890,16 +1077,64 @@ module Sigfactory
       #: (Prism::CallNode) -> String?
       def called(node)
         receiver = node.receiver
-        return nil if receiver.nil? || node.block || node.safe_navigation?
+        return made(node) if node.name == :new
+        return nil if receiver.nil? || node.safe_navigation?
+        return gathered(node, receiver) if node.block
 
         arguments = node.arguments&.arguments || []
         if node.name == :freeze && arguments.empty?
-          return nil unless rubys?(FREEZE) && !receiver.is_a?(Prism::CallNode)
+          type(receiver) if rubys?(FREEZE)
+        elsif arguments.empty? && (receiver.is_a?(Prism::IntegerNode) || receiver.is_a?(Prism::FloatNode))
+          return if @answered.call(node.name.to_s, NUMBERS, false)
 
-          type(receiver)
+          TIMES.include?(node.name) ? "::ActiveSupport::Duration" : (type(receiver) if SIZES.include?(node.name))
+        elsif node.name == :html_safe && arguments.empty?
+          "::ActiveSupport::SafeBuffer" if type(receiver) == "::String" && !@answered.call("html_safe", TEXTS, false)
+        elsif node.name == :join && rooted?(receiver)
+          "::Pathname" if !arguments.empty? && arguments.all? { type(_1) == "::String" } && !@answered.call("join", PATHS, false)
         elsif ARITHMETIC.include?(node.name.to_s) && rubys?([node.name.to_s]) && arguments.size == 1
-          "::Integer" if type(receiver) == "::Integer" && type(arguments.first) == "::Integer"
+          type(receiver) == "::Integer" && type(arguments.first) == "::Integer" ? "::Integer" : gathered(node, receiver)
+        else gathered(node, receiver)
         end
+      end
+
+      # What a call on a list, a table of keys, or a range gives, where that
+      # does not turn on the values. A block that breaks gives another.
+      # @rbs node: Prism::CallNode
+      # @rbs receiver: Prism::Node
+      #: (Prism::CallNode, Prism::Node) -> String?
+      def gathered(node, receiver)
+        of = type(receiver)
+        owners, plain, by = case of
+                            when /\A::Array\[/ then [LISTS, LISTED, LISTED_BY]
+                            when /\A::Hash\[/ then [TABLES, KEYED, KEYED_BY]
+                            when /\A::Range\[/ then [SPANS, SPANNED, SPANNED_BY]
+                            end
+        return nil if owners.nil? || plain.nil? || by.nil? || breaks?(node.block)
+
+        given = (node.block ? by : plain)[node.name]
+        given unless given.nil? || @answered.call(node.name.to_s, owners, false)
+      end
+
+      #: (Prism::Node?) -> bool
+      def breaks?(node)
+        !node.nil? && (node.is_a?(Prism::BreakNode) || node.compact_child_nodes.any? { breaks?(_1) })
+      end
+
+      # The class that a call of `new` makes an object of, as the text writes
+      # it, or with no receiver the one whose body the call stands in.
+      #: (Prism::CallNode) -> String?
+      def made(node)
+        receiver = node.receiver
+        name = receiver.nil? || receiver.is_a?(Prism::SelfNode) ? @path_of&.rpartition("::")&.first : Outline.written(receiver)
+        "#{MADE}#{name}" if name && !name.empty? && !node.safe_navigation?
+      end
+
+      # `Rails.root` and `Rails.public_path`, which are paths.
+      #: (Prism::Node) -> bool
+      def rooted?(node)
+        node.is_a?(Prism::CallNode) && %i[root public_path].include?(node.name) && node.arguments.nil? && node.block.nil? && !node.safe_navigation? &&
+          %w[Rails ::Rails].include?(node.receiver&.slice) && @writes.none? { _1.name == "Rails" && _1.value } && !@answered.call(node.name.to_s, %w[Rails], true)
       end
     end
   end

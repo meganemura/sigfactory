@@ -2594,15 +2594,43 @@ module Sigfactory
       LITERAL_METHODS: Hash[Class, Array[Symbol]]
 
       # The constants the app's files set in the classes and modules read,
-      # by path, with the class of the value, where it is one of PLAIN with
-      # no method of its own. A name that any module holds from outside the
-      # app's files is left out, wherever that module is: a read before the
-      # app's assignment runs, or after a later mixin, could find that one.
-      # So is one that holds a value of another class anywhere, and every
-      # name where a class read, or one around it, answers
-      # const_missing itself.
-      # : () -> Hash[String, String]
-      def held_constants: () -> Hash[String, String]
+      # by path, with the class of the value, where it has no method of its
+      # own and is one of PLAIN or of a class that Ruby's own `new` makes. A
+      # name that a module holds from outside the app's files is left out
+      # where a read of the app could find that one (near): before the app's
+      # assignment runs, a class above or around answers. Any other such
+      # module stands in the second table, by the constant's name, with the
+      # ones that mix it in or inherit from it: code that the boot did not
+      # run may still name one of them. A name that holds a value of another
+      # class anywhere in the app is left out, and so is every name where a
+      # class read, or one around it, answers const_missing itself.
+      # : () -> [Hash[String, String], Hash[String, Array[String]]]
+      def held_constants: () -> [ Hash[String, String], Hash[String, Array[String]] ]
+
+      # Whether each object of the class that a call of `new` gives is one of
+      # that very class: `new` is Ruby's own. A text has a `new` of its own, also
+      # Ruby's, and one marked as safe is made by its class too.
+      # @rbs kind: untyped
+      # : (untyped) -> bool
+      def made_plainly?: (untyped) -> bool
+
+      # The classes and modules whose constants a read in the app's code may
+      # find: the ones read and the ones around them, all that a class or
+      # module with one of them in its line descends from or mixes in, as a
+      # view with the app's helpers does, the lines that these have as
+      # objects, which a body of `class << self` reads, and the lines of
+      # Object, of a view, and of a class itself.
+      # @rbs modules: Array[untyped]
+      # @rbs around: Array[untyped]
+      # : (Array[untyped], Array[untyped]) -> Set[untyped]
+      def near: (Array[untyped], Array[untyped]) -> Set[untyped]
+
+      # The names of the modules, and of the ones with one of them in their
+      # line.
+      # @rbs modules: Array[untyped]
+      # @rbs far: Hash[Symbol, Array[untyped]]
+      # : (Array[untyped], Hash[Symbol, Array[untyped]]) -> Hash[String, Array[String]]
+      def holders: (Array[untyped], Hash[Symbol, Array[untyped]]) -> Hash[String, Array[String]]
 
       # The class of the value the module's own constant holds, "" for one
       # whose autoload has not run.
