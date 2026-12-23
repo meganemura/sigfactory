@@ -2957,7 +2957,8 @@ module Sigfactory
       beside = (apart | outside) - facts.patches.map(&:name)
       taken = (names.to_a + facts.namespaces.map(&:name) + facts.models.map(&:name) + facts.patches.map(&:name) + facts.untyped_constants).to_set { Signatures.path_of(_1) }
       places = beside.to_h { [_1, Signatures.path_of(_1)] }.reject { |_, path| taken.include?(path) } #: Hash[String, String]
-      places["Sigfactory::RakeMain"] = Signatures::RAKE_PATH unless facts.check_scripts
+      # A check reads a `.rb` file with tasks in it as a Rake file.
+      places["Sigfactory::RakeMain"] = Signatures::RAKE_PATH unless tasks?(checked)
       files = files.reject { |path, _| path.start_with?("#{Signatures::TESTS_PATH}/") } unless facts.check_tests
       by_name = own.group_by(&:name)
       opened = outlines.group_by(&:name).reject { |name, rows| places.key?(name) || rows == by_name[name] }.keys.to_set { Signatures.path_of(_1) }
