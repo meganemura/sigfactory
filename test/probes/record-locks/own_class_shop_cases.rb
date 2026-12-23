@@ -3,7 +3,7 @@
 # The values are what a run of Active Record 8.1 gives.
 # [name, nil, run-time value, target]
 SHOP = {
-  "files" => { "lib/odd_transactions.rb" => "Coupon.define_singleton_method(:transaction) { |*, **, &block| super(&block); :odd }\n" },
+  "write" => { "lib/odd_transactions.rb" => "Coupon.define_singleton_method(:transaction) { |*, **, &block| super(&block); :odd }\n" },
   "insert" => [
     ["app/models/customer.rb", "  normalizes :email", <<~RUBY.gsub(/^(?=.)/, "  ")]
       def k0 = Coupon.first!.with_lock { 1 }

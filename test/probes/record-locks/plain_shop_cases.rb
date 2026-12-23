@@ -8,7 +8,7 @@ SHOP = {
       def k0 = Coupon.first!.with_lock { 1 }
       def k1 = Coupon.first!.with_lock { raise ActiveRecord::Rollback }
       def k2 = Coupon.first!.with_lock("FOR UPDATE", requires_new: true) { "a" }
-      def k3(any) = Coupon.first!.with_lock { any ? next(:early) : 1 }
+      def k3(any) = Coupon.first!.with_lock { next :early if any; 1 }
 
     RUBY
   ]
