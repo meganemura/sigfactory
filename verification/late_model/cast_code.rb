@@ -23,6 +23,8 @@ class CastCodeTest < Minitest::Test
       when "cfg" then %q{include ActiveSupport::Configurable; config_accessor ("to_" + "i").to_sym, default: "wrong"}
       when "classattr" then %q{class_attribute ("to_" + "i").to_sym, default: "wrong"}
       when "static" then %q{class_attribute :to_i, default: "wrong"}
+      when "options" then %q{def to_i; opts = ActiveSupport::OrderedOptions.new; opts.to_i = "wrong"; opts.to_i; end}
+      when "options_key" then %q{def to_i; opts = ActiveSupport::OrderedOptions.new; opts[:to_i] = "wrong"; opts.to_i; end}
       when "control" then "def to_i = 1"
       else raise ArgumentError, form
       end
