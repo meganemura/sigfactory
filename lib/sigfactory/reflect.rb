@@ -360,7 +360,7 @@ def self.check_scripts = @check_scripts
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 119,
+        sigfactory: 121,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -1177,6 +1177,7 @@ def self.check_scripts = @check_scripts
     EXPANSION_FORMS = {
       "scope" => /\A[a-z_]\w*\z/, "model" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "listed" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "singular" => /\A[a-z_]\w*\z/,
+      "reader" => /\A[a-z_]\w*\z/, "text" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/,
       "application" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "accessor" => /\A[a-z_]\w*\z/,
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
       "traits" => /\A(?:untyped|\((?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\))\z/,
@@ -1191,6 +1192,7 @@ def self.check_scripts = @check_scripts
     EXPANSION_FILLS = {
       "devise_mappings" => %w[model scope],
       "delegated_types" => %w[listed model singular],
+      "rich_texts" => %w[model reader text],
       "models" => %w[model],
       "sqlite_models" => %w[model],
 
@@ -1214,6 +1216,7 @@ def self.check_scripts = @check_scripts
       "route_parameters" => %w[controller names parameters],
       "plain_renders" => [], #: Array[String]
       "controller_renders" => %w[controller partials templates],
+      "controller_helpers" => %w[controller],
       "attachment_names" => %w[names],
       "default_time_zone" => [], #: Array[String]
       "current_time" => [], #: Array[String]
@@ -1230,6 +1233,7 @@ def self.check_scripts = @check_scripts
       "library_json" => [], #: Array[String]
       "library_base64" => [], #: Array[String]
       "library_plain_text" => [], #: Array[String]
+      "library_rich_text" => [], #: Array[String]
       "retried_requests" => [] #: Array[String]
     }.freeze #: Hash[String, Array[String]]
 
@@ -1273,6 +1277,33 @@ def self.check_scripts = @check_scripts
             listed.map { |type| { "model" => model.name, "listed" => type.to_s, "singular" => type.to_s.tableize.tr("/", "_").singularize } }
           end
         end
+      end,
+      # Action Text's has_rich_text defines a reader and a predicate on the
+      # model itself and declares the has_one that they read, with the
+      # class of the text. The value stands where that has_one is still the
+      # one that Active Record's own methods read and build.
+      "rich_texts" => lambda do
+        next [] unless Object.const_defined?(:ActionText) && defined?(ActiveRecord::Base)
+
+        texts = %w[ActionText::RichText ActionText::EncryptedRichText].filter_map { |name| [Object.const_get(name), name] if Object.const_defined?(name) }.to_h.compare_by_identity #: Hash[untyped, String]
+        ActiveRecord::Base.descendants.select { tabled?(_1) && _1.name }.sort_by(&:name).flat_map do |model|
+          made = model.const_get(:GeneratedAssociationMethods, false) #: untyped
+          model.reflect_on_all_associations(:has_one).filter_map do |reflection|
+            reader = reflection.name.to_s.delete_prefix("rich_text_")
+            text = texts[reflection.klass]
+            next if text.nil? || reader == reflection.name.to_s || !Reflect.ask(model, :method_defined?, reader.to_sym, false)
+            # A model below may declare the has_one again with another class.
+            held = [model, *model.descendants].all? do |each|
+              each.reflect_on_association(reflection.name)&.klass.equal?(reflection.klass) &&
+                %W[#{reflection.name} build_#{reflection.name}].all? { Reflect.ask(each, :instance_method, _1.to_sym).owner.equal?(made) }
+            end
+            next unless held
+
+            { "model" => model.name, "reader" => reader, "text" => text }
+          end
+        end
+      rescue NameError
+        [] #: Array[Hash[String, String]]
       end,
       # Active Record makes a relation class and an association proxy
       # class for each model, which answer the query methods with the
@@ -1502,6 +1533,7 @@ def self.check_scripts = @check_scripts
       "library_json" => -> { LibraryTexts.gate { LibraryTexts.json? } },
       "library_base64" => -> { LibraryTexts.gate { LibraryTexts.base64? } },
       "library_plain_text" => -> { LibraryTexts.gate { LibraryTexts.plain_text? } },
+      "library_rich_text" => -> { LibraryTexts.gate { LibraryTexts.plain_text? && LibraryTexts.rich_text? } },
       # A response makes its headers in initialize, which a subclass may
       # leave out or read before. The value is a gate.
       "whole_responses" => lambda do
@@ -1547,6 +1579,9 @@ def self.check_scripts = @check_scripts
       rescue NameError
         [] #: Array[Hash[String, String]]
       end,
+      # The controllers whose `helpers` gives a view of their own class
+      # (ControllerHelpers.names).
+      "controller_helpers" => -> { ControllerHelpers.names },
       # The keys of attachment_reflections that any object of the booted
       # app may give: the name of each has_one_attached and
       # has_many_attached of every Active Record class, as Active Storage
@@ -1558,6 +1593,56 @@ def self.check_scripts = @check_scripts
         names ? [{ "names" => names.map { %("#{_1}") }.join(" | ") }] : [] #: Array[Hash[String, String]]
       end
     }.freeze #: Hash[String, ^() -> Array[Hash[String, String]]]
+
+    # Which controllers answer `helpers`, on the class and on an object,
+    # with a view that holds what the views of the controller answer. A def
+    # of the controller may run on an object of a class below it, whose view
+    # mixes in more, so a controller is left out where a class below answers
+    # a name of its views with another method.
+    module ControllerHelpers
+      METHOD_OWNERS = {
+        [true, :helpers] => "ActionController::Helpers::ClassMethods", [false, :helpers] => "ActionController::Helpers",
+        [false, :view_context] => "ActionView::Rendering", [false, :view_context_class] => "ActionView::Rendering",
+        [true, :view_context_class] => "ActionView::Rendering::ClassMethods", [true, :build_view_context_class] => "ActionView::Rendering::ClassMethods"
+      }.freeze #: Hash[[bool, Symbol], String]
+
+      #: () -> Array[Hash[String, String]]
+      def self.names
+        return [] unless Object.const_defined?(:ActionController) && Object.const_defined?(:ActionView)
+
+        classes = Object.const_get(:ActionController).const_get(:Base).descendants #: Array[untyped]
+        stands = classes.to_h { [_1, plain?(_1)] }.compare_by_identity
+        # A class may define a `name` of its own, so Module's answers.
+        classes.filter_map do |klass|
+          name = Module.instance_method(:name).bind_call(klass)
+          next unless name.is_a?(String) && name.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+
+          below = klass.descendants #: Array[untyped]
+          next unless [klass, *below].all? { stands.fetch(_1, false) }
+
+          held = klass._helpers.ancestors #: Array[untyped]
+          names = [*held, *Object.const_get(:ActionView).const_get(:Base).ancestors].flat_map { own_names(_1) }.to_set
+          { "controller" => name } if below.all? { |each| (each._helpers.ancestors - held).none? { own_names(_1).any? { |own| names.include?(own) } } }
+        end.sort_by { _1.fetch("controller") }
+      rescue StandardError, ScriptError
+        [] #: Array[Hash[String, String]]
+      end
+
+      # Whether each method that makes the view is Rails' own. Rails writes
+      # `_helpers` on each class that has a module of its own, so the file
+      # says whose def it is.
+      # @rbs klass: untyped
+      #: (untyped) -> bool
+      def self.plain?(klass)
+        own = Object.const_get(:AbstractController).const_get(:Helpers).instance_method(:_helpers).source_location&.first
+        METHOD_OWNERS.all? { |(singleton, name), owner| (singleton ? klass.singleton_class : klass).instance_method(name).owner.to_s == owner } &&
+          klass.singleton_class.instance_method(:_helpers).source_location&.first == own
+      end
+
+      # @rbs mod: untyped
+      #: (untyped) -> Array[Symbol]
+      def self.own_names(mod) = mod.instance_methods(false) + mod.private_instance_methods(false)
+    end
 
     # Whether a model is a concrete class with a table in the app's
     # database. A model whose table cannot be asked about has none.
@@ -2519,7 +2604,7 @@ def self.check_scripts = @check_scripts
 
       # The classes of the libraries with a reject of their own that gives a
       # hash of the class. The contract stands on the body of each.
-      REJECTING = %w[ActiveSupport::HashWithIndifferentAccess Rack::Headers Hashie::Mash Sinatra::IndifferentHash].freeze #: Array[String]
+      REJECTING = %w[ActiveSupport::HashWithIndifferentAccess ActiveSupport::OrderedHash Rack::Headers Hashie::Mash Sinatra::IndifferentHash].freeze #: Array[String]
 
       # Whether reject gives a list on each list and a hash on each hash: it
       # is Ruby's own, or that of a class of REJECTING. A class that answers
@@ -2613,6 +2698,17 @@ def self.check_scripts = @check_scripts
         names.all? { conversion.instance_method(_1).source_location&.first == file } &&
           held.none? { |each| (each.instance_methods(false) + each.private_instance_methods(false)).any? { NODE_RULE.match?(_1) } } &&
           Subclasses.unspelled?(NODE_RULE)
+      end
+
+      # Whether the body of each rich text record is the column that Action
+      # Text's content reads, with the reader that Active Record made for it.
+      #: () -> bool
+      def self.rich_text?
+        record = Object.const_get("ActionText::RichText") #: untyped
+        [record, *record.descendants].all? do |model|
+          model.define_attribute_methods
+          Reflect.rich_text?(model.type_for_attribute("body")) && Reflect.ask(model, :instance_method, :body).owner.name.to_s.end_with?("::GeneratedAttributeMethods")
+        end
       end
     end
 
@@ -5869,6 +5965,8 @@ def self.check_scripts = @check_scripts
         row[:reads], row[:writes] = ["::Integer", BUILT_IN.fetch(DECIMAL).last]
       elsif (built_in = BUILT_IN.fetch(type_name, nil))
         row[:reads], row[:writes] = built_in
+      elsif rich_text?(klass.attribute_types.fetch(name))
+        row[:reads] = RICH_TEXT_CONTENT
       else
         reason = SHAPELESS.fetch(type_name, nil)
         fix = if reason
@@ -5885,6 +5983,26 @@ def self.check_scripts = @check_scripts
         untyped << { subject: "attribute #{name}", reason: reason, fix: fix }
       end
       row
+    end
+
+    # What a column reads whose coder is Action Text's content, as the body
+    # of a rich text is: its load gives a content, or nil for no value.
+    RICH_TEXT_CONTENT = "::ActionText::Content" #: String
+
+    # Whether the type is a serialized column that Action Text's own load
+    # reads, encrypted or not. A normalized one is left out, since the app's
+    # block may make another value of the content. Signatures asks for the rest of what this stands on
+    # (Signatures.loaded).
+    # @rbs type: untyped
+    #: (untyped) -> bool
+    def self.rich_text?(type)
+      type = type.cast_type if type.class.name == "ActiveRecord::Encryption::EncryptedAttributeType"
+      return false unless type.class.name == "ActiveRecord::Type::Serialized" && Object.const_defined?(:ActionText)
+
+      content = Object.const_get("ActionText::Content") #: untyped
+      content.equal?(type.coder) && Reflect.ask(content, :method, :load).owner.equal?(Object.const_get("ActionText::Serialization::ClassMethods"))
+    rescue NameError
+      false
     end
 
     # Why the methods Rails makes for an attribute give something else than

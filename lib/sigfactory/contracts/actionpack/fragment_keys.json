@@ -1,0 +1,58 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "actionpack/fragment_keys: AbstractController::Caching::Fragments#combined_fragment_cache_key",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/caching/fragments.rb",
+          "key": "AbstractController::Caching::Fragments#combined_fragment_cache_key@0",
+          "bodies": [
+            "6f016a706ebd20d576491e308e1c24f610f63841238fa099b37ed68b6d1d02b2"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "AbstractController::Caching::Fragments",
+          "name": "combined_fragment_cache_key",
+          "gem": "actionpack",
+          "path": "lib/abstract_controller/caching/fragments.rb",
+          "shape": "(untyped key)",
+          "type": "(untyped key) -> ::Array[untyped]",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "AbstractController::Caching::Fragments#combined_fragment_cache_key"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

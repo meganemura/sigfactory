@@ -100,6 +100,7 @@ require_relative "bot_results"
 require_relative "void_results"
 require_relative "written_values"
 require_relative "jar_writes"
+require_relative "view_writes"
 require_relative "url_helper_uses"
 require_relative "kept_arguments"
 require_relative "memo_ends"
@@ -1434,7 +1435,10 @@ module Sigfactory
       # read that a group changes.
       counted = typed.any? { _1.answered_by && Signatures::GROUPED_READS.include?(_1.name) }
       writers |= Signatures::GROUPING_CALLS if counted
-      closed = typed.select(&:closed)
+      # A member that calls a method of Ruby's own is asked for that call
+      # alone where it is not closed: a class of the app may have its own def
+      # of the member's name, which the signatures list.
+      closed = typed.select { _1.closed || _1.core.any? }
       return {} if typed.empty? && readers.empty? && writers.empty? && facts.models.empty? && facts.forms.nil? && facts.graphql.nil? && (facts.endpoints&.inputs || []).empty?
 
       others, compiled, uncompiled = other_code(texts.keys, facts)
@@ -1464,13 +1468,16 @@ module Sigfactory
       mixing = loaded.sort.find { whole.fetch(_1).match?(ClosedWorld::MIXING) }
       late = [true, false].to_h { |in_sight| [in_sight, closed.empty? ? nil : ClosedWorld.late_mixins(texts, in_sight:).first || mixing] } #: Hash[bool, String?]
       inventory = closed.empty? || late.values.all? ? [] : definitions.select { texts.key?(_1.path) || loaded.include?(_1.path) } #: Array[Redefined::Definition]
-      lines = closed.empty? ? {} : ancestries(facts, texts) #: Hash[String, Set[String]]
+      shown = shown_classes(receivers(every.values, facts), texts, others, facts, declared) unless closed.empty? && readers.empty?
+      alone = shown.nil? ? [] : plain_classes(shown, every.values) #: Array[String]
+      lines = closed.empty? ? {} : ancestries(facts, texts, alone) #: Hash[String, Set[String]]
       plain = facts.namespaces.select { _1.kind == "class" }.map(&:name).reject { MAKERS.include?(_1) }.to_set #: Set[String]
       closed.each do |member|
         # A made object comes from its class's new, which a text may answer
         # on one class or object after the boot.
         made = member.makes.map { [Contracts.factory(_1), "new"] }
-        reached = [[member.owner, member.name], *[*member.calls, *member.core].map { _1.split("#", 2) }, *made]
+        reached = member.core.map { _1.split("#", 2) }
+        reached += [[member.owner, member.name], *member.calls.map { _1.split("#", 2) }, *made] if member.closed
         apart = aside(facts, lines, reached.map { _1.first.to_s }.uniq)
         in_sight = resting.include?(member.method_name)
         # A method of a class's own object is asked for apart, so a
@@ -1480,7 +1487,7 @@ module Sigfactory
           answered_ahead(texts, names, apart, inventory, late[in_sight], in_sight:, instance:, plain:).each { |name, place| found[name] ||= place }
         end
       end
-      found.merge!(replaced_readers(typed, resting, whole, facts, definitions, boot, mixed)) unless typed.empty? && facts.forms.nil? && facts.graphql.nil?
+      found.merge!(replaced_readers(typed, resting, whole, facts, definitions, boot, mixed, alone)) unless typed.empty? && facts.forms.nil? && facts.graphql.nil? && !Signatures.rich_texts?(facts)
       changed_params(every, compiled, uncompiled, facts).each { |name, place| found[name] ||= place }
       changed_forms(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       found.merge!(ahead_of_routes(whole, facts), controller_tests(whole, facts))
@@ -1516,6 +1523,13 @@ module Sigfactory
         place = JarWrites.place(sources)
         found[member.method_name] ||= place if place
       end
+      typed.select { _1.type.include?("-> #{Templates::VIEWS}::") }.each do |member|
+        # A text that runs a load hook may hand its blocks another class.
+        hooks = facts.load_hooks.group_by(&:name).transform_values { |hooked| hooked.map(&:base) }
+        hooks.clear if boot.own.include?("on_load") || sources.each_value.any? { _1.include?("run_load_hooks") }
+        place = ViewWrites.place(sources, ran: ran(facts), hosted: hosted_at_boot(whole, facts, definitions, mixed), hooks:)
+        found[member.method_name] ||= place if place
+      end
       # The module that the application's url_helpers gives has no name, so
       # no contract's own keys find a text that changes it.
       typed.select { _1.type.include?("::#{Signatures::APPLICATION_ROUTES}") }.each do |member|
@@ -1523,7 +1537,7 @@ module Sigfactory
         found[member.method_name] ||= place if place
       end
       assigned_by_name(typed, sources).each { |name, place| found[name] ||= place }
-      hierarchy = shown_classes(receivers(every.values, facts), texts, others, facts, declared) unless readers.empty?
+      hierarchy = shown unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
       # neither inherits from the other, a library's class like the app's.
@@ -1722,6 +1736,22 @@ module Sigfactory
       facts.inputs.files.keys.select { |path| path.end_with?(".rb") && !path.start_with?(Inputs::LIBRARY, "config/environments/", "test/", "spec/") }.to_set - facts.unloaded
     end
 
+    # The statements of the `included` blocks that ran on the classes of the
+    # booted app and run on none later: those of each concern that a class or
+    # module there holds and that no code mixes in after the boot (mixed, nil
+    # where that may be any module), by the path and the offset.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs mixed: Set[String]?
+    #: (Hash[String, String], Facts, Array[Redefined::Definition], Set[String]?) -> Set[[String, Integer]]
+    def hosted_at_boot(texts, facts, definitions, mixed)
+      return Set.new unless mixed
+
+      held = facts.namespaces.flat_map(&:includes).to_set { _1.split("::").last.to_s } - mixed
+      ClosedWorld.hosted(texts, definitions).select { |_, host| host && held.include?(host.first.split("::").last.to_s) }.keys.to_set
+    end
+
     # The last names of the classes and modules the booted app holds.
     # @rbs facts: Facts
     #: (Facts) -> Set[String]
@@ -1750,7 +1780,8 @@ module Sigfactory
     # of Ruby's own that it calls (#core), by that key. resting names the methods whose
     # type takes it for granted that no code hides what it replaces: a
     # definition of a computed name that its text does not spell counts for
-    # every other.
+    # every other. alone names the classes of the texts with nothing between
+    # them and Object (plain_classes), so a definition in one is its own.
     # @rbs typed: Array[Contracts::Member]
     # @rbs resting: Set[String]
     # @rbs texts: Hash[String, String]
@@ -1758,8 +1789,9 @@ module Sigfactory
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs boot: ClosedWorld::Boot
     # @rbs mixed: Set[String]?
-    #: (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
-    def replaced_readers(typed, resting, texts, facts, definitions, boot, mixed)
+    # @rbs alone: Array[String]
+    #: (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String]) -> Hash[String, String]
+    def replaced_readers(typed, resting, texts, facts, definitions, boot, mixed, alone)
       # What such a prepend puts ahead is the def of a module that the boot
       # or later code (mixed) mixes in, and both are read here.
       definitions = definitions.reject { _1.label.end_with?(Redefined::TO_ANY) }
@@ -1769,6 +1801,9 @@ module Sigfactory
       chains = { "Object" => Set["Object"], "Kernel" => Set["Kernel"], "BasicObject" => Set["BasicObject"] } #: Hash[String, Set[String]?]
       [*named.keys, *settled.keys].each { |name| chains[name] ||= ancestors_of(name, named, settled, Set.new) }
       kinds = facts.patches.to_h { [_1.name.delete_prefix("::"), _1.kind] }.merge(named.transform_values(&:kind)) #: Hash[String, String]
+      libraries = chains.keys.to_set - own_classes(facts)
+      alone -= chains.keys
+      alone.each { |name| chains[name] = Set[name, "Object"] }
       last = ->(name) { name.split("::").last.to_s }
       mixed |= chains.flat_map { |name, chain| mixed.include?(last.(name)) ? chain.to_a.map(&last) : [] } if mixed
       anywhere = definitions.select do |definition|
@@ -1813,10 +1848,11 @@ module Sigfactory
         owner, name = body.split(/[#.]/, 2)
         asked << [name.to_s, "#{owner}#{Signatures::SINGLETON unless body.include?("#")}", Signatures::GRAPHQL]
       end
-      libraries = chains.keys.to_set - own_classes(facts)
+      # The content of a rich text comes from what its coder runs.
+      Signatures::CONTENT_LOADS.each { |name, owner| asked << [name, owner, Signatures::CONTENT_LOADER] } if Signatures.rich_texts?(facts)
       made = facts.models.flat_map { |model| Signatures.made_classes(model.name) } + (facts.forms || []).map(&:name) +
         (facts.graphql&.family || []).flat_map { [_1, "#{_1}#{Signatures::SINGLETON}"] }
-      above = {} #: Hash[String, Set[String]]
+      above = alone.to_h { [_1, Set.new] } #: Hash[String, Set[String]]
       parents = ->(name) { above[name] ||= superclasses_of(name, named, settled, libraries) } #: ^(String) -> Set[String]
       wanted = asked.map(&:first).uniq
       spelled = Hash.new { |found, path| found[path] = Outline.spelled_names(Prism.parse(texts.fetch(path)).value, wanted).to_set } #: Hash[String, Set[String]]
@@ -2177,7 +2213,10 @@ module Sigfactory
         line.each { |name| (reached[name] ||= Set.new) << model }
         (reached[model] ||= Set.new).merge(line.select { above.key?(_1) })
       end
-      LateChanges.new(texts, names: Signatures.generated_names(facts.models).keys.to_set, columns: Signatures.column_names(facts.models), models: reached.transform_values(&:to_a)).definitions
+      holding = facts.models.flat_map(&:associations).group_by(&:name).transform_values do |same|
+        above.filter_map { |model, line| model if same.all? { |each| !each.collection && !each.polymorphic && line.include?(each.model.to_s) } }
+      end
+      LateChanges.new(texts, names: Signatures.generated_names(facts.models).keys.to_set, columns: Signatures.column_names(facts.models), models: reached.transform_values(&:to_a), holding:).definitions
     end
 
     # Whether a definition of `new` may answer in place of Ruby's own on a
@@ -2594,16 +2633,35 @@ module Sigfactory
     # The ancestors of each class that may be aside from a closed member
     # (aside), read once for all of the members: they differ only in the
     # modules they hold. Empty where a checked file mixes one of those in.
+    # plain holds more of them (plain_classes).
     # @rbs facts: Facts
     # @rbs texts: Hash[String, String]
-    #: (Facts, Hash[String, String]) -> Hash[String, Set[String]]
-    def ancestries(facts, texts)
+    # @rbs plain: Array[String]
+    #: (Facts, Hash[String, String], ?Array[String]) -> Hash[String, Set[String]]
+    def ancestries(facts, texts, plain = [])
       mixes = /\b(?:include|prepend|extend)\b[^\n]*\b(?:ActionController|AbstractController)::/
       return {} if texts.each_value.any? { mixes.match?(_1) }
 
       named, settled = known_classes(facts)
-      named.select { |_, namespace| namespace.kind == "class" }
-           .filter_map { |name, _| (ancestors = ancestors_of(name, named, settled, Set.new)) && [name, ancestors] }.to_h
+      settled_lines = named.select { |_, namespace| namespace.kind == "class" }
+                           .filter_map { |name, _| (ancestors = ancestors_of(name, named, settled, Set.new)) && [name, ancestors] }.to_h
+      plain.to_h { [_1, Set[_1, "Object"]] }.merge(settled_lines)
+    end
+
+    # The classes with nothing between them and Object that the texts show
+    # whole and the booted app does not name with its line, as one that a
+    # required file of the app makes: a text gives each no superclass, and
+    # none mixes a module into it. A name that a text gives another way, by an
+    # assignment or a const_set, may be a second name of a class that the app
+    # holds, so none of those is one.
+    # @rbs shown: Receivers::Hierarchy
+    # @rbs texts: Array[String]
+    #: (Receivers::Hierarchy, Array[String]) -> Array[String]
+    def plain_classes(shown, texts)
+      bare = shown.parents.select { |name, parent| parent.nil? && shown.mixins.fetch(name, []).empty? }.keys
+      mixed = bare.empty? ? [] : texts.flat_map { Outline.mixed(_1, bases: false) } #: Array[String]
+      given = ClosedWorld.constants_given(texts, bare.map { _1.split("::").last.to_s }.uniq) unless bare.empty?
+      bare.reject { |name| [*mixed, *given].include?(name.split("::").last) }
     end
 
     # What the facts say of each class and module: itself, and its
@@ -4101,14 +4159,23 @@ module Sigfactory
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
                                     booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_h { [_1.name, _1.base] } } unless plain?),
                                     stops: Declarations.stopping(declaring), readers: declared.pure | RepeatedReads::KNOWN)
+      # A type is written for every object that runs a module's method, so
+      # where one that no text shows may hold the module, the rounds read it
+      # with no word of its known holders. The signatures that stay keep the
+      # self type, since a check only looks for what none of those answers.
+      held_unseen = ->(name) { elsewhere.held_unseen?(name, declared.module?(name)) } #: ^(String) -> bool
+      project.held_elsewhere(held_unseen)
+      bare = facts.namespaces.map { _1.self_type && held_unseen.call(_1.name) ? _1.with(self_type: nil) : _1 }
+      reading = bare == facts.namespaces ? writer : Signatures::Writer.new(facts.with(namespaces: bare), declared, outlines, @contracts, written: writes, calls:)
       shared = SharedCollections.new(texts, apart)
       choices = ElementChoices.new(texts, ->(call, block) { project.choice_by_elements?(call, block) })
       # A class below may override a library's method that the checker reads
       # from the type above it (OverriddenCalls).
       every_text = apart.merge(texts)
       at_boot = plain? ? ->(_) { false } : at_boot(every_text, ClosedWorld.boot(every_text, facts.load_hooks.to_h { [_1.name, _1.base] }, Redefined.definitions(every_text)), ran(facts)) #: ^(Redefined::Definition) -> bool
-      overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot, given: elsewhere.given),
-                                       groups: facts.namespaces.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set)
+      ahead = writer.answering_first(overrides, at_boot, given: elsewhere.given)
+      overridden = OverriddenCalls.new(texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, ahead,
+                                       groups: facts.namespaces.map(&:name).select { _1.start_with?("#{Specs::NAMESPACE}::") }.to_set, hosted: writer.answering_classes(ahead))
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition. A
       # file that the check leaves out may define it again after the boot.
@@ -4297,7 +4364,7 @@ module Sigfactory
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
         project.widened_at(Widened.beside(widened.lines, local_notes.notes))
-        project.reread_signatures(write_wanted(read.call(rounds.zero? ? writer.files : writer.files_for(decisions, hypotheses: @hypotheses))))
+        project.reread_signatures(write_wanted(read.call(rounds.zero? ? reading.files : reading.files_for(decisions, hypotheses: @hypotheses))))
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits, replaced: displaced) : project.results(typed)
         results = with_known_keys(project, results, sure) unless sure.empty?
@@ -4543,7 +4610,7 @@ module Sigfactory
               keys = hashes.fetch(asker, nil)
               keys ? row.with(type: RecordEnds.asked(keys), reason: nil) : row
             end)
-            project.reread_signatures(write_wanted(read.call(writer.files_for(questions, hypotheses: @hypotheses))))
+            project.reread_signatures(write_wanted(read.call(reading.files_for(questions, hypotheses: @hypotheses))))
             answers = with_known_keys(project, project.results(typed), sure)
             given = tuples_given(answers, wanted)
             tuples.merge!(wanted.slice(*given.keys))

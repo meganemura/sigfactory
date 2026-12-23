@@ -24,7 +24,9 @@ module Sigfactory
   # a rule that asks for the receiver would have to know every such object.
   class ReplacedCalls
     # The classes whose methods an object of a class made from nothing runs.
-    EVERY_OBJECT = %w[Object BasicObject Struct Data].freeze #: Array[String]
+    # A class made so is an object of Class itself, every object holds Kernel,
+    # and a struct Enumerable.
+    EVERY_OBJECT = %w[Object BasicObject Struct Data Class Module Kernel Enumerable].freeze #: Array[String]
 
     # @rbs @library: ^(String) -> bool
     # @rbs @later: Set[String]?
@@ -39,6 +41,7 @@ module Sigfactory
     # @rbs @made: Array[Redefined::Definition]
     # @rbs @around: Set[String]?
     # @rbs @modules: Hash[String, Array[[Integer, Integer]]]
+    # @rbs @hierarchy: Receivers::Hierarchy
     # @rbs @bare: bool
     # @rbs @confined: Hash[String, ConfinedCalls]
     # @rbs @stops: Set[Symbol]
@@ -83,6 +86,7 @@ module Sigfactory
       @stops = stops
       @readers = readers
       @library = library
+      @hierarchy = hierarchy
       @places = {} #: Hash[[Symbol, String], Array[Redefined::Definition]]
       @spans = {} #: Hash[String, Array[[Integer, Integer]]]
       @lengths = {} #: Hash[String, Integer]
@@ -115,6 +119,21 @@ module Sigfactory
     # nil for any module.
     #: () -> Set[String]?
     def mixed = @later
+
+    # Whether an object whose class no text shows may hold the module named:
+    # Integer holds Comparable, and any object a module that code gives it
+    # while it runs. What such an object is, its known holders do not say.
+    # library says that a library's signatures declare the module.
+    # @rbs name: String
+    # @rbs library: bool
+    #: (String, bool) -> bool
+    def held_unseen?(name, library)
+      concern = name.delete_suffix("::ClassMethods")
+      return library unless @hierarchy.modules.include?(name) || @hierarchy.modules.include?(concern)
+
+      given = @given
+      library || given.nil? || [name, concern].any? { given.include?(last(_1)) }
+    end
 
     # Whether a definition of the texts may give an object one of the names.
     # @rbs names: Array[String]
@@ -455,7 +474,7 @@ module Sigfactory
         nodes.concat(node.compact_child_nodes)
         line = node.location.start_line
         case node
-        when Prism::ModuleNode then (@modules[path] ||= []) << [line, node.location.end_line] if around.nil? || around.include?(last(node.constant_path.slice))
+        when Prism::ModuleNode then (@modules[path] ||= []) << [line, node.location.end_line] if around.nil? || [*EVERY_OBJECT, *around].include?(last(node.constant_path.slice))
         when Prism::ClassNode then (@modules[path] ||= []) << [line, node.location.end_line] if EVERY_OBJECT.include?(last(node.constant_path.slice))
         when Prism::ProgramNode
           # Ruby makes a def at the top of a file a method of Object.

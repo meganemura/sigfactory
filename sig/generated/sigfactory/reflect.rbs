@@ -463,6 +463,29 @@ module Sigfactory
     # template's names are the ones it made for them.
     EXPANSIONS: Hash[String, ^() -> Array[Hash[String, String]]]
 
+    # Which controllers answer `helpers`, on the class and on an object,
+    # with a view that holds what the views of the controller answer. A def
+    # of the controller may run on an object of a class below it, whose view
+    # mixes in more, so a controller is left out where a class below answers
+    # a name of its views with another method.
+    module ControllerHelpers
+      METHOD_OWNERS: Hash[[ bool, Symbol ], String]
+
+      # : () -> Array[Hash[String, String]]
+      def self.names: () -> Array[Hash[String, String]]
+
+      # Whether each method that makes the view is Rails' own. Rails writes
+      # `_helpers` on each class that has a module of its own, so the file
+      # says whose def it is.
+      # @rbs klass: untyped
+      # : (untyped) -> bool
+      def self.plain?: (untyped) -> bool
+
+      # @rbs mod: untyped
+      # : (untyped) -> Array[Symbol]
+      def self.own_names: (untyped) -> Array[Symbol]
+    end
+
     # Whether a model is a concrete class with a table in the app's
     # database. A model whose table cannot be asked about has none.
     # @rbs klass: untyped
@@ -996,6 +1019,11 @@ module Sigfactory
       # the conversion calls `plain_text_for_<name>_node` where there is one.
       # : () -> bool
       def self.plain_text?: () -> bool
+
+      # Whether the body of each rich text record is the column that Action
+      # Text's content reads, with the reader that Active Record made for it.
+      # : () -> bool
+      def self.rich_text?: () -> bool
     end
 
     # Whether nothing makes a subclass of a library's class but the library:
@@ -2440,6 +2468,18 @@ module Sigfactory
     # @rbs made: Hash[String, Integer]
     # : (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]], Hash[String, Integer]) -> Hash[Symbol, untyped]
     def self.attribute: (untyped, untyped, Array[String], Array[Hash[Symbol, untyped]], Hash[String, Integer]) -> Hash[Symbol, untyped]
+
+    # What a column reads whose coder is Action Text's content, as the body
+    # of a rich text is: its load gives a content, or nil for no value.
+    RICH_TEXT_CONTENT: String
+
+    # Whether the type is a serialized column that Action Text's own load
+    # reads, encrypted or not. A normalized one is left out, since the app's
+    # block may make another value of the content. Signatures asks for the rest of what this stands on
+    # (Signatures.loaded).
+    # @rbs type: untyped
+    # : (untyped) -> bool
+    def self.rich_text?: (untyped) -> bool
 
     # Why the methods Rails makes for an attribute give something else than
     # its value in the attribute's type, nil when they give that. Rails makes

@@ -122,6 +122,24 @@ class DefinitionsTest < Minitest::Test
     assert_equal ["active", nil], running("DefinitionsProbe::Folding#halve@0")
   end
 
+  # Active Support's class_methods evaluates its block in a module of the
+  # name, so the def is that module's, and the key names the concern.
+  def test_a_def_in_a_class_methods_block_is_active
+    sheet = "module DefinitionsProbeConcern\n  extend ActiveSupport::Concern\n\n  class_methods do\n    def shade = :gray\n  end\nend\n"
+    Dir.mktmpdir do |dir|
+      path = File.join(File.realpath(dir), "concern.rb")
+      File.write(path, sheet)
+      made = Module.new
+      made.const_set(:ClassMethods, Module.new { module_eval("def shade = :gray\n", path, 5) })
+      Object.const_set(:DefinitionsProbeConcern, made)
+      assert_equal "active", Sigfactory::Definitions.running("DefinitionsProbeConcern#shade@0", path, sheet, dir).first
+      made.const_get(:ClassMethods).module_eval("def shade = :black", "elsewhere.rb", 1)
+      assert_equal "displaced", Sigfactory::Definitions.running("DefinitionsProbeConcern#shade@0", path, sheet, dir).first
+    end
+  ensure
+    Object.send(:remove_const, :DefinitionsProbeConcern) if Object.const_defined?(:DefinitionsProbeConcern)
+  end
+
   def test_a_def_in_the_block_of_a_made_class_is_that_classs
     file = File.join(@dir, "made.rb")
     File.write(file, MADE)
