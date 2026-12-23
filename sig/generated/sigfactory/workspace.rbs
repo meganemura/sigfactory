@@ -1582,8 +1582,8 @@ module Sigfactory
     # declaration of the app's, sigfactory's, or a library's says it.
     # @rbs project: Project | ScarpProject
     # @rbs writer: Signatures::Writer
-    # : (Project | ScarpProject, Signatures::Writer) -> Set[Symbol]
-    def self_changers: (Project | ScarpProject, Signatures::Writer) -> Set[Symbol]
+    # : (Project | ScarpProject, Signatures::Writer) -> Array[String]
+    def signature_texts: (Project | ScarpProject, Signatures::Writer) -> Array[String]
 
     # The methods, as the checkers name them, whose block a signature says
     # something of: one that a person wrote, or one sigfactory writes from a

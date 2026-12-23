@@ -7,6 +7,7 @@ require "rbs"
 require_relative "cache_file"
 require_relative "false_signatures"
 require_relative "inputs"
+require_relative "spread_blocks"
 
 module Sigfactory
   # What the signatures outside sig/sigfactory/ already declare, by class or
@@ -187,6 +188,27 @@ module Sigfactory
       pairs = texts.flat_map { _1.scan(/^\s*alias\s+(?:self\.)?`?([^\s`]+)`?\s+(?:self\.)?`?([^\s`]+)`?/) }.map { |pair| Array(pair).map { _1.to_s.to_sym } }
       nil while pairs.reject! { |pair| names.include?(pair.last) && names.add(pair.first) }
       names
+    end
+
+    # A text with a block that may be handed an Array or something else.
+    MIXED_BLOCK = /\{\s*\([^{}]*\[[^{}]*\][^{}]*[|?]|\{\s*\([^{}]*[|?][^{}]*\[/ #: Regexp
+
+    # The methods that some text declares with a block that is handed an
+    # Array or something else, as `String#scan` hands one, by name.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Set[Symbol]
+    def self.mixed_blocks(texts)
+      texts.each_with_object(Set.new) do |text, names|
+        next unless text.match?(MIXED_BLOCK)
+
+        queue = parse(RBS::Buffer.new(name: Pathname("signatures"), content: text)).last #: Array[untyped]
+        while (row = queue.shift)
+          queue.concat(row.members) if row.respond_to?(:members)
+          next unless row.is_a?(RBS::AST::Members::MethodDefinition)
+
+          names << row.name if row.overloads.any? { |each| (block = each.method_type.block) && [*block.type.each_param].any? { SpreadBlocks.mixed?(_1.type) } }
+        end
+      end
     end
 
     # Whether a type, or one in it, has a self of its own.

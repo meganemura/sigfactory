@@ -21,9 +21,17 @@ module Sigfactory
   #   values, which makes the Array both a key and a value. `Hash` may stand
   #   in a local or have a subclass, so the checker's calls say which calls
   #   are such.
+  # - `c = (a, b = value)`. The value of the assignment is what stands on its
+  #   right, nil too, and the checkers say the Array they made of it.
   module MisreadForms
     # A text that may hold one.
     MAY: Regexp
+
+    # A text that may hold a multiple assignment.
+    TAKES_APART: Regexp
+
+    # The calls of Ruby's own that take no value from their block.
+    DROPS: Array[Symbol]
 
     # The calls whose block Ruby reads as it reads a def or a lambda: it
     # spreads no Array.
@@ -49,6 +57,14 @@ module Sigfactory
     # @rbs call: Prism::Node
     # : (Prism::Node) -> String?
     def self.misread: (Prism::Node) -> String?
+
+    # The places of the multiple assignments whose value something may take,
+    # but those of an Array written there, which is that value.
+    # @rbs node: Prism::Node
+    # @rbs used: bool -- whether something may take the node's value
+    # @rbs found: Set[Integer]
+    # : (Prism::Node, ?bool, ?Set[Integer]) -> Set[Integer]
+    def self.taken: (Prism::Node, ?bool, ?Set[Integer]) -> Set[Integer]
 
     # Whether a call passes one value that is no literal Hash. `Hash[*list]`
     # may pass one too.

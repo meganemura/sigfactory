@@ -27,9 +27,17 @@ module Sigfactory
   #   values, which makes the Array both a key and a value. `Hash` may stand
   #   in a local or have a subclass, so the checker's calls say which calls
   #   are such.
+  # - `c = (a, b = value)`. The value of the assignment is what stands on its
+  #   right, nil too, and the checkers say the Array they made of it.
   module MisreadForms
     # A text that may hold one.
     MAY = /\|[^|]*[=:*][^|]*\||&[\s(]*(?:->|(?:Kernel\.)?lambda\b)/ #: Regexp
+
+    # A text that may hold a multiple assignment.
+    TAKES_APART = /[,*)][^=\n]*=(?![=~>])/ #: Regexp
+
+    # The calls of Ruby's own that take no value from their block.
+    DROPS = %i[each each_with_index each_with_object each_pair each_key each_value each_slice each_cons each_char each_line reverse_each times upto downto step loop tap].freeze #: Array[Symbol]
 
     # The calls whose block Ruby reads as it reads a def or a lambda: it
     # spreads no Array.
@@ -38,9 +46,16 @@ module Sigfactory
     # @rbs text: String
     #: (String) -> NextValues::Found
     def self.scan(text)
-      return NextValues::NONE unless text.scrub.match?(MAY)
+      written = text.scrub
+      blocks = written.match?(MAY)
+      taken = written.match?(TAKES_APART) ? taken(Prism.parse(text).value) : Set.new #: Set[Integer]
+      return NextValues::NONE unless blocks || taken.any?
 
-      found(text) { misread(_1) }
+      found(text) do |node|
+        next "it takes the value of a multiple assignment" if node.is_a?(Prism::MultiWriteNode) && taken.include?(node.location.start_offset)
+
+        misread(node) if blocks
+      end
     end
 
     # The same for `Hash[pairs]`, by the calls the checker found in the text.
@@ -96,6 +111,29 @@ module Sigfactory
       end
     end
 
+    # The places of the multiple assignments whose value something may take,
+    # but those of an Array written there, which is that value.
+    # @rbs node: Prism::Node
+    # @rbs used: bool -- whether something may take the node's value
+    # @rbs found: Set[Integer]
+    #: (Prism::Node, ?bool, ?Set[Integer]) -> Set[Integer]
+    def self.taken(node, used = false, found = Set.new)
+      node.compact_child_nodes.each do |child|
+        taken(child, case node
+                     when Prism::StatementsNode then used && child.equal?(node.body.last)
+                     when Prism::IfNode, Prism::UnlessNode, Prism::CaseNode, Prism::CaseMatchNode then used || child.equal?(node.predicate)
+                     when Prism::WhileNode, Prism::UntilNode then child.equal?(node.predicate)
+                     when Prism::ElseNode, Prism::BeginNode, Prism::RescueNode, Prism::WhenNode, Prism::InNode, Prism::ParenthesesNode, Prism::BlockNode then used
+                     when Prism::ProgramNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode, Prism::EnsureNode then false
+                     when Prism::DefNode then node.name != :initialize && !node.name.end_with?("=")
+                     when Prism::CallNode then !child.equal?(node.block) || !DROPS.include?(node.name)
+                     else true
+                     end, found)
+      end
+      found << node.location.start_offset if used && node.is_a?(Prism::MultiWriteNode) && !node.value.is_a?(Prism::ArrayNode)
+      found
+    end
+
     # Whether a call passes one value that is no literal Hash. `Hash[*list]`
     # may pass one too.
     # @rbs call: Prism::CallNode
@@ -124,6 +162,6 @@ module Sigfactory
     #: (Prism::Node?) -> Prism::ParametersNode?
     def self.listed(node) = node.is_a?(Prism::BlockParametersNode) ? node.parameters : nil
 
-    private_class_method :found, :misread, :one_value?, :takes_values?, :listed
+    private_class_method :misread, :taken, :one_value?, :takes_values?, :listed
   end
 end

@@ -26,6 +26,14 @@ class MisreadFormsTest < Minitest::Test
     assert_empty scan("def get = a { |b, c = ").defs
   end
 
+  def test_the_value_of_a_multiple_assignment
+    ["a, b = x", "c = (a, b = x)\nc", "(a, b = x) ? 1 : 2", "a, b = x if x", "[1].map { a, b = x }", "begin\n  a, b = x\nensure\n  1\nend", "case x\nwhen 1 then a, *b = x\nend", "@a, @b = x", "(a, b), c = x", "return (a, b = x)"].each do |body|
+      assert_equal ["it takes the value of a multiple assignment on line #{body.start_with?("begin", "case") ? 3 : 2}, which the checker reads in another way than Ruby"], scan("def get(x)\n#{body}\nend").defs.values, body
+    end
+    ["a, b = x\na", "a, b = 1, 2", "a, b = *x", "[1].each { a, b = x }", "while x do a, b = x end", "begin\n  1\nensure\n  a, b = x\nend", "a = x"].each { |body| assert_empty scan("def get(x)\n#{body}\nend").defs, body }
+    assert_empty scan("def initialize(x)\n  @a, @b = x\nend\ndef pair=(x)\n  @a, @b = x\nend\nc, d = 1").defs
+  end
+
   # A `Hash[pairs]` in no def gives the lines alone.
   def test_a_hash_made_of_pairs_by_the_call_the_checker_found
     call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 2, name: "[]", kind: "typed", receiver: "Hash", receiver_type: "singleton(::Hash)", reached: ["::Hash.[]"], arguments: [], keywords: {}, spread: nil)

@@ -75,6 +75,7 @@ require_relative "kept_arguments"
 require_relative "memo_ends"
 require_relative "yielded_values"
 require_relative "misread_forms"
+require_relative "spread_blocks"
 
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json with the
@@ -3177,7 +3178,9 @@ module Sigfactory
         other.lines.each { early_lines << [path, _1] }
       end
       # Where the checkers read `self` as another object than it was said of.
-      changers = CapturedSelf::CHANGES | self_changers(project, writer)
+      declaring = signature_texts(project, writer)
+      changers = CapturedSelf::CHANGES | Declarations.other_selves(declaring)
+      mixed = Declarations.mixed_blocks(declaring)
       turned = texts.transform_values { CapturedSelf.scan(_1, changers) }
       away = turned.flat_map { |path, found| found.returns.map { "#{path}:#{_1}" } }
       capturing = turned.reject { |_, found| found.captures.empty? && found.copies.empty? }
@@ -3359,9 +3362,12 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         observed.group_by(&:path).each do |path, rows|
           text = texts[path] or next
           defs, on = paired.key?(path) ? YieldedValues.new(text, rows).misread : [{}, Set.new]
-          hashes = MisreadForms.hashes(text, rows)
-          defs.merge(hashes.defs).each { |line, why| turned_calls[[path, line]] ||= why }
-          (on | hashes.lines).each { turned_lines << [path, _1] }
+          [MisreadForms.hashes(text, rows), SpreadBlocks.scan(text, rows, mixed)].each do |found|
+            defs = found.defs.merge(defs)
+            on |= found.lines
+          end
+          defs.each { |line, why| turned_calls[[path, line]] ||= why }
+          on.each { turned_lines << [path, _1] }
         end
         unless turned_lines.empty? && turned_calls.empty?
           reasons = reasons.merge(turned_calls) { |_, held, _| held }
@@ -4200,11 +4206,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # declaration of the app's, sigfactory's, or a library's says it.
     # @rbs project: Project | ScarpProject
     # @rbs writer: Signatures::Writer
-    #: (Project | ScarpProject, Signatures::Writer) -> Set[Symbol]
-    def self_changers(project, writer)
+    #: (Project | ScarpProject, Signatures::Writer) -> Array[String]
+    def signature_texts(project, writer)
       own = Declarations.app_files(@root).map { File.read(File.join(@root, _1), encoding: "UTF-8") }
       libraries = Declarations.library_files(project.libraries(File.join(SIGNATURES, "x.rbs"))).map(&:last)
-      Declarations.other_selves([*own, *writer.files.values, *libraries])
+      [*own, *writer.files.values, *libraries]
     end
 
     # The methods, as the checkers name them, whose block a signature says
