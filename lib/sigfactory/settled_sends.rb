@@ -112,7 +112,8 @@ module Sigfactory
       # than what it runs.
       given.reject! { |_, names| takes?(names) }
       uses = trees.flat_map { uses(_1) }
-      whole &&= !uses.empty? && trees.none? { |_, tree| Redefined.binds?(tree) || handed_on?(tree) }
+      finders = FINDERS.reject { |name| words.include?(name.to_s) || trees.any? { |_, tree| spells?(tree, name) } }
+      whole &&= !uses.empty? && trees.none? { |path, tree| Redefined.binds?(tree) || handed_on?(tree, path.start_with?("test/", "spec/") ? finders : []) }
       strings = trees.flat_map { |path, tree| evals(tree).map { [path, _1] } } #: Array[[String, Prism::CallNode]]
       none = {} #: Hash[Prism::Node, Array[String]]
       known, filled = (settle(trees, strings, uses, words, callers, given) if whole) || [given, none]
@@ -327,6 +328,25 @@ module Sigfactory
     # The calls that compare a name or ask for it, and run nothing by it.
     ASKS = %i[== != === respond_to?].freeze #: Array[Symbol]
 
+    # What a system test calls to press what a page shows (Capybara). Its one
+    # argument is the text of a button or a link, as in `click_on "send"`.
+    # A send needs a name after its own, and nothing here gives it one.
+    FINDERS = %i[click_on click_button click_link click_link_or_button].freeze #: Array[Symbol]
+
+    # Whether a text names a method other than by a call, so that the app may
+    # have one of its own.
+    # @rbs tree: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def self.spells?(tree, name)
+      within(tree) do |node|
+        return true if node.is_a?(Prism::DefNode) && node.name == name
+        return true if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && Literal.symbol(node.unescaped) == name
+      end
+      false
+    end
+    private_class_method :spells?
+
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
     def self.literal?(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
@@ -336,9 +356,11 @@ module Sigfactory
     # by a name or runs code: what is called through it then shows nowhere.
     # The first name that a call by a name takes is read as that call
     # (Redefined.sent), and a key names nothing.
+    # finders holds the names of FINDERS that the app has no method of.
     # @rbs tree: Prism::Node
-    #: (Prism::Node) -> bool
-    def self.handed_on?(tree)
+    # @rbs finders: Array[Symbol]
+    #: (Prism::Node, ?Array[Symbol]) -> bool
+    def self.handed_on?(tree, finders = [])
       nodes = [tree] #: Array[Prism::Node]
       nodes.each do |node|
         case node
@@ -349,6 +371,10 @@ module Sigfactory
         when Prism::SymbolNode, Prism::StringNode
           return true if HANDED.include?(Literal.symbol(node.unescaped))
         when Prism::CallNode
+          if finders.include?(node.name) && node.block.nil? && node.arguments&.arguments&.then { _1.size == 1 && _1.first.is_a?(Prism::StringNode) }
+            nodes << (_ = node.receiver) if node.receiver
+            next
+          end
           if ASKS.include?(node.name)
             given = node.arguments&.arguments || [] #: Array[Prism::Node]
             nodes.concat([node.receiver, node.block].compact, given.reject { literal?(_1) })

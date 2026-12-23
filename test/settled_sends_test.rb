@@ -36,6 +36,18 @@ class SettledSendsTest < Minitest::Test
       "a fold by a computed name" => "[box, :x].inject(name)" }.each { |why, text| assert_empty of({ "more.rb" => text }).names, why }
   end
 
+  def test_the_text_of_a_button_named_send
+    press = "class RelayTest\n  def test_it\n    click_on \"send\"\n    page.click_button(\"send\")\n  end\nend\n"
+    names = { ["box.rb", 2] => %w[size] }
+    assert_equal names, of({ "test/relay_test.rb" => press }).names
+    assert_empty of({ "app/relay.rb" => press }).names, "no test"
+    assert_empty of({ "test/relay_test.rb" => press, "test/helper.rb" => "def click_on(name) = box.method(name)\n" }).names, "the app's own"
+    assert_empty of({ "test/relay_test.rb" => press, "test/helper.rb" => "define_method(:click_on) { |name| name }\n" }).names, "one the app makes"
+    ["click_on :send", "click_on \"send\", name", "click_on(\"send\") { 1 }", "click_on(*[\"send\"])", "press \"send\"", "box.method(:puts).click_on(\"send\", :size)"].each do |text|
+      assert_empty of({ "test/relay_test.rb" => text }).names, text
+    end
+  end
+
   def test_a_parameter_that_may_change_settles_nothing
     { "a write" => "target = other; send(target, 1)", "a write in a condition" => "send(target, 1) if (target ||= other)", "a loop" => "for target in names do send(target, 1) end",
       "a rescue" => "begin; go; rescue => target; send(target, 1); end", "the parameter of a block" => "names.each { |target| send(target, 1) }", "a local of a block" => "names.each { |x; target| send(target, 1) }" }.each do |why, body|

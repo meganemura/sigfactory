@@ -761,7 +761,7 @@ module Sigfactory
     # @rbs json: bool
     #: (Project, Facts, Declarations, Results::Decisions, json: bool) -> void
     def named_sends(project, facts, declared, decisions, json:)
-      places = @workspace.named_sends(project.checked_files, facts, declared)
+      places = @workspace.named_sends(project, project.checked_files, facts, declared)
       return if places.empty?
 
       places.each { |path, line| @out.puts(json ? JSON.generate({ path:, line:, assumed: GivenNames::PREMISE }) : "#{path}:#{line}: #{GivenNames::PREMISE}") }
