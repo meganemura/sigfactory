@@ -1,6 +1,7 @@
 # Learning pages
 
 Fourteen chats between two people, for someone who has written a little Rails and knows nothing yet about RBS or Lean, and five extra chats for someone who wants more of RBS.
+An article in plain prose, `for-rbs-users.md`, is for someone who already uses RBS and its tools.
 They are at https://meganemura.github.io/sigfactory/learn/ in English, drawn in blue, and at https://meganemura.github.io/sigfactory/learn/ja/ in Japanese, drawn in green.
 
 | Chats | What the reader learns |
@@ -25,7 +26,7 @@ The file names have no number: `dialogue.json` gives the order, so a new chat in
 - Copy output from a real run: of the fixture shop, of Steep on the few lines a chat shows, or of Lean. Where a line is shortened, say so in the chat.
 - The extra chats teach RBS that a person writes by hand. Where sigfactory does not write a form yet, say so there, and change that line when it does.
 - Say what is not done or not proved as clearly as what is. Name the switch when a result needs one that is off by default.
-- Numbers stay in chat 13 (`how-far.md`), with the date and the commit they were measured at. Take them from an official run (see [metrics](../metrics.md)), and link to the project's page for newer ones.
+- Numbers stay in chat 13 (`how-far.md`) and in the article, with the date and the commit they were measured at. Take them from an official run (see [metrics](../metrics.md)), and link to the project's page for newer ones.
 - Chat 14 (`the-road.md`) says what comes next as of a date. Read it again when [the goals](../goals.md) change or a step of it is done.
 - Keep a bubble shorter than a phone's screen.
 - Keep a Japanese big slide to one line of at most nine characters, which fits a phone 360 pixels wide, and use no comma in it or in a title.
@@ -33,6 +34,15 @@ The file names have no number: `dialogue.json` gives the order, so a new chat in
 - Open each chat with a `::: summary` card that says in two or three short sentences what it covers.
 - In a Japanese chat, put the English word after a term of sigfactory's own where the chat first uses it, such as 契約(contract). The reader meets the English word in the commands, the code, and the other docs.
 - In Japanese, call the sample app Shop アプリ, and a model of a Lean proof 模型(model), since モデル is a Rails model there.
+
+## Write about other tools
+
+The article speaks of tools that other people make, and stands on their work.
+
+- Check each statement about a tool against its current documents or source, or run it. Name the version at the end of the article, and check again before you change a statement.
+- Say first what a tool gives its users. Say where it suits a reader better than sigfactory does.
+- Do not write a table or an example that has a winner. Show what sigfactory does, and what it costs.
+- Keep what sigfactory cannot do yet ahead of its goals, and call a goal a goal.
 
 ## Review
 
