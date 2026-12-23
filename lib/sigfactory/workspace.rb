@@ -1545,11 +1545,13 @@ module Sigfactory
       made = facts.models.flat_map { |model| Signatures.made_classes(model.name) } + (facts.forms || []).map(&:name) +
         (facts.graphql&.family || []).flat_map { [_1, "#{_1}#{Signatures::SINGLETON}"] }
       parents = [*made, *asked.map { _1[1] }].map { _1.delete_suffix(Signatures::SINGLETON) }.uniq.to_h { [_1, superclasses_of(_1, named, settled, libraries)] } #: Hash[String, Set[String]]
+      wanted = asked.map(&:first).uniq
+      spelled = Hash.new { |found, path| found[path] = Outline.spelled_names(Prism.parse(texts.fetch(path)).value, wanted).to_set } #: Hash[String, Set[String]]
       asked.group_by(&:first).each do |name, rows|
         giving = any | definitions.select { ClosedWorld.gives?(_1, name) }
         next if giving.empty?
 
-        shown = giving.select { ClosedWorld.gives_in_sight?(_1, name, texts.fetch(_1.path)) }
+        shown = giving.select { |definition| ClosedWorld.gives_in_sight?(definition, name) { spelled[definition.path] } }
 
         rows.each do |_, owner, key|
           place = (resting.include?(key) ? shown : giving).find { anywhere.include?(_1) || replaces?(_1, owner, chains, kinds, parents, boot: at_boot.(_1), ran: booted.include?(_1.path)) || (name == "new" && makes?(_1, owner, chains)) }
@@ -1920,9 +1922,10 @@ module Sigfactory
 
         owners.all? { aside.include?(_1.delete_prefix("::")) }
       end
+      spelled = Hash.new { |held, path| held[path] = Outline.spelled_names(Prism.parse(texts.fetch(path)).value, names).to_set } #: Hash[String, Set[String]]
       found = {} #: Hash[String, String]
       names.each do |name|
-        given = definitions.find { in_sight ? ClosedWorld.gives_in_sight?(_1, name, texts.fetch(_1.path)) : ClosedWorld.may_define?(texts, name, definitions: [_1]) }
+        given = definitions.find { |definition| in_sight ? ClosedWorld.gives_in_sight?(definition, name) { spelled[definition.path] } : ClosedWorld.may_define?(texts, name, definitions: [definition]) }
         place = late || ("#{given.path}:#{given.line}" if given)
         found["##{name}"] = place if place
       end
