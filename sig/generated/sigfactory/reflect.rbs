@@ -1379,11 +1379,16 @@ module Sigfactory
 
     # What the calls in the files of the libraries pass that may reach each
     # asked method, given as `Box.load`, or as `Box#load` for a private one
-    # of the class's objects (LibraryCalls).
+    # of the class's objects, with the classes above it where the app's texts
+    # settle them, as `Crate?<Box#load` (LibraryCalls, GivenNames.asked).
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
     # : (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
+
+    # The classes that the process holds, each with the ones above it.
+    # : () -> Hash[String, Array[String]]
+    def self.superclasses: () -> Hash[String, Array[String]]
 
     # The Ruby files that are neither the app's nor of the bundle: each that
     # the boot loaded or that the app requires, given as required, and each

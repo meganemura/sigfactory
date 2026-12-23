@@ -112,8 +112,9 @@ module Sigfactory
     REQUIRES: Array[Symbol]
 
     # Where a call stands: the def that runs it, with no block between, the
-    # locals that hold the blocks of what is around it, its module, and
-    # whether self may be a class of the app there.
+    # locals that hold the blocks of what is around it, its module, whether
+    # self may be a class of the app there, and the class that every self
+    # there is an object of, where there is one.
     class Place < Data
       attr_reader method(): Prism::DefNode?
 
@@ -123,19 +124,23 @@ module Sigfactory
 
       attr_reader open(): bool
 
-      def self.new: (Prism::DefNode? method, Array[Symbol] blocks, String? host, bool open) -> instance
-                  | (method: Prism::DefNode?, blocks: Array[Symbol], host: String?, open: bool) -> instance
+      attr_reader of(): String?
 
-      def self.members: () -> [ :method, :blocks, :host, :open ]
+      def self.new: (Prism::DefNode? method, Array[Symbol] blocks, String? host, bool open, String? of) -> instance
+                  | (method: Prism::DefNode?, blocks: Array[Symbol], host: String?, open: bool, of: String?) -> instance
 
-      def members: () -> [ :method, :blocks, :host, :open ]
+      def self.members: () -> [ :method, :blocks, :host, :open, :of ]
+
+      def members: () -> [ :method, :blocks, :host, :open, :of ]
     end
 
     ANYWHERE: Place
 
     # Stands among the owners of a name for a private method of the app's
     # objects: the self of any method of a library may be such an object,
-    # since a class of the app may inherit it or mix it in.
+    # since a class of the app may inherit it or mix it in. The method of a
+    # class is none where that class stands above no such object's
+    # (ClassesAbove).
     OBJECTS: String
 
     # The calls by a name that run a public method alone. The block that Ruby
@@ -161,8 +166,9 @@ module Sigfactory
     # @rbs sends: Array[Symbol]
     # @rbs values: LibraryValues
     # @rbs about: Array[Regexp] -- the texts to read, which many calls share
-    # : (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp]) -> Hash[String, Array[passed]]
-    def self.in: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp]) -> Hash[String, Array[passed]]
+    # @rbs above: Hash[String, Set[String]?] -- the classes above the objects that have a private method of the name, nil for any
+    # : (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Hash[String, Set[String]?]) -> Hash[String, Array[passed]]
+    def self.in: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Hash[String, Set[String]?]) -> Hash[String, Array[passed]]
 
     # The names that the texts give to a send, or to one that has such a
     # name. Any text may call by one.
@@ -215,8 +221,9 @@ module Sigfactory
     # @rbs names: Hash[String, Array[String]]
     # @rbs place: Place
     # @rbs sends: Array[Symbol]
-    # : (Prism::CallNode, Hash[String, Array[String]], Place, Array[Symbol]) -> Hash[String, Array[passed]]
-    def self.called: (Prism::CallNode, Hash[String, Array[String]], Place, Array[Symbol]) -> Hash[String, Array[passed]]
+    # @rbs above: Hash[String, Set[String]?]
+    # : (Prism::CallNode, Hash[String, Array[String]], Place, Array[Symbol], Hash[String, Set[String]?]) -> Hash[String, Array[passed]]
+    def self.called: (Prism::CallNode, Hash[String, Array[String]], Place, Array[Symbol], Hash[String, Set[String]?]) -> Hash[String, Array[passed]]
 
     # The call that a node makes: `send(:public_send, :load, row)` calls load
     # with row, as `public_send(:load, row)` does.
@@ -301,12 +308,14 @@ module Sigfactory
     # : (Prism::Node?) -> bool
     def self.own?: (Prism::Node?) -> bool
 
-    # Whether a receiver may be a class of the app.
+    # Whether a receiver may be a class of the app, or an object that has a
+    # private method of the name.
     # @rbs receiver: Prism::Node?
     # @rbs owners: Array[String]
     # @rbs place: Place
-    # : (Prism::Node?, Array[String], Place) -> bool
-    def self.reaches?: (Prism::Node?, Array[String], Place) -> bool
+    # @rbs above: Set[String]?
+    # : (Prism::Node?, Array[String], Place, Set[String]?) -> bool
+    def self.reaches?: (Prism::Node?, Array[String], Place, Set[String]?) -> bool
 
     # What these arguments pass. Keywords are one more where the method
     # takes none. A def that hands on what it got under its own name passes

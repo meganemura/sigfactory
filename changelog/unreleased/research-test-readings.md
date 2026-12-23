@@ -4,3 +4,4 @@
 - A macro that runs a string with its parameter in it, as `has_markdown :body` in a class body, defines on the class that calls it alone, so a method of the name in another class keeps its type.
 - A definition on one model of the app takes no type from another model's method of the name, also where the first mixes in a module that sigfactory knows nothing of.
 - With types from the code of methods on, a definition in the body of a constant that holds a class of another name counts for that class. After `Top = ActionController::Base`, a `def` in `class Top` left the types of the methods it replaces.
+- With types from the code of methods on, a call in a class of a library on its own self, as `send(TABLE[node.type], node, seed)` in Action Dispatch, no longer counts as a caller of a private method of the app whose class does not inherit that one. Such a line took every type from an app with one private helper that passes a name on.
