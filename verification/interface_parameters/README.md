@@ -86,7 +86,7 @@ On the same four applications, with the switches of the last table on, Campfire 
 | with the values of a rest | 1,422 | 121 | 490 | 45 | 766 |
 
 Twelve rests have a type now, and 62 stay untyped, each with its reason in `results.json`. Four `delegate` lines take no arguments or one, so the places of a parameter are 7 fewer.
-Of the 62, 26 belong to a `delegate` line whose target the text does not settle, or which gives nil for a nil target. Most of the others are options of a view helper that go on to a helper of Rails.
+Of the 62, 26 belong to a `delegate` line whose target the text does not settle, or which gives nil for a nil target. About half of the others are options of a view helper that go on to a helper of Rails.
 `sigfactory check` counts the same errors as before in each application: 31, 72, 59, and 9.
 
 ## The overload for the body
