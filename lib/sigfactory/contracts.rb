@@ -43,9 +43,10 @@ module Sigfactory
     # A method of a library that a contract stands on: key names its def
     # in the file, as Bodies does, and bodies are the digests of the bodies
     # that were checked. A premise where_loaded holds also where the app
-    # cannot load its owner: it is one of several modules, as the schema
-    # statements of each database adapter, of which the app runs the one
-    # it loads, and Reflect settles that one before a type stands on it.
+    # cannot load its owner, or has no such gem: it is one of several
+    # modules, as the schema statements of each database adapter, or the
+    # hashes of several gems, of which the app runs the ones it loads, and
+    # Reflect settles those before a type stands on them.
     # A premise where_written holds also where the gem's file has no def
     # of the method, or the gem no such file: the contract reads it on one
     # path only, as one version of the gem reaches the method and another
@@ -117,7 +118,8 @@ module Sigfactory
 # the owner is a class the library makes for each value, as Active
 # Record makes `Model::ActiveRecord_Relation` for each model and gives
 # it find_each through ActiveRecord::Batches. Such an owner is a
-# template filled by its expansion, made by no generator: the owner
+# template filled by its expansion, made by no generator, or a class of
+# Ruby's own that HEIRS lists: the owner
 # answers the name with the def of answered_by, and gem, path, and the
 # premises are that def's.
 #
@@ -829,7 +831,7 @@ end
     # @rbs answer: Facts::Body?
     #: (Premise, Facts::Body?) -> Broken?
     def self.broken(premise, answer)
-      return nil if premise.where_loaded && answer&.state == "unloaded"
+      return nil if premise.where_loaded && %w[unloaded missing].include?(answer&.state)
       return nil if premise.where_written && answer&.state == "unwritten"
       return Broken.new(premise: premise, state: "unanswered", detail: nil, version: nil) unless answer
       return Broken.new(premise: premise, state: answer.state, detail: answer.detail, version: answer.version) unless answer.state == "active"
@@ -872,6 +874,22 @@ end
     # @rbs members: Array[Member]
     #: (Array[Member]) -> Array[String]
     def self.names(members) = members.flat_map { _1.type.scan(NAMED).flatten }.uniq.sort
+
+    # The classes of Ruby's own that a type may be written on for a method
+    # they inherit, where it holds for the class and not for the module that
+    # defines it: compact_blank gives an Array on an Array, and a
+    # lazy list on a lazy one, which includes Enumerable too.
+    HEIRS = %w[Array].freeze #: Array[String]
+
+    # The type parameters of its owner that a type names, as K and V in
+    # `() -> ::Hash[K, V]`: every class is named from the root, and an
+    # overload lists its own ones in front, as `[T] () { () -> T } -> T`.
+    # @rbs type: String
+    #: (String) -> Array[String]
+    def self.variables(type)
+      own = type.scan(/(?:\A|\|)\s*\[([^()]*)\]\s*[({]/).join(" ").scan(/(?<![\w:])[A-Z]\w*/)
+      type.scan(/(?<![\w:%{"])[A-Z]\w*(?!\w|::)/).map(&:to_s).uniq - own.map(&:to_s)
+    end
 
     # The contracts as the shipped file holds them, with the form the
     # digests were written in.
@@ -955,8 +973,8 @@ end
             # A class made for each value answers with an ancestor's def, so
             # only its owner holds one.
             if (ancestor = entry.answered_by)
-              unless entry.generator.nil? && entry.owner.include?("%{") && [entry.name, entry.reaches.to_s, ancestor].none? { _1.include?("%{") }
-                raise Invalid, "#{typed_at}: a member answered by #{ancestor} has a template owner, and no generator, name, or reaches with %{...}"
+              unless entry.generator.nil? && (entry.owner.include?("%{") || HEIRS.include?(entry.owner)) && [entry.name, entry.reaches.to_s, ancestor].none? { _1.include?("%{") }
+                raise Invalid, "#{typed_at}: a member answered by #{ancestor} has a template owner or one of #{HEIRS.join(", ")}, and no generator, name, or reaches with %{...}"
               end
             elsif entry.registry
               raise Invalid, "#{typed_at}: a member that names a registry entry is answered by an ancestor of a class made for each model"

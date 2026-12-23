@@ -473,4 +473,9 @@ class DefinitionsTest < Minitest::Test
       { gem: "ink", version: nil, path: "ink.rb", key: "Ink#mix@0", digest: nil, state: "missing", detail: "the bundle has no such gem" }
     ], answers
   end
+
+  def test_an_owner_the_app_holds_without_the_gem_is_no_missing_gem
+    answer = Sigfactory::Definitions.read([{ "gem" => "ink", "path" => "ink.rb", "keys" => ["Comparable#clamp@0"] }], @dir, {}).first
+    assert_equal ["displaced", "the bundle has no such gem, and the app defines Comparable without it"], answer.values_at(:state, :detail)
+  end
 end

@@ -39,9 +39,10 @@ module Sigfactory
     # A method of a library that a contract stands on: key names its def
     # in the file, as Bodies does, and bodies are the digests of the bodies
     # that were checked. A premise where_loaded holds also where the app
-    # cannot load its owner: it is one of several modules, as the schema
-    # statements of each database adapter, of which the app runs the one
-    # it loads, and Reflect settles that one before a type stands on it.
+    # cannot load its owner, or has no such gem: it is one of several
+    # modules, as the schema statements of each database adapter, or the
+    # hashes of several gems, of which the app runs the ones it loads, and
+    # Reflect settles those before a type stands on them.
     # A premise where_written holds also where the gem's file has no def
     # of the method, or the gem no such file: the contract reads it on one
     # path only, as one version of the gem reaches the method and another
@@ -84,7 +85,8 @@ module Sigfactory
     # the owner is a class the library makes for each value, as Active
     # Record makes `Model::ActiveRecord_Relation` for each model and gives
     # it find_each through ActiveRecord::Batches. Such an owner is a
-    # template filled by its expansion, made by no generator: the owner
+    # template filled by its expansion, made by no generator, or a class of
+    # Ruby's own that HEIRS lists: the owner
     # answers the name with the def of answered_by, and gem, path, and the
     # premises are that def's.
     #
@@ -748,6 +750,19 @@ module Sigfactory
     # @rbs members: Array[Member]
     # : (Array[Member]) -> Array[String]
     def self.names: (Array[Member]) -> Array[String]
+
+    # The classes of Ruby's own that a type may be written on for a method
+    # they inherit, where it holds for the class and not for the module that
+    # defines it: compact_blank gives an Array on an Array, and a
+    # lazy list on a lazy one, which includes Enumerable too.
+    HEIRS: Array[String]
+
+    # The type parameters of its owner that a type names, as K and V in
+    # `() -> ::Hash[K, V]`: every class is named from the root, and an
+    # overload lists its own ones in front, as `[T] () { () -> T } -> T`.
+    # @rbs type: String
+    # : (String) -> Array[String]
+    def self.variables: (String) -> Array[String]
 
     # The contracts as the shipped file holds them, with the form the
     # digests were written in.

@@ -580,7 +580,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       graphql = graphql()
       helpers_of_routes = route_helpers
       facts = {
-        sigfactory: 102,
+        sigfactory: 103,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -1362,7 +1362,13 @@ def self.graphql_type_arguments = @graphql_type_arguments
       "default_time_zone" => [], #: Array[String]
       "current_time" => [], #: Array[String]
       "zoned_times" => [], #: Array[String]
-      "whole_responses" => [] #: Array[String]
+      "whole_responses" => [], #: Array[String]
+      "plain_strings" => [], #: Array[String]
+      "transliterated_strings" => [], #: Array[String]
+      "plain_lists" => [], #: Array[String]
+      "library_digests" => [], #: Array[String]
+      "library_json" => [], #: Array[String]
+      "library_plain_text" => [] #: Array[String]
     }.freeze #: Hash[String, Array[String]]
 
     # The keys the first overload of a controller's render takes, as the
@@ -1559,6 +1565,14 @@ def self.graphql_type_arguments = @graphql_type_arguments
       "zoned_times" => lambda do
         Subclasses.none?("ActiveSupport::TimeWithZone") ? [{}] : [] #: Array[Hash[String, String]]
       end,
+      # What the bodies of Active Support's and Action Text's own methods
+      # read at run time (LibraryTexts). Each value is a gate.
+      "plain_strings" => -> { LibraryTexts.gate { LibraryTexts.strings? } },
+      "transliterated_strings" => -> { LibraryTexts.gate { LibraryTexts.strings? && LibraryTexts.transliterated? } },
+      "plain_lists" => -> { LibraryTexts.gate { LibraryTexts.lists? } },
+      "library_digests" => -> { LibraryTexts.gate { LibraryTexts.digests? } },
+      "library_json" => -> { LibraryTexts.gate { LibraryTexts.json? } },
+      "library_plain_text" => -> { LibraryTexts.gate { LibraryTexts.plain_text? } },
       # A response makes its headers in initialize, which a subclass may
       # leave out or read before. The value is a gate.
       "whole_responses" => lambda do
@@ -2442,6 +2456,116 @@ def self.graphql_type_arguments = @graphql_type_arguments
         klass = Object.const_get(name) #: untyped
         superclass = Reflect.ask(klass, :superclass)
         superclass && own?(superclass, root) ? superclass.name : nil
+      end
+    end
+
+    # What the booted app holds of the values that methods of Active Support
+    # and Action Text read before they give a String or a list. Each question
+    # lists the library's own answer, so whatever a gem or the app puts there
+    # in its place is no.
+    module LibraryTexts
+      # What the name of a node's own rule starts with, which Action Text
+      # calls by its name.
+      NODE_RULE = /plain_text_for_/ #: Regexp
+      # A transliteration rule written in a text, which may be a Proc.
+      RULE = /\btransliterate["']?\s*(?::|=>)/ #: Regexp
+      # A write in a text that may run after the boot: of the backend of
+      # I18n, of the digest class, and of the encoder.
+      BACKEND = /\bbackend=|\bI18n\s*(?:\.\s*config\s*)?\.\s*backend\s*=(?!=)/ #: Regexp
+      DIGEST = /\bhash_digest_class=|\bDigest\s*\.\s*hash_digest_class\s*=(?!=)/ #: Regexp
+      ENCODER = /\bjson_encoder=|\.\s*json_encoder\s*=(?!=)/ #: Regexp
+
+      # One empty value where the block says yes, none where it says no or
+      # the library is not there.
+      #: () { () -> boolish } -> Array[Hash[String, String]]
+      def self.gate
+        yield ? [{}] : []
+      rescue StandardError, LoadError
+        []
+      end
+
+      # Whether the method of the class, and of each class below it, is one
+      # that the owners listed hold.
+      # @rbs klass: Class
+      # @rbs name: Symbol
+      # @rbs owners: Array[untyped]
+      #: (Class, Symbol, Array[untyped]) -> bool
+      def self.answered_by?(klass, name, owners)
+        ObjectSpace.each_object(klass.singleton_class).all? { |each| owners.include?(Module.instance_method(:instance_method).bind_call(each, name).owner) }
+      end
+
+      # Whether a copy, the text, and a part of each String are Strings: the
+      # methods are Ruby's own, or SafeBuffer's, which are asked here, since
+      # its gsub is made from a text and has no def to read.
+      #: () -> bool
+      def self.strings?
+        buffer = Object.const_get("ActiveSupport::SafeBuffer") #: untyped
+        made = [buffer.new("a b"), buffer.new("a b").tap { _1.gsub!(" ", "-") }] #: Array[untyped]
+        %i[dup to_s to_str [] gsub].all? { answered_by?(String, _1, [String, Kernel, buffer]) } &&
+          made.all? { |text| [text.dup, text.to_s, text.to_str, text[0, 1], text.gsub("a", "b")].all? { String === _1 } }
+      end
+
+      # The classes of the libraries with a reject of their own that gives a
+      # hash of the class. The contract stands on the body of each.
+      REJECTING = %w[ActiveSupport::HashWithIndifferentAccess Rack::Headers Hashie::Mash Sinatra::IndifferentHash].freeze #: Array[String]
+
+      # Whether reject gives a list on each list and a hash on each hash: it
+      # is Ruby's own, or that of a class of REJECTING. A class that answers
+      # compact_blank itself is ahead of the type, which the answer for the
+      # method says.
+      #: () -> bool
+      def self.lists?
+        answered_by?(Array, :reject, [Array]) && answered_by?(Hash, :reject, [Hash, *REJECTING.filter_map { Object.const_get(_1) if Object.const_defined?(_1) }])
+      end
+
+      # Whether I18n's own transliterator answers with a table for each
+      # locale. A rule that is a Proc gives any value.
+      #: () -> bool
+      def self.transliterated?
+        i18n = Object.const_get(:I18n) #: untyped
+        backend = i18n.config.backend
+        return false unless Kernel.instance_method(:method).bind_call(backend, :transliterate).owner == Object.const_get("I18n::Backend::Transliterator")
+
+        none = {} #: Hash[Symbol, untyped]
+        tables = i18n.available_locales.all? do |locale|
+          Hash === i18n.t(:"i18n.transliterate.rule", locale: locale, resolve: false, default: none)
+        end
+        tables && Subclasses.unspelled?(Regexp.union(RULE, BACKEND))
+      end
+
+      # Whether the class that hashes a text is one of OpenSSL's or of
+      # Ruby's own digests.
+      #: () -> bool
+      def self.digests?
+        held = Object.const_get("ActiveSupport::Digest").hash_digest_class
+        [Object.const_get("OpenSSL::Digest"), Object.const_get(:Digest)].any? do |library|
+          library.constants(false).any? { library.const_get(_1).equal?(held) }
+        end && Subclasses.unspelled?(DIGEST)
+      end
+
+      # Whether the encoder is one of Active Support's, the json gem's own
+      # generator writes the text, and the encoder gives a String for a text
+      # that it escapes.
+      #: () -> bool
+      def self.json?
+        encoding = Object.const_get("ActiveSupport::JSON::Encoding") #: untyped
+        json = Object.const_get(:JSON) #: untyped
+        own = %i[JSONGemEncoder JSONGemCoderEncoder].filter_map { encoding.const_get(_1) if encoding.const_defined?(_1, false) }
+        own.any? { _1.equal?(encoding.json_encoder) } && json.generator.equal?(json.const_get(:Ext).const_get(:Generator)) &&
+          String === encoding.json_encoder.new.encode("<\u2028") && Subclasses.unspelled?(ENCODER)
+      end
+
+      # Whether each rule for a node is written in Action Text's own file:
+      # the conversion calls `plain_text_for_<name>_node` where there is one.
+      #: () -> bool
+      def self.plain_text?
+        conversion = Object.const_get("ActionText::PlainTextConversion") #: untyped
+        file = conversion.instance_method(:node_to_plain_text).source_location&.first
+        held = conversion.singleton_class.ancestors.take_while { _1 != Object }.reject { _1 == conversion || _1 == Module }
+        names = conversion.instance_methods(false) + conversion.private_instance_methods(false)
+        names.all? { conversion.instance_method(_1).source_location&.first == file } &&
+          held.none? { |each| (each.instance_methods(false) + each.private_instance_methods(false)).any? { NODE_RULE.match?(_1) } } &&
+          Subclasses.unspelled?(NODE_RULE)
       end
     end
 

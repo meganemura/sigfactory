@@ -1,0 +1,53 @@
+# Made texts
+
+What the methods of Active Support that make a text or a list give: `title.squish`, `name.parameterize`, `tags.compact_blank`.
+
+## What it writes
+
+| Methods | Type |
+| --- | --- |
+| `String#remove` | `(*untyped) -> ::String` |
+| `String#squish`, `demodulize`, `underscore` | `() -> ::String` |
+| `String#singularize` | `(?untyped) -> ::String` |
+| `String#parameterize` | `(?separator: untyped, ?preserve_case: untyped, ?locale: untyped) -> ::String` |
+| `String#truncate` | `(untyped) -> ::String`, and `untyped` with options |
+| `Array#to_sentence` | `(?untyped) -> ::String` |
+| `Array#compact_blank` | `() -> ::Array[E]` |
+| `Hash#compact_blank` | `() -> ::Hash[K, V]` |
+| `ActiveSupport::MessageVerifier#generate` | `(untyped, **untyped) -> ::String` |
+| `ActiveSupport::Digest.hexdigest` | `(untyped) -> ::String` |
+| `ActiveSupport::JSON.encode` | `(untyped, ?untyped) -> ::String` |
+
+The parameters keep the shape of the skeleton, so no call that runs is refused.
+
+## Why each body gives that
+
+- `remove` and `squish` copy the receiver, change the copy in place, and end with `self`.
+- The Inflector takes `to_s` of the word, and ends with it, with a part of it, or with a copy that `sub!` and `gsub!` changed. A rule changes the text and never the class.
+- `parameterize` changes what `transliterate` gives. That is a copy of an ASCII text, or what I18n's table gives for another: `string.gsub`.
+- `to_sentence` ends each way in a new String. The locale's words and the options stand between the parts.
+- `compact_blank` is Ruby's own `reject`, which keeps some elements and adds none. A list whose elements may be nil keeps that type, which is true and wider than it could be.
+- `generate` encodes what the serializer gives with Base64, and adds to that String.
+- `hexdigest` is a part of what a digest class gives. `encode` is what the json gem writes, changed in place.
+
+Each of Ruby's own methods in these bodies is a `core:` method: the booted app says who answers it.
+`core:` holds the ones whose value the result is, and not the ones that change a String in place, such as `gsub!`, since the bodies do not read what those give.
+
+## Where it stays untyped
+
+- A class below String, Array, or Hash has a `dup`, a `to_s`, or a `reject` of its own. `ActiveSupport::SafeBuffer` is asked in the booted app. The `reject` of the hash with indifferent access, `Rack::Headers`, `Hashie::Mash`, and `Sinatra::IndifferentHash` is read, and so is the `encode` of `GlobalID::Verifier`; an app that lacks one of these gems keeps the types.
+- A class of the app answers one of these names itself, at the boot or in a text that runs later.
+- For `parameterize`: a locale's transliteration rule is a Proc, which may give any value, or I18n has another backend.
+- For `hexdigest` and `encode`: another digest class or encoder is set, as Oj sets one.
+
+## What is left out
+
+**`truncate` with options.** `options[:omission]` may be any object with a length, and a cut shorter than it gives its copy.
+
+**`compact_blank` on Enumerable.** `list.lazy.compact_blank` is a lazy list. The type is written on Array alone.
+
+**`index_by`.** RBS says that `each_with_index` hands a block one pair, and Ruby hands `index_by` the first of two values.
+
+**`inquiry`.** Its String answers any name that ends with `?`, so its class would refuse calls that run.
+
+**`blank?`, `present?`, `presence`, `in?`, `pluralize`, and `megabytes`.** True types exist, and they freed one place in the four apps below in all.
