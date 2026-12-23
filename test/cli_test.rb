@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# exe/sigfactory in a copy of the shop whose committed facts are fresh, so a
+# exe/sigfactory in a copy of the shop whose facts are fresh, so a
 # command here boots the app only where the test takes them away or changes
 # what they were read from.
 class CLITest < Minitest::Test
@@ -186,7 +186,7 @@ class CLITest < Minitest::Test
       assert_equal [0, "", ""], Shop.sigfactory(dir, "rbs")
       assert File.file?(File.join(dir, ".sigfactory/cache/declarations.json"))
       listed, = Open3.capture2("git", "status", "--porcelain", "--untracked-files=all", chdir: dir)
-      assert_includes listed, ".sigfactory/facts.json"
+      assert_includes listed, "sig/sigfactory/order.rbs"
       refute_includes listed, ".sigfactory/cache/"
     end
   end
@@ -196,6 +196,7 @@ class CLITest < Minitest::Test
   # them, and a reason that holds many entries is printed once, unless
   # --all asks for each.
   def test_untyped_lists_the_shops_own_entries_and_counts_the_classes_no_signature_declares
+    Shop.ruby!(self)
     in_copy do |dir|
       status, out, err = Shop.sigfactory(dir, "untyped")
       assert_equal [0, ""], [status, err]
@@ -240,6 +241,7 @@ class CLITest < Minitest::Test
   # The shop with a collection: the Rails signatures declare the classes,
   # and the list is what they leave out.
   def test_untyped_lists_each_entry_with_its_fix
+    Shop.ruby!(self)
     Shop::Collection.require!(self)
     Dir.mktmpdir do |dir|
       Shop.copy(dir, collection: true)
@@ -337,6 +339,7 @@ class CLITest < Minitest::Test
   end
 
   def test_untyped_json_prints_one_object_per_entry
+    Shop.ruby!(self)
     in_copy do |dir|
       _, out, = Shop.sigfactory(dir, "untyped", "--json")
       entries = out.lines.map { JSON.parse(_1) }

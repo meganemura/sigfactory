@@ -275,6 +275,15 @@ class ContractsTest < Minitest::Test
     assert_equal [FOLDS.with(typed: members)], C.read(C.dump([FOLDS.with(typed: members)]))
   end
 
+  # A write of a variable under a name that the code computes takes no type
+  # away (Outline.spelled_names), so each type that reads a variable, and
+  # each guard whose variable a write could change, has to name the premise.
+  def test_what_reads_a_variable_rests_on_the_values_a_library_holds
+    reading = C.shipped.select { |contract| contract.typed.any? { _1.reads || _1.reaches } || contract.guards.any?(&:kept) }
+    assert_operator reading.size, :>, 5
+    assert_empty reading.reject { _1.assumed.include?(C::LIBRARY_VALUES) }.map(&:name)
+  end
+
   # Every type that rests on the premise on values a library holds. One
   # sentence stands for all of them, so a contract that starts to lean on it
   # must show here, and one that no longer does leaves the list.
@@ -314,9 +323,47 @@ class ContractsTest < Minitest::Test
       actionview/html_results: ActionView::Helpers::UrlHelper#link_to
       actionview/html_results: String#html_safe
       activemodel/model_errors: ActiveModel::Validations#errors
+      activesupport/zone_times: ActiveSupport::TimeZone#at
+      activesupport/zone_times: ActiveSupport::TimeZone#now
       activesupport/zone_times: Time::<<self#current
       activesupport/zone_times: Time::<<self#zone
       activesupport/zone_times: Time::<<self#zone_default
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#after?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#before?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#between?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#day
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#future?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#hour
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#httpdate
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#iso8601
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#mday
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#min
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#mon
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#month
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#next_day?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#nsec
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#past?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#prev_day?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#rfc2822
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#rfc3339
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#rfc822
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#sec
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#strftime
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#to_date
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#to_f
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#to_formatted_s
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#to_fs
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#to_i
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#to_s
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#today?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#tomorrow?
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#tv_sec
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#usec
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#wday
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#xmlschema
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#yday
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#year
+      activesupport/zoned_reads: ActiveSupport::TimeWithZone#yesterday?
       devise/devise: Devise::Controllers::Helpers#current_%{scope}
       devise/devise: guard Devise::Controllers::Helpers#authenticate_%{scope}!
       mocha/any_instance: Mocha::ClassMethods#any_instance

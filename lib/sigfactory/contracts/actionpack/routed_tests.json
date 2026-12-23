@@ -3,6 +3,92 @@
   "digests": "tree-1",
   "contracts": [
     {
+      "name": "actionpack/routed_tests: routed tests ActionController::TestCase",
+      "premises": [
+        {
+          "gem": "actionpack",
+          "path": "lib/action_dispatch/testing/assertions/routing.rb",
+          "key": "ActionDispatch::Assertions::RoutingAssertions#method_missing@0",
+          "bodies": [
+            "74a0a409b3cbab7128618d5252624749f2c6f729782cdcc374055942103faab5"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/test_case.rb",
+          "key": "ActionController::TestCase::Behavior#setup_controller_request_and_response@0",
+          "bodies": [
+            "c5f15059ffdd410a8ca95a968eae51afdce8023bc81795cd52e349764a208fae"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/test_case.rb",
+          "key": "ActionController::TestCase::Behavior::ClassMethods#controller_class@0",
+          "bodies": [
+            "9bd4c84c66b4e056be5e0af050f2feea0209b8e2ccb82e42e64f2577df4ac36c"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/test_case.rb",
+          "key": "ActionController::TestCase::Behavior::ClassMethods#controller_class=@0",
+          "bodies": [
+            "dc6be0d8069841da484e151bb765b7722342a1acd06a9c63b2e24ca26c6fa86e"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/test_case.rb",
+          "key": "ActionController::TestCase::Behavior::ClassMethods#determine_default_controller_class@0",
+          "bodies": [
+            "5309c7534d5ae1f12960c4f0b3dcf6ab10de4b4921d3d121be2b990ff041fc6b"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionpack",
+          "path": "lib/action_controller/test_case.rb",
+          "key": "ActionController::TestCase::Behavior::ClassMethods#tests@0",
+          "bodies": [
+            "658c80ca537a5fb956b6d9c8922128b806190984099e0de3ed38d5433e412046"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        }
+      ],
+      "typed": [],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "the app is the Rails application, whose routes are a RouteSet, as the Action Dispatch railtie sets ActionDispatch.test_app",
+        "the test app is the Rails application, as the Action Dispatch railtie sets it",
+        "no file of the application defines the methods below again, or method_missing in a test",
+        "a class that includes the runner defines no method_missing that comes before the runner's",
+        "rails/test_help sets the routes of a controller test to the application's"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": [
+        "ActionController::TestCase"
+      ]
+    },
+    {
       "name": "actionpack/routed_tests: routed tests ActionDispatch::Integration::Runner",
       "premises": [
         {
@@ -43,7 +129,8 @@
         "the app is the Rails application, whose routes are a RouteSet, as the Action Dispatch railtie sets ActionDispatch.test_app",
         "the test app is the Rails application, as the Action Dispatch railtie sets it",
         "no file of the application defines the methods below again, or method_missing in a test",
-        "a class that includes the runner defines no method_missing that comes before the runner's"
+        "a class that includes the runner defines no method_missing that comes before the runner's",
+        "rails/test_help sets the routes of a controller test to the application's"
       ],
       "string_ids": false,
       "forwards": [],
@@ -98,7 +185,8 @@
         "the app is the Rails application, whose routes are a RouteSet, as the Action Dispatch railtie sets ActionDispatch.test_app",
         "the test app is the Rails application, as the Action Dispatch railtie sets it",
         "no file of the application defines the methods below again, or method_missing in a test",
-        "a class that includes the runner defines no method_missing that comes before the runner's"
+        "a class that includes the runner defines no method_missing that comes before the runner's",
+        "rails/test_help sets the routes of a controller test to the application's"
       ],
       "string_ids": false,
       "forwards": [],
@@ -143,7 +231,8 @@
         "the app is the Rails application, whose routes are a RouteSet, as the Action Dispatch railtie sets ActionDispatch.test_app",
         "the test app is the Rails application, as the Action Dispatch railtie sets it",
         "no file of the application defines the methods below again, or method_missing in a test",
-        "a class that includes the runner defines no method_missing that comes before the runner's"
+        "a class that includes the runner defines no method_missing that comes before the runner's",
+        "rails/test_help sets the routes of a controller test to the application's"
       ],
       "string_ids": false,
       "forwards": [],

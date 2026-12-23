@@ -244,14 +244,14 @@ module Sigfactory
       # The interfaces of parameters are asked for by the lines that a check
       # gives, so the project reads the code as one does.
       templates = facts.check_templates ? Templates.read(facts, @workspace.contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
-      done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain|
+      done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain, hints|
         # What the checker says when it reads the signatures by itself.
-        next by_itself(facts).diagnostics(every: true).map(&:first) if plain
+        next by_itself(facts).diagnostics(every: true, hints: hints || false).map(&:first) if plain
 
         project.templating(templates) if facts.check_templates
         note_code(project, facts, declared, sources, tried)
         project.reread
-        project.diagnostics.map(&:first)
+        project.diagnostics(hints: hints || false).map(&:first)
       end
       said = [] #: Array[String]
       unless done.rounds.zero?
@@ -264,7 +264,13 @@ module Sigfactory
         said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies, " \
                 "and #{count(parameters, "parameter")} from their calls, in #{count(done.rounds, "round")}"
         asked = done.decisions.interfaces
-        said << "gave #{count(asked.count { Interfaces.at_every_call?(_1) }, "parameter")} an interface of what the body needs; #{asked.count { Interfaces.any?(_1) }} more take any value" unless asked.empty?
+        unless asked.empty?
+          classes, needs = asked.select { Interfaces.at_every_call?(_1) }.partition { Interfaces.taken?(_1) }
+          handed, needs = needs.partition { Interfaces.handed_on?(_1) }
+          said << "gave #{count(needs.size, "parameter")} an interface of what the body needs" \
+                  "#{", #{classes.size} the class that Active Record takes" unless classes.empty?}#{", #{handed.size} the type of the place it is handed on to" unless handed.empty?}; " \
+                  "#{asked.count { Interfaces.any?(_1) }} more take any value"
+        end
         said << "wrote void for #{count(unread, "method")} whose value no call by name reads" unless unread.zero?
         said << "wrote bot for #{count(stops, "method")} that always #{stops == 1 ? "raises" : "raise"}" unless stops.zero?
         said << "the types still changed after #{Workspace::ROUNDS} rounds; the ones that changed in the last round stay untyped" if done.bounded
