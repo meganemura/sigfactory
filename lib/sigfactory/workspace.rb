@@ -47,6 +47,7 @@ require_relative "renamed"
 require_relative "literal_constants"
 require_relative "library_calls"
 require_relative "written_out"
+require_relative "concerns"
 require_relative "library_files"
 require_relative "rake_files"
 require_relative "endpoint_params"
@@ -1013,7 +1014,7 @@ module Sigfactory
             end
           end
           mixed.concat(Outline.mixed_at_top(text))
-          Outline.of(text, matchers: matchers && path.start_with?("spec/"), hooks: RakeFiles.file?(path) ? HOOKS + RakeFiles::IN_PLACE : HOOKS, path: path).each do |outline|
+          Outline.of(text, matchers: matchers && path.start_with?("spec/"), hooks: RakeFiles.file?(path) ? HOOKS + RakeFiles::IN_PLACE : HOOKS, path: path, concerns: plain?).each do |outline|
             homes[outline.name] = path if outline.name.start_with?("#{Specs::NAMESPACE}::")
           end
         elsif (checking.include?(path) && text.include?("private_constant")) || (!facts.route_extensions.empty? && text.include?(Outline::ROUTES))
@@ -1035,6 +1036,7 @@ module Sigfactory
       loads = homes.empty? ? nil : spec_loads
       rails = groups.empty? || !loads ? {} : spec_mixins(facts, found, groups, types, inferring, derived, group_reasons, loads) #: Hash[String, Array[Specs::Included]]
       found = mixed_at_top(found, mixed) unless mixed.empty?
+      found = with_concerns(found) if plain?
       # A module prepended to a class comes before its attribute writer,
       # and before the one an alias copies (Outline.prepended), in any file.
       unless prepended.empty?
@@ -2274,7 +2276,8 @@ module Sigfactory
         mixins[space.name] = space.includes | space.prepends | space.extends
       end
       booted = parents.keys.to_set | modules
-      outlines = texts.flat_map { Outline.of(_1, hooks: HOOKS) }
+      outlines = texts.flat_map { Outline.of(_1, hooks: HOOKS, concerns: plain?) }
+      outlines = with_concerns(outlines) if plain?
       names = booted | outlines.map(&:name)
       known = ->(name) { names.include?(name) }
       stated = {} #: Hash[String, Array[String?]]
@@ -3061,6 +3064,15 @@ module Sigfactory
       writing_out(project, facts) do
         knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, &check) }
       end
+    end
+
+    # The outlines of a plain project with what its concerns do to the
+    # classes that include them. A booted app says that itself.
+    # @rbs outlines: Array[Outline::Namespace]
+    #: (Array[Outline::Namespace]) -> Array[Outline::Namespace]
+    def with_concerns(outlines)
+      names = outlines.to_set(&:name)
+      Concerns.applied(outlines, ->(name) { names.include?(name) }, ->(reference, known) { Signatures.resolve(reference, known) })
     end
 
     # Yields while the checker and every reader of the app's code here read

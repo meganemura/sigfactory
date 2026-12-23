@@ -34,6 +34,11 @@ module Sigfactory
       def members: () -> [ :path, :nesting ]
     end
 
+    # How the outline of a concern's included block ends. No constant has
+    # such a name, so it stands for the block alone, and Concerns.applied
+    # takes it out.
+    INCLUDED_BLOCK: String
+
     # One class or module as one text or several state it. record is set
     # for a class that Struct.new or Data.define with literal members
     # makes, and then superclass names Struct or Data.
@@ -789,12 +794,16 @@ module Sigfactory
     # Given the file's path, the example groups of an RSpec file are
     # classes too (Specs), each with the defs and the memoized helpers of
     # its block as its own methods.
+    # With concerns, a concern's `class_methods` block is the module
+    # ClassMethods that Active Support makes of it, and its `included` block
+    # an outline of its own for Concerns to apply.
     # @rbs text: String
     # @rbs hooks: Array[String]
     # @rbs path: String?
     # @rbs matchers: bool
-    # : (String, ?hooks: Array[String], ?path: String?, ?matchers: bool) -> Array[Namespace]
-    def self.of: (String, ?hooks: Array[String], ?path: String?, ?matchers: bool) -> Array[Namespace]
+    # @rbs concerns: bool
+    # : (String, ?hooks: Array[String], ?path: String?, ?matchers: bool, ?concerns: bool) -> Array[Namespace]
+    def self.of: (String, ?hooks: Array[String], ?path: String?, ?matchers: bool, ?concerns: bool) -> Array[Namespace]
 
     # Writers have no Ruby assignment for the checker to report.
     # @rbs text: String
@@ -1117,6 +1126,8 @@ module Sigfactory
 
       @lets: Array[[ Builder, String, Prism::CallNode, Object ]]
 
+      @concerns: bool
+
       @path: String?
 
       @hooks: Array[String]
@@ -1125,7 +1136,8 @@ module Sigfactory
 
       # @rbs hooks: Array[String]
       # @rbs path: String?
-      def initialize: (Array[String] hooks, ?String? path) -> void
+      # @rbs concerns: bool
+      def initialize: (Array[String] hooks, ?String? path, ?concerns: bool) -> void
 
       # @rbs program: Prism::ProgramNode
       # @rbs matchers: bool
@@ -1173,6 +1185,20 @@ module Sigfactory
       # @rbs frame: Frame?
       # : (Prism::Node, Frame?) -> void
       def statement: (Prism::Node, Frame?) -> void
+
+      # Whether the call is `included do` or `class_methods do` in the body
+      # of a module that extends ActiveSupport::Concern.
+      # @rbs node: Prism::CallNode
+      # @rbs frame: Frame
+      # : (Prism::CallNode, Frame) -> bool
+      def concern?: (Prism::CallNode, Frame) -> bool
+
+      # What the block says. A class, a module, or a constant in it is
+      # defined where the block is written, whatever self is.
+      # @rbs node: Prism::CallNode
+      # @rbs frame: Frame
+      # : (Prism::CallNode, Frame) -> void
+      def concern: (Prism::CallNode, Frame) -> void
 
       # Whether the call opens an example group that gets a class: the
       # file's path is known, and the call is at the top of the file or in

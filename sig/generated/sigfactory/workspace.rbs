@@ -1364,6 +1364,12 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
+    # The outlines of a plain project with what its concerns do to the
+    # classes that include them. A booted app says that itself.
+    # @rbs outlines: Array[Outline::Namespace]
+    # : (Array[Outline::Namespace]) -> Array[Outline::Namespace]
+    def with_concerns: (Array[Outline::Namespace]) -> Array[Outline::Namespace]
+
     # Yields while the checker and every reader of the app's code here read
     # the methods that the app's own macros make as defs (WrittenOut). What a
     # reader kept of the files as they are goes, before and after. Only a
