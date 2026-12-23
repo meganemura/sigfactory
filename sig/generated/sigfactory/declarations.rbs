@@ -112,6 +112,15 @@ module Sigfactory
     # : (Array[String]) -> Set[Symbol]
     def self.other_selves: (Array[String]) -> Set[Symbol]
 
+    # A text with a block that may be handed an Array or something else.
+    MIXED_BLOCK: Regexp
+
+    # The methods that some text declares with a block that is handed an
+    # Array or something else, as `String#scan` hands one, by name.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Set[Symbol]
+    def self.mixed_blocks: (Array[String]) -> Set[Symbol]
+
     # Whether a type, or one in it, has a self of its own.
     # @rbs type: untyped -- a method type, or a type
     # : (untyped) -> bool
@@ -362,6 +371,12 @@ module Sigfactory
     # @rbs section: Symbol
     # : (Hash[Symbol, untyped], untyped, RBS::Namespace, ?Symbol) -> void
     def member: (Hash[Symbol, untyped], untyped, RBS::Namespace, ?Symbol) -> void
+
+    # Whether a block's type says more than that there is one, as
+    # `(untyped) -> untyped` does.
+    # @rbs block: untyped
+    # : (untyped) -> bool
+    def typed_block?: (untyped) -> bool
 
     # Whether an instance method can hand its receiver on, as `tap` and
     # Active Record's `reload` say with `self`: :returns_self where every

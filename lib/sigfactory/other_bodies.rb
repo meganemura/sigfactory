@@ -1,0 +1,224 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "outline"
+require_relative "redefined"
+
+module Sigfactory
+  # Pure: the texts of a project and the definitions in them (Redefined) in,
+  # the defs that a method of another body may answer for out, each with the
+  # reason, where the text that brings the two together names neither class:
+  #
+  # - A module that code mixes in while it runs, as `kind.include(Extra)` in
+  #   a def does. Its methods stand ahead of those that the class inherits,
+  #   and any class may be in `kind`. The caller says which modules
+  #   (ReplacedCalls#given). A module that the texts name only where they mix
+  #   it into a class they name (`Crate.prepend(Extra)`) is Redefined's.
+  # - A class or module opened again under another constant: after
+  #   `Other = M`, a def in `module Other` is one of M. A def there counts
+  #   for the class that the constant was given, and for any where the text
+  #   does not say which one. A const_set under a computed name may give a
+  #   class the name of any header.
+  #
+  # The name of the method decides, on either side of a class. It knows Prism
+  # and nothing of Steep, files, or Rails.
+  module OtherBodies
+    # The calls that make a class of their own, which no other def is on.
+    NEW = /\A(?:::)?(?:Class|Module|Struct|Data)\.(?:new|define)\b/ #: Regexp
+
+    ANY = "*" #: String
+
+    # The calls that mix the modules they are given into their receiver.
+    MIXES = %i[include prepend extend].freeze #: Array[Symbol]
+
+    # @rbs texts: Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs mixed: Set[String]? -- the last names of the modules mixed in late, nil for any
+    #: (Hash[String, String], Array[Redefined::Definition], Set[String]?) -> Hash[[String, Integer], String]
+    def self.reasons(texts, definitions, mixed)
+      trees = texts.transform_values { Prism.parse(_1).value }
+      modules = trees.each_value.with_object(Set.new) { |tree, all| all.merge(Redefined.modules_in(tree).first) } #: Set[String]
+      mixed = held(trees, mixed) if mixed
+      given, any = given(texts)
+      placed = placed(trees, given.keys + modules.map { last(_1) }, any) #: Set[String]
+      ahead = {} #: Hash[String, Array[[Redefined::Definition, Set[String]?, String]]]
+      definitions.each do |each|
+        owners = (each.owners || []).map { _1.delete_prefix("::") }
+        why = nil #: String?
+        on = nil #: Set[String]?
+        if each.singleton != true && owners.any? { |owner| modules.include?(owner) && put?(owner, mixed, placed) }
+          why = "in a module that code mixes in while it runs"
+        elsif (name = owners.find { |owner| owner.split("::").any? { given.key?(_1) } })
+          why = "under another name of its class"
+          # A namespace under another name has each class in it under one.
+          on = given.fetch(last(name), Set[ANY])
+        elsif any && !owners.empty?
+          why = "under a name that a const_set computes"
+          on = any
+        end
+        next unless why
+
+        (each.names || []).each { |name| (ahead[name] ||= []) << [each, on, why] if name.is_a?(String) }
+      end
+      return {} if ahead.empty?
+
+      found = {} #: Hash[[String, Integer], String]
+      definitions.each do |mine|
+        next unless mine.def && (name = mine.names&.first).is_a?(String)
+
+        owners = (mine.owners || []).to_set { _1.delete_prefix("::") }
+        other, _, why = (ahead[name] || []).find do |each, on, _|
+          (each.owners || []).none? { owners.include?(_1.delete_prefix("::")) } && (on.nil? || on.include?(ANY) || owners.any? { on.include?(last(_1)) })
+        end
+        found[[mine.path, mine.line]] ||= "#{other.label} at #{other.path}:#{other.line}, #{why}, may answer for it" if other
+      end
+      found
+    end
+
+    # Whether code puts a module into a class that the text does not name. The
+    # class methods of a concern go where the concern goes.
+    # @rbs owner: String
+    # @rbs mixed: Set[String]?
+    # @rbs placed: Set[String]
+    #: (String, Set[String]?, Set[String]) -> bool
+    def self.put?(owner, mixed, placed)
+      names = owner.split("::").last(2)
+      names = names.last(1) unless names.last == "ClassMethods"
+      names.any? { (mixed.nil? || mixed.include?(_1)) && !placed.include?(_1) }
+    end
+
+    # The modules mixed in late with those that they hold, nil for any: a
+    # module takes the ones of its own along.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs mixed: Set[String]
+    #: (Hash[String, Prism::Node], Set[String]) -> Set[String]?
+    def self.held(trees, mixed)
+      inside = {} #: Hash[String, Set[String]]
+      trees.each_value do |tree|
+        pending = [[tree, nil]] #: Array[[Prism::Node, String?]]
+        while (row = pending.pop)
+          node, name = row
+          name = node.name.to_s if node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::ClassNode)
+          if node.is_a?(Prism::CallNode) && MIXES.include?(node.name)
+            into = constant(node.receiver) || name
+            (node.arguments&.arguments || []).grep_v(Prism::SelfNode).each { (inside[into] ||= Set.new) << (constant(_1) || ANY) } if into
+          end
+          node.compact_child_nodes.each { pending << [_1, name] }
+        end
+      end
+      found = mixed.to_a
+      found.each { |name| found.concat(inside.fetch(name, Set.new).to_a - found) }
+      found.include?(ANY) ? nil : found.to_set
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> String?
+    def self.constant(node) = (node.name.to_s if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode))
+
+    # The last names of the modules that the texts read only to mix them into
+    # a class that stands there: one written before the call, by a name that
+    # no text gives another class or a module, or the one whose body holds the call. The
+    # call is a statement of that body, or of the top of a text: one in a def
+    # runs after the signatures are read.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs renamed: Array[String]
+    # @rbs any: Set[String]?
+    #: (Hash[String, Prism::Node], Array[String], Set[String]?) -> Set[String]
+    def self.placed(trees, renamed, any)
+      found = Set.new #: Set[String]
+      elsewhere = Set.new #: Set[String]
+      trees.each_value do |tree|
+        pending = [[tree, :top, false]] #: Array[[Prism::Node, Symbol?, bool]]
+        while (row = pending.pop)
+          node, place, mixed = row
+          if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+            (mixed ? found : elsewhere) << node.name.to_s
+          elsif node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+            pending << [node.superclass, nil, false] if node.is_a?(Prism::ClassNode) && node.superclass
+            pending << [node.body, node.is_a?(Prism::ClassNode) ? :body : nil, false] if node.body
+            next
+          end
+          here = node.is_a?(Prism::CallNode) && MIXES.include?(node.name) && stands?(node.receiver, place, renamed, any)
+          inside = node.is_a?(Prism::StatementsNode) || node.is_a?(Prism::ProgramNode) ? place : nil
+          node.compact_child_nodes.each do |child|
+            pending << [child, inside, node.is_a?(Prism::ArgumentsNode) ? mixed : here && child.is_a?(Prism::ArgumentsNode)]
+          end
+        end
+      end
+      found - elsewhere
+    end
+
+    # @rbs receiver: Prism::Node?
+    # @rbs place: Symbol?
+    # @rbs renamed: Array[String]
+    # @rbs any: Set[String]?
+    #: (Prism::Node?, Symbol?, Array[String], Set[String]?) -> bool
+    def self.stands?(receiver, place, renamed, any)
+      return false if place.nil?
+      return place == :body if receiver.nil? || receiver.is_a?(Prism::SelfNode)
+
+      any.nil? && (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && !renamed.include?(receiver.name.to_s)
+    end
+
+    # The last names of the constants that a text gives a class, each with
+    # the last names of what it may be given, or ANY, and what a const_set under a computed name gives
+    # one: nil where no text holds such a call.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> [Hash[String, Set[String]], Set[String]?]
+    def self.given(texts)
+      found = {} #: Hash[String, Set[String]]
+      any = nil #: Set[String]?
+      texts.each_value do |text|
+        next unless text.match?(/[A-Z]\w*\s*(?:\|\|)?=|const_set|[A-Z]\w*\s*,/)
+
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          case node
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode then give(found, node.name.to_s, node.value)
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode then give(found, node.target.name.to_s, node.value)
+          when Prism::ConstantTargetNode, Prism::ConstantPathTargetNode then found[node.name.to_s] = Set[ANY]
+          when Prism::CallNode
+            next unless node.name == :const_set || Outline.literal_name(node.arguments&.arguments&.first) == "const_set"
+
+            name, value = (node.arguments&.arguments || []).last(2)
+            next if value.nil?
+
+            if (written = Outline.literal_name(name)) then give(found, written, value)
+            elsif (held = named(value)) then any = (any || Set.new) | held
+            end
+          end
+        end
+      end
+      [found, any]
+    end
+
+    # @rbs found: Hash[String, Set[String]]
+    # @rbs name: String
+    # @rbs value: Prism::Node
+    #: (Hash[String, Set[String]], String, Prism::Node) -> void
+    def self.give(found, name, value)
+      held = named(value) or return
+
+      found[name] = found.fetch(name, Set.new) | held
+    end
+
+    # The last name of the constant that a value names, ANY for a value
+    # that may be any class, and nil for one that is none of the project's.
+    # @rbs value: Prism::Node
+    #: (Prism::Node) -> Set[String]?
+    def self.named(value)
+      return Set[value.name.to_s] if value.is_a?(Prism::ConstantReadNode) || value.is_a?(Prism::ConstantPathNode)
+
+      Set[ANY] if value.is_a?(Prism::LocalVariableReadNode) || value.is_a?(Prism::InstanceVariableReadNode) || (value.is_a?(Prism::CallNode) && !value.slice.match?(NEW))
+    end
+
+    # @rbs name: String
+    #: (String) -> String
+    def self.last(name) = name.split("::").last.to_s
+
+    private_class_method :given, :put?, :held, :constant, :placed, :stands?, :give, :named, :last
+  end
+end

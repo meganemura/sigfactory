@@ -1167,11 +1167,13 @@ module Sigfactory
     # columns and singular associations, by owner and name, as Signatures
     # writes it: a belongs_to or has_one reads nil unless the database
     # holds the row to its target. A reader that a signature of the app's
-    # declares, or that stays untyped, is left out.
+    # declares, that may have another body (Writer#late), or that stays
+    # untyped, is left out.
     # @rbs facts: Facts
     # @rbs declared: Declarations
-    # : (Facts, Declarations) -> Hash[[String, String], String]
-    def written_readers: (Facts, Declarations) -> Hash[[ String, String ], String]
+    # @rbs writer: Signatures::Writer
+    # : (Facts, Declarations, Signatures::Writer) -> Hash[[String, String], String]
+    def written_readers: (Facts, Declarations, Signatures::Writer) -> Hash[[ String, String ], String]
 
     # Whether the method is an element method the outlines add to the tag
     # builder (tag_builder), not one a file of the app defines: Rails
@@ -1476,6 +1478,25 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def rounds: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
+    # The decisions with a mark on each result that can be nil and gives the
+    # same value twice (SteadyResults).
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # @rbs readers: Hash[[String, String], String]
+    # @rbs declared: Declarations
+    # @rbs facts: Facts
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[[String, String], String], Declarations, Facts) -> Results::Decisions
+    def steadied: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[[ String, String ], String], Declarations, Facts) -> Results::Decisions
+
+    # The defs of a text by the line each starts on; none for a line that
+    # holds two.
+    # @rbs text: String
+    # : (String) -> Hash[Integer, Prism::DefNode]
+    def self.defs_by_line: (String) -> Hash[Integer, Prism::DefNode]
+
     # What Results says of a result that every hold on its method let
     # through and only its body leaves untyped.
     ENDS_UNTYPED: Regexp
@@ -1756,8 +1777,17 @@ module Sigfactory
     # declaration of the app's, sigfactory's, or a library's says it.
     # @rbs project: Project | ScarpProject
     # @rbs writer: Signatures::Writer
-    # : (Project | ScarpProject, Signatures::Writer) -> Set[Symbol]
-    def self_changers: (Project | ScarpProject, Signatures::Writer) -> Set[Symbol]
+    # : (Project | ScarpProject, Signatures::Writer) -> Array[String]
+    def signature_texts: (Project | ScarpProject, Signatures::Writer) -> Array[String]
+
+    # The methods, as the checkers name them, whose block a signature says
+    # something of: one that a person wrote, or one sigfactory writes from a
+    # contract. The skeleton of a library's method says only that it takes a
+    # block, and not on which object it runs.
+    # @rbs writer: Signatures::Writer
+    # @rbs declared: Declarations
+    # : (Signatures::Writer, Declarations) -> Set[String]
+    def typed_blocks: (Signatures::Writer, Declarations) -> Set[String]
 
     # Whether every exit of the def at place leaves unread each local this
     # cause would otherwise refuse the def for.

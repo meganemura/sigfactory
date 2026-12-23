@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "closed_world"
+require_relative "literal"
 require_relative "outline"
 require_relative "redefined"
 
@@ -26,7 +27,7 @@ module Sigfactory
     # RSpec's calls that define a method of the name they take.
     SPEC_DEFINERS = %i[let let! subject].freeze #: Array[Symbol]
     # A text without one of these words makes no such class and takes no method.
-    HANDS = /\b(?:Struct|Data|include|extend|prepend|unbind|(?:public_)?instance_method)\b/ #: Regexp
+    HANDS = /\b(?:Struct|Data|include|extend|prepend|unbind|(?:public_)?instance_method|define_(?:singleton_)?method)\b/ #: Regexp
 
     # A text without one of these words mixes nothing in.
     MIXES = /\b(?:include|extend|prepend)\b/ #: Regexp
@@ -69,6 +70,10 @@ module Sigfactory
     # The calls that take a method as an object which `bind` can run on an
     # object without the module.
     TAKES = %i[instance_method public_instance_method].to_set.freeze #: Set[Symbol]
+
+    # The calls that give an object a method from one that is an object: Ruby
+    # binds a method of a module to an object of any class.
+    DEFINES = %i[define_method define_singleton_method].freeze #: Array[Symbol]
 
     # The names of those calls where a text spells one apart from a call.
     HANDED = %w[instance_method public_instance_method unbind].to_set.freeze #: Set[String]
@@ -324,11 +329,34 @@ module Sigfactory
             name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? @taken[name.unescaped] ||= place : @taken_any ||= place
           elsif each.name == :unbind
             @taken_any ||= place
+          elsif (body = defined_from(each))
+            # `define_method(:held, box.method(:held))`; a body that the call
+            # does not show may be such an object too.
+            name = body.arguments&.arguments&.first if body.is_a?(Prism::CallNode) && ClosedWorld::METHOD_OBJECTS.include?(body.name)
+            name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? @taken[name.unescaped] ||= place : @taken_any ||= place
           end
         when Prism::SymbolNode, Prism::StringNode
           @taken_any ||= place if HANDED.include?(each.unescaped)
         end
       end
+    end
+
+    # What a call that defines a method takes as its body, where that is no
+    # block and no lambda. A send of the call has it one place later.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Prism::Node?
+    def defined_from(call)
+      given = call.arguments&.arguments || [] #: Array[Prism::Node]
+      name = call.name
+      if ClosedWorld::SENDS.include?(name)
+        spelled = Outline.literal_name(given.first) or return
+        name = Literal.symbol(spelled)
+        given = given.drop(1)
+      end
+      return unless DEFINES.include?(name)
+
+      body = given.any?(Prism::SplatNode) ? given.last : given[1]
+      body unless body.is_a?(Prism::LambdaNode) || (body.is_a?(Prism::CallNode) && body.receiver.nil? && %i[lambda proc].include?(body.name))
     end
 
     # @rbs name: String

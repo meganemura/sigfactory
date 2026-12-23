@@ -279,7 +279,7 @@ class SignaturesPropertyTest < Minitest::Test
       signatures = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new)
       name = tc.draw(sampled_from(%w[first last take]))
       facts.models.each do |model|
-        next if model.scopes.include?(name)
+        next if model.scopes.include?(name) || answered_below?(facts, model, [name, "#{name}!", "or"])
 
         text = signatures.fetch(Sigfactory::Signatures.path_of(model.name))
         owner = "::#{model.name}"
@@ -306,11 +306,20 @@ class SignaturesPropertyTest < Minitest::Test
     end
   end
 
+  # Whether a model below this one may answer one of these class methods
+  # another way, which leaves them untyped here. Its own test reads which.
+  def answered_below?(facts, model, names)
+    below = Sigfactory::ModelsBelow.new(facts.models, facts.namespaces, {attribute: [], alias: [], association: []}).answers[[model.name, true]] || {}
+    below.key?(nil) || names.any? { below.key?(_1) }
+  end
+
   def test_every_column_is_a_condition_keyword_and_an_order_literal
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)
       signatures = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new)
       facts.models.each do |model|
+        next if answered_below?(facts, model, %w[where order])
+
         text = signatures.fetch(Sigfactory::Signatures.path_of(model.name))
         where, = keywords_and_symbols(text, model.name, :where)
         _, order = keywords_and_symbols(text, model.name, :order)

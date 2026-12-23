@@ -3,6 +3,7 @@
 
 require_relative "literal"
 require "prism"
+require_relative "block_symbols"
 require_relative "closed_world"
 require_relative "folds"
 require_relative "held_constants"
@@ -508,6 +509,7 @@ module Sigfactory
       # a walk finds no new one.
       aliases = {} #: Hash[Symbol | Regexp, Symbol]
       procs = runner_objects?(trees.map(&:last))
+      unnamed = unnamed_procs(trees, templates)
       found = [] #: Array[Definition]
       hierarchy = Hierarchy.new(trees.map(&:last), handed)
       prepends = [] #: Array[[Definition, Array[String]?]]
@@ -516,7 +518,7 @@ module Sigfactory
       walks = 0
       loop do
         walks += 1
-        found = runners(trees, templates, aliases:, procs:)
+        found = runners(trees, templates, aliases:, procs:) + unnamed
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
         prepends = []
         trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, interpolated, handed).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object", held: false)) }
@@ -821,6 +823,21 @@ module Sigfactory
       end
       found
     end
+
+    # The places that make a proc of a value whose name the texts do not
+    # show (BlockSymbols), each a definition of any name on any owner, since
+    # the name may be one of the runners.
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs templates: Hash[String, Array[Symbol]]?
+    #: (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> Array[Definition]
+    def self.unnamed_procs(trees, templates)
+      code = CODE_RUNNERS + (templates.nil? || !templates.empty? ? TEMPLATE_RUNNERS : [])
+      BlockSymbols.new(trees) { |name| runs?(name) || code.include?(Literal.symbol(name)) }.places.map do |path, node|
+        Definition.new(path:, offset: node.location.start_offset, line: node.location.start_line, owners: nil, singleton: nil,
+                       names: nil, label: "a proc of a name the text does not give", settled: false, def: false)
+      end
+    end
+    private_class_method :unnamed_procs
 
     # The name a node makes a proc of: a block argument of a literal
     # symbol, or to_proc called on one.

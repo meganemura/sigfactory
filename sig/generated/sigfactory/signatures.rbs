@@ -56,6 +56,10 @@ module Sigfactory
     # transaction, which gives nil when a callback rolls it back.
     COLLECTION_METHODS: Array[[ String, String ]]
 
+    # The names of the methods Rails makes for each attribute, alias, and
+    # association of a model.
+    MADE_NAMES: Hash[Symbol, Array[String]]
+
     DIRECTION: String
 
     # What a method that takes a column also takes in its place: SQL, or
@@ -238,8 +242,19 @@ module Sigfactory
     # : (String, String) -> String
     def self.changed_key: (String, String) -> String
 
+    # The scopes of the model, the ones an enum makes included.
+    # @rbs model: Facts::Model
+    # : (Facts::Model) -> Array[String]
+    def self.scope_names: (Facts::Model) -> Array[String]
+
+    # The key, among what the app's files write, of a model whose relation
+    # code of the app gives chosen columns where no signature shows it
+    # (ProjectedScopes).
+    PROJECTED: String
+
     # The facts with no type for each such column and association, so that
-    # no query takes or gives one either.
+    # no query takes or gives one either, and with a scope that is not shown
+    # to give whole records for each model that is read with chosen columns.
     # @rbs facts: Facts
     # @rbs written: Hash[String, String]
     # : (Facts, Hash[String, String]) -> Facts
@@ -252,6 +267,13 @@ module Sigfactory
     # @rbs model: Facts::Model
     # : (Facts, Facts::Model) -> Set[String]
     def self.own_names: (Facts, Facts::Model) -> Set[String]
+
+    # The models that code of the app may read with chosen columns, each with
+    # the reason.
+    # @rbs facts: Facts
+    # @rbs written: Hash[String, String]
+    # : (Facts, Hash[String, String]) -> Hash[String, String]
+    def self.projections: (Facts, Hash[String, String]) -> Hash[String, String]
 
     CHANGES: String
 
@@ -771,133 +793,135 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @routed: Set[String]
-
-      @ahead: Hash[String, Array[[ Regexp, String ]]]
-
-      @written: Hash[String, String]
-
-      @overloads: Hash[[ String, String ], Array[Interfaces::Overload]]
-
-      @needs: Hash[Array[String], String]
-
-      @guard_types: Hash[String, String]
-
-      @answered_names: Hash[String, Array[[ String, String ]]]
-
-      @registered: Hash[[ String, String ], String]
-
-      @answered: Hash[String, Array[String]]
-
-      @contracted: Hash[[ String, String ], String]
-
-      @asked: Hash[String, Array[String]]
-
-      @before_enumerable: Hash[String, Array[[ String, String ]]]
-
-      @model_class_methods: Array[[ String, String ]]?
-
-      @shared: Hash[String, Array[String]]
+      @relation_names: Array[String]?
 
       @models: Hash[String, Model]
 
-      @facts: Facts
+      @shared: Hash[String, Array[String]]
 
-      @library: Hash[String, Facts::Outside]
+      @model_class_methods: Array[[ String, String ]]?
 
-      @outside: Set[String]
+      @before_enumerable: Hash[String, Array[[ String, String ]]]
 
-      @standard: Array[Facts::Outside]
+      @asked: Hash[String, Array[String]]
 
-      @unextended: bool?
+      @contracted: Hash[[ String, String ], String]
 
-      @own_json: Array[String]?
+      @answered: Hash[String, Array[String]]
 
-      @entity_reads: Hash[String, Array[Facts::EntityRead]]?
+      @registered: Hash[[ String, String ], String]
 
-      @graphql_types: Hash[[ String, String ], Hash[String, String]]?
+      @answered_names: Hash[String, Array[[ String, String ]]]
 
-      @graphql_rules: Array[Contracts::Contract]
+      @guard_types: Hash[String, String]
 
-      @graphql_break: String?
+      @needs: Hash[Array[String], String]
 
-      @form_attributes: Hash[[ String, String ], Facts::FormAttribute]?
+      @overloads: Hash[[ String, String ], Array[Interfaces::Overload]]
 
-      @form_rules: Array[Contracts::Contract]
+      @written: Hash[String, String]
 
-      @form_break: String?
+      @ahead: Hash[String, Array[[ Regexp, String ]]]
 
-      @settled_inputs: Array[Facts::EndpointInput]?
+      @routed: Set[String]
 
-      @endpoint_names: Array[String]?
+      @controller_tests: Set[String]
 
       @graphql_names: Array[String]?
 
-      @relation_names: Array[String]?
+      @endpoint_names: Array[String]?
 
-      @resting: Array[[ String, Contracts::Contract ]]
+      @settled_inputs: Array[Facts::EndpointInput]?
 
-      @shipped_contract_names: Set[[ String, String ]]?
+      @form_break: String?
 
-      @indexed_answers: Array[Facts::TypedMethod]?
+      @form_rules: Array[Contracts::Contract]
 
-      @answer_index: Hash[[ String?, String? ], Facts::TypedMethod]?
+      @form_attributes: Hash[[ String, String ], Facts::FormAttribute]?
 
-      @patches_by_name: Hash[String, Facts::Patch]?
+      @graphql_break: String?
 
-      @namespaces_by_last: Hash[String, Array[String]]?
+      @graphql_rules: Array[Contracts::Contract]
 
-      @namespaces_by_name: Hash[String, Facts::Namespace]?
+      @graphql_types: Hash[[ String, String ], Hash[String, String]]?
 
-      @relation_forwards: bool
+      @entity_reads: Hash[String, Array[Facts::EntityRead]]?
 
-      @string_ids: bool
+      @own_json: Array[String]?
 
-      @delegates: bool
+      @unextended: bool?
 
-      @mailer_forwards: bool
+      @standard: Array[Facts::Outside]
 
-      @tested: Hash[String, String]
+      @outside: Set[String]
 
-      @mixed_helper_holders: Hash[String, Array[String]]?
+      @library: Hash[String, Facts::Outside]
 
-      @base_helpers: Array[String]
-
-      @view_helpers: Hash[Array[String], Set[String]]
+      @facts: Facts
 
       @column_tags: Hash[bool, Hash[String, Integer]]
 
-      @record_hosts: Set[String]?
+      @view_helpers: Hash[Array[String], Set[String]]
 
-      @writer_chains: Array[[ Array[String], Array[String] ]]?
+      @base_helpers: Array[String]
 
-      @parameters: Hash[[ String, String ], Hash[String, String]]
+      @mixed_helper_holders: Hash[String, Array[String]]?
 
-      @from_calls: Hash[[ String, String ], Facts::Method]?
+      @tested: Hash[String, String]
 
-      @holders: Hash[[ String, Symbol ], Set[[ String, Symbol ]]]?
+      @mailer_forwards: bool
 
-      @from_body: Hash[[ String, bool, String ], Facts::Method]?
+      @delegates: bool
 
-      @variables: Hash[String, Array[Results::Variable]]
+      @string_ids: bool
 
-      @results: Hash[[ String, bool, String ], Results::Decision]
+      @relation_forwards: bool
 
-      @hypotheses: Array[String]
+      @namespaces_by_name: Hash[String, Facts::Namespace]?
 
-      @module_calls: Hash[String, Array[String]?]?
+      @namespaces_by_last: Hash[String, Array[String]]?
 
-      @late: Hash[String, Array[[ Regexp, String ]]]
+      @patches_by_name: Hash[String, Facts::Patch]?
 
-      @ahead_answers: Hash[[ Array[String], String ], String?]
+      @answer_index: Hash[[ String?, String? ], Facts::TypedMethod]?
 
-      @test_lines: Raises::Lines?
+      @indexed_answers: Array[Facts::TypedMethod]?
 
-      @booted: Set[String]
+      @shipped_contract_names: Set[[ String, String ]]?
+
+      @resting: Array[[ String, Contracts::Contract ]]
 
       @tested_routes: Array[String]?
 
-      @controller_tests: Set[String]
+      @booted: Set[String]
+
+      @test_lines: Raises::Lines?
+
+      @ahead_answers: Hash[[ Array[String], String ], String?]
+
+      @late: Hash[String, Array[[ Regexp, String ]]]
+
+      @below: Hash[[ String, bool ], Hash[String?, String]]
+
+      @module_calls: Hash[String, Array[String]?]?
+
+      @hypotheses: Array[String]
+
+      @results: Hash[[ String, bool, String ], Results::Decision]
+
+      @variables: Hash[String, Array[Results::Variable]]
+
+      @from_body: Hash[[ String, bool, String ], Facts::Method]?
+
+      @holders: Hash[[ String, Symbol ], Set[[ String, Symbol ]]]?
+
+      @from_calls: Hash[[ String, String ], Facts::Method]?
+
+      @parameters: Hash[[ String, String ], Hash[String, String]]
+
+      @writer_chains: Array[[ Array[String], Array[String] ]]?
+
+      @record_hosts: Set[String]?
 
       attr_reader files: Hash[String, String]
 
@@ -1769,15 +1793,21 @@ module Sigfactory
       # texts hold, or ones a signature declares, whose own raise the
       # checker names itself, as Thread's, and so are its mixins. An
       # expression, as `DelegateClass(Thread)`, is neither. An OpenStruct
-      # answers any key it is given, ahead of Kernel. A module's methods for
-      # other objects are left out, since a call anywhere may mix it into a
-      # Thread. A class the booted app holds has the superclass that Ruby
-      # gave; any other, only where the texts settle its line of them
-      # (settled_line?).
+      # answers any key it is given, ahead of Kernel. A module counts for its
+      # methods of other objects only in a booted app, where no text lends it
+      # (Raises.lent), it is in no class of a library, and each of its holders
+      # keeps Kernel's raise (keeps_kernels?): a gem's text does not show who
+      # uses the gem's module. lent is nil where that may be any module. A
+      # class the booted app holds has the superclass that Ruby gave; any
+      # other, only where the texts settle its line of them (settled_line?).
+      # Of a class that the booted app holds, the app says whose raise it
+      # answers (Facts#other_raises), as of one whose Struct makes a member of
+      # the name.
       # @rbs booted: Set[String]
       # @rbs lines: Raises::Lines
-      # : (Set[String], Raises::Lines) -> Set[[String, Symbol]]
-      def raising_owners: (Set[String], Raises::Lines) -> Set[[ String, Symbol ]]
+      # @rbs lent: Set[String]?
+      # : (Set[String], Raises::Lines, Set[String]?) -> Set[[String, Symbol]]
+      def raising_owners: (Set[String], Raises::Lines, Set[String]?) -> Set[[ String, Symbol ]]
 
       # Whether the superclasses and mixins the facts give for the class or
       # module are the ones Ruby gives it. Where the booted app did not load
@@ -1822,6 +1852,17 @@ module Sigfactory
       # @rbs side: Symbol
       # : (String, Symbol) -> bool
       def kernel?: (String, Symbol) -> bool
+
+      # Whether an object of the class or module has no raise that a
+      # signature declares, as Thread's is, and keeps Kernel's, which a
+      # delegator hands to its target. The checker reads a module's body
+      # with a self that may be any of its holders, so it does not say. A
+      # signature does not say here what its class inherits from, so the
+      # booted app has to.
+      # @rbs name: String
+      # @rbs side: Symbol
+      # : (String, Symbol) -> bool
+      def keeps_kernels?: (String, Symbol) -> bool
 
       # The modules that a class or module mixes into its objects, or into
       # itself, as the facts, the patches, and the texts say. `extend self`
@@ -2117,8 +2158,10 @@ module Sigfactory
       # : (String, String) -> bool
       def shipped_contract_name?: (String, String) -> bool
 
-      # Where code that runs after the boot may give the method of a class
-      # that Rails fills another body (Workspace#replaced_readers), or nil.
+      # Why the method of a class that Rails fills may have another body, or
+      # nil: code that runs after the boot may give it one
+      # (Workspace#replaced_readers), or a model below has its own
+      # (ModelsBelow).
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs name: String
@@ -3347,8 +3390,8 @@ module Sigfactory
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each
     # as the checker names what a call reached (`::Story::_Record#domain`).
-    # A method the app's own files define on the model is in neither: what
-    # the app wrote is what runs.
+    # A method the app's own files define on the model, or that a model below
+    # answers another way, is in neither: what the app wrote is what runs.
     # @rbs facts: Facts
     # : (Facts) -> [Set[String], Set[String]]
     def self.reader_declarations: (Facts) -> [ Set[String], Set[String] ]

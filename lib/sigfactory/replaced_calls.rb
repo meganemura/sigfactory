@@ -112,6 +112,7 @@ module Sigfactory
       return [reasons, lines] if @lengths.empty? && below.empty? && wrong.empty?
 
       written = calls.filter_map { [_1.path, _1.line, _1.name, _1.reached] if _1.kind == "typed" } #: Array[[String, Integer, String, Array[String]]]
+      written.concat(written.uniq.flat_map { |path, line, name, reached| asked(name, reached).map { [path, line, _1, reached] } })
       unwritten = @unwritten.map { |path, line, name| [path, line, name, UNNAMED] } #: Array[[String, Integer, String, Array[String]]]
       found = below.dup
       (written.uniq + unwritten).each { |path, line, name, reached| (why = place(name, reached)) && found << [path, line, name, why] } unless @giving.empty? && @mixed.empty? && !@by_name
@@ -132,6 +133,24 @@ module Sigfactory
     end
 
     private
+
+    # The methods that a method of Ruby's own calls for the values it gives:
+    # every one of Enumerable goes through `each`, and so do those of a Set.
+    # @rbs name: String
+    # @rbs reached: Array[String]
+    #: (String, Array[String]) -> Array[String]
+    def asked(name, reached)
+      asked = ASKED.fetch(name, []).dup #: Array[String]
+      asked << "each" if name != "each" && reached.any? { _1.match?(/\A(?:::)?(?:Enumerable|Set)#/) }
+      asked
+    end
+
+    # Those that take a list, or an object that says it is one, and those that
+    # add with the `+` of the elements.
+    ASKED = {
+      "Array" => %w[to_ary to_a], "flatten" => %w[to_ary], "flatten!" => %w[to_ary], "flat_map" => %w[to_ary], "collect_concat" => %w[to_ary],
+      "zip" => %w[to_ary each], "to_h" => %w[to_ary], "to_set" => %w[each], "sum" => %w[+]
+    }.freeze #: Hash[String, Array[String]]
 
     # @rbs name: String
     #: (String) -> String

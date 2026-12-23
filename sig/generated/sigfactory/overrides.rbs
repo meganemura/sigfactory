@@ -84,6 +84,10 @@ module Sigfactory
     # object without the module.
     TAKES: Set[Symbol]
 
+    # The calls that give an object a method from one that is an object: Ruby
+    # binds a method of a module to an object of any class.
+    DEFINES: Array[Symbol]
+
     # The names of those calls where a text spells one apart from a call.
     HANDED: Set[String]
 
@@ -203,6 +207,12 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (String, Prism::Node) -> void
     def take: (String, Prism::Node) -> void
+
+    # What a call that defines a method takes as its body, where that is no
+    # block and no lambda. A send of the call has it one place later.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Node?
+    def defined_from: (Prism::CallNode) -> Prism::Node?
 
     # @rbs name: String
     # : (String) -> String

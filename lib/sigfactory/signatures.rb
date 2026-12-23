@@ -15,6 +15,7 @@ require_relative "helper_self"
 require_relative "test_helper_self"
 require_relative "interfaces"
 require_relative "late_changes"
+require_relative "models_below"
 require_relative "outline"
 require_relative "parameters"
 require_relative "current_attributes"
@@ -122,6 +123,12 @@ module Sigfactory
       ["%s", "() -> %{reader}"],
       ["%s=", "(%{proxy} | %{target}::ActiveRecord_Relation | %{target}::ActiveRecord_AssociationRelation | ::Array[%{target}]) -> (%{proxy} | %{target}::ActiveRecord_Relation | %{target}::ActiveRecord_AssociationRelation | ::Array[%{target}])?"]
     ].freeze #: Array[[String, String]]
+
+    # The names of the methods Rails makes for each attribute, alias, and
+    # association of a model.
+    MADE_NAMES = {
+      attribute: ATTRIBUTE_METHODS.map(&:first), alias: ["%s", "%s=", "%s?"], association: (SINGULAR_METHODS + COLLECTION_METHODS).map(&:first).uniq
+    }.freeze #: Hash[Symbol, Array[String]]
 
     DIRECTION = ":asc | :desc | :ASC | :DESC | \"asc\" | \"desc\" | \"ASC\" | \"DESC\"" #: String
     # What a method that takes a column also takes in its place: SQL, or
@@ -329,16 +336,34 @@ module Sigfactory
     #: (String, String) -> String
     def self.changed_key(model, name) = "#{CHANGED}#{model}##{name}"
 
+    # The scopes of the model, the ones an enum makes included.
+    # @rbs model: Facts::Model
+    #: (Facts::Model) -> Array[String]
+    def self.scope_names(model)
+      enum_scopes = model.enums.select(&:scopes).flat_map do |enum|
+        enum.values.flat_map { [enum_method(enum, _1), "not_#{enum_method(enum, _1)}"] }
+      end
+      (model.scopes + enum_scopes).uniq
+    end
+
+    # The key, among what the app's files write, of a model whose relation
+    # code of the app gives chosen columns where no signature shows it
+    # (ProjectedScopes).
+    PROJECTED = "projected " #: String
+
     # The facts with no type for each such column and association, so that
-    # no query takes or gives one either.
+    # no query takes or gives one either, and with a scope that is not shown
+    # to give whole records for each model that is read with chosen columns.
     # @rbs facts: Facts
     # @rbs written: Hash[String, String]
     #: (Facts, Hash[String, String]) -> Facts
     def self.unsettled(facts, written)
       changed = written.keys.filter_map { _1.delete_prefix(CHANGED).split("#", 2) if _1.start_with?(CHANGED) }.group_by(&:first).transform_values { |rows| rows.to_set(&:last) }
-      return facts if changed.empty?
+      projected = projections(facts, written)
+      return facts if changed.empty? && projected.empty?
 
       facts.with(models: facts.models.map do |model|
+        model = model.with(untyped: [*model.untyped, Facts::Untyped.new(subject: "grouped relation", reason: projected.fetch(model.name), fix: nil, library: nil)]) if projected.key?(model.name)
         names = changed[model.name] or next model
         names += model.aliases.filter_map { |name, target| target if names.include?(name) }
         open = ->(attribute) { names.include?(attribute.name) ? attribute.with(reads: nil, writes: nil, untyped: CHANGES) : attribute } #: ^(Facts::Attribute) -> Facts::Attribute
@@ -357,6 +382,19 @@ module Sigfactory
     def self.own_names(facts, model)
       (facts.namespace(model.name)&.defined_methods || []).reject(&:singleton).to_set(&:name).merge(model.replaced.keys)
     end
+
+    # The models that code of the app may read with chosen columns, each with
+    # the reason.
+    # @rbs facts: Facts
+    # @rbs written: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> Hash[String, String]
+    def self.projections(facts, written)
+      facts.models.filter_map do |model|
+        path = written[PROJECTED + model.name]
+        [model.name, "a file of the app reads it through a relation of chosen columns (#{path})"] if path
+      end.to_h
+    end
+    private_class_method :projections
 
     CHANGES = "code that runs after the boot may give it another type" #: String
     # What Reflect says of a model whose default scope it cannot read.
@@ -1256,6 +1294,7 @@ module Sigfactory
       # @rbs @test_lines: Raises::Lines?
       # @rbs @ahead_answers: Hash[[Array[String], String], String?]
       # @rbs @late: Hash[String, Array[[Regexp, String]]]
+      # @rbs @below: Hash[[String, bool], Hash[String?, String]]
       # @rbs @module_calls: Hash[String, Array[String]?]?
       # @rbs @hypotheses: Array[String]
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
@@ -1365,6 +1404,7 @@ module Sigfactory
         @library = outside.to_h { [_1.namespace.name, _1] } #: Hash[String, Facts::Outside]
         @facts = merged.with(namespaces: (merged.namespaces + outside.map(&:namespace)).sort_by(&:name), templates: Templates.viewed(merged, contracts))
         @extended = ExtendedRelations.new(@facts) #: ExtendedRelations
+        @below = ModelsBelow.new(@facts.models, @facts.namespaces, MADE_NAMES).answers
         @declared = declared
         @awaited = merged.outside.nil?
         @untyped = []
@@ -3065,22 +3105,33 @@ module Sigfactory
       # texts hold, or ones a signature declares, whose own raise the
       # checker names itself, as Thread's, and so are its mixins. An
       # expression, as `DelegateClass(Thread)`, is neither. An OpenStruct
-      # answers any key it is given, ahead of Kernel. A module's methods for
-      # other objects are left out, since a call anywhere may mix it into a
-      # Thread. A class the booted app holds has the superclass that Ruby
-      # gave; any other, only where the texts settle its line of them
-      # (settled_line?).
+      # answers any key it is given, ahead of Kernel. A module counts for its
+      # methods of other objects only in a booted app, where no text lends it
+      # (Raises.lent), it is in no class of a library, and each of its holders
+      # keeps Kernel's raise (keeps_kernels?): a gem's text does not show who
+      # uses the gem's module. lent is nil where that may be any module. A
+      # class the booted app holds has the superclass that Ruby gave; any
+      # other, only where the texts settle its line of them (settled_line?).
+      # Of a class that the booted app holds, the app says whose raise it
+      # answers (Facts#other_raises), as of one whose Struct makes a member of
+      # the name.
       # @rbs booted: Set[String]
       # @rbs lines: Raises::Lines
-      #: (Set[String], Raises::Lines) -> Set[[String, Symbol]]
-      def raising_owners(booted, lines)
+      # @rbs lent: Set[String]?
+      #: (Set[String], Raises::Lines, Set[String]?) -> Set[[String, Symbol]]
+      def raising_owners(booted, lines, lent)
+        patched = @facts.patches.flat_map { _1.includes + _1.prepends + _1.extends }
+        plain = {} #: Hash[[String, Symbol], bool]
         kernels = Set.new #: Set[[String, Symbol]]
+        others = @facts.other_raises.to_set
         @facts.namespaces.each do |space|
           next unless settled_line?(space.name, booted, lines)
 
           kernels << [space.name, :singleton] if kernel?(space.name, :singleton)
-          kernels << [space.name, :instance] if space.kind == "class" && kernel?(space.name, :instance)
+          alone = space.kind == "class" || (!lent.nil? && booted.include?(space.name) && !lent.include?(last_name(space.name)) && !patched.include?(space.name) && holders.fetch([space.name, :instance], Set.new).all? { |name, side| plain.fetch([name, side]) { plain[[name, side]] = keeps_kernels?(name, side) } })
+          kernels << [space.name, :instance] if alone && kernel?(space.name, :instance)
         end
+        kernels.reject! { |name, side| others.include?("#{name}#{side == :singleton ? "." : "#"}raise") }
         kernels.select { holders.fetch(_1, Set.new).subset?(kernels) }.to_set
       end
 
@@ -3155,6 +3206,28 @@ module Sigfactory
         return false if chain.any? { Raises::ROOTS.include?(_1) || _1 == "OpenStruct" }
 
         (chain + chain.flat_map { mixins_of(_1, side == :singleton) }).all? { !namespace_named(_1).nil? || @declared.declared?(_1) }
+      end
+
+      # Whether an object of the class or module has no raise that a
+      # signature declares, as Thread's is, and keeps Kernel's, which a
+      # delegator hands to its target. The checker reads a module's body
+      # with a self that may be any of its holders, so it does not say. A
+      # signature does not say here what its class inherits from, so the
+      # booted app has to.
+      # @rbs name: String
+      # @rbs side: Symbol
+      #: (String, Symbol) -> bool
+      def keeps_kernels?(name, side)
+        chain = [name, *superclasses(name)]
+        last = chain.last.to_s
+        unless side == :singleton || namespace_named(last) || last == "Object"
+          above = patch_named(last)&.ancestors or return false
+          return false unless above.include?("Object")
+
+          chain |= above
+        end
+        chain += chain.flat_map { mixins_of(_1, side == :singleton) }
+        chain.none? { |each| !Raises::ROOTS.include?(each) && Raises::NAMES.any? { @declared.answers?(each, side, _1) } }
       end
 
       # The modules that a class or module mixes into its objects, or into
@@ -3693,13 +3766,22 @@ module Sigfactory
         names.include?([owner, name])
       end
 
-      # Where code that runs after the boot may give the method of a class
-      # that Rails fills another body (Workspace#replaced_readers), or nil.
+      # Why the method of a class that Rails fills may have another body, or
+      # nil: code that runs after the boot may give it one
+      # (Workspace#replaced_readers), or a model below has its own
+      # (ModelsBelow).
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs name: String
       #: (String, bool, String) -> String?
-      def late(owner, singleton, name) = @late["#{owner}#{SINGLETON if singleton}"]&.find { _1.first.match?(name) }&.last
+      def late(owner, singleton, name)
+        place = @late["#{owner}#{SINGLETON if singleton}"]&.find { _1.first.match?(name) }&.last
+        return "#{place} may give it another body after the boot" if place
+
+        names = @below[[owner, singleton]] or return
+        below = names[name] || names[nil]
+        "#{below}, a model below it, may answer it another way" if below
+      end
 
       # The class of the endpoints that run the block or the def which
       # opens at a line of a file, nil where none does.
@@ -6411,15 +6493,19 @@ module Sigfactory
     # The declarations of the readers marked pure, and of the methods
     # Rails generates for a model that change nothing of the record, each
     # as the checker names what a call reached (`::Story::_Record#domain`).
-    # A method the app's own files define on the model is in neither: what
-    # the app wrote is what runs.
+    # A method the app's own files define on the model, or that a model below
+    # answers another way, is in neither: what the app wrote is what runs.
     # @rbs facts: Facts
     #: (Facts) -> [Set[String], Set[String]]
     def self.reader_declarations(facts)
       pure = Set.new #: Set[String]
       read_only = Set.new #: Set[String]
+      answers = ModelsBelow.new(facts.models, facts.namespaces, MADE_NAMES).answers
       facts.models.each do |model|
-        own = own_names(facts, model)
+        below = answers[[model.name, false]]&.keys || [] #: Array[String?]
+        next if below.include?(nil)
+
+        own = own_names(facts, model).merge(below.compact)
         holders = ["::#{model.name}", record_interface(model.name)]
         typed = model.attributes.select { reads_nil?(_1) && (_1.reads || "untyped") != "untyped" }.map(&:name) +
                 model.associations.select { !_1.collection && !_1.held && _1.model }.map(&:name)
@@ -7006,7 +7092,11 @@ module Sigfactory
           # The public methods sigfactory writes untyped for the model go in the
           # interface too, so a module of the model's can call them; RBS takes
           # one in both the class and the interface for a second definition.
-          members, moved = @skeleton.members.partition { !_1.start_with?("def ") || _1.start_with?("def self.", "def initialize:") }
+          # A mark on it says nothing of where it goes.
+          members, moved = @skeleton.members.partition do |member|
+            line = member.delete_prefix("%a{pure} ")
+            !line.start_with?("def ") || line.start_with?("def self.", "def initialize:")
+          end
           # A model that writes its own class method, or an alias by that
           # name, keeps that one.
           own_class = @skeleton.defines?(false, "class") || (kept + record).any? { _1[DECLARED, 1] == "class" || _1.start_with?("private def class:", "alias class ") }
@@ -7101,9 +7191,9 @@ module Sigfactory
         # source to name it, such as a column, keeps it.
         return nil if @written.include?([owner, singleton, name])
 
-        # Code that runs after the boot may give the name another body, with
-        # parameters of its own, so a call that Rails's method refuses may be
-        # right.
+        # Code that runs after the boot, or a model below, may give the name
+        # another body, with parameters of its own, so a call that Rails's
+        # method refuses may be right.
         late = @skeleton.late(owner == @grouped ? @relation : owner, singleton, name)
         by = @model.replaced[name] if owner == @model.name && !singleton
         overloads = [LATE_CALL] if late || by
@@ -7116,7 +7206,7 @@ module Sigfactory
         end
 
         if late
-          @skeleton.leave_on(owner, "method #{"self." if singleton}#{name}", "#{late} may give it another body after the boot, so its arguments and result stay untyped")
+          @skeleton.leave_on(owner, "method #{"self." if singleton}#{name}", "#{late}, so its arguments and result stay untyped")
         end
         @skeleton.leave_on(owner, "method #{name}", "#{by} defines it, so the type Rails gives it does not hold") if by && !late
         @written << [owner, singleton, name]
@@ -7366,12 +7456,7 @@ module Sigfactory
 
       # Scopes are class methods, and a relation and a proxy answer them too.
       #: () -> Array[String]
-      def scope_names
-        enum_scopes = @model.enums.select(&:scopes).flat_map do |enum|
-          enum.values.flat_map { [Signatures.enum_method(enum, _1), "not_#{Signatures.enum_method(enum, _1)}"] }
-        end
-        (@model.scopes + enum_scopes).uniq
-      end
+      def scope_names = Signatures.scope_names(@model)
 
       # An association whose scope is a lambda runs it on the other model's
       # relation, so its columns are checked against that model. One with

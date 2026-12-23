@@ -4,6 +4,7 @@
 require "prism"
 require_relative "closed_world"
 require_relative "diagnosis"
+require_relative "next_values"
 require_relative "parameters"
 require_relative "redefined"
 
@@ -48,6 +49,12 @@ module Sigfactory
     # The type of an enumerator of pairs, which a Lazy does not have.
     TYPE = /\A::Enumerator\[\[/ #: Regexp
 
+    # The same, or a Lazy of pairs.
+    READS = /\A::Enumerator(?:::Lazy)?\[\[/ #: Regexp
+
+    # What a `for` goes through that yields one value at a time.
+    LISTS = [Prism::ArrayNode, Prism::HashNode, Prism::RangeNode].freeze #: Array[singleton(Prism::Node)]
+
     # @rbs @text: String
     # @rbs @calls: Hash[[Integer, String], Array[Parameters::Call]]
 
@@ -70,6 +77,41 @@ module Sigfactory
       @calls = calls.group_by { [_1.line, _1.name] }
     end
 
+    # The defs that hold a block that may take the pair for one value, each
+    # with the reason, and the lines of the calls and the instance variable
+    # writes in each: what the checker says of the parameter goes on into
+    # the block's value and every local. The rounds of body inference ask
+    # this, where a right call is no question and a wrong type is. So a call
+    # counts here on any enumerator of pairs, held in a local too, whoever
+    # defines its method, but one a Hash gives of its own, which hands on
+    # one Array.
+    #: () -> [Hash[Integer, String], Set[Integer]]
+    def misread
+      defs = {} #: Hash[Integer, String]
+      lines = Set.new #: Set[Integer]
+      queue = [[Prism.parse(@text).value, nil]] #: Array[[Prism::Node, Prism::Node?]]
+      while (pair = queue.shift)
+        node, around = pair
+        around = node if NextValues::SCOPES.any? { node.is_a?(_1) }
+        node.compact_child_nodes.each { queue << [_1, around] }
+        # The checker says no type of what a `for` goes through, so one that
+        # may be such an enumerator counts.
+        if node.is_a?(Prism::ForNode)
+          next if node.index.is_a?(Prism::MultiTargetNode) || LISTS.any? { node.collection.is_a?(_1) }
+
+          name = "for"
+        elsif node.is_a?(Prism::CallNode) && HANDS.include?(node.name.to_s) && takes_one?(node.block) && gives_pairs?(node)
+          name = node.name
+        else next
+        end
+
+        scope = around || node
+        defs[scope.location.start_line] ||= "the block of `#{name}` on line #{node.location.start_line} takes the first of two values, and the checker reads both"
+        NextValues.carriers(scope, scope, lines)
+      end
+      [defs, lines]
+    end
+
     # The text the checker is to read, or nil where it holds no such block.
     #: () -> String?
     def written
@@ -85,6 +127,40 @@ module Sigfactory
     end
 
     private
+
+    # Whether a block has one parameter, of any form, so that Ruby gives it
+    # the first of two values, or takes that one apart.
+    # @rbs block: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def takes_one?(block)
+      # A block made elsewhere may have one, and a symbol calls a method on
+      # the first with the second.
+      return !block.expression.is_a?(Prism::SymbolNode) if block.is_a?(Prism::BlockArgumentNode)
+      return false unless block.is_a?(Prism::BlockNode)
+
+      case (named = block.parameters)
+      when Prism::NumberedParametersNode then named.maximum == 1
+      when Prism::ItParametersNode then true
+      when Prism::BlockParametersNode
+        list = named.parameters or return false
+        [*list.requireds, *list.optionals, list.rest, *list.posts].compact.size == 1
+      else false
+      end
+    end
+
+    # Whether the checker reads an enumerator of pairs as the receiver of
+    # the call, other than one that a Hash gives of its own.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def gives_pairs?(node)
+      return false unless (@calls[[node.location.start_line, node.name.to_s]] || []).any? { _1.receiver_type.to_s.match?(READS) }
+
+      made = node.receiver
+      return true if !made.is_a?(Prism::CallNode) || PAIRS.include?(made.name.to_s)
+
+      rows = @calls[[made.location.start_line, made.name.to_s]] || []
+      rows.empty? || !rows.all? { _1.receiver_type.to_s.start_with?("::Hash[") }
+    end
 
     # The blocks on such an enumerator, each with the call that makes it and
     # the name of the call that takes the block.

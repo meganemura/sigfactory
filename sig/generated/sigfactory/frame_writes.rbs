@@ -113,6 +113,9 @@ module Sigfactory
     # : (Prism::CallNode, bool) -> bool
     def self.own_frame?: (Prism::CallNode, bool) -> bool
 
+    # A string with more ids than this is not read: each doubles its texts.
+    MOST_IDS: Integer
+
     # Whether what one `#{}` holds is a number: an Integer written there, or
     # the id of something where every id of the app is one.
     # @rbs body: Array[Prism::Node]?
