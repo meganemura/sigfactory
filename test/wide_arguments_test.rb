@@ -1,0 +1,78 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# An argument whose type is wider than what a query or a write takes. Each
+# call that is reported no more has one beside it that stays, with its words.
+class WideArgumentsTest < Minitest::Test
+  # What stands in a method, with what the check says of it.
+  HASHES = {
+    "attributes = { name: text }; Customer.create!(attributes)" => nil,
+    "attributes = { nmae: text }; Customer.create!(attributes)" => "Customer has no column nmae. Did you mean name?",
+    "Customer.create!(given)" => nil,
+    "Customer.new(given.merge(name: text))" => nil,
+    "Customer.new(given.merge(nmae: text))" => "Customer has no column nmae.",
+    "attributes = { name: text }; attributes[:nmae] = text; Customer.create(attributes)" => "Customer has no column nmae.",
+    "attributes = { name: text, token: text }; attributes.delete(:token); Customer.create!(attributes)" => nil,
+    "attributes = text ? { name: text } : { nmae: text }; Customer.create!(attributes)" => "Customer has no column nmae.",
+    "attributes = { name: text }; Customer.first!.update!(attributes)" => nil,
+    "attributes = { name: text }; Order.first!.update!(attributes)" => "Order has no column name.",
+    "attributes = { name: text }; Customer.first!.update_columns(attributes)" => nil,
+    "attributes = { name: text }; Order.first!.update_columns(attributes)" => "Order has no column name.",
+    "Customer.where(given)" => nil,
+    "Customer.where.not(given)" => nil,
+    "Customer.find_or_create_by!(given)" => nil,
+    "filters = { emial: text }; Customer.find_by(filters)" => "Customer has no column emial.",
+    "attributes = { total: \"x\".to_sym }; Order.new(attributes)" => "Order.total takes Money or Integer, not Symbol.",
+    "attributes = { customer: Customer.first!, note: text }; Order.new(attributes)" => nil,
+    "sorted = { total: :desc }; Order.order(sorted)" => nil,
+    "sorted = { totl: :desc }; Order.order(sorted)" => "Order has no column totl.",
+    "Customer.create!(given, given)" => "Cannot find compatible overloading",
+    "Customer.create!({ nmae: text })" => "Customer has no column nmae.",
+    "Customer.create!(%w[a b].map { |one| { name: one, email: text } })" => nil,
+    "Customer.create!(%w[a b].map { |one| { nmae: one, email: text } })" => "Customer has no column nmae.",
+    "Customer.new([{ name: text, email: text }])" => "Cannot find compatible overloading"
+  }.freeze
+
+  NAMES = {
+    "Order.where(status: \"PAID\".downcase)" => nil,
+    "Order.where(status: \"paid\".to_sym)" => nil,
+    "Order.where(status: \"padi\".to_sym)" => "Order.status takes",
+    "Order.where(status: %w[PAID].map(&:downcase))" => nil,
+    "Order.where(status: \"PAID\".downcase, total: \"x\".to_sym)" => "Order.total takes Money or Integer, not Symbol.",
+    "Order.where(status: \"PAID\".downcase, totl: 5)" => "Order has no column totl.",
+    "Order.where(status: \"PAID\".length)" => "Order.status takes",
+    "Order.first!.update!(status: \"PAID\".downcase)" => nil,
+    "Order.first!.update!(status: \"PAID\".downcase, total: nil)" => "Cannot find compatible overloading",
+    "Order.first!.status = \"PAID\".downcase" => nil,
+    "Order.first!.status = \"PAID\".length" => "Cannot pass a value of type `::Integer`",
+    "state = \"padi\"; Order.first!.status = state" => "Cannot pass a value of type `::String`",
+    "Order.order(\"total\".to_sym => :desc)" => nil,
+    "Order.order(\"totl\".to_sym => :desc)" => "Cannot pass a value of type `::Symbol`",
+    "Order.order(\"TOTAL\".downcase => :dsc)" => "Cannot pass a value of type `::Symbol`",
+    "Order.order(created_at: \"DESC\".downcase)" => nil,
+    "Painter.new.paint(\"RED\".downcase)" => "Cannot pass a value of type `::String`"
+  }.freeze
+
+  def said(calls)
+    body = calls.keys.each_with_index.map { |code, index| "  def self.call#{index}(text, **given) = (#{code})\n" }.join
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "app/models/holder.rb"), "class Holder\n#{body}end\n")
+      File.write(File.join(dir, "app/models/painter.rb"), "class Painter\n  def paint(color) = color\nend\n")
+      File.write(File.join(dir, "sig/painter.rbs"), "class Painter\n  def paint: (\"red\" | \"blue\" color) -> String\nend\n")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "app/models/holder.rb")
+      lines = out.lines.filter_map { [Integer($1) - 2, $2] if _1 =~ /\Aapp\/models\/holder\.rb:(\d+):\d+: \[\w+\] (.*)/ }
+      calls.keys.each_with_index.to_h { |code, index| [code, lines.select { _1.first == index }.map(&:last)] }.then { [_1, out + err] }
+    end
+  end
+
+  def assert_said(calls)
+    found, out = said(calls)
+    assert_equal calls, calls.to_h { |code, words| [code, found[code].empty? ? nil : (words && found[code].find { _1.start_with?(words) } ? words : found[code])] }, out
+  end
+
+  def test_a_hash_from_a_variable_is_refused_only_for_a_name_the_text_shows = assert_said(HASHES)
+
+  def test_a_text_for_a_list_of_names_is_refused_only_where_none_can_fit = assert_said(NAMES)
+end

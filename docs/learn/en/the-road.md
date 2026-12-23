@@ -187,7 +187,7 @@ It is not at 1.0 yet, so it can be wrong.
 - Nobody knows yet when it will reach the goal.
 :::
 
-**Haru**: Thank you for reading to the end.
+**Haru**: Thank you for reading to the end. If you want more of RBS, go on to the [extra chats](bot-and-top.md).
 
 **Haru**: :thanks:
 
