@@ -6,7 +6,7 @@
 # `sigfactory check` reports in a def that ran is a false finding. Each
 # block stands once more with a mistake in it, which has to stay reported.
 #
-#   SIGFACTORY=<checkout> ruby noted_code.rb FOLDER    # SIGNED=0: the defs give `untyped`
+#   SIGFACTORY=<checkout> ruby noted_code.rb FOLDER    # SIGNED=0: the defs give `untyped`, SIGNED=no: no signature has them
 require "fileutils"
 require "json"
 require "open3"
@@ -91,8 +91,8 @@ from = code.lines.size + 1
 wrong_at = wrong.map { |text| (code.lines.size + 1).tap { code << text } }
 code << "end\nclass Low < Q\n  def low = 3\nend\n"
 File.write(File.join(folder, "lib/a.rb"), code)
-signed = ENV["SIGNED"] != "0"
-File.write(File.join(folder, "sig/a.rbs"), "#{SIG}#{cases.each_with_index.map { |(_, after), n| "  def c#{n}: () -> #{signed ? AFTER.fetch(after).last : "untyped"}\n" }.join}#{wrong.each_index.map { "  def w#{_1}: () -> untyped\n" }.join}end\n")
+signed = ENV.fetch("SIGNED", "1")
+File.write(File.join(folder, "sig/a.rbs"), "#{SIG}#{cases.each_with_index.map { |(_, after), n| "  def c#{n}: () -> #{signed == "1" ? AFTER.fetch(after).last : "untyped"}\n" unless signed == "no" }.join}#{wrong.each_index.map { "  def w#{_1}: () -> untyped\n" unless signed == "no" }.join}end\n")
 File.write(File.join(folder, "Steepfile"), "target(:lib) { signature \"sig\"; check \"lib\" }\n")
 File.write(File.join(folder, "a.gemspec"), "Gem::Specification.new { |it| it.name = \"a\"; it.version = \"1\"; it.summary = \"a\"; it.authors = [\"a\"]; it.files = [] }\n")
 load File.join(folder, "lib/a.rb")
