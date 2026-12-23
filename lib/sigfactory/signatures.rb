@@ -4585,6 +4585,11 @@ module Sigfactory
         end
       end
 
+      # The names of the methods that the app's files define on the class.
+      # @rbs owner: String
+      #: (String) -> Array[String]
+      def own_names(owner) = namespace_named(owner)&.defined_methods.to_a.map(&:name)
+
       # Why the texts do not show every write of an attribute, nil where they
       # may: what its class, a class below, or a module of either defines.
       # @rbs space: Facts::Namespace

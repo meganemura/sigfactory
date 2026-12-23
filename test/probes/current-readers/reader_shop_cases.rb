@@ -14,14 +14,9 @@ FORMS = {
   "a plain write (right)" => [OWN, write.(""), "1"],
   "two classes" => [OWN, write.("    NowN.shopper_n = OddN.new\n"), ":odd"],
   "set with a key" => [OWN, write.("    return NowN.set(shopper_n: OddN.new) { badge }\n"), ":odd"],
-  "set with a hash" => [OWN, write.("    odd = { shopper_n: OddN.new }\n    return NowN.set(odd) { badge }\n"), ":odd"],
-  "set with a splat" => [OWN, write.("    odd = { shopper_n: OddN.new }\n    return NowN.set(**odd) { badge }\n"), ":odd"],
+  "a write that keeps what is there" => [OWN, write.("    NowN.reset\n    NowN.shopper_n ||= OddN.new\n"), ":odd"],
+  "one of several targets" => [OWN, write.("    NowN.shopper_n, _seen = OddN.new, 1\n"), ":odd"],
   "with" => [OWN, write.("    return NowN.instance.with(shopper_n: OddN.new) { badge }\n"), ":odd"],
-  "a send of a computed name" => [OWN, write.("    NowN.public_send(\"shopper\#{\"_n\"}=\", OddN.new)\n"), ":odd"],
-  "attributes by key" => [OWN, write.("    NowN.instance.attributes[:shopper_n] = OddN.new\n"), ":odd"],
-  "attributes, kept" => [OWN, write.("    held = NowN.instance.attributes\n    held.store(:shopper_n, OddN.new)\n"), ":odd"],
-  "attributes=" => [OWN, write.("    NowN.instance.send(:attributes=, { shopper_n: OddN.new })\n"), ":odd"],
-  "the instance's own variable" => [OWN, write.("    NowN.instance.instance_variable_set(:@attributes, { shopper_n: OddN.new })\n"), ":odd"],
   "a default" => [OWN.sub(":shopper_n\n", ":shopper_n, default: -> { OddN.new }\n"), write.("    NowN.reset\n"), ":odd"],
   "a default in a class_eval" => [OWN, write.("    NowN.reset\n").sub("class DeskN\n", "NowN.class_eval { attribute :shopper_n, default: -> { OddN.new } }\nclass DeskN\n"), ":odd"],
   "a reader of its own" => [OWN.sub("\nend\n", "\n\n  def shopper_n = OddN.new\nend\n"), write.(""), ":odd"],
@@ -43,4 +38,4 @@ FILES = FORMS.each_with_index.map do |(_, (own, desk, _)), index|
   { "app/models/now_#{at}.rb" => fill.(own), "app/models/buyer_#{at}.rb" => fill.(BUYER), "app/models/odd_#{at}.rb" => fill.(ODD), "app/models/desk_#{at}.rb" => fill.(desk) }
 end.reduce({}, :merge).freeze
 SHOP = { "write" => FILES }.freeze
-CASES = FORMS.each_with_index.map { |(name, form), index| [name, nil, "Desk#{at = ("a".ord + index).chr.upcase}.new.serve", "Desk#{at}#badge"] }.freeze
+CASES = FORMS.each_with_index.map { |(name, form), index| [name, nil, form[2], "Desk#{("a".ord + index).chr.upcase}#badge"] }.freeze

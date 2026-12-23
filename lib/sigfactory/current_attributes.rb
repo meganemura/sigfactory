@@ -64,6 +64,21 @@ module Sigfactory
     # The methods that write the attributes that their keywords name.
     BY_KEYWORD = %w[set with].freeze #: Array[String]
 
+    # What the texts may call on the class besides its attributes and its
+    # own methods. Any other call may hand out the one instance, or define
+    # the reader again.
+    ON_CLASS = %w[set with reset resets before_reset after_reset reset_all].freeze #: Array[String]
+
+    # The statements of the class's own body that write no attribute and
+    # define no reader or writer of one that current_open does not see.
+    IN_BODY = %w[attribute delegate resets before_reset after_reset private protected public].freeze #: Array[String]
+
+    # What a method of the class may call on itself to reach the store of
+    # its attributes, or to hand itself out.
+    ON_SELF = %w[attributes attributes= send __send__ public_send method public_method instance_eval instance_exec instance_variable_get
+                 instance_variable_set remove_instance_variable instance_variables define_singleton_method singleton_class extend class instance
+                 itself tap then yield_self binding eval dup clone].freeze #: Array[String]
+
     LEFT = "so sigfactory leaves it untyped" #: String
 
     # The methods of a Hash that read it and give another value, never
@@ -107,6 +122,93 @@ module Sigfactory
       end
       handing = writers.select { |_, each| each == [true] }.keys.group_by(&:first).transform_values { |each| each.to_set(&:last) }
       (names.keys | handing.keys).to_h { |owner| [owner, Stated.new(names: names.fetch(owner, Set.new), handing: handing.fetch(owner, Set.new))] }
+    end
+
+    # Where a text does with a class of these attributes something other than
+    # read, write, and call what the class itself defines, by class. The one
+    # instance holds its attributes in a Hash, so code that gets hold of it
+    # may write any of them with no writer, and code that opens the class by
+    # a block may define the reader again or state a default. The class is
+    # known by the last name of its path, as every mention of it ends.
+    # @rbs texts: Hash[String, String]
+    # @rbs known: Hash[String, Set[String]] -- the names of each class's attributes and own methods
+    #: (Hash[String, String], Hash[String, Set[String]]) -> Hash[String, String]
+    def self.loose(texts, known)
+      found = {} #: Hash[String, String]
+      last = known.keys.group_by { _1.split("::").last.to_s }
+      mention = /\b(?:#{Regexp.union("CurrentAttributes", *last.keys)})\b/
+      texts.each do |path, text|
+        next unless text.match?(mention)
+
+        pending = [[Prism.parse(text).value, nil, nil]] #: Array[[Prism::Node, Prism::Node?, Prism::Node?]]
+        pending.each do |node, parent, above|
+          name = node.name.to_s if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+          at = "line #{node.location.start_line} of #{path}"
+          if name == "CurrentAttributes" && !parent.is_a?(Prism::ClassNode) && !(parent.is_a?(Prism::CallNode) && parent.name == :reset_all)
+            known.each_key { found[_1] ||= "#{at} takes the class of every such class" }
+          end
+          last.fetch(name.to_s, []).each do |owner|
+            found[owner] ||= "#{at} does more with #{owner} than read and write it" unless plain_mention?(node, parent, above, known.fetch(owner))
+          end
+          if node.is_a?(Prism::ClassNode) && (owners = last[node.constant_path.slice.split("::").last.to_s])
+            line = own_reach(node)
+            owners.each { found[_1] ||= "line #{line} of #{path} may reach every attribute of #{_1}" } if line
+          end
+          pending.concat(node.compact_child_nodes.map { [_1, node, parent] })
+        end
+      end
+      found
+    end
+
+    # Whether a mention of the class only names it to read an attribute, to
+    # write one, to call a method of its own, or to open its body.
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    # @rbs above: Prism::Node?
+    # @rbs known: Set[String]
+    #: (Prism::Node, Prism::Node?, Prism::Node?, Set[String]) -> bool
+    def self.plain_mention?(node, parent, above, known)
+      case parent
+      when Prism::ClassNode then node.equal?(parent.constant_path)
+      when Prism::ConstantPathNode then true
+      when Prism::CallNode
+        name = parent.name.to_s
+        return false unless node.equal?(parent.receiver) && !parent.block.is_a?(Prism::BlockArgumentNode)
+        # What reset gives back is the Hash that holds the attributes.
+        return above.is_a?(Prism::StatementsNode) if name.start_with?("reset") && name != "resets"
+
+        known.include?(name) || ON_CLASS.include?(name)
+      when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode, Prism::CallTargetNode
+        known.include?((parent.is_a?(Prism::CallTargetNode) ? parent.name : parent.read_name).to_s.delete_suffix("="))
+      else false
+      end
+    end
+
+    # The first line of the class's own body that may write an attribute by
+    # a key, hand its object out, or define a method by a call, nil when
+    # none does.
+    # @rbs node: Prism::ClassNode
+    #: (Prism::ClassNode) -> Integer?
+    def self.own_reach(node)
+      body = node.body
+      return unless body
+
+      pending = [[body, node, false]] #: Array[[Prism::Node, Prism::Node, bool]]
+      pending.each do |each, parent, inside|
+        case each
+        when Prism::ClassNode, Prism::ModuleNode then next
+        when Prism::SingletonClassNode, Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode
+          return each.location.start_line if each.is_a?(Prism::SingletonClassNode) || each.name == :@attributes
+        when Prism::SelfNode
+          return each.location.start_line unless parent.is_a?(Prism::DefNode) || (parent.is_a?(Prism::CallNode) && parent.receiver.equal?(each))
+        when Prism::CallNode
+          own = each.receiver.nil? || each.receiver.is_a?(Prism::SelfNode)
+          return each.location.start_line if own && (inside ? ON_SELF.include?(each.name.to_s) : !IN_BODY.include?(each.name.to_s))
+        end
+        within = inside || each.is_a?(Prism::DefNode) || each.is_a?(Prism::BlockNode)
+        pending.concat(each.compact_child_nodes.map { [_1, each, within] })
+      end
+      nil
     end
 
     # Whether a writer starts with a `super` that hands its value on, and

@@ -4562,6 +4562,11 @@ module Sigfactory
       # like NIL_SIGNATURE. Both are empty until a round fills them, and in
       # a plain project they stay so.
       current = plain? ? [] : writer.current_attributes(CurrentAttributes.stated(every_text.values)) #: Array[CurrentAttributes::Attribute]
+      unless current.empty?
+        answered = current.group_by { _1.owner.delete_prefix("::") }.to_h { |owner, each| [owner, each.flat_map { |one| [one.name, "#{one.name}="] }.to_set.merge(writer.own_names(owner))] }
+        reached_past = CurrentAttributes.loose(every_text, answered)
+        current = current.map { |each| (why = reached_past[each.owner.delete_prefix("::")]) && each.open.nil? ? each.with(open: why) : each }
+      end
       current_reads = current.empty? ? [] : texts.flat_map { |path, text| CurrentAttributes.read_only_lines(path, text) } #: Array[[String, Integer]]
       current_rows = [] #: Array[Results::Decision]
       current_marks = "" #: String

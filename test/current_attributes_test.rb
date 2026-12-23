@@ -94,4 +94,17 @@ class CurrentAttributesTest < Minitest::Test
     ["def shopper=(one)\n  super(one.to_s)\nend", "def shopper=(one)\n  one = 1\n  super\nend", "def shopper=(one)\n  super\n  super(1)\nend", "def shopper=(one)\n  super if one\nend", "def shopper=(one)\nend",
      "def shopper=(one, two = 1)\n  super(one)\nend", "def self.shopper=(one)\n  super\nend", "def shopper=(one) = super\ndef shopper=(one) = 1"].each { |line| assert_empty said.(line).last, line }
   end
+
+  def test_what_may_reach_the_one_instance_opens_the_class
+    head = "class Current < ActiveSupport::CurrentAttributes\n  attribute :shopper\n"
+    loose = ->(**texts) { C.loose(texts.transform_keys(&:to_s), { "Current" => Set["shopper", "shopper=", "shop"] })["Current"] }
+    ["Current.shopper", "Current.shopper = 1", "Current.shopper ||= 1", "Current.shopper, one = 1, 2", "Current.set(shopper: 1) { go }", "Current.shop", "Current.reset", "Current::LIMIT", "\"Current\"",
+     "ActiveStorage::Current.set(url_options: {}) { go }", "ActiveSupport::CurrentAttributes.reset_all"].each { |line| assert_nil loose.(a: line), line }
+    ["Current.instance", "Current.attributes", "keep(Current)", "one = Current", "Current.reset[:shopper] = 1", "one = Current.reset", "Current.class_eval { attribute :shopper, default: 1 }", "Current.prepend(Loud)",
+     "Current.define_method(\"shop\#{1}\") { 1 }", "class Low < Current\nend", "[Current].each { _1.instance }", "Current.send(:shopper)", "Current.stubs(:shopper)", "Current.set(shopper: 1, &:instance)", "Current.shopper(&Current)",
+     "ActiveSupport::CurrentAttributes.descendants.each { go(_1) }", "::Current.instance"].each { |line| assert_includes loose.(a: line).to_s, "line 1 of a", line }
+    ["def shop = Account.first", "def shopper=(one)\n  super\n  self.other = one.name\nend", "resets { self.shopper = nil }", "delegate :name, to: :shopper", "private", "def self.shop = new_shop"].each { |body| assert_nil loose.(a: "#{head}#{body}\nend"), body }
+    ["def shop = attributes[:shopper] = 1", "def shop = self", "def shop = keep(self)", "def shop = @attributes", "include Loud", "class << self\nend", "define_method(:shop) { 1 }", "def shop = send(\"shopper=\", 1)",
+     "resets { attributes.clear }"].each { |body| assert_includes loose.(a: "#{head}#{body}\nend").to_s, "line 3 of a may reach", body }
+  end
 end
