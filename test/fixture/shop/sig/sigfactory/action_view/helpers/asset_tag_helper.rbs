@@ -19,7 +19,7 @@ module ::ActionView::Helpers::AssetTagHelper
   def image_decoding=: (untyped val) ?{ (untyped) -> untyped } -> untyped
   def image_loading: () ?{ (untyped) -> untyped } -> untyped
   def image_loading=: (untyped val) ?{ (untyped) -> untyped } -> untyped
-  def image_tag: (untyped source, ?untyped options) ?{ (untyped) -> untyped } -> untyped
+  def image_tag: (untyped source, ?untyped options) -> ::ActiveSupport::SafeBuffer
   def javascript_include_tag: (*untyped sources) ?{ (untyped) -> untyped } -> untyped
   private def multiple_sources_tag_builder: (untyped type, untyped sources) ?{ (untyped) -> untyped } -> untyped
   def picture_tag: (*untyped sources) ?{ (untyped) -> untyped } -> untyped

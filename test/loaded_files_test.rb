@@ -12,6 +12,9 @@ class LoadedFilesTest < Minitest::Test
 
   def test_data_and_prose_are_no_code
     refute Sigfactory::LoadedFiles.code?(%({"name": "shop", "ports": [80, 443], "open": true}\n))
+    refute Sigfactory::LoadedFiles.code?(%({"ignored": [{"note": null, "line": 3}]}\n))
+    refute Sigfactory::LoadedFiles.code?('{"code": "class_eval(\\"def #{name}\\n\\")", "note": null}')
+    assert Sigfactory::LoadedFiles.code?('["#{Box.new}"]')
     refute Sigfactory::LoadedFiles.code?("# notes\n\n42\n")
     refute Sigfactory::LoadedFiles.code?("The shop opens at nine.\nIt closes at five.\n")
     refute Sigfactory::LoadedFiles.code?("")
@@ -29,6 +32,16 @@ class LoadedFilesTest < Minitest::Test
   end
 
   # The one list of the files that no check reads.
+  # A literal that only ends a name does not say which file runs.
+  def test_a_load_spells_a_file_only_where_the_text_gives_the_whole_name
+    ['require_relative stem + ".rb"', 'load %w[tmp special].join("_")', 'load "#{name}.rb"', 'load parts.join("/")', 'require_relative "tmp/" + stem + ".rb"'].each do |code|
+      assert Sigfactory::LoadedFiles.unspelled?(code), code
+    end
+    ['load "special.rb"', 'load Rails.root.join("special.rb")', 'load Rails.root + "special.rb"', 'load folder + "/special.rb"', 'load File.join(folder, "special.rb")', 'load "#{folder}/special.rb"'].each do |code|
+      refute Sigfactory::LoadedFiles.unspelled?(code), code
+    end
+  end
+
   def test_other_texts_hold_every_file_that_ruby_would_run
     Dir.mktmpdir do |dir|
       late = "Time.singleton_class.prepend(OddZone)\n"
@@ -47,6 +60,20 @@ class LoadedFilesTest < Minitest::Test
       others = Sigfactory::Workspace.new(dir).other_texts(["app/models/shelf.rb"])
       assert_equal %w[config/limits lib/factory.rules log/later.rules tmp/late.rb], others.keys.sort
       assert_equal late, others["lib/factory.rules"]
+    end
+  end
+
+  def test_a_listing_reaches_a_folder_that_no_text_spells
+    ["tmp/**/*.rules", "**/*.rules"].each do |pattern|
+      Dir.mktmpdir do |dir|
+        Probe.write(dir, "app/models/shelf.rb", "load Rails.root.join('tmp/loader.rb')\n")
+        Probe.write(dir, "tmp/loader.rb", "Dir['#{pattern}'].each { |file| load file }\n")
+        Probe.write(dir, "tmp/generated/deep/count.rules", "GiftCoupon.define_singleton_method(:count) { 'local' }\n")
+        Probe.write(dir, "tmp/generated/server.pid", "4321\n")
+        Probe.write(dir, "log/shop.log", "puts :shop\n")
+        others = Sigfactory::Workspace.new(dir).other_texts(["app/models/shelf.rb"])
+        assert_equal %w[tmp/generated/deep/count.rules tmp/loader.rb], others.keys.sort, pattern
+      end
     end
   end
 end

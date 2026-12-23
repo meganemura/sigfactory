@@ -24,6 +24,7 @@ module Sigfactory
     # @rbs @methods: Array[FalseSignatures::Claims::Method]
     # @rbs @written: Array[[String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool]]
     # @rbs @method_names: Set[String]?
+    # @rbs @library: Set[String]
 
     # A signature file that does not parse. Writing past it would declare
     # what it may already declare a second time.
@@ -36,10 +37,12 @@ module Sigfactory
     # How the cache spells a member's kind.
     # A member is a method of each kind, a constant, a type alias, or a
     # module or an interface the declaration includes or extends, by the
-    # name written.
+    # name written. A pure one is a reader that the checker takes to give the
+    # same value twice: an attribute, or a method annotated so. One that takes
+    # a block has no overload without one.
     KINDS = { "instance" => :instance, "singleton" => :singleton, "constant" => :constant, "type" => :type, "include" => :include, "extend" => :extend,
               "prepend" => :prepend, "variable" => :variable, "returns_self" => :returns_self, "mentions_self" => :mentions_self, "alias" => :alias,
-              "overloads" => :overloads, "private" => :private }.freeze #: Hash[String, Symbol]
+              "overloads" => :overloads, "private" => :private, "pure" => :pure, "takes_block" => :takes_block }.freeze #: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
     # @rbs root: String
@@ -173,6 +176,7 @@ module Sigfactory
     # whether it is an alias, and its members.
     def initialize #: void
       @entries = {} #: Hash[String, Hash[Symbol, untyped]]
+      @library = Set.new #: Set[String]
       @namespaces = [] #: Array[FalseSignatures::Claims::Namespace]
       @constants = [] #: Array[FalseSignatures::Claims::Constant]
       @methods = [] #: Array[FalseSignatures::Claims::Method]
@@ -198,6 +202,7 @@ module Sigfactory
     #: (Hash[String, Hash[Symbol, untyped]]) -> self
     def absorb(others)
       @method_names = nil
+      @library.merge(others.keys)
       others.each do |name, other|
         params = [] #: Array[String]
         entry = @entries[name] ||= { type_params: params, superclass: false, self_type: false, alias: false, module: false, members: Set.new }
@@ -249,6 +254,12 @@ module Sigfactory
     #: (String) -> bool
     def declared?(name) = @entries.key?(name)
 
+    # Whether the signatures of a library declare the name, whatever the
+    # app's own files add to it.
+    # @rbs name: String
+    #: (String) -> bool
+    def library?(name) = @library.include?(name)
+
     # Every class and module the declarations name.
     #: () -> Array[String]
     def names = @entries.keys.sort
@@ -286,6 +297,33 @@ module Sigfactory
     # @rbs member: String
     #: (String, Symbol, String) -> bool
     def member?(name, kind, member) = @entries.dig(name, :members)&.include?([kind, member]) || false
+
+    # The readers whose value the checker takes to stand until it sees a
+    # change, as it names what a call reached (`::URI::Generic#host`), with
+    # their aliases.
+    #: () -> Set[String]
+    def pure
+      @entries.each_with_object(Set.new) do |(name, entry), found|
+        own = entry[:members].filter_map { |kind, member| member if kind == :pure }
+        next if own.empty?
+
+        renamed = entry[:members].filter_map { |kind, member| member.split(" ") if kind == :alias }
+        renamed.each { |given, kept| own << "##{given}" if own.include?("##{kept}") }
+        own.each { found << "::#{name.delete_prefix("::")}#{_1}" }
+      end
+    end
+
+    # The names that some class, module, or interface declares with a block in
+    # every overload, as `transaction`, with their aliases. A checker takes no
+    # such method where an interface asks for one that may be called without a
+    # block, though Ruby runs it with the block that the code gives.
+    #: () -> Set[String]
+    def taking_blocks
+      members = @entries.each_value.flat_map { _1[:members].to_a } #: Array[[Symbol, String]]
+      names = members.filter_map { |kind, member| member if kind == :takes_block }.to_set
+      members.each { |kind, member| names << member.split(" ").fetch(0) if kind == :alias && names.include?(member.split(" ").fetch(1)) }
+      names
+    end
 
     # Whether any class, module, or interface declares a method of the
     # name. A library may call a method of a name it declares on any
@@ -562,11 +600,13 @@ module Sigfactory
         # method its own parameters with the receiver read as the record:
         # RBS::Test asks that Ruby's parameter list can take each overload.
         members << [:overloads, "#{member.name} #{member.overloads.map(&:method_type).join("\n | ")}"] if selfish && !member.overloading? && member.kind == :instance
+        members << [:takes_block, member.name.to_s] if !member.overloading? && !member.overloads.empty? && member.overloads.all? { _1.method_type.block&.required }
         visibility = member.visibility || (member.kind == :singleton ? :public : section)
         members << [:private, member.name.to_s] if visibility == :private && member.kind != :singleton
+        kinds.each { members << [:pure, "#{_1 == :singleton ? "." : "#"}#{member.name}"] } if [member, *member.overloads].any? { |each| each.annotations.any? { _1.string == "pure" } }
       when RBS::AST::Members::AttrReader, RBS::AST::Members::AttrWriter, RBS::AST::Members::AttrAccessor
         name = member.name.to_s
-        members << [member.kind, name] unless member.is_a?(RBS::AST::Members::AttrWriter)
+        members << [member.kind, name] << [:pure, "#{member.kind == :singleton ? "." : "#"}#{name}"] unless member.is_a?(RBS::AST::Members::AttrWriter)
         members << [member.kind, "#{name}="] unless member.is_a?(RBS::AST::Members::AttrReader)
         # An attribute declares its instance variable too, unless it says
         # it has none.

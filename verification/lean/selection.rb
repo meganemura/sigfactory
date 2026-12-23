@@ -57,7 +57,9 @@ module VerifiedGeneration
     def observed_facts = @inputs.first
     def observed_namespace(owner) = namespace_of(owner)
 
-    def model_for(owner) = @inputs.first.model(owner)
+    # Use the column and association inputs after late changes, before
+    # registry overloads are assembled. Keep @inputs raw for fresh replays.
+    def model_for(owner) = @facts.model(owner)
 
     def made_for_model?(owner, singleton) = model_made?(owner, singleton)
 
@@ -157,10 +159,11 @@ module VerifiedGeneration
       # Availability includes lookup checks outside the formal model.
       shape = nil if member.answered_by && a&.ahead&.any? { _1.kind == "class" }
       shape = nil if displaced_call(member, answers, originals)
-      # The association may extend the relation, so the file leaves the
-      # name untyped. That refusal is outside the formal model, the same
-      # way a displaced lookup is: the observed shape is missing, and Lean
-      # then treats the row as ineligible.
+      # Something may extend the relation, or it is of a class the type
+      # does not name, so the file leaves the name untyped. That refusal is
+      # outside the formal model, the same way a displaced lookup is: the
+      # observed shape is missing, and Lean then treats the row as
+      # ineligible.
       shape = nil if extended_relation_member(member)
       # So is the refusal of a read whose scope may group or select.
       shape = nil if scope_refusal(member)
@@ -185,6 +188,9 @@ module VerifiedGeneration
       @rounds << types.dup if @rounds.last&.size != types.size
       super
     end
+
+    # What stands ahead of the answer where a checked call can reach it.
+    def reached(answer) = reached_ahead(answer)
 
     def entry(ahead, method)
       name = ahead.name
@@ -481,7 +487,7 @@ module VerifiedGeneration
           keys.key?(dep) ? dep : answered.fetch([member.owner, dep], dep)
         end
       end
-      ahead = writer.answers.select { _1.owner == owner && _1.name == name }.flat_map(&:ahead)
+      ahead = writer.answers.select { _1.owner == owner && _1.name == name }.flat_map { writer.reached(_1) }
       entries = ahead.map { writer.entry(_1, name) }
       "(#{key.to_json}, #{deps.to_json}, [#{entries.join(",")}], #{initial.fetch([owner, name], "").to_json})"
     end

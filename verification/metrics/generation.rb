@@ -11,7 +11,11 @@ module Dashboard
     return "Unavailable" unless total.is_a?(Integer) && typed.is_a?(Integer) && typed.between?(0, total)
     return "No slots" if total.zero?
 
-    "<strong>#{format('%.2f%%', 100.0 * typed / total)}</strong><span>#{typed} / #{total}</span>"
+    # Never added to the share: these have no class, only the methods the
+    # app's code asks of them.
+    needed = count["interface"].to_i
+    more = needed.positive? ? "<span>+ #{needed} by interface only</span>" : ""
+    "<strong>#{format('%.2f%%', 100.0 * typed / total)}</strong><span>#{typed} / #{total}</span>#{more}"
   end
 
   def self.generation_table(samples, setting)
@@ -38,6 +42,16 @@ module Dashboard
       <div class="wide"><table class="applications generation"><thead><tr><th>App · revision</th>
       #{COLUMNS.map { "<th>#{_1}</th>" }.join}</tr></thead><tbody>#{rows.join}</tbody></table></div>
     HTML
+  end
+
+  # Said only where a table shows such a count.
+  def self.interface_note(samples)
+    shown = samples.values.compact.any? do |sample|
+      %w[default body interfaces].any? { |setting| COLUMNS.any? { sample.dig(setting, _1.downcase.sub("returns", "results"), "interface").to_i.positive? } }
+    end
+    return "" unless shown
+
+    "<p><strong>By interface only</strong> counts places where no class is known, and the signature names the methods the value needs. The share does not include them.</p>"
   end
 
   def self.generate(samples, preliminary, history = [])
@@ -93,6 +107,10 @@ module Dashboard
         <details class="trend"><summary>Experiment · infer types from method bodies</summary>
         <p>The same applications with <code>Sigfactory.infer_types = true</code>. These measurements stay separate from the defaults.</p>
         #{generation_table(samples, "body")}</details>
+        <details class="trend" open><summary>Experiment · add interfaces for parameters</summary>
+        <p>The same again with <code>SIGFACTORY_INTERFACES=1</code>, which is off unless you set it. A parameter whose class no call settles gets an RBS interface: the methods that every run of its method's body calls on it. <a href="./learn/what-it-needs.html">A short chat</a> shows one (<a href="./learn/ja/what-it-needs.html" lang="ja">日本語</a>).</p>
+        #{generation_table(samples, "interfaces")}</details>
+        #{interface_note(samples)}
         #{coverage(history)}
         <p>Default skeletons preserve method shapes. To fill in parameters we need evidence about callers. Dynamic dispatch can hide those callers, and a later write can invalidate a field type. Tracking these dependencies is an open research problem.</p>
         <a href="#{REPOSITORY}/blob/main/docs/research/2026-12/21-pages.md">Counting rules and limitations</a> ·

@@ -55,6 +55,16 @@ module Sigfactory
       def members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread ]
     end
 
+    # The methods a typed call reached. The checkers write the places of a
+    # tuple and the keys of a record as methods of their own and name no
+    # declaration for them, though Array or Hash answers the call, and a
+    # definition of the code may stand in place of theirs (ReplacedCalls).
+    # @rbs reached: Array[String]
+    # @rbs name: String
+    # @rbs type: String?
+    # : (Array[String], String, String?) -> Array[String]
+    def self.answered: (Array[String], String, String?) -> Array[String]
+
     # A name found in the text of the checked code: a symbol or a string
     # that something may call by name ("symbol", "string"), or a call of
     # the send family whose name is no literal ("dynamic", or "public" when
@@ -251,11 +261,59 @@ module Sigfactory
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
+    # @rbs elsewhere: Elsewhere?
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
     # @rbs new_shape: bool
-    # : (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Call], Array[Name], ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool) -> Array[Decision]
+    # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
+    # : (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?fitted: Array[[Regexp, String]]?) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?fitted: Array[[ Regexp, String ]]?) -> Array[Decision]
+
+    # Research, on only with SIGFACTORY_SPELLED_CALLERS=1: what the
+    # parameters of a private method take for granted, which a run can
+    # withdraw. A call by a computed name (a send of a value, a string with
+    # an interpolation run as code) may reach any method, so one such line
+    # anywhere leaves every private method of the app open. The premise
+    # says that none of them reaches a private method whose name no text
+    # spells. What a text does spell still opens the method: its name as a
+    # symbol or a string, in a file the check does not read too, and an
+    # interpolated string or symbol that its name fits (Parameters.fitted).
+    # A type the callers do not all give stays untyped as before.
+    SPELLED_CALLERS: String
+
+    # The texts that hold an interpolated string or symbol, or a word of
+    # one, that some name fits: each as a pattern with its place, in which
+    # an interpolation stands for any part of a name. An interpolation
+    # with no part of a name beside it spells nothing, and is the
+    # premise's to answer for.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Array[[Regexp, String]]
+    def self.fitted: (Hash[String, String]) -> Array[[ Regexp, String ]]
+
+    # The words of an interpolated string that may name a method, with a
+    # null character where a value is put in.
+    # @rbs parts: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Array[String]
+    def self.spelled_words: (Array[Prism::Node]) -> Array[String]
+
+    # The text of an interpolated string with a null character where a
+    # value is put in, and a space for one the text writes itself.
+    # @rbs parts: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> String
+    def self.filled: (Array[Prism::Node]) -> String
+
+    # The names a run reads under the premise: a computed name is left
+    # out, and code in a string counts for the words it spells.
+    # @rbs names: Array[Name]
+    # : (Array[Name]) -> Array[Name]
+    def self.spelled: (Array[Name]) -> Array[Name]
+
+    # Why a name put together from the texts may be the method's, nil when
+    # none fits it.
+    # @rbs method: Method
+    # @rbs fitted: Array[[Regexp, String]]
+    # : (Method, Array[[Regexp, String]]) -> String?
+    def self.assembled: (Method, Array[[ Regexp, String ]]) -> String?
 
     # Research, on only with SIGFACTORY_CLOSED_WORLD=1: the parameters of
     # the app's public methods, from every call of the method's name in the
@@ -348,6 +406,15 @@ module Sigfactory
     # @rbs unread: Hash[String, String]
     # : (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Set[[String, Symbol]]
     def self.seen: (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Set[[ String, Symbol ]]
+
+    # Why a file the check does not read may call the method, nil when none
+    # may. A class below hands initialize what its own new takes, and one
+    # above may build it (`self.class.new`, `new` in a class method).
+    # @rbs method: Method
+    # @rbs elsewhere: Elsewhere?
+    # @rbs spelled: bool
+    # : (Method, Elsewhere?, ?spelled: bool) -> String?
+    def self.outside: (Method, Elsewhere?, ?spelled: bool) -> String?
 
     # Why a file the checker gave no answer for may call the method, nil
     # when none names it. unchecked holds each word of such a file with

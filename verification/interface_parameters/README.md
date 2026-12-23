@@ -1,0 +1,82 @@
+# Interface parameters
+
+The paper and the first trial behind `SIGFACTORY_INTERFACES=1`, which gives a parameter with no type an RBS interface of the methods its body needs.
+The rule as built, with an example, is in [the signatures](../../docs/signatures/README.md#parameters-with-an-interface-of-what-the-body-asks).
+`lib/sigfactory/needs.rb` reads the bodies, and `lib/sigfactory/interfaces.rb` asks the callers.
+
+## What the type claims
+
+[The goals](../../docs/goals.md#where-types-come-from) say that how a body uses a value never gives a type: `x.downcase` does not make `x` a String.
+The interface does not say what a value is. It says that every run of the method which ends without an exception calls these methods on it, so a value that lacks one of them never comes back from the call.
+Every member returns `untyped`, so no value gains a type from an interface.
+Coverage therefore counts these parameters apart from the ones with a class.
+
+## The rule
+
+Let `x` be a required, optional, or keyword parameter of a method that the application defines.
+
+1. **Sure calls.** S holds the methods that all the ways out of the body have called on `x`: the normal end, each `return`, and each `throw`. A way that ends with `raise` asks for nothing. What a `raise`, a `throw`, a `nil?`, a `!` and the like do is taken from Ruby only where no text of the app, checked or not, gives the name a method in any class, by a `def`, an `alias`, or another way; a definition whose name the text does not say counts for each of them. A macro of any library may make a method of a name it is given, as `config_accessor :raise` does, so a text that spells one of these names as a symbol or a string counts too, but for `&:name`, a send, a setting (`config.on_error = :raise`), and an option that is true or false (`raise: false`). For a name that no text spells, the methods that the booted app holds on its own classes are asked. What stays taken for granted: no macro of a library, in a file that the boot does not load, makes a method of such a name from a value that no text spells. The body is read once for a value, once for nil, and once for false.
+2. **The value that was passed.** A write that may put another value in the name ends the reading. Other uses of `x`, such as storing it, take nothing from S. A block that runs one time before its call returns (`tap`, `then`, `synchronize`, `transaction`) is read as the statements around it, and a `Rollback` raised in a transaction leaves its block and not the method.
+3. **Handed on.** Where `x` is an argument of a call that surely reaches methods of the application, what they all need is needed too. `Klass.new(x)` reaches `initialize` only where the class has Ruby's own `new`.
+4. **S says something.** Methods that every object answers are left out, and with none left there is no interface. Where the body calls them beside S, the type is the interface and `Object`.
+5. **All bodies that may answer.** A method above or below counts with its own needs, and a method that something may define again gets none.
+6. **A class wins,** and the interfaces are written after the last round of body inference.
+7. **The callers have the last word.** The code is checked without the interfaces and with them. A new line stays only where the value surely lacks a method, the body asks for it before anything else can end the run, and nothing around the call may take the exception. Any other new line takes the interface away. So does a line for a value of a class where the body asks for a method that some signature gives a block in every overload, as `row.transaction { ... }`: no checker lets such a method stand for one of an interface, which may be called without a block, so it refuses a value that has it too. A line in the body of the method itself says that the body calls more than S on some way, and gives the method the overload for its body (below). The code is checked twice: as sigfactory reads it, and as plain Steep reads the signatures by themselves.
+
+The first version of the rule asked for more: that each read of `x` be a call of S, and that no caller pass a nil or an empty literal. The seventh condition took their place, since it asks the checker about the callers that exist.
+A later one wrote each parameter over itself, untyped, at the head of its body, so a body could ask for more than its interface held. Only sigfactory's own check read the bodies so: plain Steep then refused 117 calls that were right in the bodies of three of the applications below, and the step went.
+
+## The overload for the body
+
+Steep and scarp type a parameter in the body as the union of what the method's overloads take, and a call by the first overload its arguments fit.
+So `(X x) -> T | (untyped x) { (?) -> bot } -> T` leaves the body as it was before X, and holds every call to X that has no block, or one that returns.
+The checker reports nothing where a call passes a value without the methods of X beside a block that never returns, such as `{ raise }`, or beside one whose value is untyped, such as `{ |each| each.name }` or an untyped `&block`. That is a report less, and never one that is false.
+No type keeps such a block out, and an overload with a parameter that no call passes makes the checker refuse the def itself.
+Where the method takes no block, a call that means something passes none, and is held. Where it takes one (`&block`, `yield`, `block_given?`, or a `super` that hands it on), the parameter keeps its interface and is counted as untyped.
+The body of a method with this overload gets the same lines at its own `yield` and `block.call` as with one signature.
+A call that was refused for another reason, such as one argument too many, is refused in other words, since the checker names no argument when several overloads were tried. sigfactory cannot tell that from a new report, so it takes the interfaces of the methods of that name away.
+
+## A flag
+
+Let `d` be another parameter of the method whose name holds nothing else anywhere in the def.
+S is read again twice, with `d` true in each test of it and with `d` false: S(true) and S(false).
+Both hold S, and each is a claim of the same kind as S about the runs where `d` is so.
+The method gets the overloads `(S(false) x, false | nil d)`, `(S(true) x, true d)` and `(S(true) and S(false) x, untyped d)`, without those that say no more than the last one.
+The last one asks for more than some of its calls need, since a type cannot leave `true` out of `bool`. So it is no claim about those calls, and the seventh condition decides: a call that it refuses has to raise surely, with the flag written as a literal or left to a literal default, or the flag is left out and S stays.
+Where S(false) is empty, the first overload takes any value. The parameter is then counted as untyped, though a call with a true flag is held.
+
+## What a trial gave
+
+Before anything was built, the signatures were written by hand from the first version, laid over what `sigfactory rbs` wrote at 8143d7dd with types from bodies on:
+
+| application | parameters | with an interface | one loaded class has all of S |
+| --- | ---: | ---: | ---: |
+| Writebook | 265 | 30 | 4 |
+| Campfire | 484 | 77 | 13 |
+| Lobsters | 484 | 48 | 7 |
+| CodeTriage | 196 | 22 | 6 |
+
+`sigfactory check` printed four more lines in all. One was false: `app/models/comment.rb:242` of Lobsters passes a `score` that `self.score ||= 1` set two lines above, and the checker still gives it a nil. The seventh condition is there for such a line.
+tydy, asked to rename `Book#press`, stopped at both calls through the interface, since a `Book` may stand behind it. An interface alone therefore frees no name.
+
+## What the rule gives as built
+
+With `SIGFACTORY_INTERFACES=1` and types from bodies on, on the same four applications, but with Campfire changed in one line. As it is, `controller.prepend ActiveStorageProcessedRepresentations` in `config/initializers/active_storage_processed_representations.rb` names a class that the text does not show, so every method of the app may have another one ahead, and **no parameter of the untouched Campfire gets an interface**. The row below is a copy where `nil` stands in place of that line, to see what the rule gives once such a line is read more finely:
+
+| application | parameters | one signature only | with overloads | of these counted |
+| --- | ---: | ---: | ---: | ---: |
+| Writebook | 259 | 50 | 64 | 62 |
+| Campfire, one line changed | 436 | 108 | 140 | 137 |
+| Campfire as it is | 436 | 0 | not measured | not measured |
+| Lobsters | 426 | 106 | 171 | 169 |
+| CodeTriage | 181 | 36 | 47 | 43 |
+| all, with Campfire as it is | 1,302 | 192 | | |
+
+`sigfactory check` printed the same lines with the switch on and off in each, and plain scarp named an interface in none. At Steep's lowest severity the checkers print `Unknown key ... is given to a record type` for a keyword passed to any method with the parameters `(?)`, which the methods of the interfaces have too. Steep leaves that severity out by default.
+Of the parameters that stay open, 863 have no method that is called on them on every way through the body.
+
+## One loaded class
+
+The last column counts the parameters for which one class that the booted application holds, with its subclasses, has every method of S.
+In the test suites of Writebook and Campfire, 9 of those 17 parameters were reached, and each value was of that class.
+This is still a class from how a body uses a value, which the goals rule out. It is a name to suggest to a person, never a type to write.

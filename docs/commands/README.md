@@ -38,7 +38,7 @@ sigfactory owns `sig/sigfactory/`: it removes any file that no class produces an
 
 ### Result types from the method bodies
 
-Where `config/sigfactory.rb` turns them on (`Sigfactory.infer_types = true`), `sigfactory rbs` writes the signatures, type checks the checked files, writes the types the checker gave the bodies of the app's own methods and the values written to their instance variables, and the types of the values every call passes to a private method or to `new`, and checks again, until a round changes nothing or 12 have run. It prints one line with the count of methods, variables, and parameters it typed and the rounds it ran. It keeps the types in `.sigfactory/results.json`, so a run with nothing changed runs no round. See [Result types from the method bodies](../signatures/README.md#result-types-from-the-method-bodies).
+Where `config/sigfactory.rb` turns them on (`Sigfactory.infer_types = true`), `sigfactory rbs` writes the signatures, type checks the checked files, writes the types the checker gave the bodies of the app's own methods and the values written to their instance variables, and the types of the values every call passes to a private method or to `new`, and checks again, until a round changes nothing or 12 have run. It prints one line with the count of methods, variables, and parameters it typed and the rounds it ran. It keeps the types in `.sigfactory/results.json`, so a run with nothing changed runs no round. See [Result types from the method bodies](../signatures/README.md#result-types-from-the-method-bodies). With `SIGFACTORY_INTERFACES=1` it then gives the parameters that are left [an interface of what their bodies ask](../signatures/README.md#parameters-with-an-interface-of-what-the-body-asks), which takes a few more checks of the same files.
 
 ### Library signatures and caching
 
@@ -78,7 +78,7 @@ A method of a model that Rails does not run before the row is written is checked
 ### Flags
 
 - `--no-baseline` prints every diagnostic and leaves out untyped calls (an app typically starts with hundreds).
-- `--json` prints one JSON object per diagnostic it would print as text: `path`, `line`, `column`, `severity`, `id`, and `message`. Rewritten diagnostics also include `model`, `kind` (`missing_column`, `missing_association`, `wrong_type`, or `unsaved_read`), `name`, and `suggestion`. Code Steep did not check has `kind` `"not_checked"`.
+- `--json` prints one JSON object per diagnostic it would print as text: `path`, `line`, `column`, `severity`, `id`, and `message`. Rewritten diagnostics also include `model`, `kind` (`missing_column`, `missing_association`, `wrong_type`, `unsaved_read`, or `needs`, which has no `model`), `name`, and `suggestion`. Code Steep did not check has `kind` `"not_checked"`.
 - `--frozen` is for CI. It never boots the app: it reads the committed `.sigfactory/facts.json` and `sig/sigfactory/`, and exits 2 with the file name when either is stale (including the name of an input that changed, such as one of the app's own signature files). It also exits 2 when one of the app's own signature files names a class, method, or constant the committed facts were not asked about, showing where (`sigfactory: sig/order.rbs:3 names Order#total, which .sigfactory/facts.json does not answer; run sigfactory rbs`), and when the baseline holds a diagnostic that no longer occurs, so a baseline only shrinks. Commit `.sigfactory/facts.json`, `sig/sigfactory/`, and `.sigfactory/baseline.json`.
 
 ## `sigfactory baseline`

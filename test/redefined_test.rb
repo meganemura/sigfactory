@@ -178,6 +178,8 @@ class RedefinedTest < Minitest::Test
     "delegate with a computed prefix" => "class Box\n  def any_x = 1\n  delegate :x, to: :other, prefix: name\nend\n",
     "class_attribute" => "class Box\n  def x? = 1\n  class_attribute :x\nend\n",
     "class_attribute on the class" => "class Box\n  def self.x = 1\n  class_attribute :x\nend\n",
+    "config_accessor" => "class Box\n  def x = 1\n  config_accessor :x\nend\n",
+    "config_accessor on the class" => "class Box\n  def self.x = 1\n  config_accessor :x\nend\n",
     "cattr_accessor" => "class Box\n  def x = 1\n  cattr_accessor :x\nend\n",
     "mattr_writer" => "module Box\n  def self.x=(value)\n    1\n  end\n  mattr_writer :x\nend\n",
     "alias_attribute" => "class Box\n  def x_changed? = 1\n  alias_attribute :x, :y\nend\n",
@@ -511,6 +513,10 @@ class RedefinedTest < Minitest::Test
     text = "class Box < Base\n  def x = 1\n  def body? = false\n  has_note :body\nend\n#{MACRO}"
     refute_includes macro_places(text).keys, [PATH, 2]
     assert_includes macro_places(text).keys, [PATH, 3]
+    # A default that is a literal runs no code before the string.
+    refute_includes macro_places(text.sub("has_note(name)", "has_note(name, extra = [nil, 1], some: { a: :b })")).keys, [PATH, 2]
+    # A call that passes nothing reaches neither the name nor the frame.
+    refute_includes macro_places(text.sub("has_note(name)", "has_note(name, extra = LIMIT, some: some_by_default)")).keys, [PATH, 2]
   end
 
   def test_a_string_macro_the_texts_may_reach_otherwise_defines_any_name
@@ -527,6 +533,14 @@ class RedefinedTest < Minitest::Test
       "another interpolation" => "#{box}class Base\n  def self.has_note(name)\n    class_eval \"def \#{name}\#{suffix} = 1\"\n  end\nend\n",
       "a condition around it" => "#{box}class Base\n  def self.has_note(name)\n    class_eval \"def \#{name} = 1\" if ready\n  end\nend\n",
       "a parameter written again" => "#{box}class Base\n  def self.has_note(name)\n    name = name.to_s.upcase\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that writes the parameter" => "#{box}class Base\n  def self.has_note(name, extra = (name = :x))\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a keyword default that writes it" => "#{box}class Base\n  def self.has_note(name, extra: (name = :x))\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that changes the string it holds" => "#{box}class Base\n  def self.has_note(name, extra = name.replace('x'))\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that calls a method with it" => "#{box}class Base\n  def self.has_note(name, extra = [turn(name)])\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default in a hash that runs code" => "#{box}class Base\n  def self.has_note(name, extra = { a: binding })\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that writes through the one before it" => "#{box}class Base\n  def self.has_note(name, extra = frame, more = extra.local_variable_set(:name, :x))\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that hands a block" => "#{box}class Base\n  def self.has_note(name, extra = some { name = :x })\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
+      "a default that runs code before a constant path" => "#{box}class Base\n  def self.has_note(name, extra = (turn(name); Object)::String)\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a binding that sets the parameter first" => "#{box}class Base\n  def self.has_note(name)\n    binding.local_variable_set(:name, :x)\n    class_eval \"def \#{name} = 1\"\n  end\nend\n",
       "a to_proc of a computed name" => "#{box}%w[has note].join(\"_\").to_sym.to_proc.call(Box, :x)\n#{MACRO}",
       "a block argument of a computed name" => "#{box}def run(name) = [Box].each(&name)\n#{MACRO}",
@@ -687,6 +701,29 @@ class RedefinedTest < Minitest::Test
     end
   end
 
+  def test_a_send_of_a_literal_name_is_read_as_the_call
+    [":define_singleton_method, :x", ":redefine_method, :x", ":class_attribute, :x", ":delegate, :x, to: :y", ":alias_attribute, :x, :y"].each do |given|
+      %w[send public_send __send__ try].each do |by|
+        assert places("class Box; def self.x = 1; def x = 1; end\nBox.#{by}(#{given})").any?, "#{by} #{given}"
+      end
+    end
+    %w[Box.redefine_method(:x)\ {\ 1\ } Box.try(name,\ :x) go\ =\ Box.method(:class_attribute)].each do |call|
+      assert places("class Box; def x = 1; end\n#{call}").any?, call
+    end
+    assert_empty places("class Box; def x = 1; end\nBox.try(:y, :x)")
+  end
+
+  def test_forwardable_replaces_the_names_it_is_given
+    box = "class Box; def x = 1; def self.x = 1; end\n"
+    ["def_delegators :@a, :x", "def_delegators :@a, *NAMES", "def_delegators(*GIVEN)", "def_delegator :@a, :x", "def_delegator :@a, :y, :x",
+     "def_instance_delegators :@a, :y, :x", "def_single_delegator :A, :x", "instance_delegate x: :@a", "instance_delegate [:y, :x] => :@a",
+     "instance_delegate given", "delegate x: :@a", "single_delegate(**given)", "send(:def_delegator, :@a, :x)"].each do |call|
+      assert places("#{box}Box.#{call}").key?([PATH, 1]), call
+      assert places("class Box; def x = 1; #{call}; end").key?([PATH, 1]), call
+    end
+    ["def_delegators :x, :y", "def_delegator :@a, :x, :y", "instance_delegate y: :x"].each { assert_empty places("#{box}Box.#{_1}"), _1 }
+  end
+
   # A method object of a computed name may be alias_method's, so every call
   # of the texts may define any method. The calls are no cause to change:
   # the reason names the method objects, and three of them at most.
@@ -729,6 +766,24 @@ class RedefinedTest < Minitest::Test
     with_interpolated_eval do
       found = places(text)
       assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
+    end
+  end
+
+  # The names of the macros whose every call the texts show.
+  def macros(text) = Sigfactory::Redefined.macro_calls([["a.rb", Prism.parse(text).value]]).keys
+
+  def test_a_macro_that_may_be_called_with_no_call_in_sight_is_none
+    mk = "class Pic\n  def self.mk(name) = class_eval(name)\n  mk :other\nend\n"
+    assert_equal [:mk], macros(mk)
+    ["Pic.try(NAME, 1)", "[Pic, 1].inject(NAME)", "[Pic].reduce(1, NAME)", "[Pic].reduce(1, NAME) { nil }", "[Pic, 1].reduce(NAME, &nil)", "Pic.send(:try, NAME, 1)", "Pic.send(*LIST)", "Pic.send(:public_send, NAME, 1)",
+     "Class.new(Pic).define_singleton_method(NAME) { super(1) }", "Pic.singleton_class.alias_method(:go, NAME)"].each do |call|
+      assert_empty macros("#{mk}#{call}\n"), call
+    end
+    ["Pic.try(NAME)", "Pic.send(:public_send, NAME)", "Pic.define_method(NAME) { super(1, 2) }", "[1].inject(0) { |sum, each| sum + each }", "[1].inject(:+)", "Pic.alias_method(:go, :other)"].each do |call|
+      assert_equal [:mk], macros("#{mk}#{call}\n"), call
+    end
+    %w[[] === made= method_missing const_missing inherited coerce call].each do |name|
+      assert_empty macros("class Pic\n  def self.#{name}(name) = class_eval(name)\nend\n"), name
     end
   end
 end

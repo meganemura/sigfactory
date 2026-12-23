@@ -62,7 +62,6 @@ So this group adds no pass of its own.
 | `switches` | The switches that were on |
 | `check_lines`, `check_places`, `check_real`, `check_false`, `check_unsure`, `check_asks`, `check_ungraded` | `check` and `check_tests` together. A count is the sum where both sides have it, and `null` otherwise |
 | `seconds` | What the second rename adds to the job (the `rename_tests` and `renamable_tests` steps) |
-| `check_db` | `null`: no run turns `check_db` on yet |
 
 `share_of_free` here and in `rename` do not ask about the same names: once the templates are read, a name that a template holds is no longer fixed from outside.
 
@@ -98,9 +97,10 @@ The job writes `slots/slots.json` under `own_results.rb`'s folder, and this grou
 
 | Key | Meaning |
 | --- | --- |
-| `total` | Every slot of the app's own code |
+| `total` | Every slot of the app's own code. A class that only files under `db/` define, such as a migration, is left out |
 | `typed` | The slots the gem writes a type for, with types from bodies on |
-| `by_kind` | `total` and `typed` for each kind: `results`, `parameters`, `ivars` |
+| `interface` | The slots with no class whose signature names only the methods the value needs. `typed` leaves them out, and `causes` counts them, since a cause still keeps the class unknown |
+| `by_kind` | `total`, `typed`, and `interface` for each kind: `results`, `parameters`, `ivars` |
 | `gamma` | Of the typed slots, `unconditional` (on the booted app's facts and the core and standard library signatures alone) and `conditional` (also on a hypothesis a shipped contract assumes); the two add up to `typed` |
 | `causes` | For each cause that keeps a slot untyped, its name (`cause`), the slots it keeps untyped (`untyped`), and the slots it alone keeps untyped (`freed_alone`), which get a type once it goes away |
 
@@ -209,7 +209,7 @@ the `verified-methods-<target>-<part>` artifact only, since it names methods.
 | Field | Meaning |
 |---|---|
 | `format` | 1 |
-| `app`, `revision`, `app_revision`, `fixture` | The app, the sigfactory commit that measured, the app's commit, and the shop fixture's tree |
+| `app`, `revision`, `app_revision`, `app_root`, `fixture` | The app, the sigfactory commit that measured, the app's commit, the app's folder in its repository (empty at the root), and the shop fixture's tree |
 | `measured`, `failure` | A run that did not finish says why and has no `methods` and no `totals`, never zeros |
 | `methods[].key` | `Owner#name`, or `Owner.name` for a singleton method; an overload list is one key |
 | `methods[].emitted_key`, `output`, `definitions` | The definition written for it (the key itself, or `Owner::_Record#name` when only the record interface has it), its file and line, and how many definitions have that key; `null` when nothing is written |
@@ -218,6 +218,17 @@ the `verified-methods-<target>-<part>` artifact only, since it names methods.
 | `methods[].unmet` | The obligations left: `argument_shape`, `overload_completeness`, `registry_correspondence`, `interface_correspondence`, `not_eligible`, `withdrawn`, `declared_by_app`, `no_contract`, `expansion_correspondence` (a definition a contract writes beside its typed rows, such as one per adapter statement, which no Lean check covers yet), `origin`; empty only when verified |
 | `methods[].evidence` | For a verified key: the theorem (`Withdrawal.Candidates.verified_on`, `Withdrawal.RegistryShape.verified` or `Withdrawal.RecordEmission.verified`), the checkers it stands on, the sigfactory revision, the overloads in order, and the contract's assumptions as `<contract>.assumed.<n>` |
 | `totals` | `generated`, `contract`, and `verified`, equal to the two fractions above, and the rows by status |
+
+The assumptions of a row are the ones its contract states. An empty list
+does not mean that nothing is taken on trust: which class answers a call
+in the booted app, the reading of the gem's source into premises, and the
+checker's own rules are inputs of every verified row
+([Verified RBS Generation](verified-rbs-generation.md#current-scope)).
+
+`sigfactory stats --evidence FILE` counts from this report only when it
+names the same app, by name and by folder, at the same full commit, and the same sigfactory commit
+where sigfactory runs from a checkout, with totals that can be true. The
+commit does not cover edits made since, so the output names the commit.
 
 `--attribute SECONDS` finds the contracts that a definition no typed row
 claims stands on: it writes the signatures without a group of contracts,
@@ -247,9 +258,10 @@ The page draws at most ten charts, chosen to say what sigfactory gives an app, w
 - Evidence: the shipped contracts and the Lean theorems (`trust`), which are the same for every target, each with the latest count split by gem or by part.
 - Rename (goal 2): the two renamable shares of free names, folded under the charts.
 
-Above them, "How much of my app gets typed?" shows the samples the pages workflow takes itself, for each app with `infer_types` off and on: a table for the newest, and two charts per app over time, for the declarations with a type and for the typed calls.
+Above them, "How much of my app gets typed?" shows the samples the pages workflow takes itself, for each app with `infer_types` off and on, and on with `SIGFACTORY_INTERFACES=1`: a table each for the newest, and two charts per app over time, for the declarations with a type and for the typed calls.
 `verification/metrics/keep_samples.rb` keeps each sample of main in `generation.jsonl` on the `targets` branch, one line for an app at a sigfactory commit, and a new sample of the same commit takes the place of the old one.
 The lines are named by the setting and not "default", so a change of the default moves no line. A commit where the app was not measured is a gap, and a vertical line marks where the app's revision or the files counted changed. These counts cover more than the `slots` of `kpi.jsonl`, so the two are not joined.
+Each count of a sample has `interface` beside `typed`: a result, a parameter, or an instance variable whose type holds an interface of the methods it needs, and a call on such a value. The page shows it apart and never adds it to the share.
 
 The detailed charts open with type slots and false findings. The page opens with the project goals and the two verification coverage measures above.
 A run whose commit holds a merged change whose soundness or run-time review issue is still open is preliminary. The pages workflow asks `bin/review-pending --json --all` when it builds the page, since a review that ends later makes the run official, and stops when it cannot read the list, so the published page stays. The page leads with the newest official value and shows a preliminary one beside it, with the number of changes it awaits, dashed and hollow in the charts.

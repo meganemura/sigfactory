@@ -215,7 +215,7 @@ class FactsTest < Minitest::Test
     entries = Shop.facts.models.flat_map { |model| model.untyped.map { "#{model.name} #{_1.subject}: #{_1.reason}" } }
     assert_equal [
       "Comment association commentable: a polymorphic association can hold a record of any model",
-      "Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error",
+      "Comment delegate_missing_to commentable: the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one",
       "Coupon attribute code: UpcaseString is a type sigfactory does not know",
       "Customer attribute preferences: a JSON column has no declared shape",
       "Customer attribute settings: a serialized column holds whatever its coder loads",
@@ -288,7 +288,7 @@ def test_a_model_names_what_runs_before_its_row_is_written
 end
 
   def test_a_fact_sigfactory_cannot_use_is_refused_with_its_place
-    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 82", refusal { _1["sigfactory"] = 1 }
+    assert_equal "facts.sigfactory: format 1, but this sigfactory reads format 94", refusal { _1["sigfactory"] = 1 }
     assert_equal %(facts.namespaces[42].defined_methods[1].parameters[0][0]: "block!" is not a parameter kind),
                  refusal { _1["namespaces"][42]["defined_methods"][1]["parameters"][0] = ["block!", "x"] }
     assert_equal %(facts.namespaces[0].kind: expected one of class, module, got "struct"),

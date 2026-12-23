@@ -1,5 +1,5 @@
 {
- "sigfactory": 82,
+ "sigfactory": 94,
  "read_from": "app",
  "ruby": "4.0",
  "rails": "8.1.4.1",
@@ -1258,7 +1258,7 @@
     {"subject":"association commentable","reason":"a polymorphic association can hold a record of any model","fix":null},
     {
      "subject": "delegate_missing_to commentable",
-     "reason": "the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error",
+     "reason": "the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one",
      "fix": "declare the methods Comment hands to commentable in a signature file under sig/"
     }
    ],
@@ -2624,7 +2624,12 @@
   {"path":"::ActionMailbox::InboundEmail","nesting":[]},
   {"path":"::ActionMailer::Base","nesting":[]},
   {"path":"::ActionMailer::MessageDelivery","nesting":[]},
+  {"path":"::ActionView::Helpers::AssetTagHelper","nesting":[]},
   {"path":"::ActionView::Helpers::ControllerHelper","nesting":[]},
+  {"path":"::ActionView::Helpers::FormHelper","nesting":[]},
+  {"path":"::ActionView::Helpers::OutputSafetyHelper","nesting":[]},
+  {"path":"::ActionView::Helpers::TagHelper","nesting":[]},
+  {"path":"::ActionView::Helpers::UrlHelper","nesting":[]},
   {"path":"::ActiveModel::Error","nesting":[]},
   {"path":"::ActiveModel::Errors","nesting":[]},
   {"path":"::ActiveModel::Validations","nesting":[]},
@@ -2647,6 +2652,7 @@
   {"path":"::ActiveRecord_AssociationRelation","nesting":[]},
   {"path":"::ActiveRecord_Relation","nesting":[]},
   {"path":"::ActiveSupport","nesting":[]},
+  {"path":"::ActiveSupport::SafeBuffer","nesting":[]},
   {"path":"::ActiveSupport::TestCase","nesting":[]},
   {"path":"::ActiveSupport::TimeWithZone","nesting":[]},
   {"path":"::ActiveSupport::TimeZone","nesting":[]},
@@ -2723,6 +2729,8 @@
   {"path":"ActiveRecord::RecordInvalid","nesting":[]},
   {"path":"ActiveRecord::RecordNotFound","nesting":[]},
   {"path":"ActiveRecord::Relation","nesting":[]},
+  {"path":"ActiveRecord::Schema","nesting":[]},
+  {"path":"ActiveRecord::Schema[8.1]","nesting":[]},
   {"path":"ActiveSupport::Concern","nesting":["Labelled"]},
   {"path":"ActiveSupport::Concern","nesting":["Order::Printable"]},
   {"path":"ActiveSupport::Concern","nesting":["RoundedPrice"]},
@@ -2916,6 +2924,18 @@
   {"owner":"ActionMailbox::Base","name":"inbound_email","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]},
   {"owner":"ActionMailbox::Base","name":"mail","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]},
   {
+   "owner": "ActionView::Helpers::TagHelper::TagBuilder::<<self",
+   "name": "new",
+   "state": "defined",
+   "gem": null,
+   "path": null,
+   "defined_as": "unread",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest"]]
+  },
+  {
    "owner": "ActiveRecord::TypedStore::DSL",
    "name": "boolean",
    "state": "unloaded",
@@ -2958,6 +2978,18 @@
    "defined_by": null,
    "reads": null,
    "ahead": []
+  },
+  {
+   "owner": "ActiveSupport::SafeBuffer::<<self",
+   "name": "new",
+   "state": "defined",
+   "gem": null,
+   "path": null,
+   "defined_as": "unread",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest"]]
   },
   {"owner":"Mocha::ClassMethods","name":"any_instance","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]},
   {"owner":"Parslet::ClassMethods","name":"rule","state":"unloaded","gem":null,"path":null,"defined_as":"none","defined_by":null,"reads":null,"ahead":[]}
@@ -6197,6 +6229,7 @@
   {"name":"before_configuration","base":"Shop::Application"},
   {"name":"i18n","base":"Object"}
  ],
+ "binding_writer": null,
  "views": [
   {
    "owner": "::ReceiptMailer",
@@ -6409,9 +6442,9 @@
   }
  ],
  "infer_types": false,
- "check_templates": false,
+ "check_templates": true,
  "check_tests": false,
- "check_db": false,
+ "check_db": true,
  "check_tasks": false,
  "check_scripts": false,
  "check_config": false,
@@ -6419,6 +6452,9 @@
  "untyped_constants": [],
  "anonymous_concerns": [],
  "application_object": null,
+ "endpoints": null,
+ "forms": null,
+ "graphql": null,
  "test_libraries": [
   {
    "feature": "rails/test_help",
@@ -6434,10 +6470,14 @@
    "group_dependencies": {},
    "outside": [],
    "named": [],
-   "patches": []
+   "patches": [],
+   "includes": [],
+   "changed": []
   }
  ],
+ "required_constants": {"rails/test_help":[],"test_helper":[]},
  "rake_files": null,
+ "library_files": null,
  "gems": [
   "actioncable",
   "actionmailbox",
@@ -6456,6 +6496,7 @@
   "erb",
   "factory_bot",
   "globalid",
+  "graphql",
   "mail",
   "mocha",
   "parslet",

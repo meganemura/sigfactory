@@ -3,6 +3,8 @@
 
 require "prism"
 require_relative "closed_world"
+require_relative "computed_names"
+require_relative "folds"
 require_relative "literal"
 require_relative "outline"
 
@@ -19,7 +21,11 @@ module Sigfactory
   # receiver, since which class holds it says nothing sure about the
   # receiver of a call. Where a text gives one that it does not spell, or
   # keeps a mixer as an object that may be called anywhere, a method that
-  # mixes any module into anything stands at the head of that text.
+  # mixes any module into anything stands at the head of that text. The same
+  # holds where a text hands a mixer's name to a call that runs it on values
+  # it holds, as `[Coupon, Loud].reduce(:extend)` does: every symbol of a
+  # mixer that a call takes counts, since the app's own methods may run it
+  # too, and a fold by a name that the text does not give counts as one.
   #
   # One of Ruby's names that a literal gives in parts or by an escape, as
   # `:"ex\x74end"` does, is written out first, since each reader looks for
@@ -46,6 +52,21 @@ module Sigfactory
     # or a name in parts.
     HIDDEN = /\\|#{Outline::SPLIT_LITERAL}/ #: Regexp
 
+    # The calls that hand two values to the block they take, so that the
+    # name of a mixer in its place mixes one into the other.
+    PAIRED = [*Folds::NAMES, :each_with_object].freeze #: Array[Symbol]
+
+    # The calls above and Symbol#to_proc, which run a method on values they
+    # hold. A text that spells the name of one apart from a call of it, as
+    # `method(:reduce)` does, may run it anywhere with any name.
+    RUNS = [*PAIRED, :to_proc].freeze #: Array[Symbol]
+
+    # The calls that ask about a name and run nothing by it.
+    ASKS = %i[== != === eql? equal? include? member? key? has_key? respond_to? method_defined? instance_methods].freeze #: Array[Symbol]
+
+    # Any text that may hand a name to a call that runs it.
+    HANDS = /:["']?(?:#{WATCHED.join("|")})\b|\b(?:#{RUNS.join("|")})\b|\btry!?[\s(]+["']/ #: Regexp
+
     ANY_MIXIN = "def __mixes_in(to, mod) = to.prepend(mod); " #: String
 
     # @rbs @names: Hash[Symbol, Symbol]
@@ -69,6 +90,7 @@ module Sigfactory
           read(path, Prism.parse(text).value) if text.match?(HINT) && gives?(text)
         end
       end
+      texts.each { |path, text| handed(path, Prism.parse(text).value) if text.valid_encoding? && text.match?(HANDS) }
     end
 
     # The texts with Ruby's names in place of the app's. The same object
@@ -274,6 +296,60 @@ module Sigfactory
              end
       meant = held && original(held)
       @open << path if meant && (ClosedWorld::MIXERS.include?(meant) || ClosedWorld::SENDS.include?(meant))
+    end
+
+    # Opens a text that hands the name of a mixer to a call that may run it.
+    # The other names of a mixer count wherever a text holds them already
+    # (plain_text).
+    # @rbs path: String
+    # @rbs tree: Prism::Node
+    #: (String, Prism::Node) -> void
+    def handed(path, tree)
+      callables = ComputedNames.new(Set.new, Set.new)
+      read = Set.new.compare_by_identity #: Set[Prism::Node]
+      nodes = [[tree, tree]] #: Array[[Prism::Node, Prism::Node]]
+      nodes.each do |node, within|
+        within = node if node.is_a?(Prism::DefNode)
+        return @open << path if node.is_a?(Prism::CallNode) && hands?(node, within, callables)
+        return @open << path if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && !read.include?(node) && RUNS.include?(literal(node))
+
+        # hands? reads a send of one of these names by its arguments.
+        if node.is_a?(Prism::CallNode) && (ClosedWorld::SENDS + ClosedWorld::TRIES).include?(original(node.name) || node.name)
+          first = node.arguments&.arguments&.first
+          read << first if first && literal(first) != :to_proc
+        end
+        node.compact_child_nodes.each { nodes << [_1, within] }
+      end
+    end
+
+    # @rbs node: Prism::CallNode
+    # @rbs within: Prism::Node
+    # @rbs callables: ComputedNames
+    #: (Prism::CallNode, Prism::Node, ComputedNames) -> bool
+    def hands?(node, within, callables)
+      name = original(node.name) || node.name
+      arguments = node.arguments&.arguments || []
+      block = node.block
+      if ClosedWorld::SENDS.include?(name) || ClosedWorld::TRIES.include?(name)
+        first = arguments.first
+        sent = first && literal(first)
+        # The readers know a send of a mixer's name, and none by a try.
+        return true if sent && ClosedWorld::TRIES.include?(name) && ClosedWorld::MIXERS.include?(sent)
+
+        name = sent if sent
+        arguments = arguments.drop(1)
+      end
+      if block.is_a?(Prism::BlockArgumentNode)
+        value = block.expression
+        given = value && literal(value)
+        return true if given ? WATCHED.include?(given) : PAIRED.include?(name) && !callables.callable?(value, within)
+      end
+      return true if Folds::NAMES.include?(name) && Folds.names(arguments, block).any? { |each| (given = literal(each)).nil? || WATCHED.include?(given) }
+
+      # kept reads a method object, and read a call that gives a name.
+      return false if ASKS.include?(name) || NAMERS.include?(name) || ClosedWorld::METHOD_OBJECTS.include?(name)
+
+      arguments.any? { |each| each.is_a?(Prism::SymbolNode) && (given = literal(each)) && ClosedWorld::MIXERS.include?(given) }
     end
 
     # Code in a string that Ruby runs, whose aliases are the app's too.

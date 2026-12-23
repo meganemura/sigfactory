@@ -58,9 +58,15 @@ module Sigfactory
 
     @written_variables: [ Facts, Hash[String, String], Hash[String, String] ]?
 
+    @replaced_halts: [ Facts, Hash[String, String], Set[Symbol] ]?
+
+    @all_definitions: [ Hash[String, String], Array[Redefined::Definition] ]?
+
     @linked: bool
 
     @code_files: [ Hash[String, String], Hash[String, String], Hash[String, String] ]?
+
+    @replaced: String?
 
     @renamed: Renamed?
 
@@ -153,8 +159,10 @@ module Sigfactory
     # rake says whether the checked files hold a Rake file, so Reflect
     # reads how Rake runs one.
     # @rbs rake: bool
-    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool) -> Facts
-    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]], ?rake: bool) -> Facts
+    # requires lists each file a checked file requires at its top.
+    # @rbs requires: Array[String]
+    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String]) -> Facts
+    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]], ?rake: bool, ?requires: Array[String]) -> Facts
 
     # Why sigfactory can read neither a Rails app nor a plain project
     # here, nil when it can.
@@ -188,10 +196,60 @@ module Sigfactory
     # text: Ruby that the check leaves out, templates, and a file of any
     # other name that Ruby would run, since a load takes it all the same. In
     # a folder where tools write, a file counts once one of the texts names
-    # it. Every reader that asks who else calls a method reads this one list.
+    # it, or runs a file that it does not name. Every reader that asks who else calls a method reads this one list.
     # @rbs read: Array[String]
     # : (Array[String]) -> Hash[String, String]
     def other_texts: (Array[String]) -> Hash[String, String]
+
+    # The files of other_texts whose code runs with the checked files. The
+    # tests, scripts, and examples of a plain project run apart from what a
+    # user of the gem loads, and a user's own code can do the same things
+    # unseen. A file beside the checked ones, which the Steepfile ignores or
+    # no target names, is a part of the gem like them.
+    # @rbs read: Array[String]
+    # : (Array[String]) -> Hash[String, String]
+    def left_out: (Array[String]) -> Hash[String, String]
+
+    # The secret that Rails writes for one machine and reads as a string. A
+    # secret of letters alone parses as Ruby.
+    LOCAL_SECRET: String
+
+    # The files, of a folder where tools write, that a text may run without
+    # naming them. A listing can reach any folder (`Dir["**/*.rules"]`), so the
+    # folder is not asked. The packages of a script language and the pages of
+    # a coverage report are too many to read, and a log is too long, so there
+    # the kind decides.
+    # @rbs paths: Array[String]
+    # : (Array[String]) -> Array[String]
+    def listed: (Array[String]) -> Array[String]
+
+    # Leaves a folder out of the app's texts, for a command that is about to
+    # delete it and write it again.
+    # @rbs folder: String
+    # : (String) -> void
+    def replacing: (String) -> void
+
+    # The files by which a folder that the templates and checked commands
+    # wrote is known: the list of its texts, and the checker's calls over
+    # them.
+    COMPILED: String
+
+    CALLS: String
+
+    CALLS_HEAD: String
+
+    # The files of a folder that hold nothing the app's own files do not:
+    # the two lists, which are data, and each noted copy that still says what
+    # the app's file says now. Anything else there counts as the app's: a
+    # program may load a file that someone added, or a copy of an older text.
+    # @rbs folder: String
+    # : (String) -> Array[String]
+    def copies: (String) -> Array[String]
+
+    # The digest of the bytes of a file of the app, or nil where it is gone.
+    # @rbs path: String?
+    # : (String?) -> String?
+    def digest_of: (String?) -> String?
 
     # The texts as the readers of what the app may replace read them: with
     # Ruby's own names where the app gives another to one of Ruby's methods
@@ -315,6 +373,12 @@ module Sigfactory
     # : (String, ?Set[String]) { (String, String) -> void } -> void
     def each_file: (String, ?Set[String]) { (String, String) -> void } -> void
 
+    # The files the checked Ruby files require at their top, by the name
+    # `require` takes.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> Array[String]
+    def own_requires: (Array[String]) -> Array[String]
+
     # The test helpers that load the libraries of the tests, from the root.
     TEST_HELPERS: Array[String]
 
@@ -373,6 +437,12 @@ module Sigfactory
     # : (Facts, Array[String], ?group_reasons: Hash[String, String]) -> Array[Outline::Namespace]
     def outlines: (Facts, Array[String], ?group_reasons: Hash[String, String]) -> Array[Outline::Namespace]
 
+    RSPEC_OPTIONS: String
+
+    # Which files and libraries the groups of each spec file run with.
+    # : () -> SpecLoads
+    def spec_loads: () -> SpecLoads
+
     # The modules a file mixes in at its top into a class another file
     # defines (Outline.mixed_at_top), added to that class's outline. A
     # class no outline defines is left as the facts hold it: the booted
@@ -389,11 +459,19 @@ module Sigfactory
     # @rbs found: Array[Outline::Namespace]
     # @rbs groups: Hash[String, [String, Specs::Group]]
     # @rbs types: Hash[String, String]
-    # @rbs inference: bool
+    # @rbs inferring: Set[String] -- the files that turn the folder rule on
     # @rbs derived: bool
     # @rbs reasons: Hash[String, String]
-    # : (Facts, Array[Outline::Namespace], Hash[String, [String, Specs::Group]], Hash[String, String], bool, bool, Hash[String, String]) -> Array[Specs::Included]
-    def spec_mixins: (Facts, Array[Outline::Namespace], Hash[String, [ String, Specs::Group ]], Hash[String, String], bool, bool, Hash[String, String]) -> Array[Specs::Included]
+    # @rbs loads: SpecLoads
+    # : (Facts, Array[Outline::Namespace], Hash[String, [String, Specs::Group]], Hash[String, String], Set[String], bool, Hash[String, String], SpecLoads) -> Hash[String, Array[Specs::Included]]
+    def spec_mixins: (Facts, Array[Outline::Namespace], Hash[String, [ String, Specs::Group ]], Hash[String, String], Set[String], bool, Hash[String, String], SpecLoads) -> Hash[String, Array[Specs::Included]]
+
+    # The modules the libraries put into groups, by the type of the group.
+    # @rbs rule: Contracts::Contract
+    # @rbs libraries: Array[Facts::TestLibrary]
+    # @rbs derived: bool
+    # : (Contracts::Contract, Array[Facts::TestLibrary], bool) -> Array[Specs::Included]
+    def registered: (Contracts::Contract, Array[Facts::TestLibrary], bool) -> Array[Specs::Included]
 
     # The outlines with the modules that `config.include` mixes into
     # example groups: a module for every group added to each group that
@@ -402,10 +480,23 @@ module Sigfactory
     # its class). The groups in them inherit them, as their classes are
     # subclasses.
     # @rbs found: Array[Outline::Namespace]
-    # @rbs included: Array[Specs::Included]
+    # @rbs mixins: Hash[String, Array[Specs::Included]] -- by the file of the groups
+    # @rbs homes: Hash[String, String] -- the file of each group
     # @rbs types: Hash[String, String]
-    # : (Array[Outline::Namespace], Array[Specs::Included], Hash[String, String]) -> Array[Outline::Namespace]
-    def in_every_group: (Array[Outline::Namespace], Array[Specs::Included], Hash[String, String]) -> Array[Outline::Namespace]
+    # : (Array[Outline::Namespace], Hash[String, Array[Specs::Included]], Hash[String, String], Hash[String, String]) -> Array[Outline::Namespace]
+    def in_every_group: (Array[Outline::Namespace], Hash[String, Array[Specs::Included]], Hash[String, String], Hash[String, String]) -> Array[Outline::Namespace]
+
+    # The instance methods the app's texts define that a test may answer ahead
+    # of the route helpers, which Rails gives it in method_missing: each that
+    # may have the name of a helper or of method_missing itself, with its
+    # place, keyed as Signatures.ahead_key does. Which test has the owner
+    # above it is the writer's to say. A definition that says neither its
+    # owner nor its name counts for none: that no code hides one is taken
+    # for granted.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Hash[String, String]
+    def ahead_of_routes: (Hash[String, String], Facts) -> Hash[String, String]
 
     # The instance variables that a contract's reader reads and a checked
     # file writes, and the library's public writers of them that a checked
@@ -435,6 +526,40 @@ module Sigfactory
     # : (Hash[String, String], Facts) -> Hash[String, String]
     def variables_written: (Hash[String, String], Facts) -> Hash[String, String]
 
+    # The params of Grape routes that the app's texts may write outside the
+    # code an endpoint runs, each under Signatures::ENDPOINT_PARAMS, with
+    # the first place. Any file of the app counts, wherever it lies: a
+    # service in a folder of its own or a Rake file is handed an endpoint as
+    # one in app/ is. In a controller, a template, and a test, a params with
+    # no receiver is another object's.
+    # @rbs texts: Hash[String, String]
+    # @rbs compiled: Hash[String, String]
+    # @rbs uncompiled: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Hash[String, String], Hash[String, String], Facts) -> Hash[String, String]
+    def changed_params: (Hash[String, String], Hash[String, String], Hash[String, String], Facts) -> Hash[String, String]
+
+    # The attributes of form classes that code run after the boot may
+    # declare again, or whose set of values it may write (FormWrites), as
+    # Signatures.late_key names a reader that has another body.
+    # @rbs texts: Hash[String, String]
+    # @rbs uncompiled: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs boot: ClosedWorld::Boot
+    # @rbs mixed: Set[String]?
+    # : (Hash[String, String], Hash[String, String], Facts, ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+    def changed_forms: (Hash[String, String], Hash[String, String], Facts, ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+
+    # What the app's code may hand to a GraphQL resolver or an input object
+    # beside what graphql-ruby does (GraphqlUses), keyed by the kind.
+    # @rbs texts: Hash[String, String]
+    # @rbs uncompiled: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs boot: ClosedWorld::Boot
+    # @rbs mixed: Set[String]?
+    # : (Hash[String, String], Hash[String, String], Facts, ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+    def graphql_uses: (Hash[String, String], Hash[String, String], Facts, ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+
     # The app's files that the check leaves out (other_texts): the Ruby
     # ones, the templates whose handler gave the facts their Ruby, as that
     # Ruby, and the other templates as they are.
@@ -442,6 +567,13 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Array[String], Facts) -> [Hash[String, String], Hash[String, String], Hash[String, String]]
     def other_code: (Array[String], Facts) -> [ Hash[String, String], Hash[String, String], Hash[String, String] ]
+
+    # The Ruby in the tags of each ERB template that the facts hold no code
+    # of, as where the app loads no Action View. It stands in a method of a
+    # class with no name, so it defines nothing on a class of the app.
+    # @rbs templates: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def uncompiled_code: (Hash[String, String]) -> Hash[String, String]
 
     # The variables a template writes, each with the template's path. A write
     # on self is on the view, so it counts only where a view may hold the
@@ -494,8 +626,48 @@ module Sigfactory
     # @rbs typed: Array[Contracts::Member]
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    # : (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
-    def replaced_readers: (Array[Contracts::Member], Hash[String, String], Facts) -> Hash[String, String]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs boot: ClosedWorld::Boot
+    # @rbs mixed: Set[String]?
+    # : (Array[Contracts::Member], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+    def replaced_readers: (Array[Contracts::Member], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+
+    # Whether the boot ran a definition of the texts for sure, asked of the
+    # files that it ran unless the call names others.
+    # @rbs texts: Hash[String, String]
+    # @rbs boot: ClosedWorld::Boot
+    # @rbs ran: Set[String]
+    # : (Hash[String, String], ClosedWorld::Boot, Set[String]) -> ^(Redefined::Definition, ?Set[String]) -> bool
+    def at_boot: (Hash[String, String], ClosedWorld::Boot, Set[String]) -> ^(Redefined::Definition, ?Set[String]) -> bool
+
+    # The definitions that may take the place of a def of the checked files:
+    # each one there, and each one of the other files that the boot did not
+    # run. What the boot ran is in the facts, which the family of a method
+    # compares its body with. A load of a computed path there may run any
+    # file of the app, and each of those is among the texts. An extend of an
+    # object there, as `config.extend(Macros)` of a spec's helper, gives any
+    # name here, while ReplacedCalls reads the names that the module has.
+    # @rbs checked: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Hash[String, String], Facts) -> Array[Redefined::Definition]
+    def later_definitions: (Hash[String, String], Hash[String, String], Facts) -> Array[Redefined::Definition]
+
+    # What the changes take away of each model: the methods that Rails makes
+    # for each column, association, and scope, and the types that a query
+    # takes and gives for it.
+    # @rbs changes: Array[Redefined::Definition]
+    # @rbs facts: Facts
+    # : (Array[Redefined::Definition], Facts) -> Hash[String, String]
+    def changed_models: (Array[Redefined::Definition], Facts) -> Hash[String, String]
+
+    # The calls that may change what a column or an association of a model
+    # gives (LateChanges), with the ones that the boot ran among them.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs chains: Hash[String, Set[String]?]
+    # : (Hash[String, String], Facts, Hash[String, Set[String]?]) -> Array[Redefined::Definition]
+    def late_changes: (Hash[String, String], Facts, Hash[String, Set[String]?]) -> Array[Redefined::Definition]
 
     # Whether a definition of `new` may answer in place of Ruby's own on a
     # class: one on a class it inherits from, or one of what Class holds.
@@ -526,10 +698,34 @@ module Sigfactory
     # @rbs owner: String
     # @rbs chains: Hash[String, Set[String]?]
     # @rbs kinds: Hash[String, String]
+    # @rbs parents: Hash[String, Set[String]] -- the classes that may stand above each owner
     # @rbs boot: bool
     # @rbs ran: bool
-    # : (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], boot: bool, ran: bool) -> bool
-    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], boot: bool, ran: bool) -> bool
+    # : (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], Hash[String, Set[String]], boot: bool, ran: bool) -> bool
+    def replaces?: (Redefined::Definition, String, Hash[String, Set[String]?], Hash[String, String], Hash[String, Set[String]], boot: bool, ran: bool) -> bool
+
+    # The classes that may stand above a class, but Ruby's own roots: every
+    # class inherits from them, and the library's method stands ahead of
+    # theirs. Unlike ancestors_of, a mixin that the facts do not hold leaves
+    # the superclasses known. Where the facts lack a class on the way, it is
+    # a library's, and each class of a library may stand above it, while a
+    # class of the app does not: a library writes what its class inherits.
+    # @rbs name: String
+    # @rbs named: Hash[String, Facts::Namespace]
+    # @rbs settled: Hash[String, Array[String]]
+    # @rbs libraries: Set[String]
+    # : (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]
+    def superclasses_of: (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]
+
+    # The classes and modules that the app's own files make, by name: the
+    # autoloaded ones, and each other one that no gem is known to define and
+    # whose every method a file of the app writes.
+    # @rbs facts: Facts
+    # : (Facts) -> Set[String]
+    def own_classes: (Facts) -> Set[String]
+
+    # What every object inherits from.
+    ROOTS: Set[String]
 
     # The superclasses of the errors Ruby itself defines that a library's
     # errors inherit from. A superclass never changes.
@@ -586,6 +782,44 @@ module Sigfactory
     # @rbs late: String?
     # : (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, ?instance: bool) -> Hash[String, String]
     def answered_ahead: (Hash[String, String], Array[String], Set[String], Array[Redefined::Definition], String?, ?instance: bool) -> Hash[String, String]
+
+    # Whether every object of a class that holds the owner answers the
+    # name with the def at the place, a path and a byte offset: no other
+    # definition of the texts gives the name, on any class or object; none
+    # gives a name the text does not spell to one of those classes; and
+    # Rails makes no method of the name on one of them, from a column, an
+    # enum, or another macro, that Ruby would look at first. A string or a
+    # computed name on an owner that its text does not say is asked for the
+    # checked files by the caller (ClosedWorld.replaceable_defs), and for
+    # the others the booted app shows what the classes hold.
+    # @rbs name: String
+    # @rbs place: [String, Integer]
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (String, [String, Integer], Hash[String, String], Facts) -> bool
+    def sole_answer?: (String, [ String, Integer ], Hash[String, String], Facts) -> bool
+
+    # The classes and modules that Ruby asks for a method of a class, as the
+    # facts name them.
+    # @rbs facts: Facts
+    # @rbs name: String
+    # @rbs found: Set[String]
+    # : (Facts, String, ?Set[String]) -> Set[String]
+    def above: (Facts, String, ?Set[String]) -> Set[String]
+
+    # The calls that end a path or a request (Assigned::HALTS) which some
+    # file of the app, checked or left out, may define again for a
+    # controller, so a call of the name may return. A definition on a class
+    # aside from every module of Action Controller answers no controller,
+    # one on a singleton class answers no instance, unless it stands in a
+    # block, which Rails may run on the controller itself, and one that names
+    # no method of its own is read where the methods stand
+    # (Redefined.told_apart?). raise and fail are Kernel's, which any class
+    # may answer ahead, so no class is aside from them.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Set[Symbol]
+    def replaced_halts: (Hash[String, String], Facts) -> Set[Symbol]
 
     # The classes on which no definition answers a closed member's call
     # ahead of the method it stands on: the models, and each class the facts
@@ -838,6 +1072,18 @@ module Sigfactory
     # : (Array[Results::Variable], [Hash[String, String], String?, Hash[[String, String], String]], ?Hash[String, Array[String]]) -> Array[Results::Variable]
     def self.set_writes: (Array[Results::Variable], [ Hash[String, String], String?, Hash[[ String, String ], String] ], ?Hash[String, Array[String]]) -> Array[Results::Variable]
 
+    # What a call does that leaves every variable untyped, as a reason says
+    # it after the place.
+    WRITES_ANY: String
+
+    # The place that holds each variable back which would have a type
+    # without it, by the variable's class and name: one line of code can
+    # hold every variable of an app, and a report that names each variable
+    # as a cause of its own hides that line.
+    # @rbs variables: Array[Results::Variable]
+    # : (Array[Results::Variable]) -> Hash[[String, String], String]
+    def self.held_by: (Array[Results::Variable]) -> Hash[[ String, String ], String]
+
     # The models whose records Active Job gives back as a record of their
     # class: the Global ID locator calls the class's find, so a model with
     # a find of the app's own, on itself or a superclass of the app's, is
@@ -924,6 +1170,16 @@ module Sigfactory
     # : (Array[String]) -> Set[String]
     def unread_writes: (Array[String]) -> Set[String]
 
+    # The app's files with code that the checker does not read: the ones the
+    # check leaves out, and each template, less the ones whose Ruby the
+    # checker is given. A template is given as its Ruby where the facts
+    # hold it, which tells a call from the text of the page.
+    # @rbs project: Project
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # : (Project, Array[String], Facts) -> Hash[String, String]
+    def unread_code: (Project, Array[String], Facts) -> Hash[String, String]
+
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
     # check does not read), with the first path that holds it.
@@ -946,8 +1202,40 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) -> Settled
-    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) -> Settled
+    # @rbs &check: (Results::Decisions, bool plain) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain)
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
+    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
+
+    # The interface of each parameter that has no type and that every run of
+    # the body asks for a method (Interfaces), after the callers were asked:
+    # the block gives what a check says with the signatures of the
+    # decisions, and what the checker says by itself, which reads none of
+    # the notes that sigfactory puts in the code: first without any
+    # interface and then with those left, until no line takes one away.
+    # @rbs decisions: Results::Decisions
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs methods: Array[Results::Method]
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String] -- the app's other code
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs doubted: Set[[String, Integer]]
+    # @rbs replaceable: Hash[[String, Integer], String]
+    # @rbs &check: (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]]
+    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
+    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Hash[[ String, Integer ], String]) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
+
+    # What the signatures that sigfactory wrote declare, in the files that
+    # may give a method a block it cannot do without.
+    # : () -> Declarations
+    def written_blocks: () -> Declarations
+
+    # What a check says, line by line. The checkers number the type
+    # variables they could not solve, and the numbers differ between runs, as
+    # the order of a union's types may.
+    # @rbs diagnostics: Array[Diagnostic]
+    # : (Array[Diagnostic]) -> Hash[[String, Integer, Integer, String], Interfaces::Line]
+    def said: (Array[Diagnostic]) -> Hash[[ String, Integer, Integer, String ], Interfaces::Line]
 
     # The defs that read a local the checker does not follow, as
     # "path:line", and the lines around its reads, by path: each local of
@@ -1013,13 +1301,14 @@ module Sigfactory
     # signatures (`%a{hypothesis: H_static}`) and in the kept decisions.
     STATIC_HYPOTHESIS: String
 
-    # For each def whose body ends with `@x ||= value`, by "path:line", the
-    # variable and the type the checker gave the value written there, or
-    # untyped where it reported no such write.
+    # For each def whose body ends with `@x ||= value`, by "path:line" and
+    # its name, the variable and the type the checker gave the value written
+    # there, or untyped where it reported no such write. A write is known by
+    # its line, so every write of the variable on that line counts.
     # @rbs found: Array[[String, MemoEnds::Found]]
     # @rbs assignments: Array[Results::Assignment]
-    # : (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[String, [String, String]]
-    def self.memos: (Array[[ String, MemoEnds::Found ]], Array[Results::Assignment]) -> Hash[String, [ String, String ]]
+    # : (Array[[String, MemoEnds::Found]], Array[Results::Assignment]) -> Hash[[String, String], [String, String]]
+    def self.memos: (Array[[ String, MemoEnds::Found ]], Array[Results::Assignment]) -> Hash[[ String, String ], [ String, String ]]
 
     KEYED_SWITCHES: Array[String]
 

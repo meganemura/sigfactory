@@ -1,0 +1,226 @@
+# Generated from lib/sigfactory/endpoint_params.rb with RBS::Inline
+
+module Sigfactory
+  # Where a Ruby text writes the params of a Grape endpoint, or hands the
+  # params object to code that may. Grape converts the params after the
+  # before filters and right before the endpoint's block, so a type of
+  # `params[:key]` stands where no code between that and the read writes
+  # the key.
+  #
+  # It lists the reads that hand back a value or a new object and takes
+  # every other use of `params` for a write, since the ways to write a Hash
+  # have no end: `params.itself`, `params.tap`, and `other = params` give
+  # the same object. A write that names its key in the text counts for that
+  # key alone.
+  #
+  # Knows Prism and nothing of Grape's objects or files: a text and lines
+  # in, keys out. Endpoints asks it inside the app about the code that an
+  # endpoint runs, and Workspace about every other text of the app.
+  class EndpointParams
+    # The key of a write whose text names none: it may be any.
+    ANY: String
+
+    # The calls on params that change nothing and give a value it holds, a
+    # new object, or true or false. HashWithIndifferentAccess#to_hash and
+    # #dup copy it. A value it holds may be a Hash of its own, whose keys
+    # have no type here.
+    READS: Array[Symbol]
+
+    # The calls that name in their first argument the one key they write.
+    KEY_WRITES: Array[Symbol]
+
+    # The calls that change a Hash in place, Active Support's included. What
+    # a computed send gives is a record more often than params, so there
+    # only these count: `owner.public_send(name).create!` writes no Hash.
+    CHANGES: Array[Symbol]
+
+    # The statements of a Grape API whose block is an endpoint's own.
+    ROUTES: Array[Symbol]
+
+    # The names in a text that lead to the params object when a call is
+    # handed one: `delegate :params`, `send(:params)`, `method("params")`,
+    # and `instance_variable_get(:@params)`.
+    NAMES: Array[String]
+
+    # The calls that take such a name for a key, for the name of a param,
+    # or for a reader or a column of the object's own, and call no method by
+    # it on an endpoint.
+    KEYED: Array[Symbol]
+
+    # The calls of a test that name a method it stubs or a value of its own.
+    STUBS: Array[Symbol]
+
+    # The calls that run a literal block with another object as self.
+    AS_ANOTHER: Array[Symbol]
+
+    # The calls that run a string as code, those that call a method by a
+    # name, and those that reach a variable by one.
+    EVALS: Array[Symbol]
+
+    SENDS: Array[Symbol]
+
+    BY_NAME: Array[Symbol]
+
+    # A string of code that may reach the params.
+    CODE: Regexp
+
+    # A text with none of these words reaches no params, whoever holds them.
+    WORDS: Regexp
+
+    # The variables Grape::Endpoint and Grape::Request keep params in.
+    VARIABLES: Array[Symbol]
+
+    @writes: Hash[Integer, Hash[String, Integer]]
+
+    @routes: Set[Integer]?
+
+    @opening: Hash[Integer, Array[Prism::Node]]?
+
+    @root: Prism::Node?
+
+    @text: String
+
+    # @rbs text: String
+    # : (String) -> void
+    def initialize: (String) -> void
+
+    # The keys written in the def or the blocks that open on the line, with
+    # the line of each write. A text that Ruby refuses, or a line with no
+    # code that opens there, may write any key.
+    # @rbs line: Integer
+    # : (Integer) -> Hash[String, Integer]
+    def writes: (Integer) -> Hash[String, Integer]
+
+    # The keys the text writes on the params of another object, as
+    # `endpoint.params[:id] = 1` does: a service, an entity, or a
+    # subscriber that was handed the endpoint or its request. bare says
+    # whether a `params` with no receiver may be an endpoint's too: in a
+    # service that delegates it or wraps the endpoint, and in a module mixed
+    # into Grape::Endpoint. It is not in a class whose own body defines
+    # params. In a block that instance_eval runs, it always may.
+    # @rbs bare: bool
+    # readers holds the last names of the modules that define params, or
+    # that the caller does not know: one that extends an object gives it
+    # another params. In a test, a stub names the params of what it stubs.
+    # @rbs test: bool
+    # @rbs readers: ^(String) -> bool
+    # : (bare: bool, ?test: bool, ?readers: ^(String) -> bool) -> Hash[String, Integer]
+    def writes_on_others: (bare: bool, ?test: bool, ?readers: ^(String) -> bool) -> Hash[String, Integer]
+
+    # Notes that a node may write any key, at the first such line.
+    # @rbs keys: Hash[String, Integer]
+    # @rbs node: Prism::Node
+    # : (Hash[String, Integer], Prism::Node) -> void
+    def self.any: (Hash[String, Integer], Prism::Node) -> void
+
+    # The modules of the text that define params, by their last names.
+    # : () -> Array[String]
+    def readers: () -> Array[String]
+
+    # The modules of the text, by their last names.
+    # : () -> Array[String]
+    def modules: () -> Array[String]
+
+    # Whether code outside an endpoint may reach the params of one in a way
+    # that names no params: a string it runs, a variable or a method it
+    # names with a value, or another params for one object. What a computed
+    # send gives counts where it is written in place; most of them read a
+    # record.
+    # @rbs node: Prism::Node
+    # @rbs readers: ^(String) -> bool
+    # : (Prism::Node, ^(String) -> bool) -> bool
+    def self.reaches?: (Prism::Node, ^(String) -> bool) -> bool
+
+    # Whether code that runs on an endpoint may write its params in a way
+    # that names no params, or give it another params.
+    # @rbs node: Prism::Node
+    # @rbs opened: Prism::Node
+    # : (Prism::Node, Prism::Node) -> bool
+    def self.changes_self?: (Prism::Node, Prism::Node) -> bool
+
+    # Whether a string that code runs may reach the params: one that says
+    # so, or one that the text does not give.
+    # @rbs code: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.coded?: (Prism::Node?) -> bool
+
+    # Whether a node calls a method by a name that the text does not give.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.computed?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.spelled?: (Prism::Node?) -> bool
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.constant?: (Prism::Node?) -> bool
+
+    # Whether the line opens the literal block of a route, and nothing else:
+    # a block handed as `&block` can run on another object too.
+    # @rbs line: Integer
+    # : (Integer) -> bool
+    def route?: (Integer) -> bool
+
+    # The writes in a node, of the reads of params that the block takes,
+    # given the receiver and the read.
+    # @rbs node: Prism::Node
+    # apart are the calls whose name of the params counts for nothing.
+    # @rbs apart: Array[Symbol]
+    # @rbs &takes: (Prism::Node?, Prism::Node) -> boolish
+    # : (Prism::Node, ?apart: Array[Symbol]) { (Prism::Node?, Prism::Node) -> boolish } -> Hash[String, Integer]
+    def self.found: (Prism::Node, ?apart: Array[Symbol]) { (Prism::Node?, Prism::Node) -> boolish } -> Hash[String, Integer]
+
+    # The key a use of params writes, ANY where it may write any, nil for a
+    # read.
+    # @rbs parent: Prism::Node
+    # @rbs child: Prism::Node
+    # : (Prism::Node, Prism::Node) -> String?
+    def self.written: (Prism::Node, Prism::Node) -> String?
+
+    # Whether a call only reads the params it takes as an argument: Grape's
+    # `declared(params)`, and the two classes whose new copies a Hash.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.copies?: (Prism::CallNode) -> bool
+
+    # @rbs arguments: Prism::ArgumentsNode?
+    # : (Prism::ArgumentsNode?) -> String
+    def self.key: (Prism::ArgumentsNode?) -> String
+
+    # Whether a node reads the params object: a call of params, or the
+    # variable an endpoint of Grape 2 keeps it in.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.params?: (Prism::Node) -> bool
+
+    # Whether a node hands on the name of the params: as an argument, in a
+    # list, as `&:params`, or as a value.
+    # @rbs parent: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.names?: (Prism::Node) -> bool
+
+    # Whether the body of the class or module defines params itself.
+    # @rbs node: Prism::ClassNode | Prism::ModuleNode
+    # : (Prism::ClassNode | Prism::ModuleNode) -> bool
+    def self.reader?: (Prism::ClassNode | Prism::ModuleNode) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.nodes: (Prism::Node) -> Array[Prism::Node]
+
+    private
+
+    # The lines that open the literal block of a statement of a route.
+    # : () -> Set[Integer]
+    def routes: () -> Set[Integer]
+
+    # : () -> Prism::Node?
+    def root: () -> Prism::Node?
+
+    # The outermost defs and blocks that open on each line.
+    # : () -> Hash[Integer, Array[Prism::Node]]
+    def opening: () -> Hash[Integer, Array[Prism::Node]]
+  end
+end

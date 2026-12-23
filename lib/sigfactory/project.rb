@@ -6,6 +6,7 @@ require "steep"
 require_relative "asserted"
 require_relative "generic_tails"
 require_relative "implements"
+require_relative "interfaces"
 require_relative "parameters"
 require_relative "diagnosis"
 require_relative "registry"
@@ -16,7 +17,9 @@ require_relative "overloads"
 require_relative "signatures"
 require_relative "steepfile"
 require_relative "templates"
+require_relative "library_files"
 require_relative "rake_files"
+require_relative "reader_tests"
 require_relative "reassigned"
 require_relative "unchecked"
 
@@ -83,7 +86,11 @@ module Sigfactory
     # @rbs @unsaved_at: Hash[String, Hash[Integer, String]]
     # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
+    # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
+    # @rbs @in_place: Hash[String, String]
+    # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
     # @rbs @raking: bool
+    # @rbs @file_owners: Hash[String, String]
     # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @loaded: bool
     # @rbs @checked: Set[Pathname]
@@ -112,6 +119,7 @@ module Sigfactory
     # file did not parse. Its default severities hide both.
     UNEXPECTED = "Ruby::UnexpectedError" #: String
     NO_METHOD = "Ruby::NoMethod" #: String
+    UNRESOLVED = "Ruby::UnresolvedOverloading" #: String
     SYNTAX = "Ruby::SyntaxError" #: String
 
     # The ids of what sigfactory reports about code Steep did not check.
@@ -191,7 +199,11 @@ module Sigfactory
       @unsaved_at = {}
       @held_at = {}
       @guarded_at = {}
+      @told_at = {}
+      @in_place = {}
+      @mixed_at = {}
       @raking = false
+      @file_owners = {}
       @templates = {}
       @loaded = false
       @checked = Set.new
@@ -377,6 +389,34 @@ module Sigfactory
       @guarded_at = notes
     end
 
+    # Yields while the checker reads each named file with an expression in
+    # front of each of its places (ReaderTests), or a text in place of its
+    # own (RangedRand), and gives what the block gave. What it said of the files as they are does not stay with Steep,
+    # which reads them again when it is asked next.
+    # @rbs places: Hash[String, Array[ReaderTests::Place]]
+    # @rbs in_place: Hash[String, String]
+    # @rbs &block: () -> Array[Diagnostic]
+    #: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    def telling(places, in_place: {}, &block)
+      @told_at = places
+      @in_place = in_place
+      reread
+      yield
+    ensure
+      @told_at = {}
+      @in_place = {}
+      reread
+    end
+
+    # Names the lines of the defs of a view helper that a class includes
+    # too, by path, each with the type of self there: the view alone, or a
+    # union of the view and those classes (HelperSelf).
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    #: (Hash[String, Hash[Integer, String]]) -> void
+    def mixed_at(notes)
+      @mixed_at = notes
+    end
+
     # Hands the checker the app's templates, each read as a method body of
     # its view at a path of its own (Templates). Until then it reads none.
     # @rbs reads: Array[Templates::Read]
@@ -394,6 +434,15 @@ module Sigfactory
       @raking = on
     end
 
+    # Has the checker read the top level of each file a library runs with
+    # self as the class given for its path (LibraryFiles). Until then it
+    # reads them as they are.
+    # @rbs owners: Hash[String, String]
+    #: (Hash[String, String]) -> void
+    def running(owners)
+      @file_owners = owners
+    end
+
     # The Rake files the checker reads as they are though raking is on,
     # each with the reason.
     #: () -> Hash[String, String]
@@ -402,6 +451,16 @@ module Sigfactory
 
       checked_files.select { RakeFiles.file?(_1) }.filter_map do |path|
         _, reason = RakeFiles.wrap(File.read(File.join(@root, path), encoding: "UTF-8"))
+        [path, reason] if reason
+      end.to_h
+    end
+
+    # The files a library runs that the checker reads as they are though
+    # running names their object, each with the reason.
+    #: () -> Hash[String, String]
+    def library_files_unwrapped
+      @file_owners.filter_map do |path, owner|
+        _, reason = LibraryFiles.wrap(File.read(File.join(@root, path), encoding: "UTF-8"), owner)
         [path, reason] if reason
       end.to_h
     end
@@ -419,6 +478,9 @@ module Sigfactory
       return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
       return text unless path.end_with?(".rb")
 
+      text = @in_place.fetch(path, text)
+      told = @told_at[path]
+      text = ReaderTests.written(text, told) if told
       # sigfactory's own notes go in after, so they stay.
       text = Asserted.blank(text) if @plain_inference
       text = GenericTails.rewrite(text).text if @generic_tails
@@ -426,9 +488,15 @@ module Sigfactory
       text = Implements.noted(text, notes) if notes
       guarded = @guarded_at[path]
       text = Implements.noted(text, guarded) if guarded
+      mixed = @mixed_at[path]
+      text = Implements.noted(text, mixed) if mixed
       held = @held_at[path]
       text = Implements.held(text, held) if held
-      Implements.annotate(text, @known, @self_of, @instance_of, path)
+      text = Implements.annotate(text, @known, @self_of, @instance_of, path)
+      owner = @file_owners.fetch(path, nil)
+      return text unless owner
+
+      LibraryFiles.wrap(text, owner).first || text
     end
 
     # The text with test/ and spec/ where check_tests is on, db/ where
@@ -558,11 +626,14 @@ module Sigfactory
     # sits on. Code Steep did not check comes as an error whatever the
     # Steepfile says, because Steep reports it as a hint or not at all and a
     # run that hides it looks clean. With untyped, each call Steep could not
-    # check because its receiver is untyped comes as a warning too.
+    # check because its receiver is untyped comes as a warning too. With
+    # every, so do the refusals that stand only on the overload the checker
+    # took for an untyped argument, as the checker itself gives them.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    #: (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def diagnostics(paths = [], untyped: false)
+    # @rbs every: bool
+    #: (?Array[String], ?untyped: bool, ?every: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics(paths = [], untyped: false, every: false)
       changes = load
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
       changes.keys.sort.each do |path|
@@ -571,7 +642,7 @@ module Sigfactory
         if path.extname == ".rbs"
           found.concat(signature_diagnostics(path))
         else
-          found.concat(source_diagnostics(path, untyped: untyped))
+          found.concat(source_diagnostics(path, untyped: untyped, every: every))
         end
       end
       in_templates(found)
@@ -704,6 +775,9 @@ module Sigfactory
       found.filter_map do |diagnostic, call|
         template = @templates[diagnostic.path] or next [diagnostic, call]
         next if diagnostic.id == UNDECLARED_DEFINITION
+        # sigfactory writes the calls of a route, `OrdersController.new.show`,
+        # so a controller with no type is said once, at its name.
+        next if diagnostic.id == UNTYPED_CALL && template.checked.start_with?(Templates::ROUTES)
 
         source = File.read(File.join(@root, template.path), encoding: "UTF-8")
         placed = in_template(diagnostic)
@@ -810,7 +884,7 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (?Array[String]) -> Array[Parameters::Call]
     def calls(paths = [])
-      checked_sources(paths).flat_map { source_calls(_1) }
+      Interfaces.unsettled(checked_sources(paths).flat_map { source_calls(_1) })
     end
 
     # The calls with no receiver whose value the checker typed as one that a
@@ -919,6 +993,7 @@ module Sigfactory
       @unsaved_at = other.unsaved_notes
       @held_at = other.held_notes
       @guarded_at = other.guarded_notes
+      @mixed_at = other.mixed_notes
       @templates = other.templates
       @service = nil
       reread
@@ -979,6 +1054,9 @@ module Sigfactory
 
     #: () -> Hash[String, Hash[Integer, String]]
     def guarded_notes = @guarded_at
+
+    #: () -> Hash[String, Hash[Integer, String]]
+    def mixed_notes = @mixed_at
 
     private
 
@@ -1074,6 +1152,86 @@ module Sigfactory
       bounds.empty? ? nil : bounds
     rescue StandardError
       nil
+    end
+
+    # Those of the names that a signature declares as a class or a module
+    # with no type parameter, so the name alone is a type.
+    # @rbs names: Array[String]
+    #: (Array[String]) -> Set[String]
+    def plain_classes(names)
+      load unless @loaded
+      builder = alias_builder or return Set.new
+      names.select do |name|
+        next false unless name.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/)
+
+        type_name = ::RBS::TypeName.parse("::#{name}")
+        builder.env.class_decls.key?(type_name) && builder.build_instance(type_name).type_params.empty?
+      rescue StandardError
+        false
+      end.to_set
+    end
+
+    # For each group of method names, the classes whose objects have all of
+    # them by the signatures the checker reads, the project's own before
+    # those of libraries. A class below another of the list is left out.
+    # @rbs groups: Array[Array[String]]
+    #: (Array[Array[String]]) -> Hash[Array[String], Array[String]]
+    def classes_answering(groups)
+      load unless @loaded
+      builder = alias_builder or return {}
+      names = groups.flatten.to_set(&:to_sym)
+      holders = Hash.new { |hash, key| hash[key] = Set.new } #: Hash[Symbol, Set[untyped]]
+      builder.env.class_decls.each do |type_name, entry|
+        entry.each_decl { |decl| Project.instance_names(decl).each { holders[_1] << type_name if names.include?(_1) } }
+      end
+      lines = builder.env.class_decls.filter_map do |type_name, entry|
+        # RBS::Unnamed holds what Ruby gives no name to, such as ENV's class.
+        next if !entry.is_a?(::RBS::Environment::ClassEntry) || type_name.to_s.start_with?("::RBS::Unnamed::")
+
+        own = entry.each_decl.any? { |decl| decl.location&.buffer&.name.to_s.start_with?("sig/") }
+        [type_name, own, builder.ancestor_builder.instance_ancestors(type_name).ancestors.map(&:name).to_set]
+      rescue StandardError
+        # A library's class that names one no signature declares.
+        nil
+      end
+      # What every object answers, Active Support's blank? included, tells
+      # no class from another.
+      common = lines.find { |type_name, _, _| type_name.to_s == "::Object" }&.last || Set.new
+      groups.to_h do |group|
+        telling = group.reject { |name| holders.fetch(name.to_sym, Set.new).intersect?(common) }
+        next [group, []] if telling.empty?
+
+        fitting = lines.select { |_, _, above| telling.all? { |name| holders.fetch(name.to_sym, Set.new).intersect?(above) } }
+        all = fitting.to_set(&:first)
+        tops = fitting.reject { |type_name, _, above| above.any? { _1 != type_name && all.include?(_1) } }
+        own, library = tops.partition { _1[1] }
+        [group, [*own, *library].map { _1.first.to_s.delete_prefix("::") }]
+      end
+    end
+
+    # The public instance methods a declaration of a class or module names.
+    # @rbs decl: untyped
+    #: (untyped) -> Array[Symbol]
+    def self.instance_names(decl)
+      return [] unless decl.respond_to?(:members)
+
+      open = true
+      decl.members.flat_map do |member|
+        case member
+        when ::RBS::AST::Members::Public then open = true
+        when ::RBS::AST::Members::Private then open = false
+        end
+        next [] unless open && member.respond_to?(:kind) && member.kind != :singleton
+
+        case member
+        when ::RBS::AST::Members::MethodDefinition then [*(member.name unless member.visibility == :private)]
+        when ::RBS::AST::Members::AttrReader then [member.name]
+        when ::RBS::AST::Members::AttrWriter then [:"#{member.name}="]
+        when ::RBS::AST::Members::AttrAccessor then [member.name, :"#{member.name}="]
+        when ::RBS::AST::Members::Alias then [member.new_name]
+        else [] #: Array[Symbol]
+        end
+      end
     end
 
     private
@@ -1833,7 +1991,7 @@ module Sigfactory
         nil
       end
       kind = CALL_KINDS.fetch(call.class.name.to_s, "unknown")
-      reached = kind == "typed" ? call.method_decls.map { _1.method_name.to_s }.uniq.sort : [] #: Array[String]
+      reached = kind == "typed" ? Parameters.answered(call.method_decls.map { _1.method_name.to_s }.uniq.sort, node.children[1].to_s, call.receiver_type.to_s) : [] #: Array[String]
       receiver = node.children[0]
       arguments = [] #: Array[[String, String]]
       keywords = {} #: Hash[String, String]
@@ -2107,8 +2265,9 @@ module Sigfactory
 
     # @rbs path: Pathname
     # @rbs untyped: bool
-    #: (Pathname, untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def source_diagnostics(path, untyped:)
+    # @rbs every: bool
+    #: (Pathname, untyped: bool, every: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def source_diagnostics(path, untyped:, every:)
       target = @steep.target_for_source_path(path) or return []
       diagnostics = typecheck(path, target) || []
       file = service.source_files.fetch(path)
@@ -2117,7 +2276,7 @@ module Sigfactory
     
       parents = parents_of(file.node)
       formatter = Steep::Diagnostic::LSPFormatter.new(target.code_diagnostics_config)
-      others = other_overloads(path, target, file, parents)
+      others = other_overloads(path, target, file, parents) unless every
       found = diagnostics.filter_map do |diagnostic|
         line, column = start_of(diagnostic.location)
         next [not_checked(path, line, column, "Steep stopped on this code, so it is not checked: #{diagnostic.header_line}"), nil] if diagnostic.diagnostic_code == UNEXPECTED
@@ -2287,7 +2446,7 @@ module Sigfactory
     # @rbs node: untyped
     #: (untyped) -> bool
     def call?(node)
-      %i[send csend].include?(node.type) && Registry::BY_NAME.key?(node.children[1].to_s)
+      %i[send csend].include?(node.type) && (Registry::BY_NAME.key?(node.children[1].to_s) || node.children[1] == :present)
     end
 
     # @rbs node: untyped
@@ -2348,6 +2507,31 @@ module Sigfactory
       nil
     end
 
+    # The symbols and the symbol keys an Array or a Hash literal holds, or a
+    # symbol itself, as arguments with no type: a diagnostic asks only for
+    # their names and places.
+    # @rbs node: untyped
+    #: (untyped) -> Array[Argument]
+    def self.named_in(node)
+      expression = node.location.expression
+      at = [expression.line, expression.column] #: [Integer, Integer]
+      case node.type
+      when :sym
+        [Argument.new(keyword: nil, symbol: node.children[0].to_s, type: "::Symbol", at: at, value_at: at, inside: [])]
+      when :array
+        node.children.flat_map { named_in(_1) }
+      when :hash
+        node.children.filter_map do |pair|
+          next unless pair.type == :pair && pair.children[0].type == :sym
+
+          key = named_in(pair.children[0]).fetch(0)
+          key.with(keyword: key.symbol, symbol: nil, type: "untyped", inside: named_in(pair.children[1]))
+        end
+      else
+        [] #: Array[Argument]
+      end
+    end
+
     # @rbs node: untyped
     # @rbs typing: untyped
     # @rbs parents: Hash[untyped, untyped]
@@ -2355,16 +2539,16 @@ module Sigfactory
     def arguments_of(node, typing, parents)
       case node.type
       when :sym
-        [Argument.new(keyword: nil, symbol: node.children[0].to_s, type: "::Symbol", at: place(node), value_at: place(node))]
+        [Argument.new(keyword: nil, symbol: node.children[0].to_s, type: "::Symbol", at: place(node), value_at: place(node), inside: [])]
       when :kwargs, :hash
         node.children.filter_map do |pair|
           next unless pair.type == :pair && pair.children[0].type == :sym
 
           key, value = pair.children
-          Argument.new(keyword: key.children[0].to_s, symbol: nil, type: argument_type(value, typing, parents), at: place(key), value_at: place(value))
+          Argument.new(keyword: key.children[0].to_s, symbol: nil, type: argument_type(value, typing, parents), at: place(key), value_at: place(value), inside: Project.named_in(value))
         end
       else
-        [Argument.new(keyword: nil, symbol: nil, type: argument_type(node, typing, parents), at: place(node), value_at: place(node))]
+        [Argument.new(keyword: nil, symbol: nil, type: argument_type(node, typing, parents), at: place(node), value_at: place(node), inside: Project.named_in(node))]
       end
     end
 

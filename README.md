@@ -13,13 +13,14 @@ Generate RBS from a running Rails app and use Steep to catch mistakes in queries
 
 The verification badge counts directly checked signatures among all generated methods in the shop fixture. The other badges and [the dashboard](https://meganemura.github.io/sigfactory/) come from the scheduled runs on the [target applications](docs/goals.md#target-applications), each at a pinned commit; the badges show CodeTriage, the first of them. [docs/metrics.md](docs/metrics.md) defines each number.
 
-sigfactory reads the models of a booted Rails app and generates RBS signatures (and JSON facts) for their columns and associations. With those signatures, plain Steep refuses a misspelled column, a misspelled association, a value of the wrong type, and the id of another table. `sigfactory check` runs Steep and rewrites each of those refusals in the model's own words.
+sigfactory reads the models of a booted Rails app and generates RBS signatures (and JSON facts) for their columns and associations. With those signatures, plain Steep refuses a misspelled column, a misspelled association, and a value of the wrong type. Where the app gives its ids [types of their own](docs/rules/README.md#custom-types), it also refuses the id of another table. `sigfactory check` runs Steep and rewrites each of those refusals in the model's own words.
 
 It also writes a skeleton of every other class and module the app defines—exact in shape and `untyped` in everything else—so the first check of an app with no signatures of its own reports calls that cannot work, not undeclared classes.
 
 ## Documentation
 
-- [Learn sigfactory in chats](https://meganemura.github.io/sigfactory/learn/) — eight short conversations, from the first check to the proofs, for readers new to types and proofs
+- [Learn sigfactory in chats](https://meganemura.github.io/sigfactory/learn/) — short conversations that start from zero with RBS and Lean, and end with how far sigfactory is today
+- [sigfactory for people who use RBS](https://meganemura.github.io/sigfactory/learn/for-rbs-users.html) — how it connects to rbs, Steep, rbs_rails, TypeProf, and other tools, and what it cannot do yet
 - [Commands](docs/commands/README.md) — CLI reference (`init`, `rbs`, `check`, `baseline`, `unchecked`, `untyped`, `stats`, `facts`)
 - [Generated signatures and Rails features](docs/signatures/README.md) — skeletons, Rails features, tests, and block self types
 - [Diagnose calls and fix application RBS](docs/diagnostics/README.md) — rewritten query errors and false signature checks
@@ -95,8 +96,8 @@ The example app is in `test/fixture/shop`.
 
 ### Choosing what to check
 
-All five switches start off.
-Set one at a time in `config/sigfactory.rb`, for example `Sigfactory.check_templates = true`.
+In a Rails app `check_templates` starts on, and so does `check_db` where sigfactory can type the migrations. The other three start off.
+Set one at a time in `config/sigfactory.rb`, for example `Sigfactory.check_tests = true`.
 To get types for more calls in files you already check, start with `infer_types`.
 To find problems in more files, choose the rows for those files.
 
@@ -111,11 +112,27 @@ To find problems in more files, choose the rows for those files.
 
 We ran `sigfactory check --no-baseline --json` on the example shop with Ruby 4.0 and scarp 0.2.0.
 No real app names or data appear in this comparison.
-The default took 3.15 seconds.
+With all five off, the check took 3.15 seconds.
 We timed the first check on three fresh copies per setting and compared the medians.
 The extra time includes refreshing the saved facts after a configuration change.
 The counts include all diagnostics.
 Some can come from missing types, such as the report that `resources` is unknown in the shop's routes.
+
+sigfactory reads the app's views and routes, each compiled to Ruby, and reports on the lines of the original files.
+To leave them out, set `Sigfactory.check_templates = false`.
+
+With `infer_types` on, a parameter of a public method still has no type, since any code may call the method.
+As an experiment, sigfactory can write what the method needs from it instead.
+Set the environment variable `SIGFACTORY_INTERFACES=1` for each command, and a parameter whose body always calls `name` gets an RBS interface with `name`:
+
+```rbs
+def greeting: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> ::String
+```
+
+`check` then refuses a call where sigfactory is sure that it fails, such as one that passes an `Order`, which has no `name`.
+Where it is not sure, as with a record that may be `nil` or a plain number, the parameter stays `untyped` and no call is refused.
+The interface does not say which class the value is, so `sigfactory stats` counts the calls on it on a line of their own, `interface only`, and not as typed.
+See [Parameters with an interface of what the body asks](docs/signatures/README.md#parameters-with-an-interface-of-what-the-body-asks).
 
 To check the app's tests too without changing the Steepfile, add `Sigfactory.check_tests = true` to `config/sigfactory.rb`.
 The checker then reads `test/` and `spec/` in the target that checks `app/`, from the Steepfile's text, and the file on disk stays as it is.
@@ -126,15 +143,37 @@ That is true in the test process only, so sigfactory writes it under `sig/sigfac
 The target that checks `app/` never reads it.
 A Steepfile that `sigfactory init` writes ignores that folder, so a plain `steep check` of `app/` does not read it either.
 
-`Sigfactory.check_db = true` does the same for `db/`, the migrations and the schema files, in the same target.
+sigfactory reads `db/`, the migrations and the schema files, in the same target.
+To leave it out, for example where old migrations call code that is gone, set `Sigfactory.check_db = false`.
+A migration that reads a column a later migration removes is right when it runs, so such a use is not reported.
 A migration calls the schema statements through `method_missing`, which sends them to the connection.
 Where every database configuration names one adapter and the migration strategy is Active Record's own, sigfactory declares the adapter's methods on the migration, types the block of `create_table` and `change_table` with what the adapter makes, and types the self of `ActiveRecord::Schema[8.1].define`, so `t.strng` and `add_colum` are check lines.
-Elsewhere the statements are not declared, and each one is a check line.
-Off by default.
+Elsewhere the statements are not declared, and each one would be a check line, so `check_db` starts off there: in an app with several adapters, in an app whose RBS collection declares `ActiveRecord::Migration`, and in a project with no Rails app.
 
 `Sigfactory.check_tasks = true` adds only `lib/tasks/**/*.rake` to the target that checks the app. It is off by default.
 
 `Sigfactory.check_scripts = true` does the same for the other Ruby files of the app, in the same target.
+
+`Sigfactory.grape_type_inputs = true` types `params[:key]` in the routes of a [Grape](https://github.com/ruby-grape/grape) API from the `params do` block above them: `requires :id, type: Integer` makes `params[:id]` an `Integer`, or nil where a request may leave it blank.
+A key stays untyped where sigfactory sees that code may write it after Grape's check, and `sigfactory untyped` says why.
+It is off by default.
+
+`Sigfactory.grape_check_entities = true` holds the object in `present order, with: OrderEntity` to the entity: each name the entity exposes must be a method of the object, and a type written in `documentation: { type: Integer }` must agree with what the method gives.
+The check says `OrderEntity` exposes `nmae`, but `Order` has no such method.
+It is off by default.
+
+`Sigfactory.active_model_type_attributes = true` types the attributes of a class with no table, such as a form object, from what it declares with `ActiveModel::Attributes`: `attribute :quantity, :integer` makes `quantity` an `Integer` or nil, and the check refuses `form.quantity = Date.today`, which the cast cannot read.
+It types integers, floats, decimals, booleans, and strings. A date or a time stays untyped, since its cast hands back a value it does not know.
+An attribute also stays untyped where code run after the boot may declare it again or write its value without the cast, and `sigfactory untyped` names the line.
+The types take one thing for granted, which `sigfactory assumed` prints: a value that reaches the form converts as Ruby's own classes do.
+It is off by default.
+
+`Sigfactory.graphql_type_arguments = true` types what a [GraphQL](https://graphql-ruby.org/) mutation or resolver gets, from the arguments it declares: `argument :count, Integer` makes the `count:` of `resolve` an `Integer`, and an input object's readers get their types the same way.
+It types integers, floats, strings, booleans, dates, times, enums, and input objects. An enum's type is its values, such as `("paid" | "pending")`. A list stays untyped, since a query can put a nil in it, and so does an `ID`, a text that code hands to integer keys.
+A required argument has a type only where the schema sets `allow_legacy_invalid_variable_usages(false)`: without it, graphql-ruby accepts some queries that bring a nil there, with only a warning in the log.
+An argument with `prepare` or `loads`, and one that other code may give a value to, stays untyped, and `sigfactory untyped` gives the reason.
+The types stand on the code of graphql-ruby 2.6.16 and 2.6.17. An app on another version gets none until its code is read.
+It is off by default.
 
 Set `Sigfactory.check_config = true` to read just the Ruby files under
 `config/` in addition to the usual files. It leaves out `routes.rb` and
@@ -144,12 +183,17 @@ Only `check_config` tells the checker to use the application as self in
 reviewed method. An initializer keeps the receiver its own code gives it.
 The switch is off by default.
 
+importmap-rails, Puma, and SitemapGenerator run `config/importmap.rb`, `config/puma.rb`, and `config/sitemap.rb` on objects of their own.
+sigfactory asks each library which object that is, without running a line of your file, so `pin`, `threads`, and `add` are calls on it, and a misspelled one is a check line.
+Where the library gives no one class, the checker reads the file's top level as `Object`, and `sigfactory untyped` says why.
+
 A Rake file is read as Rake runs it, on Ruby's main object with Rake's DSL, so `task` and `namespace` are calls on self there.
 These include `config/`, `lib/`, Rake tasks, the `Rakefile`, `config.ru`, and the scripts in `bin/` and `script/` that start with a Ruby shebang.
 This starts off because these files call Rails and Rake through methods that sigfactory does not type yet.
 
 When a helper requires `rspec/rails`, a group with a literal `type:` gets the matching request, controller, helper, routing or feature module where the checked configuration holds.
 A direct call to `config.infer_spec_type_from_file_location!` in the helper lets the folder supply a missing type.
+A group has the modules of the files its own file loads: through a literal `require` at the top, through a literal pattern such as `Dir[Rails.root.join("spec/support/**/*.rb")].each { |file| require file }`, or through `--require` in `.rspec`.
 A computed type stays unknown.
 `sigfactory untyped` explains why a group has no module.
 
@@ -169,8 +213,8 @@ Run each command from the app's root. See [Commands](docs/commands/README.md) fo
 | `sigfactory baseline` | Record existing unrewritten diagnostics and untyped calls in `.sigfactory/baseline.json` |
 | `sigfactory unchecked [PATH ...]` | List query calls sigfactory could not check because the receiver is `untyped`, with candidate models |
 | `sigfactory untyped` | List what sigfactory leaves `untyped`, why, and how to fix it. The classes of gems that no signature declares are counted by gem; `--all` lists each |
-| `sigfactory untyped --roots` | Rank first causes by the number of calls with an untyped receiver. Each call counts once, at the first loss of type in its receiver chain. This does not predict how many calls a signature would fix. Use `--json` for one object per row. |
-| `sigfactory untyped --lines` | List the methods where one line of RBS would settle the most calls, most first: the calls with an untyped receiver that lead back to the method's parameters, the line to start from with the types its own calls pass, and whether making the method private would do. Each count is the most a line can settle. Use `--json` for one object per row. |
+| `sigfactory untyped --roots` | Rank first causes by the number of calls with an untyped receiver. Each call counts once, at the first loss of type in its receiver chain. One line of code can hold back every instance variable of an app; the calls on those variables count at that line. This does not predict how many calls a signature would fix. Use `--json` for one object per row. |
+| `sigfactory untyped --lines [--passed REPORT]` | List the methods where one line of RBS would settle calls. The ones where you only have to say yes come first, then the ones with a few types to choose from, and in each group the line that would settle the most calls: the calls with an untyped receiver that lead back to the method's parameters, the line to start from with the types its own calls pass, whether making the method private would do, and up to three classes that have every method the code calls on a parameter, as a question. `--passed` takes what `sigtap report DIR --json` prints after `sigtap run --untyped --dir DIR -- COMMAND` ran your tests, and puts what they passed beside each question: the classes, how many calls, and the test line of the first. A suggested class is a guess and is never written as a type: a test shows some of the values a method takes. Each count is the most a line can settle. Use `--json` for one object per row. |
 | `sigfactory assumed [PATH ...]` | List what `check` let pass on something it took for granted, such as that a method of a model runs on a saved record, and what each shipped type takes for granted. Where one of those does not hold in the app, copy its sentence into `config/sigfactory.rb` as `Sigfactory.does_not_hold "..."`, and the types that stand on it stay untyped |
 | `sigfactory templates DIR` | Write the app's templates as Ruby, each line at its template line, and the Ruby files the checker reads with notes, with the calls the checker found in them, for a rename tool to read (`templates.json`, the compiled files, `noted/`, `calls.json`) |
 | Router calls in `DIR` | On Rails 8 and later, `routes` in `templates.json` lists the compiled files. Each action call stays on the line where Rails drew its route. `unsettled_routes` lists destinations left out and why. Each view lists its possible actions in `default_render`. Turn on `check_templates` to check the calls too. |

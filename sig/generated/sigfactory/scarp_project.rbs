@@ -136,8 +136,16 @@ module Sigfactory
 
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    # : (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def diagnostics: (?Array[String], ?untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+    # @rbs every: bool
+    # : (?Array[String], ?untyped: bool, ?every: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics: (?Array[String], ?untyped: bool, ?every: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+
+    # The document of the files as they are is kept for the next question.
+    # @rbs places: Hash[String, Array[ReaderTests::Place]]
+    # @rbs in_place: Hash[String, String]
+    # @rbs &block: () -> Array[Diagnostic]
+    # : (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    def telling: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
 
     # @rbs paths: Array[String]
     # @rbs roots: bool
@@ -529,6 +537,17 @@ module Sigfactory
     # @rbs file: Hash[String, untyped]
     # : (Hash[String, untyped]) -> Array[Integer]
     def lines_of_choice: (Hash[String, untyped]) -> Array[Integer]
+
+    # The name of a type alias, which starts with a small letter.
+    TYPE_ALIAS: Regexp
+
+    # Whether an argument of the call may hold a value of more than one type,
+    # as a `String | nil` does: some overload may take each of them. The
+    # document does not say what a type alias stands for.
+    # @rbs file: Hash[String, untyped]
+    # @rbs node: untyped
+    # : (Hash[String, untyped], untyped) -> bool
+    def several_values?: (Hash[String, untyped], untyped) -> bool
 
     # @rbs file: Hash[String, untyped]
     # @rbs node: untyped

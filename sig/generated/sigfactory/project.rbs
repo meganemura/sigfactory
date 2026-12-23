@@ -65,7 +65,15 @@ module Sigfactory
 
     @guarded_at: Hash[String, Hash[Integer, String]]
 
+    @told_at: Hash[String, Array[ReaderTests::Place]]
+
+    @in_place: Hash[String, String]
+
+    @mixed_at: Hash[String, Hash[Integer, String]]
+
     @raking: bool
+
+    @file_owners: Hash[String, String]
 
     @templates: Hash[String, Templates::Read]
 
@@ -93,6 +101,8 @@ module Sigfactory
     UNEXPECTED: String
 
     NO_METHOD: String
+
+    UNRESOLVED: String
 
     SYNTAX: String
 
@@ -250,6 +260,23 @@ module Sigfactory
     # : (Hash[String, Hash[Integer, String]]) -> void
     def guarded_at: (Hash[String, Hash[Integer, String]]) -> void
 
+    # Yields while the checker reads each named file with an expression in
+    # front of each of its places (ReaderTests), or a text in place of its
+    # own (RangedRand), and gives what the block gave. What it said of the files as they are does not stay with Steep,
+    # which reads them again when it is asked next.
+    # @rbs places: Hash[String, Array[ReaderTests::Place]]
+    # @rbs in_place: Hash[String, String]
+    # @rbs &block: () -> Array[Diagnostic]
+    # : (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    def telling: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+
+    # Names the lines of the defs of a view helper that a class includes
+    # too, by path, each with the type of self there: the view alone, or a
+    # union of the view and those classes (HelperSelf).
+    # @rbs notes: Hash[String, Hash[Integer, String]]
+    # : (Hash[String, Hash[Integer, String]]) -> void
+    def mixed_at: (Hash[String, Hash[Integer, String]]) -> void
+
     # Hands the checker the app's templates, each read as a method body of
     # its view at a path of its own (Templates). Until then it reads none.
     # @rbs reads: Array[Templates::Read]
@@ -263,10 +290,22 @@ module Sigfactory
     # : (bool) -> void
     def raking: (bool) -> void
 
+    # Has the checker read the top level of each file a library runs with
+    # self as the class given for its path (LibraryFiles). Until then it
+    # reads them as they are.
+    # @rbs owners: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def running: (Hash[String, String]) -> void
+
     # The Rake files the checker reads as they are though raking is on,
     # each with the reason.
     # : () -> Hash[String, String]
     def rake_files_unwrapped: () -> Hash[String, String]
+
+    # The files a library runs that the checker reads as they are though
+    # running names their object, each with the reason.
+    # : () -> Hash[String, String]
+    def library_files_unwrapped: () -> Hash[String, String]
 
     # The text the checker reads for a Ruby file, a path from the root.
     # The notes about unsaved records go in first: Implements leaves a
@@ -351,11 +390,14 @@ module Sigfactory
     # sits on. Code Steep did not check comes as an error whatever the
     # Steepfile says, because Steep reports it as a hint or not at all and a
     # run that hides it looks clean. With untyped, each call Steep could not
-    # check because its receiver is untyped comes as a warning too.
+    # check because its receiver is untyped comes as a warning too. With
+    # every, so do the refusals that stand only on the overload the checker
+    # took for an untyped argument, as the checker itself gives them.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    # : (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def diagnostics: (?Array[String], ?untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+    # @rbs every: bool
+    # : (?Array[String], ?untyped: bool, ?every: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics: (?Array[String], ?untyped: bool, ?every: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # Where in the files the checker refused a call only because of the
     # overload it took for an untyped argument (OtherOverloads): the line,
@@ -560,6 +602,9 @@ module Sigfactory
     # : () -> Hash[String, Hash[Integer, String]]
     def guarded_notes: () -> Hash[String, Hash[Integer, String]]
 
+    # : () -> Hash[String, Hash[Integer, String]]
+    def mixed_notes: () -> Hash[String, Hash[Integer, String]]
+
     private
 
     # The Steep project of a Steepfile's text. Untyped here: the signatures
@@ -610,6 +655,24 @@ module Sigfactory
     # @rbs singleton: bool
     # : (String, String, bool) -> Array[Array[String]]?
     def declared_bounds: (String, String, bool) -> Array[Array[String]]?
+
+    # Those of the names that a signature declares as a class or a module
+    # with no type parameter, so the name alone is a type.
+    # @rbs names: Array[String]
+    # : (Array[String]) -> Set[String]
+    def plain_classes: (Array[String]) -> Set[String]
+
+    # For each group of method names, the classes whose objects have all of
+    # them by the signatures the checker reads, the project's own before
+    # those of libraries. A class below another of the list is left out.
+    # @rbs groups: Array[Array[String]]
+    # : (Array[Array[String]]) -> Hash[Array[String], Array[String]]
+    def classes_answering: (Array[Array[String]]) -> Hash[Array[String], Array[String]]
+
+    # The public instance methods a declaration of a class or module names.
+    # @rbs decl: untyped
+    # : (untyped) -> Array[Symbol]
+    def self.instance_names: (untyped) -> Array[Symbol]
 
     private
 
@@ -966,8 +1029,9 @@ module Sigfactory
 
     # @rbs path: Pathname
     # @rbs untyped: bool
-    # : (Pathname, untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def source_diagnostics: (Pathname, untyped: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
+    # @rbs every: bool
+    # : (Pathname, untyped: bool, every: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def source_diagnostics: (Pathname, untyped: bool, every: bool) -> Array[[ Diagnostic, (Call | Read)? ]]
 
     # @rbs path: Pathname
     # @rbs target: untyped
@@ -1066,6 +1130,13 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     # : (untyped, Hash[untyped, untyped]) -> untyped
     def body_around: (untyped, Hash[untyped, untyped]) -> untyped
+
+    # The symbols and the symbol keys an Array or a Hash literal holds, or a
+    # symbol itself, as arguments with no type: a diagnostic asks only for
+    # their names and places.
+    # @rbs node: untyped
+    # : (untyped) -> Array[Argument]
+    def self.named_in: (untyped) -> Array[Argument]
 
     # @rbs node: untyped
     # @rbs typing: untyped

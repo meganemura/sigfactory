@@ -85,7 +85,7 @@ module Sigfactory
     # declared is true when a signature the app reads, or one of the app's
     # own files, declares it: that declaration stands, and nothing here
     # writes over it. family holds the other owners of the app's whose
-    # method of the name overrides this one or is overridden by it, and
+    # method of the name may answer on an object that has this one, and
     # library the owner of a method of the name this one overrides that a
     # signature declares, or that sigfactory writes from elsewhere than
     # the method's body. bounds holds, where the caller read the library's
@@ -93,6 +93,8 @@ module Sigfactory
     # the arms of the result of each of its overloads, as Steep prints
     # them; nil where it did not, or where an overload's result names
     # what the arms cannot hold, such as self or a type parameter.
+    # replaced is the place of a body of the name that no namespace lists
+    # and that may answer ahead of this one (Overrides).
     Method = Data.define(
       :owner, #: String
       :name, #: String
@@ -101,7 +103,11 @@ module Sigfactory
       :declared, #: bool
       :family, #: Array[String]
       :library, #: String?
-      :bounds #: Array[Array[String]]?
+      :bounds, #: Array[Array[String]]?
+      :replaced, #: String?
+      # Where a text takes the method as an object, which it can then run on
+      # an object without the module.
+      :taken #: String?
     )
 
     class Method
@@ -113,8 +119,10 @@ module Sigfactory
       # @rbs family: Array[String]
       # @rbs library: String?
       # @rbs bounds: Array[Array[String]]?
-      #: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?) -> void
-      def initialize(owner:, name:, singleton:, overloaded:, declared:, family:, library:, bounds: nil) = super
+      # @rbs replaced: String?
+      # @rbs taken: String?
+      #: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?bounds: Array[Array[String]]?, ?replaced: String?, ?taken: String?) -> void
+      def initialize(owner:, name:, singleton:, overloaded:, declared:, family:, library:, bounds: nil, replaced: nil, taken: nil) = super
     end
 
     # A method that Active Support's delegate makes: on owner, name calls
@@ -151,14 +159,26 @@ module Sigfactory
     )
 
     # What Signatures writes from: every decision of a round. parameters
-    # are Parameters' decisions, each for a parameter of a method.
+    # are Parameters' decisions, each for a parameter of a method, and
+    # interfaces those of Interfaces, made after the last round for the
+    # parameters that have none.
     Decisions = Data.define(
       :methods, #: Array[Decision]
       :variables, #: Array[Variable]
-      :parameters #: Array[Parameters::Decision]
+      :parameters, #: Array[Parameters::Decision]
+      :interfaces #: Array[Interfaces::Decision]
     )
 
-    NONE = Decisions.new(methods: [], variables: [], parameters: []) #: Decisions
+    class Decisions
+      # @rbs methods: Array[Decision]
+      # @rbs variables: Array[Variable]
+      # @rbs parameters: Array[Parameters::Decision]
+      # @rbs interfaces: Array[Interfaces::Decision]
+      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision]) -> void
+      def initialize(methods:, variables:, parameters:, interfaces: []) = super
+    end
+
+    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: []) #: Decisions
 
     # The types a result or a variable may not be. untyped as a whole would
     # say nothing; self, instance, and class mean another type in each
@@ -220,11 +240,10 @@ module Sigfactory
     # @rbs in_blocks: Array[String]
     # @rbs unfollowed: Array[String]
     # @rbs loose: Array[String]
-    # memos holds, where the caller gives it (a research switch,
-    # `SIGFACTORY_IVAR_MEMO=1`), the defs ("path:line") whose body ends with
+    # memos holds the defs ("path:line" and the name) whose body ends with
     # `@x ||= value`, each with the variable and the type the checker gave
     # that write's value.
-    # @rbs memos: Hash[String, [String, String]]
+    # @rbs memos: Hash[[String, String], [String, String]]
     # @rbs readers: Hash[[String, String], String]
     # @rbs variables: Array[Variable]
     # @rbs forwards: Hash[[String, String], [String, String]]
@@ -245,7 +264,7 @@ module Sigfactory
     # macros define, where the texts settle that (MattrWriters). Each
     # returns the argument it stores.
     # @rbs mattr_writers: Set[[String, String, bool]]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[String, [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?mattr_writers: Set[[String, String, bool]]) -> Array[Decision]
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?mattr_writers: Set[[String, String, bool]]) -> Array[Decision]
     def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, mattr_writers: Set.new)
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
@@ -446,11 +465,13 @@ module Sigfactory
     # @rbs variables: Hash[[String, String], Variable]
     # @rbs unfollowed: Set[String]
     # @rbs loose: Set[String]
-    # @rbs memos: Hash[String, [String, String]]
+    # @rbs memos: Hash[[String, String], [String, String]]
     # @rbs mattr_writers: Set[[String, String, bool]]
-    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[String, [String, String]], ?mattr_writers: Set[[String, String, bool]]) -> [String?, String?]
+    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?mattr_writers: Set[[String, String, bool]]) -> [String?, String?]
     def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, memos: {}, mattr_writers: Set.new)
       left = "so sigfactory leaves its result untyped"
+      return [nil, "#{method.replaced} may answer it in a class below, #{left}"] if method.replaced
+      return [nil, "#{method.taken} takes it as an object and may run it on an object without the module, #{left}"] if method.taken
       if method.library
         overridden = "#{method.library}#{method.singleton ? "." : "#"}#{method.name}"
         bounds = method.bounds
@@ -498,14 +519,14 @@ module Sigfactory
         end
       end
 
-      # Research (SIGFACTORY_IVAR_MEMO=1): `@x ||= value` gives the old value
-      # where it is truthy, else the value it writes. The checker types the
+      # `@x ||= value` gives the old value where it is truthy, else the
+      # value it writes. The checker types the
       # write alone, so the body takes the type decided for the variable,
       # which holds every value its writes store wherever they are, without
       # nil and false, joined with the write's own type. A variable with no
       # decided type, as one another class or a reflective write may change,
       # leaves the body untyped.
-      if !method.singleton && found.body == "untyped" && found.returns.empty? && (memo = memos[place])
+      if !method.singleton && found.body == "untyped" && found.returns.empty? && (memo = memos[[place, method.name]])
         kept = memo_type(variables[[method.owner, memo[0]]]&.type, memo[1])
         return typed(kept, "its result", " (the def at #{place}), #{left}") if kept
       end

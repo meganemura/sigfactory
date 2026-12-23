@@ -15,8 +15,66 @@ class WorkspaceTest < Minitest::Test
     end
   end
 
+  # A call such as redirect_to ends a request only as the library defines it,
+  # so a file that the check leaves out counts as a checked one does. A class
+  # is no controller, or that Ruby looks at after the library, the class's own
+  # a module whose methods stand in the texts take nothing away.
+  def test_a_halt_that_any_file_may_define_again_for_a_controller_is_replaced
+    namespace = Shop.facts.namespaces.find { _1.kind == "class" } or flunk
+    plain = namespace.with(includes: [], prepends: [], extends: [], defined_methods: [], gem_methods: [], superclass: nil)
+    above = plain.with(name: "BasicObject")
+    facts = Shop.facts.with(
+      patches: [], models: [],
+      namespaces: [plain.with(name: "ParcelsController", superclass: "ActionController::Metal"), plain.with(name: "Crate", superclass: "Object")],
+      outside: [["Object", "BasicObject"], ["ActionController::Metal", "Object"]].map { |name, superclass| Sigfactory::Facts::Outside.new(library: "actionpack", namespace: plain.with(name:, superclass:)) } +
+               [Sigfactory::Facts::Outside.new(library: nil, namespace: above.with(kind: "module"))]
+    )
+    replaced = ->(path, text) {
+      Dir.mktmpdir do |dir|
+        checked = { "app/controllers/parcels_controller.rb" => "class ParcelsController < ActionController::Metal\nend\n", "app/fold.rb" => "module Fold\nend\nActiveSupport.on_load(:active_record) { helper(Module.new { include Later }) }\n" }
+        path.start_with?("app/") ? checked[path] = text : (FileUtils.mkdir_p(File.dirname(File.join(dir, path))); File.write(File.join(dir, path), text))
+        Sigfactory::Workspace.new(dir).replaced_halts(checked, facts).to_a
+      end
+    }
+    controller = ->(body) { "class ParcelsController\n  #{body}\nend\n" }
+    %w[app/quiet.rb config/quiet.rb].each do |path|
+      ["module Quiet\n  def redirect_to(*) = nil\nend\n", controller.("def go = define_singleton_method(:redirect_to) { nil }"), "def (Quiet.last).redirect_to(*) = nil\n",
+       controller.("before_action { define_singleton_method(:redirect_to) { nil } }"), controller.("before_action { def self.redirect_to(*) = nil }"),
+       "ParcelsController.class_eval 'def redirect_to(*) = nil'\n", "ParcelsController.send(:remove_method, :redirect_to)\n"].each do |text|
+        assert_equal [:redirect_to], replaced.(path, text), text
+      end
+      [controller.("NAMES.each { |name| define_method(name) { nil } }"), "ParcelsController.prepend(Gem::Quiet)\n", "Quiet = Loud\nmodule Quiet\nend\nParcelsController.prepend(Quiet)\n"].each { assert_equal Sigfactory::Assigned::HALTS.to_a, replaced.(path, _1), _1 }
+      ["class Object\n  def redirect_to(*) = nil\nend\n", "class Crate\n  def redirect_to(*) = nil\nend\n", controller.("def self.redirect_to(*) = nil"), "module Quiet\n  def fold = 1\nend\nParcelsController.prepend(Quiet)\n",
+       "module Crating\n  module Quiet\n  end\n  ParcelsController.prepend(Quiet)\nend\n"].each { assert_equal [], replaced.(path, _1), _1 }
+      assert_equal [:raise], replaced.(path, "class Crate\n  def raise(*) = nil\nend\n")
+    end
+    assert_equal [], replaced.("config/attributes.rb", "class Crate\n  attribute :code, Upcase.new\nend\n")
+    assert_equal Sigfactory::Assigned::ENDS.to_a, replaced.("config/attributes.rb", "class Crate\n  attribute KINDS.first, Upcase.new\nend\n")
+    assert_equal Sigfactory::Assigned::ENDS.to_a, replaced.("config/fold.rb", "class Crate\n  prepend Fold\nend\n")
+    facts = facts.with(namespaces: facts.namespaces.map { _1.name == "Crate" ? _1.with(prepends: ["Fold"]) : _1 })
+    assert_equal [], replaced.("config/fold.rb", "class Crate\n  prepend Fold\nend\n")
+    assert_equal [], replaced.("test/quiet_test.rb", "module Quiet\n  def redirect_to(*) = nil\nend\n")
+    assert_equal [], replaced.("bin/box", "load File.join(__dir__, ARGV.first)\n")
+  end
+
   # Ruby's default external encoding can be US-ASCII, as it is with LANG
   # unset; a label outside ASCII must still compare equal on the second run.
+  # A service that is handed a Grape endpoint may lie in any folder.
+  def test_any_text_of_the_app_may_write_the_params_of_an_endpoint
+    input = Sigfactory::Facts::EndpointInput.new(path: "app/api/orders_api.rb", line: 2, reason: nil, params: [])
+    endpoints = Sigfactory::Facts::Endpoints.new(helpers: [], places: [], files: ["app/api/orders_api.rb"], scopes: [], inputs: [input], entities: [], answering: [])
+    facts = Shop.facts.with(endpoints:)
+    changed = ->(path, text) { Sigfactory::Workspace.new(Dir.tmpdir).send(:changed_params, { path => text }, {}, {}, facts) }
+    late = "class Late\n  def go(api) = api.params[:id] = \"w\"\nend\n"
+    %w[extras/late.rb engines/a/app/late.rb lib/late.rake db/late.rb spec/late_spec.rb].each do |path|
+      assert_equal({ "Grape::Endpoint#params id" => "#{path}:2" }, changed.(path, late))
+    end
+    bare = "module Late\n  def go = params[:id] = \"w\"\nend\n"
+    assert_equal({ "Grape::Endpoint#params id" => "extras/late.rb:2" }, changed.("extras/late.rb", bare))
+    %w[app/controllers/orders_controller.rb engines/a/app/controllers/late.rb app/api/orders_api.rb spec/late_spec.rb].each { |path| assert_empty changed.(path, bare), path }
+    assert_empty Sigfactory::Workspace.new(Dir.tmpdir).send(:changed_params, { "extras/late.rb" => late }, {}, {}, Shop.facts)
+  end
+
   def test_a_label_outside_ascii_is_written_once
     Dir.mktmpdir do |dir|
       order = Shop.facts.model("Order") or flunk
@@ -94,7 +152,8 @@ class WorkspaceTest < Minitest::Test
       assert_equal [[], %w[PREFIX], []], [label.constants, label.private_constants, label.defined_methods]
       declared = Sigfactory::Declarations.read(dir, Shop.project(dir).libraries("sig/sigfactory/x.rbs"))
       calls = workspace.module_calls(checked)
-      assert_nil workspace.stale_signature(Shop.facts, declared, outlines, calls:)
+      written = workspace.written_variables(checked, Shop.facts)
+      assert_nil workspace.stale_signature(Shop.facts, declared, outlines, written:, calls:)
       # The overrides mix SupportNote into two of Active Record's errors,
       # so its self is the error class they share.
       assert_equal "module ::SupportNote : ::ActiveRecord::ActiveRecordError",
@@ -103,8 +162,8 @@ class WorkspaceTest < Minitest::Test
       printer = File.join(dir, "test/support/receipt_printer.rb")
       File.write(printer, File.read(printer).sub("class ReceiptPrinter\n", "class ReceiptPrinter\n  def footer = \"thanks\"\n"))
       edited = workspace.outlines(Shop.facts, checked)
-      assert_equal "sig/sigfactory/receipt_printer.rbs", workspace.stale_signature(Shop.facts, declared, edited, calls:)
-      assert_equal ["sig/sigfactory/receipt_printer.rbs"], workspace.write_signatures(Shop.facts, declared, edited, calls:)
+      assert_equal "sig/sigfactory/receipt_printer.rbs", workspace.stale_signature(Shop.facts, declared, edited, written:, calls:)
+      assert_equal ["sig/sigfactory/receipt_printer.rbs"], workspace.write_signatures(Shop.facts, declared, edited, written:, calls:)
       assert_includes File.read(File.join(dir, "sig/sigfactory/receipt_printer.rbs")), "  def footer: () ?{ (?) -> untyped } -> untyped\n"
     end
   end

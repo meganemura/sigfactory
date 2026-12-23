@@ -28,15 +28,22 @@ class ReplacedReadersTest < Minitest::Test
 
   # What takes a type away when the file holds the text. A path under app/
   # is a checked file, and the boot ran the file unless ran is false.
-  def found(text, path: "app/models/late.rb", ran: true, contracts: self.contracts)
+  def found(text, **rest) = written(text, **rest).reject { |key, _| key.start_with?(Sigfactory::Signatures::LATE, Sigfactory::Signatures::CHANGED, Sigfactory::Signatures::AHEAD) }
+
+  # The names of a class that Rails fills, as patterns, by the class.
+  def late(text, **rest)
+    rows = written(text, **rest).keys.select { _1.start_with?(Sigfactory::Signatures::LATE) }
+    rows.map { _1.delete_prefix(Sigfactory::Signatures::LATE).split("#", 2) }.group_by(&:first).transform_values { |row| row.map(&:last) }
+  end
+
+  def written(text, path: "app/models/late.rb", ran: true, contracts: self.contracts, facts: Shop.facts)
     Dir.mktmpdir do |root|
       full = File.join(root, path)
       FileUtils.mkdir_p(File.dirname(full))
       File.write(full, text)
-      facts = Shop.facts
       facts = facts.with(inputs: facts.inputs.with(files: facts.inputs.files.merge(path => ""))) if ran
       facts = facts.with(templates: [template(path, text)]) if path.end_with?(".erb") && !text.include?("uncompiled")
-      Sigfactory::Workspace.new(root, contracts:).send(:written_variables, path.start_with?("app/models/") ? [path] : [], facts)
+      Sigfactory::Workspace.new(root, contracts:).send(:written_variables, path.start_with?("app/models/") ? [path] : [], facts).except(Sigfactory::ClosedWorld::MIXED)
     end
   end
 
@@ -201,6 +208,143 @@ class ReplacedReadersTest < Minitest::Test
   end
 
   # A type that stands on a method the library calls by name goes with it.
+  # A contract's owner can be a class of the app that has the method from a
+  # library, so a class above it can get one of its own later. A superclass
+  # is known whether or not the facts hold each mixin of the owner.
+  def test_a_body_that_a_superclass_gets_later_takes_the_type_away
+    typed = [member("GiftCoupon", "code"), member("GiftCoupon::<<self", "latest"), member("Comment", "code"), member("Comment::<<self", "latest")]
+    contracts = [C::Contract.new(name: "shop/readers", premises: [], typed:, guards: [], assumed: [])]
+    keys = ->(text, facts = Shop.facts) { found(text, contracts:, facts:).keys }
+    unknown = Shop.facts.then { |facts| facts.with(namespaces: facts.namespaces.map { _1.name == "GiftCoupon" ? _1.with(includes: ["Nowhere"]) : _1 }) }
+    [Shop.facts, unknown].each do |facts|
+      assert_equal ["GiftCoupon#code"], keys.("def go = Coupon.class_eval { def code = 7 }", facts)
+      assert_equal ["GiftCoupon::<<self#latest"], keys.("def go = Coupon.define_singleton_method(:latest) { 7 }", facts)
+      assert_equal ["GiftCoupon#code", "Comment#code"], keys.("def go = ApplicationRecord.class_eval { def code = 7 }", facts)
+      assert_empty keys.("def go = Order.class_eval { def code = 7 }", facts)
+      assert_empty keys.("def go = Object.class_eval { def code = 7 }", facts)
+    end
+  end
+
+  # The facts hold no superclass of a class that a library makes for each
+  # model: a class of a library may stand above it, and one of the app does
+  # not, whether the app autoloads the class or requires its file.
+  def test_a_class_that_the_facts_lack_inherits_from_no_class_of_the_app
+    contracts = [C::Contract.new(name: "shop/readers", premises: [], typed: [member("Coupon::ActiveRecord_Relation", "size")], guards: [], assumed: [])]
+    facts = Shop.facts
+    lists = facts.outside.find { _1.namespace.name == "ActionController::Parameters" }
+    size = Sigfactory::Facts::Method.new(name: "size", singleton: false, visibility: "public", parameters: [])
+    list = lists.with(library: nil, namespace: lists.namespace.with(name: "CouponList", superclass: nil, includes: ["Enumerable"], defined_methods: [size]), app_methods: [size])
+    { list => [], list.with(library: "shop") => ["Coupon::ActiveRecord_Relation#size"], list.with(app_methods: []) => ["Coupon::ActiveRecord_Relation#size"] }.each do |one, keys|
+      assert_equal keys, found("def go = CouponList.class_eval { def size = 7 }", contracts:, facts: facts.with(outside: [one])).keys
+    end
+    assert_empty found("def go = Order.class_eval { def size = 7 }", contracts:).keys
+  end
+
+  # What Rails gives a model and its relations has no contract: a column, an
+  # enum's question, a query method.
+  def test_a_method_that_rails_gives_a_model_counts
+    made = ["ActiveRecord_Relation", "ActiveRecord_AssociationRelation", "ActiveRecord_Associations_CollectionProxy"]
+    assert_equal({ "Order" => ["\\Apaid\\?\\z"] }, late("def go = Order.class_eval { def paid? = 7 }"))
+    assert_equal({ "Order::<<self" => ["\\Awhere\\z"] }, late("def go = Order.define_singleton_method(:where) { 7 }"))
+    assert_equal ["Coupon", "GiftCoupon"], late("def go = Coupon.class_eval { def percent = 7 }").keys
+    # An object of any class.
+    assert_empty made.map { "Order::#{_1}" } + ["Order", "Order::<<self"] - late("def go(one) = one.define_singleton_method(:pluck) { 7 }").keys
+    assert_equal({ "Order" => ["\\Apaid\\?\\z"] }, late("class Order\n  def paid? = 7 if go\nend"))
+    # What the boot ran is in the facts, and the application is no model.
+    ["class Order\n  def paid? = 7\nend", "class << Rails.application\n  def name = 7\nend", "def Rails.application.name = 7",
+     "module Labelled\n  extend ActiveSupport::Concern\n  included do\n    delegate :title, to: :leaf\n  end\n  class_methods do\n    def where = 7\n  end\nend"].each { assert_empty late(_1), _1 }
+  end
+
+  # The macros of a model end with "...", an overload with no arrow, and a
+  # signature that does not parse stops the check of the whole app.
+  def test_the_macros_of_a_model_that_late_code_may_replace_parse
+    written = { Sigfactory::Signatures.late_key("Customer::<<self", /\Ahas_/) => "app/models/late.rb:1" }
+    text = Sigfactory::Signatures.of(Shop.facts, Shop.declarations, written:).fetch("customer.rbs")
+    RBS::Parser.parse_signature(text)
+    assert_includes text, "def self.has_many: #{Sigfactory::Signatures::LATE_CALL}\n"
+  end
+
+  # The other body has parameters of its own, so no call of the name can be
+  # refused: not by a column, not by a count, not for its block.
+  def test_a_method_that_later_code_replaces_takes_any_call
+    any = Sigfactory::Signatures::LATE_CALL
+    orders = lambda do |names|
+      keys = names.to_h { |owner, name| [Sigfactory::Signatures.late_key(owner, name), "app/models/late.rb:1"] }
+      Sigfactory::Signatures.of(Shop.facts, Shop.declarations, written: keys).fetch("order.rbs").lines.map(&:strip)
+    end
+    lines = orders.({ "Order::<<self" => "where", "Order" => "note" })
+    ["def self.where: #{any}", "def note: #{any}"].each { assert_includes lines, _1 }
+    plain = orders.({})
+    assert_empty plain.grep(/#{Regexp.escape(any)}/)
+    assert_equal plain.grep(/def note=/), lines.grep(/def note=/), "the writer is another method"
+  end
+
+  # What a file beside the checked ones defines after the boot counts for
+  # a def, and what the boot ran there is in the facts.
+  def test_a_file_beside_the_checked_ones_defines_after_the_boot
+    checked = { "app/models/order.rb" => "class Order\n  def code = 1\nend\n" }
+    later = lambda do |text, ran|
+      facts = Shop.facts
+      facts = facts.with(inputs: facts.inputs.with(files: facts.inputs.files.merge("lib/late.rb" => ""))) if ran
+      Sigfactory::Workspace.new("/nowhere").send(:later_definitions, checked, { "lib/late.rb" => text }, facts).reject { checked.key?(_1.path) }.map(&:label)
+    end
+    assert_equal ["def"], later.("class Order\n  def code = 2\nend", false)
+    assert_empty later.("class Order\n  def code = 2\nend", true)
+    [true, false].each do |ran|
+      assert_equal ["define_method"], later.("def go = Order.define_method(:code) { 2 }", ran) - ["def"]
+      # Each file of the app is read, and ReplacedCalls reads the module.
+      assert_equal (ran ? [] : ["def"]), later.("def go(path, box)\n  load(path)\n  box.extend(Loud)\nend", ran)
+    end
+  end
+
+  # A macro that the boot ran is in the facts. One in a method, in a file
+  # that the boot left out, or in a template changes the column later.
+  def test_a_column_that_later_code_changes_counts
+    key = Sigfactory::Signatures::CHANGED
+    changed = ->(text, **rest) { written(text, **rest).keys.filter_map { _1.delete_prefix(key) if _1.start_with?(key) } }
+    order = "class Order\n  enum :placed_at, { a: 0 }\nend"
+    assert_equal ["Order#placed_at"], changed.("def go = Order.enum(:placed_at, { a: 0 })")
+    assert_equal ["Order#placed_at"], changed.(order, ran: false)
+    ["", "uncompiled "].each { |text| assert_equal ["Order#placed_at"], changed.("#{text}<% Order.enum(:placed_at, { a: 0 }) %>", path: "app/views/orders/_late.html.erb"), text }
+    assert_equal ["Coupon#percent", "GiftCoupon#percent"], changed.("def go = GiftCoupon.enum(:percent, { a: 0 })").sort
+    assert_includes late("def go = Order.enum(:placed_at, { a: 0 })").keys, "Order"
+    [order, "class Order\n  validate { next if go }\n  enum :placed_at, { a: 0 }\nend"].each { assert_empty changed.(_1), _1 }
+    # The boot ran the file that the facts name for a model, whoever loaded it.
+    assert_empty changed.("module Tracking\n  class Shipment < Record\n    self.table_name = \"tracking_shipments\"\n  end\nend", path: "vendor/tracking/records.rb", ran: false)
+  end
+
+  # The boot ran the file of the module, so its def is old, and the mixing is
+  # what comes later. A loop over a list that the text writes runs at once.
+  def test_a_module_of_the_boot_that_later_code_mixes_into_a_model_counts
+    shouting = "module Shouting\n  def percent = \"\#{super}%\"\nend\n"
+    ["def go(coupon) = coupon.extend(Shouting)", "def go = Coupon.include(Shouting)", "def go = Coupon.prepend(Shouting)", "def go(coupon) = coupon.singleton_class.include(Shouting)",
+     "list.each { |one| one.include(Shouting) }", "[*list].each { |one| one.include(Shouting) }",
+     "class Array\n  def each = 7\nend\n[Coupon].each { |one| one.include(Shouting) }"].each { |code| assert_includes late(shouting + code).fetch("Coupon", []), "\\Apercent\\z", code }
+    ["", "Coupon.include(Shouting)", "[Coupon, Order].each { |one| one.include(Shouting) }"].each { |code| assert_empty late(shouting + code), code }
+  end
+
+  # Redefined gives a body of an unknown name to no object. A model that the
+  # text names gets one of any name of its own.
+  def test_code_on_a_model_that_the_text_does_not_show_counts
+    ["def go = Coupon.define_method(ENV.fetch(\"READER\")) { 7 }", "def go(path) = Coupon.class_eval(File.read(path))"].each do |code|
+      found = late(code)
+      assert_equal ["Coupon", "GiftCoupon"], found.keys.grep(/\A\w+\z/).sort, code
+      assert found.fetch("Coupon").any? { Regexp.new(_1).match?("percent") }, code
+    end
+    built = late("def go = %w[a b].each { |name| Coupon.define_method(\"with_\#{name}\") { 7 } }")
+    refute built.values.flatten.any? { Regexp.new(_1).match?("percent") }
+  end
+
+  # A concern's block runs again where code mixes the concern in later, and
+  # does not run where the app gives `included` a body of its own.
+  def test_a_concern_mixed_in_later_counts
+    concern = "module Labelled\n  extend ActiveSupport::Concern\n  included do\n    delegate :title, to: :leaf\n  end\nend\n"
+    ["def go(model) = model.include(Labelled)", "class Module\n  def included(*) = yield\nend"].each do |more|
+      assert_includes late(concern + more).fetch("Order"), "\\Atitle\\z", more
+    end
+    assert_includes late(concern, ran: false).fetch("Order"), "\\Atitle\\z"
+  end
+
   def test_a_method_that_the_typed_one_calls_counts
     calling = [C::Contract.new(name: "shop/calls", premises: [], typed: [member("Report", "total", closed: true, calls: ["Coupon#code"])], guards: [], assumed: [])]
     text = "module Odd\n  def code = 7\nend\nCoupon.prepend(Odd) if go"

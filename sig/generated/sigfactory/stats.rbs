@@ -35,6 +35,8 @@ module Sigfactory
 
       attr_reader untyped(): Integer
 
+      attr_reader interface(): Integer
+
       attr_reader error(): Integer
 
       attr_reader total(): Integer
@@ -49,12 +51,12 @@ module Sigfactory
 
       attr_reader incomplete(): bool
 
-      def self.new: (Integer typed, Integer untyped, Integer error, Integer total, Float? percentage, String? reason, Integer files, Integer unread, bool incomplete) -> instance
-                  | (typed: Integer, untyped: Integer, error: Integer, total: Integer, percentage: Float?, reason: String?, files: Integer, unread: Integer, incomplete: bool) -> instance
+      def self.new: (Integer typed, Integer untyped, Integer interface, Integer error, Integer total, Float? percentage, String? reason, Integer files, Integer unread, bool incomplete) -> instance
+                  | (typed: Integer, untyped: Integer, interface: Integer, error: Integer, total: Integer, percentage: Float?, reason: String?, files: Integer, unread: Integer, incomplete: bool) -> instance
 
-      def self.members: () -> [ :typed, :untyped, :error, :total, :percentage, :reason, :files, :unread, :incomplete ]
+      def self.members: () -> [ :typed, :untyped, :interface, :error, :total, :percentage, :reason, :files, :unread, :incomplete ]
 
-      def members: () -> [ :typed, :untyped, :error, :total, :percentage, :reason, :files, :unread, :incomplete ]
+      def members: () -> [ :typed, :untyped, :interface, :error, :total, :percentage, :reason, :files, :unread, :incomplete ]
     end
 
     class VerifiedCoverage < Data
@@ -120,14 +122,17 @@ module Sigfactory
 
     # Reads Verified RBS Generation coverage from a verified-methods.json
     # document (format 1). Fails closed with nil percentage and a reason when
-    # evidence is missing, malformed, incomplete, or does not match the app
-    # and revision.
+    # evidence is missing, malformed, incomplete, or does not name exactly this
+    # app, by its name and its folder in the repository, at this commit. The
+    # commits say nothing about edits since, so what
+    # format_text prints names the commit it was measured at.
     # @rbs path: String
     # @rbs app_name: String
     # @rbs app_revision: String?
+    # @rbs app_root: String?
     # @rbs sigfactory_revision: String?
-    # : (String, app_name: String, ?app_revision: String?, ?sigfactory_revision: String?) -> VerifiedCoverage
-    def self.verified_coverage: (String, app_name: String, ?app_revision: String?, ?sigfactory_revision: String?) -> VerifiedCoverage
+    # : (String, app_name: String, ?app_revision: String?, ?app_root: String?, ?sigfactory_revision: String?) -> VerifiedCoverage
+    def self.verified_coverage: (String, app_name: String, ?app_revision: String?, ?app_root: String?, ?sigfactory_revision: String?) -> VerifiedCoverage
 
     # @rbs report: Report
     # : (Report) -> String
@@ -149,11 +154,6 @@ module Sigfactory
     # @rbs revision: String?
     # : (String, String, ?app: String?, ?app_revision: String?, ?revision: String?) -> VerifiedCoverage
     def self.unavailable: (String, String, ?app: String?, ?app_revision: String?, ?revision: String?) -> VerifiedCoverage
-
-    # @rbs a: String
-    # @rbs b: String
-    # : (String, String) -> bool
-    def self.matching_revision?: (String, String) -> bool
 
     # @rbs rev: String
     # : (String) -> String
@@ -183,7 +183,8 @@ module Sigfactory
     # @rbs declarations: Array[untyped]
     # @rbs nesting: Array[String]
     # @rbs typed: Set[String]
-    # : (Array[untyped], Array[String], Set[String]) -> void
-    def self.collect_typed: (Array[untyped], Array[String], Set[String]) -> void
+    # @rbs asked: Set[String]
+    # : (Array[untyped], Array[String], Set[String], ?Set[String]) -> void
+    def self.collect_typed: (Array[untyped], Array[String], Set[String], ?Set[String]) -> void
   end
 end

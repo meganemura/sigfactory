@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "facts"
+require_relative "passed_values"
 require_relative "signatures"
 
 module Sigfactory
@@ -13,7 +14,12 @@ module Sigfactory
   # person has to say it, and this says which method to start with.
   # Pure: the texts, the calls the checker found, and the methods in, rows
   # out. It writes no type and takes none for granted. A count is a ceiling:
-  # a call behind the parameter may meet the next untyped value.
+  # a call behind the parameter may meet the next untyped value. A class it
+  # suggests has the methods the code calls on the value. How a value is used
+  # never proves its class, so a suggestion stays out of the line to write.
+  # With what the tests passed (PassedValues), a row that a person can answer
+  # with a yes comes before one to choose in, and that before one to think
+  # about, and says which test to look at.
   class LineAdvice
     # One method to write a line for. count is how many calls with an untyped
     # receiver lead back to its parameters, use how the code calls it, and
@@ -26,8 +32,20 @@ module Sigfactory
       :parameters, #: Array[String]
       :use, #: String
       :passes, #: String
-      :signature #: String
+      :signature, #: String
+      :asks, #: Hash[String, Array[String]] -- the methods the code calls on each parameter's value, those that every object has left out
+      :candidates, #: Hash[String, Array[String]] -- the few classes that have all of them
+      :passed, #: Hash[String, Array[PassedValues::Shape]] -- what the calls of a run gave each parameter
+      :answer, #: String -- what is left for a person: "yes", "choose", or "think"
+      :line_if_yes #: String? -- the line with the type of each question in it, where a yes answers them all
     )
+
+    # What a person has to do, least first.
+    ANSWERS = %w[yes choose think].freeze #: Array[String]
+
+    # A test passes one to read what the code prints, where the program
+    # passes an IO.
+    STAND_IN = "StringIO" #: String
 
     class Row
       # What a person can do about it, by who calls the method. A method made
@@ -50,10 +68,43 @@ module Sigfactory
       end
 
       #: () -> Hash[Symbol, untyped]
-      def to_h = super.merge(advice: advice)
+      def to_h = super.merge(advice: advice, passed: passed.transform_values { |shapes| shapes.map(&:to_h) })
 
       #: () -> String
-      def to_s = "up to #{count}  #{method} (#{parameters.join(", ")})  #{path}:#{line}\n    #{signature}\n    #{advice}"
+      def to_s
+        guesses = parameters.flat_map { |name| [seen(name), fitting(name)] }.compact.map { "\n    #{_1}" }
+        yes = "\n    if yes: #{line_if_yes}" if line_if_yes && line_if_yes != signature
+        "up to #{count}  #{method} (#{parameters.join(", ")})  #{path}:#{line}\n    #{signature}\n    #{advice}#{guesses.join}#{yes}"
+      end
+
+      private
+
+      # What the calls of the run gave a parameter, as a question.
+      #: (String) -> String?
+      def seen(name)
+        shapes = passed[name] or return
+        types = shapes.map(&:type)
+        parts = shapes.map do |shape|
+          calls = shape.calls ? " in #{shape.calls} #{shape.calls == 1 ? "call" : "calls"}" : ""
+          "#{shape.type}#{calls}#{", first from #{shape.from}" if shape.from}"
+        end
+        return "the tests passed too many kinds of #{name} for a question: #{parts.join("; ")}" if types.include?(PassedValues::MORE)
+
+        stand_in = " (a test often passes a StringIO where the program passes an IO)" if types.include?(STAND_IN)
+        "is #{name} always #{types.join(" or ")}? the tests passed #{"only " if types.size == 1}#{parts.join("; ")}#{stand_in}"
+      end
+
+      # The classes that have what the code calls on a parameter: a question
+      # where no test says more, else what the tests may not show.
+      #: (String) -> String?
+      def fitting(name)
+        classes = candidates[name] or return
+        calls = "the code calls #{asks.fetch(name).join(", ")} on it"
+        return "is #{name} a #{classes.join(" or ")}? #{calls}" unless passed.key?(name)
+
+        others = classes - passed.fetch(name).map(&:type)
+        "or any #{others.join(" or ")}? #{calls}" unless others.empty?
+      end
     end
 
     # A def of the checked code.
@@ -75,7 +126,8 @@ module Sigfactory
       :name #: String
     )
 
-    # Past this many types, a parameter's calls say nothing a line can use.
+    # Past this many types, a parameter's calls say nothing a line can use,
+    # and past this many classes, a suggestion names none.
     MOST_TYPES = 3 #: Integer
 
     # @rbs @calls: Array[Parameters::Call]
@@ -93,6 +145,7 @@ module Sigfactory
     # @rbs @reached: Hash[[String, Integer, String], Array[String]]
     # @rbs @sites: Hash[String, Array[Prism::CallNode]]
     # @rbs @found: Hash[Prism::Node, Source?]
+    # @rbs @asks: Hash[[String, String], Array[String]]?
 
     # @rbs texts: Hash[String, String]
     # @rbs calls: Array[Parameters::Call]
@@ -102,6 +155,7 @@ module Sigfactory
     # @rbs settled: Set[String] -- each parameter that has a type, as "Cart#add item"
     #: (Hash[String, String], calls: Array[Parameters::Call], methods: Hash[String, Facts::Method], ?results: Hash[String, String], ?written: Set[String], ?settled: Set[String]) -> void
     def initialize(texts, calls:, methods:, results: {}, written: Set.new, settled: Set.new)
+      @asks = nil
       @calls = calls
       @methods = methods
       @results = results
@@ -138,8 +192,12 @@ module Sigfactory
     #: () -> Integer
     def untyped_calls = @calls.count { _1.receiver_type == "untyped" }
 
-    #: () -> Array[Row]
-    def rows
+    # The rows a yes settles come first, then most calls first.
+    # @rbs classes: Hash[Array[String], Array[String]] -- for each group of names in asks, the classes that have them all
+    # @rbs passed: PassedValues -- what the calls of a run gave the parameters
+    # @rbs plain: Set[String] -- the classes that a signature declares with no type parameter, whose name alone is a type
+    #: (?Hash[Array[String], Array[String]], ?passed: PassedValues, ?plain: Set[String]) -> Array[Row]
+    def rows(classes = {}, passed: PassedValues.new, plain: Set.new)
       held = Hash.new { |hash, key| hash[key] = Hash.new(0) } #: Hash[Def, Hash[String, Integer]]
       untyped = @calls.select { _1.receiver_type == "untyped" }.map { [_1.path, _1.line, _1.name] }.tally
       @nodes.each do |path, nodes|
@@ -154,15 +212,39 @@ module Sigfactory
           held[source.definition][source.name] += 1
         end
       end
-      held.map { |definition, names| row(definition, names) }.sort_by { [-_1.count, _1.method] }
+      held.map { |definition, names| row(definition, names, classes, passed, plain) }.sort_by { [ANSWERS.index(_1.answer) || ANSWERS.size, -_1.count, _1.method] }
     end
+
+    # The methods the code calls on the value of each parameter, by the
+    # parameter's method and name.
+    #: () -> Hash[[String, String], Array[String]]
+    def asks = @asks ||= asked
 
     private
 
+    #: () -> Hash[[String, String], Array[String]]
+    def asked
+      asks = Hash.new { |hash, key| hash[key] = [] } #: Hash[[String, String], Array[String]]
+      @nodes.each_value do |nodes|
+        nodes.each do |node|
+          next unless node.is_a?(Prism::CallNode) && (receiver = node.receiver)
+
+          name = node.name.to_s
+          next if Object.method_defined?(name)
+
+          held_by(receiver).each { asks[[_1.definition.id, _1.name]] << name }
+        end
+      end
+      asks.transform_values { _1.uniq.sort }
+    end
+
     # @rbs definition: Def
     # @rbs names: Hash[String, Integer]
-    #: (Def, Hash[String, Integer]) -> Row
-    def row(definition, names)
+    # @rbs classes: Hash[Array[String], Array[String]]
+    # @rbs passed: PassedValues
+    # @rbs plain: Set[String]
+    #: (Def, Hash[String, Integer], Hash[Array[String], Array[String]], PassedValues, Set[String]) -> Row
+    def row(definition, names, classes, passed, plain)
       id = definition.id
       method = @methods[id]
       parameters = @methods.key?(id) ? method.parameters : LineAdvice.parameters(definition.node)
@@ -173,9 +255,53 @@ module Sigfactory
       spelled = "#{"self." if definition.singleton}#{definition.node.name}"
       result = definition.node.name == :initialize ? "void" : @results.fetch(id, "untyped")
       yields = parameters.any? { _1.kind == "block" } || @nodes.fetch(definition.path).any? { |node| node.is_a?(Prism::YieldNode) && @within[node].equal?(definition) }
+      own = ordered.filter_map { |name| (all = asks[[id, name]]) && [name, all] }.to_h #: Hash[String, Array[String]]
+      few = own.transform_values { classes.fetch(_1, []) }.select { |_, all| all.size.between?(1, MOST_TYPES) }
+      line = ->(given) { "def #{spelled}: #{Signatures.parameters(parameters, types: given)} #{"#{Signatures::BLOCK} " if yields}-> #{result}" } #: ^(Hash[String, String]) -> String
+      given = ordered.filter_map { |name| (shapes = passed.of(id, name)) && [name, shapes] }.to_h #: Hash[String, Array[PassedValues::Shape]]
+      left = ordered.to_h { |name| [name, answer(known[name], given[name], few[name], plain)] }
+      worst = left.each_value.map(&:first).max_by { ANSWERS.index(_1) || ANSWERS.size } || "think"
+      yes = line.(known.merge(left.transform_values(&:last).compact)) if worst == "yes"
       Row.new(count: names.values.sum, method: id, path: definition.path, line: definition.node.location.start_line,
               parameters: ordered, use: use(definition, method, callers), passes: ordered.all? { known.key?(_1) } ? "typed" : "untyped",
-              signature: "def #{spelled}: #{Signatures.parameters(parameters, types: known)} #{"#{Signatures::BLOCK} " if yields}-> #{result}")
+              signature: line.(known), asks: own, candidates: few, passed: given, answer: worst, line_if_yes: yes)
+    end
+
+    # What is left for a person to say about a parameter, and its type where
+    # a yes says it: the type its calls pass, where no test says otherwise, the one class the tests
+    # passed, or, where no test reached it, the one class that has what the
+    # code calls. A class whose name alone is no type, as Hash, and one that
+    # no signature declares, as a test's own, is not a yes.
+    # @rbs known: String?
+    # @rbs shapes: Array[PassedValues::Shape]?
+    # @rbs fitting: Array[String]?
+    # @rbs plain: Set[String]
+    #: (String?, Array[PassedValues::Shape]?, Array[String]?, Set[String]) -> [String, String?]
+    def answer(known, shapes, fitting, plain)
+      if known && !known.match?(/\A\(?(?:::)?(?:Basic)?Object\b|\Anil\z/)
+        # Calls in the code that no test takes, or the other way round: a
+        # person has to look at which of the two the method is for.
+        same = shapes.nil? || known.delete("()?:").split(" | ").to_set == (shapes.map(&:type) - ["nil"]).to_set { _1.delete(":") }
+        return same ? ["yes", known] : ["choose", nil]
+      end
+      unless shapes
+        return ["think", nil] unless fitting
+
+        one = fitting[0] if fitting.size == 1
+        return one && plain.include?(one) ? ["yes", "::#{one}"] : ["choose", nil]
+      end
+      types = shapes.map(&:type)
+      real = types - ["nil"]
+      # An empty Array or Hash says nothing beside one that holds something.
+      real -= %w[Array Hash].select { |name| real.any? { _1.start_with?("#{name}[") } }
+      return ["think", nil] if real.empty? || types.include?(PassedValues::MORE)
+
+      one = real[0] if real.size == 1 && real[0] != STAND_IN
+      if one && (type = PassedValues.type(one, plain))
+        ["yes", "#{type}#{"?" if types.include?("nil")}"]
+      else
+        [real.map { _1[/\A[^\[]+/] }.uniq.size <= MOST_TYPES ? "choose" : "think", nil]
+      end
     end
 
     # @rbs definition: Def
@@ -298,6 +424,59 @@ module Sigfactory
         return found if found
       end
       source
+    end
+
+    # The parameters whose own value a node is, and not something made from
+    # it: through a local or an instance variable with one write, the
+    # project's own methods with one exit, and the arguments of the calls.
+    # A value that may be one of several things says nothing of any.
+    # @rbs node: Prism::Node
+    # @rbs seen: Set[Prism::Node | Source]
+    #: (Prism::Node, ?Set[Prism::Node | Source]) -> Array[Source]
+    def held_by(node, seen = Set.new.compare_by_identity)
+      return [] if seen.include?(node)
+
+      seen << node
+      from = case node
+             when Prism::ParenthesesNode, Prism::StatementsNode, Prism::InstanceVariableReadNode then origins(node)
+             when Prism::LocalVariableReadNode then local(node, node.name)
+             when Prism::CallNode then reads_own?(node) ? call_origins(node) : []
+             else []
+             end #: Array[Prism::Node | Source]
+      return [] unless from.size == 1 && (one = from.first)
+      return passed_on(one, seen) if one.is_a?(Source)
+
+      # What a block is given, or a part of a value taken apart, is not the
+      # value itself.
+      return [] if node.is_a?(Prism::LocalVariableReadNode) && !@parents[one].is_a?(Prism::LocalVariableWriteNode)
+
+      held_by(one, seen)
+    end
+
+    # A call on self, or one that reaches a method of the project.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def reads_own?(node)
+      return true if node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+
+      reached(node, @paths.fetch(node)).any? { !_1.end_with?("#initialize") }
+    end
+
+    # A parameter, with each one whose value a call hands to it.
+    # @rbs source: Source
+    # @rbs seen: Set[Prism::Node | Source]
+    #: (Source, Set[Prism::Node | Source]) -> Array[Source]
+    def passed_on(source, seen)
+      parameters = LineAdvice.parameters(source.definition.node)
+      index = parameters.index { _1.name == source.name } or return [source]
+
+      keyword = %w[key keyreq].include?(parameters.fetch(index).kind)
+      callers = @sites.fetch(source.definition.id, []).flat_map do |site|
+        arguments = site.arguments&.arguments || [] #: Array[Prism::Node]
+        given = keyword ? LineAdvice.keyword(arguments.last, source.name) : arguments[index]
+        given ? held_by(given, seen) : []
+      end
+      [source, *callers].uniq
     end
 
     # What a value is made from, one step back.

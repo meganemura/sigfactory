@@ -70,6 +70,7 @@ facts とアプリ自身の RBS ファイルから `sig/sigfactory/` を生成�
 型をつけたメソッド・変数・引数の数と、繰り返した回数を 1 行で出力します。
 型は `.sigfactory/results.json` に保存するので、何も変わっていなければ繰り返しません。
 詳しくは[メソッドの本体から結果の型を書く](../signatures/README.ja.md#メソッドの本体から結果の型を書く)を見てください。
+`SIGFACTORY_INTERFACES=1` を指定すると、残った引数に[本体が必要とするメソッドの interface](../signatures/README.ja.md#本体が必要とするメソッドの-interface-を引数につける) をつけます。そのために、同じファイルをもう数回検査します。
 
 ### ライブラリの型定義とキャッシュ
 

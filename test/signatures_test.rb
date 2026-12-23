@@ -28,15 +28,116 @@ class SignaturesTest < Minitest::Test
   end
 
   # What the signatures would be if the app's own files were these.
-  def written_with(app, outlines: Shop.outlines, collection: false, facts: nil, contracts: [], untyped: false)
+  def written_with(app, outlines: Shop.outlines, collection: false, facts: nil, contracts: [], untyped: false, written: {})
     Dir.mktmpdir do |dir|
       app.each { Probe.write(dir, _1, _2) }
       shop, library = collection ? [Shop::Collection.facts, Shop::Collection.library] : [Shop.facts, Shop.library]
       declared = Sigfactory::Declarations.read(dir, [library])
-      next Sigfactory::Signatures.untyped(facts || shop, declared, outlines, contracts) if untyped
+      next Sigfactory::Signatures.untyped(facts || shop, declared, outlines, contracts, written:) if untyped
 
-      Sigfactory::Signatures.of(facts || shop, declared, outlines, contracts)
+      Sigfactory::Signatures.of(facts || shop, declared, outlines, contracts, written:)
     end
+  end
+
+  # The endpoints of a Grape API, in RBS alone: a class for each set of
+  # helpers, one that answers every helper for the blocks a note has no
+  # place in, and one for each route whose params have types.
+  def test_the_endpoints_of_a_grape_api
+    method = Sigfactory::Facts::Method.new(name: "shopper", singleton: false, visibility: "public", parameters: [], attribute_writer: false)
+    param = ->(name, type, null, reason = nil) { Sigfactory::Facts::EndpointParam.new(name: name, type: type, nil: null, reason: reason) }
+    endpoints = Sigfactory::Facts::Endpoints.new(
+      helpers: [Sigfactory::Facts::EndpointHelpers.new(modules: [], defined_methods: [method]), Sigfactory::Facts::EndpointHelpers.new(modules: [], defined_methods: [])],
+      places: [["app/api/orders_api.rb", 3, 0], ["app/api/orders_api.rb", 9, 0], ["app/api/health_api.rb", 2, 1]].map { |path, line, set| Sigfactory::Facts::EndpointPlace.new(path: path, line: line, helpers: set) },
+      files: ["app/api/orders_api.rb"],
+      scopes: ["OrdersApi"],
+      inputs: [Sigfactory::Facts::EndpointInput.new(path: "app/api/orders_api.rb", line: 9, reason: nil,
+        params: [param.call("id", "::Integer", false), param.call("note", "::String", true), param.call("late", nil, true, "its default is worked out on each request")]),
+        Sigfactory::Facts::EndpointInput.new(path: "app/api/health_api.rb", line: 2, reason: "health_api.rb:3 may write any param", params: [])],
+      entities: [], answering: []
+    )
+    facts = Shop.facts.with(endpoints: endpoints)
+    app = Shop.app_signatures.merge("sig/grape.rbs" => <<~RBS)
+      module Grape
+        class Endpoint
+          def params: () -> untyped
+        end
+        module Validations
+          class ParamsScope
+          end
+        end
+      end
+      module ActiveSupport
+        class HashWithIndifferentAccess < Hash[untyped, untyped]
+        end
+      end
+    RBS
+    assert_equal <<~RBS, written_with(app, facts: facts).fetch("_endpoints.rbs").lines.drop(1).join
+      module ::Sigfactory
+      end
+
+      class ::Sigfactory::AnyEndpoint < ::Grape::Endpoint
+        def shopper: (*untyped, **untyped) ?{ (?) -> untyped } -> untyped
+      end
+
+      module ::Sigfactory::Endpoints
+      end
+
+      class ::Sigfactory::Endpoints::Helpers1 < ::Grape::Endpoint
+        def self.params: (*untyped, **untyped) ?{ (?) [self: ::Grape::Validations::ParamsScope] -> untyped } -> untyped
+        def shopper: () ?{ (?) -> untyped } -> untyped
+      end
+
+      class ::Sigfactory::Endpoints::Params1 < ::ActiveSupport::HashWithIndifferentAccess
+        %a{pure}
+        def []: (:id | "id") -> ::Integer
+              | (:note | "note") -> ::String?
+              | (untyped key) -> untyped
+      end
+
+      class ::Sigfactory::Endpoints::Route1 < ::Sigfactory::Endpoints::Helpers1
+        %a{pure}
+        def params: () -> ::Sigfactory::Endpoints::Params1
+      end
+    RBS
+    left = written_with(app, facts: facts, untyped: true).select { |owner, _| owner.to_s.start_with?("app/api") }.map { |owner, row| "#{owner} #{row.subject}: #{row.reason}" }
+    assert_equal ["app/api/orders_api.rb:9 params[:late]: its default is worked out on each request", "app/api/health_api.rb:2 params: health_api.rb:3 may write any param"].sort, left.sort
+    # What another text of the app writes takes the type of its key, or all.
+    late = { "Grape::Endpoint#params id" => "extras/late.rb:2" }
+    assert_includes written_with(app, facts: facts, written: late).fetch("_endpoints.rbs"), "def []: (:note | \"note\") -> ::String?\n"
+    refute_includes written_with(app, facts: facts, written: { "Grape::Endpoint#params *" => "lib/late.rake:2" }).fetch("_endpoints.rbs"), "Params1"
+    reasons = written_with(app, facts: facts, untyped: true, written: late).map { |_, row| "#{row.subject}: #{row.reason}" }
+    assert_includes reasons, "params[:id]: extras/late.rb:2 writes it"
+    assert_nil written_with(Shop.app_signatures, facts: facts)["_endpoints.rbs"], "nothing declares Grape::Endpoint"
+    assert_equal endpoints, Sigfactory::Facts.parse(JSON.generate(facts.to_h)).endpoints if Sigfactory::Facts.respond_to?(:parse)
+  end
+
+  # The object of `present x, with: Entity` is held to what the entity
+  # reads: an interface for each entity, and an overload of present for
+  # each of them. A name that a class of the app keeps private is left out.
+  def test_the_entities_of_a_grape_api
+    read = ->(name, using: nil, type: nil) { Sigfactory::Facts::EntityRead.new(name: name, using: using, type: type, record: false) }
+    entity = ->(name, reads, superclass: "Grape::Entity") { Sigfactory::Facts::Entity.new(name: name, superclass: superclass, reason: nil, reads: reads) }
+    endpoints = Sigfactory::Facts::Endpoints.new(
+      helpers: [Sigfactory::Facts::EndpointHelpers.new(modules: [], defined_methods: [])], places: [Sigfactory::Facts::EndpointPlace.new(path: "app/api/orders_api.rb", line: 3, helpers: 0)],
+      files: ["app/api/orders_api.rb"], scopes: [], inputs: [], answering: [],
+      entities: [entity.call("CustomerEntity", [read.call("email", type: "String")]), entity.call("NoneEntity", []), entity.call("BaseEntity", []),
+        entity.call("OrderEntity", [read.call("customer", using: "CustomerEntity"), read.call("lines", using: "NoneEntity"), read.call("paid", type: "Boolean"), read.call("total", type: "integer")], superclass: "BaseEntity")]
+    )
+    facts = Shop.facts.with(endpoints: endpoints)
+    app = Shop.app_signatures.merge("sig/grape.rbs" => "module Grape\n  class Endpoint\n  end\n  class Entity\n  end\nend\n" + %w[CustomerEntity NoneEntity BaseEntity OrderEntity].map { "class #{_1} < Grape::Entity\nend\n" }.join)
+    text = written_with(app, facts: facts).fetch("_endpoints.rbs")
+    assert_equal <<~RBS, text[/^interface ::Sigfactory::Entities::_OrderEntity.*?^end\n/m].gsub("::Sigfactory::Entities::", "")
+      interface _OrderEntity
+        def customer: () -> (_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil | _Many[(_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil | _Many[(_CustomerEntity | ::Hash[untyped, untyped] | ::OpenStruct | nil)])])
+        def lines: () -> untyped
+        def paid: () -> (bool | nil)
+        def total: () -> (::Integer | nil)
+      end
+    RBS
+    present = text[/^class ::Grape::Endpoint\n.*?^end\n/m].to_s
+    assert_equal %w[CustomerEntity CustomerEntity OrderEntity OrderEntity NoneEntity], present.scan(/with: singleton\(::(\w+)\)/).flatten, "BaseEntity would take the calls of OrderEntity"
+    RBS::Parser.parse_signature(text)
+    assert_equal endpoints, Sigfactory::Facts.parse(JSON.generate(facts.to_h)).endpoints if Sigfactory::Facts.respond_to?(:parse)
   end
 
   # What the signatures would be if the shop's test folder held only these
@@ -129,7 +230,7 @@ class SignaturesTest < Minitest::Test
       [path, File.read(File.join(Shop::DIR, "sig/sigfactory", path))]
     end
     # The shop runs the contracts the gem ships, as `sigfactory rbs` does.
-    assert_equal committed, Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, Sigfactory::Contracts.shipped, calls: Shop.module_calls)
+    assert_equal committed, Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, Sigfactory::Contracts.shipped, written: Shop.written, calls: Shop.module_calls)
   end
 
   # With no collection, the signatures stand on Ruby's own alone: the core

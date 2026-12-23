@@ -198,6 +198,23 @@ class SharedRecordTest < Minitest::Test
     assert_equal "singleton(::Coupon) | singleton(::Customer)", self_of.call("Labelled::ClassMethods")
   end
 
+  # A call that a concern makes on self goes through the model's record
+  # interface, and only the model's records stand behind it, so a rename can
+  # follow the call. Where something else mixes the concern in or extends it,
+  # the interface names no class.
+  def test_the_record_interface_names_its_model_where_nothing_else_takes_the_concern
+    order = ->(facts) { Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines).fetch("order.rbs") }
+    listed = "%a{implemented_by: ::Order}\ninterface ::Order::_Record\n"
+    assert_includes order.(Shop.facts), listed
+    first, *rest = Shop.facts.patches
+    %i[includes extends prepends].each do |mixin|
+      patched = Shop.facts.with(patches: [first.with(mixin => [*first.public_send(mixin), "Order::Printable"]), *rest])
+      refute_includes order.(patched), listed, mixin
+    end
+    extending = Shop.facts.with(namespaces: Shop.facts.namespaces.map { _1.name == "Coupon" ? _1.with(extends: [*_1.extends, "Order::Printable"]) : _1 })
+    refute_includes order.(extending), listed
+  end
+
   # A library class the app mixes the concern into runs it too, and the
   # facts list none of its objects, so self stays the shared interface and
   # the interface names no classes.
@@ -208,6 +225,18 @@ class SharedRecordTest < Minitest::Test
     assert_equal "::Coupon | ::Customer", Sigfactory::Signatures.known(Shop.facts, Shop.declarations, Shop.outlines)[1].call("Labelled")
     assert_nil self_of.call("Labelled")
     refute_includes Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines).fetch("labelled.rbs"), "implemented_by"
+  end
+
+  # An object that gets the module after the boot is none of the classes
+  # that the facts show, so no interface of it lists them alone.
+  def test_a_module_mixed_in_later_names_no_implementers
+    files = ->(later) { Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, written: later ? { Sigfactory::ClosedWorld::MIXED => later } : {}) }
+    shared = "implemented_by: ::Coupon, ::Customer}\ninterface ::Labelled::_Shared"
+    record = "implemented_by: ::Order}\ninterface ::Order::_Record"
+    { nil => [true, true], "Elsewhere" => [true, true], "Labelled" => [false, true], "Elsewhere Printable" => [true, false], "*" => [false, false] }.each do |later, listed|
+      found = files.(later)
+      assert_equal listed, [found.fetch("labelled.rbs").include?(shared), found.fetch("order.rbs").include?(record)], later.inspect
+    end
   end
 
   # self.class there answers the concern's class methods, and a model's

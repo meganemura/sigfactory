@@ -19,6 +19,11 @@ module Sigfactory
   # them. What this file cannot follow (a splat, an instance variable, a
   # block's parameter) keeps the refusal.
   #
+  # The checker also takes one overload for a whole argument, so it refuses
+  # `/a/.match?(name)` with a `String | nil`, where one overload takes the
+  # String and another the nil. Ruby takes the value the argument holds, so
+  # that refusal goes too where some overload takes each value it may hold.
+  #
   # It holds the answers for one checked file. It reads Steep's typing and
   # its subtyping, and no file.
   class OtherOverloads
@@ -80,6 +85,7 @@ module Sigfactory
     # @rbs @kept: Hash[Set[[Symbol, String]], Hash[untyped, Array[Reading]]]
     # @rbs @repeated: Set[[Symbol, String]]
     # @rbs @readings: Hash[untyped, Array[Reading]]
+    # @rbs @held: Hash[untyped, untyped]
     # @rbs @at: untyped
 
     # The writes of the local a node reads, in the def, class, or file around
@@ -149,6 +155,8 @@ module Sigfactory
       @kept = {}
       @repeated = Set.new
       @readings = {}
+      @held = {}
+      @held.compare_by_identity
       @at = nil
     end
 
@@ -246,7 +254,28 @@ module Sigfactory
       receivers = readings_of_receiver(node)
       return false if fitting(receivers.fetch(0), node, as_typed: true).any?
 
-      receivers.any? { fitting(_1, node).any? }
+      receivers.any? { fitting(_1, node).any? } || each_taken?(receivers.fetch(0), node)
+    end
+
+    # Whether each value that the arguments may hold together is taken by
+    # some overload. A keyword and a block keep the checker's type.
+    # @rbs receiver: Reading
+    # @rbs node: untyped
+    #: (Reading, untyped) -> bool
+    def each_taken?(receiver, node)
+      split = node.children.drop(2).reject { [:block_pass, *HASHES].include?(_1.type) }.filter_map do |argument|
+        types = members(@subtyping.factory.deep_expand_alias(type_of(argument)))
+        types.map { [argument, _1] } if types.size > 1
+      end #: Array[Array[[untyped, untyped]]]
+      return false if split.empty? || split.map(&:size).inject(1, :*) > MOST_CHOICES
+
+      first, *rest = split
+      (first || []).product(*rest).all? do |values|
+        values.each { |argument, type| @held[argument] = type }
+        fitting(receiver, node, as_typed: true).any?
+      end
+    ensure
+      @held.clear
     end
 
     # How often the code of a node reads each call with arguments and each
@@ -604,6 +633,7 @@ module Sigfactory
       return givens if givens.empty? || any?(type)
       return subtype?(refused.last.type, type) ? givens : [] if refused && refused.first.equal?(node)
       return passing_pairs(node, type, givens, as_typed, refused) if HASHES.include?(node.type)
+      return subtype?(@held[node], type) ? givens : [] if @held.key?(node)
 
       literal = literal_of(node)
       return subtype?(literal, type) || refused ? givens : [] if literal

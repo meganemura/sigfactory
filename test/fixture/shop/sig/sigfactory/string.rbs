@@ -18,7 +18,7 @@ class ::String
   def first: (?untyped limit) ?{ (untyped) -> untyped } -> untyped
   def foreign_key: (?untyped separate_class_name_and_id_with_underscore) ?{ (untyped) -> untyped } -> untyped
   def from: (untyped position) ?{ (untyped) -> untyped } -> untyped
-  def html_safe: () ?{ (untyped) -> untyped } -> untyped
+  def html_safe: () -> ::ActiveSupport::SafeBuffer
   def humanize: (?capitalize: untyped, ?keep_id_suffix: untyped) ?{ (untyped) -> untyped } -> untyped
   def in_time_zone: (?untyped zone) ?{ (untyped) -> untyped } -> untyped
   def indent: (untyped amount, ?untyped indent_string, ?untyped indent_empty_lines) ?{ (untyped) -> untyped } -> untyped

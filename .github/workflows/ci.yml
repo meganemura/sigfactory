@@ -106,6 +106,16 @@ jobs:
       - run: bundle exec bin/test --shard=${{ matrix.shard }}/2
       - run: bundle exec ruby verification/contracts/contracts_test.rb
         if: matrix.shard == 0
+      # The types of a Grape endpoint's params and the names of a Grape
+      # entity, held to real requests on the grape of this bundle.
+      - run: bundle exec ruby verification/grape/params_conformance.rb
+        if: matrix.shard == 0
+      - run: bundle exec ruby verification/grape/entities_conformance.rb
+        if: matrix.shard == 0
+      # The arguments of a GraphQL mutation and an input object, held to real
+      # queries on the graphql of this bundle.
+      - run: bundle exec ruby verification/graphql/arguments_conformance.rb
+        if: matrix.shard == 0
 
   # What an installed RBS collection changes for the shop. The collection
   # of test/fixture/collection is installed there, the tests lay it over
@@ -288,8 +298,11 @@ jobs:
           set -euo pipefail
           unset SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_ACCEPT
           bundle exec ruby verification/lean/selection_test.rb -n /^test_shop/ | tee "$RUNNER_TEMP/shop-lean.log"
-          grep -Eq '^2 runs, [1-9][0-9]* assertions?, 0 failures, 0 errors, 0 skips' "$RUNNER_TEMP/shop-lean.log"
+          grep -Eq '^3 runs, [1-9][0-9]* assertions?, 0 failures, 0 errors, 0 skips' "$RUNNER_TEMP/shop-lean.log"
       - run: bundle exec ruby verification/metrics/verified_methods_test.rb
+      # The Lean code that the learning chats show, which a reader also opens
+      # in a browser. It takes a second, and Lean is installed here.
+      - run: lean docs/learn/examples/chats.lean
 
   # The one check that main requires. It reports on every pull request, also
   # when the tests do not run. GitHub takes a skipped check as passed, so

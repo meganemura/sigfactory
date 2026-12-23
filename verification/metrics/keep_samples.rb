@@ -5,13 +5,14 @@
 #   ruby verification/metrics/keep_samples.rb <folder> <samples>
 # The samples' own artifacts expire after a week. The file is never
 # trimmed: one line for an app at a sigfactory commit, with the counts
-# with inference off and on. A sample of the same app and commit takes the
-# place of the line before it, since it measured the same code again.
+# with inference off, with it on, and with interfaces beside it. A sample
+# of the same app and commit takes the place of the line before it, since
+# it measured the same code again.
 #
 # The lines name the settings and not "default", which can change. A
-# sample whose second half failed has no "on", and an app with no sample
-# has no line: nothing is written as 0. It writes only into the folder and
-# never commits: keep_samples.sh does.
+# sample whose later part failed has no "on" or no "interfaces", and an
+# app with no sample has no line: nothing is written as 0. It writes only
+# into the folder and never commits: keep_samples.sh does.
 
 require "json"
 require "time"
@@ -20,7 +21,7 @@ module KeepSamples
   HISTORY = "generation.jsonl"
   APPS = %w[lobsters codetriage campfire writebook].freeze
   COUNTS = %w[results parameters ivars total calls].freeze
-  SETTINGS = { "off" => "default", "on" => "body" }.freeze
+  SETTINGS = { "off" => "default", "on" => "body", "interfaces" => "interfaces" }.freeze
 
   def self.keep(folder, samples)
     added = APPS.filter_map do |app|
@@ -36,13 +37,15 @@ module KeepSamples
   end
 
   # Only the fields the page reads, each checked: the sample was written by
-  # a job that ran the app's own code.
+  # a job that ran the app's own code. "interface" counts what is known
+  # only by the methods it needs, which "typed" leaves out; a sample from
+  # before it was counted has no such key.
   def self.line(app, sample)
     row = { "target" => app, "at" => Time.iso8601(sample.fetch("at")).utc.iso8601,
             "sha" => commit(sample.fetch("sha")), "pin" => commit(sample.fetch("pin")), "files" => Integer(sample.fetch("files")) }
     SETTINGS.each do |setting, key|
       found = sample[key] or next
-      row[setting] = COUNTS.to_h { |name| [name, found.fetch(name).slice("typed", "total").transform_values { |n| Integer(n) }] }
+      row[setting] = COUNTS.to_h { |name| [name, found.fetch(name).slice("typed", "interface", "total").transform_values { |n| Integer(n) }] }
       row[setting]["partial"] = found["partial"] ? true : false
     end
     row

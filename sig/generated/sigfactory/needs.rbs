@@ -1,0 +1,366 @@
+# Generated from lib/sigfactory/needs.rb with RBS::Inline
+
+module Sigfactory
+  # What the body of a method surely asks of each of its parameters. It is
+  # pure: Ruby texts and what each call reaches in, the needs of each
+  # parameter out. It knows Prism and nothing of the checker, files, or
+  # Rails, and it names no class: a need says "a run of this method calls
+  # `sessions` on the value", never "the value is a User".
+  #
+  # A need holds for every run of the body that ends without an exception.
+  # So it is what all the ways out of the body have in common: the normal
+  # end, each `return`, and each `throw`. A way that ends with `raise` asks
+  # for nothing, since no such run ends. A value that has not the methods of
+  # a need therefore raises, or meets an exception first.
+  #
+  # The body is read three times for a parameter: once for a value that is
+  # neither nil nor false, once for nil, once for false. `return unless x`
+  # then leaves the first alone, and nil may pass where the body asks it for
+  # nothing that nil does not answer.
+  class Needs
+    # One parameter's needs. value, null, and falsy hold the methods that a
+    # run calls on it when it is a plain value, nil, or false, each with
+    # whether the call comes before any call that is on something else
+    # ("first"): only then does nothing else end the run ahead of it. uses
+    # names what else the body does with the parameter, for a report.
+    class Need < Data
+      attr_reader value(): Hash[String, bool]
+
+      attr_reader null(): Hash[String, bool]
+
+      attr_reader falsy(): Hash[String, bool]
+
+      attr_reader uses(): Array[Symbol]
+
+      def self.new: (Hash[String, bool] value, Hash[String, bool] null, Hash[String, bool] falsy, Array[Symbol] uses) -> instance
+                  | (value: Hash[String, bool], null: Hash[String, bool], falsy: Hash[String, bool], uses: Array[Symbol]) -> instance
+
+      def self.members: () -> [ :value, :null, :falsy, :uses ]
+
+      def members: () -> [ :value, :null, :falsy, :uses ]
+    end
+
+    type place = Integer | String
+
+    type key = [ String, place ]
+
+    type targets = ^(String path, Prism::CallNode call) -> Array[String]
+
+    type once = ^(String path, Prism::CallNode call) -> bool
+
+    # The three values a body is read for.
+    READINGS: Array[Symbol]
+
+    NOTHING: Hash[String, bool]
+
+    # The exception that a transaction takes without a word.
+    ROLLBACK: String
+
+    # What a way through the body has asked so far. asked is nil on a way
+    # that no run ends on. names holds the locals that hold the parameter.
+    # quiet says that no call but the ones on the parameter ran before.
+    # ended holds what a way that stopped had asked by then.
+    class Way
+      attr_accessor asked: Hash[String, bool]?
+
+      attr_accessor names: Set[Symbol]
+
+      attr_accessor quiet: bool
+
+      attr_accessor ended: Hash[String, bool]
+
+      # : (Hash[String, bool]? asked, Set[Symbol] names, bool quiet, ?Hash[String, bool] ended) -> void
+      def initialize: (Hash[String, bool]? asked, Set[Symbol] names, bool quiet, ?Hash[String, bool] ended) -> void
+
+      # : () -> Way
+      def copy: () -> Way
+
+      # : () -> bool
+      def ended?: () -> bool
+
+      # A run may end here, ahead of whatever another way asks later.
+      # : () -> void
+      def stop: () -> void
+
+      # What two ways that meet both asked.
+      # : (Way other) -> Way
+      def meet: (Way other) -> Way
+
+      private
+
+      # What a way asked, beside one that ended by itself: a run that took
+      # the other way ended ahead of what only this one asks.
+      # : (Hash[String, bool] asked, Hash[String, bool] ended) -> Hash[String, bool]
+      def first_of: (Hash[String, bool] asked, Hash[String, bool] ended) -> Hash[String, bool]
+    end
+
+    # Reads one def's body for one parameter and one of the three values.
+    class Reading
+      @shared: Set[Symbol]
+
+      @jumps: Array[Way]
+
+      @flags: Hash[Symbol, bool]
+
+      @ends: Array[Way]
+
+      @once: ^(Prism::CallNode) -> bool
+
+      @replaced: ^(Symbol) -> bool
+
+      @passed: ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool]
+
+      @reading: Symbol
+
+      # The calls with no receiver that no run ends normally after.
+      RAISES: Array[Symbol]
+
+      # The nodes that run no code of anyone's: literals and reads.
+      STILL: Array[singleton(Prism::Node)]
+
+      # Those whose parts all run, once, in order, and that may then call
+      # something the text does not show, such as a conversion.
+      CALLING: Array[singleton(Prism::Node)]
+
+      # Those that take their value only where the variable is empty, or
+      # only where it is not.
+      MAYBE: Array[singleton(Prism::Node)]
+
+      # @rbs reading: Symbol -- one of READINGS
+      # @rbs passed: ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool]
+      # @rbs replaced: ^(Symbol) -> bool -- whether the app may give the name a method of its own
+      # @rbs once: ^(Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
+      # @rbs flags: Hash[Symbol, bool] -- the truth of the other parameters that is known
+      # : (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool]) -> void
+      def initialize: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool]) -> void
+
+      # @rbs definition: Prism::DefNode
+      # @rbs name: Symbol
+      # : (Prism::DefNode definition, Symbol name) -> Hash[String, bool]
+      def of: (Prism::DefNode definition, Symbol name) -> Hash[String, bool]
+
+      private
+
+      # : (Prism::node? node, Way way) -> void
+      def read: (Prism::node? node, Way way) -> void
+
+      # : (Prism::node node, Way way) -> void
+      def read_children: (Prism::node node, Way way) -> void
+
+      # The run ends here with no exception.
+      # : (Way way) -> void
+      def leave: (Way way) -> void
+
+      # The block ends here, and the method goes on after the call that
+      # took the block.
+      # : (Way way) -> void
+      def jump: (Way way) -> void
+
+      # : (Way way, Way other) -> void
+      def become: (Way way, Way other) -> void
+
+      # : (Prism::node predicate, Prism::node? yes, Prism::node? no, Way way) -> void
+      def branch: (Prism::node predicate, Prism::node? yes, Prism::node? no, Way way) -> void
+
+      # @rbs goes_on: bool -- the truth of the left side that reads the right
+      # : (Prism::AndNode | Prism::OrNode node, bool goes_on, Way way) -> void
+      def read_either: (Prism::AndNode | Prism::OrNode node, bool goes_on, Way way) -> void
+
+      # `x ||= value` writes only where x holds nothing.
+      # : (Prism::LocalVariableOrWriteNode | Prism::LocalVariableAndWriteNode node, bool kept, Way way) -> void
+      def read_kept: (Prism::LocalVariableOrWriteNode | Prism::LocalVariableAndWriteNode node, bool kept, Way way) -> void
+
+      # A body that may run no time at all.
+      # : (Prism::node node, Prism::node head, Prism::node? body, Way way) -> void
+      def read_loop: (Prism::node node, Prism::node head, Prism::node? body, Way way) -> void
+
+      # : (Prism::CaseNode node, Way way) -> void
+      def read_case: (Prism::CaseNode node, Way way) -> void
+
+      # : (Prism::CaseMatchNode node, Way way) -> void
+      def read_patterns: (Prism::CaseMatchNode node, Way way) -> void
+
+      # A rescue is reached from any place of the body it guards, so what
+      # that body asked counts only on the way that ends it.
+      # : (Prism::BeginNode node, Way way) -> void
+      def read_begin: (Prism::BeginNode node, Way way) -> void
+
+      # A rescue and the ones written after it.
+      # : (Prism::RescueNode? clause) -> Array[Prism::RescueNode]
+      def rescues: (Prism::RescueNode? clause) -> Array[Prism::RescueNode]
+
+      # : (Prism::RescueModifierNode node, Way way) -> void
+      def read_rescued: (Prism::RescueModifierNode node, Way way) -> void
+
+      # : (Prism::CallNode node, Way way) -> void
+      def read_call: (Prism::CallNode node, Way way) -> void
+
+      # `other&.m(...)` may not run at all.
+      # : (Prism::CallNode node, Way way) -> void
+      def read_unsure: (Prism::CallNode node, Way way) -> void
+
+      # A block runs any number of times, at once or later. What it asks is
+      # not sure, but a `return` in it ends the method.
+      # : (Prism::BlockNode node, Way way) -> void
+      def read_block: (Prism::BlockNode node, Way way) -> void
+
+      # A block that runs once before the call returns, as the statements
+      # around it do. A `next` or a `break` in it goes on after the call.
+      # : (Prism::BlockNode node, Way way) -> void
+      def read_once: (Prism::BlockNode node, Way way) -> void
+
+      # `x.count += 1`, `x[:a] ||= 1`: the reader runs, then maybe the writer.
+      # : (untyped node, Symbol reader, Symbol writer, bool safe, Array[Prism::node] arguments, Way way) -> void
+      def read_updated: (untyped node, Symbol reader, Symbol writer, bool safe, Array[Prism::node] arguments, Way way) -> void
+
+      # A part that may run or not, in an order that is not followed, and
+      # that may call anything: only what it takes away counts.
+      # : (Prism::node node, Way way) -> void
+      def lose: (Prism::node node, Way way) -> void
+
+      # : (Symbol name, Way way, ?first: bool) -> void
+      def ask: (Symbol name, Way way, ?first: bool) -> void
+
+      # : (Symbol name, bool held, Way way) -> void
+      def give: (Symbol name, bool held, Way way) -> void
+
+      # : (Prism::node node, Way way) -> bool
+      def holds?: (Prism::node node, Way way) -> bool
+
+      # Whether a test holds for the value the body is read for: nil where
+      # the text does not say.
+      # : (Prism::node? node, Way way) -> bool?
+      def truth: (Prism::node? node, Way way) -> bool?
+
+      # : (Prism::CallNode node, Way way) -> bool?
+      def call_truth: (Prism::CallNode node, Way way) -> bool?
+
+      # : (Prism::node node) -> Set[Symbol]
+      def written: (Prism::node node) -> Set[Symbol]
+
+      # A value that runs no code: a literal, or a read of a variable.
+      # : (Prism::node node) -> bool
+      def plain?: (Prism::node node) -> bool
+
+      # : (Prism::node node) -> bool
+      def throws?: (Prism::node node) -> bool
+
+      # : (Prism::node node) -> bool
+      def leaves?: (Prism::node node) -> bool
+    end
+
+    # The locals that a part of a body writes, in blocks and patterns too.
+    # : (Prism::node node) -> Set[Symbol]
+    def self.written: (Prism::node node) -> Set[Symbol]
+
+    # The ensures of a def, at any depth.
+    # : (Prism::node node) -> Array[Prism::EnsureNode]
+    def self.ensured: (Prism::node node) -> Array[Prism::EnsureNode]
+
+    # Whether an ensure may leave by itself: by a jump, or in code it calls.
+    # : (Prism::node? node) -> bool
+    def self.escapes?: (Prism::node? node) -> bool
+
+    # The locals of a def that a block or a lambda in it writes.
+    # : (Prism::DefNode node) -> Set[Symbol]
+    def self.written_in_blocks: (Prism::DefNode node) -> Set[Symbol]
+
+    @callers: Hash[String, Set[String]]
+
+    @asked: Hash[[ String, place, Symbol ], Hash[String, bool]]
+
+    @replaced: ^(Symbol) -> bool
+
+    @once: ^(String, Prism::CallNode) -> bool
+
+    @targets: ^(String, Prism::CallNode) -> Array[String]
+
+    # A method of the app: its def, its file, and its key.
+    class Method < Data
+      attr_reader key(): String
+
+      attr_reader path(): String
+
+      attr_reader node(): Prism::DefNode
+
+      def self.new: (String key, String path, Prism::DefNode node) -> instance
+                  | (key: String, path: String, node: Prism::DefNode) -> instance
+
+      def self.members: () -> [ :key, :path, :node ]
+
+      def members: () -> [ :key, :path, :node ]
+    end
+
+    attr_reader methods: Hash[String, Array[Method]]
+
+    # @rbs texts: Hash[String, String]
+    # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
+    # @rbs once: ^(String, Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
+    # @rbs replaced: ^(Symbol) -> bool -- whether the app may give a name of Ruby's own a method of its own
+    # : (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool) -> void
+    def initialize: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool) -> void
+
+    # The needs of one parameter, nil where no def of the method takes it.
+    # : (String key, place place) -> Hash[Symbol, Hash[String, bool]]?
+    def of: (String key, place place) -> Hash[Symbol, Hash[String, bool]]?
+
+    # The needs of one parameter where another one, by its place, is known to
+    # be true or false in a test. nil where a def of the method takes no such
+    # parameters, or may hold something else in the other one's name.
+    # : (String key, place place, place flag, bool truth) -> Hash[Symbol, Hash[String, bool]]?
+    def given: (String key, place place, place flag, bool truth) -> Hash[Symbol, Hash[String, bool]]?
+
+    # Whether a name may hold another value than the parameter's somewhere in
+    # the def: a write, or a block that has a local of the name.
+    # : (Prism::DefNode node, Symbol name) -> bool
+    def self.rewritten?: (Prism::DefNode node, Symbol name) -> bool
+
+    # The parameters of a def that hold one argument each, by their place.
+    # With a required one after them, which argument an optional one gets
+    # depends on how many a call passes.
+    # : (Prism::DefNode node) -> Hash[place, Symbol]
+    def self.places: (Prism::DefNode node) -> Hash[place, Symbol]
+
+    private
+
+    # A callee's needs flow into its callers, so a method whose needs grew
+    # has its callers read again. Every reading starts from needs that hold
+    # and gives needs that hold, and no reading takes one away.
+    # : () -> void
+    def settle: () -> void
+
+    # Reads the defs of a method, and says whether a parameter is asked for
+    # more than before.
+    # : (String key) -> bool
+    def read_again: (String key) -> bool
+
+    # : (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags) -> Hash[String, bool]
+    def read: (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags) -> Hash[String, bool]
+
+    # The argument of a call that a place gets, where the text shows which.
+    # : (Prism::CallNode call, place place) -> Prism::node?
+    def self.argument: (Prism::CallNode call, place place) -> Prism::node?
+
+    # What all of several ways or bodies ask for.
+    # : (Array[Hash[String, bool]] found) -> Hash[String, bool]
+    def self.common: (Array[Hash[String, bool]] found) -> Hash[String, bool]
+
+    # What the methods a call surely reaches ask of the parameter it hands on.
+    # A block that the call takes may leave it before the method has asked
+    # for all, so only what comes first counts there.
+    # : (Method definition, Prism::CallNode call, ^(Prism::node) -> bool holds, Symbol reading) -> Hash[String, bool]
+    def passed: (Method definition, Prism::CallNode call, ^(Prism::node) -> bool holds, Symbol reading) -> Hash[String, bool]
+
+    # The places of the arguments that hand the parameter on, up to a splat.
+    # A later key of the same name, or a splat of keywords, may take the
+    # place of an earlier one, and an argument that writes a local, the
+    # block's included, may take the parameter out of it or put it there.
+    # : (Prism::CallNode call, ^(Prism::node) -> bool holds) -> Array[place]
+    def self.handed: (Prism::CallNode call, ^(Prism::node) -> bool holds) -> Array[place]
+
+    # : (Prism::node node, String path, Array[String] nesting, bool singleton) -> void
+    def collect: (Prism::node node, String path, Array[String] nesting, bool singleton) -> void
+
+    MAKERS: Array[[ String, Symbol ]]
+  end
+end

@@ -6,6 +6,7 @@ require "ripper"
 require "yaml"
 require_relative "inputs"
 require_relative "schema_file"
+require_relative "handed_locals"
 
 # Reads the facts of a booted Rails app: its models, each attribute's Ruby
 # types, its associations, enums, and scopes, the shape of every class and
@@ -80,13 +81,13 @@ module Sigfactory
   # @rbs!
   #   self.@check_templates: bool
 
-  @check_templates = false
+  @check_templates = true
 
   # Whether the checker reads the app's templates, each as a method of the
   # view of its controller or mailer, and sigfactory check prints what it
-  # finds there. config/sigfactory.rb turns it on:
+  # finds there. config/sigfactory.rb turns it off:
   #
-  #   Sigfactory.check_templates = true
+  #   Sigfactory.check_templates = false
   #
   # @rbs on: bool
   #: (bool) -> void
@@ -122,15 +123,17 @@ end
 def self.check_tests = @check_tests
 
 # @rbs!
-#   self.@check_db: bool
+#   self.@check_db: bool?
 
-@check_db = false
+@check_db = nil
 
 # Whether the checker reads the app's db/ too (its migrations and schema
 # files), in the target of the Steepfile that checks app/, as check_tests
-# does for the tests. config/sigfactory.rb turns it on:
+# does for the tests. Nil, where the app does not say, is on where the
+# booted app settles the statements of a migration and sigfactory declares
+# them (Reflect.migrations_typed?). config/sigfactory.rb turns it off:
 #
-#   Sigfactory.check_db = true
+#   Sigfactory.check_db = false
 #
 # @rbs on: bool
 #: (bool) -> void
@@ -140,7 +143,7 @@ def self.check_db=(on)
   @check_db = on
 end
 
-#: () -> bool
+#: () -> bool?
 def self.check_db = @check_db
 
 # @rbs!
@@ -232,6 +235,93 @@ end
 
 #: () -> bool
 def self.spec_constants = @spec_constants
+
+# @rbs!
+#   self.@grape_type_inputs: bool
+
+@grape_type_inputs = false
+
+# Whether `params[:key]` in the block of a Grape endpoint has the type that
+# the `params do` block declares, where sigfactory sees that no code writes
+# the key after Grape converted it. config/sigfactory.rb turns it on:
+#
+#   Sigfactory.grape_type_inputs = true
+#
+# @rbs on: bool
+#: (bool) -> void
+def self.grape_type_inputs=(on)
+  raise ArgumentError, "config/sigfactory.rb: grape_type_inputs takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @grape_type_inputs = on
+end
+
+#: () -> bool
+def self.grape_type_inputs = @grape_type_inputs
+
+# @rbs!
+#   self.@grape_check_entities: bool
+
+@grape_check_entities = false
+
+# Whether the check holds each object given to `present` to the names
+# its Grape entity reads from it, and to the types its documentation
+# gives. Off unless config/sigfactory.rb turns it on:
+#   Sigfactory.grape_check_entities = true
+# @rbs on: bool
+#: (bool) -> void
+def self.grape_check_entities=(on)
+  raise ArgumentError, "config/sigfactory.rb: grape_check_entities takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @grape_check_entities = on
+end
+
+#: () -> bool
+def self.grape_check_entities = @grape_check_entities
+
+# @rbs!
+#   self.@active_model_type_attributes: bool
+
+@active_model_type_attributes = false
+
+# Whether the reader of an attribute that a class declares with
+# ActiveModel::Attributes, as a form object does, has the type that the
+# attribute casts to, and its writer the values that the cast reads.
+# config/sigfactory.rb turns it on:
+#
+#   Sigfactory.active_model_type_attributes = true
+#
+# @rbs on: bool
+#: (bool) -> void
+def self.active_model_type_attributes=(on)
+  raise ArgumentError, "config/sigfactory.rb: active_model_type_attributes takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @active_model_type_attributes = on
+end
+
+#: () -> bool
+def self.active_model_type_attributes = @active_model_type_attributes
+
+# @rbs!
+#   self.@graphql_type_arguments: bool
+
+@graphql_type_arguments = false
+
+# Whether a keyword of a GraphQL mutation's or resolver's `resolve`, and a
+# reader of an input object, has the type that graphql-ruby hands it for
+# the argument the app declares. config/sigfactory.rb turns it on:
+#
+#   Sigfactory.graphql_type_arguments = true
+#
+# @rbs on: bool
+#: (bool) -> void
+def self.graphql_type_arguments=(on)
+  raise ArgumentError, "config/sigfactory.rb: graphql_type_arguments takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @graphql_type_arguments = on
+end
+
+#: () -> bool
+def self.graphql_type_arguments = @graphql_type_arguments
 
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
@@ -359,6 +449,40 @@ def self.spec_constants = @spec_constants
     # list of the facts names them, and no signature an app gets does.
     RECORDERS = [EnumRecorder, ScopeRecorder, MissingRecorder].freeze #: Array[Module]
 
+    # Every class and module the process holds, less the ones that stand in
+    # for another (stands_in?).
+    #: () -> Array[untyped]
+    def self.modules = ObjectSpace.each_object(Module).reject { stands_in?(_1) }
+
+    # Whether the value is what Active Support puts in the place of a
+    # constant with a new name: a Module that hands each question, also one
+    # Reflect means for the module itself, to the new one, and warns, or
+    # raises in an app that sets its deprecations to. It is no class or
+    # module of its own, so Reflect reads none of it.
+    # @rbs value: untyped
+    #: (untyped) -> bool
+    def self.stands_in?(value)
+      !defined?(ActiveSupport::Deprecation::DeprecatedConstantProxy).nil? && ActiveSupport::Deprecation::DeprecatedConstantProxy === value
+    end
+
+    # What Ruby itself says of a class or module of the process, whatever
+    # method of the same name it defines: a tree may have
+    # `def self.ancestors(node)`, and settings a `def self.constants(group)`.
+    # @rbs mod: untyped
+    # @rbs question: Symbol
+    # @rbs *given: untyped
+    #: (untyped, Symbol, *untyped) -> untyped
+    def self.ask(mod, question, *given) = (question == :superclass ? Class : Module).instance_method(question).bind_call(mod, *given)
+
+    # @rbs mod: untyped
+    #: (untyped) -> Array[untyped]
+    def self.ancestors_of(mod) = mod.nil? ? [] : ask(mod, :ancestors)
+
+    # Whether the value is a class or a module, by what Ruby says of it.
+    # @rbs value: untyped
+    #: (untyped) -> bool
+    def self.module?(value) = Module === value && !stands_in?(value)
+
     # Reflects the app and writes the facts as JSON to the given path. The
     # request is a JSON file of the names to answer about, which sigfactory
     # reads from the app's own signature files, and of the classes and
@@ -425,7 +549,8 @@ def self.spec_constants = @spec_constants
       answers = Answers.new(asked.fetch("answers")).read
       referenced = asked["referenced"] #: Array[Hash[String, untyped]]?
       # What the checked code names that the booted app does not answer yet.
-      unresolved = (referenced || []).reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }
+      old_names = (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting"), old: true) }.uniq
+      unresolved = (referenced || []).reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) || reader.resolve(_1.fetch("path"), _1.fetch("nesting"), old: true) }
       patches = declared ? reader.patches(namespaces, declared) : [] #: Array[Hash[Symbol, untyped]]
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
       view_classes = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
@@ -440,14 +565,18 @@ def self.spec_constants = @spec_constants
       # skeletons, so RBS can spell the constant's name.
       resolved = declared ? named_in_templates.filter_map { reader.resolve(_1, []) }.uniq : [] #: Array[String]
       answering, typed = resolved.partition { answers_any?(_1) }
-      untyped_constants = answering.reject { declared&.include?(_1) || own.include?(_1) }.sort
+      # So is a name that means another constant until a library drops it.
+      untyped_constants = (answering | old_names).reject { declared&.include?(_1) || own.include?(_1) }.sort
       enclosing = untyped_constants.flat_map { |name| parts = name.split("::"); (1...parts.size).map { parts.take(_1).join("::") } }
       # Devise's mappings and the like are made when the routes load, so the
       # app holds them by now.
       expansions = expansions(asked["typed_methods"], asked["expansions"])
       object = application_object
+      endpoints = endpoints(root)
+      forms = forms(root)
+      graphql = graphql()
       facts = {
-        sigfactory: 82,
+        sigfactory: 94,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -465,7 +594,8 @@ def self.spec_constants = @spec_constants
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
-                                                                    typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)]),
+                                                                    typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)] + endpoint_classes(endpoints) +
+                                                                    value_classes([{ attributes: (forms || []).flat_map { _1.fetch(:attributes) }, virtual_attributes: [] }]) + graphql_values(graphql) + graphql_definitions),
         referenced: referenced,
         indexed: indexed(reader, referenced || []),
         delegate_links: evidence&.links(models) || {},
@@ -477,6 +607,7 @@ def self.spec_constants = @spec_constants
         patches: patches,
         config_options: config_options,
         load_hooks: load_hooks,
+        binding_writer: binding_writer(root),
         views: view_classes,
         controllers: controllers(root),
         templates: compiled,
@@ -484,14 +615,17 @@ def self.spec_constants = @spec_constants
         infer_types: Sigfactory.infer_types,
         check_templates: Sigfactory.check_templates,
         check_tests: Sigfactory.check_tests,
-        check_db: Sigfactory.check_db,
+        check_db: Sigfactory.check_db.nil? ? migrations_typed?(declared, expansions) : Sigfactory.check_db,
         check_tasks: Sigfactory.check_tasks,
         check_scripts: Sigfactory.check_scripts,
         check_config: Sigfactory.check_config,
         spec_constants: Sigfactory.spec_constants,
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns(root, inputs),
-        application_object: object
+        application_object: object,
+        endpoints: endpoints,
+        forms: forms,
+        graphql: graphql
       }
       # After every other fact is read: asking an owner for a method can
       # load the owner, and the rest describes the app as it was booted.
@@ -511,6 +645,8 @@ def self.spec_constants = @spec_constants
       missing = unresolved.reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }
       facts[:test_libraries] = declared && test_libraries(asked["test_libraries"], reader, declared, (_ = facts[:outside]) || [], missing)
       facts[:rake_files] = declared && rake_files(asked["rake_files"], reader, declared, (_ = facts[:outside]) || [], missing)
+      facts[:required_constants] = (_ = required_constants(asked["requires"] || [], reader, declared ? missing : []))
+      facts[:library_files] = declared && library_files(asked["library_files"], reader, declared, (_ = facts[:outside]) || [])
       File.write(path, JSON.generate(facts))
     end
 
@@ -547,6 +683,66 @@ def self.spec_constants = @spec_constants
       false
     end
 
+    # The classes that declare attributes and have no table (Forms), nil
+    # where the app does not ask for their types or has none.
+    # @rbs root: String
+    #: (String) -> Array[Hash[Symbol, untyped]]?
+    def self.forms(root)
+      return nil unless Sigfactory.active_model_type_attributes
+
+      require_relative "forms"
+      Forms.read(root)
+    end
+
+    # What the app's GraphQL schemas hand to each resolver and input object
+    # (GraphqlArguments), nil where the app does not ask for their types or
+    # has no schema.
+    #: () -> Hash[Symbol, untyped]?
+    def self.graphql
+      return nil unless Sigfactory.graphql_type_arguments
+
+      require_relative "graphql_arguments"
+      GraphqlArguments.read
+    end
+
+    # The classes that the arguments' types name.
+    # @rbs graphql: Hash[Symbol, untyped]?
+    #: (Hash[Symbol, untyped]?) -> Array[String]
+    def self.graphql_values(graphql)
+      return [] unless graphql
+
+      (graphql.fetch(:arguments) + graphql.fetch(:readers)).flat_map { _1.fetch(:reads) || [] }.grep(/\A::/).map { _1.delete_prefix("::") }.uniq
+    end
+
+    # What graphql-ruby runs the block of `field`, `argument`, and an enum's
+    # `value` on, whether the app asks for the types of the arguments or not.
+    #: () -> Array[String]
+    def self.graphql_definitions
+      defined?(::GraphQL::Schema::Field) ? ["GraphQL::Schema::Field", "GraphQL::Schema::Argument", "GraphQL::Schema::EnumValue"] : []
+    end
+
+    # The endpoints of the Grape APIs the app holds (Endpoints), nil where
+    # it has none.
+    # @rbs root: String
+    #: (String) -> Hash[Symbol, untyped]?
+    def self.endpoints(root)
+      require_relative "endpoints"
+      require_relative "entities"
+      found = Endpoints.read(root, ->(name, method) { method_fact(name, false, "public", method) })
+      none = [] #: Array[Hash[Symbol, untyped]]
+      found&.merge(inputs: Sigfactory.grape_type_inputs ? Endpoints.inputs(root) : none, **(Sigfactory.grape_check_entities ? { entities: Entities.read || none, answering: Entities.answering } : { entities: none, answering: none }))
+    end
+
+    # The classes and modules that code run on an endpoint names or calls
+    # on: the endpoint, the scope of a params block, and the helpers.
+    # @rbs endpoints: Hash[Symbol, untyped]?
+    #: (Hash[Symbol, untyped]?) -> Array[String]
+    def self.endpoint_classes(endpoints)
+      return [] unless endpoints
+
+      ["Grape::Endpoint", "Grape::Validations::ParamsScope", "ActiveSupport::HashWithIndifferentAccess", *endpoints.fetch(:helpers).flat_map { _1.fetch(:modules) }].uniq
+    end
+
     # Each file the app's test helpers require by a literal name, as asked:
     # required when it is a lib file of a gem in the app's bundle, never a
     # file of the app and never one of Rails, with the modules asked about
@@ -576,7 +772,7 @@ def self.spec_constants = @spec_constants
       none = [] #: Array[untyped]
       no_dependencies = {} #: Hash[String, Array[String]]
       unless Process.respond_to?(:fork)
-        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patch_bodies: none, patch_methods: none, patches: none } }
+        return requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: "this Ruby cannot fork a process that keeps the database away", error: nil, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patch_bodies: none, patch_methods: none, patches: none, includes: none, changed: none } }
       end
 
       from, to = IO.pipe
@@ -586,7 +782,7 @@ def self.spec_constants = @spec_constants
           refuse_databases
           helper_requires(requires, asked.fetch("modules"), reader, declared, known, missing, asked)
         rescue Exception => e # rubocop:disable Lint/RescueException
-          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patch_bodies: none, patch_methods: none, patches: none } }
+          requires.map { { feature: _1.fetch("feature"), helper: _1.fetch("helper"), gem: nil, skipped: nil, error: e.class.name, modules: none, group_modules: none, group_bodies: none, group_dependencies: no_dependencies, outside: none, named: none, patch_bodies: none, patch_methods: none, patches: none, includes: none, changed: none } }
         end
         to.write(JSON.generate(found))
         to.close
@@ -597,6 +793,46 @@ def self.spec_constants = @spec_constants
       from.close
       Process.wait(pid)
       JSON.parse(text, symbolize_names: true)
+    end
+
+    # The constants each asked file brings, by the name `require` takes: of
+    # the ones the checked code names and the booted app does not answer,
+    # the ones that answer once the file is required, as written. A name
+    # counts only where every place that writes it finds it. A file that is
+    # no lib file of a gem in the app's bundle, one of Rails, and one whose
+    # require raises bring none. Each require runs in a child process of its
+    # own that cannot reach a database, so what one brings is not taken for
+    # another's.
+    # @rbs features: Array[String]
+    # @rbs reader: Namespaces
+    # @rbs missing: Array[Hash[String, untyped]]
+    #: (Array[String], Namespaces, Array[Hash[String, untyped]]) -> Hash[String, Array[String]]
+    def self.required_constants(features, reader, missing)
+      none = [] #: Array[String]
+      features.to_h do |feature|
+        spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
+        next [feature, none] if missing.empty? || spec.nil? || RAILS_GEMS.include?(spec.name) || !Process.respond_to?(:fork)
+
+        from, to = IO.pipe
+        pid = fork do
+          from.close
+          found = begin
+            refuse_databases
+            require feature
+            missing.group_by { _1.fetch("path") }.select { |_, rows| rows.all? { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } }.keys
+          rescue Exception # rubocop:disable Lint/RescueException
+            none
+          end
+          to.write(JSON.generate(found))
+          to.close
+          exit!(0)
+        end
+        to.close
+        text = from.read
+        from.close
+        Process.wait(pid)
+        [feature, JSON.parse(text)]
+      end
     end
 
     # How the app's Rake files run, as asked: the feature that Rake's
@@ -669,6 +905,171 @@ def self.spec_constants = @spec_constants
       empty.merge(gem: spec.name, extends: extends, outside: outside)
     end
 
+    # @rbs!
+    #   self.@ran: Array[[String, untyped]]
+
+    @ran = []
+
+    # What a file that a library ran says of itself: the object it ran on.
+    # @rbs object: untyped
+    # @rbs path: String
+    #: (untyped, String) -> void
+    def self.ran(object, path)
+      @ran << [path, object]
+    end
+
+    # Which object each asked file of the app runs on, where a library
+    # reads the file as text (LibraryFiles). The library is asked, not its
+    # source: in a child process that cannot reach a database, each path
+    # holds a file in an empty folder whose one line hands self to ran, and
+    # the library reads the files it would read in the app's folder. So no
+    # line of the app's own files runs here. The classes the files ran on
+    # come back as outside ones, each with the route helpers it answers,
+    # as SitemapGenerator's interpreter includes them.
+    # @rbs asked: Array[String]?
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    #: (Array[String]?, Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]?
+    def self.library_files(asked, reader, declared, known)
+      return nil if asked.nil? || asked.empty?
+
+      none = [] #: Array[untyped]
+      unread = ->(why) { { files: asked.map { { path: _1, owner: nil, reason: why } }, outside: none } } #: ^(String) -> Hash[Symbol, untyped]
+      return unread.("this Ruby cannot fork a process that keeps the database away") unless Process.respond_to?(:fork)
+
+      from, to = IO.pipe
+      pid = fork do
+        from.close
+        found = begin
+          refuse_databases
+          library_files_run(asked, reader, declared, known)
+        rescue Exception => e # rubocop:disable Lint/RescueException
+          unread.("asking its library raised #{e.class.name}")
+        end
+        to.write(JSON.generate(found))
+        to.close
+        exit!(0)
+      end
+      to.close
+      text = from.read
+      from.close
+      Process.wait(pid)
+      JSON.parse(text, symbolize_names: true)
+    end
+
+    # What the child writes back for library_files.
+    # @rbs asked: Array[String]
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs known: Array[Hash[Symbol, untyped]]
+    #: (Array[String], Namespaces, Set[String], Array[Hash[Symbol, untyped]]) -> Hash[Symbol, untyped]
+    def self.library_files_run(asked, reader, declared, known)
+      root = File.realpath(Rails.root.to_s)
+      raised = {} #: Hash[String, String]
+      # Here and not at the top of this file: the facts name the standard
+      # libraries the booted app has loaded.
+      require "tmpdir"
+      require "fileutils"
+      Dir.mktmpdir do |dir|
+        dir = File.realpath(dir)
+        asked.each do |path|
+          FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+          File.write(File.join(dir, path), "::Sigfactory::Reflect.ran(self, #{path.dump})\n")
+        end
+        Dir.chdir(dir) do
+          asked.group_by { _1[%r{\Aconfig/(\w+)}, 1].to_s }.each do |library, paths|
+            FILE_RUNNERS.fetch(library).call(root, dir, paths)
+          rescue ScriptError, StandardError, SystemExit => e
+            paths.each { raised[_1] = "asking its library raised #{e.class.name}" }
+          end
+        end
+      end
+      files = asked.map do |path|
+        owner, reason = file_owner(@ran.filter_map { |ran, object| object if ran == path }) #: [String?, String?]
+        { path: path, owner: owner, reason: owner ? nil : raised[path] || reason }
+      end
+      owners = files.filter_map { _1[:owner] }.uniq
+      booted = known.to_set { _1.dig(:namespace, :name) }
+      outside = reader.outside([], declared, owners).filter_map do |row|
+        name = row.dig(:namespace, :name)
+        if owners.include?(name) then row.merge(namespace: row[:namespace].merge(url_helpers: reader.url_helpers_in(name)))
+        elsif !booted.include?(name) then row
+        end
+      end
+      { files: files, outside: outside }
+    end
+
+    # The class of the objects a file ran on, or nil with why there is not
+    # one that says all of them. An object with methods or modules of its
+    # own answers what no class does.
+    # @rbs objects: Array[untyped]
+    #: (Array[untyped]) -> [String?, String?]
+    def self.file_owner(objects)
+      return [nil, "no library of the app reads it"] if objects.empty?
+
+      names = objects.map do |object|
+        klass = Kernel.instance_method(:class).bind_call(object)
+        own = Kernel.instance_method(:singleton_class).bind_call(object)
+        methods = own.instance_methods(false) + own.private_instance_methods(false)
+        return [nil, "it runs on an object with methods of its own"] unless methods.empty? && own.ancestors - klass.ancestors == [own]
+
+        Module.instance_method(:name).bind_call(klass)
+      end.uniq
+      return [nil, "it runs on objects of several classes"] unless names.one?
+
+      names.first ? [names.first, nil] : [nil, "it runs on an object of a class with no name"]
+    end
+
+    # Whether the app's bundle holds the file of a feature.
+    # @rbs feature: String
+    #: (String) -> bool
+    def self.bundled?(feature)
+      Gem.loaded_specs.each_value.any? { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
+    end
+
+    # How each library is asked to read the files of its name under
+    # config/, given the app's root, the folder that stands for it, which
+    # is the current one, and the paths of the files there.
+    FILE_RUNNERS = {
+      # importmap-rails draws the paths of its configuration on the app's
+      # own map. Only a path the app's boot drew counts.
+      "importmap" => lambda do |root, dir, paths|
+        application = Rails.application
+        next unless application.respond_to?(:importmap) && application.config.respond_to?(:importmap)
+
+        drawn = application.config.importmap.paths.map { File.expand_path(_1.to_s, root) }
+        drawn = drawn.map { File.exist?(_1) ? File.realpath(_1) : _1 }
+        paths.each { |path| application.importmap.draw(File.join(dir, path)) if drawn.include?(File.realpath(File.join(root, path))) }
+      end,
+      # Puma reads config/puma/<environment>.rb, or config/puma.rb where
+      # there is none, so it is asked once for each environment that has a
+      # file and once for one that has none.
+      "puma" => lambda do |_root, _dir, paths|
+        next unless bundled?("puma/configuration")
+
+        require "puma"
+        require "puma/configuration"
+        names = paths.filter_map { _1[%r{\Aconfig/puma/(.+)\.rb\z}, 1] }
+        none = "none"
+        none += "_" while names.include?(none)
+        [*names, none].each { Object.const_get("Puma::Configuration").new({ environment: _1 }).load }
+      end,
+      # SitemapGenerator's Rake tasks run config/sitemap.rb of the app's
+      # root, as SitemapGenerator.app gives it.
+      "sitemap" => lambda do |root, dir, _paths|
+        next unless bundled?("sitemap_generator")
+
+        require "sitemap_generator"
+        generator = Object.const_get("SitemapGenerator")
+        application = generator.app
+        next unless File.realpath(application.root.to_s) == root
+
+        application.define_singleton_method(:root) { Pathname.new(dir) }
+        generator.const_get(:Interpreter).run
+      end
+    }.freeze #: Hash[String, ^(String, String, Array[String]) -> void]
+
     # A library can define a module without enabling its feature. Read
     # the filters as data so no example group or application hook runs.
     # @rbs entries: untyped
@@ -681,6 +1082,30 @@ def self.spec_constants = @spec_constants
       entries.any? do |mod, filters|
         mod.is_a?(Module) && Namespaces::MODULE_NAME.bind_call(mod) == name && filters == { type: type.to_sym }
       end
+    end
+
+    # The modules RSpec's configuration includes in every group, and in
+    # each group of a type, as `config.include Capybara::DSL, type:
+    # :feature` registers them, by whatever library. An entry with any
+    # other filter, or a module with no name, is left out: which groups it
+    # joins is not read. The table is read as data, so nothing runs.
+    #: () -> Array[[String, String?]]
+    def self.registered_modules
+      return [] unless defined?(::RSpec::Core)
+
+      config = Object.const_get("RSpec").instance_variable_get(:@configuration)
+      entries = config&.instance_variable_get(:@include_modules)&.instance_variable_get(:@items_and_filters)
+      return [] unless entries.is_a?(Array)
+
+      entries.filter_map do |mod, filters|
+        next unless mod.is_a?(Module) && filters.is_a?(Hash)
+
+        name = Namespaces::MODULE_NAME.bind_call(mod) or next
+        type = filters[:type]
+        next unless filters.empty? || (filters.keys == [:type] && type.is_a?(Symbol))
+
+        [name, type&.to_s] #: [String, String?]
+      end.uniq
     end
 
     # Compare literal directory names and choices only. Never run a
@@ -741,10 +1166,12 @@ def self.spec_constants = @spec_constants
       given = [] #: Array[String]
       named = [] #: Array[String]
       mixed = reader.mixed(declared)
+      registered = registered_modules
+      rows = known.dup
       # @type var libraries: Array[Hash[Symbol, untyped]]
       libraries = requires.map do |wanted|
         feature = wanted.fetch("feature")
-        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], group_modules: [], group_bodies: [], group_dependencies: {}, outside: [], named: [], patch_bodies: [], patch_methods: [], patches: [] } #: Hash[Symbol, untyped]
+        entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], group_modules: [], group_bodies: [], group_dependencies: {}, outside: [], named: [], patch_bodies: [], patch_methods: [], patches: [], includes: [], changed: [] } #: Hash[Symbol, untyped]
         spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
         next entry.merge(skipped: "it is no lib file of a gem in the app's bundle") unless spec
         next entry.merge(gem: spec.name, skipped: "it is a file of a Rails component, whose test parts come from contracts, not from a require") if RAILS_GEMS.include?(spec.name)
@@ -762,6 +1189,9 @@ def self.spec_constants = @spec_constants
         now = reader.mixed(declared)
         patches = now.filter_map { |name, found| (before = mixed[name]) && (added = found - before).any? ? reader.patch_of(name, declared, added) : nil }
         mixed = now
+        joined = registered_modules
+        includes = (joined - registered).select { |name, _| reader.holds?(name) }
+        registered = joined
         answering = modules.select { reader.holds?(_1) } - given
         if feature == "rspec/core/mocking_adapters/rspec" && !reader.rspec_mocks?
           next entry.merge(gem: spec.name, skipped: "the adapter does not include the mock methods")
@@ -835,7 +1265,13 @@ def self.spec_constants = @spec_constants
           entry[:group_bodies] = [*entry[:group_bodies], *answers]
         end
         depended = (entry[:group_dependencies].values.flatten - groups).uniq #: Array[String]
-        described = reader.outside([], declared, answering + groups + depended).reject { seen.include?(_1.dig(:namespace, :name)) }
+        entered = includes.map(&:first).uniq
+        entered.each do |name|
+          behind = reader.concern_dependencies(name)
+          entry[:group_dependencies] = entry[:group_dependencies].merge(name => behind) unless behind.empty?
+          depended |= behind
+        end
+        described = reader.outside([], declared, answering + groups + depended + entered).reject { seen.include?(_1.dig(:namespace, :name)) }
         seen.merge(described.map { _1.dig(:namespace, :name) })
         answered = missing.filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) }.uniq - named
         answered |= patches.flat_map { _1[:includes] + _1[:extends] + _1[:prepends] } - named
@@ -843,8 +1279,16 @@ def self.spec_constants = @spec_constants
         # A name may also be a module asked about, which the rows of the
         # modules describe only where a spec group can include it.
         found = reader.outside([], declared, answered).reject { booted.include?(_1.dig(:namespace, :name)) }
-        entry.merge(gem: spec.name, modules: answering, outside: described, named: found, patches: patches)
+        rows.concat(described, found)
+        entry.merge(gem: spec.name, modules: answering, outside: described, named: found, patches: patches, includes: includes.map { |name, type| { module: name, type: type } })
       end
+      # A later require can add a method to a module that was described
+      # before it, as capybara/rspec gives RSpec itself `feature`. Only the
+      # rows it changed are kept, once every require has run. The parts of
+      # Rails stay as the boot left them: the app's own code runs on those.
+      read = rows.reject { RAILS_GEMS.include?(_1[:library].to_s) }.to_h { [_1.dig(:namespace, :name), _1] } #: Hash[String, Hash[Symbol, untyped]]
+      changed = reader.outside([], declared, read.keys).select { (row = read[_1.dig(:namespace, :name)]) && row[:namespace].except(:constants) != _1[:namespace].except(:constants) }
+      libraries.last&.store(:changed, changed)
       # A later helper can replace a method the first one supplied.
       # Ask only after the last require, and only about new patch modules.
       rules = asked.fetch("patches") #: Array[Hash[String, untyped]]
@@ -1165,17 +1609,17 @@ def self.spec_constants = @spec_constants
         return false unless instance.equal?(base) && singleton.equal?(base.singleton_class)
 
         others = [] #: Array[Module]
-        ObjectSpace.each_object(Module) do |mod|
-          next unless mod.method_defined?(:attachment_reflections) || mod.private_method_defined?(:attachment_reflections)
+        Reflect.modules.each do |mod|
+          next unless %i[method_defined? private_method_defined?].any? { Reflect.ask(mod, _1, :attachment_reflections) }
 
-          owner = mod.instance_method(:attachment_reflections).owner
+          owner = Reflect.ask(mod, :instance_method, :attachment_reflections).owner
           others << owner unless owner.equal?(instance) || owner.equal?(singleton)
         end
         others.uniq!
         return true if others.empty?
         return false if others.any? { _1.is_a?(Class) }
 
-        ObjectSpace.each_object(Module).none? { |mod| others.any? { |other| !mod.equal?(other) && mod.ancestors.any? { _1.equal?(other) } } }
+        Reflect.modules.none? { |mod| others.any? { |other| !other.equal?(mod) && Reflect.ancestors_of(mod).any? { _1.equal?(other) } } }
       end
     end
 
@@ -1931,8 +2375,8 @@ def self.spec_constants = @spec_constants
       #: (String, String) -> Hash[String, untyped]
       def self.dispatch(name, root)
         klass = Object.const_get(name) #: untyped
-        ancestors = klass.ancestors.select { _1.is_a?(Class) && own?(_1, root) }.map(&:name)
-        modules = klass.ancestors.select { !_1.is_a?(Class) && own?(_1, root) }.map(&:name).sort
+        ancestors = Reflect.ancestors_of(klass).select { _1.is_a?(Class) && own?(_1, root) }.map(&:name)
+        modules = Reflect.ancestors_of(klass).select { !_1.is_a?(Class) && own?(_1, root) }.map(&:name).sort
         options = klass.respond_to?(:_wrapper_options) ? klass._wrapper_options : nil #: untyped
         wrapper = options && options.format.any? ? options.name&.to_s : nil
         { "ancestors" => ancestors, "modules" => modules, "wrapper" => wrapper }
@@ -1946,9 +2390,9 @@ def self.spec_constants = @spec_constants
       def self.hooks(names, root)
         names.sort.to_h do |name|
           klass = Object.const_get(name) #: untyped
-          defined = klass.instance_methods(false) + klass.private_instance_methods(false)
-          library = klass.ancestors.drop(1).reject { own?(_1, root) }
-          [name, defined.select { |method| library.any? { _1.method_defined?(method, false) || _1.private_method_defined?(method, false) } }.map(&:to_s).sort]
+          defined = Reflect.ask(klass, :instance_methods, false) + Reflect.ask(klass, :private_instance_methods, false)
+          library = Reflect.ancestors_of(klass).drop(1).reject { own?(_1, root) }
+          [name, defined.select { |method| library.any? { Reflect.ask(_1, :method_defined?, method, false) || Reflect.ask(_1, :private_method_defined?, method, false) } }.map(&:to_s).sort]
         end
       end
 
@@ -1958,7 +2402,7 @@ def self.spec_constants = @spec_constants
       #: (String, String) -> String?
       def self.parent(name, root)
         klass = Object.const_get(name) #: untyped
-        superclass = klass.superclass
+        superclass = Reflect.ask(klass, :superclass)
         superclass && own?(superclass, root) ? superclass.name : nil
       end
     end
@@ -2327,12 +2771,13 @@ def self.spec_constants = @spec_constants
       def self.factory_values(factory, constructor, save, globals)
         factory.compile
         klass = factory.build_class
-        return nil unless klass.is_a?(Class) && defined?(ActiveRecord::Base) && klass < ActiveRecord::Base && Reflect.tabled?(klass)
+        return nil unless klass.is_a?(Class) && defined?(ActiveRecord::Base) && Reflect.ask(klass, :<, ActiveRecord::Base) && Reflect.tabled?(klass)
 
+        subclasses = klass.__send__(:descendants) #: Array[untyped]
         model = Module.instance_method(:name).bind_call(klass) #: String?
         # Active Record's new can give a subclass, whose own new then runs,
         # and calls on to Ruby's.
-        return nil unless model && [klass, *klass.descendants].all? { own_new?(_1) }
+        return nil unless model && [klass, *subclasses].all? { own_new?(_1) }
 
         called = factory.names.map(&:to_s).grep(NAME)
         return nil if called.empty?
@@ -2351,7 +2796,7 @@ def self.spec_constants = @spec_constants
       # @rbs klass: untyped
       #: (untyped) -> bool
       def self.own_new?(klass)
-        found = klass.method(:new)
+        found = Reflect.ask(klass, :method, :new)
         found.owner.equal?(ActiveRecord::Inheritance::ClassMethods) && found.super_method&.owner.equal?(Class)
       end
 
@@ -2450,6 +2895,20 @@ def self.spec_constants = @spec_constants
         fit = values.select { |value| value.keys.sort == fills && value.all? { |key, text| text.match?(EXPANSION_FORMS.fetch(key)) } }
         [name, fit.uniq.sort_by { _1.values }]
       end
+    end
+
+    # Whether sigfactory declares the statements a migration calls: the app
+    # settles what answers them, and no other signature declares the
+    # migration, as an RBS collection's of Active Record does. Elsewhere
+    # each statement of db/ is a finding that says nothing of the app, so
+    # db/ is read only where the app asks for it.
+    # @rbs declared: Set[String]?
+    # @rbs expansions: Hash[String, Array[Hash[String, String]]]?
+    #: (Set[String]?, Hash[String, Array[Hash[String, String]]]?) -> bool
+    def self.migrations_typed?(declared, expansions)
+      return false if declared.nil? || declared.include?("ActiveRecord::Migration")
+
+      %w[migration_statements migration_tables].all? { expansions&.fetch(_1, nil)&.any? }
     end
 
     # The classes the shipped contracts' types name, but for one that
@@ -2572,6 +3031,69 @@ def self.spec_constants = @spec_constants
       end.sort_by { _1[:name] }
     end
 
+    # The first place in the library files the app has loaded that takes the
+    # Binding of a caller's block and may write a local of the app's through
+    # it (BindingUses), as "gem path:line", or nil. A file that is loaded
+    # later is not asked, and a compiled one cannot be.
+    # @rbs root: String
+    #: (String) -> String?
+    def self.binding_writer(root)
+      require_relative "binding_uses"
+      gems = Gem.loaded_specs.values.filter_map { |spec| (dir = real(spec.full_gem_path)) && ["#{dir}/", spec.name] }
+      ruby = RbConfig::CONFIG.values_at("rubylibdir", "rubyarchdir").compact.filter_map { real(_1) }.map { "#{_1}/" }
+      own = "#{File.realpath(__dir__ || ".")}/"
+      # Where a library file is, or nil for one that is not asked: the app's
+      # own, which FrameWrites reads, sigfactory's, and a prompt's.
+      placed = lambda do |file|
+        next if file.start_with?(own)
+
+        dir, name = gems.select { file.start_with?(_1.first) }.max_by { _1.first.size }
+        unless dir
+          next if file.start_with?("#{root}/")
+
+          dir = ruby.find { file.start_with?(_1) } || "#{File.dirname(file)}/"
+          name = file.delete_prefix(dir).split("/").first.to_s.delete_suffix(".rb")
+        end
+        "#{name} #{file.delete_prefix(dir)}" unless BindingUses::PROMPTS.include?(name)
+      end
+      $LOADED_FEATURES.sort.each do |feature|
+        next unless feature.end_with?(".rb") && (file = real(feature)) && (at = placed.call(file))
+
+        line = BindingUses.writer(File.read(file, encoding: "UTF-8"), asserts: at == BindingUses::ASSERTIONS_FILE) or next
+        return "#{at}:#{line}"
+      end
+      proc_methods.each do |name, file, line|
+        # A method of a string that names no file shows no text to read, so
+        # it counts, unless the text that ran the string is not asked.
+        ran = file[/\A\(eval at (.+):\d+\)\z/, 1]
+        path = real(ran || file) or return "#{name} #{file}"
+        at = placed.call(path) or next
+        return "#{at}:#{line}" if ran || BindingUses.own?(File.read(path, encoding: "UTF-8"), line)
+      end
+      nil
+    end
+
+    # Each method that a Proc, or an object of a class below it, answers and
+    # that Ruby code wrote, a refinement's included, with its place. The
+    # methods are asked and not the texts, since a text may open Proc under
+    # any name, or from a string.
+    #: () -> Array[[String, String, Integer]]
+    def self.proc_methods
+      owners = ObjectSpace.each_object(Proc.singleton_class).flat_map { Module.instance_method(:ancestors).bind_call(_1) }.uniq
+      owners += ObjectSpace.each_object(Refinement).select { owners.include?(_1.target) }
+      methods = owners.flat_map do |owner|
+        names = %i[instance_methods private_instance_methods].flat_map { Module.instance_method(_1).bind_call(owner, false) }
+        names.filter_map do |name|
+          file, line = Module.instance_method(:instance_method).bind_call(owner, name).source_location
+          next unless file && line && !file.start_with?("<internal:")
+
+          place = [name.to_s, file, line] #: [String, String, Integer]
+          place
+        end
+      end
+      methods.uniq.sort
+    end
+
     # Each module with no name that extends ActiveSupport::Concern and has
     # an included block in one of the app's files, with the classes that
     # include any module made with that block. Concern runs the block once
@@ -2586,8 +3108,8 @@ def self.spec_constants = @spec_constants
       # By identity: a module of the app or a gem can define its own hash.
       concerns = {} #: Hash[Module, [String, Integer]]
       concerns.compare_by_identity
-      ObjectSpace.each_object(Module) do |mod|
-        next if Namespaces::MODULE_NAME.bind_call(mod) || !mod.singleton_class.include?(ActiveSupport::Concern)
+      Reflect.modules.each do |mod|
+        next if Namespaces::MODULE_NAME.bind_call(mod) || !Reflect.ask(mod, :singleton_class).include?(ActiveSupport::Concern)
 
         block = mod.instance_variable_get(:@_included_block)
         file, line = block.source_location if block.is_a?(Proc)
@@ -2599,12 +3121,12 @@ def self.spec_constants = @spec_constants
       return [] if concerns.empty?
 
       hosts = concerns.keys.to_h { [_1, []] }.compare_by_identity #: Hash[Module, Array[Module]]
-      ObjectSpace.each_object(Module) do |mod|
+      Reflect.modules.each do |mod|
         # Extending a module runs no included block.
-        next if concerns.key?(mod) || mod.singleton_class?
+        next if concerns.key?(mod) || ask(mod, :singleton_class?)
 
-        inherited = (mod.is_a?(Class) && mod.superclass&.ancestors) || [] #: Array[Module]
-        mod.ancestors.each do |concern|
+        inherited = ancestors_of((ask(mod, :superclass) if Class === mod)) #: Array[Module]
+        ancestors_of(mod).each do |concern|
           hosts.fetch(concern) << mod if concerns.key?(concern) && inherited.none? { _1.equal?(concern) }
         end
       end
@@ -2639,7 +3161,7 @@ def self.spec_constants = @spec_constants
       return {} if names.empty?
 
       found = {} #: Hash[String, Array[Module]]
-      ObjectSpace.each_object(Module) do |mod|
+      Reflect.modules.each do |mod|
         methods = Module.instance_method(:instance_methods).bind_call(mod, false)
         methods.concat(Module.instance_method(:private_instance_methods).bind_call(mod, false))
         methods.each do |name|
@@ -2704,7 +3226,7 @@ def self.spec_constants = @spec_constants
       return false unless defined?(AbstractController::Base) && klass.is_a?(Class) && klass < AbstractController::Base
       return false if own?(klass, root) || !klass.action_methods.include?(action)
 
-      file, = klass.instance_method(action).source_location
+      file, = Reflect.ask(klass, :instance_method, action).source_location
       !!file && !place([file, 1], root)
     end
 
@@ -2969,8 +3491,8 @@ def self.spec_constants = @spec_constants
     # @rbs own: Array[untyped]
     #: (untyped, Array[untyped]) -> String
     def self.superclass_of(klass, own)
-      parent = klass.superclass
-      parent = parent.superclass until parent == ActiveRecord::Base || own.include?(parent)
+      parent = Reflect.ask(klass, :superclass)
+      parent = Reflect.ask(parent, :superclass) until parent == ActiveRecord::Base || own.include?(parent)
       parent.name
     end
 
@@ -3035,11 +3557,11 @@ def self.spec_constants = @spec_constants
       kinds = {} #: Hash[untyped, String]
       kinds.compare_by_identity
       { GeneratedAttributeMethods: "attribute", GeneratedAssociationMethods: "association" }.each do |name, kind|
-        kinds[klass.const_get(name, false)] = kind if klass.const_defined?(name, false)
+        kinds[Reflect.ask(klass, :const_get, name, false)] = kind if Reflect.ask(klass, :const_defined?, name, false)
       end
       attribute_names = klass.attribute_names.to_set
-      (klass.public_instance_methods(false) + klass.protected_instance_methods(false)).sort.filter_map do |name|
-        method = klass.instance_method(name)
+      (Reflect.ask(klass, :public_instance_methods, false) + Reflect.ask(klass, :protected_instance_methods, false)).sort.filter_map do |name|
+        method = Reflect.ask(klass, :instance_method, name)
         file, = method.source_location
         next unless method.owner.equal?(klass) && file && File.expand_path(file).start_with?("#{root}/")
 
@@ -3192,14 +3714,15 @@ def self.spec_constants = @spec_constants
       # partial runs in the view that renders it, so the view a partial
       # has where no render counts, the view of no one owner, is kept too.
       streamed = renderers(root, facts, places, owners, streams: true)
+      handed = HandedLocals.read(root, facts.filter_map { _1[:code] && template_tree(_1[:code]) })
       facts.each do |fact|
         place = places.fetch(fact[:path])
         partial = place.respond_to?(:partial?) && place.partial?
-        fact[:owners], fact[:rendered_by], fact[:undeclared_locals] = in_views(fact, place, partial, rendered, contexts)
-        other = in_views(fact, place, partial, streamed, contexts)
+        fact[:owners], fact[:rendered_by], fact[:undeclared_locals] = in_views(fact, place, partial, rendered, contexts, handed)
+        other = in_views(fact, place, partial, streamed, contexts, handed)
         same = other == [fact[:owners], fact[:rendered_by], fact[:undeclared_locals]]
         fact[:streamed] = same ? nil : { owners: other[0], rendered_by: other[1], undeclared_locals: other[2] }
-        fact[:unrendered] = unrendered(fact, partial, contexts) if fact[:rendered_by] || fact[:streamed]&.[](:rendered_by)
+        fact[:unrendered] = unrendered(fact, place, partial, contexts, handed) if fact[:rendered_by] || fact[:streamed]&.[](:rendered_by)
         fact[:default_render] = partial ? [] : default_render(root, fact[:path], place)
         # A partial that no render Reflect reads names, in a folder no
         # owner holds, runs where a render with a name Reflect cannot read
@@ -3240,8 +3763,9 @@ def self.spec_constants = @spec_constants
     # @rbs partial: bool
     # @rbs rendered: Hash[String, Array[[String?, String?]]]
     # @rbs contexts: Hash[String, untyped]
-    #: (Hash[Symbol, untyped], untyped, bool, Hash[String, Array[[String?, String?]]], Hash[String, untyped]) -> [Array[String], Array[String]?, Array[String]?]
-    def self.in_views(fact, place, partial, rendered, contexts)
+    # @rbs handed: HandedLocals
+    #: (Hash[Symbol, untyped], untyped, bool, Hash[String, Array[[String?, String?]]], Hash[String, untyped], HandedLocals) -> [Array[String], Array[String]?, Array[String]?]
+    def self.in_views(fact, place, partial, rendered, contexts, handed)
       calls = partial ? rendered.fetch(place.virtual, []) : [] #: Array[[String?, String?]]
       owners = [fact[:owner]].compact #: Array[String]
       by = nil #: Array[String]?
@@ -3256,7 +3780,7 @@ def self.spec_constants = @spec_constants
         owners = known
         by = calls.select(&:first).filter_map(&:last).uniq.sort
       end
-      locals = undeclared_locals(fact[:code], owners, contexts) if fact[:code] && partial && fact[:locals].nil?
+      locals = undeclared_locals(fact[:code], owners, contexts, handed, place) if fact[:code] && partial && fact[:locals].nil?
       [owners, by, locals]
     end
 
@@ -3264,11 +3788,13 @@ def self.spec_constants = @spec_constants
     # no render counts: the view of no one owner, and the locals of a
     # partial with no strict locals there.
     # @rbs fact: Hash[Symbol, untyped]
+    # @rbs place: untyped
     # @rbs partial: bool
     # @rbs contexts: Hash[String, untyped]
-    #: (Hash[Symbol, untyped], bool, Hash[String, untyped]) -> Hash[Symbol, untyped]
-    def self.unrendered(fact, partial, contexts)
-      locals = undeclared_locals(fact[:code], [], contexts) if fact[:code] && partial && fact[:locals].nil?
+    # @rbs handed: HandedLocals
+    #: (Hash[Symbol, untyped], untyped, bool, Hash[String, untyped], HandedLocals) -> Hash[Symbol, untyped]
+    def self.unrendered(fact, place, partial, contexts, handed)
+      locals = undeclared_locals(fact[:code], [], contexts, handed, place) if fact[:code] && partial && fact[:locals].nil?
       { owners: [], rendered_by: nil, undeclared_locals: locals }
     end
 
@@ -3375,7 +3901,7 @@ def self.spec_constants = @spec_constants
         prefix = path.start_with?("app/controllers/") ? path.delete_prefix("app/controllers/").delete_suffix("_controller.rb") : nil
         owner = prefix && owners[prefix]
         klass = owner && classes[owner]
-        heir = klass.is_a?(Class) && classes.values.any? { _1.is_a?(Class) && _1 < klass }
+        heir = klass.is_a?(Class) && classes.values.any? { _1.is_a?(Class) && Reflect.ask(_1, :<, klass) }
         writes.each do |variable, value|
           name = string_literal(value) || partial_option(value)
           next left << variable unless name && owner && prefix && klass.is_a?(Class) && !heir
@@ -3636,17 +4162,23 @@ def self.spec_constants = @spec_constants
     # The bare names a partial with no strict locals reads that its view
     # does not answer: Action View makes each local a render passes a
     # local variable of the compiled method, so such a name is a local and
-    # not a call. The view of a partial no one owns is any owner's. Where
-    # no view is known, every bare name stays a call.
+    # not a call. The local comes ahead of a method of the view, so a name
+    # the view answers is a local too where a render may hand it on
+    # (HandedLocals). The view of a partial no one owns is any owner's.
+    # Where no view is known, every bare name stays a call.
     # @rbs code: String
     # @rbs owners: Array[String]
     # @rbs contexts: Hash[String, untyped]
-    #: (String, Array[String], Hash[String, untyped]) -> Array[String]
-    def self.undeclared_locals(code, owners, contexts)
+    # @rbs handed: HandedLocals
+    # @rbs place: untyped
+    #: (String, Array[String], Hash[String, untyped], HandedLocals, untyped) -> Array[String]
+    def self.undeclared_locals(code, owners, contexts, handed, place)
       views = owners.empty? ? contexts.values : owners.filter_map { contexts[_1] }
       return [] if views.empty?
 
-      bare_names(template_tree(code)).uniq.reject { |name| views.all? { _1.method_defined?(name) || _1.private_method_defined?(name) } }.sort
+      bare_names(template_tree(code)).uniq.reject do |name|
+        views.all? { Reflect.ask(_1, :method_defined?, name) || Reflect.ask(_1, :private_method_defined?, name) } && !handed.to?(place.name, place.prefix, name)
+      end.sort
     end
 
     # Library classes with a method_missing whose calls a signature can
@@ -3663,7 +4195,7 @@ def self.spec_constants = @spec_constants
     def self.answers_any?(name)
       mod = Object.const_get(name)
       sides = mod.is_a?(Class) ? [mod, mod.singleton_class] : [mod.singleton_class]
-      sides.any? { _1.instance_method(:method_missing).owner != BasicObject }
+      sides.any? { Reflect.ask(_1, :instance_method, :method_missing).owner != BasicObject }
     rescue StandardError, ScriptError
       true
     end
@@ -3798,7 +4330,7 @@ def self.spec_constants = @spec_constants
       filter = callback.filter
       location = case filter
                  when Symbol, String
-                   (klass.instance_method(filter).source_location if klass.method_defined?(filter) || klass.private_method_defined?(filter))
+                   (Reflect.ask(klass, :instance_method, filter).source_location if Reflect.ask(klass, :method_defined?, filter) || Reflect.ask(klass, :private_method_defined?, filter))
                  when Proc then filter.source_location
                  end
       !location.nil? && place(location, root).nil?
@@ -3814,7 +4346,7 @@ def self.spec_constants = @spec_constants
     def self.copiers(klass)
       %w[dup initialize_dup].filter_map do |name|
         owners = [] #: Array[String]
-        method = klass.instance_method(name)
+        method = Reflect.ask(klass, :instance_method, name)
         while method && owners.size < 64
           owners << method.owner.name.to_s
           method = method.super_method
@@ -3832,9 +4364,9 @@ def self.spec_constants = @spec_constants
     # @rbs root: String
     #: (untyped, String) -> Hash[String, Hash[Symbol, untyped]]
     def self.defined(klass, root)
-      names = klass.public_instance_methods + klass.private_instance_methods + klass.protected_instance_methods
+      names = Reflect.ask(klass, :public_instance_methods) + Reflect.ask(klass, :private_instance_methods) + Reflect.ask(klass, :protected_instance_methods)
       names.uniq.sort.filter_map do |name|
-        place = place(klass.instance_method(name).source_location, root)
+        place = place(Reflect.ask(klass, :instance_method, name).source_location, root)
         [name.to_s, place] if place
       end.to_h
     end
@@ -3867,7 +4399,7 @@ def self.spec_constants = @spec_constants
       klass.singleton_class.public_instance_methods.sort.filter_map do |name|
         next if relation.method_defined?(name)
 
-        method = klass.method(name)
+        method = Reflect.ask(klass, :method, name)
         file = method.source_location&.first
         real = file && real(file)
         next unless real
@@ -3889,8 +4421,8 @@ def self.spec_constants = @spec_constants
     #: (untyped, Array[String]) -> Hash[String, Hash[Symbol, untyped]]
     def self.class_method_owners(klass, names)
       names.uniq.sort.filter_map do |name|
-        owner = klass.method(name).owner
-        singleton = owner.singleton_class?
+        owner = Reflect.ask(klass, :method, name).owner
+        singleton = Reflect.ask(owner, :singleton_class?)
         target = singleton ? owner.attached_object : owner
         next unless target.is_a?(Module) && public_constant?(target)
 
@@ -3908,7 +4440,7 @@ def self.spec_constants = @spec_constants
       return false if name.start_with?("_") || ActiveRecord::Base.respond_to?(name, true)
 
       owner = method.owner
-      owner.singleton_class? && klass.ancestors.any? { _1.singleton_class.equal?(owner) && !_1.equal?(ActiveRecord::Base) }
+      Reflect.ask(owner, :singleton_class?) && Reflect.ancestors_of(klass).any? { _1.singleton_class.equal?(owner) && !_1.equal?(ActiveRecord::Base) }
     end
 
     # Whether the module is a public constant under its own name: one only
@@ -3925,7 +4457,7 @@ def self.spec_constants = @spec_constants
 
       *path, last = name.split("::")
       parent = path.empty? ? Object : Object.const_get(path.join("::"))
-      parent.constants(false).include?(last.to_sym) && parent.const_get(last, false).equal?(mod)
+      Reflect.ask(parent, :constants, false).include?(last.to_sym) && Reflect.ask(parent, :const_get, last, false).equal?(mod)
     rescue StandardError, ScriptError
       # A class that failed to load part way, as a gem's can in an
       # environment that lacks its database, loads again when asked for, and
@@ -3965,7 +4497,7 @@ def self.spec_constants = @spec_constants
 
       # Active Record defines them on the first use of a record, and such a
       # library adds its own there.
-      klass.define_attribute_methods unless klass.method(:define_attribute_methods).owner.equal?(ActiveRecord::AttributeMethods::ClassMethods)
+      klass.define_attribute_methods unless Reflect.ask(klass, :method, :define_attribute_methods).owner.equal?(ActiveRecord::AttributeMethods::ClassMethods)
       names = klass.attribute_names + klass.attribute_aliases.keys
       klass.attribute_method_patterns.flat_map { |pattern| names.map { pattern.method_name(_1).to_s } }.to_set
     end
@@ -3979,9 +4511,9 @@ def self.spec_constants = @spec_constants
     #: (untyped, Array[String]) -> Array[Hash[Symbol, untyped]]
     def self.generated_class_methods(klass, dirs)
       klass.singleton_class.public_instance_methods(false).sort.filter_map do |name|
-        method = klass.method(name)
+        method = Reflect.ask(klass, :method, name)
         # respond_to? on an abstract model loads its schema, which it has none of.
-        next if name.start_with?("_") || klass.superclass.singleton_class.method_defined?(name) || !outside?(method, dirs)
+        next if name.start_with?("_") || Reflect.ask(klass, :superclass).singleton_class.method_defined?(name) || !outside?(method, dirs)
 
         method_fact(name, true, "public", method)
       end
@@ -3998,10 +4530,10 @@ def self.spec_constants = @spec_constants
     #: (untyped, Array[String]) { (String, untyped) -> boolish } -> Array[Hash[Symbol, untyped]]
     def self.generated(klass, dirs, &skip)
       %i[public private].flat_map do |visibility|
-        klass.public_send(:"#{visibility}_instance_methods").sort.filter_map do |name|
+        Reflect.ask(klass, :"#{visibility}_instance_methods").sort.filter_map do |name|
           next if name.start_with?("_")
 
-          method = klass.instance_method(name)
+          method = Reflect.ask(klass, :instance_method, name)
           owner = method.owner
           next unless owner.equal?(klass) || !public_constant?(owner)
           next if skip.call(name.to_s, owner) || !outside?(method, dirs)
@@ -4062,7 +4594,7 @@ def self.spec_constants = @spec_constants
     def self.scope_reading(klass, name, dirs, texts)
       # Rails defines a scope's method on the class that calls scope, so
       # the method's owner says whose body the model runs.
-      owner = (klass.method(name).owner if klass.respond_to?(name)) #: untyped
+      owner = (Reflect.ask(klass, :method, name).owner if klass.respond_to?(name)) #: untyped
       definer = (owner.attached_object if owner&.singleton_class?) #: untyped
       return ScopeBodies.refused("its method is not one that scope defines on a class, so sigfactory cannot read its body") unless definer.is_a?(Class)
 
@@ -4084,8 +4616,8 @@ def self.spec_constants = @spec_constants
     # @rbs name: String
     #: (untyped, String) -> untyped
     def self.model_named(klass, name)
-      found = klass.const_get(name)
-      found.is_a?(Class) && found < ActiveRecord::Base ? found : nil
+      found = Reflect.ask(klass, :const_get, name)
+      found.is_a?(Class) && Reflect.ask(found, :<, ActiveRecord::Base) ? found : nil
     rescue NameError
       nil
     end
@@ -4176,7 +4708,7 @@ def self.spec_constants = @spec_constants
       entries = [] #: Array[Hash[Symbol, untyped]]
       default = default_scope_reason(klass, root, shown, texts)
       alone = default && default_scope_reason(klass, root, shown, texts, grouping: true).nil?
-      entries << { subject: "grouped relation", reason: "its default scope is not shown to give a relation that nothing groups (#{default}), so it may be grouped, and minimum, maximum, count, and size on the model, its relation, and its associations stay untyped#{ScopeBodies::GROUPS_ALONE if alone}", fix: nil } if default
+      entries << { subject: "grouped relation", reason: "its default scope is not shown to give a relation of whole records that nothing groups (#{default}), so it may be grouped or select columns, and minimum, maximum, count, and size on the model, its relation, and its associations stay untyped#{ScopeBodies::GROUPS_ALONE if alone}", fix: nil } if default
       extending = false
       found = models.flat_map do |model|
         model.reflect_on_all_associations.filter_map do |reflection|
@@ -4184,10 +4716,10 @@ def self.spec_constants = @spec_constants
 
           reason = association_scope_reason(reflection, klass, root, shown, texts)
           extending ||= !reason.nil? && !association_scope_reason(reflection, klass, root, shown, texts, grouping: true).nil?
-          reason && "the scope of #{model.name}##{reflection.name} is not shown to give a relation that nothing groups (#{reason})"
+          reason && "the scope of #{model.name}##{reflection.name} is not shown to give a relation of whole records that nothing groups (#{reason})"
         end
       end
-      entries << { subject: "grouped proxy", reason: "#{found.first}, so an association of the model may be grouped, and minimum, maximum, count, and size on it stay untyped#{ScopeBodies::GROUPS_ALONE unless extending}", fix: nil } if found.any?
+      entries << { subject: "grouped proxy", reason: "#{found.first}, so an association of the model may be grouped or select columns, and minimum, maximum, count, and size on it stay untyped#{ScopeBodies::GROUPS_ALONE unless extending}", fix: nil } if found.any?
       entries
     end
 
@@ -4233,7 +4765,7 @@ def self.spec_constants = @spec_constants
     def self.default_scope_reason(klass, root, shown, texts, grouping: false)
       # Active Record calls a default_scope method of the app's own in
       # place of the bodies, the same test it makes.
-      return "it is a method of its own" unless ActiveRecord::Base.is_a?(klass.method(:default_scope).owner)
+      return "it is a method of its own" unless ActiveRecord::Base.is_a?(Reflect.ask(klass, :method, :default_scope).owner)
 
       klass.default_scopes.each do |scope|
         body = scope.scope
@@ -4302,11 +4834,11 @@ def self.spec_constants = @spec_constants
     #: (untyped) -> Array[Hash[Symbol, untyped]]
     def self.scope_extensions(klass)
       found = {} #: Hash[String, Module?]
-      klass.ancestors.reverse_each { SCOPE_EXTENSIONS[_1]&.then { |scopes| found.merge!(scopes) } }
+      Reflect.ancestors_of(klass).reverse_each { SCOPE_EXTENSIONS[_1]&.then { |scopes| found.merge!(scopes) } }
       found.sort.filter_map do |scope, extension|
         next unless extension
 
-        methods = extension.public_instance_methods(false).sort.map { method_fact(_1, false, :public, extension.instance_method(_1)) }
+        methods = Reflect.ask(extension, :public_instance_methods, false).sort.map { method_fact(_1, false, :public, Reflect.ask(extension, :instance_method, _1)) }
         { scope: scope, defined_methods: methods }
       end
     end
@@ -4320,12 +4852,12 @@ def self.spec_constants = @spec_constants
     # @rbs untyped: Array[Hash[Symbol, untyped]]
     #: (untyped, Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
     def self.missing_delegated(klass, untyped)
-      owner = klass.ancestors.find { MISSING_TARGETS.key?(_1) } or return []
+      owner = Reflect.ancestors_of(klass).find { MISSING_TARGETS.key?(_1) } or return []
       target = MISSING_TARGETS.fetch(owner)
       reflection = klass.reflect_on_association(target.to_sym)
       if reflection.nil? || reflection.polymorphic? || reflection.collection?
         untyped << { subject: "delegate_missing_to #{target}",
-                     reason: "the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error",
+                     reason: "the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one",
                      fix: "declare the methods #{klass.name} hands to #{target} in a signature file under sig/" }
         return []
       end
@@ -4334,8 +4866,8 @@ def self.spec_constants = @spec_constants
       # Rails defines the attribute methods on first use; both sides need
       # theirs to say which methods reach method_missing.
       [klass, other].each(&:define_attribute_methods)
-      (other.public_instance_methods - klass.public_instance_methods).sort.map do |name|
-        method_fact(name, false, :public, other.instance_method(name))
+      (Reflect.ask(other, :public_instance_methods) - Reflect.ask(klass, :public_instance_methods)).sort.map do |name|
+        method_fact(name, false, :public, Reflect.ask(other, :instance_method, name))
       end
     end
 
@@ -4532,7 +5064,7 @@ def self.spec_constants = @spec_constants
     # @rbs klass: untyped
     #: (untyped) -> bool
     def self.default_scoped?(klass)
-      klass.default_scopes.any? || !ActiveRecord::Base.is_a?(klass.method(:default_scope).owner)
+      klass.default_scopes.any? || !ActiveRecord::Base.is_a?(Reflect.ask(klass, :method, :default_scope).owner)
     end
 
     # @rbs klass: untyped
@@ -4647,7 +5179,7 @@ def self.spec_constants = @spec_constants
     #: (untyped, Array[Hash[Symbol, untyped]]) -> Array[Hash[Symbol, untyped]]
     def self.enums(klass, untyped)
       klass.defined_enums.filter_map do |name, mapping|
-        options = klass.ancestors.lazy.filter_map { ENUM_OPTIONS.dig(_1, name) }.first
+        options = Reflect.ancestors_of(klass).lazy.filter_map { ENUM_OPTIONS.dig(_1, name) }.first
         unless options
           untyped << { subject: "enum #{name}", reason: "the model was loaded before sigfactory could read the options of its enum", fix: "do not load models from an initializer" }
           next
@@ -4744,7 +5276,7 @@ def self.spec_constants = @spec_constants
           file, = Object.const_source_location(name)
           next unless own_file?(file) || (file && real(file)&.start_with?(config))
 
-          name unless Module === Object.const_get(name)
+          name unless Reflect.module?(Object.const_get(name))
         rescue StandardError, ScriptError
           nil
         end
@@ -4766,7 +5298,7 @@ def self.spec_constants = @spec_constants
       #: () -> Hash[String, String]
       def held_constants
         none = {} #: Hash[String, String]
-        return none unless LITERAL_METHODS.all? { |owner, names| names.all? { owner.instance_method(_1).source_location.nil? } }
+        return none unless LITERAL_METHODS.all? { |owner, names| names.all? { Reflect.ask(owner, :instance_method, _1).source_location.nil? } }
 
         around = @read.keys.flat_map { |name| parts = name.split("::"); (1..parts.size).map { parts.take(_1).join("::") } }.uniq.filter_map { lookup(_1) }
         ask = Kernel.instance_method(:method)
@@ -4784,7 +5316,7 @@ def self.spec_constants = @spec_constants
         kinds = found.values.group_by(&:first).transform_values { |all| all.map(&:last).uniq }
         defined = Module.instance_method(:const_defined?)
         elsewhere = Set.new #: Set[Symbol]
-        ObjectSpace.each_object(Module) do |mod|
+        Reflect.modules.each do |mod|
           kinds.each_key do |name|
             next if elsewhere.include?(name) || !defined.bind_call(mod, name, false)
 
@@ -4804,6 +5336,14 @@ def self.spec_constants = @spec_constants
 
         value = Module.instance_method(:const_get).bind_call(mod, name, false)
         Kernel.instance_method(:class).bind_call(value).name.to_s
+      end
+
+      # Which of the app's route helpers a class or module includes.
+      # @rbs name: String
+      #: (String) -> String?
+      def url_helpers_in(name)
+        mod = lookup(name) or return
+        @url_helpers.find { |_, helpers| Reflect.ask(mod, :include?, helpers) }&.first
       end
 
       # The classes and modules outside the app's own code that the read
@@ -4848,9 +5388,9 @@ def self.spec_constants = @spec_constants
         bases = read.any? { _1[:self_type] == VIEW } ? [VIEW] : [] #: Array[String]
         read.each do |namespace|
           klass = namespace[:superclass] && lookup(namespace[:superclass])
-          while klass.is_a?(Class) && klass.name && !klass.equal?(Object) && !klass.equal?(BasicObject)
-            bases << klass.name unless own.include?(klass.name)
-            klass = klass.superclass || break
+          while klass.is_a?(Class) && (name = MODULE_NAME.bind_call(klass)) && !klass.equal?(Object) && !klass.equal?(BasicObject)
+            bases << name unless own.include?(name)
+            klass = Reflect.ask(klass, :superclass) || break
           end
         end
         # A module of the app's own that the app mixes into a library class
@@ -4875,13 +5415,13 @@ def self.spec_constants = @spec_constants
       #: (Set[String]) -> Hash[String, Set[String]]
       def mixed(declared)
         found = {} #: Hash[String, Set[String]]
-        ObjectSpace.each_object(Module) do |mod|
-          next if mod.singleton_class?
+        Reflect.modules.each do |mod|
+          next if Reflect.ask(mod, :singleton_class?)
 
           name = MODULE_NAME.bind_call(mod)
           next unless name && declared.include?(name)
 
-          found[name] = Set.new([*mod.ancestors, *mod.singleton_class.ancestors].filter_map { MODULE_NAME.bind_call(_1) })
+          found[name] = Set.new([*Reflect.ancestors_of(mod), *Reflect.ask(mod, :singleton_class).ancestors].filter_map { MODULE_NAME.bind_call(_1) })
         end
         found
       end
@@ -4897,7 +5437,7 @@ def self.spec_constants = @spec_constants
         klass = lookup(name)
         return nil unless klass.is_a?(Module) && declared.include?(name)
 
-        parent = klass.is_a?(Class) ? klass.superclass : nil
+        parent = klass.is_a?(Class) ? Reflect.ask(klass, :superclass) : nil #: untyped
         # A module of the class's own library that no signature declares
         # is the library's inside, not a patch: writing it would only add
         # an untyped skeleton under a namespace the signatures may not
@@ -4921,7 +5461,7 @@ def self.spec_constants = @spec_constants
         end
         # A class that prepends a module comes after it among its own
         # ancestors.
-        includes = direct(klass.ancestors.drop_while { !_1.equal?(klass) }.drop(1) - (parent&.ancestors || [])).reject(&skip)
+        includes = direct(Reflect.ancestors_of(klass).drop_while { !_1.equal?(klass) }.drop(1) - Reflect.ancestors_of(parent)).reject(&skip)
         # A module prepended to the singleton comes before it.
         # The class above BasicObject's singleton is Class, and a
         # module's is Module: what those mix in is theirs.
@@ -4945,7 +5485,7 @@ def self.spec_constants = @spec_constants
           # Where a signature may declare one of those methods: Ruby's
           # ancestors for an instance method; for a class method, the
           # classes above it and the modules it extends.
-          ancestors: names_of(klass.ancestors), superclasses: names_of(klass.is_a?(Class) ? klass.ancestors.grep(Class) : [klass]), extended: names_of(klass.singleton_class.ancestors.grep_v(Class)) }
+          ancestors: names_of(Reflect.ancestors_of(klass)), superclasses: names_of(klass.is_a?(Class) ? Reflect.ancestors_of(klass).grep(Class) : [klass]), extended: names_of(klass.singleton_class.ancestors.grep_v(Class)) }
       end
 
       # The loaded classes and modules of Ruby's own that a signature
@@ -4957,8 +5497,8 @@ def self.spec_constants = @spec_constants
       # @rbs own: Set[String]
       #: (Set[String], Set[String]) -> Array[String]
       def rubys(declared, own)
-        ObjectSpace.each_object(Module).filter_map do |mod|
-          next if mod.singleton_class?
+        Reflect.modules.filter_map do |mod|
+          next if Reflect.ask(mod, :singleton_class?)
 
           name = Namespaces::MODULE_NAME.bind_call(mod)
           name if name && declared.include?(name) && !own.include?(name) && ruby?(name) && Reflect.public_constant?(mod)
@@ -5016,16 +5556,16 @@ def self.spec_constants = @spec_constants
       #: (untyped) -> Array[Hash[Symbol, untyped]]
       def app_methods(klass)
         [[klass, false], [klass.singleton_class, true]].flat_map do |owner, singleton|
-          names = owner.public_instance_methods(false) + owner.protected_instance_methods(false) + owner.private_instance_methods(false)
+          names = Reflect.ask(owner, :public_instance_methods, false) + Reflect.ask(owner, :protected_instance_methods, false) + Reflect.ask(owner, :private_instance_methods, false)
           names.sort.filter_map do |name|
-            method = owner.instance_method(name)
+            method = Reflect.ask(owner, :instance_method, name)
             # A prepended module's methods are listed as the class's own.
             next unless method.owner.equal?(owner)
 
             file, = method.source_location
             next unless file && app_file?(file)
 
-            visibility = owner.private_method_defined?(name) ? :private : owner.protected_method_defined?(name) ? :protected : :public
+            visibility = Reflect.ask(owner, :private_method_defined?, name) ? :private : Reflect.ask(owner, :protected_method_defined?, name) ? :protected : :public
             Reflect.method_fact(name, singleton, visibility, method)
           end
         end
@@ -5039,14 +5579,14 @@ def self.spec_constants = @spec_constants
       #: (untyped) -> Array[Hash[Symbol, untyped]]
       def library_methods(klass)
         [[klass, false], [klass.singleton_class, true]].flat_map do |owner, singleton|
-          owner.public_instance_methods(false).sort.filter_map do |name|
+          Reflect.ask(owner, :public_instance_methods, false).sort.filter_map do |name|
             # RBS gives new from initialize.
             next if name.start_with?("_") || (singleton && %i[new allocate].include?(name))
 
             # A module prepended to the class can define the method too,
             # as Reflect's own recorder does for delegate_missing_to: the
             # class's own definition is the one below it.
-            method = owner.instance_method(name) #: untyped
+            method = Reflect.ask(owner, :instance_method, name) #: untyped
             method = method.super_method while method && !method.owner.equal?(owner)
             next unless method
 
@@ -5076,12 +5616,12 @@ def self.spec_constants = @spec_constants
       # @rbs klass: untyped
       #: (untyped) -> Array[untyped]
       def own_mixins(klass)
-        prepended(klass) + klass.ancestors.drop_while { !_1.equal?(klass) }.drop(1) - (klass.superclass&.ancestors || [])
+        prepended(klass) + Reflect.ancestors_of(klass).drop_while { !_1.equal?(klass) }.drop(1) - Reflect.ancestors_of(Reflect.ask(klass, :superclass))
       end
 
       # @rbs klass: untyped
       #: (untyped) -> Array[untyped]
-      def prepended(klass) = klass.ancestors.take_while { !_1.equal?(klass) }
+      def prepended(klass) = Reflect.ancestors_of(klass).take_while { !_1.equal?(klass) }
 
       # Whether the module named is one the app's own files define, in one
       # of dirs. A module in an autoloaded directory that Reflect does not
@@ -5118,12 +5658,15 @@ def self.spec_constants = @spec_constants
       # the class it names gives for that number: the class statement makes
       # the same call when its file loads, and only the booted app knows
       # its answer (Active Record's is a class of Migration::Compatibility).
+      # With old, only a name that Active Support keeps for a constant with
+      # a new one (Reflect.stands_in?), which means no class or module.
       # @rbs path: String
       # @rbs nesting: Array[String]
-      #: (String, Array[String]) -> String?
-      def resolve(path, nesting)
+      # @rbs old: bool
+      #: (String, Array[String], ?old: bool) -> String?
+      def resolve(path, nesting, old: false)
         if (indexed = path.match(/\A(?<path>.+)\[(?<number>[0-9][0-9_]*(?:\.[0-9_]+)?)\]\z/))
-          base = resolve(indexed[:path], nesting) or return nil
+          base = !old && resolve(indexed[:path], nesting) or return nil
           klass = lookup(base)
           number = indexed[:number]
           return nil unless klass.is_a?(Class) && klass.respond_to?(:[])
@@ -5143,18 +5686,19 @@ def self.spec_constants = @spec_constants
             # there: Ruby would go on to the next one, and to the top.
             scopes = nesting.filter_map { lookup(_1) }
 
-            around = scopes.find { _1.const_defined?(head, false) }
+            around = scopes.find { Reflect.ask(_1, :const_defined?, head, false) }
             around ? around.const_get(head, false) : (scopes.first || Object).const_get(head)
           end
         holder = nil #: Module?
         rest.each do |segment|
+          next if Reflect.stands_in?(value)
           return nil unless Module === value && value.const_defined?(segment, false)
 
           holder = value
           value = value.const_get(segment, false)
         end
         value = holder unless Module === value
-        Module === value && (name = MODULE_NAME.bind_call(value)) ? name : nil
+        (old ? Reflect.stands_in?(value) : Reflect.module?(value)) && (name = MODULE_NAME.bind_call(value)) ? name : nil
       rescue StandardError, ScriptError
         nil
       end
@@ -5172,7 +5716,7 @@ def self.spec_constants = @spec_constants
       # @rbs declared: Set[String]?
       #: (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
       def views(helpers, own, declared)
-        holders = @classes.select { !_1.singleton_class? && _1.respond_to?(:_helpers) }
+        holders = helped
         generated = holders.map(&:_helpers).to_set
         gem = ->(name) { declared && !own.include?(name) && !declared.include?(name) && !name.start_with?("Sigfactory::") }
         # Rails mixes the app's helpers into a gem's controller too, as
@@ -5190,7 +5734,7 @@ def self.spec_constants = @spec_constants
             name if name && (helpers.include?(name) || (!generated.include?(mod) && gem.(name)))
           end.uniq
           methods = ancestors.select { generated.include?(_1) }.flat_map do |mod|
-            mod.public_instance_methods(false).map { Reflect.method_fact(_1, false, "public", mod.instance_method(_1)) }
+            Reflect.ask(mod, :public_instance_methods, false).map { Reflect.method_fact(_1, false, "public", Reflect.ask(mod, :instance_method, _1)) }
           end
           { owner: "::#{owner}", helpers: names, helper_methods: methods.uniq { _1[:name] }.sort_by { _1[:name] } }
         end.sort_by { _1[:owner] }
@@ -5294,9 +5838,10 @@ def self.spec_constants = @spec_constants
       #: (untyped) -> Array[untyped]
       def nested(mod)
         expected = @expected || Set.new
-        shared = library_module?(mod.name)
+        owner = MODULE_NAME.bind_call(mod)
+        shared = library_module?(owner)
         loadable(mod).filter_map do |name, value|
-          path = "#{mod.name}::#{name}"
+          path = "#{owner}::#{name}"
           found = named(value, path)
           found if found && (!shared || expected.include?(path) || !library_module?(path) || reopened?(found))
         end
@@ -5307,8 +5852,8 @@ def self.spec_constants = @spec_constants
       #: (untyped) -> bool
       def reopened?(mod)
         [mod, mod.singleton_class].any? do |owner|
-          (owner.instance_methods(false) + owner.private_instance_methods(false)).any? do |name|
-            file, = owner.instance_method(name).source_location
+          (Reflect.ask(owner, :instance_methods, false) + Reflect.ask(owner, :private_instance_methods, false)).any? do |name|
+            file, = Reflect.ask(owner, :instance_method, name).source_location
             file && app_file?(file)
           end
         end
@@ -5332,8 +5877,8 @@ def self.spec_constants = @spec_constants
       # @rbs mod: untyped
       #: (untyped) -> Array[[Symbol, untyped]]
       def loadable(mod)
-        mod.constants(false).sort.filter_map do |name|
-          [name, mod.const_get(name, false)]
+        Reflect.ask(mod, :constants, false).sort.filter_map do |name|
+          [name, Reflect.ask(mod, :const_get, name, false)]
         rescue StandardError, ScriptError
           nil
         end
@@ -5346,7 +5891,7 @@ def self.spec_constants = @spec_constants
       # @rbs value: untyped
       # @rbs path: String
       #: (untyped, String) -> untyped
-      def named(value, path) = Module === value && MODULE_NAME.bind_call(value) == path ? value : nil
+      def named(value, path) = Reflect.module?(value) && MODULE_NAME.bind_call(value) == path ? value : nil
 
       # Whether a file of the app wrote the constant the module holds.
       # @rbs mod: untyped
@@ -5389,10 +5934,10 @@ def self.spec_constants = @spec_constants
         # no name RBS can write, so the class stands on the nearest named one
         # and takes the anonymous ones' members as its own.
         chain = [mod] #: Array[untyped]
-        stop = klass ? mod.superclass : nil #: untyped
+        stop = klass ? Reflect.ask(mod, :superclass) : nil #: untyped
         while stop && MODULE_NAME.bind_call(stop).nil?
           chain << stop
-          stop = stop.superclass
+          stop = Reflect.ask(stop, :superclass)
         end
         # A module that Object itself mixes in cannot have Object for its
         # self, which RBS gives a module that names none: the two would be
@@ -5407,14 +5952,14 @@ def self.spec_constants = @spec_constants
         # class that includes it has them.
         view = if self_type == VIEW
                  "paths"
-               elsif self_type && (holders = @classes.select { !_1.singleton_class? && _1 < mod }).any?
-                 @url_helpers.find { |_, helpers| holders.all? { _1.include?(helpers) } }&.first
+               elsif self_type && (holders = @classes.select { !Reflect.ask(_1, :singleton_class?) && Reflect.ask(_1, :<, mod) }).any?
+                 @url_helpers.find { |_, helpers| holders.all? { Reflect.ask(_1, :include?, helpers) } }&.first
                end
         {
           name: name,
           kind: klass ? "class" : "module",
           superclass: stop.nil? || stop.equal?(Object) ? nil : MODULE_NAME.bind_call(stop),
-          includes: direct(mod.ancestors.drop_while { !_1.equal?(mod) }.drop(1) - (stop&.ancestors || [])),
+          includes: direct(Reflect.ancestors_of(mod).drop_while { !_1.equal?(mod) }.drop(1) - Reflect.ancestors_of(stop)),
           extends: direct(mod.singleton_class.ancestors - [mod.singleton_class] - (klass ? stop.singleton_class : Module).ancestors),
           self_type: self_type,
           constants: loadable(mod).reject { |constant, value| named(value, "#{name}::#{constant}") }.map { _1.first.to_s },
@@ -5423,7 +5968,7 @@ def self.spec_constants = @spec_constants
           defined_methods: defined_methods(chain, anywhere: outside || library_module?(name)),
           gem_methods: outside || !library_module?(name) ? [] : gem_methods(chain),
           record: record(mod),
-          url_helpers: outside ? nil : @url_helpers.find { |_, helpers| mod.include?(helpers) }&.first || view,
+          url_helpers: outside ? nil : @url_helpers.find { |_, helpers| Reflect.ask(mod, :include?, helpers) }&.first || view,
           generated_methods: outside ? [] : generated(mod),
           mailer_actions: outside ? [] : mailer_actions(mod),
           mailer_prefixes: outside ? [] : mailer_prefixes(mod),
@@ -5438,11 +5983,10 @@ def self.spec_constants = @spec_constants
       #: (String) -> untyped
       def lookup(name)
         value = Object.const_get(name)
-        # Through Module's own methods, so a constant that stands in for
-        # another, such as a deprecated one, answers for itself and warns
-        # nothing.
-        Module === value && MODULE_NAME.bind_call(value) == name ? value : nil
-      rescue NameError, LoadError
+        Reflect.module?(value) && MODULE_NAME.bind_call(value) == name ? value : nil
+      rescue StandardError, ScriptError
+        # A file that loading the constant runs may raise anything, such as
+        # a deprecation in an app that raises them.
         nil
       end
 
@@ -5459,7 +6003,7 @@ def self.spec_constants = @spec_constants
         # Active Support's class_methods sets ClassMethods in its own file,
         # so the methods say where such a module comes from.
         if file&.end_with?("/active_support/concern.rb")
-          file = mod.instance_methods(false).filter_map { mod.instance_method(_1).source_location&.first }.first || file
+          file = Reflect.ask(mod, :instance_methods, false).filter_map { Reflect.ask(mod, :instance_method, _1).source_location&.first }.first || file
         end
         real = file && real(file) or return nil
         gem = gem_of(real)
@@ -5497,7 +6041,7 @@ def self.spec_constants = @spec_constants
       # @rbs mod: untyped
       #: (untyped) -> Array[Hash[Symbol, untyped]]
       def generated(mod)
-        return [] unless mod.is_a?(Class) && !(defined?(ActiveRecord::Base) && mod < ActiveRecord::Base)
+        return [] unless mod.is_a?(Class) && !(defined?(ActiveRecord::Base) && Reflect.ask(mod, :<, ActiveRecord::Base))
 
         instance = Reflect.generated(mod, @dirs) { |_, owner| @url_helpers.values.any? { _1 <= owner } }
         instance + Reflect.generated_class_methods(mod, @dirs) + forwarded(mod) + identifiers(mod)
@@ -5509,12 +6053,12 @@ def self.spec_constants = @spec_constants
       # @rbs mod: untyped
       #: (untyped) -> Array[Hash[Symbol, untyped]]
       def identifiers(mod)
-        return [] unless defined?(ActionCable::Channel::Base) && mod < ActionCable::Channel::Base
+        return [] unless defined?(ActionCable::Channel::Base) && Reflect.ask(mod, :<, ActionCable::Channel::Base)
 
         connection = ActionCable.server.config.connection_class&.call
         return [] unless connection.respond_to?(:identifiers)
 
-        connection.identifiers.map(&:to_s).sort.reject { mod.method_defined?(_1) || mod.private_method_defined?(_1) }.map do |name|
+        connection.identifiers.map(&:to_s).sort.reject { Reflect.ask(mod, :method_defined?, _1) || Reflect.ask(mod, :private_method_defined?, _1) }.map do |name|
           parameters = [] #: Array[untyped]
           { name: name, singleton: false, visibility: "public", parameters: parameters }
         end
@@ -5525,12 +6069,12 @@ def self.spec_constants = @spec_constants
       # @rbs mod: untyped
       #: (untyped) -> Array[Hash[Symbol, untyped]]
       def forwarded(mod)
-        return [] unless defined?(ActiveSupport::CurrentAttributes) && mod < ActiveSupport::CurrentAttributes
+        return [] unless defined?(ActiveSupport::CurrentAttributes) && Reflect.ask(mod, :<, ActiveSupport::CurrentAttributes)
 
-        (mod.public_instance_methods - ActiveSupport::CurrentAttributes.public_instance_methods).sort.filter_map do |name|
+        (Reflect.ask(mod, :public_instance_methods) - ActiveSupport::CurrentAttributes.public_instance_methods).sort.filter_map do |name|
           next if mod.singleton_class.method_defined?(name)
 
-          Reflect.method_fact(name, true, "public", mod.instance_method(name))
+          Reflect.method_fact(name, true, "public", Reflect.ask(mod, :instance_method, name))
         end
       end
 
@@ -5545,13 +6089,13 @@ def self.spec_constants = @spec_constants
       # @rbs mod: untyped
       #: (untyped) -> String?
       def delivered_later(mod)
-        return nil unless defined?(ActionMailer::Base) && mod < ActionMailer::Base
+        return nil unless defined?(ActionMailer::Base) && Reflect.ask(mod, :<, ActionMailer::Base)
         return "Action Mailer's delivery job is not loaded" unless defined?(ActionMailer::MailDeliveryJob)
 
         job = mod.delivery_job #: untyped
         return "its delivery_job is #{Reflect.module_text(job)}" unless job.equal?(ActionMailer::MailDeliveryJob)
 
-        owner = job.instance_method(:perform).owner
+        owner = Reflect.ask(job, :instance_method, :perform).owner
         return "#{Reflect.module_text(owner)} defines the delivery job's perform" unless owner.equal?(ActionMailer::MailDeliveryJob)
         return "Global ID is not loaded" unless defined?(GlobalID::Locator)
 
@@ -5572,8 +6116,8 @@ def self.spec_constants = @spec_constants
       # Only Rails knows the lookup order, including inherited views.
       #: (untyped) -> Array[String]
       def mailer_prefixes(mod)
-        return [] unless defined?(ActionMailer::Base) && mod < ActionMailer::Base
-        return [] unless %i[method_missing respond_to_missing? action_methods].all? { mod.method(_1).owner == ActionMailer::Base.singleton_class }
+        return [] unless defined?(ActionMailer::Base) && Reflect.ask(mod, :<, ActionMailer::Base)
+        return [] unless %i[method_missing respond_to_missing? action_methods].all? { Reflect.ask(mod, :method, _1).owner == ActionMailer::Base.singleton_class }
 
         mod._prefixes
       end
@@ -5584,13 +6128,13 @@ def self.spec_constants = @spec_constants
       # @rbs mod: untyped
       #: (untyped) -> Array[Hash[Symbol, untyped]]
       def mailer_actions(mod)
-        return [] unless defined?(ActionMailer::Base) && mod < ActionMailer::Base
+        return [] unless defined?(ActionMailer::Base) && Reflect.ask(mod, :<, ActionMailer::Base)
 
         mod.action_methods.sort.filter_map do |name|
           # A real class method wins before method_missing can run.
           next if mod.singleton_class.method_defined?(name) || mod.singleton_class.private_method_defined?(name)
 
-          Reflect.method_fact(name, true, "public", mod.instance_method(name))
+          Reflect.method_fact(name, true, "public", Reflect.ask(mod, :instance_method, name))
         end
       end
 
@@ -5605,7 +6149,7 @@ def self.spec_constants = @spec_constants
         # A module with no name, such as the one a Rails engine's `helpers`
         # gives, cannot be written, so it covers none of what it includes.
         modules = (ancestors - RECORDERS).reject { _1.is_a?(Class) }.select { |mod| Reflect.public_constant?(mod) }
-        modules.reject { |mod| modules.any? { !_1.equal?(mod) && _1.include?(mod) } }.reverse.map { MODULE_NAME.bind_call(_1) }
+        modules.reject { |mod| modules.any? { !_1.equal?(mod) && Reflect.ask(_1, :include?, mod) } }.reverse.map { MODULE_NAME.bind_call(_1) }
       end
 
       # Every class that includes the module descends from this one, and
@@ -5621,7 +6165,7 @@ def self.spec_constants = @spec_constants
         # helpers too. It is where they run, so it holds no helper away
         # from the view.
         view = lookup(VIEW)
-        holders = @classes.select { _1 < mod && !(view && _1 < view) }
+        holders = @classes.select { Reflect.ask(_1, :<, mod) && !(view && Reflect.ask(_1, :<, view)) }
         # Rails mixes the app's helpers into every view through a module,
         # never into a class of the app's, so a view is their self.
         return VIEW if holders.empty? && helper?(mod)
@@ -5630,8 +6174,8 @@ def self.spec_constants = @spec_constants
         return nil if holders.empty? || holders.any?(&:singleton_class?) || helper?(mod)
 
         common = holders.first
-        common = common.superclass until common.nil? || holders.all? { _1 <= common }
-        common = common.superclass while common && (common.name.nil? || common < mod)
+        common = Reflect.ask(common, :superclass) until common.nil? || holders.all? { Reflect.ask(_1, :<=, common) }
+        common = Reflect.ask(common, :superclass) while common && (common.name.nil? || Reflect.ask(common, :<, mod))
         common.nil? || common.equal?(Object) || common.equal?(BasicObject) ? nil : common.name
       end
 
@@ -5640,9 +6184,15 @@ def self.spec_constants = @spec_constants
       # @rbs mod: untyped
       #: (untyped) -> bool
       def helper?(mod)
-        helpers = @helpers ||= @classes.select { !_1.singleton_class? && _1.respond_to?(:_helpers) }.flat_map { _1._helpers.ancestors }.to_set
+        helpers = @helpers ||= helped.flat_map { _1._helpers.ancestors }.to_set
         helpers.include?(mod)
       end
+
+      # The classes with a helper module. A class's own respond_to? would run
+      # its respond_to_missing?, which may answer any name with yes, or
+      # raise, and the app's code is not asked.
+      #: () -> Array[untyped]
+      def helped = @classes.select { !Reflect.ask(_1, :singleton_class?) && _1.singleton_class.method_defined?(:_helpers) }
 
       # The methods of a gem's module that the app opens which no file of
       # the app defines, as "name" or "self.name": the gem's own, which the
@@ -5667,8 +6217,8 @@ def self.spec_constants = @spec_constants
         chain.each do |owner|
           [[owner, false], [owner.singleton_class, true]].each do |holder, singleton|
             VISIBILITIES.each do |visibility|
-              holder.public_send(:"#{visibility}_instance_methods", false).each do |name|
-                method = holder.instance_method(name) #: untyped
+              Reflect.ask(holder, :"#{visibility}_instance_methods", false).each do |name|
+                method = Reflect.ask(holder, :instance_method, name) #: untyped
                 # A module the app prepends can define the method too, and
                 # the question is who wrote the class's own definition,
                 # which is the one below it.
@@ -5707,9 +6257,9 @@ def self.spec_constants = @spec_constants
         # The RBS of a Data class's singleton has no members, though Ruby's
         # does.
         record = mod #: untyped
-        if mod < Data
+        if Reflect.ask(mod, :<, Data)
           { kind: "data", fields: record.members.map(&:to_s), keyword_init: nil }
-        elsif mod < Struct
+        elsif Reflect.ask(mod, :<, Struct)
           { kind: "struct", fields: record.members.map(&:to_s), keyword_init: record.keyword_init? }
         end
       end
@@ -5725,7 +6275,8 @@ def self.spec_constants = @spec_constants
       # @rbs @request: Hash[String, Hash[String, untyped]]
       # @rbs @modules: Array[untyped]?
 
-      # What a lookup gives when loading the constant raised.
+      # What a lookup gives when loading the constant raised, or when it is
+      # an old name of another, which answers for none of its own.
       UNLOADABLE = Object.new.freeze #: Object
 
       # The names of the classes and modules a name of the app's is looked
@@ -5758,14 +6309,14 @@ def self.spec_constants = @spec_constants
         end
 
         define_attribute_methods(found)
-        below = modules.select { _1 < found }
+        below = modules.select { Reflect.ask(_1, :<, found) }
         {
           name: name,
           kind: found.is_a?(Class) ? "class" : "module",
           superclass: superclass_of(found),
-          ancestors: ancestors && names(found.ancestors),
+          ancestors: ancestors && names(Reflect.ancestors_of(found)),
           singleton_ancestors: ancestors && names(found.singleton_class.ancestors),
-          method_missing: missing?(found.ancestors),
+          method_missing: missing?(Reflect.ancestors_of(found)),
           singleton_method_missing: missing?(found.singleton_class.ancestors),
           descendants: !below.empty?,
           instance_methods: instance.to_h { [_1, reply(found, _1, false, below)] },
@@ -5781,9 +6332,10 @@ def self.spec_constants = @spec_constants
       def lookup(name)
         found = Object #: untyped
         name.split("::").each do |segment|
-          return nil unless Module === found && found.const_defined?(segment, false)
+          return nil unless Module === found && Reflect.ask(found, :const_defined?, segment, false)
 
-          found = found.const_get(segment, false)
+          found = Reflect.ask(found, :const_get, segment, false)
+          return UNLOADABLE if Reflect.stands_in?(found)
         end
         Module === found ? found : nil
       rescue StandardError, ScriptError
@@ -5793,7 +6345,7 @@ def self.spec_constants = @spec_constants
       # Every module and class in the process, read once: a method missing
       # on one may be defined below it.
       #: () -> Array[untyped]
-      def modules = @modules ||= ObjectSpace.each_object(Module).to_a
+      def modules = @modules ||= Reflect.modules
 
       # A model defines the methods of its attributes on first use; the
       # answer is about the model as a record of it sees it.
@@ -5823,12 +6375,12 @@ def self.spec_constants = @spec_constants
       def superclass_of(mod)
         return nil unless mod.is_a?(Class)
 
-        parent = mod.superclass
+        parent = Reflect.ask(mod, :superclass)
         while parent
           name = name_of(parent)
           return name if name
 
-          parent = parent.superclass || break
+          parent = Reflect.ask(parent, :superclass) || break
         end
         nil
       end
@@ -5840,7 +6392,7 @@ def self.spec_constants = @spec_constants
       #: (Array[untyped]) -> bool
       def missing?(ancestors)
         ancestors.take_while { !_1.equal?(Object) && !_1.equal?(BasicObject) }.any? do
-          _1.method_defined?(:method_missing, false) || _1.private_method_defined?(:method_missing, false)
+          Reflect.ask(_1, :method_defined?, :method_missing, false) || Reflect.ask(_1, :private_method_defined?, :method_missing, false)
         end
       end
 
@@ -5859,8 +6411,8 @@ def self.spec_constants = @spec_constants
           return below?(mod, name, singleton, below) ? "below" : nil
         end
 
-        method = holder.instance_method(name)
-        method = mod.instance_method(:initialize) if singleton && name == "new" && method.owner.equal?(Class)
+        method = Reflect.ask(holder, :instance_method, name)
+        method = Reflect.ask(mod, :instance_method, :initialize) if singleton && name == "new" && method.owner.equal?(Class)
         Reflect.method_fact(name, singleton, visibility, method)
       end
 
@@ -5876,10 +6428,10 @@ def self.spec_constants = @spec_constants
         return false if singleton && !mod.is_a?(Class)
 
         below.any? do |lower|
-          next false if singleton && (!lower.is_a?(Class) || lower.singleton_class?)
+          next false if singleton && (!lower.is_a?(Class) || Reflect.ask(lower, :singleton_class?))
 
           holder = singleton ? lower.singleton_class : lower
-          holder.method_defined?(name) || holder.private_method_defined?(name)
+          Reflect.ask(holder, :method_defined?, name) || Reflect.ask(holder, :private_method_defined?, name)
         end
       end
 
@@ -5889,7 +6441,7 @@ def self.spec_constants = @spec_constants
       # @rbs name: String
       #: (untyped, String) -> bool
       def constant?(mod, name)
-        [mod, *mod.ancestors.take_while { !_1.equal?(Object) }].any? { _1.const_defined?(name, false) }
+        [mod, *Reflect.ancestors_of(mod).take_while { !_1.equal?(Object) }].any? { Reflect.ask(_1, :const_defined?, name, false) }
       rescue NameError
         false
       end
@@ -5910,8 +6462,8 @@ def self.spec_constants = @spec_constants
     # @rbs enums: Array[Hash[Symbol, untyped]]
     #: (untyped, Array[Hash[Symbol, untyped]]) -> Array[String]
     def self.scopes(klass, enums)
-      named = klass.methods.select do |name|
-        method = klass.method(name)
+      named = Reflect.ask(klass, :methods).select do |name|
+        method = Reflect.ask(klass, :method, name)
         file, = method.source_location
         file&.end_with?("active_record/scoping/named.rb") && method.owner.singleton_class?
       end

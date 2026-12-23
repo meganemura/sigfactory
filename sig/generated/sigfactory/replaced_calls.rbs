@@ -1,0 +1,128 @@
+# Generated from lib/sigfactory/replaced_calls.rb with RBS::Inline
+
+module Sigfactory
+  # The calls that a definition of the texts may answer in place of the
+  # method the checker names: a method of a library, or of Ruby's own, that
+  # the project defines too (`class Array; def count`, a refinement, a
+  # module prepended to String, a method given to one object), and any
+  # method whose name a module has that code mixes in while it runs. Pure:
+  # texts and the checker's calls in, the defs and lines that hold no
+  # evidence out. It knows Prism and nothing of Steep, Rails, or files.
+  #
+  # The name alone decides, on any receiver. The object that a definition
+  # lands on is often a local or a constant that no text gives a class, and
+  # a rule that asks for the receiver would have to know every such object.
+  class ReplacedCalls
+    @unwritten: Array[[ String, Integer, String ]]
+
+    @lengths: Hash[String, Integer]
+
+    @spans: Hash[String, Array[[ Integer, Integer ]]]
+
+    @places: Hash[[ Symbol, String ], Array[Redefined::Definition]]
+
+    @definitions: Array[Redefined::Definition]
+
+    @mixed: Array[Redefined::Definition]
+
+    @giving: Array[Redefined::Definition]
+
+    @library: ^(String) -> bool
+
+    # What a call that the checker does not list reaches: a method of an
+    # owner it does not name, which counts as a library's.
+    UNNAMED: Array[String]
+
+    # The checkers narrow a value by the answer of these, whichever class
+    # gives it, so a definition on any class counts. They narrow by `==`,
+    # `<`, and `<=` too, but keep in the union the class that a definition
+    # of its own is on.
+    BY_NAME: Array[String]
+
+    # texts are all the texts that may run, checked those whose calls the
+    # checker answers. library says of the name of a class or module
+    # whether the signatures of a library declare it. booted is what the
+    # booted app says, nil for a project that nothing boots: the files it
+    # ran, the last names of its classes, and the load hooks it ran.
+    # @rbs texts: Hash[String, String]
+    # @rbs checked: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs library: ^(String) -> bool
+    # @rbs booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?
+    # : (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?) -> void
+    def initialize: (Hash[String, String], Hash[String, String], Receivers::Hierarchy, ^(String) -> bool, ?booted: { ran: Set[String], held: Set[String], hooks: Set[String] }?) -> void
+
+    # The defs that hold such a call, each with the reason, and the lines
+    # whose values stand on one. A def is held whole, since the value of the
+    # call may go on in a local. Outside every def, the rest of the file is.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected: (Array[Parameters::Call]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
+
+    private
+
+    # @rbs name: String
+    # : (String) -> String
+    def last: (String) -> String
+
+    # The last names of the modules that code mixes in on something other
+    # than the class whose body the code stands in, with the modules that
+    # those hold, or nil for any module.
+    # @rbs texts: Hash[String, String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs ran: Set[String]
+    # @rbs held: Set[String]
+    # @rbs hooks: Set[String]
+    # : (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Set[String]) -> Set[String]?
+    def handed: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Set[String]) -> Set[String]?
+
+    # A module's own singleton methods stay with the module.
+    # @rbs definition: Redefined::Definition
+    # @rbs owner: String
+    # @rbs handed: Set[String]?
+    # @rbs modules: Set[String]
+    # : (Redefined::Definition, String, Set[String]?, Set[String]) -> bool
+    def mixed?: (Redefined::Definition, String, Set[String]?, Set[String]) -> bool
+
+    # The places of the defs that stand in the block of a call that makes a
+    # class from nothing, such as `Point = Struct.new(:x) do`: Redefined
+    # gives them no owner, and their class is no library's.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[[String, Integer]]
+    def made_classes: (Hash[String, String]) -> Set[[ String, Integer ]]
+
+    # The definitions that may land on an object of a library's class: one
+    # on such a class, one on an object that the text does not name the
+    # class of, and one of a module that some code hands to a mixer on
+    # anything but a class of the project's own, in its body.
+    #
+    # A definition of a name the text does not give counts only on a
+    # library's class or on one object. PlainShadows asks about the others,
+    # and a module that a prepend names answers with its own defs.
+    # @rbs handed: Set[String]?
+    # @rbs modules: Set[String]
+    # @rbs own: Set[String]
+    # : (Set[String]?, Set[String], Set[String]) -> Array[Redefined::Definition]
+    def reaching: (Set[String]?, Set[String], Set[String]) -> Array[Redefined::Definition]
+
+    # The lines of each def of a file, and the calls that Ruby makes with
+    # no call written there, which the checker does not list.
+    # @rbs path: String
+    # @rbs tree: Prism::Node
+    # : (String, Prism::Node) -> void
+    def scan: (String, Prism::Node) -> void
+
+    # The place that may give the name a body ahead of the methods the
+    # checker names ("::Array#count", "::Time.now"), or nil.
+    # @rbs name: String
+    # @rbs reached: Array[String]
+    # : (String, Array[String]) -> String?
+    def place: (String, Array[String]) -> String?
+
+    # @rbs kind: Symbol
+    # @rbs name: String
+    # @rbs among: Array[Redefined::Definition]
+    # : (Symbol, String, Array[Redefined::Definition]) -> Array[Redefined::Definition]
+    def named: (Symbol, String, Array[Redefined::Definition]) -> Array[Redefined::Definition]
+  end
+end

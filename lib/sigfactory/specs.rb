@@ -95,6 +95,10 @@ module Sigfactory
       :infer #: bool
     )
 
+    # A line that may require a file by a literal name, with the name: most
+    # specs require only their helper, so most need no parse.
+    REQUIRES = /^\s*require[ (]\s*["']([^"'#]+)["']/ #: Regexp
+
     # A module that `config.include` mixes into example groups: into every
     # group when type is nil, else into each group whose metadata has that
     # type.
@@ -376,13 +380,19 @@ module Sigfactory
     # @rbs program: Prism::ProgramNode
     #: (Prism::ProgramNode) -> Array[[Symbol, String]]
     def self.requires(program)
-      program.statements.body.filter_map do |node|
-        next unless node.is_a?(Prism::CallNode) && node.receiver.nil? && %i[require require_relative].include?(node.name) && node.block.nil?
+      program.statements.body.filter_map { |node| required(node) if node.is_a?(Prism::CallNode) }
+    end
 
-        arguments = node.arguments&.arguments || []
-        only = arguments.first
-        [node.name, only.unescaped] if arguments.size == 1 && only.is_a?(Prism::StringNode)
-      end
+    # What a call of `require` or `require_relative` names with a literal
+    # string, nil for any other call.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> [Symbol, String]?
+    def self.required(node)
+      return unless node.receiver.nil? && %i[require require_relative].include?(node.name) && node.block.nil?
+
+      arguments = node.arguments&.arguments || []
+      only = arguments.first
+      [node.name, only.unescaped] if arguments.size == 1 && only.is_a?(Prism::StringNode)
     end
 
     # Whether the call is `RSpec.configure` with a block.

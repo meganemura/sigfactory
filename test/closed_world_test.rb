@@ -14,6 +14,17 @@ class ClosedWorldTest < Minitest::Test
     assert_equal({ ["lib/box.rb", 2] => "define_method at lib/box.rb:3 may replace it" }, Sigfactory::ClosedWorld.replaceable_defs(texts))
   end
 
+  # among has the definitions of the other files too, and only the texts'
+  # own defs are asked about.
+  def test_a_definition_of_another_file_may_replace_a_def
+    texts = { "lib/box.rb" => "class Box\n  def x = 1\nend\n" }
+    others = { "script/late.rb" => "Box.define_method(:x) { 2 }\nclass Late\n  def y = 1\n  def y = 2\nend\n" }
+    among = Sigfactory::Redefined.definitions(others.merge(texts))
+
+    assert_equal({ ["lib/box.rb", 2] => "define_method at script/late.rb:1 may replace it" }, Sigfactory::ClosedWorld.replaceable_defs(texts, among:))
+    assert_empty Sigfactory::ClosedWorld.replaceable_defs(texts)
+  end
+
   def test_the_place_that_may_answer_private_for_ruby_is_named
     place = ->(text) { Sigfactory::ClosedWorld.directive({ "lib/box.rb" => "class Box\n#{text}\nend\n" }) }
 
@@ -131,6 +142,20 @@ end
     assert_match(/may write any instance variable/, decision.reason)
   end
 
+  # Each variable that would have a type counts at the call that holds it
+  # back, and one that had none keeps its own reason.
+  def test_a_call_that_holds_every_variable_back_is_one_root
+    variables = [Sigfactory::Results::Variable.new("::Box", "@item", "::Integer", nil), Sigfactory::Results::Variable.new("::Box", "@lid", nil, "never written")]
+    held = Sigfactory::Workspace.held_by(Sigfactory::Workspace.set_writes(variables, [{}, "lib/tasks/box.rake:3", {}]))
+    assert_equal({ ["Box", "@item"] => "lib/tasks/box.rake:3" }, held)
+    queries = %w[@item @item @lid].map do |name|
+      Sigfactory::Query.new("app/box.rb", 1, 0, "size", "untyped", name, Sigfactory::Origin.new("instance_variable", name, "::Box", [], []))
+    end
+    assert_equal [["lib/tasks/box.rake:3", 2, "a call there may write any instance variable by a name the text does not give, which holds back 1 instance variable"],
+                  ["Box @lid", 1, "Box declares no type for @lid"]],
+                 Sigfactory::Unchecked.roots(queries, held).map { [_1.root, _1.count, _1.reason] }
+  end
+
   def test_forwarded_arguments_can_write_an_unseen_variable
     ["public_send(...)", "send(name, ...)", "other.__send__(...)", "send(*xs)"].each do |call|
       source = "def go(name, ...) = #{call}"
@@ -139,6 +164,15 @@ end
     end
     assert_empty Sigfactory::Outline.variable_sets("def go(...) = public_send(:size, ...)")
     assert_equal [["@x", 1]], Sigfactory::Outline.variable_sets("def go(...) = send(:instance_variable_set, :@x, ...)")
+  end
+
+  # A call that keeps a name may send it later.
+  def test_a_name_that_a_call_keeps_can_write_an_unseen_variable
+    ["enum_for(:instance_variable_set, :@x, 1)", "to_enum(:instance_variable_set, :@x, 1)"].each { assert_equal [["@x", 1]], Sigfactory::Outline.variable_sets(_1), _1 }
+    ["later(:instance_variable_set, :@x, 1)", "later(:send, name, :@x, 1)", "enum_for(:send, name, :@x, 1)", "enum_for(name, :@x, 1)"].each do |call|
+      assert_equal [[nil, 1]], Sigfactory::Outline.variable_sets(call).uniq, call
+    end
+    ["enum_for(:each_pair, 1)", "respond_to?(:instance_variable_set)", "label(:send)"].each { assert_empty Sigfactory::Outline.variable_sets(_1), _1 }
   end
 
   # A block that a literal's own core iterator yields to writes on the

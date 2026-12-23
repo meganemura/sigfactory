@@ -57,6 +57,10 @@ module Shop
   # it from the checked files.
   def self.module_calls = @module_calls ||= Sigfactory::Workspace.new(DIR).module_calls(checked)
 
+  # What the shop's texts write or define that takes a shipped type away, as
+  # `sigfactory rbs` reads it.
+  def self.written = @written ||= Sigfactory::Workspace.new(DIR).written_variables(checked, facts)
+
   def self.checked = @checked ||= Sigfactory::Project.open(DIR).checked_files
 
   # The shop's own signature files, by path, as an app keeps them.
@@ -347,7 +351,7 @@ module Probe
       # And the reads a change can make nil after their test.
       pure, read_only = Sigfactory::Signatures.reader_declarations(facts)
       writes = Sigfactory::Contracts.unwritten(contracts, facts.bodies, Sigfactory::Signatures::COLUMN_WRITE) ? {} : Sigfactory::Signatures.column_writes(facts)
-      changed = Sigfactory::ChangedReads.of(files, project.calls, pure, read_only, writes).map(&:diagnostic)
+      changed = Sigfactory::ChangedReads.of(files, project.calls, pure, read_only, writes, keys: Sigfactory::Signatures.association_keys(facts)).map(&:diagnostic)
       changed.empty? ? found : (found + changed).sort_by { [_1.path, _1.line, _1.column] }
     end
   end

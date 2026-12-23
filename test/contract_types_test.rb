@@ -69,7 +69,7 @@ class ContractTypesTest < Minitest::Test
       File.write(file, "module Extra\n  def self.controller_path = 1\n  def self.lookup = 2\nend")
       assert_equal({ "#lookup" => "app.rb:3" }, check.call)
       File.write(file, "def later = target.prepend(Extra)")
-      assert_equal({ "#controller_path" => "app.rb:1", "#lookup" => "app.rb:1" }, check.call)
+      assert_equal({ "#controller_path" => "app.rb:1", "#lookup" => "app.rb:1", Sigfactory::ClosedWorld::MIXED => "Extra" }, check.call)
       File.write(file, "")
       assert_empty check.call
     end
@@ -107,6 +107,9 @@ class ContractTypesTest < Minitest::Test
     assert_equal frame.("the app has not answered for that method"), reasons(facts.with(bodies: []))
     assert_equal frame.("the app has not answered for that method"), reasons(Shop.facts)
     assert_equal ["update sigfactory; until it has checked this actionpack, the method stays untyped"], fixes(facts(body: { digest: "bb" }))
+    # No update of sigfactory brings the type back where another definition
+    # answers in this app.
+    assert_equal ["leave #{OWNER}#controller_path to actionpack, or declare this method in the app's own signature files if you know its type there"], fixes(facts(body: { state: "displaced", detail: "LoudPath is prepended and answers first" }))
   end
 
   # A member whose bodies call a method on self by its name stands on
@@ -177,6 +180,17 @@ class ContractTypesTest < Minitest::Test
   def test_a_singleton_no_checked_call_reaches_through_the_mixin_leaves_it_typed
     assert_includes written(facts(held: { ahead: [ahead("NoSignature::Grammar", "singleton")] })).fetch(FILE), TYPED
     assert_includes written(facts(held: { ahead: [ahead("ActionMailer::Base", "singleton")] })).fetch(FILE), TYPED
+  end
+
+  # A module that a library includes in classes of its own alone, as Action
+  # View does in the objects that build its form fields, answers a checked
+  # call only where a signature names one of those classes.
+  def test_a_module_ahead_in_classes_no_signature_names_leaves_it_typed
+    fields = ->(*within) { { ahead: [F::Ahead.new(name: "Fields::Paths", kind: "module", within: within)] } }
+    assert_includes written(facts(held: fields.("NoSignature::TextField", "NoSignature::Base"))).fetch(FILE), TYPED
+    assert_equal plain, written(facts(held: fields.("NoSignature::TextField", "ActionMailer::Base"))).fetch(FILE)
+    assert_equal ["sigfactory has a type for it, and here Fields::Paths answers the name ahead of #{OWNER}, so it stays untyped"],
+                 reasons(facts(held: fields.("NoSignature::TextField", "ActionMailer::Base")))
   end
 
   # A subclass that defines the name itself carries its own member, so the
@@ -284,12 +298,21 @@ class ContractTypesTest < Minitest::Test
       ::ActionMailer::Base#mail
       ::ActionMailer::Base#message
       ::ActionMailer::MessageDelivery#deliver_now
+      ::ActionView::Helpers::AssetTagHelper#image_tag
       ::ActionView::Helpers::ControllerHelper#flash
       ::ActionView::Helpers::ControllerHelper#session
+      ::ActionView::Helpers::FormHelper#form_with
+      ::ActionView::Helpers::OutputSafetyHelper#raw
+      ::ActionView::Helpers::OutputSafetyHelper#safe_join
+      ::ActionView::Helpers::TagHelper#content_tag
+      ::ActionView::Helpers::TagHelper#tag
+      ::ActionView::Helpers::UrlHelper#button_to
+      ::ActionView::Helpers::UrlHelper#link_to
       ::ActiveModel::Validations#errors
       ::Rails.application
       ::Rails.configuration
       ::Rails::Application#config
+      ::String#html_safe
       ::Time.current
       ::Time.zone
       ::Time.zone_default

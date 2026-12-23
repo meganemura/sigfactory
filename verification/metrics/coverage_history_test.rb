@@ -49,6 +49,17 @@ class CoverageHistoryTest < Minitest::Test
     refute_includes text, "default"
   end
 
+  def test_what_is_known_by_its_needs_alone_is_kept_and_shown_apart
+    found = sample("a", "2026-12-20T01:00:00Z")
+    found["body"]["parameters"]["interface"] = 3
+    row = JSON.parse(history({ "lobsters" => found }).lines.first)
+
+    assert_equal({ "typed" => 5, "interface" => 3, "total" => 10 }, row.dig("on", "parameters"))
+    assert_equal "<strong>50.00%</strong><span>5 / 10</span><span>+ 3 by interface only</span>", Dashboard.generation_cell(row.dig("on", "parameters"))
+    refute_empty Dashboard.interface_note({ "lobsters" => found })
+    assert_empty Dashboard.interface_note({ "lobsters" => sample("a", "2026-12-20T01:00:00Z") })
+  end
+
   def test_a_failed_second_half_and_a_missing_app_are_never_zero
     rows = history({ "lobsters" => sample("a", "2026-12-20T01:00:00Z", on: nil) }).lines.map { JSON.parse(_1) }
 

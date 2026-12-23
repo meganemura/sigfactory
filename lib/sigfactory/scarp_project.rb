@@ -154,7 +154,7 @@ module Sigfactory
           inner.concat(child.compact_child_nodes)
           case child
           when Prism::LocalVariableWriteNode
-            writes << [child.name, child.name_loc.start_line, child.name_loc.start_column]
+            writes << [child.name, child.name_loc.start_line, child.name_loc.start_character_column]
           when Prism::CallNode
             receiver = child.receiver
             handed << receiver.name if receiver.is_a?(Prism::LocalVariableReadNode) && untyped.include?([child.location.start_line, child.name.to_s])
@@ -302,7 +302,7 @@ module Sigfactory
         Parameters::Call.new(
           path: path, line: entry.dig("start", "line"), name: entry.fetch("method_name"), kind: kind,
           receiver: receiver && receiver["node"], receiver_type: receiver && entry["receiver_type"],
-          reached: kind == "typed" ? (entry["method_decls"] || []).uniq.sort : [],
+          reached: kind == "typed" ? Parameters.answered((entry["method_decls"] || []).uniq.sort, entry.fetch("method_name"), entry["receiver_type"]) : [],
           arguments: arguments, keywords: (entry["keywords"] || {}).transform_values { _1 || "untyped" }, spread: spread
         )
       end
@@ -310,8 +310,9 @@ module Sigfactory
 
     # @rbs paths: Array[String]
     # @rbs untyped: bool
-    #: (?Array[String], ?untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def diagnostics(paths = [], untyped: false)
+    # @rbs every: bool
+    #: (?Array[String], ?untyped: bool, ?every: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics(paths = [], untyped: false, every: false)
       # sigfactory builds the project before it writes the signatures a check
       # reads, so each check reads the files again. With --results, scarp
       # marks locals and assignments whose type came from an untyped overload
@@ -327,16 +328,38 @@ module Sigfactory
         if file["kind"] == "signature"
           found.concat(signature_diagnostics(file))
         else
-          lines = lines_of_choice(file)
-          asked[path] = AskedDefs.only(source(path), lines) unless lines.empty?
+          lines = lines_of_choice(file) unless every
+          asked[path] = AskedDefs.only(source(path), lines) unless lines.nil? || lines.empty?
           found.concat(source_diagnostics(file, untyped: untyped))
         end
       end
-      unless asked.empty?
+      # A file told of its tests is asked only which refusals are left, and
+      # one more there keeps a refusal that the app's own text has.
+      unless asked.empty? || @told_at.any? || @in_place.any?
         refused = refusals_by_choice(asked, files.keys)
         found.reject! { |row, _| refused[row.path]&.include?([row.line, row.column, row.id]) }
       end
       in_templates(found)
+    end
+
+    # The document of the files as they are is kept for the next question.
+    # @rbs places: Hash[String, Array[ReaderTests::Place]]
+    # @rbs in_place: Hash[String, String]
+    # @rbs &block: () -> Array[Diagnostic]
+    #: (Hash[String, Array[ReaderTests::Place]], ?in_place: Hash[String, String]) { () -> Array[Diagnostic] } -> Array[Diagnostic]
+    def telling(places, in_place: {}, &block)
+      files = @files
+      key = @checked_key
+      with_results = @with_results
+      trees = @trees
+      begin
+        super
+      ensure
+        @files = files
+        @checked_key = key
+        @with_results = with_results
+        @trees = trees
+      end
     end
 
     # @rbs paths: Array[String]
@@ -667,7 +690,7 @@ module Sigfactory
     #: (?Array[String]) -> Array[Parameters::Call]
     def calls(paths = [])
       files = @files || check
-      files.keys.sort.flat_map do |path|
+      found = files.keys.sort.flat_map do |path|
         file = files.fetch(path)
         next [] unless file["kind"] == "ruby" && file["status"] == "typed" && (paths.empty? || paths.include?(path))
         next [] if @templates.key?(path)
@@ -689,7 +712,8 @@ module Sigfactory
           choices << [entry.dig("start", "line"), entry.fetch("method_name")]
         end
         hold_loop_arguments(calls, root, parents, choices)
-      end
+      end #: Array[Parameters::Call]
+      Interfaces.unsettled(found)
     end
 
     # The files of scarp's document, which is the calls JSON a rename tool
@@ -1312,7 +1336,7 @@ module Sigfactory
         index += 1 unless child.type == :kwargs
         case child.type
         when :sym
-          [Argument.new(keyword: nil, symbol: child.children[0].to_s, type: "::Symbol", at: place(child), value_at: place(child))]
+          [Argument.new(keyword: nil, symbol: child.children[0].to_s, type: "::Symbol", at: place(child), value_at: place(child), inside: [])]
         when :kwargs, :hash
           types = child.type == :kwargs ? entry["keywords"] : positional.dig(index, "entries")
           child.children.filter_map do |pair|
@@ -1320,11 +1344,11 @@ module Sigfactory
 
             key, value = pair.children
             type = chosen_by_untyped?(file, value, parents) ? "untyped" : ((types || {})[key.children[0].to_s] || "untyped")
-            Argument.new(keyword: key.children[0].to_s, symbol: nil, type: type, at: place(key), value_at: place(value))
+            Argument.new(keyword: key.children[0].to_s, symbol: nil, type: type, at: place(key), value_at: place(value), inside: Project.named_in(value))
           end
         else
           type = chosen_by_untyped?(file, child, parents) ? "untyped" : (positional.dig(index, "type") || "untyped")
-          [Argument.new(keyword: nil, symbol: nil, type: type, at: place(child), value_at: place(child))]
+          [Argument.new(keyword: nil, symbol: nil, type: type, at: place(child), value_at: place(child), inside: Project.named_in(child))]
         end
       end
     end
@@ -1454,11 +1478,27 @@ module Sigfactory
           next made_by_choice?(file, node.children[0], parents, Set.new.compare_by_identity)
         end
 
+        next true if one["code"] == UNRESOLVED && node && several_values?(file, node)
+
         # A value that does not fit sits in the call that takes it.
         node = parents[node] while node && !%i[send csend].include?(node.type) && ARGUMENT_PARTS.include?(parents[node]&.type)
         node = parents[node] if node && %i[send csend].include?(parents[node]&.type)
         node && node.children.any? { made_by_choice?(file, _1, parents, Set.new.compare_by_identity) }
       end.map { _1.dig("start", "line") }.uniq
+    end
+
+    # The name of a type alias, which starts with a small letter.
+    TYPE_ALIAS = /\A(?:::)?(?:[A-Z]\w*::)*[a-z_]\w*(?:\[|\z)/ #: Regexp
+
+    # Whether an argument of the call may hold a value of more than one type,
+    # as a `String | nil` does: some overload may take each of them. The
+    # document does not say what a type alias stands for.
+    # @rbs file: Hash[String, untyped]
+    # @rbs node: untyped
+    #: (Hash[String, untyped], untyped) -> bool
+    def several_values?(file, node)
+      node = node.children[0] if OtherOverloads::BLOCKS.include?(node.type)
+      %i[send csend].include?(node.type) && (entry_of(file, node)&.[]("arguments") || []).any? { |argument| (type = argument["type"]) && (Results.arms(type).size > 1 || TYPE_ALIAS.match?(type)) }
     end
 
     # @rbs file: Hash[String, untyped]

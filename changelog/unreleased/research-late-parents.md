@@ -1,0 +1,3 @@
+- A type of a library's method stays untyped on a class of the app where a class above it, such as the parent model, may get a method of the same name after the boot.
+- A method that Rails gives a model or its relations, such as a column, an enum's question, or `where`, takes any arguments and gives an untyped result where the code may define it again after the boot. `sigfactory untyped` names the place.
+- A file under `tmp/` or `log/` counts too where the app runs files that it does not name, as `Dir["tmp/generated/*.rb"].each { |file| require file }` does. What such a file replaces took no type away before.

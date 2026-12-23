@@ -1,0 +1,113 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "sigfactory/replaced_calls"
+
+class ReplacedCallsTest < Minitest::Test
+  LIBRARY = %w[Array Integer Kernel Object].freeze
+
+  def call(name, line, reached, path: "a.rb")
+    Sigfactory::Parameters::Call.new(path:, line:, name:, kind: "typed", receiver: "lvar", receiver_type: "::Array[::Integer]",
+                                     reached:, arguments: [], keywords: {}, spread: nil)
+  end
+
+  def affected(source, *calls, modules: %w[Loud], others: {})
+    texts = { "a.rb" => source }
+    Sigfactory::ReplacedCalls.new(texts.merge(others), texts, Sigfactory::Receivers.hierarchy(parents: {}, modules: modules.to_set, mixins: {}), ->(name) { LIBRARY.include?(name) }).affected(calls)
+  end
+
+  BOX = <<~RUBY
+    class Box
+      def go
+        n = [1].count
+        n
+      end
+      def other = 1
+      TOTAL = [1].count
+    end
+  RUBY
+  COUNT = ["count", 3, ["::Array#count"]].freeze
+
+  def test_a_def_on_a_library_class_holds_the_def_that_calls_it
+    reasons, lines = affected("#{BOX}class Array\n  def count = 7\nend\n", call(*COUNT))
+
+    assert_equal({ ["a.rb", 2] => "def at a.rb:10 may answer `count` on line 3 in place of the method the checker reads" }, reasons)
+    assert_equal [2, 3, 4, 5], lines.map(&:last).sort
+  end
+
+  def test_each_way_that_gives_a_library_object_the_name
+    ["class Array\n  alias count size\nend", "Array.define_method(:count) { 7 }", "module M\n  refine(Array) { def count = 7 }\nend",
+     "module Loud\n  def count = 7\nend\nArray.prepend(Loud)", "module Loud\n  def count = 7\nend\ndef f(x) = x.extend(Loud)",
+     "ITEMS = [1]\ndef ITEMS.count = 7", "ITEMS = [1]\nclass << ITEMS\n  def count = 7\nend", "def f\n  xs = [1]\n  def xs.count = 7\nend",
+     "Till = Class.new(Array) do\n  def count = 7\nend", "Till = Struct.new(:a) do\n  def a.count = 7\nend",
+     "class Integer\n  include Loud\nend\nmodule Loud\n  def count = 7\nend"].each do |way|
+      assert_equal [["a.rb", 2]], affected("#{BOX}#{way}\n", call(*COUNT)).first.keys, way
+    end
+  end
+
+  def test_a_definition_that_reaches_no_library_object_holds_nothing
+    ["class Till\n  def count = 7\nend", "module Loud\n  def count = 7\nend\nclass Till\n  include Loud\nend", "class Array\n  def total = 7\nend",
+     "Till = Struct.new(:a) do\n  def count = 7\nend", "Till = Class.new do\n  def self.count = 7\nend",
+     "module Loud\n  def self.count = 7\nend\nArray.include(Loud)"].each do |way|
+      assert_empty affected("#{BOX}#{way}\n", call(*COUNT)).first, way
+    end
+  end
+
+  def test_a_call_that_reaches_the_projects_own_method_holds_nothing
+    assert_empty affected("#{BOX}class Array\n  def count = 7\nend\n", call("count", 3, ["::Till#count"])).first
+  end
+
+  def test_a_text_the_checker_does_not_read_counts
+    reasons, = affected(BOX, call(*COUNT), others: { "config/core.rb" => "class Array\n  def count = 7\nend\n" })
+
+    assert_equal [["a.rb", 2]], reasons.keys
+  end
+
+  def test_outside_a_def_the_rest_of_the_file_is_held
+    reasons, lines = affected("#{BOX}class Array\n  def count = 7\nend\n", call("count", 7, ["::Array#count"]))
+
+    assert_empty reasons
+    assert_equal [1, 7, 8, 9, 11], lines.map(&:last).sort
+  end
+
+  def test_a_module_mixed_in_while_the_code_runs_answers_for_any_class
+    base = "class Box\n  def answer = 1\n  def go = answer\n  def late = self.class.include(Loud)\nend\n"
+    held = ->(body, reached) { affected("#{base}#{body}", call("answer", 3, [reached])).first.keys }
+
+    assert_equal [["a.rb", 3]], held.("module Loud\n  def answer = 7\nend\n", "::Box#answer")
+    assert_empty held.("module Loud\n  def answer = 7\nend\n", "::Loud#answer")
+    assert_empty held.("module Loud\n  def other = 7\nend\n", "::Box#answer")
+    assert_empty held.("module Quiet\n  def answer = 7\nend\n", "::Box#answer")
+  end
+
+  # The checkers give is_a? its type by the name, on any class.
+  def test_is_a_counts_on_a_class_of_the_projects_own
+    source = "class Box\n  def is_a?(other) = 7\n  def go = is_a?(Box)\nend\n"
+
+    assert_equal [["a.rb", 3]], affected(source, call("is_a?", 3, ["::Box#is_a?"])).first.keys
+  end
+
+  # The checkers narrow by the answer, whichever class gives it.
+  def test_an_own_answer_to_a_test_counts
+    ["case n\n    when Box then n\n    end", "case n\n    in Box then n\n    end", "n => Box", "n in Box", "begin\n      f(n)\n    rescue Box => e\n      e\n    end"].each do |code|
+      ["def self.===(other) = true", "define_singleton_method(:===) { |other| true }", "class << self\n    def ===(other) = true\n  end"].each do |own|
+        assert_equal [["a.rb", 2]], affected("class Shelf\n  def go(n)\n    #{code}\n  end\nend\nclass Box\n  #{own}\nend\n").first.keys, "#{code} with #{own}"
+      end
+      assert_empty affected("class Shelf\n  def go(n)\n    #{code}\n  end\nend\nclass Box\n  def nil? = true\nend\n").first, code
+    end
+    { "nil?" => "n.nil?", "!" => "!n" }.each do |name, code|
+      source = "class Shelf\n  def go(n) = #{code} ? n : 1\nend\nclass Box\n  def #{name} = true\nend\n"
+      assert_equal [["a.rb", 2]], affected(source, call(name, 2, ["::Kernel##{name}"])).first.keys, code
+    end
+  end
+
+  # The checker lists none of these calls.
+  def test_a_call_that_ruby_makes_with_no_call_written
+    { "n += 1" => "+", "x = [*n]" => "to_a", "a, b = n" => "to_ary", "n.map(&:count)" => "count", "f(&n)" => "to_proc", "n[0] -= 1" => "-",
+      "for i in n do end" => "each" }.each do |code, name|
+      source = "class Box\n  def go(n)\n    #{code}\n  end\nend\nclass Array\n  def #{name}(*) = 7\nend\n"
+
+      assert_equal [["a.rb", 2]], affected(source).first.keys, code
+    end
+  end
+end
