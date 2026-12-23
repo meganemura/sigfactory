@@ -185,6 +185,11 @@ module Sigfactory
     # : (Facts, Array[String]) -> Assigned::Library
     def library: (Facts, Array[String]) -> Assigned::Library
 
+    # Whether a gem holds a native extension, whose code defines methods
+    # that no Ruby text shows.
+    # : () -> bool
+    def extension?: () -> bool
+
     # A file of a bundle installed inside the app, as under vendor/bundle:
     # a library's code, where the rest of vendor/ is the app's to load.
     INSTALLED_GEMS: Regexp

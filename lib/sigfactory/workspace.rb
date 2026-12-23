@@ -373,6 +373,11 @@ module Sigfactory
       Assigned.library(facts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, unread.map { File.read(_1, encoding: "UTF-8").scrub }, left_out(read + facts.templates.map(&:path)))
     end
 
+    # Whether a gem holds a native extension, whose code defines methods
+    # that no Ruby text shows.
+    #: () -> bool
+    def extension? = Dir.glob("{ext,lib}/**/*.{c,cc,cpp,rs,zig,java,so,bundle,jar}", base: @root).any?
+
     # A file of a bundle installed inside the app, as under vendor/bundle:
     # a library's code, where the rest of vendor/ is the app's to load.
     INSTALLED_GEMS = %r{(?:\A|/)ruby/\d+\.\d+\.\d+/(?:bin|build_info|bundler|cache|doc|extensions|gems|plugins|specifications)/} #: Regexp
