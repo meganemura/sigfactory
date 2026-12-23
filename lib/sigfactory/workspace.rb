@@ -38,6 +38,7 @@ require_relative "library_files"
 require_relative "rake_files"
 require_relative "endpoint_params"
 require_relative "form_writes"
+require_relative "graphql_uses"
 require_relative "conversions"
 require_relative "required_constants"
 require_relative "receivers"
@@ -537,7 +538,7 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
-        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil
       )
       write_facts(facts)
       facts
@@ -1178,7 +1179,7 @@ module Sigfactory
       counted = typed.any? { _1.answered_by && Signatures::GROUPED_READS.include?(_1.name) }
       writers |= Signatures::GROUPING_CALLS if counted
       closed = typed.select(&:closed)
-      return {} if typed.empty? && readers.empty? && writers.empty? && facts.models.empty? && facts.forms.nil? && (facts.endpoints&.inputs || []).empty?
+      return {} if typed.empty? && readers.empty? && writers.empty? && facts.models.empty? && facts.forms.nil? && facts.graphql.nil? && (facts.endpoints&.inputs || []).empty?
 
       others, compiled, uncompiled = other_code(texts.keys, facts)
       every = texts.merge(others, compiled)
@@ -1206,10 +1207,11 @@ module Sigfactory
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
-      found.merge!(replaced_readers(typed, whole, facts, definitions, boot, mixed)) unless typed.empty? && facts.forms.nil?
+      found.merge!(replaced_readers(typed, whole, facts, definitions, boot, mixed)) unless typed.empty? && facts.forms.nil? && facts.graphql.nil?
       changed_params(every, compiled, uncompiled, facts).each { |name, place| found[name] ||= place }
       changed_forms(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       found.merge!(ahead_of_routes(whole, facts))
+      graphql_uses(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       typed.reject { _1.makes.empty? }.each do |member|
         { member.method_name => member.name, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
           place = ClosedWorld.spelled(every.merge(uncompiled), name)
@@ -1294,7 +1296,7 @@ module Sigfactory
       held = booted_names(facts)
       last = ->(name) { name.split("::").last.to_s }
       family = forms.flat_map { [_1.name, *_1.ancestors, *_1.below] }.to_set(&last)
-      known = FormWrites::Known.new(ran: booted, boot:, mixed:, family:, held:)
+      known = FormWrites::Known.new(ran: booted, boot:, mixed:, family:, held:, declaring: Set.new)
       found = Conversions.strange(texts).transform_keys { |name| "#{Signatures::FORM_READER} #{name}" }
       changed = FormWrites.of(texts, known)
       hidden = uncompiled.find { |_, text| FormWrites.names?(text) }&.first
@@ -1303,6 +1305,24 @@ module Sigfactory
         changed.each { |name, place| found[Signatures.late_key(form.name, name || //)] ||= place }
       end
       found
+    end
+
+    # What the app's code may hand to a GraphQL resolver or an input object
+    # beside what graphql-ruby does (GraphqlUses), keyed by the kind.
+    # @rbs texts: Hash[String, String]
+    # @rbs uncompiled: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs boot: ClosedWorld::Boot
+    # @rbs mixed: Set[String]?
+    #: (Hash[String, String], Hash[String, String], Facts, ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+    def graphql_uses(texts, uncompiled, facts, boot, mixed)
+      graphql = facts.graphql or return {}
+      last = ->(names) { names.to_set { |name| name.split("::").last.to_s } }
+      writes = FormWrites::Known.new(ran: ran(facts), boot:, mixed:, family: last.(graphql.family), held: booted_names(facts), declaring: last.(graphql.declaring))
+      found = GraphqlUses.of(texts, GraphqlUses::Known.new(writes:, schemas: last.(graphql.schemas), inputs: last.(graphql.readers.map(&:owner))))
+      hidden = uncompiled.find { |_, text| GraphqlUses.names?(text) }&.first
+      found[GraphqlUses::ANY] ||= hidden if hidden
+      found.transform_keys { |key| "#{Signatures::GRAPHQL} #{key}" }
     end
 
     # The app's files that the check leaves out (other_texts): the Ruby
@@ -1438,8 +1458,16 @@ module Sigfactory
         owner, _, name = body.rpartition("#")
         asked << [name, owner, Signatures::FORM_READER]
       end
+      # A resolver's `resolve` stands on the bodies of graphql-ruby the same
+      # way (Signatures::GRAPHQL).
+      resolving = @contracts.select { !facts.graphql.nil? && _1.forwards.include?(Signatures::GRAPHQL) }
+      resolving.flat_map(&:premises).map { _1.key.sub(/@\d+\z/, "") }.uniq.each do |body|
+        owner, name = body.split(/[#.]/, 2)
+        asked << [name.to_s, "#{owner}#{Signatures::SINGLETON unless body.include?("#")}", Signatures::GRAPHQL]
+      end
       libraries = chains.keys.to_set - own_classes(facts)
-      made = facts.models.flat_map { |model| Signatures.made_classes(model.name) } + (facts.forms || []).map(&:name)
+      made = facts.models.flat_map { |model| Signatures.made_classes(model.name) } + (facts.forms || []).map(&:name) +
+        (facts.graphql&.family || []).flat_map { [_1, "#{_1}#{Signatures::SINGLETON}"] }
       parents = [*made, *asked.map { _1[1] }].map { _1.delete_suffix(Signatures::SINGLETON) }.uniq.to_h { [_1, superclasses_of(_1, named, settled, libraries)] } #: Hash[String, Set[String]]
       asked.group_by(&:first).each do |name, rows|
         giving = any + definitions.select { ClosedWorld.gives?(_1, name) }
