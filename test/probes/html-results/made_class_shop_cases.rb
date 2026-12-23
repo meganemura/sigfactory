@@ -5,45 +5,100 @@
 # class, but the helper's method runs on its objects.
 # [name, nil, run-time value, target]
 BUFFER = "Instance[%w[ActiveSupport::SafeBuffer String Comparable Object]]"
-helper = ->(name) { "module #{name}\n  def el = content_tag(:b, \"x\")\nend\n" }
 SHOP = { "write" => {
   "app/helpers/money_helper.rb" => "module MoneyHelper\n  def amount(cents) = format(\"%d cents\", cents)\nend\n",
-  **%w[A B C D E F G H I J].to_h { |n| ["app/helpers/made_#{n.downcase}_helper.rb", helper.("Made#{n}Helper")] },
+  **("A".."L").to_h { |n| ["app/helpers/made_#{n.downcase}_helper.rb", "module Made#{n}Helper\n  def el = content_tag(:b, \"x\")\nend\n"] },
+  "app/mailers/kit_mailer.rb" => "class KitMailer < ApplicationMailer
+  helper #{("A".."L").map { "Made#{_1}Helper" }.join(", ")}
+end
+",
   "app/models/made_kits.rb" => <<~RUBY
     module MadeKits
-      def self.a = Class.new do
-        include MadeAHelper
-        def content_tag(*) = 7
+      def self.kit0(helper = MadeGHelper)
+        kind = Class.new do
+          include MadeAHelper
+          def content_tag(*) = 7
+        end
+        kind.new
+        7
       end
-      def self.b = Class.new do
-        include ActionView::Helpers, MadeBHelper
-        define_method(:content_tag) { |*| 7 }
+      def self.kit1(helper = MadeGHelper)
+        kind = Class.new do
+          include ActionView::Helpers, MadeBHelper
+          define_method(:content_tag) { |*| 7 }
+        end
+        kind.new
+        7
       end
-      def self.c = Struct.new(:content_tag) do
-        include MadeCHelper
+      def self.kit2(helper = MadeGHelper)
+        kind = Struct.new(:content_tag) do
+          include MadeCHelper
+        end
+        kind.new
+        7
       end
-      def self.d = Struct.new(:x) do
-        include MadeDHelper
-        def content_tag(*) = 7
+      def self.kit3(helper = MadeGHelper)
+        kind = Struct.new(:x) do
+          include MadeDHelper
+          def content_tag(*) = 7
+        end
+        kind.new
+        7
       end
-      def self.e = Class.new do
-        extend MadeEHelper
-        def self.content_tag(*) = 7
+      def self.kit4(helper = MadeGHelper)
+        kind = Class.new do
+          extend MadeEHelper
+          def self.content_tag(*) = 7
+        end
+        kind.new
+        7
       end
-      def self.f = Class.new do
-        def content_tag(*) = 7
-      end.include(MadeFHelper)
-      def self.g(helper = MadeGHelper) = Class.new do
-        include helper
-        def content_tag(*) = 7
+      def self.kit5(helper = MadeGHelper)
+        kind = Class.new do
+          def content_tag(*) = 7
+        end.include(MadeFHelper)
+        kind.new
+        7
       end
-      def self.h = Class.new do
-        attr_reader :content_tag
-        include MadeHHelper
+      def self.kit6(helper = MadeGHelper)
+        kind = Class.new do
+          include helper
+          def content_tag(*) = 7
+        end
+        kind.new
+        7
       end
-      def self.i = Module.new do
-        include MadeIHelper
-        def content_tag(*) = 7
+      def self.kit7(helper = MadeGHelper)
+        kind = Class.new do
+          attr_reader :content_tag
+          include MadeHHelper
+        end
+        kind.new
+        7
+      end
+      def self.kit8(helper = MadeGHelper)
+        kind = Module.new do
+          include MadeIHelper
+          def content_tag(*) = 7
+        end
+        kind.new
+        7
+      end
+      def self.kit9(helper = MadeGHelper)
+        kind = Class.new do
+          def content_tag(*) = 7
+        end
+        kind.include(MadeKHelper)
+        kind.new
+        7
+      end
+      def self.kit10(helper = MadeGHelper)
+        kind = Class.new do
+          [MadeLHelper].each { include(_1) }
+          def content_tag(*) = 7
+        end
+        kind.new
+        7
       end
     end
   RUBY
@@ -55,8 +110,10 @@ CASES = [
   ["MC a def in a Struct", nil, "7", "MadeDHelper#el"],
   ["MC a def of the class beside an extend", nil, "7", "MadeEHelper#el"],
   ["MC an include after the block", nil, "7", "MadeFHelper#el"],
-  ["MC a module that a parameter holds", nil, "7", "MadeGHelper#el"],
-  ["MC an attribute reader", nil, "nil", "MadeHHelper#el"],
+  ["MC a module that a local holds", nil, "7", "MadeGHelper#el"],
+  ["MC an attribute reader", nil, "7", "MadeHHelper#el"],
   ["MC a module made from nothing", nil, "7", "MadeIHelper#el"],
+  ["MC an include on the local", nil, "7", "MadeKHelper#el"],
+  ["MC a block of the include", nil, "7", "MadeLHelper#el"],
   ["MC a helper that no made class takes, control", nil, BUFFER, "MadeJHelper#el"]
 ].freeze
