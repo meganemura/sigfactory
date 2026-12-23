@@ -6079,8 +6079,27 @@
   {"name":"i18n","base":"Object"}
  ],
  "binding_writer": null,
- "association_targets": {},
- "stand_ins": [],
+ "association_targets": {"LineItem":{"order":"Order"},"Order":{"coupon":"Coupon","customer":"Customer"},"Tracking::Scan":{"shipment":"Tracking::Shipment"}},
+ "stand_ins": [
+  "ActiveRecord::Promise",
+  "ActiveRecord::Promise::Complete",
+  "ActiveSupport::Deprecation::DeprecatedConstantProxy",
+  "ActiveSupport::Deprecation::DeprecatedInstanceVariableProxy",
+  "ActiveSupport::Deprecation::DeprecatedObjectProxy",
+  "ActiveSupport::Deprecation::DeprecationProxy",
+  "ActiveSupport::Duration",
+  "ActiveSupport::OptionMerger",
+  "ActiveSupport::TimeWithZone",
+  "BasicObject",
+  "FactoryBot::Decorator",
+  "FactoryBot::Decorator::AttributeHash",
+  "FactoryBot::Decorator::DisallowsDuplicatesRegistry",
+  "FactoryBot::Decorator::InvocationTracker",
+  "FactoryBot::Decorator::NewConstructor",
+  "FactoryBot::DefinitionProxy",
+  "FactoryBot::NullObject",
+  "Ractor::MovedObject"
+ ],
  "views": [
   {
    "owner": "::ReceiptMailer",
