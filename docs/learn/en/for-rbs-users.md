@@ -203,7 +203,7 @@ The class of a value that comes from outside is one example.
 
 To see whether the types are enough, we rename methods.
 The goal is to rename 90% of the names that an app is free to change, safely, with these types alone.
-Today it is 62% to 71% on three public apps.
+Today it is 61% to 71% on three public apps.
 This too was measured with types from the app's code on, and with views and tests checked too.
 Some of these names still leave something for a person to check.
 The other goal is to have no false findings.
@@ -241,5 +241,5 @@ If something about another tool is wrong or missing, please tell us in [an issue
 
 The numbers of sigfactory are from the same day, Japan time.
 The size of the file for `Order` is from [commit 5267e3a](https://github.com/meganemura/sigfactory/blob/5267e3a5f7f96bc716a69c25c6d7a6a9099c58cc/test/fixture/shop/sig/sigfactory/order.rbs).
-Renames and findings are from [commit 4ed88dc](https://github.com/meganemura/sigfactory/commit/4ed88dc85fedb327e800cad078972e7bc0dccfdb), and `interface` is from [commit f67d29e](https://github.com/meganemura/sigfactory/commit/f67d29e5169b62dddbfa8f40e148fbec7f5370b6).
+Renames and findings are from [commit 91cb041](https://github.com/meganemura/sigfactory/commit/91cb041e9d0f3c01c6931b9a0ddc07824db2be7d), and `interface` is from [commit f67d29e](https://github.com/meganemura/sigfactory/commit/f67d29e5169b62dddbfa8f40e148fbec7f5370b6).
 By app, the parameters with an `interface` are 43 of 196 in CodeTriage, 59 of 265 in Writebook, 169 of 484 in Lobsters, and 0 of 484 in Campfire.
