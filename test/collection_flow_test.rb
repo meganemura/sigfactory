@@ -49,6 +49,31 @@ class CollectionFlowTest < Minitest::Test
     assert_empty Sigfactory::CollectionFlow.typed([write.("::Array[::Integer]"), write.("::Integer")], [], []).refused
   end
 
+  # The values and the receivers of which the checker says that they hold no
+  # collection.
+  def test_what_holds_no_collection
+    call = lambda do |receiver, name = "push", arguments: [], reached: ["::Box##{name}"], spread: nil|
+      Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name:, kind: "typed", receiver: "lvar", receiver_type: receiver, reached:, arguments:, keywords: {}, spread:)
+    end
+    flat = lambda do |*calls|
+      Sigfactory::CollectionFlow.typed([], [], calls, ->(name) { name == "::Pushes" }, ->(name) { name == "::Order" }).flat.filter_map { |place| place.last if place.first == "a.rb" }
+    end
+    assert_equal [:one], flat.(call.("::Box"))
+    assert_equal %i[on each one], flat.(call.("::Order"))
+    assert_equal %i[on each one], flat.(call.("(::Order::ActiveRecord_Relation | nil)"))
+    assert_equal %i[on value each one], flat.(call.("::String"))
+    # Any of these may be a list, or have the methods of one.
+    ["::Object", "::Pushes", "::Array[::Integer]", "untyped", "(::Box | ::Array[::Integer])", "::Other::ActiveRecord_Relation"].each { |type| refute_includes flat.(call.(type)), :on, type }
+    ["::Object", "::Pushes", "::Array[::Integer]", "untyped", "(::Box | ::Array[::Integer])"].each { |type| refute_includes flat.(call.(type)), :one, type }
+    assert_empty flat.(call.("::Box", reached: []))
+    # One call of the name on the line says nothing of the other.
+    assert_empty flat.(call.("::Box"), call.("::Array[::Integer]"))
+    assert_equal [:one, 0], flat.(call.("::Box", arguments: [["lvar", "::Integer"], ["lvar", "::Array[::Integer]"]]))
+    assert_empty flat.(call.("::Box", spread: "splat")) & [0]
+    assert_includes flat.(call.("::Array[::Integer]", "each")), :each
+    refute_includes flat.(call.("::Array[::Integer]", "each_slice")), :each
+  end
+
   # A call on a union of a String and a list reaches a method of each, and
   # says of no String that it is a list. A class whose call reaches Array's
   # own method is below it.

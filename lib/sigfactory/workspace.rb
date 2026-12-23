@@ -44,6 +44,7 @@ require_relative "query_names"
 require_relative "raises"
 require_relative "element_choices"
 require_relative "shared_collections"
+require_relative "signed_lists"
 require_relative "projected_scopes"
 require_relative "replaced_calls"
 require_relative "clear_exits"
@@ -3671,6 +3672,25 @@ module Sigfactory
       end
     end
 
+    # The methods whose type gives a collection that the code may change with
+    # no type of sigfactory's own in doubt: the ones a person's signature
+    # types, and the readers of columns that hold a list.
+    #: (Facts) -> [Hash[Symbol, bool], Set[String]]
+    def listed_readers(facts)
+      names, full = Declarations.listing(Declarations.app_files(@root).map { File.read(File.join(@root, _1), encoding: "UTF-8") })
+      facts.models.each do |model|
+        model.attributes.each do |attribute|
+          type = attribute.reads.to_s
+          next unless type.match?(Declarations::LISTED)
+
+          name = attribute.name.to_sym
+          names[name] = names.fetch(name, false) || type.match?(Declarations::LISTS)
+          full.merge(["", "::_Record", "::_Unsaved"].map { "::#{model.name}#{_1}##{name}" })
+        end
+      end
+      [names, full]
+    end
+
     # The outlines of a plain project with what its concerns do to the
     # classes that include them. A booted app says that itself.
     # @rbs outlines: Array[Outline::Namespace]
@@ -3872,6 +3892,8 @@ module Sigfactory
                                     booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_h { [_1.name, _1.base] } } unless plain?),
                                     stops: Declarations.stopping(declaring), readers: declared.pure | RepeatedReads::KNOWN)
       shared = SharedCollections.new(texts, apart)
+      listed, owners = listed_readers(facts)
+      signed = SignedLists.new(texts, apart, listed, owners)
       choices = ElementChoices.new(texts, ->(call, block) { project.choice_by_elements?(call, block) })
       # A class below may override a library's method that the checker reads
       # from the type above it (OverriddenCalls).
@@ -3959,6 +3981,12 @@ module Sigfactory
       readers.each { |(owner, _), variable| (exposed[code.modules.key?(owner) ? CollectionFlow::ANY_OWNER : owner] ||= Set.new) << variable }
       sent_names = CollectionFlow.named(texts.values) | (directive ? [CollectionFlow::ANY_NAME] : [])
       unheld = CollectionFlow.held_hashes(texts.values).last
+      module_named = ->(name) { hierarchy.modules.include?(name.delete_prefix("::")) || declared.module?(name.delete_prefix("::")) } #: ^(String) -> bool
+      # A record gives a list with a type only where a column holds one, which
+      # SignedLists asks about: what a method of the app gives of the record's
+      # own is changed already.
+      model_names = facts.models.to_set { "::#{_1.name}" } | ["::ActiveRecord::Relation"] #: Set[String]
+      record_named = ->(name) { model_names.include?(name) } #: ^(String) -> bool
       made = CollectionFlow::UNTYPED
       collections = CollectionFlow.new(code, exposed, related, sent_names, unheld, result_flow: ENV["SIGFACTORY_RESULT_FLOW"] == "1")
       filled = collections.filled(code, texts, exposed) if ENV["SIGFACTORY_FILLED_COLLECTIONS"] == "1"
@@ -4066,7 +4094,7 @@ module Sigfactory
         # A record that a call takes where it is made has no other name, so
         # what the call does with it changes nothing the code reads.
         alone = {} #: Hash[String, bool]
-        grown = CollectionFlow.typed(written, assigned, observed) { |call, place, type| !!handed[call.path]&.places&.include?([call.line, call.name, place]) && RecordEnds.record?(type) && alone.fetch(type) { alone[type] = RecordEnds.fresh?(type, written, results, keyed, handed) } }
+        grown = CollectionFlow.typed(written, assigned, observed, module_named, record_named) { |call, place, type| !!handed[call.path]&.places&.include?([call.line, call.name, place]) && RecordEnds.record?(type) && alone.fetch(type) { alone[type] = RecordEnds.fresh?(type, written, results, keyed, handed) } }
         now = grown
         # A note takes the elements' types away, so what an earlier round
         # called a collection stays one.
@@ -4146,7 +4174,7 @@ module Sigfactory
           other_lines.merge(on_lines)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
-        [choices.affected(observed), shared.affected(observed, project.local_writes(typed), assigned, results, grown.stores)].each do |chosen, on_lines|
+        [choices.affected(observed), shared.affected(observed, project.local_writes(typed), assigned, results, grown.stores), signed.affected(observed, grown.stores)].each do |chosen, on_lines|
           next if on_lines.empty?
 
           reasons = reasons.merge(chosen) { |_, held, _| held }

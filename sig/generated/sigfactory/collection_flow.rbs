@@ -24,6 +24,10 @@ module Sigfactory
 
     @code: Assigned::Code
 
+    @apiece: Set[Prism::Node]
+
+    @alike: Hash[[ String, Integer, String ], Integer]
+
     MUTATORS: Array[Symbol]
 
     # The calls that hand out the receiver's methods or the receiver as
@@ -71,6 +75,12 @@ module Sigfactory
     # change a receiver whose type the checker does not know: such a one may
     # be a collection that another of them holds. drops has the calls of an
     # iterator of Ruby's own, which hands on nothing its block ends with.
+    # sets has the writes of a Set, whose `merge` changes it as a Hash's does not.
+    # flat has the places whose value holds no collection (FLAT), and the calls
+    # on an object that is none (ONE), and full the places and calls of which
+    # the checker once said another type: a write by its line and its column or
+    # name, and a call by its line, its name, and which of its values. rows has
+    # how many calls of a name the checker said something of on a line.
     class Typed < Data
       attr_reader locals(): Set[[ String, Integer, Integer ]]
 
@@ -90,12 +100,20 @@ module Sigfactory
 
       attr_reader drops(): Set[[ String, Integer, String ]]
 
-      def self.new: (Set[[ String, Integer, Integer ]] locals, Set[[ String, Integer, String ]] variables, Set[[ String, Integer, String ]] stores, Set[[ String, Integer, String ]] refused, Set[[ String, Integer, String ]] handed, Set[[ String, Integer, Integer | String ]] places, Set[[ String, Integer, Integer | String ]] nested, Set[[ String, Integer, String ]] loose, Set[[ String, Integer, String ]] drops) -> instance
-                  | (locals: Set[[ String, Integer, Integer ]], variables: Set[[ String, Integer, String ]], stores: Set[[ String, Integer, String ]], refused: Set[[ String, Integer, String ]], handed: Set[[ String, Integer, String ]], places: Set[[ String, Integer, Integer | String ]], nested: Set[[ String, Integer, Integer | String ]], loose: Set[[ String, Integer, String ]], drops: Set[[ String, Integer, String ]]) -> instance
+      attr_reader sets(): Set[[ String, Integer, Integer | String ]]
 
-      def self.members: () -> [ :locals, :variables, :stores, :refused, :handed, :places, :nested, :loose, :drops ]
+      attr_reader flat(): Set[Array[untyped]]
 
-      def members: () -> [ :locals, :variables, :stores, :refused, :handed, :places, :nested, :loose, :drops ]
+      attr_reader full(): Set[Array[untyped]]
+
+      attr_reader rows(): Hash[[ String, Integer, String ], Integer]
+
+      def self.new: (Set[[ String, Integer, Integer ]] locals, Set[[ String, Integer, String ]] variables, Set[[ String, Integer, String ]] stores, Set[[ String, Integer, String ]] refused, Set[[ String, Integer, String ]] handed, Set[[ String, Integer, Integer | String ]] places, Set[[ String, Integer, Integer | String ]] nested, Set[[ String, Integer, String ]] loose, Set[[ String, Integer, String ]] drops, Set[[ String, Integer, Integer | String ]] sets, Set[Array[untyped]] flat, Set[Array[untyped]] full, Hash[[ String, Integer, String ], Integer] rows) -> instance
+                  | (locals: Set[[ String, Integer, Integer ]], variables: Set[[ String, Integer, String ]], stores: Set[[ String, Integer, String ]], refused: Set[[ String, Integer, String ]], handed: Set[[ String, Integer, String ]], places: Set[[ String, Integer, Integer | String ]], nested: Set[[ String, Integer, Integer | String ]], loose: Set[[ String, Integer, String ]], drops: Set[[ String, Integer, String ]], sets: Set[[ String, Integer, Integer | String ]], flat: Set[Array[untyped]], full: Set[Array[untyped]], rows: Hash[[ String, Integer, String ], Integer]) -> instance
+
+      def self.members: () -> [ :locals, :variables, :stores, :refused, :handed, :places, :nested, :loose, :drops, :sets, :flat, :full, :rows ]
+
+      def members: () -> [ :locals, :variables, :stores, :refused, :handed, :places, :nested, :loose, :drops, :sets, :flat, :full, :rows ]
     end
 
     class Typed
@@ -113,6 +131,29 @@ module Sigfactory
     end
 
     UNTYPED: Typed
+
+    # The type of a value that is no collection and holds none: Ruby's own
+    # classes of one value, and Active Support's of a time.
+    FLAT: Regexp
+
+    # Kernel's methods with the name of a class.
+    CONVERSIONS: Array[Symbol]
+
+    # The type of a query of Active Record. It loads records of its model and
+    # takes no other value, so it stands with the records.
+    QUERY: Regexp
+
+    # The calls on a query that may give the very list of its records.
+    LOADED: Array[Symbol]
+
+    # The iterators whose block is handed an element alone, with its place.
+    SINGLY: Array[Symbol]
+
+    # The name of a class or a module, alone.
+    NAMED: Regexp
+
+    # The classes whose name says nothing of whether a value is a collection.
+    ANY: Array[String]
 
     # The type of a value whose parts the checker knows: a class with type
     # arguments, a tuple, as `Array(1)` and `divmod` give, or a record. The
@@ -183,17 +224,40 @@ module Sigfactory
     # gives its elements a type that its own name does not say. A call
     # on a union says so of each class in it but the ones of one value, since
     # `(::Ids | ::Array[::Tag])#last` reaches the method of Array for both.
+    # A record of a model is below none of them.
     # @rbs calls: Array[Parameters::Call]
-    # : (Array[Parameters::Call]) -> Regexp
-    def self.holding: (Array[Parameters::Call]) -> Regexp
+    # @rbs records: ^(String) -> bool -- whether a name is a model's
+    # : (Array[Parameters::Call], ?^(String) -> bool) -> Regexp
+    def self.holding: (Array[Parameters::Call], ?^(String) -> bool) -> Regexp
 
     # A store of an untyped value may store anything, and one in a union
     # says nothing of the one collection that it reaches.
     # @rbs writes: Array[Reassigned::LocalWrite]
     # @rbs assignments: Array[Results::Assignment]
     # @rbs calls: Array[Parameters::Call]
-    # : (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) ?{ (Parameters::Call, Integer | String, String) -> bool } -> Typed
-    def self.typed: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) ?{ (Parameters::Call, Integer | String, String) -> bool } -> Typed
+    # @rbs modules: ^(String) -> bool -- whether a name is a module's, whose methods a collection may have
+    # @rbs records: ^(String) -> bool -- whether a name is a model's whose records hold no collection with a type
+    # : (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call], ?^(String) -> bool, ?^(String) -> bool) ?{ (Parameters::Call, Integer | String, String) -> bool } -> Typed
+    def self.typed: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call], ?^(String) -> bool, ?^(String) -> bool) ?{ (Parameters::Call, Integer | String, String) -> bool } -> Typed
+
+    # Whether an arm of a type is of no collection and holds none: one value
+    # (FLAT), a record, or a query for records.
+    # @rbs arm: String
+    # @rbs records: ^(String) -> bool
+    # : (String, ^(String) -> bool) -> bool
+    def self.single?: (String, ^(String) -> bool) -> bool
+
+    # The places whose value holds no collection, by what the checker said of
+    # each, and the ones of which it said something else. It says nothing by
+    # `untyped`: a round that gives a method no type yet, or a note, does.
+    # @rbs writes: Array[Reassigned::LocalWrite]
+    # @rbs assignments: Array[Results::Assignment]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs collection: Regexp
+    # @rbs modules: ^(String) -> bool
+    # @rbs records: ^(String) -> bool
+    # : (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call], Regexp, ^(String) -> bool, ^(String) -> bool) -> { flat: Set[Array[untyped]], full: Set[Array[untyped]] }
+    def self.flat: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call], Regexp, ^(String) -> bool, ^(String) -> bool) -> { flat: Set[Array[untyped]], full: Set[Array[untyped]] }
 
     attr_reader defs: Set[[ String, Integer ]]
 
@@ -330,6 +394,31 @@ module Sigfactory
 
     # : (Widened::Held) -> Array[[String, Integer]]
     def lines_of: (Widened::Held) -> Array[[ String, Integer ]]
+
+    # How many calls of a name each line has. What the checker said of a call
+    # is known by its line and name alone, so it counts where it said it of
+    # each of them.
+    # : (Array[Assigned::Def]) -> Hash[[String, Integer, String], Integer]
+    def alike: (Array[Assigned::Def]) -> Hash[[ String, Integer, String ], Integer]
+
+    # Whether a call gives no collection that a name in its receiver holds: a
+    # query may give the list of its records, and a block of `then` anything.
+    # : (String, Prism::CallNode) -> bool
+    def apiece?: (String, Prism::CallNode) -> bool
+
+    # The calls on a value that holds no collection. What one gives comes
+    # from no name its receiver is written with.
+    # : (Array[Assigned::Def]) -> Set[Prism::Node]
+    def apiece: (Array[Assigned::Def]) -> Set[Prism::Node]
+
+    # Whether the checker said of a value of a call that it holds no
+    # collection, or of its receiver that it is none.
+    # : (String, Prism::CallNode, Symbol | Integer | String) -> bool
+    def says?: (String, Prism::CallNode, Symbol | Integer | String) -> bool
+
+    # The arguments of a call that hold no collection.
+    # : (String, Prism::CallNode) -> Set[Prism::Node]
+    def flat_arguments: (String, Prism::CallNode) -> Set[Prism::Node]
 
     # The names whose collection, or a part of it, a write puts where no name
     # of this scan stands for it: a global, a constant, an attribute of
