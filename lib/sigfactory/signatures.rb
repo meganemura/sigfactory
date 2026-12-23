@@ -2838,11 +2838,15 @@ module Sigfactory
       # owners of the methods that the checker found, each with whether it is
       # a class method: a definition there is the one that the checker read. It
       # takes nil where no one says what the checker found, as for the `:to_s`
-      # of `map(&:to_s)`, and then looks for the first method itself.
+      # of `map(&:to_s)`, and then looks for the first method itself. given
+      # holds the last names of the modules that code gives to objects of
+      # classes that no fact names, or nil for any (ReplacedCalls#given): the
+      # class of such an object may answer any name first.
       # @rbs overrides: Overrides
       # @rbs ran: ^(Redefined::Definition) -> bool
-      #: (Overrides, ^(Redefined::Definition) -> bool) -> ^(String, bool, String, Set[[String, bool]]?) -> String?
-      def answering_first(overrides, ran)
+      # @rbs given: Set[String]?
+      #: (Overrides, ^(Redefined::Definition) -> bool, ?given: Set[String]?) -> ^(String, bool, String, Set[[String, bool]]?) -> String?
+      def answering_first(overrides, ran, given: Set.new)
         loose = held_by(overrides.loose) #: Set[[String, Symbol]]
         %i[instance singleton].each { |side| overrides.loose.each { loose << [_1, side] } }
         listed = ->(owner, singleton, name) { (namespace_named(owner)&.defined_methods || []).any? { _1.name == name && _1.singleton == singleton } } #: ^(String, bool, String) -> bool
@@ -2863,7 +2867,7 @@ module Sigfactory
                 "#{first[0]}#{first[1] ? "." : "#"}#{name}"
               else
                 found = seen || Set.new #: Set[[String, bool]]
-                open = loose.include?(own) || holders.fetch(own, Set.new).intersect?(loose)
+                open = loose.include?(own) || holders.fetch(own, Set.new).intersect?(loose) || (namespace_named(owner)&.kind == "module" && (given.nil? || given.include?(last_name(owner))))
                 overrides.unlisted(name, above | beside, ->(one, side) { listed.(one, side, name) || found.include?([one, side]) }, ran) || (overrides.anywhere(name) if open)
               end
           end
