@@ -245,10 +245,10 @@
   end
 
   # A body that ends with a raise under a modifier ends with nil where the
-  # raise does not run (raise_ends, which SIGFACTORY_BRANCH_ENDS=1
-  # sets); off, it stays untyped.
+  # raise does not run, where Workspace#raise_ends? holds (raise_ends);
+  # elsewhere it stays untyped.
   # A call typed bot that is not Kernel#raise still holds it.
-  def test_a_raise_under_a_modifier_ends_with_nil_under_the_switch
+  def test_a_raise_under_a_modifier_ends_with_nil_where_raise_is_rubys_own
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "app/models"))
       FileUtils.mkdir_p(File.join(dir, "sig"))

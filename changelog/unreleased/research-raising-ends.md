@@ -1,0 +1,1 @@
+- With types from bodies on, a method in which one exit raises gets the type of its other exits: `raise ArgumentError if closed?` at the end of a body gives nil, and an `if` whose other arm raises gives what the first arm gives. Such a method was untyped. A method named `raise` or `fail` anywhere in the app's files keeps it so, and `SIGFACTORY_BRANCH_ENDS=0` turns the rule off.

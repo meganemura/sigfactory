@@ -2823,11 +2823,10 @@ module Sigfactory
         rhs = node.children[1]
         return !!rhs && !untyped_value?(rhs, typing) && untyped_part?(rhs, typing)
       end
-      # Research (SIGFACTORY_BRANCH_ENDS=1, raise_ends): an exit that
-      # reached only Kernel#raise or fail ends no run with a value, so the
-      # checker's join of the other exits, which drops its bot, leaves
-      # nothing out. Any other bot call, such as loop or a library's, can
-      # still give one.
+      # Where raise is Ruby's own (raise_ends), an exit that reached only
+      # Kernel#raise or fail ends no run with a value, so the checker's join
+      # of the other exits, which drops its bot, leaves nothing out. Any
+      # other bot call, such as loop or a library's, can still give one.
       return false if @raise_ends && type_of(node, typing) == "bot" && raising?(node, typing)
       return true if %w[bot untyped].include?(type_of(node, typing))
       return false unless %i[send csend block numblock itblock].include?(node.type)

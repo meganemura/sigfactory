@@ -1859,22 +1859,29 @@ module Sigfactory
     end
 
     # Whether a call the checker reached as Kernel#raise or fail is Ruby's
-    # own at run time, so an exit that ends with one gives no value
-    # (SIGFACTORY_BRANCH_ENDS=1). The checker resolves the name from the
-    # signatures, which miss a def of the app's own that a module, a
-    # prepend, or a computed name puts ahead of Kernel's, and a method a
-    # file outside Ruby defines on Kernel or Object. Where any of those may
-    # be there, no exit is read that way.
+    # own at run time, so an exit that ends with one gives no value. The
+    # name alone decides, over every file of the app: a def of it on any
+    # class, module, or object answers a call on self that the checker may
+    # name Kernel's, in a subclass, a class that includes the module, or a
+    # delegator the signatures do not hold. No app is known to define one,
+    # so a rule that asked which object holds it would gain nothing. A def
+    # whose name no text gives is outside what a library's type stands on
+    # (Contracts::LIBRARY_VALUES). A method of the name that a gem puts on a
+    # class it did not make, the booted app says. A class of a library with
+    # one of its own, as Thread has, the checker names itself. SIGFACTORY_BRANCH_ENDS=0 turns the
+    # rule off.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     #: (Array[String], Facts) -> bool
     def raise_ends?(checked, facts)
-      names = %w[raise fail]
-      texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
-      texts = by_own_names(texts)
-      return false if names.any? { ClosedWorld.may_answer_ahead?(texts, _1) }
+      return false if ENV["SIGFACTORY_BRANCH_ENDS"] == "0"
 
-      facts.patches.none? { |patch| %w[Kernel Object BasicObject].include?(patch.name) && patch.defined_methods.any? { names.include?(_1.name) } }
+      names = Project::RAISING.map { _1.split("#").last.to_s }
+      texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
+      definitions = Redefined.definitions(other_texts(checked).merge(texts))
+      return false if names.any? { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }
+
+      facts.patches.none? { |patch| (patch.defined_methods + patch.library_methods).any? { names.include?(_1.name) } }
     end
 
     # What each module of the checked files can call on its self
@@ -2580,7 +2587,7 @@ module Sigfactory
       project.plain_inference(true) if plain?
       project.generic_tails(true) if ENV["SIGFACTORY_GENERIC_TAIL"] == "1"
       checked = project.checked_files.select { _1.end_with?(".rb") }
-      project.raise_ends(raise_ends?(checked, facts)) if ENV["SIGFACTORY_BRANCH_ENDS"] == "1"
+      project.raise_ends(raise_ends?(checked, facts))
       key = results_key(facts, checked + project.dependency_signatures)
       writes = written_variables(project.checked_files, facts)
       calls = module_calls(project.checked_files)

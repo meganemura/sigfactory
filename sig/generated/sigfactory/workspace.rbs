@@ -820,12 +820,17 @@ module Sigfactory
     def ancestors_of: (String, Hash[String, Facts::Namespace], Hash[String, Array[String]], Set[String]) -> Set[String]?
 
     # Whether a call the checker reached as Kernel#raise or fail is Ruby's
-    # own at run time, so an exit that ends with one gives no value
-    # (SIGFACTORY_BRANCH_ENDS=1). The checker resolves the name from the
-    # signatures, which miss a def of the app's own that a module, a
-    # prepend, or a computed name puts ahead of Kernel's, and a method a
-    # file outside Ruby defines on Kernel or Object. Where any of those may
-    # be there, no exit is read that way.
+    # own at run time, so an exit that ends with one gives no value. The
+    # name alone decides, over every file of the app: a def of it on any
+    # class, module, or object answers a call on self that the checker may
+    # name Kernel's, in a subclass, a class that includes the module, or a
+    # delegator the signatures do not hold. No app is known to define one,
+    # so a rule that asked which object holds it would gain nothing. A def
+    # whose name no text gives is outside what a library's type stands on
+    # (Contracts::LIBRARY_VALUES). A method of the name that a gem puts on a
+    # class it did not make, the booted app says. A class of a library with
+    # one of its own, as Thread has, the checker names itself. SIGFACTORY_BRANCH_ENDS=0 turns the
+    # rule off.
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # : (Array[String], Facts) -> bool
