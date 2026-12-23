@@ -90,7 +90,7 @@ module Sigfactory
     # is run as code, or of one given to ERB, nil where the text does not
     # give the string. A "partly" name
     # is one of which the text gives the start and the end, with a null
-    # character where the rest stands.
+    # character where the rest stands. An "affix" is a word of AFFIXES.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -463,11 +463,40 @@ module Sigfactory
       end
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} names its method at run time, #{left}" if sent
 
-      ran = in_a_string(method, names) || in_part(method, names)
+      ran = in_a_string(method, names) || in_part(method, names) || joined(method, names)
       return "#{ran}, #{left}" if ran
 
       "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty? && loose(method, by_name).empty?
     end
+
+    # The names that Rails joins for a method of a callback object: the kind
+    # and the name of the callback, in the order that its `scope:` gives.
+    CALLBACK = /(?:\A|_)(?:before|after|around)(?:_|\z)/ #: Regexp
+
+    # The macros of Active Model that say what stands around `attribute` in
+    # the name of the method that answers for each attribute.
+    AFFIXES = %w[attribute_method_prefix attribute_method_suffix attribute_method_affix].freeze #: Array[String]
+
+    # Why a library may run the method by a name that it joins, so that no
+    # text holds the name: a writer (`send("#{name}=", value)`, as Rails does
+    # for the parts of a date and for a token), a method of a callback object,
+    # or one that a prefix or a suffix makes of `attribute`. The first two
+    # pass one value.
+    # @rbs method: Method
+    # @rbs names: Array[Name]
+    #: (Method, Array[Name]) -> String?
+    def self.joined(method, names)
+      bare = called_as(method)
+      if binds?(method, 1, [])
+        return "a library may join the name #{bare} and hand it a value" if bare.match?(/\A\w+=\z/)
+        return "Rails may run #{bare} on an object given as a callback" if bare.match?(CALLBACK)
+      end
+      return unless bare.include?("attribute")
+
+      affix = names.find { _1.how == "affix" }
+      affix && "the prefix or suffix of attribute methods at #{affix.path}:#{affix.line} may make the name #{bare}"
+    end
+    private_class_method :joined
 
     # Why a call by a name that the text gives in part may run the method.
     # Such a name is never `send`, so the method takes just what is passed.
@@ -633,7 +662,7 @@ module Sigfactory
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
       end
 
-      reason = published(method, names) || in_a_block(method, callers, names) || through_super(method, names) || in_a_string(method, names) || in_part(method, names)
+      reason = published(method, names) || in_a_block(method, callers, names) || through_super(method, names) || in_a_string(method, names) || in_part(method, names) || joined(method, names)
       return "#{reason}, #{left}" if reason
 
       # A send by a computed name that
@@ -960,7 +989,21 @@ module Sigfactory
       walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil))
       # The macro that takes the name may stand in any class, since a hash or
       # a call can hand it on.
-      found + Elsewhere.handlers(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) }
+      found + Elsewhere.handlers(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) } +
+        affixes(path, text)
+    end
+
+    # The words of AFFIXES that a text holds. They count in a file that the
+    # check does not read too.
+    # @rbs path: String
+    # @rbs text: String
+    #: (String, String) -> Array[Name]
+    def self.affixes(path, text)
+      return [] unless text.include?("attribute_method_")
+
+      text.scrub.each_line.with_index(1).flat_map do |line, at|
+        AFFIXES.select { line.include?(_1) }.map { Name.new(path: path, line: at, owner: nil, name: _1, how: "affix", passes: nil, around: []) }
+      end
     end
 
     # A literal chain ending at an ordinary selector already contributes

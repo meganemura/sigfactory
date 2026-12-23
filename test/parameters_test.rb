@@ -674,4 +674,16 @@ end
     assert_equal({ "item" => "::Integer" }, decide(method, [call], [dynamic]))
     assert_match(/names the method it calls at run time/, decide(method, [call], [dynamic.with(passes: nil)]).fetch("item"))
   end
+
+  # A library joins these names itself, so no text of the app spells them.
+  def test_a_name_that_a_library_joins_opens_the_method
+    typed = ->(name, names = [], parameters = [parameter("req", "item")]) { decide(method(name, parameters), [call(name, reached: ["::Crate##{name}"])], names).fetch("item") }
+    assert_equal "a library may join the name carrier= and hand it a value, so sigfactory leaves its parameters untyped", typed.("carrier=")
+    %w[after_paint before paint_around].each { assert_match(/\ARails may run #{_1} on an object given as a callback/, typed.(_1)) }
+    assert_equal "::Integer", typed.("hereafter_paint")
+    assert_equal "::Integer", typed.("held_attribute")
+    affix = P.names_in("config/initializers/held.rb", "class Crate\n  attribute_method_prefix \"held_\"\nend\n")
+    assert_equal "the prefix or suffix of attribute methods at config/initializers/held.rb:2 may make the name held_attribute, so sigfactory leaves its parameters untyped", typed.("held_attribute", affix)
+    assert_equal "::Integer", typed.("stow", affix)
+  end
 end
