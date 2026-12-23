@@ -106,6 +106,8 @@ class GraphqlUsesTest < Minitest::Test
       "def resolve(count:, note: (count = 'x'))\n super\n end" => { "written AddLine#count" => "#{BOOTED}:2", "default AddLine#note" => "", "resolve count" => "#{BOOTED}:3", "resolve note" => "#{BOOTED}:3" },
       "def resolve(count:, note: (binding.local_variable_set(:count, 'x')))\n super\n end" => { "written AddLine#count" => "#{BOOTED}:2", "written AddLine#note" => "#{BOOTED}:2", "default AddLine#note" => "", "resolve count" => "#{BOOTED}:3", "resolve note" => "#{BOOTED}:3" },
       "def resolve(**a)\n binding.local_variable_get(:a)[:count] = 1\n super\n end" => { "resolve any" => "#{BOOTED}:4" },
+      "def resolve(count:)\n send(:binding).local_variable_set(:count, 'x')\n super\n end" => { "written AddLine#count" => "#{BOOTED}:2", "resolve count" => "#{BOOTED}:4" },
+      "def resolve(count:)\n method('binding').call.local_variable_set(:count, 'x')\n super\n end" => { "written AddLine#count" => "#{BOOTED}:2", "resolve count" => "#{BOOTED}:4" },
       "def resolve(count:)\n super(count: 'x')\n end" => { "resolve count" => "#{BOOTED}:3" }, "def ready?(count:)\n super(count: 'x')\n end" => {}
     }.each { |body, kinds| assert_equal kinds, booted("class AddLine\n #{body}\nend"), body }
   end

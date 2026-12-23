@@ -324,14 +324,21 @@ module Sigfactory
     end
 
     # Whether a def takes its own frame as a Binding or runs a string in it,
-    # which may write any of its locals by name.
+    # which may write any of its locals by name. A send by a name the text
+    # does not spell takes every resolve's types already.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
     def framed?(node)
-      return true if node.is_a?(Prism::CallNode) && (node.name == :binding || BindingUses::EVALS.include?(node.name))
-
+      if node.is_a?(Prism::CallNode)
+        return true if frame?(node.name)
+        return true if BindingUses.handed(node).any? { (_1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode)) && frame?(_1.unescaped.to_sym) }
+      end
       node.compact_child_nodes.any? { framed?(_1) }
     end
+
+    # @rbs name: Symbol
+    #: (Symbol) -> bool
+    def frame?(name) = name == :binding || BindingUses::EVALS.include?(name)
 
     # @rbs node: Prism::Node?
     # @rbs name: String

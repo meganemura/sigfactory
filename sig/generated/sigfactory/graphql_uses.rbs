@@ -235,10 +235,15 @@ module Sigfactory
     def writes: (Prism::Node?) -> Set[String]
 
     # Whether a def takes its own frame as a Binding or runs a string in it,
-    # which may write any of its locals by name.
+    # which may write any of its locals by name. A send by a name the text
+    # does not spell takes every resolve's types already.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def framed?: (Prism::Node) -> bool
+
+    # @rbs name: Symbol
+    # : (Symbol) -> bool
+    def frame?: (Symbol) -> bool
 
     # @rbs node: Prism::Node?
     # @rbs name: String
