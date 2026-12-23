@@ -1,0 +1,72 @@
+# Generated from lib/sigfactory/new_lines.rb with RBS::Inline
+
+module Sigfactory
+  # Pure: which of the narrower types that a rule writes last a new line of
+  # the checker may come from. Such a type is true of the value by the text
+  # alone (LiteralEnds, BotResults), and what it may do is refuse a caller
+  # that runs: `all = [direction]; all << :other`, or `name ||= stop!` with
+  # a `name.upcase` after it. So Workspace writes them, asks the checker,
+  # hints included, and takes back each one named here. No other type stands
+  # on one, so what it does to a caller stays in the def that calls.
+  # It knows Prism and nothing of Steep or files.
+  module NewLines
+    # A method, the narrower type for it, and the values that a line about
+    # that type may name.
+    class Written < Data
+      attr_reader owner(): String
+
+      attr_reader name(): String
+
+      attr_reader singleton(): bool
+
+      attr_reader type(): String
+
+      attr_reader values(): Array[String]
+
+      def self.new: (String owner, String name, bool singleton, String type, Array[String] values) -> instance
+                  | (owner: String, name: String, singleton: bool, type: String, values: Array[String]) -> instance
+
+      def self.members: () -> [ :owner, :name, :singleton, :type, :values ]
+
+      def members: () -> [ :owner, :name, :singleton, :type, :values ]
+    end
+
+    # A def, or the code around the defs of a text: the lines it spans, the
+    # names it calls, and whether it holds a `for` or an `ensure`, which
+    # writes a local again with no word from the checker.
+    class Scope < Data
+      attr_reader lines(): Range[Integer]
+
+      attr_reader names(): Set[String]
+
+      attr_reader silent(): bool
+
+      def self.new: (Range[Integer] lines, Set[String] names, bool silent) -> instance
+                  | (lines: Range[Integer], names: Set[String], silent: bool) -> instance
+
+      def self.members: () -> [ :lines, :names, :silent ]
+
+      def members: () -> [ :lines, :names, :silent ]
+    end
+
+    # What the checker says of a branch that no value reaches. With the
+    # narrower type it knows that, and it is right.
+    UNREACHED: Array[String]
+
+    # The defs of a text and the code around them. A def in a def is part of
+    # the outer one.
+    # @rbs text: String
+    # : (String) -> Array[Scope]
+    def self.scopes: (String) -> Array[Scope]
+
+    # Those of the types left that a new line may come from: the ones of the
+    # methods that the def around the line calls, and of these the ones with
+    # a value that the line names, where there is one. A line in code that no
+    # scope holds, as in a template, may come from any.
+    # @rbs message: String
+    # @rbs scope: Scope?
+    # @rbs left: Array[Written]
+    # : (String, Scope?, Array[Written]) -> Array[Written]
+    def self.blamed: (String, Scope?, Array[Written]) -> Array[Written]
+  end
+end

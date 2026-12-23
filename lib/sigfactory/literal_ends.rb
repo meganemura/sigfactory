@@ -12,12 +12,8 @@ module Sigfactory
   # `:asc | :desc` for `def direction = up? ? :asc : :desc`.
   #
   # The union is true of the value by the text alone
-  # (SIGFACTORY_LITERAL_RESULTS=1, off by default). What it may do is refuse
-  # a caller: `all = [direction]; all << :other` runs, and the checker takes
-  # the list for one of these two. So Workspace writes the unions last, asks
-  # the checker, hints included, and takes back each one that a new line may
-  # come from (blamed). A union never gives another method or variable its
-  # type, so what it does to a caller stays in the def that calls.
+  # (SIGFACTORY_LITERAL_RESULTS=1, off by default). Which of them refuse a
+  # caller that runs is the checker's question (NewLines).
   #
   # A string is left out: `dup` and `+text` give a new one that can change,
   # and RBS says that it is the literal still. It knows Prism and nothing of
@@ -33,21 +29,8 @@ module Sigfactory
       :nils #: bool
     )
 
-    # A def, or the code around the defs of a text: the lines it spans, the
-    # names it calls, and whether it holds a `for` or an `ensure`, which
-    # writes a local again with no word from the checker.
-    Scope = Data.define(
-      :lines, #: Range[Integer]
-      :names, #: Set[String]
-      :silent #: bool
-    )
-
     # The symbols that each reader of signatures reads back as they are.
     PLAIN = /\A[A-Za-z_]\w*[?!]?\z/ #: Regexp
-
-    # What the checker says of a branch that no value reaches. With the
-    # union it knows that, and it is right.
-    UNREACHED = %w[Ruby::UnreachableBranch Ruby::UnreachableValueBranch].freeze #: Array[String]
 
     # @rbs text: String
     #: (String) -> Array[Found]
@@ -131,48 +114,6 @@ module Sigfactory
       return nil unless held == (found.nils ? Set[found.of, "nil"] : Set[found.of])
 
       [*found.values, *("nil" if found.nils)].join(" | ")
-    end
-
-    # The defs of a text and the code around them. A def in a def is part of
-    # the outer one.
-    # @rbs text: String
-    #: (String) -> Array[Scope]
-    def self.scopes(text)
-      root = Prism.parse(text).value
-      found = [] #: Array[Scope]
-      tops = [root] #: Array[Prism::Node]
-      while (top = tops.shift)
-        names = Set.new #: Set[String]
-        silent = false
-        queue = top.compact_child_nodes
-        while (node = queue.shift)
-          if node.is_a?(Prism::DefNode) && top.equal?(root)
-            tops << node
-            next
-          end
-          queue.concat(node.compact_child_nodes)
-          names << node.name.to_s if node.is_a?(Prism::CallNode)
-          silent ||= node.is_a?(Prism::ForNode) || node.is_a?(Prism::EnsureNode)
-        end
-        found << Scope.new(lines: top.location.start_line..top.location.end_line, names: names, silent: silent)
-      end
-      found
-    end
-
-    # The names of the methods that a new line of the checker may come from,
-    # of those left: one that the def around the line calls, and of these the
-    # ones with a value that the line names, where there is one. A line in
-    # code that no scope holds, as in a template, may come from any.
-    # @rbs message: String
-    # @rbs scope: Scope?
-    # @rbs left: Array[Found]
-    #: (String, Scope?, Array[Found]) -> Array[Found]
-    def self.blamed(message, scope, left)
-      words = message.scan(/:?[\w?!-]+/)
-      called = scope ? left.select { scope.names.include?(_1.name) } : [] #: Array[Found]
-      called = left if called.empty?
-      said = called.select { words.intersect?(_1.values) }
-      said.empty? ? called : said
     end
   end
 end

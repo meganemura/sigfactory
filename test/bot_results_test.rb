@@ -32,7 +32,8 @@ class BotResultsTest < Minitest::Test
     ].each { assert_nil ends(_1), _1 }
   end
 
-  # The switch writes them, and a caller that stops on nil is then clean.
+  # The switch writes them, and a caller that stops on nil is then clean. A
+  # method whose `bot` would refuse a caller that runs keeps its type.
   def test_a_project_with_the_switch_on
     Dir.mktmpdir do |root|
       File.write(File.join(root, "desk.gemspec"), "Gem::Specification.new { |s| s.name = \"desk\"; s.version = \"1\" }\n")
@@ -45,6 +46,15 @@ class BotResultsTest < Minitest::Test
           def open(name)
             halt if name.nil?
             name.to_s
+          end
+        end
+
+        # The checker gives the local the type of the right side alone.
+        class Late
+          def wait!(text) = raise(text)
+          def go(name = nil)
+            name ||= wait!("no")
+            name.upcase
           end
         end
 

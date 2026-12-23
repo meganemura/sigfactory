@@ -4,8 +4,8 @@ require "test_helper"
 require "sigfactory/literal_ends"
 require "hegel"
 
-# Which defs give one of a few symbols or integers written there, and which
-# of them a new line of the checker takes back, as Workspace asks it.
+# Which defs give one of a few symbols or integers written there, and the
+# union of them, as Workspace asks it.
 class LiteralEndsTest < Minitest::Test
   include Hegel::Syntax::Methods
   L = Sigfactory::LiteralEnds
@@ -47,22 +47,6 @@ class LiteralEndsTest < Minitest::Test
     assert_equal ":asc | :desc", L.union(way, "::Symbol")
     assert_equal ":asc | :desc | nil", L.union(way.with(nils: true), "::Symbol | nil")
     [nil, "untyped", "::Symbol | nil", "::Integer", "::Array[::Symbol]"].each { assert_nil L.union(way, _1) }
-  end
-
-  def test_a_new_line_takes_back_the_methods_its_def_calls_that_it_names
-    way, side = found("way", ":asc", ":desc"), found("side", ":left", ":right")
-    scope = ->(*names) { L::Scope.new(lines: 1..2, names: names.to_set, silent: false) }
-    said = "Cannot pass a value of type `:other` as an argument of type `(:asc | :desc)`"
-    assert_equal [way], L.blamed(said, scope.("way", "side"), [way, side])
-    assert_equal [side], L.blamed("Type `bot` does not have method `x`", scope.("side"), [way, side])
-    assert_equal [way], L.blamed(said, nil, [way, side])
-    assert_equal [way, side], L.blamed("no", scope.("other"), [way, side])
-  end
-
-  def test_a_scope_with_a_for_or_an_ensure_is_silent
-    scopes = L.scopes("way\ndef a = way\ndef b\n  for x in [side] do end\nend\ndef c\n  side\nensure\n  1\nend\n")
-    assert_equal [[1, false], [2, false], [3, true], [6, true]], scopes.map { [_1.lines.begin, _1.silent] }.sort
-    assert_equal [%w[way], %w[way], %w[side], %w[side]], scopes.sort_by { _1.lines.begin }.zip([1, 2, 3, 6]).map { |each, _| each.names.to_a }
   end
 
   # Any choice between symbols, however it nests, gives exactly them.

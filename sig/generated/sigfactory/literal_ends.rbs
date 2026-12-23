@@ -6,12 +6,8 @@ module Sigfactory
   # `:asc | :desc` for `def direction = up? ? :asc : :desc`.
   #
   # The union is true of the value by the text alone
-  # (SIGFACTORY_LITERAL_RESULTS=1, off by default). What it may do is refuse
-  # a caller: `all = [direction]; all << :other` runs, and the checker takes
-  # the list for one of these two. So Workspace writes the unions last, asks
-  # the checker, hints included, and takes back each one that a new line may
-  # come from (blamed). A union never gives another method or variable its
-  # type, so what it does to a caller stays in the def that calls.
+  # (SIGFACTORY_LITERAL_RESULTS=1, off by default). Which of them refuse a
+  # caller that runs is the checker's question (NewLines).
   #
   # A string is left out: `dup` and `+text` give a new one that can change,
   # and RBS says that it is the literal still. It knows Prism and nothing of
@@ -38,30 +34,8 @@ module Sigfactory
       def members: () -> [ :line, :name, :of, :values, :nils ]
     end
 
-    # A def, or the code around the defs of a text: the lines it spans, the
-    # names it calls, and whether it holds a `for` or an `ensure`, which
-    # writes a local again with no word from the checker.
-    class Scope < Data
-      attr_reader lines(): Range[Integer]
-
-      attr_reader names(): Set[String]
-
-      attr_reader silent(): bool
-
-      def self.new: (Range[Integer] lines, Set[String] names, bool silent) -> instance
-                  | (lines: Range[Integer], names: Set[String], silent: bool) -> instance
-
-      def self.members: () -> [ :lines, :names, :silent ]
-
-      def members: () -> [ :lines, :names, :silent ]
-    end
-
     # The symbols that each reader of signatures reads back as they are.
     PLAIN: Regexp
-
-    # What the checker says of a branch that no value reaches. With the
-    # union it knows that, and it is right.
-    UNREACHED: Array[String]
 
     # @rbs text: String
     # : (String) -> Array[Found]
@@ -88,21 +62,5 @@ module Sigfactory
     # @rbs type: String?
     # : (Found, String?) -> String?
     def self.union: (Found, String?) -> String?
-
-    # The defs of a text and the code around them. A def in a def is part of
-    # the outer one.
-    # @rbs text: String
-    # : (String) -> Array[Scope]
-    def self.scopes: (String) -> Array[Scope]
-
-    # The names of the methods that a new line of the checker may come from,
-    # of those left: one that the def around the line calls, and of these the
-    # ones with a value that the line names, where there is one. A line in
-    # code that no scope holds, as in a template, may come from any.
-    # @rbs message: String
-    # @rbs scope: Scope?
-    # @rbs left: Array[Found]
-    # : (String, Scope?, Array[Found]) -> Array[Found]
-    def self.blamed: (String, Scope?, Array[Found]) -> Array[Found]
   end
 end
