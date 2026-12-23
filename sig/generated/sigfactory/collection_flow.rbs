@@ -4,6 +4,8 @@ module Sigfactory
   # A container type at construction is not evidence for its contents
   # after mutation. Keep aliases of local and memoized literals together.
   class CollectionFlow
+    @doubtful: Hash[[ String, Integer ], Widened::Held]
+
     @held: Set[[ String, Integer, String ]]
 
     @apart: Hash[[ String, Integer, String ], Prism::Node]
@@ -76,6 +78,20 @@ module Sigfactory
       def members: () -> [ :locals, :variables, :stores, :refused, :handed, :places, :nested ]
     end
 
+    class Typed
+      # The same with what another check said beside it. A store stands only
+      # as the last check accepted it.
+      # @rbs other: Typed
+      # : (Typed) -> Typed
+      def with_more: (Typed) -> Typed
+
+      # Whether a call may put a value of another type in the collection it
+      # is made on, or in one it is given.
+      # @rbs call: Parameters::Call
+      # : (Parameters::Call) -> bool
+      def changes?: (Parameters::Call) -> bool
+    end
+
     UNTYPED: Typed
 
     # The type of a value whose parts the checker knows: a class with type
@@ -109,6 +125,13 @@ module Sigfactory
     # The types whose own comparison changes nothing.
     ASKED: Regexp
 
+    # COLLECTION, with the classes that a call on one shows to be below an
+    # Array, a Hash, or a Set: `class Ids < ::Array[::Integer]` in a signature
+    # gives its elements a type that its own name does not say.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Regexp
+    def self.holding: (Array[Parameters::Call]) -> Regexp
+
     # A store of an untyped value may store anything, and one in a union
     # says nothing of the one collection that it reaches.
     # @rbs writes: Array[Reassigned::LocalWrite]
@@ -120,6 +143,15 @@ module Sigfactory
     attr_reader defs: Set[[ String, Integer ]]
 
     attr_reader lines: Set[[ String, Integer ]]
+
+    # Each def that reads a changed collection, by its first line, which a
+    # note of its collections' types may let go (Widened).
+    attr_reader doubtful: Hash[[ String, Integer ], Widened::Held]
+
+    # The holds without the defs the block names: their lines and their
+    # results.
+    # : () { ([String, Integer]) -> bool } -> [Set[[String, Integer]], Set[[String, Integer]]]
+    def without: () { ([ String, Integer ]) -> bool } -> [ Set[[ String, Integer ]], Set[[ String, Integer ]] ]
 
     # Whether the write of an instance variable on a line of a held def
     # stores a value the def's collections cannot reach (apart?). A line
@@ -235,6 +267,14 @@ module Sigfactory
     # @rbs exposed: Set[String]
     # : (Array[Assigned::Def], ?Set[String]) -> Set[String]
     def scan: (Array[Assigned::Def], ?Set[String]) -> Set[String]
+
+    # A class is scanned twice, and two defs may open on one line, which no
+    # row of the checker tells apart.
+    # : (Assigned::Def, Set[String], bool) -> void
+    def doubt: (Assigned::Def, Set[String], bool) -> void
+
+    # : (Widened::Held) -> Array[[String, Integer]]
+    def lines_of: (Widened::Held) -> Array[[ String, Integer ]]
 
     # @rbs names: Set[String]
     # @rbs edges: Array[[String, String]]

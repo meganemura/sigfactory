@@ -1501,6 +1501,30 @@ module Sigfactory
     # : (Array[Results::Result], Array[Results::Result], Hash[[String, String, bool], Array[Symbol]], Set[String]) -> Hash[[String, String, bool], String]
     def records_given: (Array[Results::Result], Array[Results::Result], Hash[[ String, String, bool ], Array[Symbol]], Set[String]) -> Hash[[ String, String, bool ], String]
 
+    # The results with a record for each def of the rule that is untyped only
+    # because one of its values is (RecordEnds.known). A rule that holds the
+    # def's result back comes after this.
+    # @rbs project: Project | ScarpProject
+    # @rbs results: Array[Results::Result]
+    # @rbs sure: Hash[[String, Integer, String], Set[Symbol]]
+    # : (Project | ScarpProject, Array[Results::Result], Hash[[String, Integer, String], Set[Symbol]]) -> Array[Results::Result]
+    def with_known_keys: (Project | ScarpProject, Array[Results::Result], Hash[[ String, Integer, String ], Set[Symbol]]) -> Array[Results::Result]
+
+    # Whether the code may change a hash that something still holds as the
+    # record. A record that a call takes stands only where no other value of
+    # its type can be the same hash.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs kept: Array[Results::Assignment]
+    # @rbs writes: Array[Reassigned::LocalWrite]
+    # @rbs results: Array[Results::Result]
+    # @rbs keyed: Hash[[String, Integer, String], Array[Symbol]]
+    # @rbs handed: Hash[String, RecordEnds::Handed]
+    # @rbs own: Hash[String, Array[String]]
+    # @rbs stored: Set[String]
+    # @rbs scopes: Hash[String, Array[TupleEnds::Scope]]
+    # : (Array[Parameters::Call], Array[Results::Assignment], Array[Reassigned::LocalWrite], Array[Results::Result], Hash[[String, Integer, String], Array[Symbol]], Hash[String, RecordEnds::Handed], Hash[String, Array[String]], Set[String], Hash[String, Array[TupleEnds::Scope]]) -> ^(String) -> bool
+    def record_changes: (Array[Parameters::Call], Array[Results::Assignment], Array[Reassigned::LocalWrite], Array[Results::Result], Hash[[ String, Integer, String ], Array[Symbol]], Hash[String, RecordEnds::Handed], Hash[String, Array[String]], Set[String], Hash[String, Array[TupleEnds::Scope]]) -> ^(String) -> bool
+
     # The results of a round with one record for each method typed as one. A
     # method whose hash may change after a caller has it is untyped again.
     # @rbs results: Array[Results::Result]
