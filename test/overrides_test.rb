@@ -51,6 +51,29 @@ class OverridesTest < Minitest::Test
     assert_nil found.place("title", true, ->(_) { true }, ->(owner) { owner == "Late" })
   end
 
+  # A member that a call names stands on the class it makes, ahead of a
+  # module that the class mixes in.
+  def test_a_member_of_a_made_class_has_a_place
+    member = ->(code, name: "title") { overrides(code).place(name, false, ->(_) { false }, ->(owner) { owner == "Tag" })&.delete_suffix(" of the class made at lib/late.rb:1") }
+    ["Tag = Struct.new(:title) { include Lab }", "Tag = Struct.new(\"Tag\", :size, :title) { include Lab }", "Tag = Data.define(:title) { include Lab }", "Tag ||= Struct.new(:title)",
+     "class Tag < Struct.new(:title) { include Lab }\nend", "Tag = maker(:title) { include Lab }", "Tag = Struct.new(*names)", "Struct.new(:title) { include Lab }", "Struct.new(:title).include(Lab)"].each do |code|
+      assert_equal "the member title", member.(code), code
+    end
+    # The module answers ahead of a parent's member, and no text gives the
+    # member of a class that nothing names a module.
+    ["class Tag < Struct.new(:title)\n  include Lab\nend", "Tag = Struct.new(:size) { include Lab }", "Tag = Class.new(Box) { include Lab }", "Other = Struct.new(:title)", "Tag = Data.define"].each { assert_nil member.(_1), _1 }
+    assert_nil overrides("Tag = Struct.new(:title)").place("title", true, ->(_) { false }, ->(_) { true })
+  end
+
+  # A method taken as an object may run on an object without its module.
+  def test_a_method_taken_as_an_object_has_a_place
+    ["Lab.instance_method(:title).bind_call(box)", "Lab.public_instance_method('title')"].each do |code|
+      assert_equal ["lib/late.rb:1", nil], %w[title size].map { |name| overrides(code).taken(name) }, code
+    end
+    ["Lab.instance_method(name)", "box.method(:size).unbind", "Lab.send(:instance_method, name)", "take(:unbind)"].each { assert_equal "lib/late.rb:1", overrides(_1).taken("title"), _1 }
+    ["box.method(:title).call", "# instance_method", "\"\\xFF\\xD8\"; include Lab"].each { assert_nil overrides(_1).taken("title"), _1 }
+  end
+
   # A block may run on any class that its call is given or makes.
   def test_a_def_in_a_block_of_an_unknown_call_may_define_on_any_class
     owners = ->(code) { Sigfactory::Redefined.definitions({ "lib/late.rb" => code }).find { _1.names == ["title"] }.owners }

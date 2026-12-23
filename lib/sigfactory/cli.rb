@@ -17,12 +17,14 @@ require_relative "workspace"
 require_relative "presented"
 require_relative "project"
 require_relative "line_advice"
-require_relative "ranged_rand"
+require_relative "open_structs"
 require_relative "past_columns"
+require_relative "ranged_rand"
 require_relative "required_constants"
 require_relative "scarp_project"
 require_relative "stats"
 require_relative "unsaved"
+require_relative "wrapped_lists"
 
 module Sigfactory
   # The sigfactory command, run from the app root. It prints to the given IOs
@@ -1124,9 +1126,10 @@ module Sigfactory
       explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) })
     end
 
-    # What the checker says of the files, without the refusals of a nil that
-    # a test of the app rules out where the checker does not follow the
-    # test: it reads the files again with what the test says of the reader
+    # What the checker says of the files, without the refusals of a call on an
+    # element of `Array(value)` with an untyped value (WrappedLists), and of a
+    # nil that a test of the app rules out where the checker does not follow
+    # the test: it reads the files again with what the test says of the reader
     # written out in front of it (ReaderTests).
     # @rbs project: Project
     # @rbs facts: Facts
@@ -1135,6 +1138,12 @@ module Sigfactory
     #: (Project, Facts, Array[String], untyped: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def checked(project, facts, paths, untyped:)
       found = without_ranged_rand(project, project.diagnostics(paths, untyped: untyped), paths)
+      if found.any? { |diagnostic,| WrappedLists.speaks?(diagnostic) }
+        # Tests that the check leaves out run in no process of the app.
+        files = ruby_texts(project)
+        lists = WrappedLists.new(project.calls(paths), Assigned.run(@workspace.other_texts(files.keys)).merge(files)) { text_of(_1) }
+        found = found.reject { |diagnostic,| lists.element?(diagnostic) }
+      end
       rows = found.map(&:first)
       return found if rows.none? { ReaderTests.nil?(_1) }
 
@@ -1313,7 +1322,8 @@ module Sigfactory
     # What the project gave for the paths, each diagnostic in the model's
     # words where the facts explain it, with the denied claims among them.
     # A migration's refusal that stands on past columns alone is left out,
-    # and so is a constant that the file's own require brings.
+    # and so is a constant that the file's own require brings, and a keyword
+    # that OpenStruct takes.
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
@@ -1325,8 +1335,9 @@ module Sigfactory
       reached = unsaved.map(&:reached)
       required = RequiredConstants.new(facts, -> { @workspace.other_texts([]) }) { text_of(_1) }
       joined = JoinedTables.new(facts) { text_of(_1) }
+      structs = OpenStructs.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
       kept = presented(checked, facts)
-             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) }
+             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
       found = kept.map do |diagnostic, call|
         call ? Diagnosis.rewrite(diagnostic, call, facts, Unsaved.around(diagnostic.path, diagnostic.line, reached)) : diagnostic
@@ -1442,7 +1453,7 @@ module Sigfactory
       written = open.to_set { claimed(_1) }
       closed.each { |claim| methods[claimed(claim)]&.parameters&.each { settled << "#{claimed(claim)} #{_1.name}" } }
       advice = LineAdvice.new(texts, calls: project.calls(project.checked_files.select { _1.end_with?(".rb") }), methods:, results:, written:, settled:)
-      rows = advice.rows
+      rows = advice.rows(project.classes_answering(advice.asks.values.uniq))
       rows.each { |row| @out.puts(json ? JSON.generate(row.to_h) : row.to_s) }
       @err.puts "#{count(rows.sum(&:count), "call")} of #{advice.untyped_calls} with an untyped receiver lead back to a parameter; " \
                 "each count is the most a line can settle, since a call may meet the next untyped value behind it"

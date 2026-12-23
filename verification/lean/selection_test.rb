@@ -83,6 +83,44 @@ class SelectionTest < Minitest::Test
     assert_includes covered, "Comment::ActiveRecord_Relation#one?"
   end
 
+  def test_registry_after_a_late_column_change
+    writes = { Sigfactory::Signatures.changed_key("Order", "placed_at") => "app/models/installer.rb" }
+    writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped, written: writes)
+    column = ->(model) { model.attributes.find { _1.name == "placed_at" } }
+    refute_nil column.call(writer.observed_facts.model("Order")).writes
+    assert_nil column.call(writer.model_for("Order")).writes
+    shapes = compare(writer).fetch(:registry_shapes)
+    assert_includes shapes, "Order#update_columns"
+    assert_includes shapes, "Order#update"
+  end
+
+  # The file leaves untyped what a module may answer in place of the def a
+  # contract read, and what a relation of another class answers. The
+  # selection has to say so first: a type that it keeps and the file does
+  # not hold stops the whole check. One shop holds the three forms, as
+  # each run of Lean takes long: a default scope that extends, an all of
+  # the app's own, and a collection with disable_joins.
+  def test_shop_with_relations_that_a_module_may_extend
+    models = Shop.facts.models.map do |model|
+      case model.name
+      when "GiftCoupon" then model.with(untyped: model.untyped + [F::Untyped.new(subject: "grouped relation", reason: "its default scope calls extending", fix: nil, library: nil)])
+      when "Order" then model.with(associations: model.associations.map { _1.name == "line_items" ? _1.with(disable_joins: true) : _1 })
+      else model
+      end
+    end
+    all = F::Method.new(name: "all", singleton: true, visibility: "public", parameters: [])
+    namespaces = Shop.facts.namespaces.map { _1.name == "Comment" ? _1.with(defined_methods: _1.defined_methods + [all]) : _1 }
+    facts = Shop.facts.with(models:, namespaces:)
+    covered = compare(Observed.new(facts, Shop.declarations, Shop.outlines, C.shipped)).fetch(:verified)
+    %w[GiftCoupon Comment].each do |name|
+      refute_includes covered, "#{name}::<<self#find_each"
+      refute_includes covered, "#{name}::ActiveRecord_Relation#find_each"
+    end
+    refute_includes covered, "LineItem::<<self#in_batches"
+    assert_includes covered, "Order::<<self#find_each"
+    assert_includes covered, "Order::ActiveRecord_Relation#find_each"
+  end
+
   def test_record_include_must_belong_to_the_same_model
     writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped)
     files = writer.files

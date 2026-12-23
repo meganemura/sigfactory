@@ -31,12 +31,32 @@ module Sigfactory
     ASSERTIONS_FILE = "activesupport lib/active_support/testing/assertions.rb" #: String
 
     # A text with none of these takes no Binding, so it is not parsed.
-    MAY = /\bbinding\b|\bset_trace_func\b/n #: Regexp
+    MAY = /\bbinding\b|_trace_func\b/n #: Regexp
 
+    # The calls whose handler gets the Binding of each line that runs.
+    TRACES = %i[set_trace_func add_trace_func].freeze #: Array[Symbol]
+
+    # The calls that run a string in the frame they stand in.
+    EVALS = %i[eval instance_eval class_eval module_eval].freeze #: Array[Symbol]
+
+    # The calls that open a class for the block they take.
+    OPENS = %i[class_eval class_exec module_eval module_exec define_method].freeze #: Array[Symbol]
+
+    # What a string of code may call to write a local with no write of its
+    # own, by a call or by a name.
+    RUNS = (EVALS + TRACES + %i[binding local_variable_set]).freeze #: Array[Symbol]
+
+    # The calls that take the name of the method to call.
+    BY_NAME = %i[send public_send __send__ try try! method public_method instance_method public_instance_method singleton_method].freeze #: Array[Symbol]
+
+    # procs names the classes and modules whose methods a Proc answers. A
+    # bare `binding` in one of those may be the frame of a caller's block,
+    # and only the booted app knows them all.
     # @rbs text: String
     # @rbs asserts: bool
-    #: (String, ?asserts: bool) -> Integer?
-    def self.writer(text, asserts: false)
+    # @rbs procs: Array[String]
+    #: (String, ?asserts: bool, ?procs: Array[String]) -> Integer?
+    def self.writer(text, asserts: false, procs: ["Proc"])
       return nil unless text.b.match?(MAY)
 
       result = Prism.parse(text)
@@ -44,25 +64,41 @@ module Sigfactory
       return nil unless result.success?
 
       quiet = Set.new.compare_by_identity #: Set[Prism::Node]
-      queue = [[result.value, false]] #: Array[[Prism::Node, bool]]
-      while (node, in_proc = queue.shift)
-        in_proc = proc?(node) if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+      # A Binding answers what a refinement or a method_missing gives it.
+      closed = Binding.instance_method(:method_missing).owner == BasicObject && !result.value.breadth_first_search { |node| node.is_a?(Prism::CallNode) && node.name == :refine && constant(node.arguments&.arguments&.first) == "Binding" }
+      queue = [[result.value, false, []]] #: Array[[Prism::Node, bool, Array[String]]]
+      while (node, in_proc, nesting = queue.shift)
+        if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+          in_proc = proc?(node, nesting, procs)
+          nesting = [*nesting, constant(node.constant_path).to_s]
+        elsif (node.is_a?(Prism::SingletonClassNode) && other?(node.expression)) || (node.is_a?(Prism::DefNode) && other?(node.receiver))
+          in_proc = true
+        end
         case node
         when Prism::IfNode, Prism::UnlessNode then quiet.merge(tested(node.predicate))
+        when Prism::BlockArgumentNode then return node.location.start_line if named?(node.expression)
+        when Prism::AliasMethodNode then return node.location.start_line if named?(node.old_name)
         when Prism::CallNode
           receiver = node.receiver
+          block = node.block
+          return node.location.start_line if handed(node).any? { named?(_1) }
+
+          if block.is_a?(Prism::BlockNode) && opens?(node, procs)
+            queue << [block, true, nesting]
+            quiet << block
+          end
           # A name a Binding does not answer raises on one, so the value is
           # another object that has a binding of its own, as a parser's is.
-          if receiver && (READS.include?(node.name) || !Binding.method_defined?(node.name) || (node.name == :eval && reads?(node.arguments&.arguments&.first))) then quiet << receiver
+          if receiver && (READS.include?(node.name) || (closed && !Binding.method_defined?(node.name)) || (node.name == :eval && reads?(node.arguments&.arguments&.first))) then quiet << receiver
           elsif node.name == :eval && (receiver.nil? || receiver.slice == "Kernel")
             code, frame = node.arguments&.arguments
             quiet << frame if frame && (asserts || reads?(code))
           elsif asserts && node.name == :_expression_to_callable
             quiet.merge(node.arguments&.arguments || [])
           end
-          return node.location.start_line if (node.name == :set_trace_func && !drops?(node.arguments&.arguments&.first, result.value)) || (gives?(node, in_proc) && !quiet.include?(node))
+          return node.location.start_line if (TRACES.include?(node.name) && !drops?(node.arguments&.arguments&.first, result.value)) || (gives?(node, in_proc) && !quiet.include?(node))
         end
-        node.compact_child_nodes.each { queue << [_1, in_proc] }
+        node.compact_child_nodes.each { queue << [_1, in_proc, nesting] unless _1.is_a?(Prism::BlockNode) && quiet.include?(_1) }
       end
       nil
     end
@@ -89,7 +125,7 @@ module Sigfactory
     # What gives a trace's Binding, its fifth value, on without its name.
     HANDS_ON = [Prism::ForwardingSuperNode, Prism::NumberedParametersNode, Prism::ItParametersNode].freeze #: Array[singleton(Prism::Node)]
 
-    # Whether set_trace_func gets a handler that never reads the Binding it
+    # Whether a trace gets a handler that never reads the Binding it
     # is called with: nil, which ends a trace, a lambda, or a method that the
     # text defines, as in `set_trace_func method(:trace).to_proc`.
     # @rbs handler: Prism::Node?
@@ -116,7 +152,7 @@ module Sigfactory
     #: (Prism::Node?, Prism::Node?) -> bool
     def self.ignores?(parameters, body)
       parameters = parameters.parameters if parameters.is_a?(Prism::BlockParametersNode)
-      return false if HANDS_ON.any? { parameters.is_a?(_1) }
+      return false if HANDS_ON.any? { parameters.is_a?(_1) } || (parameters.is_a?(Prism::ParametersNode) && parameters.keyword_rest.is_a?(Prism::ForwardingParameterNode))
       return true if parameters.nil? || body.nil?
       return false unless parameters.is_a?(Prism::ParametersNode) && parameters.rest.nil? && parameters.optionals.empty? && parameters.posts.empty?
 
@@ -128,9 +164,80 @@ module Sigfactory
       body.breadth_first_search { |node| (node.is_a?(Prism::LocalVariableReadNode) && node.name == frame.name) || HANDS_ON.any? { node.is_a?(_1) } || (node.is_a?(Prism::CallNode) && %i[binding eval].include?(node.name)) }.nil?
     end
 
+    # Whether a Proc may answer the methods of the class or the module. A
+    # path may start at any class around it.
     # @rbs node: Prism::ClassNode | Prism::ModuleNode
-    #: (Prism::ClassNode | Prism::ModuleNode) -> bool
-    def self.proc?(node) = node.constant_path.slice.delete_prefix("::") == "Proc"
+    # @rbs nesting: Array[String]
+    # @rbs procs: Array[String]
+    #: (Prism::ClassNode | Prism::ModuleNode, Array[String], Array[String]) -> bool
+    def self.proc?(node, nesting, procs)
+      name = constant(node.constant_path).to_s
+      return true if node.is_a?(Prism::ClassNode) && constant(node.superclass) == "Proc"
+
+      (0..nesting.size).any? { |size| procs.include?([*nesting.first(size), name].join("::")) }
+    end
+
+    # Whether a symbol or a string is the name `binding`.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.named?(node) = (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped.b == "binding"
+
+    # The arguments of a call that name a method it calls, or makes another
+    # method call. Any other use of the word, as in a lexer's list of
+    # Ruby's own methods or the name of an option, is data.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::Node]
+    def self.handed(node)
+      arguments = node.arguments&.arguments || []
+      return arguments.first(1) if BY_NAME.include?(node.name)
+
+      case node.name
+      when :alias_method then arguments.drop(1)
+      when :delegate, :instance_delegate, :single_delegate then arguments.flat_map { delegated(_1) }
+      # The first name is what the calls go to.
+      when :def_delegator, :def_delegators, :def_instance_delegator, :def_instance_delegators, :def_single_delegator, :def_single_delegators then arguments.drop(1).first(node.name.end_with?("s") ? arguments.size : 1)
+      else [] #: Array[Prism::Node]
+      end
+    end
+
+    # The names in an argument of a delegation: Active Support takes them one
+    # by one, and Forwardable as the key of the object they go to, alone or
+    # in a list.
+    # @rbs argument: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.delegated(argument)
+      return [argument] unless argument.is_a?(Prism::KeywordHashNode) || argument.is_a?(Prism::HashNode)
+
+      argument.elements.flat_map do |pair|
+        key = pair.key if pair.is_a?(Prism::AssocNode)
+        key.is_a?(Prism::ArrayNode) ? key.elements : [key].compact
+      end
+    end
+
+    # Whether the block of the call defines methods that a Proc answers. A
+    # block or a string that runs on an object with instance_eval is not asked:
+    # Rack and Sprockets take a binding so, of an object of their own.
+    # @rbs node: Prism::CallNode
+    # @rbs procs: Array[String]
+    #: (Prism::CallNode, Array[String]) -> bool
+    def self.opens?(node, procs)
+      return procs.include?(constant(node.receiver).to_s) if OPENS.include?(node.name)
+
+      node.name == :refine && procs.include?(constant(node.arguments&.arguments&.first).to_s)
+    end
+
+    # Whether an object that code runs on may be a Proc the caller made: it
+    # is no constant and not the text's own self.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def self.other?(node) = !(node.nil? || node.is_a?(Prism::SelfNode) || constant(node))
+
+    # The path of a constant as written, with no `::` in front.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> String?
+    def self.constant(node)
+      node.slice.delete_prefix("::") if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+    end
 
     # Whether an argument of one of ASSERTIONS may hand it a string that
     # writes a local: a list or a hash holds several, and a lambda runs in
@@ -163,8 +270,11 @@ module Sigfactory
         when Prism::LocalVariableWriteNode, Prism::LocalVariableOperatorWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode,
              Prism::LocalVariableTargetNode
           return false
+        when Prism::SymbolNode, Prism::StringNode
+          return false if RUNS.any? { _1.name == node.unescaped.b }
         when Prism::CallNode
-          return false if %i[binding eval instance_eval local_variable_set send public_send __send__].include?(node.name)
+          name = node.arguments&.arguments&.first
+          return false if RUNS.include?(node.name) || (BY_NAME.include?(node.name) && !name.is_a?(Prism::SymbolNode) && !name.is_a?(Prism::StringNode))
         end
         queue.concat(node.compact_child_nodes)
       end

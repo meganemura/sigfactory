@@ -31,6 +31,42 @@ class BindingUsesTest < Minitest::Test
     ].each { assert_nil Uses.writer(_1), _1 }
   end
 
+  def test_the_name_binding_handed_to_what_calls_it_counts
+    [
+      "block.send(:binding)", "block.public_send(\"binding\")", "block.method(:binding).call", "Proc.instance_method(:binding).bind_call(block)", "blocks.map(&:binding)",
+      "alias_method :frame, :binding", "alias frame binding", "def_delegators :@block, :call, :binding", "def_delegator :@block, :binding, :frame", "delegate :binding, to: :block",
+      "instance_delegate %i[call binding] => :@block", "delegate binding: :@block", "def_single_delegator :Block, :binding"
+    ].each { assert Uses.writer(_1), _1 }
+    # The word as data, and a method of the name that a text makes.
+    [
+      "words = %w[abort binding catch]", "class_option :binding, type: :string", "return unless name == :binding", "attr_reader :binding", "alias binding frame", "alias_method :binding, :frame",
+      "def_delegators :binding, :bind", "def_delegator :@block, :frame, :binding", "block.send(:call, :binding)", "context.instance_eval('binding')", "builder.instance_eval { binding }"
+    ].each { assert_nil Uses.writer(_1), _1 }
+  end
+
+  def test_a_bare_binding_in_a_method_that_a_proc_answers_counts
+    [
+      "class Kept < Proc\n  def frame = binding\nend", "Proc.class_eval do\n  def frame = binding\nend", "Proc.define_method(:frame) { binding }",
+      "refine Proc do\n  def frame = binding\nend", "def block.frame = binding", "class << block\n  def frame = binding\nend"
+    ].each { assert Uses.writer(_1), _1 }
+    ["def self.frame = binding", "class << self\n  def frame = binding\nend", "Box.class_eval do\n  def frame = binding\nend"].each { assert_nil Uses.writer(_1), _1 }
+
+    # Which modules a Proc includes is the booted app's to say.
+    text = "module Lib\n  module Frame\n    def frame = binding\n  end\nend\n"
+    assert_nil Uses.writer(text)
+    assert_equal 3, Uses.writer(text, procs: ["Lib::Frame", "Proc"])
+    assert_nil Uses.writer(text, procs: ["Other::Frame", "Proc"])
+  end
+
+  def test_a_string_of_code_that_runs_another_and_a_trace_of_a_thread_count
+    [
+      "block.binding.eval(\"Object.class_eval('size = nil')\")", "block.binding.eval(\"method(:eval)\")", "block.binding.eval(\"send(name, 1)\")",
+      "Thread.current.add_trace_func(proc { |event, file, line, id, frame, owner| keep(frame) })", "def trace(...) = keep(...)\nset_trace_func(method(:trace).to_proc)",
+      "refine Binding do\n  def put(name, value) = local_variable_set(name, value)\nend\nblock.binding.put(:size, nil)"
+    ].each { assert Uses.writer(_1), _1 }
+    assert_nil Uses.writer("block.binding.eval(\"send(:name)\")")
+  end
+
   # Active Support's assertions run a string of the caller's own text.
   def test_the_assertions_file_is_read_where_its_strings_stand
     text = "def assert_difference(expression, &block)\n  before = eval(expression, block.binding)\nend\n"

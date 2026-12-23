@@ -70,9 +70,15 @@ module Sigfactory
     # reaches a Binding at most, and another one has to write through it,
     # with an argument: the texts count where they hold both.
     # @rbs texts: Hash[String, String]
+    # numbers says that every `id` of the app is a number (numbers?).
     # @rbs unread: Array[String]
-    # : (Hash[String, String], ?Array[String]) -> String?
-    def self.anywhere: (Hash[String, String], ?Array[String]) -> String?
+    # @rbs numbers: bool
+    # : (Hash[String, String], ?Array[String], ?numbers: bool) -> String?
+    def self.anywhere: (Hash[String, String], ?Array[String], ?numbers: bool) -> String?
+
+    # Whether a text may put an id into the code of an assertion.
+    # : (String) -> bool
+    def self.puts_id?: (String) -> bool
 
     # A text with none of these has no call or name that counts.
     MAY: Regexp
@@ -86,8 +92,66 @@ module Sigfactory
     # first call that may give one by a computed name, and of the first that
     # may write through one.
     # @rbs tree: Prism::Node
-    # : (Prism::Node) -> [Integer?, Integer?, Integer?]
-    def self.reach: (Prism::Node) -> [ Integer?, Integer?, Integer? ]
+    # @rbs numbers: bool
+    # : (Prism::Node, bool) -> [Integer?, Integer?, Integer?]
+    def self.reach: (Prism::Node, bool) -> [ Integer?, Integer?, Integer? ]
+
+    # Whether one of Active Support's assertions gets a string that may write
+    # a local.
+    # : (Prism::CallNode) -> bool
+    def self.asserts?: (Prism::CallNode) -> bool
+
+    # Whether that string runs in a frame of the text that holds the call,
+    # and nothing in it can reach another: the assertion runs it in the
+    # frame of its block, which is written out here. What is put into the
+    # string is code too, and a String there may ask any Proc for its
+    # binding, so each part has to be a number or a literal.
+    # @rbs node: Prism::CallNode
+    # @rbs numbers: bool
+    # : (Prism::CallNode, bool) -> bool
+    def self.own_frame?: (Prism::CallNode, bool) -> bool
+
+    # Whether what one `#{}` holds is a number: an Integer written there, or
+    # the id of something where every id of the app is one.
+    # @rbs body: Array[Prism::Node]?
+    # @rbs numbers: bool
+    # : (Array[Prism::Node]?, bool) -> bool
+    def self.number?: (Array[Prism::Node]?, bool) -> bool
+
+    # The types of a key that casts whatever it is given to an Integer.
+    INTEGERS: Array[String]
+
+    # The calls that give an object an `id` with no def of it.
+    MEMBERS: Array[String]
+
+    # And the calls of the test libraries that give one its answers.
+    ANSWERS: Array[Symbol]
+
+    # A text with none of these gives no object an `id` but by a def.
+    MAKES: Regexp
+
+    # What a text no one parsed, as a template or a file of words, holds
+    # where it may give an object an `id`.
+    DEFINES: Regexp
+
+    # Whether every `id` that the texts may call gives a number: each
+    # model's key is an integer, no text defines the name or may define one
+    # it does not spell, and none hands it to a call that makes members or
+    # answers for a test.
+    # @rbs texts: Hash[String, String]
+    # @rbs models: Array[Facts::Model]
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs unread: Array[String]
+    # : (Hash[String, String], Array[Facts::Model], Array[Redefined::Definition], ?Array[String]) -> bool
+    def self.numbers?: (Hash[String, String], Array[Facts::Model], Array[Redefined::Definition], ?Array[String]) -> bool
+
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.gives_id?: (Prism::CallNode) -> bool
+
+    # The strings of code an assertion's first argument holds.
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.strings: (Prism::Node?) -> Array[Prism::Node]
 
     # Whether a symbol or a string is one of the names, or holds code that
     # calls one. Prose with the word, as "key binding", does not count.
@@ -99,8 +163,9 @@ module Sigfactory
     def self.computed?: (Prism::Node?) -> bool
 
     # The defs of a text whose locals may be written so: each one that reads
-    # a local where place says that any frame may be, and otherwise each
-    # one that runs a string in its own frame.
+    # a local where place says that any frame may be, or where an assertion of
+    # the text runs a string in a frame of the text, and otherwise each one
+    # that runs a string in its own frame.
     # @rbs text: String
     # @rbs place: String?
     # : (String, String?) -> Found
@@ -115,10 +180,6 @@ module Sigfactory
     # @rbs body: Prism::Node
     # : (Prism::Node) -> Integer?
     def self.runs_string: (Prism::Node) -> Integer?
-
-    # Whether a string is written out and writes no local.
-    # : (Prism::Node) -> bool
-    def self.harmless?: (Prism::Node) -> bool
 
     # Whether the def reads a local or a parameter of its own, with the
     # first lines of the calls and writes around each read put in lines.
