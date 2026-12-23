@@ -90,6 +90,35 @@ class ClassStateTest < Minitest::Test
     end
   end
 
+  def test_a_collection_that_a_class_keeps_stays_untyped
+    ["::Array[::Integer]", "::Hash[::Symbol, untyped]", "[::Integer, ::String]"].each do |type|
+      row = decided(OWN, [write(2, type)])
+      assert_nil row.type, type
+      assert_match(/holds a collection/, row.reason)
+    end
+    assert_equal "::Array[untyped] | nil", decided(OWN, [write(2, "::Array[untyped]")]).type
+  end
+
+  def test_a_class_below_one_of_a_library_keeps_the_row
+    ours = { "Crate" => "Box", "Box" => nil }
+    [
+      [ours, {}, true],
+      [ours, { "Box" => ["Comparable"] }, true],
+      [ours, { "Box" => ["Kept"] }, true],
+      [ours, { "Box" => ["ActiveModel::Model"] }, false],
+      [{ "Crate" => "ActiveRecord::Base" }, {}, false]
+    ].each do |parents, mixins, typed|
+      hierarchy = Sigfactory::Receivers.hierarchy(parents:, modules: Set["Kept"], mixins:)
+      row = ClassState.decide([row("::Crate")], [write(2, "::Integer")], ClassState.scan({ "a.rb" => OWN }), sets: [NO_SETS], any_writer: false, hierarchy:).first
+      assert_equal typed, !row.type.nil?, [parents, mixins].inspect
+    end
+  end
+
+  def test_a_template_that_names_the_variable_keeps_the_row
+    scan = ClassState.scan({ "a.rb" => OWN }, raw: ["<% Crate.instance_exec { @x = 's' } %>"])
+    assert_nil ClassState.decide([row("::Crate")], [write(2, "::Integer")], scan, sets: [NO_SETS], any_writer: false).first.type
+  end
+
   def test_a_write_on_a_class_reaches_what_a_class_answers_as_an_object
     parents = { "Crate" => nil, "Box" => nil, "Kind" => "Module" }
     hierarchy = Receivers::Hierarchy.new(parents:, modules: Set["Sets", "Apart"], mixins: { "Box" => ["Apart"] }, hosts: { "Sets" => ["Crate"], "Apart" => ["Box"] },

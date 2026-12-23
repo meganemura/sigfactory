@@ -36,9 +36,20 @@ module Sigfactory
     # in front, as ActiveSupport::Concern does (@_included_block).
     KEPT: Regexp
 
+    # A type that says what a collection holds. CollectionFlow follows the
+    # objects' variables alone, so a list that a class keeps and that grows
+    # later would keep the type of its first elements.
+    ELEMENTS: Regexp
+
+    # The modules of Ruby's own that write no variable.
+    PLAIN: Array[String]
+
+    # raw are texts that are not read as Ruby, such as a template's own: each
+    # variable's name in one counts as spelled.
     # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Scan
-    def self.scan: (Hash[String, String]) -> Scan
+    # @rbs raw: Array[String]
+    # : (Hash[String, String], ?raw: Array[String]) -> Scan
+    def self.scan: (Hash[String, String], ?raw: Array[String]) -> Scan
 
     # Where a child stands. A class statement starts anew wherever it is, a
     # def in a def is a method of another object's class, and a block keeps
@@ -63,8 +74,19 @@ module Sigfactory
     # @rbs scan: Scan
     # @rbs sets: Array[[Hash[String, String], String?, Hash[[String, String?], String]]]
     # @rbs any_writer: bool
-    # : (Array[Results::Variable], Array[Results::Assignment], Scan, sets: Array[[Hash[String, String], String?, Hash[[String, String?], String]]], any_writer: bool) -> Array[Results::Variable]
-    def self.decide: (Array[Results::Variable], Array[Results::Assignment], Scan, sets: Array[[ Hash[String, String], String?, Hash[[ String, String? ], String] ]], any_writer: bool) -> Array[Results::Variable]
+    # @rbs hierarchy: Receivers::Hierarchy?
+    # : (Array[Results::Variable], Array[Results::Assignment], Scan, sets: Array[[Hash[String, String], String?, Hash[[String, String?], String]]], any_writer: bool, ?hierarchy: Receivers::Hierarchy?) -> Array[Results::Variable]
+    def self.decide: (Array[Results::Variable], Array[Results::Assignment], Scan, sets: Array[[ Hash[String, String], String?, Hash[[ String, String? ], String] ]], any_writer: bool, ?hierarchy: Receivers::Hierarchy?) -> Array[Results::Variable]
+
+    # Whether a superclass or a module of the class or module comes from
+    # outside the texts. Its methods run on the class too and may write a
+    # variable of the same name there, as Active Record does @content_columns
+    # and Action Controller @controller_name, in a text sigfactory does not
+    # read.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs name: String
+    # : (Receivers::Hierarchy, String) -> bool
+    def self.outside?: (Receivers::Hierarchy, String) -> bool
 
     # A class is an object too: a method that Object, Module, or Kernel
     # gives runs on it, and so does one of a module it extends. So a

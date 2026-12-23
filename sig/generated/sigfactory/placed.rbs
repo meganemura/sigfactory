@@ -43,6 +43,9 @@ module Sigfactory
 
     MIXERS: Array[Symbol]
 
+    # The calls that run their block with their receiver as self.
+    RUNNERS: Array[Symbol]
+
     # Where a node stands. nesting: the full names of the namespaces around
     # it, innermost last. sure: a statement of the file or of a class body,
     # which runs once as the file loads. stray: the last name of the class
@@ -79,8 +82,15 @@ module Sigfactory
     # @rbs second: Set[String?]
     # @rbs booted: Set[String]
     # @rbs known: Hash[String, Set[Integer]]
-    # : (Hash[String, String], Receivers::Hierarchy, second: Set[String?], ?booted: Set[String], ?known: Hash[String, Set[Integer]]) -> Scan
-    def self.scan: (Hash[String, String], Receivers::Hierarchy, second: Set[String?], ?booted: Set[String], ?known: Hash[String, Set[Integer]]) -> Scan
+    # @rbs templates: Hash[String, String]
+    # : (Hash[String, String], Receivers::Hierarchy, second: Set[String?], ?booted: Set[String], ?known: Hash[String, Set[Integer]], ?templates: Hash[String, String]) -> Scan
+    def self.scan: (Hash[String, String], Receivers::Hierarchy, second: Set[String?], ?booted: Set[String], ?known: Hash[String, Set[Integer]], ?templates: Hash[String, String]) -> Scan
+
+    # The names of the variables that a block of instance_exec and its kind,
+    # on another receiver, writes in the text.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.handed: (String) -> Array[String]
 
     # The hierarchy with each unsettled superclass unknown, and with each
     # module open that a text may mix in unseen, the modules those mix in

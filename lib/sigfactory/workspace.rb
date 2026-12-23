@@ -3372,7 +3372,8 @@ module Sigfactory
       held = Workspace.held_defs(facts)
       booted = ran(facts)
       # What a class or a module holds itself.
-      class_state = ClassState.scan(facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h.merge(every_text))
+      templates = facts.templates.map { File.join(@root, _1.path) }.select { File.file?(_1) }.map { File.read(_1, encoding: "UTF-8").scrub }
+      class_state = ClassState.scan(facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h.merge(every_text), raw: templates)
       # The blocks that run with the self around them change what a write
       # reaches, and the checker's word on a call may change with a round.
       # @type var sets_of: ^(Hash[String, Set[Integer]]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
@@ -3395,7 +3396,7 @@ module Sigfactory
       mixins += renamed
       # What the booted app says of its classes stands; the rest is as the
       # texts settle it.
-      placed = Placed.scan(every_text, hierarchy, second: seconds, booted: facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name), known: shown)
+      placed = Placed.scan(every_text, hierarchy, templates: facts.templates.filter_map { |one| [one.path, one.code] if one.code }.to_h, second: seconds, booted: facts.read_from == "text" ? Set.new : facts.namespaces.to_set(&:name), known: shown)
       reached_hosts = Placed.loosened(Workspace.patched(hierarchy, facts), placed, mixins)
       # A macro whose names no text gives may make a writer of any variable
       # that a class holds itself, where its methods may run on a class.
@@ -3693,7 +3694,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         shown_writes = assignments.map { [_1.owner.to_s.delete_prefix("::"), _1.name, "#{_1.path}:#{_1.line}"] } + attributes.map { |owner, name| [owner.delete_prefix("::"), name, "an attribute writer of #{owner}"] } #: Array[[String, String, String]]
         variables = Placed.withdraw(variables, shown_writes, reached_hosts, placed)
         variables = ClassState.reached(variables, assignments, reached_hosts)
-        variables = ClassState.decide(variables, assignments, class_state, sets: [sets, ClassState.landing(reached_hosts, unshown)], any_writer:)
+        variables = ClassState.decide(variables, assignments, class_state, sets: [sets, ClassState.landing(reached_hosts, unshown)], any_writer:, hierarchy: reached_hosts)
         found = Results::Decisions.new(
           methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,

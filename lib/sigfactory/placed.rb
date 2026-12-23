@@ -38,6 +38,9 @@ module Sigfactory
 
     MIXERS = %i[include extend prepend].freeze #: Array[Symbol]
 
+    # The calls that run their block with their receiver as self.
+    RUNNERS = %i[instance_exec instance_eval class_exec class_eval module_exec module_eval].freeze #: Array[Symbol]
+
     # Where a node stands. nesting: the full names of the namespaces around
     # it, innermost last. sure: a statement of the file or of a class body,
     # which runs once as the file loads. stray: the last name of the class
@@ -62,9 +65,34 @@ module Sigfactory
     # @rbs second: Set[String?]
     # @rbs booted: Set[String]
     # @rbs known: Hash[String, Set[Integer]]
-    #: (Hash[String, String], Receivers::Hierarchy, second: Set[String?], ?booted: Set[String], ?known: Hash[String, Set[Integer]]) -> Scan
-    def self.scan(texts, hierarchy, second:, booted: Set.new, known: {})
-      Reader.new(texts, hierarchy, second, booted, known).scan
+    # @rbs templates: Hash[String, String]
+    #: (Hash[String, String], Receivers::Hierarchy, second: Set[String?], ?booted: Set[String], ?known: Hash[String, Set[Integer]], ?templates: Hash[String, String]) -> Scan
+    def self.scan(texts, hierarchy, second:, booted: Set.new, known: {}, templates: {})
+      found = Reader.new(texts, hierarchy, second, booted, known).scan
+      # A template writes on its view, but in the block of a call that runs
+      # it on another object.
+      written = templates.sort.flat_map { |path, code| handed(code).map { [_1, "a block in #{path}"] } }.to_h #: Hash[String, String]
+      found.with(loose: written.merge(found.loose))
+    end
+
+    # The names of the variables that a block of instance_exec and its kind,
+    # on another receiver, writes in the text.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.handed(text)
+      found = [] #: Array[String]
+      queue = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+      queue.each do |node, inside|
+        case node
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode,
+             Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+          found << node.name.to_s if inside
+        when Prism::CallNode
+          runs = !node.receiver.nil? && RUNNERS.include?(node.name)
+        end
+        node.compact_child_nodes.each { queue << [_1, inside || (runs == true && _1.is_a?(Prism::BlockNode))] }
+      end
+      found.uniq
     end
 
     # The hierarchy with each unsettled superclass unknown, and with each

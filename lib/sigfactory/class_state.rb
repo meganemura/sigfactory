@@ -33,9 +33,20 @@ module Sigfactory
     # in front, as ActiveSupport::Concern does (@_included_block).
     KEPT = /\A@(?:_|parent_name\z)/ #: Regexp
 
+    # A type that says what a collection holds. CollectionFlow follows the
+    # objects' variables alone, so a list that a class keeps and that grows
+    # later would keep the type of its first elements.
+    ELEMENTS = /\[(?!(?:untyped(?:, )?)+\])/ #: Regexp
+
+    # The modules of Ruby's own that write no variable.
+    PLAIN = %w[Comparable Enumerable Kernel].freeze #: Array[String]
+
+    # raw are texts that are not read as Ruby, such as a template's own: each
+    # variable's name in one counts as spelled.
     # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Scan
-    def self.scan(texts)
+    # @rbs raw: Array[String]
+    #: (Hash[String, String], ?raw: Array[String]) -> Scan
+    def self.scan(texts, raw: [])
       own = {} #: Hash[String, Set[[String, Integer]]]
       other = Set.new #: Set[String]
       spelled = Set.new #: Set[String]
@@ -61,6 +72,7 @@ module Sigfactory
           end
         end
       end
+      raw.each { |text| text.scan(/@(\w+)/) { spelled << $1.to_s } }
       Scan.new(own:, other:, spelled:)
     end
 
@@ -100,8 +112,9 @@ module Sigfactory
     # @rbs scan: Scan
     # @rbs sets: Array[[Hash[String, String], String?, Hash[[String, String?], String]]]
     # @rbs any_writer: bool
-    #: (Array[Results::Variable], Array[Results::Assignment], Scan, sets: Array[[Hash[String, String], String?, Hash[[String, String?], String]]], any_writer: bool) -> Array[Results::Variable]
-    def self.decide(variables, assignments, scan, sets:, any_writer:)
+    # @rbs hierarchy: Receivers::Hierarchy?
+    #: (Array[Results::Variable], Array[Results::Assignment], Scan, sets: Array[[Hash[String, String], String?, Hash[[String, String?], String]]], any_writer: bool, ?hierarchy: Receivers::Hierarchy?) -> Array[Results::Variable]
+    def self.decide(variables, assignments, scan, sets:, any_writer:, hierarchy: nil)
       return variables if any_writer || scan.own.empty?
 
       named = Set.new #: Set[String]
@@ -113,7 +126,7 @@ module Sigfactory
       end
       by_name = assignments.group_by(&:name)
       variables.map do |row|
-        next row if row.type || row.name.match?(KEPT) || named.include?(row.name)
+        next row if row.type || row.name.match?(KEPT) || named.include?(row.name) || (hierarchy && outside?(hierarchy, row.owner.delete_prefix("::")))
 
         places = scan.own[row.name] or next row
         next row if scan.other.include?(row.name) || scan.spelled.include?(row.name.delete_prefix("@"))
@@ -122,8 +135,32 @@ module Sigfactory
         next row unless writes.all? { _1.singleton && _1.owner == row.owner } && writes.to_set { [_1.path, _1.line] } == places
 
         type, reason = Results.variable(writes.map { _1.with(singleton: false, within: _1.within || "") }, false, false)
+        if type&.match?(ELEMENTS)
+          type = nil
+          reason = "it holds a collection, which code may change after the write, so sigfactory leaves it untyped"
+        end
         row.with(name: "self.#{row.name}", type: type, reason: reason)
       end
+    end
+
+    # Whether a superclass or a module of the class or module comes from
+    # outside the texts. Its methods run on the class too and may write a
+    # variable of the same name there, as Active Record does @content_columns
+    # and Action Controller @controller_name, in a text sigfactory does not
+    # read.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs name: String
+    #: (Receivers::Hierarchy, String) -> bool
+    def self.outside?(hierarchy, name)
+      seen = Set[name]
+      queue = [name]
+      while (one = queue.pop)
+        next if PLAIN.include?(one)
+        return true unless hierarchy.parents.key?(one) || hierarchy.modules.include?(one)
+
+        [hierarchy.parents[one], *hierarchy.mixins.fetch(one, [])].compact.each { queue << _1 if seen.add?(_1) }
+      end
+      false
     end
 
     # A class is an object too: a method that Object, Module, or Kernel
