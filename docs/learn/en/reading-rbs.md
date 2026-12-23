@@ -148,4 +148,6 @@ def name_was: () -> String?
 
 **Sora**: :ok:
 
-**Haru**: Then let's put it in your own app, in [the next chat](your-app.md).
+**Haru**: RBS has more to say than this. The [extra chats](bot-and-top.md) are about that, and they can wait.
+
+**Haru**: Let's put it in your own app, in [the next chat](your-app.md).

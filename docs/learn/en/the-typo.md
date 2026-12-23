@@ -114,6 +114,7 @@ flowchart TB
 | 6 to 8 | How sigfactory works |
 | 9 to 11 | Lean from zero, and what sigfactory proves with it |
 | 12 and 13 | How far it is today, and where it goes next |
+| Extras 1 to 5 | More of RBS, for when you want it |
 
 **Haru**: If you know RBS, or want to try it now, you can jump to [chat 4](your-app.md).
 If you want to decide whether to use it, read [chat 12](how-far.md) and [chat 13](the-road.md) after chat 4.
