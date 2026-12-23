@@ -223,6 +223,9 @@ module Sigfactory
     # `private :price` does not call price.
     VISIBILITY: Array[String]
 
+    # Calls that ask whether a method is there and hand it to nobody.
+    ASKING: Array[String]
+
     # The ones among them that open a private method to a receiver.
     PUBLISHING: Array[String]
 
@@ -592,6 +595,11 @@ module Sigfactory
     # : (Prism::CallNode) -> Array[String?]
     def self.run_words: (Prism::CallNode) -> Array[String?]
 
+    # Whether the node names one of the calls that run a string as code.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.evaluates?: (Prism::Node?) -> bool
+
     # The names that code in a string may call: each of its words, the names
     # of its calls, since the word of `self.price = 1` is not the name of the
     # method, and what its literals give once they are read.
@@ -599,7 +607,8 @@ module Sigfactory
     # : (String) -> Array[String?]
     def self.code_names: (String) -> Array[String?]
 
-    # Whether each name of a method that the call is given is a literal.
+    # Whether each name of a method that the call is given is a literal. One
+    # that is given none, as `request.method`, takes no name.
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> bool
     def self.named_plainly?: (Prism::CallNode) -> bool
