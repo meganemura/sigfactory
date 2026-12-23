@@ -812,6 +812,9 @@ module Sigfactory
     # declares: the text does not say whether `class ActiveSupport::TestCase`
     # in a test helper opens a class of a library or makes a new one, and
     # the booted app does.
+    # So is every class and module that only the app's own signature files
+    # declare: they may give a few methods of a library's class, and the
+    # booted app knows the rest.
     # So is every class and module that a contract's type names: the type
     # can be written only where the signatures know them. And so is the
     # owner of each method a contract types: a module that answers the
@@ -840,7 +843,8 @@ module Sigfactory
       mailer = outlines.any? { _1.superclass&.path&.delete_prefix("::") == Signatures::MAILER_BASE }
       library = mailer ? Signatures::LIBRARY_CLASSES + Signatures::MAILER_CLASSES : Signatures::LIBRARY_CLASSES
       named = library.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: _1, nesting: none) }
-      opened = outlined.reject { declared.declared?(_1) }.map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
+      own = declared.names.select { declared.own?(_1) }
+      opened = (outlined.reject { declared.declared?(_1) } | own).map { Facts::Reference.new(path: "::#{_1}", nesting: none) }
       members = @contracts.flat_map(&:typed)
       # A member made for each value of the app names its owner with a key,
       # such as a model of the app, which the app's own code already names.

@@ -238,12 +238,13 @@ module Sigfactory
     # what other signatures declare, such as sigfactory's own, which are not
     # among these declarations. A name that resolves to nothing, or to a
     # class or module alias, whose name is not the class's own, is claimed
-    # with no name, and so is every one in a file with directives.
+    # with no name, and so is one in a file with directives unless it is
+    # written from the top, as `::Order`, which no directive changes.
     # @rbs known: ^(String) -> bool
     #: (?^(String) -> bool) -> FalseSignatures::Claims
     def claims(known = ->(_) { false })
       relations = @written.map do |owner, how, written, context, at, directives|
-        name = directives ? nil : resolve(written, context, known)
+        name = directives && !written.absolute? ? nil : resolve(written, context, known)
         FalseSignatures::Claims::Relation.new(owner: owner, how: how, name: name, at: at)
       end
       FalseSignatures::Claims.new(namespaces: @namespaces, relations: relations, constants: @constants, methods: @methods)
@@ -258,6 +259,14 @@ module Sigfactory
     # @rbs name: String
     #: (String) -> bool
     def library?(name) = @library.include?(name)
+
+    # Whether the app's own signature files alone declare the name, and no
+    # library's do. They often give a few methods of a gem's class that has
+    # no signature of its own, so where a library defines the class, its
+    # other methods are missing from the signatures and not from the class.
+    # @rbs name: String
+    #: (String) -> bool
+    def own?(name) = declared?(name) && !library?(name) && !alias?(name)
 
     # Every class and module the declarations name.
     #: () -> Array[String]
