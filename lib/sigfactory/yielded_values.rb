@@ -33,6 +33,9 @@ module Sigfactory
     PAIRS = %w[each_with_index with_index each_with_object with_object].freeze #: Array[String]
     # The calls that hand the block what the enumerator yields as it is.
     HANDS = %w[all? any? collect collect_concat count each filter_map find_index flat_map map none? one? take_while to_h uniq].freeze #: Array[String]
+    # Those that give back what the enumerator yielded: the pairs, where
+    # `each_entry` would give the words alone.
+    KEEPS = %i[take_while uniq].freeze #: Array[Symbol]
     # Who defines them among Ruby's own classes, each with the names asked.
     OWNERS = %w[Array Enumerable Enumerator Hash Range Set Struct].freeze #: Array[String]
     ASKED = OWNERS.to_h { [_1, PAIRS + HANDS] }.freeze #: Hash[String, Array[String]]
@@ -142,13 +145,14 @@ module Sigfactory
 
     # `each_entry` over the call that makes the pairs, up to its end. `each`
     # gives back what the enumerator was made from, which is another value
-    # after `with_index` and `each_with_object`.
+    # after `with_index` and `each_with_object`, and a call that gives back what
+    # it was handed would give other values.
     # @rbs pairs: Prism::CallNode
     # @rbs name: Symbol
     #: (Prism::CallNode, Symbol) -> [Integer, Integer, String]?
     def by_entry(pairs, name)
       from = pairs.message_loc or return
-      return if name == :each && pairs.name != :each_with_index
+      return if KEEPS.include?(name) || (name == :each && pairs.name != :each_with_index)
       parts = (pairs.arguments&.arguments || []).dup #: Array[Prism::Node]
       parts.each { parts.concat(_1.compact_child_nodes) }
       return unless parts.all? { |each| PLAIN.include?(each.class) }
