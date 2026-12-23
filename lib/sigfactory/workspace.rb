@@ -48,6 +48,8 @@ require_relative "raises"
 require_relative "element_choices"
 require_relative "shared_collections"
 require_relative "signed_lists"
+require_relative "earlier_values"
+require_relative "model_lists"
 require_relative "projected_scopes"
 require_relative "replaced_calls"
 require_relative "clear_exits"
@@ -1458,6 +1460,9 @@ module Sigfactory
       found[GroupedScopes::KEY] = grouping if grouping
       scopes = facts.models.to_h { [_1.name, Signatures.scope_names(_1)] }
       ProjectedScopes.found(whole, facts.models, scopes).each { |model, path| found[Signatures::PROJECTED + model] = path }
+      EarlierValues.found(whole, facts.models).each { |model, place| found[Signatures::EARLIER + model] = place }
+      EarlierValues.chosen_list(whole)&.then { found[Signatures::CHOSEN] = _1 }
+      ModelLists.found(whole, facts.models.map(&:name)).each { |model, place| found[Signatures::LISTED + model] = place }
       # Share only the source inventory for this pass. Which definitions
       # can answer still depends on each member's receiver and side.
       # A name that a text computes and does not spell counts for each type
@@ -4472,8 +4477,8 @@ module Sigfactory
         unfollowed, unfollowed_lines, loose = unfollowed_locals(project, reassigned, typed, literal_exits, local_notes)
         captured, captured_lines = captured_selves(project, capturing, observed)
         # The holds of every rule but the collections': a write that stands
-        # apart from its def's collections still answers to them
-        # (SIGFACTORY_COLLECTION_WRITES=1).
+        # apart from its def's collections, a new literal or, with
+        # SIGFACTORY_COLLECTION_WRITES=1, a parameter, still answers to them.
         other_lines = unfollowed_lines | early_lines | repeat_lines | captured_lines
         unfollowed_lines.merge(doubts)
         unfollowed_lines.merge(early_lines)
@@ -4530,7 +4535,9 @@ module Sigfactory
         end
         assignments = Replaced.applied(assigned, replaced).map do |write|
           place = [write.path, write.line] #: [String, Integer]
-          keeps_type = apart_writes && !other_lines.include?(place) && collections.apart?(write.path, write.line, write.name)
+          keeps_type = !other_lines.include?(place) &&
+                       ((apart_writes && collections.apart?(write.path, write.line, write.name)) ||
+                        (collections.fresh?(write.path, write.line, write.name) && widened.wide?(write.type)))
           unfollowed_lines.include?(place) && !keeps_type ? write.with(type: "untyped") : write
         end
         if filled
@@ -6008,7 +6015,6 @@ module Sigfactory
       SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
       SIGFACTORY_INTERFACES SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER
       SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_WRITER_CALLS
-      SIGFACTORY_GROUPED_RELATIONS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_UNSHARED_OBJECTS SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_LOST_KEYS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 
