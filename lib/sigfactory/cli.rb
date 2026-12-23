@@ -187,7 +187,9 @@ module Sigfactory
       # needs no Steepfile. With one and its collection, the libraries it
       # names say which classes and modules outside the app's code have no
       # signature, and the facts describe those.
-      project, declared = library_declarations
+      # The facts on disk name the libraries the app could call before, so
+      # the app is read once unless that changed, as in declared_facts.
+      project, declared = library_declarations(@workspace.facts)
       facts = if project && declared
                 read = @workspace.reflect(declared.claims, declared.names, @workspace.unknown_references(project.checked_files, declared), standard_libraries(project),
                                            checked: project.checked_files)
@@ -275,14 +277,16 @@ module Sigfactory
 
     # The project and the declarations with the libraries the Steepfile
     # names, nil when there is no Steepfile or its collection is not
-    # installed.
-    #: () -> [Project, Declarations]?
-    def library_declarations
+    # installed. The project is read as the facts say.
+    # @rbs facts: Facts?
+    #: (Facts?) -> [Project, Declarations]?
+    def library_declarations(facts)
       return nil unless File.file?(File.join(@workspace.root, Init::STEEPFILE))
 
       project = open_project
       return nil if project.missing_collection
 
+      read_as(project, facts)
       [project, declarations(project)]
     end
 
