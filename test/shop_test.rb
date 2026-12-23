@@ -57,6 +57,26 @@ class ShopTest < Minitest::Test
     end
   end
 
+  # The facts on disk name the standard libraries the app can call, so
+  # another read of the same app boots it once. With no facts, the first
+  # boot says which they are, and the second reads with them.
+  def test_facts_boots_the_app_once_where_its_libraries_did_not_change
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      boots = File.join(dir, "tmp-boots")
+      File.write(File.join(dir, "config/initializers/boots.rb"), "File.write(#{boots.inspect}, \"boot\n\", mode: \"a\")\n")
+      written = [2, 1].map do |expected|
+        FileUtils.rm_f(boots)
+        FileUtils.rm(File.join(dir, ".sigfactory/facts.json")) if expected == 2
+        status, _, err = Shop.sigfactory(dir, "facts")
+        assert_equal 0, status, err
+        assert_equal expected, File.readlines(boots).size
+        Shop.facts_files(File.join(dir, ".sigfactory"))
+      end
+      assert_equal written.first, written.last
+    end
+  end
+
   # Reflect prepends modules of its own to Active Record and Module while it
   # reads the app. They are sigfactory's, so neither the facts nor the
   # signatures an app gets name anything of sigfactory's.

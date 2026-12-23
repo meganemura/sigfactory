@@ -309,7 +309,11 @@ module VerifiedGeneration
     # gives them: on unless SIGFACTORY_PERMITTED_PARAMS=0, where a signature
     # declares the class.
     permitted = ENV["SIGFACTORY_PERMITTED_PARAMS"] != "0" && writer.known?(Sigfactory::Signatures::PARAMETERS)
-    "⟨#{table(types)}, #{table(associations)}, #{setters.to_json}, #{permitted}⟩"
+    # A writer that the booted class answers with a method of another's than
+    # Rails, or that the app's own files define, takes what that method takes.
+    reopened = model.replaced.keys + writer.observed_namespace(model.name).defined_methods.reject(&:singleton).map(&:name)
+    reopened = reopened.filter_map { _1[/\A(\w+)=\z/, 1] }.uniq
+    "⟨#{table(types)}, #{table(associations)}, #{setters.to_json}, #{permitted}, #{reopened.to_json}⟩"
   end
 
   def registry_kind(writer, model, name)
@@ -325,6 +329,10 @@ module VerifiedGeneration
       return "updateColumns #{table(types)} #{touch}"
     end
     write = ASSIGNMENTS[name] or return
+    # Where another method than Rails' own hands the attributes on, the
+    # writer gives one open arm, which this rule does not describe.
+    return if %w[assign_attributes _assign_attributes _assign_attribute].any? { model.takers.key?(_1) }
+
     inputs = assignment_inputs(writer, model) or return
     "assignment .#{write} #{inputs}"
   end
