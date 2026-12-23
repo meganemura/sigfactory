@@ -96,18 +96,20 @@ module Sigfactory
     # Whether a definition may give the name in sight, for a library's type.
     # One whose name or code the text computes counts where its text spells
     # the name; one that mixes in a module, or runs a block, that the text
-    # does not show may hold any.
+    # does not show may hold any. spelled is the names its text spells
+    # (Outline.spelled_names), asked for only here: a caller with many names
+    # reads a text once for all of them.
     # @rbs definition: Redefined::Definition
     # @rbs name: String
-    # @rbs text: String
-    #: (Redefined::Definition, String, String) -> bool
-    def self.gives_in_sight?(definition, name, text)
+    # @rbs &spelled: () -> Set[String]
+    #: (Redefined::Definition, String) { () -> Set[String] } -> bool
+    def self.gives_in_sight?(definition, name, &spelled)
       names = definition.names
       return true if names&.include?(name) || (names.nil? && definition.label.match?(UNSEEN_BODY))
       return false unless names.nil? || gives?(definition, name)
       return true if names&.any? { |each| each.is_a?(Regexp) && each.match?(name) && each.source.gsub(/\\[Az]|\.\*/, "").match?(/\w/) }
 
-      !Outline.spelled_names(Prism.parse(text).value, [name]).empty?
+      spelled.call.include?(name)
     end
 
     # The labels of the definitions that hand on a module or a block.
