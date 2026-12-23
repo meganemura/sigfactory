@@ -207,6 +207,9 @@ class VoidResultsTest < Minitest::Test
     assert controller(other.sub("other.show", "Order.show")), "a class, and an action is no method of one"
     assert controller(other.sub("show", "show(1)")), "an action takes no argument"
     refute controller("", texts: { "b.rake" => "task(:go) { a = ShopsController.new.show }\n" })
+    ["class Home < ShopsController\nend", "class Base < ShopsController\nend\nclass Home < Base\nend", "Home = ShopsController", "Home = Class.new(ShopsController)"].each do |text|
+      refute controller("", texts: { "b.rb" => "#{text}\ntask(:go) { a = Home.new.show }\n" }), text
+    end
     { ["::Order"] => true, ["(::Order | nil)", "singleton(::ShopsController)"] => true, ["::Array[untyped]"] => true, ["untyped"] => true, ["untyped", "::ShopsController"] => false, ["::ShopsController"] => false,
       ["::Object"] => false, ["::_Shown"] => false, ["(::Order & ::Shown)"] => false }.each do |types, kept|
       assert_equal kept, controller(other, types: { ["a.rb", 4, "show"] => types }), types.inspect

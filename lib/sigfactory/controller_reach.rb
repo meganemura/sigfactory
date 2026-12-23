@@ -50,6 +50,7 @@ module Sigfactory
     # @rbs @path: String
     # @rbs @routes: Set[Symbol]
     # @rbs @about: bool
+    # @rbs @classes: Set[String]
 
     # texts are read as Ruby, the templates' among them; words are not.
     # @rbs texts: Hash[String, String]
@@ -62,10 +63,13 @@ module Sigfactory
       @path = ""
       @routes = Set.new
       @about = false
+      @classes = Set.new
       @leaks << ANY if words.any? { _1.match?(PASSED) }
-      texts.each do |path, text|
+      trees = texts.transform_values { Prism.parse(_1).value }
+      @classes = controller_classes(trees.values)
+      trees.each do |path, tree|
         @path = path
-        tree = Prism.parse(text).value
+        text = texts.fetch(path)
         @routes = routes(tree)
         @about = text.match?(ABOUT)
         read(tree, nil, false, true)
@@ -97,7 +101,7 @@ module Sigfactory
 
         on = node.receiver
         return !HANDS.include?(node.name.to_s) if on.nil? || on.is_a?(Prism::SelfNode)
-        return constant?(on) if %i[new allocate].include?(node.name)
+        return constant?(on) && !controller_class?(on) if %i[new allocate].include?(node.name)
 
         other?(path, on)
       when Prism::LocalVariableReadNode then !node.name.start_with?("_") && !node.name.match?(NAMED) && !@foreign.fetch(path, Set.new).include?(node.name)
@@ -123,6 +127,40 @@ module Sigfactory
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
     def constant?(node) = node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode)
+
+    # Whether a constant names a class of controllers or mailers, by its own
+    # name or by what the texts say it inherits from.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def controller_class?(node) = node.slice.match?(NAMED) || @classes.include?(last(node))
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String
+    def last(node) = node.slice.split("::").last.to_s
+
+    # The last part of the name of each class that inherits from a controller,
+    # or constant that holds one, though its name does not say so.
+    # @rbs trees: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> Set[String]
+    def controller_classes(trees)
+      pairs = [] #: Array[[String, String]]
+      nodes = trees.dup #: Array[Prism::Node]
+      while (node = nodes.pop)
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::ClassNode then pairs << [last(node.constant_path), node.superclass.slice] if node.superclass
+        when Prism::ConstantWriteNode then pairs << [node.name.to_s, node.value.slice]
+        when Prism::ConstantPathWriteNode then pairs << [last(node.target), node.value.slice]
+        end
+      end
+      found = Set.new #: Set[String]
+      loop do
+        more = pairs.select { |name, from| !found.include?(name) && from.split(/\W+/).any? { _1.match?(NAMED) || found.include?(_1) } }
+        return found if more.empty?
+
+        found.merge(more.map(&:first))
+      end
+    end
 
     # Finds where self, or a name of a controller, stands where a value is
     # taken. value says that it does at this node.

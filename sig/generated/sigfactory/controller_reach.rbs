@@ -45,6 +45,8 @@ module Sigfactory
     # Ruby's own calls that hand their block what the receiver holds.
     ITERATORS: Array[String]
 
+    @classes: Set[String]
+
     @about: bool
 
     @routes: Set[Symbol]
@@ -89,6 +91,22 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def constant?: (Prism::Node) -> bool
+
+    # Whether a constant names a class of controllers or mailers, by its own
+    # name or by what the texts say it inherits from.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def controller_class?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String
+    def last: (Prism::Node) -> String
+
+    # The last part of the name of each class that inherits from a controller,
+    # or constant that holds one, though its name does not say so.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Set[String]
+    def controller_classes: (Array[Prism::Node]) -> Set[String]
 
     # Finds where self, or a name of a controller, stands where a value is
     # taken. value says that it does at this node.
