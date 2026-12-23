@@ -26,7 +26,7 @@ module Sigfactory
     ENUMERATORS = %i[to_enum enum_for].freeze #: Array[Symbol]
 
     # The calls that define methods which run the methods they are given.
-    DELEGATORS = %i[delegate instance_delegate def_delegator def_delegators def_instance_delegator def_instance_delegators].freeze #: Array[Symbol]
+    DELEGATORS = %i[delegate instance_delegate def_delegator def_delegators def_instance_delegator def_instance_delegators single_delegate def_single_delegator def_single_delegators].freeze #: Array[Symbol]
 
     # The calls of libraries that send a name to an object, private methods
     # included, each with the place of the name: Action Pack's second name for
@@ -65,6 +65,9 @@ module Sigfactory
         when Prism::SymbolNode, Prism::StringNode then found << [node, nil] if SPELLED.include?(node.unescaped) && !keys.include?(node)
         when Prism::CallNode
           given = node.arguments&.arguments || [] #: Array[Prism::Node]
+          # `require "delegate"`, or `library "delegate"` in a Steepfile, names
+          # a library of Ruby. One that ran the name would compute it.
+          given.each { keys << _1 if _1.is_a?(Prism::StringNode) } if node.receiver.nil? && LOADERS.include?(node.name)
           at = ENUMERATORS.include?(node.name) ? 0 : SENDERS.fetch(node.name, nil)
           if at
             rest = given.drop(at)
@@ -81,6 +84,9 @@ module Sigfactory
       end
       found
     end
+
+    # The calls that take the name of a library.
+    LOADERS = %i[require library].freeze #: Array[Symbol]
 
     # The calls that give a callable, where no text defines one of the name.
     CALLABLES = %i[proc lambda].freeze #: Array[Symbol]

@@ -41,7 +41,7 @@ class ElsewhereTest < Minitest::Test
     ["a.enum_for(name, 1)", "send_action(name, 1)", "assert_operator(a, name, 1)", "assert_send([a, name, 1])", "def_delegator(:@a, name, :made)", "RubyVM::InstructionSequence.compile(code).eval"].each do |code|
       assert_equal "a.rb:1 takes the name of what it calls from a value, and the check does not read that file", by_value(code), code
     end
-    ["a.enum_for(:each, 1)", "send_action(:index)", "assert_operator(1, :<, count)", "def_delegator(:@a, :size, :made)"].each { assert_nil by_value(_1), _1 }
+    ["a.enum_for(:each, 1)", "send_action(:index)", "assert_operator(1, :<, count)", "def_delegator(:@a, :size, :made)", "require \"delegate\"", "library \"json\", \"delegate\""].each { assert_nil by_value(_1), _1 }
   end
 
   # The name the text spells is the one of a call that takes another name.
