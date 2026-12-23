@@ -30,6 +30,11 @@ class FormWritesTest < Minitest::Test
     RUBY
   end
 
+  def test_a_changer_that_its_literal_hides
+    ['OrderForm.send(:"attri\x62ute", value)', 'OrderForm.send("attri" "bute", value)', 'OrderForm.public_method(:"attribut#{"e"}")', 'value.instance_eval "@attr\x69butes = nil"',
+     "value.instance_eval <<~CODE\n  @attributes = \#{value}\nCODE"].each { |code| assert_equal [nil], in_method(code).keys, code }
+  end
+
   # A class method that declares what it is told to is read where it is
   # called: in a class body that the boot ran, or later.
   def test_a_class_method_that_declares_an_attribute

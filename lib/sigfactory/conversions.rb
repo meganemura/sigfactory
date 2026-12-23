@@ -2,6 +2,8 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "closed_world"
+require_relative "outline"
 
 module Sigfactory
   # Finds where the app's code gives an object a conversion that the text
@@ -32,6 +34,7 @@ module Sigfactory
     # What answers a conversion that its object has no method for. Every
     # object has a to_s, but one that starts from nothing.
     MISSING = "method_missing" #: String
+    CODE = /\b(?:#{ClosedWorld::STRING_EVALS.join("|")})\b/ #: Regexp
     BARE = /\b(?:BasicObject|ProxyObject|undef|undef_method)\b/ #: Regexp
 
     # The calls whose first argument is a name they call or ask for.
@@ -50,26 +53,50 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Hash[String, String]
     def self.strange(texts)
-      asked = texts.select { |_, text| text.match?(/to_[ifds]\b|method_missing/) }.sort.to_h
+      # The searches read each text with its hidden names beside it.
+      shown = texts.transform_values { shown(_1) }
+      asked = texts.select { |path, _| shown.fetch(path).match?(/to_[ifds]\b|method_missing/) }.sort.to_h
       return {} if asked.empty?
 
       # Few conversions end with a call of Kernel, so a text is read for
       # one of its names only when one does.
       answered = {} #: Hash[Symbol, bool]
-      replaced = ->(name) { answered.fetch(name) { answered[name] = texts.each_value.any? { |text| replaced?(text, name) } } } #: ^(Symbol) -> bool
-      bare = texts.each_value.any? { _1.match?(BARE) }
+      replaced = ->(name) { answered.fetch(name) { answered[name] = texts.any? { |path, text| shown.fetch(path).match?(/\b#{name}\b/) && replaced?(text, name) } } } #: ^(Symbol) -> bool
+      bare = shown.each_value.any? { _1.match?(BARE) }
+      # A string is code only where some text runs one.
+      runs = shown.each_value.any? { _1.match?(CODE) }
       missing = bare ? GIVES.keys : GIVES.keys - ["to_s"]
       found = {} #: Hash[String, String]
       asked.each do |path, text|
         quiet = Set.new.compare_by_identity #: Set[Prism::Node]
-        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
-        nodes.each do |node|
-          named(node, quiet, replaced).flat_map { _1 == MISSING ? missing : [_1] }.each { |name| found[name] ||= "#{path}:#{node.location.start_line}" }
-          nodes.concat(node.compact_child_nodes)
+        nodes = [[Prism.parse(text).value, nil]] #: Array[[Prism::Node, Integer?]]
+        nodes.each do |node, within|
+          line = within || node.location.start_line
+          named(node, quiet, replaced).flat_map { _1 == MISSING ? missing : [_1] }.each { |name| found[name] ||= "#{path}:#{line}" }
+          nodes.concat(node.compact_child_nodes.map { [_1, within] })
+          code = Outline.code(node) if runs
+          nodes << [Prism.parse(code).value, line] if code&.match?(/to_[ifds]\b|method_missing/)
         end
       end
       found
     end
+
+    # A text, with each name that it hides after it, for a search.
+    # @rbs text: String
+    #: (String) -> String
+    def self.shown(text)
+      return text unless Outline.hides_name?(text)
+
+      names = [] #: Array[String]
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes.each do |node|
+        name = Outline.spelled(node) || Outline.code(node)
+        names << name.scrub if name
+        nodes.concat(node.compact_child_nodes)
+      end
+      [text.scrub, *names].join("\n")
+    end
+    private_class_method :shown
 
     # Whether a text mentions a method of Kernel as anything but a call of
     # it, a constant, or the old name of an `alias`. Those leave the method
@@ -81,8 +108,6 @@ module Sigfactory
     # @rbs name: Symbol
     #: (String, Symbol) -> bool
     def self.replaced?(text, name)
-      return false unless text.match?(/\b#{name}\b/)
-
       quiet = Set.new.compare_by_identity #: Set[Prism::Node]
       nodes = [Prism.parse(text).value] #: Array[Prism::Node]
       nodes.any? do |node|
@@ -92,10 +117,10 @@ module Sigfactory
         when Prism::AliasMethodNode
           quiet << node.old_name
           false
-        when Prism::SymbolNode then node.unescaped == name.to_s && !quiet.include?(node)
-        when Prism::StringNode, Prism::XStringNode
-          node.unescaped == name.to_s || node.unescaped.match?(/(?:\b(?:def|alias|undef)\b.*\b|(?<!:):|["'])#{name}\b/)
-        else false
+        when Prism::SymbolNode, Prism::InterpolatedSymbolNode then Outline.spelled(node) == name.to_s && !quiet.include?(node)
+        else
+          code = Outline.code(node)
+          !code.nil? && (code == name.to_s || code.match?(/(?:\b(?:def|alias|undef)\b.*\b|(?<!:):|["'])#{name}\b/))
         end
       end
     end
@@ -124,9 +149,9 @@ module Sigfactory
       when Prism::AliasMethodNode
         quiet << node.old_name
         []
-      when Prism::SymbolNode, Prism::StringNode
-        name = node.unescaped
-        (GIVES.key?(name) || name == MISSING) && !quiet.include?(node) ? [name] : []
+      when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode
+        name = Outline.spelled(node)
+        name && (GIVES.key?(name) || name == MISSING) && !quiet.include?(node) ? [name] : []
       else []
       end
     end

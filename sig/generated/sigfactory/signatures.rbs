@@ -716,10 +716,6 @@ module Sigfactory
     class Writer
       @resting: Array[[ String, Contracts::Contract ]]
 
-      @late: Hash[String, Array[[ Regexp, String ]]]
-
-      @ahead_answers: Hash[[ Array[String], String ], String?]
-
       @routed: Set[String]
 
       @ahead: Hash[String, Array[[ Regexp, String ]]]
@@ -819,6 +815,10 @@ module Sigfactory
       @hypotheses: Array[String]
 
       @module_calls: Hash[String, Array[String]?]?
+
+      @late: Hash[String, Array[[ Regexp, String ]]]
+
+      @ahead_answers: Hash[[ Array[String], String ], String?]
 
       attr_reader files: Hash[String, String]
 

@@ -25,6 +25,8 @@ module Sigfactory
     # object has a to_s, but one that starts from nothing.
     MISSING: String
 
+    CODE: Regexp
+
     BARE: Regexp
 
     # The calls whose first argument is a name they call or ask for.
@@ -41,6 +43,11 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Hash[String, String]
     def self.strange: (Hash[String, String]) -> Hash[String, String]
+
+    # A text, with each name that it hides after it, for a search.
+    # @rbs text: String
+    # : (String) -> String
+    def self.shown: (String) -> String
 
     # Whether a text mentions a method of Kernel as anything but a call of
     # it, a constant, or the old name of an `alias`. Those leave the method

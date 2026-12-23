@@ -21,6 +21,14 @@ class EndpointParamsTest < Minitest::Test
     ].each { |body| assert_equal [], written(body), body }
   end
 
+  # A text that spells no word of the params is read all the same where a
+  # literal may hide one.
+  def test_a_name_that_its_literal_hides
+    ['endpoint.instance_eval("par\x61ms.clear")', 'endpoint.instance_eval("par" "ams.clear")'].each do |code|
+      refute_empty Sigfactory::EndpointParams.new("def change(endpoint) = #{code}").writes_on_others(bare: false), code
+    end
+  end
+
   def test_a_write_that_names_its_key_counts_for_that_key
     assert_equal %w[id], written("params[:id] = \"5\"")
     assert_equal %w[id], written("self.params[\"id\"] ||= 5")

@@ -146,9 +146,9 @@ module Sigfactory
 
     # The names that reach a changer, the set, or a variable when something
     # sends them, and a string of code that holds one.
-    # @rbs node: Prism::SymbolNode | Prism::StringNode
-    # : (Prism::SymbolNode | Prism::StringNode) -> void
-    def name: (Prism::SymbolNode | Prism::StringNode) -> void
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> void
+    def name: (Prism::Node) -> void
 
     # @rbs node: Prism::CallNode
     # @rbs place: Place

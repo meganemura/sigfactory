@@ -25,6 +25,20 @@ class ConversionsTest < Minitest::Test
     }.each { |text, names| assert_equal names, strange(text), text }
   end
 
+  # A name counts however its literal spells it, and in code that a string
+  # holds where some text runs one.
+  def test_a_name_that_a_search_of_the_text_does_not_find
+    ['alias_method :"to_\x69", :label', 'alias :"to_\x69" label', 'attr_reader "to_\i"', 'attr_reader "to_" "i"', 'attr_reader :"to_#{"i"}"', "attr_reader \"to_\\\ni\"",
+     'class_eval "def to_i = :many"', 'class_eval "def t\x6f_i = :many"', "class_eval <<~CODE\n  def to_i\n    \#{body}\n  end\nCODE", 'instance_eval "attr_reader :to_i"'].each do |text|
+      assert_equal %w[to_i], strange(text), text
+    end
+    ['alias_method :"\x49nteger", :label', 'alias_method "Int" "eger", :label', 'class_eval "alias \x49nteger label"'].each do |text|
+      assert_equal %w[to_i], strange("def to_i = Integer(code)\n#{text}"), text
+    end
+    assert_equal %w[to_i to_f to_d to_s], strange("def method_missing(*) = 1\nObject.const_get(\"Basic\\x4fbject\")")
+    ['"it says def to_i = :many"', 'class_eval "def to_i = 3"', 'class_eval "value.to_i"', 'value.send(:"to_\x69")', '"a\n#{b}"'].each { |text| assert_empty strange(text), text }
+  end
+
   # A conversion that ends with a call of Kernel shows the class only where
   # no text gives the name of that method to anything else.
   def test_a_method_of_kernel_that_a_text_replaces

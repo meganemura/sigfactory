@@ -4,6 +4,7 @@
 require "prism"
 require_relative "closed_world"
 require_relative "loaders"
+require_relative "outline"
 
 module Sigfactory
   # Finds where the app's code may change what an attribute of
@@ -152,7 +153,7 @@ module Sigfactory
       when Prism::AssocNode
         # A label is a word of its own: `attribute: "email"` names no method.
         @read << node.key if CHANGERS.map(&:to_s).include?(spelled(node.key))
-      when Prism::SymbolNode, Prism::StringNode then name(node)
+      when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode then name(node)
       end
       node.compact_child_nodes.each { |child| walk(child, inside(node, child, place)) }
     end
@@ -162,15 +163,15 @@ module Sigfactory
 
     # The names that reach a changer, the set, or a variable when something
     # sends them, and a string of code that holds one.
-    # @rbs node: Prism::SymbolNode | Prism::StringNode
-    #: (Prism::SymbolNode | Prism::StringNode) -> void
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> void
     def name(node)
       return if @read.include?(node)
 
-      text = node.unescaped.scrub
+      text = Outline.spelled(node)&.scrub || Outline.code(node) or return
       names = CHANGERS.map(&:to_s) + HIDDEN + VARIABLES.first(4) + BY_NAME.map(&:to_s) + EVALS.map(&:to_s) + ["instance_values"]
       return any(node) if names.include?(text)
-      return unless node.is_a?(Prism::StringNode) && text.match?(CODE)
+      return unless Outline.code(node) && text.match?(CODE)
 
       any(node)
     end
@@ -363,6 +364,6 @@ module Sigfactory
 
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> String?
-    def spelled(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped.scrub : nil
+    def spelled(node) = Outline.spelled(node)&.scrub
   end
 end

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "outline"
 
 module Sigfactory
   # Where a Ruby text writes the params of a Grape endpoint, or hands the
@@ -128,7 +129,7 @@ module Sigfactory
     # @rbs readers: ^(String) -> bool
     #: (bare: bool, ?test: bool, ?readers: ^(String) -> bool) -> Hash[String, Integer]
     def writes_on_others(bare:, test: false, readers: ->(_) { true })
-      tree = @text.match?(WORDS) ? root : nil
+      tree = @text.match?(WORDS) || Outline.hides_name?(@text) ? root : nil
       return {} unless tree
 
       all = EndpointParams.nodes(tree)
@@ -158,7 +159,7 @@ module Sigfactory
     # The modules of the text that define params, by their last names.
     #: () -> Array[String]
     def readers
-      tree = @text.include?("params") ? root : nil
+      tree = @text.include?("params") || Outline.hides_name?(@text) ? root : nil
       return [] unless tree
 
       EndpointParams.nodes(tree).filter_map { _1.name.to_s if _1.is_a?(Prism::ModuleNode) && EndpointParams.reader?(_1) }
@@ -224,7 +225,7 @@ module Sigfactory
     #: (Prism::Node?) -> bool
     def self.coded?(code)
       case code
-      when Prism::StringNode, Prism::InterpolatedStringNode then code.slice.match?(CODE) || nodes(code).any? { _1.is_a?(Prism::StringNode) && _1.unescaped.scrub.match?(CODE) }
+      when Prism::StringNode, Prism::InterpolatedStringNode then code.slice.match?(CODE) || Outline.code(code).to_s.match?(CODE)
       else true
       end
     end
