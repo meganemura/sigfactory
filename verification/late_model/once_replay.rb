@@ -7,6 +7,9 @@ class OnceReplay < Minitest::Test
       File.open(File.join(root,"config/sigfactory.rb"),"a") { _1.puts "\nSigfactory.infer_types = true" }
       forms = {
         plain: "x.title",
+        tap_abort: "Order.transaction { self.tap { raise ActiveRecord::Rollback }; x.title }",
+        mutex_abort: "Order.transaction { Mutex.new.synchronize { raise ActiveRecord::Rollback }; x.title }",
+        direct_abort: "Order.transaction { raise ActiveRecord::Rollback; x.title }",
         ordinary: 'Order.transaction { x.title }',
         rollback: 'Order.transaction { raise ActiveRecord::Rollback unless x; x.title }',
         skipped: 'Order.transaction { next unless x; x.title }',
@@ -20,13 +23,14 @@ class OnceReplay < Minitest::Test
         via_ensure: 'self.then { begin; x.title; ensure; next :ok; end }',
         locked: 'Mutex.new.synchronize { x.title }'
       }
+      forms.delete_if { |name, _| name.to_s.end_with?("_abort") } unless ENV["EXTERNAL"] == "1"
       forms.select! { |name, _| ENV.fetch("ONLY").split(",").include?(name.to_s) } if ENV["ONLY"]
       src = +"class OnceReader\n  def flag = true\n  def title = :ok\n"
       calls = {}
       forms.each do |label, expr|
         src << "  def #{label}(x) = #{expr}\n"
         calls[src.lines.length + 1] = label.to_s
-        src << "  def call_#{label} = #{label}(nil)\n"
+        src << "  def call_#{label} = #{label}(nil)\n" unless ENV["EXTERNAL"] == "1"
       end
       src << "end\n"
       path = "app/models/once_reader.rb"
@@ -37,7 +41,7 @@ class OnceReplay < Minitest::Test
         reader = OnceReader.new
         errors = #{forms.keys.inspect}.select do |name|
           begin
-            reader.public_send("call_" + name.to_s)
+            ENV["EXTERNAL"] == "1" ? reader.public_send(name,nil) : reader.public_send("call_" + name.to_s)
             false
           rescue NoMethodError => e
             raise unless e.receiver.nil? && e.name == :title
@@ -55,6 +59,11 @@ class OnceReplay < Minitest::Test
       assert_equal 0, code, msg+err
       text = File.read(File.join(root,"sig/sigfactory/once_reader.rbs"))
       puts text.lines.grep(/Needs/)
+      if ENV["EXTERNAL"] == "1"
+        required = text.scan(/def (\w+): \(::Sigfactory::_Needs_title x\)/).flatten
+        assert_equal actual.sort, required.sort
+        return
+      end
       code,msg,err = Shop.sigfactory(root,"check","--no-baseline",path)
       puts msg
       assert_includes [0,1],code,err
