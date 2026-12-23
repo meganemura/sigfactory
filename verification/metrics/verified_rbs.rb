@@ -6,6 +6,7 @@
 # and a failed run still writes it, as a measurement that is missing.
 require_relative "../lean/selection"
 require_relative "verified_methods"
+require_relative "../../test/shop_facts"
 require "optparse"
 
 module VerifiedRbs
@@ -58,7 +59,7 @@ if $PROGRAM_NAME == __FILE__
   abort "Usage: bundle exec ruby verification/metrics/verified_rbs.rb [--methods FILE] [APP]" if ARGV.size > 1
   checkout = File.expand_path("../..", __dir__)
   shop = ARGV.empty?
-  root = File.expand_path(ARGV.first || File.join(checkout, "test/fixture/shop"))
+  root = shop ? ShopFacts.dir : File.expand_path(ARGV.first)
   identity = { app: app || (shop ? "shop" : File.basename(root)), revision: VerifiedRbs.revision(checkout),
                app_revision: shop ? nil : VerifiedRbs.revision(root), app_root: VerifiedRbs.prefix(root),
                fixture: shop ? VerifiedRbs.revision(checkout, "test/fixture/shop") : nil }

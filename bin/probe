@@ -161,7 +161,7 @@ module ProbeTool
   # error row of a shop is not kept, since a copy fails for reasons outside
   # the case, such as a bundle not installed or a base older than the
   # helper.
-  SHOP_INPUTS = %w[test/fixture/shop test/test_helper.rb].freeze
+  SHOP_INPUTS = %w[test/fixture/shop test/test_helper.rb test/shop_facts.rb].freeze
 
   def shop?(kase) = kase.source.is_a?(Hash) && kase.source.key?("shop")
 
@@ -360,11 +360,6 @@ module ProbeTool
     def Minitest.autorun = nil # rubocop:disable Lint/NestedMethodDefinition
     require "test_helper"
     abort Shop.missing if Shop.missing
-    # A base from before a change of the facts' format cannot read the facts
-    # the fixture holds. Without them it reads them from the booted copy;
-    # with them every row of the base was an error, so a new HOLE passed.
-    committed = JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS)))
-    def Shop.written_here(dir) = FileUtils.rm_f(File.join(dir, Sigfactory::Workspace::FACTS)) if committed["sigfactory"] != Sigfactory::Facts::FORMAT
     root = input["root"]
     spec = input["shop"]
     Shop.copy(root, database: true)

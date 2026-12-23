@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# exe/sigfactory in a copy of the shop whose committed facts are fresh, so a
+# exe/sigfactory in a copy of the shop whose facts are fresh, so a
 # command here boots the app only where the test takes them away or changes
 # what they were read from.
 class CLITest < Minitest::Test
@@ -186,7 +186,7 @@ class CLITest < Minitest::Test
       assert_equal [0, "", ""], Shop.sigfactory(dir, "rbs")
       assert File.file?(File.join(dir, ".sigfactory/cache/declarations.json"))
       listed, = Open3.capture2("git", "status", "--porcelain", "--untracked-files=all", chdir: dir)
-      assert_includes listed, ".sigfactory/facts.json"
+      assert_includes listed, "sig/sigfactory/order.rbs"
       refute_includes listed, ".sigfactory/cache/"
     end
   end

@@ -202,7 +202,7 @@ class BootedContractsTest < Minitest::Test
       RUBY
       Probe.write(dir, "app/services/path_probe.rb", PROBE)
       contracts = [mailers(dir)]
-      # The copy holds the committed facts, which no file that sigfactory
+      # The copy holds the shop's facts, which no file that sigfactory
       # watches has changed since: read the app again.
       assert_equal 0, Shop.sigfactory(dir, "facts", contracts: contracts).first
       assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: contracts).first
@@ -929,7 +929,7 @@ end
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
                    "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [], "whole_responses" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods"))
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
-    assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
+    assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop.dir, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
   end
 
   # The count of rows update_all and delete_all give is the adapter's, so
