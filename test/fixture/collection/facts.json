@@ -6113,7 +6113,7 @@
   "Ractor::MovedObject"
  ],
  "core_places": {
-  "asked": "df5aff6c41ee3fe75c4af7cb8747b1cd52d0c0c9400b27f9f474eee1898dd88a",
+  "asked": "d7deedd791472abfe55b399956cc72e8a45b8435faca3f822ce98a113f394a80",
   "replaced": {
    "::Array#[]": ["Mail::AttachmentsList"],
    "::Array#[]=": ["Mail::AttachmentsList"],
