@@ -108,7 +108,7 @@ module Contracts
     # is gone for update_columns.
     observed_by "record_persistence_conformance"
     assumes "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, " \
-            "and the type of update, update!, and toggle! falls with save and save!"
+            "and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
 
     SAVE = ["ActiveRecord::Suppressor#save", "ActiveRecord::Transactions#save", "ActiveRecord::Validations#save", "ActiveRecord::Persistence#save",
       "ActiveRecord::Callbacks#create_or_update", "ActiveRecord::Persistence#create_or_update"].freeze
@@ -117,6 +117,16 @@ module Contracts
     ASSIGN = "ActiveModel::AttributeAssignment#assign_attributes"
     WRAP = "ActiveRecord::Transactions#with_transaction_returning_status"
     INCREMENT = ["ActiveRecord::Callbacks#increment!", "ActiveRecord::Persistence#increment!", "ActiveRecord::Persistence#increment"].freeze
+
+    # The value of a save, a destroy, or a touch passes through these, which
+    # a model can define for itself. Active Support makes the first of them
+    # anew on each class with a callback of the kind, so no owner is its own.
+    KEPT = %w[run_callbacks with_connection].freeze
+    KEPT_BY = {
+      "save" => ["_run_save_callbacks"], "save!" => %w[_run_save_callbacks raise_validation_error],
+      "destroy" => ["_run_destroy_callbacks"], "destroy!" => %w[_run_destroy_callbacks _raise_record_not_destroyed],
+      "touch" => ["_run_touch_callbacks"], "increment!" => ["_run_touch_callbacks"]
+    }.transform_values { [*_1, *KEPT].freeze }.freeze
 
     # Each method: the module whose def answers on a record, the result
     # the body gives, and the defs it stands on.
@@ -140,7 +150,8 @@ module Contracts
     # from the model's writers or columns. The contract holds the result,
     # which the registry's entry must give.
     METHODS.each do |name, (answered_by, result, by)|
-      gives "%{model}##{name}", "(?) -> #{result}", by:, expands: "models", answered_by:, registry: name
+      gives "%{model}##{name}", "(?) -> #{result}", by:, expands: "models", answered_by:, registry: name, kept_names: KEPT_BY.fetch(name, []),
+        calls: name == "toggle!" ? ["ActiveRecord::Persistence#update_attribute"] : []
     end
 
     # save and save! have no registry entry: they take the options of a
@@ -148,28 +159,33 @@ module Contracts
     # update, update!, and toggle! stand on Suppressor's def of the same
     # name, so where the app answers save with another def, they fall
     # with it (Contracts.withdrawn).
-    gives "%{model}#save", "(**untyped) ?{ (untyped) -> untyped } -> bool?", by: [*SAVE, WRAP], expands: "models", answered_by: "ActiveRecord::Suppressor"
-    gives "%{model}#save!", "(**untyped) ?{ (untyped) -> untyped } -> true?", by: [*SAVE_BANG, WRAP], expands: "models", answered_by: "ActiveRecord::Suppressor"
+    gives "%{model}#save", "(**untyped) ?{ (untyped) -> untyped } -> bool?", by: [*SAVE, WRAP], expands: "models", answered_by: "ActiveRecord::Suppressor",
+      calls: [WRAP, *SAVE.last(2)], kept_names: KEPT_BY.fetch("save")
+    gives "%{model}#save!", "(**untyped) ?{ (untyped) -> untyped } -> true?", by: [*SAVE_BANG, WRAP], expands: "models", answered_by: "ActiveRecord::Suppressor",
+      calls: [WRAP, *SAVE_BANG.last(2)], kept_names: KEPT_BY.fetch("save!")
 
     # destroy! has no registry entry: it takes no argument, and gives what
     # destroy gives where that is not false or nil, which is the record
     # Persistence#destroy freezes, or true where the record's own destroy
     # callbacks run it again.
+    FREEZE = "ActiveRecord::Core#freeze"
     DESTROY = ["ActiveRecord::Persistence#destroy!", "ActiveRecord::Transactions#destroy", "ActiveRecord::Callbacks#destroy", "ActiveRecord::Persistence#destroy",
-      "ActiveRecord::Core#freeze", WRAP].freeze
-    gives "%{model}#destroy!", "() -> (::%{model} | true)", by: DESTROY, expands: "models", answered_by: "ActiveRecord::Persistence"
+      FREEZE, WRAP].freeze
+    gives "%{model}#destroy!", "() -> (::%{model} | true)", by: DESTROY, expands: "models", answered_by: "ActiveRecord::Persistence",
+      calls: [FREEZE, WRAP], kept_names: KEPT_BY.fetch("destroy!")
 
     # destroy gives what destroy! raises for as well: false where a callback
     # halts, and nil where one raises ActiveRecord::Rollback.
     gives "%{model}#destroy", "() -> (::%{model} | bool)?", by: DESTROY - ["ActiveRecord::Persistence#destroy!"], expands: "models",
-      answered_by: "ActiveRecord::Transactions"
+      answered_by: "ActiveRecord::Transactions", calls: [FREEZE, WRAP], kept_names: KEPT_BY.fetch("destroy")
 
     # touch gives whether it wrote one row. It gives nil inside
     # no_touching and where a callback raises ActiveRecord::Rollback, and
     # after touch_later the value of the multiple assignment it ends with.
     TOUCH = ["ActiveRecord::NoTouching#touch", "ActiveRecord::TouchLater#touch", "ActiveRecord::Transactions#touch", "ActiveRecord::Callbacks#touch",
       "ActiveRecord::Persistence#touch", WRAP].freeze
-    gives "%{model}#touch", "(*untyped names, ?time: untyped) -> (bool | [ nil, nil ])?", by: TOUCH, expands: "models", answered_by: "ActiveRecord::NoTouching"
+    gives "%{model}#touch", "(*untyped names, ?time: untyped) -> (bool | [ nil, nil ])?", by: TOUCH, expands: "models", answered_by: "ActiveRecord::NoTouching",
+      calls: [WRAP], kept_names: KEPT_BY.fetch("touch")
 
     def self.write(page)
       page.observed

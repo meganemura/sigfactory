@@ -65,6 +65,9 @@
           "closed": true,
           "makes": [
             "ActiveJob::Base"
+          ],
+          "kept_names": [
+            "is_a?"
           ]
         }
       ],
@@ -261,6 +264,9 @@
           "closed": true,
           "makes": [
             "ActiveJob::Base"
+          ],
+          "kept_names": [
+            "is_a?"
           ]
         }
       ],

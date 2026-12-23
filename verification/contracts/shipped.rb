@@ -96,7 +96,7 @@ module Contracts
                       member(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache)
                     end
           typed = typed.with(calls: row.fetch(:calls, []), closed: row.fetch(:closed, false), makes: row.fetch(:makes, []),
-                             core: row.fetch(:core, []), core_as: row.fetch(:core_as, {}), variables: row.fetch(:variables, []), alias_of: row[:alias_of])
+                             core: row.fetch(:core, []), core_as: row.fetch(:core_as, {}), variables: row.fetch(:variables, []), alias_of: row[:alias_of], kept_names: row.fetch(:kept_names, []))
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{label}", premises:, typed: [typed], guards: [], assumed: assumed(folder) + row.fetch(:assumes, []))
         end
       end

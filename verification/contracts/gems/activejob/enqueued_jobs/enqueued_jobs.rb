@@ -55,13 +55,15 @@ module Contracts
     # answers new gives any object to the queue, so Ruby's own must make
     # each job (makes:).
     JOB = "ActiveJob::Base"
+    # An argument that says it is a job is taken for one.
+    ASKED = "is_a?"
     gives ON_A_JOB, ENQUEUE, by: [ON_A_JOB], closed: true
     gives "ActiveJob::Enqueuing::ClassMethods#perform_later", LATER, by: ["ActiveJob::Enqueuing::ClassMethods#perform_later", INSTANTIATE, ON_A_JOB],
-      calls: [INSTANTIATE, ON_A_JOB], closed: true, makes: JOB
+      calls: [INSTANTIATE, ON_A_JOB], closed: true, makes: JOB, kept_names: ASKED
     gives "ActiveJob::Core::ClassMethods#set", "#{OPTIONS} -> ::ActiveJob::ConfiguredJob", by: ["ActiveJob::Core::ClassMethods#set"], closed: true,
       makes: "ActiveJob::ConfiguredJob"
     gives "ActiveJob::ConfiguredJob#perform_later", CONFIGURED, by: ["ActiveJob::ConfiguredJob#perform_later", "ActiveJob::ConfiguredJob#initialize", ON_A_JOB],
-      calls: [ON_A_JOB], closed: true, makes: JOB
+      calls: [ON_A_JOB], closed: true, makes: JOB, kept_names: ASKED
 
     # What each call gave, by how the job fared: the job itself, or false.
     ENDINGS = { "taken" => "job", "refused" => "false", "halted" => "false", "held" => "job", "given" => "job",

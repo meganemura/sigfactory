@@ -141,6 +141,12 @@ module Sigfactory
     # front of it, or on Class, or the app may put another class under the name.
     # The booted app is asked who answers it, and the app's texts on each run.
     #
+    # kept_names are the methods whose value the bodies give and that no
+    # file of the library shows to be theirs alone, as
+    # `_run_destroy_callbacks`, which Active Support makes for each class
+    # with a callback, or `is_a?`, which the job class asks of an argument.
+    # A text of the app that defines one, on any class, takes the type away.
+    #
     # partial says that type answers only the calls that name one value of
     # its expansion, as FactoryBot's `create(:user)` names one factory. Such
     # members of one method join: Signatures writes their overloads, in the
@@ -196,12 +202,14 @@ module Sigfactory
 
       attr_reader alias_of(): String?
 
-      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands, String? answered_by, Array[String] by, String? registry, bool partial, Array[String] calls, bool closed, Array[String] makes, Array[String] core, Hash[String, String] core_as, Array[String] variables, String? alias_of) -> instance
-                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, answered_by: String?, by: Array[String], registry: String?, partial: bool, calls: Array[String], closed: bool, makes: Array[String], core: Array[String], core_as: Hash[String, String], variables: Array[String], alias_of: String?) -> instance
+      attr_reader kept_names(): Array[String]
 
-      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes, :core, :core_as, :variables, :alias_of ]
+      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands, String? answered_by, Array[String] by, String? registry, bool partial, Array[String] calls, bool closed, Array[String] makes, Array[String] core, Hash[String, String] core_as, Array[String] variables, String? alias_of, Array[String] kept_names) -> instance
+                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, answered_by: String?, by: Array[String], registry: String?, partial: bool, calls: Array[String], closed: bool, makes: Array[String], core: Array[String], core_as: Hash[String, String], variables: Array[String], alias_of: String?, kept_names: Array[String]) -> instance
 
-      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes, :core, :core_as, :variables, :alias_of ]
+      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes, :core, :core_as, :variables, :alias_of, :kept_names ]
+
+      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes, :core, :core_as, :variables, :alias_of, :kept_names ]
     end
 
     class Member
@@ -229,8 +237,9 @@ module Sigfactory
       # @rbs core_as: Hash[String, String]
       # @rbs variables: Array[String]
       # @rbs alias_of: String?
-      # : (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?) -> void
-      def initialize: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?) -> void
+      # @rbs kept_names: Array[String]
+      # : (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?, ?kept_names: Array[String]) -> void
+      def initialize: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?, ?kept_names: Array[String]) -> void
 
       # The member as the shipped file writes it: the fields that few have
       # only where they say something.

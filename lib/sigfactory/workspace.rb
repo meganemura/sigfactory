@@ -1328,6 +1328,7 @@ module Sigfactory
       changed_forms(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       found.merge!(ahead_of_routes(whole, facts), controller_tests(whole, facts))
       graphql_uses(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
+      ClosedWorld.defined_names(definitions, whole, typed.flat_map(&:kept_names).uniq).each { |name, place| found["def #{name}"] = place }
       typed.reject { _1.makes.empty? }.each do |member|
         # The name of a closed member is answered_ahead's to read, which
         # knows what each call that spells it does.

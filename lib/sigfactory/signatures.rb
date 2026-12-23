@@ -4070,7 +4070,7 @@ module Sigfactory
               answer = answer_to(answers, guard.owner, name)
               member = Contracts::Member.new(owner: guard.owner, name:, gem: guard.gem, path: guard.path, shape:, type: "() -> untyped", defined_by: nil,
                                              statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, answered_by: nil, by: [], registry: nil,
-                                             partial: false, calls: [], closed: false, makes: [], core: [], core_as: {}, variables: [], alias_of: nil)
+                                             partial: false, calls: [], closed: false, makes: [], core: [], core_as: {}, variables: [], alias_of: nil, kept_names: [])
               reason = method ? withheld(stood, member, method, answer)&.first : "#{guard.owner} does not define #{name} in the app"
               [name, [reason, answer]]
             end
@@ -4562,13 +4562,18 @@ module Sigfactory
                   "leave #{writer} to #{member.gem}, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
 
-        if member.closed
-          ahead = [member.name, *(member.calls + member.core).map { _1.split("#", 2).last }, *("new" if member.makes.any?)].find { @written.key?("##{_1}") }
+        if member.closed || member.answered_by
+          # A model's own def of the member's name is in its signature already.
+          ahead = [*(member.name if member.closed), *(member.calls + member.core).map { _1.split("#", 2).last }, *("new" if member.closed && member.makes.any?)].find { @written.key?("##{_1}") }
           if ahead
             return ["#{member.gem}'s #{member.name} has a type only where nothing answers #{ahead} ahead of the method it read after the app booted, " \
                     "and #{@written.fetch("##{ahead}")} may (a module mixed in where the boot does not run it, or a definition of #{ahead}), so it stays untyped",
                     "mix modules in where a class body or a boot block runs, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
           end
+        end
+        if (kept = member.kept_names.find { @written.key?("def #{_1}") })
+          return ["#{member.gem}'s #{member.name} has a type only where the app defines no #{kept}, whose value it gives, and #{@written.fetch("def #{kept}")} may, so it stays untyped",
+                  "give that method another name, or declare #{member.name} on the app's class in the app's own signature files if you know its type there"]
         end
         member.makes.each do |made|
           maker = made_elsewhere(made, answers)
@@ -4726,6 +4731,14 @@ module Sigfactory
         made = held[/::ActiveRecord_(Relation|AssociationRelation|Associations_CollectionProxy)\z/, 1]
         model = singleton == made.nil? ? @facts.model(held.delete_suffix("::ActiveRecord_#{made}")) : nil
         return nil unless model
+
+        # The block of a scope extends the relation that the scope gives,
+        # which has the class of every other one.
+        if made
+          run = [member.name, *member.by.filter_map { _1[/[#.]([^#.@]+)(?:@\d+)?\z/, 1] }]
+          scope = @facts.model_line(model.name).flat_map(&:scope_extensions).find { |each| each.defined_methods.any? { run.include?(_1.name) } }
+          return "the block of the scope #{scope.scope} of #{model.name} answers a method that #{member.name} runs, in place of the def a contract read" if scope
+        end
 
         if made != "Relation" && made != "AssociationRelation" && @extended.joinless?(model) && member.type.include?("::#{model.name}::ActiveRecord_")
           return "a collection with disable_joins holds #{model.name}, and its relation is not one the type names"

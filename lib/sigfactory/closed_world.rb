@@ -112,6 +112,27 @@ module Sigfactory
       spelled.call.include?(name)
     end
 
+    # For each of the names that a definition of the texts may give, the
+    # first place ("path:line") of one, on whatever object. One whose name
+    # or code the text computes counts where its text holds the name in a
+    # symbol or a string. A module that one mixes in is read where its own
+    # defs stand.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Array[String]
+    #: (Array[Redefined::Definition], Hash[String, String], Array[String]) -> Hash[String, String]
+    def self.defined_names(definitions, texts, names)
+      spelled = Hash.new do |found, path|
+        found[path] = Outline.words(Prism.parse(texts.fetch(path)).value, names).to_set
+      end #: Hash[String, Set[String]]
+      found = {} #: Hash[String, String]
+      names.each do |name|
+        given = definitions.find { |each| gives?(each, name) || (each.names.nil? && texts.fetch(each.path, "").include?(name) && spelled[each.path].include?(name)) }
+        found[name] = "#{given.path}:#{given.line}" if given
+      end
+      found
+    end
+
     # The labels of the definitions that hand on a module or a block.
     UNSEEN_BODY = /\A(?:prepend|extend)|of a block it is passed\z/ #: Regexp
 

@@ -252,11 +252,16 @@ module Contracts
 # `alias_of:` is the name of the method that this one is an alias of, a def
 # of by: or, with shape: and the text of the statement in defined_by:, one
 # of Ruby's own.
+      # `kept_names:` names the methods whose value the bodies give and that
+      # calls: cannot name, since no def of by: is theirs, as
+      # `_run_destroy_callbacks` or `is_a?`: a text of the app that defines
+      # one, on any class, takes the type away. What a gem defines there is
+      # for `assumes`.
       # `makes:` names each class whose `new` gives the value the type
       # names: the gem asks the booted app and the app's texts who answers
       # `new` there, and what else may stand under the class's name.
 def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil,
-                registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil)
+                registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil, kept_names: [])
         return @gives if method.nil? && type.nil? && by.nil?
 
         form = if answered_by then ANSWERED_METHOD
@@ -315,10 +320,12 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         unless alias_of.nil? || (alias_of.is_a?(String) && !alias_of.include?("#") && (by.include?("#{method.split("#", 2).first}##{alias_of}") || defined_by) && [reads, keeps, generator, answered_by, through].none?)
           raise ArgumentError, "gives #{method}: alias_of: is the name of a def of by: on the same owner, or goes with defined_by: and shape:"
         end
+        kept_names = Array(kept_names)
+        raise ArgumentError, "gives #{method}: kept_names: names methods, as _run_destroy_callbacks" unless kept_names.all? { _1.is_a?(String) && _1.match?(/\A[a-z_]\w*[?!=]?\z/) }
         makes = Array(makes)
         raise ArgumentError, "gives #{method}: makes: names classes, as Arel::Table" unless makes.all? { _1.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/) }
 
-        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry:, partial:, assumes:, calls:, closed:, makes:, library_value:, core:, core_as:, variables:, alias_of: }
+        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry:, partial:, assumes:, calls:, closed:, makes:, library_value:, core:, core_as:, variables:, alias_of:, kept_names: }
 
       end
 

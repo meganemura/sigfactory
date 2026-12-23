@@ -174,6 +174,12 @@ module Sigfactory
 # front of it, or on Class, or the app may put another class under the name.
 # The booted app is asked who answers it, and the app's texts on each run.
 #
+# kept_names are the methods whose value the bodies give and that no
+# file of the library shows to be theirs alone, as
+# `_run_destroy_callbacks`, which Active Support makes for each class
+# with a callback, or `is_a?`, which the job class asks of an argument.
+# A text of the app that defines one, on any class, takes the type away.
+#
 # partial says that type answers only the calls that name one value of
 # its expansion, as FactoryBot's `create(:user)` names one factory. Such
 # members of one method join: Signatures writes their overloads, in the
@@ -204,7 +210,8 @@ Member = Data.define(
   :core, #: Array[String]
   :core_as, #: Hash[String, String]
   :variables, #: Array[String]
-  :alias_of #: String?
+  :alias_of, #: String?
+  :kept_names #: Array[String]
 )
 
 class Member
@@ -232,13 +239,14 @@ class Member
   # @rbs core_as: Hash[String, String]
   # @rbs variables: Array[String]
   # @rbs alias_of: String?
-  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?) -> void
-  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil, partial: false, calls: [], closed: false, makes: [], core: [], core_as: {}, variables: [], alias_of: nil) = super
+  # @rbs kept_names: Array[String]
+  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?, ?kept_names: Array[String]) -> void
+  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil, partial: false, calls: [], closed: false, makes: [], core: [], core_as: {}, variables: [], alias_of: nil, kept_names: []) = super
 
   # The member as the shipped file writes it: the fields that few have
   # only where they say something.
   #: () -> Hash[Symbol, untyped]
-  def to_row = to_h.reject { |key, value| %i[makes core core_as variables alias_of].include?(key) && (value.nil? || value.respond_to?(:empty?) && value.empty?) }
+  def to_row = to_h.reject { |key, value| %i[makes core core_as variables alias_of kept_names].include?(key) && (value.nil? || value.respond_to?(:empty?) && value.empty?) }
 
   # How a `by:` list names the method.
   #: () -> String
@@ -943,7 +951,8 @@ end
                                core: member.key?("core") ? list(member["core"], "#{typed_at}.core").map { string(_1, "#{typed_at}.core") } : [],
                                core_as: member.key?("core_as") ? hash(member["core_as"], "#{typed_at}.core_as").transform_values { string(_1, "#{typed_at}.core_as") } : {},
                                variables: member.key?("variables") ? list(member["variables"], "#{typed_at}.variables").map { string(_1, "#{typed_at}.variables") } : [],
-                               alias_of: member["alias_of"]&.then { string(_1, "#{typed_at}.alias_of") })
+                               alias_of: member["alias_of"]&.then { string(_1, "#{typed_at}.alias_of") },
+                               kept_names: member.key?("kept_names") ? list(member["kept_names"], "#{typed_at}.kept_names").map { string(_1, "#{typed_at}.kept_names") } : [])
             # A template is filled by the app's values. A member that is no
             # template and names an expansion is gated by it: it stands once
             # where the app holds a value and not where it holds none.

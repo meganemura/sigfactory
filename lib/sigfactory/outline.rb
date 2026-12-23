@@ -745,6 +745,16 @@ module Sigfactory
       end
     end
 
+    # Which names stand in a symbol or a string of a text, whole or in a
+    # longer one, as in a string of code.
+    # @rbs root: Prism::Node
+    # @rbs names: Array[String]
+    #: (Prism::Node, Array[String]) -> Array[String]
+    def self.words(root, names)
+      written = literals([root]).map(&:b)
+      names.select { |name| written.any? { _1.include?(name.b) } }
+    end
+
     # What a name must match to be one that holds a given value (GIVEN), or
     # nothing where no more than the @ is written, or where a written part is
     # of bytes that are not UTF-8, which no name of a library's holds.

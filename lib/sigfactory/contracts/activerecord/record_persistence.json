@@ -44,7 +44,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -109,7 +109,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -197,7 +197,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -289,14 +289,22 @@
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "ActiveRecord::Core#freeze",
+            "ActiveRecord::Transactions#with_transaction_returning_status"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_run_destroy_callbacks",
+            "run_callbacks",
+            "with_connection"
+          ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -399,14 +407,23 @@
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "ActiveRecord::Core#freeze",
+            "ActiveRecord::Transactions#with_transaction_returning_status"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_run_destroy_callbacks",
+            "_raise_record_not_destroyed",
+            "run_callbacks",
+            "with_connection"
+          ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -460,7 +477,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -531,13 +548,18 @@
           "registry": "increment!",
           "partial": false,
           "calls": [],
-          "closed": false
+          "closed": false,
+          "kept_names": [
+            "_run_touch_callbacks",
+            "run_callbacks",
+            "with_connection"
+          ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -651,14 +673,23 @@
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "ActiveRecord::Transactions#with_transaction_returning_status",
+            "ActiveRecord::Callbacks#create_or_update",
+            "ActiveRecord::Persistence#create_or_update"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_run_save_callbacks",
+            "run_callbacks",
+            "with_connection"
+          ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -772,14 +803,24 @@
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "ActiveRecord::Transactions#with_transaction_returning_status",
+            "ActiveRecord::Callbacks#create_or_update",
+            "ActiveRecord::Persistence#create_or_update"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_run_save_callbacks",
+            "raise_validation_error",
+            "run_callbacks",
+            "with_connection"
+          ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -833,7 +874,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -969,14 +1010,16 @@
           ],
           "registry": "toggle!",
           "partial": false,
-          "calls": [],
+          "calls": [
+            "ActiveRecord::Persistence#update_attribute"
+          ],
           "closed": false
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1080,14 +1123,21 @@
           ],
           "registry": null,
           "partial": false,
-          "calls": [],
-          "closed": false
+          "calls": [
+            "ActiveRecord::Transactions#with_transaction_returning_status"
+          ],
+          "closed": false,
+          "kept_names": [
+            "_run_touch_callbacks",
+            "run_callbacks",
+            "with_connection"
+          ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1230,7 +1280,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1373,7 +1423,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1439,7 +1489,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
@@ -1494,7 +1544,7 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!"
+        "a record answers these methods with Active Record's own defs: the gem withholds the type where the app holds another, and the type of update, update!, and toggle! falls with save and save!; no gem answers run_callbacks, with_connection, or a method of a kind of callback on a model with a body of its own"
       ],
       "string_ids": false,
       "forwards": [],
