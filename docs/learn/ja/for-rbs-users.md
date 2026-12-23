@@ -46,6 +46,8 @@ sigfactory が書くのは、普通の RBS です。
 
 `sig/` に人が書いた RBS は、sigfactory も読みます。
 そこで宣言したものは、書き直しません。
+rbs_rails が書いた RBS も同じです。
+サンプルの Shop アプリに、rbs_rails の RBS と、gem_rbs_collection の RBS を一緒に置いても、指摘の数は変わりませんでした。
 
 ## 考え方 1: アプリごとの RBS を書く
 
@@ -162,9 +164,8 @@ Lean が動くのは sigfactory を開発するときだけで、使う人のア
 - **RBS を作るときに、Rails アプリの起動が必要です。** 起動しなくても使える道具のほうが、手軽です。
 - **対応している Steep は 2.1 系だけです。** 2.2 には、まだ対応していません。
   Ruby は 3.4 以上が必要です。
-- **rbs_rails と一緒に使うと、余分な指摘が出ます。** rbs_rails の RBS は正しく動くのに、sigfactory が「アプリにないモジュールだ」と言ってしまいます。
-  sigfactory の側で直すところです。
 - **1.0 の前です。** 設定や出力の形は、変わることがあります。
+  この文章は、GitHub にある開発中の版で確かめました。リリース済みの 0.3.0 には、ビューの検査や `untyped --lines` など、まだ入っていないものがあります。
 
 ## 目指しているところ
 
@@ -203,7 +204,7 @@ end
 
 型が足りているかは、改名で確かめています。
 型だけを頼りに、アプリが自由に変えられる名前の 90% を、安全に改名できることが目標です。
-今は、3 つの公開アプリで 62% から 71% です。
+今は、3 つの公開アプリで 61% から 71% です。
 これも、コードの型を見つける機能をオンにして、ビューとテストも検査した計測です。
 改名できる名前の中には、人が見て確かめることが残るものもあります。
 もう 1 つの目標は、間違った指摘を 0 にすることです。
@@ -241,5 +242,5 @@ sigfactory が RBS を書く場所は、`sig/sigfactory/` の中だけです。
 
 sigfactory の数字は、同じ日の計測です。
 `Order` のファイルの大きさは[コミット 5267e3a](https://github.com/meganemura/sigfactory/blob/5267e3a5f7f96bc716a69c25c6d7a6a9099c58cc/test/fixture/shop/sig/sigfactory/order.rbs) のものです。
-改名と指摘は[コミット 4ed88dc](https://github.com/meganemura/sigfactory/commit/4ed88dc85fedb327e800cad078972e7bc0dccfdb)、`interface` は[コミット f67d29e](https://github.com/meganemura/sigfactory/commit/f67d29e5169b62dddbfa8f40e148fbec7f5370b6) のものです。
+改名と指摘は[コミット 91cb041](https://github.com/meganemura/sigfactory/commit/91cb041e9d0f3c01c6931b9a0ddc07824db2be7d)、`interface` は[コミット f67d29e](https://github.com/meganemura/sigfactory/commit/f67d29e5169b62dddbfa8f40e148fbec7f5370b6) のものです。
 `interface` の内訳は、CodeTriage が 196 個中 43 個、Writebook が 265 個中 59 個、Lobsters が 484 個中 169 個、Campfire が 484 個中 0 個です。

@@ -91,7 +91,8 @@ class InitTest < Minitest::Test
 
   def test_the_directories_an_app_autoloads_from_beside_the_checked_ones
     patterns = ["config/routes/**/*.rb", "app/models/**/*.rb", "lib/**/*.rb", "extras/**/*.rb", "extras/concerns/**/*.rb", "packs/orders/app/models/**/*.rb",
-                "test/mailers/previews/**/*.rb", "spec/factories/**/*.rb", "factories/**/*.rb", "app/views/**/*", "config/boot.rb"]
+                "test/mailers/previews/**/*.rb", "spec/factories/**/*.rb", "factories/**/*.rb", "app/views/**/*", "config/boot.rb",
+                "../ruby/gems/bundler/**/*.rb", "./engines/box/**/*.rb"]
     assert_equal %w[extras packs/orders/app/models], Sigfactory::Init.autoloaded(patterns)
   end
 

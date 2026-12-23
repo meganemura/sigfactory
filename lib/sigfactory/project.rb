@@ -24,6 +24,146 @@ require_relative "reassigned"
 require_relative "unchecked"
 
 module Sigfactory
+  # How Steep joins types while sigfactory reads bodies. Steep's own join
+  # of the arms of an `if` or a `case` leaves an untyped arm out, so
+  # `c ? "s" : x` with x untyped is a String, and it leaves an untyped
+  # element of a hash literal and an untyped arm of a `rescue` out the same
+  # way. A checker that reports may do that. A type that sigfactory writes
+  # would leave out every value x can be, and so would each type built on
+  # it, as `[1].map { c ? "s" : x }.first`. Here the join says untyped, and
+  # Steep itself carries it to wherever the value goes. Only within exact:
+  # `sigfactory check` reports what Steep reports.
+  module SteepJoins
+    KEY = :sigfactory_exact_joins #: Symbol
+
+    # Runs the block with joins that keep untyped, where on is true.
+    # @rbs on: bool
+    # @rbs &: () -> untyped
+    #: (bool) { () -> untyped } -> untyped
+    def self.exact(on)
+      previous = Thread.current[KEY] #: bool?
+      begin
+        Thread.current[KEY] = on
+        yield
+      ensure
+        Thread.current[KEY] = previous
+      end
+    end
+
+    # Whether a type is untyped or holds it, as `::Array[untyped]` does.
+    # @rbs type: untyped
+    #: (untyped) -> bool
+    def self.open?(type) = type.to_s.match?(/\buntyped\b/)
+
+    # What Construction calls on the class of Steep's that it is put on. The
+    # gem ships this signature and Steep ships none of that class, so the
+    # self type names the methods and not the class.
+    # @rbs!
+    #   interface _Typing
+    #     def union_type: (*untyped) -> untyped
+    #     def union_type_unify: (*untyped) -> untyped
+    #     def no_subtyping?: (sub_type: untyped, super_type: untyped, **untyped) -> untyped
+    #     def type_hash: (untyped, hint: untyped) -> untyped
+    #   end
+
+    # Steep's own methods, where joins keep untyped.
+    # @rbs module-self _Typing
+    module Construction
+      ANY = Steep::AST::Types::Any #: untyped
+      BOT = Steep::AST::Types::Bot #: untyped
+      UNION = Steep::AST::Types::Union #: untyped
+      HASH = Steep::AST::Builtin::Hash #: untyped
+
+      # The arms of an `if` and a `case`. Steep keeps the larger of two
+      # types where one holds the other. `::Array[untyped]` and
+      # `::Array[::String]` hold each other for it, so it may keep either:
+      # here the one with the untyped part stands.
+      # @rbs types: untyped
+      #: (*untyped) -> untyped
+      def union_type_unify(*types)
+        return super unless Thread.current[KEY]
+
+        arms = types.flat_map { _1.is_a?(UNION) ? _1.types : [_1] }.reject { _1.is_a?(BOT) }.uniq
+        return ANY.instance if arms.any? { _1.is_a?(ANY) }
+        return super if arms.size < 2 || arms.none? { SteepJoins.open?(_1) }
+
+        kept = [] #: Array[untyped]
+        arms.each do |arm|
+          at = kept.index { !no_subtyping?(sub_type: _1, super_type: arm) || !no_subtyping?(sub_type: arm, super_type: _1) }
+          next kept << arm unless at
+
+          joined = exact_join(kept.fetch(at), arm)
+          return joined if joined.is_a?(ANY)
+
+          kept[at] = joined
+        end
+        union_type(*kept)
+      end
+
+      # Steep leaves out an arm of a `rescue` whose type is below bot, as a
+      # `raise` is. It takes untyped for one too.
+      # @rbs sub_type: untyped
+      # @rbs super_type: untyped
+      # @rbs options: untyped
+      #: (sub_type: untyped, super_type: untyped, **untyped) -> untyped
+      def no_subtyping?(sub_type:, super_type:, **options)
+        sub_type = Steep::AST::Types::Top.instance if Thread.current[KEY] && sub_type.is_a?(ANY) && super_type.is_a?(BOT)
+        super
+      end
+
+      # The keys and the values of a hash literal, each untyped where one
+      # of them is.
+      # @rbs hash_node: untyped
+      # @rbs hint: untyped
+      #: (untyped, hint: untyped) -> untyped
+      def type_hash(hash_node, hint:)
+        pair = super
+        return pair unless Thread.current[KEY] && HASH.instance_type?(pair.type)
+
+        parts = hash_node.children.map { |element| element.children.map { exact_part(pair.constr.typing, _1, element.type) } }
+        key, value = pair.type.args
+        key = ANY.instance if parts.any? { _1.first == :untyped }
+        value = ANY.instance if parts.any? { _1.last == :untyped }
+        return pair if [key, value] == pair.type.args
+
+        pair.constr.add_typing(hash_node, type: HASH.instance_type(key, value))
+      end
+
+      private
+
+      # Two types of which one holds the other, as one type that leaves no
+      # untyped part of either out: untyped where neither can stand for both.
+      # @rbs one: untyped
+      # @rbs other: untyped
+      #: (untyped, untyped) -> untyped
+      def exact_join(one, other)
+        wider = no_subtyping?(sub_type: one, super_type: other) ? one : other
+        dropped = wider.equal?(one) ? other : one
+        return wider unless SteepJoins.open?(dropped)
+        return dropped unless SteepJoins.open?(wider) || no_subtyping?(sub_type: wider, super_type: dropped)
+
+        ANY.instance
+      end
+
+      # :untyped for a key or a value the checker did not type, and for a
+      # `**` of anything but a Hash with both typed.
+      # @rbs typing: untyped
+      # @rbs node: untyped
+      # @rbs kind: Symbol
+      #: (untyped, untyped, Symbol) -> Symbol
+      def exact_part(typing, node, kind)
+        type = typing.type_of(node: node)
+        return type.is_a?(ANY) ? :untyped : :typed unless kind == :kwsplat
+
+        HASH.instance_type?(type) && type.args.none? { _1.is_a?(ANY) } ? :typed : :untyped
+      rescue Steep::Typing::UnknownNodeError
+        :untyped
+      end
+    end
+
+    Steep::TypeConstruction.prepend(Construction)
+  end
+
   # Takes the errors Steep logs while it checks a file, while a caller
   # collects them: Steep rescues an error of its own in a node or a file,
   # logs it as FATAL with its backtrace, and types the node or the file
@@ -72,6 +212,7 @@ module Sigfactory
     # @rbs @plain_inference: bool
     # @rbs @generic_tails: bool
     # @rbs @raise_ends: Set[[String, Integer, Integer]]
+    # @rbs @exact_joins: bool
     # @rbs @steepfile: String
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
@@ -178,6 +319,7 @@ module Sigfactory
       @plain_inference = false
       @generic_tails = false
       @raise_ends = Set.new
+      @exact_joins = false
       @root = File.expand_path(root)
       raise NoSteepfile, "there is no Steepfile in #{@root}" unless File.file?(File.join(@root, "Steepfile"))
 
@@ -1053,6 +1195,17 @@ module Sigfactory
       return if @generic_tails == on
 
       @generic_tails = on
+      @service = nil
+      reread
+    end
+
+    # Body inference joins types as SteepJoins says, so a type it reads
+    # leaves no untyped arm out. A check joins them as Steep does.
+    #: (bool) -> void
+    def exact_joins(on)
+      return if @exact_joins == on
+
+      @exact_joins = on
       @service = nil
       reread
     end
@@ -2358,7 +2511,7 @@ module Sigfactory
     #: (Pathname, untyped) -> untyped
     def typecheck(path, target)
       errors = [] #: Array[Exception]
-      diagnostics = SteepErrors.collect(errors) { service.typecheck_source(path: path, target: target) }
+      diagnostics = SteepJoins.exact(@exact_joins) { SteepErrors.collect(errors) { service.typecheck_source(path: path, target: target) } }
       @checked << path
       if errors.empty?
         @failed.delete(path.to_s)
@@ -2509,10 +2662,12 @@ module Sigfactory
       signatures = service.signature_services.fetch(target.name)
       subtyping = signatures.current_subtyping or return nil
       source = Steep::Source.parse(content, path: path, factory: subtyping.factory)
-      typing = Steep::Services::TypeCheckService.type_check(
-        source: source, subtyping: subtyping, constant_resolver: signatures.latest_constant_resolver,
-        cursor: node.location.expression.begin_pos
-      )
+      typing = SteepJoins.exact(@exact_joins) do
+        Steep::Services::TypeCheckService.type_check(
+          source: source, subtyping: subtyping, constant_resolver: signatures.latest_constant_resolver,
+          cursor: node.location.expression.begin_pos
+        )
+      end
       typing.cursor_context.context
     end
 
@@ -3179,8 +3334,8 @@ module Sigfactory
         return overload_by_untyped?(node.children[0], typing, block: true, holder: node) || node.children.drop(1).any? { overload_by_untyped?(_1, typing) }
       end
 
-      arguments = node.children.drop(2)
-      if %i[send csend].include?(node.type) && arguments.any? { untyped_argument?(_1, typing) }
+      arguments = node.type == :super ? node.children : node.children.drop(2)
+      if %i[send csend super].include?(node.type) && arguments.any? { untyped_argument?(_1, typing) }
         call = begin
           typing.call_of(node: holder || node)
         rescue StandardError
@@ -3267,7 +3422,7 @@ module Sigfactory
     def overload_values(overloads)
       overloads.each_with_index.map do |method_type, index|
         function = method_type.type
-        returns = generic?(method_type) ? "<generic #{index}>" : expanded_alias(function.return_type).to_s
+        returns = generic?(method_type) ? "#{Overloads::GENERIC} #{index}>" : expanded_alias(function.return_type).to_s
         block = method_type.block && (method_type.block.required ? "required" : "optional")
         if function.is_a?(::RBS::Types::Function)
           Overloads::Overload.new(
