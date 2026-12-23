@@ -15,6 +15,8 @@ CASES = [
   ["either of two", *run.("x if h[:b] || #{TEXT}", "1")],
   ["written in the arm", *run.("if #{TEXT}\n  x = h[:b]\n  x\nend", nil)],
   ["written after the return", *run.("return '' unless #{TEXT}\nx = h[:b] if h[:b]\nx", nil)],
+  ["written by the next statement", *run.("return '' unless #{TEXT}\nx = h ? h[:b] : 'a'\nx", nil)],
+  ["written by a match after the return", *run.("return '' unless #{TEXT}\n/(?<x>q)/ =~ x\nx", nil)],
   ["written by a block called", *run.("change = -> { x = h[:b] }\nreturn '' unless #{TEXT}\nchange.call\nx", nil)],
   ["written by a block handed on", *run.("return '' unless #{TEXT}\n[1].each { x = h[:b] }\nx", nil)],
   ["written in a loop", *run.("return '' unless #{TEXT}\nwhile h[:b]\n  x = h.delete(:b)\nend\nx", nil)],
