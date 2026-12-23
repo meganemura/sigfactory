@@ -21,12 +21,13 @@ Taking each such call for one of any name takes the type of nearly every class m
 ## What the code does now
 
 `LibraryCalls` counts a name that a library's file writes where a send may run it, one that a constant, a global, or a class variable holds in any file (`LibraryValues`), and one that a method of a constant gives in the arguments of the send itself, as `page.send(Actions.default, rows)` does.
-A name that such a method gives to a local, a block, or a pattern first is not followed.
+A name that such a method gives to a local, a block, or a pattern first is not followed, and neither is one handed on as a block, as `rows.each(&Actions.default)`.
 That is the one side here that is not the safe one: a library that calls so may pass a value that the written type does not hold.
 
 ## Size
 
-Not measured in full.
+With `&Actions.default` counted, 326 of the 330 methods that get a type from their body in Campfire lose it, for blocks such as `&Base.field_error_proc` in Action View.
+The rest is not measured.
 Of the 3,573 Ruby files of the gems of one development bundle, 199 hold a send that the rule reads for a name a constant's method gives.
 No call of the form above that reaches a method of a target application is known.
 

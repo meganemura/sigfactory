@@ -141,13 +141,14 @@ module Sigfactory
 
     # A send of a name that a call on a constant, a global, or a class
     # variable gives, first in its arguments, also past a parenthesis, a
-    # splat, or a line's end, or behind a condition, and such a value as a
-    # block.
+    # splat, or a line's end, or behind a condition. Such a value handed on
+    # as a block (`each(&Owner.pick)`) is a callable in nearly every library,
+    # Rails among them, and counting it as a name takes every type away.
     HELD = "(?:(?:::)?[A-Z][\\w:]*|(?:\\$|@@)\\w+)" #: String
     ANSWERS = "#{HELD}[ \\n]*(?:&?\\.|::(?=[a-z_])|\\[)" #: String
     ANSWERED = Regexp.new(
       "\\b(?:#{Regexp.union((SENDS + ClosedWorld::METHOD_OBJECTS + Folds::NAMES).map(&:to_s)).source})(?:[ \\t]+|[ \\t]*\\([ \\t\\n]*)" \
-      "(?:(?:[^\\n,]*[^\\w:.$@,\\n])?#{ANSWERS}|[^\\n]*\\b(?:#{Regexp.union(GETS.map(&:to_s)).source})\\b)|&[ \\t(]*#{ANSWERS}|\\b[A-Z][\\w:]*(?:&?\\.\\w+[?!]?)+\\.to_proc\\b", Regexp::NOENCODING
+      "(?:(?:[^\\n,]*[^\\w:.$@,\\n])?#{ANSWERS}|[^\\n]*\\b(?:#{Regexp.union(GETS.map(&:to_s)).source})\\b)|\\b[A-Z][\\w:]*(?:&?\\.\\w+[?!]?)+\\.to_proc\\b", Regexp::NOENCODING
     ) #: Regexp
 
     # A second name for a method: an alias, or a method made of the first.
@@ -531,8 +532,8 @@ module Sigfactory
       when Prism::CallNode
         from = by.receiver
         GETS.include?(by.name) || (!from.nil? && (LibraryValues::WIDE.any? { from.is_a?(_1) } || answered?(from)))
-      when Prism::SplatNode, Prism::BlockArgumentNode then answered?(by.expression)
-      when Prism::DefNode, Prism::LambdaNode, nil then false
+      when Prism::SplatNode then answered?(by.expression)
+      when Prism::DefNode, Prism::LambdaNode, Prism::BlockArgumentNode, nil then false
       # A choice, a parenthesis, or a string made of it gives it on.
       else by.compact_child_nodes.any? { answered?(_1) }
       end
