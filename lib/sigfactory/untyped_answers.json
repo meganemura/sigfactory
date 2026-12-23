@@ -1516,6 +1516,13 @@
         "339c74c1975018129100ecd51b1b3ee24bec935a2034db17d5a2027887af6678"
       ]
     },
+    "to_s Benchmark::Tms": {
+      "gives": "type",
+      "claim": "format with no argument, which is a copy of a String constant.",
+      "digests": [
+        "d0814fb07b38564b73d506593792ae2101b6a9498fb11cd21fddf9f6ffaf7951"
+      ]
+    },
     "to_s CGI::Cookie": {
       "gives": "type",
       "claim": "The String it puts together.",
@@ -1563,6 +1570,13 @@
       "claim": "The message of the error, a String.",
       "digests": [
         "0d29360ad0296590c7ba3bb3fe0e679ad5a4f40a5e4ed588756959af5abc2998"
+      ]
+    },
+    "to_s Gem::Requirement": {
+      "gives": "type",
+      "claim": "Array#join.",
+      "digests": [
+        "2b29aa183b08a8a84de6be026da659b2db5ce725ea2668c7a594507a5f777d2d"
       ]
     },
     "to_s Gem::Version": {

@@ -822,7 +822,7 @@ module Sigfactory
       return false if !entries.empty? && raise_ends?(call) && entries.all? { _1["return_type"] == "bot" && raising_entry?(_1) }
 
       entries.empty? || entries.any? { |entry|
-        entry["kind"] != "typed" || !entry["return_type"] || %w[bot untyped].include?(entry["return_type"])
+        (entry["kind"] != "typed" && !(entry["kind"] == "untyped" && @untyped_answers.key?(call.children[1].to_s))) || !entry["return_type"] || %w[bot untyped].include?(entry["return_type"])
       }
     end
 

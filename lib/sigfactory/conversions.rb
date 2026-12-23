@@ -94,7 +94,7 @@ module Sigfactory
     ].freeze #: Array[Symbol]
 
     # The calls that take a string for the text it is.
-    TEXTS = %i[gsub gsub! sub sub! tr delete split index rindex partition rpartition include? start_with? end_with? join == != << +].freeze #: Array[Symbol]
+    TEXTS = %i[gsub gsub! sub sub! tr delete split index rindex partition rpartition include? start_with? end_with? join == != << + safe_concat].freeze #: Array[Symbol]
     # The assertions of a test whose second argument is a name they call.
     ASSERTIONS = %i[assert_predicate assert_not_predicate refute_predicate assert_operator assert_not_operator refute_operator].freeze #: Array[Symbol]
 

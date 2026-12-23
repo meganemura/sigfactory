@@ -721,6 +721,7 @@ module Sigfactory
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
       built_with_new(ruby_texts(project), facts, json:) if facts.infer_types
       named_sends(project, facts, declared, decisions, json:) if facts.infer_types
+      @workspace.answers_taken(project, facts).each { |name| @out.puts(json ? JSON.generate({ method: name, assumed: AnswerTypes::PREMISE }) : "#{name}: #{AnswerTypes::PREMISE}") } if facts.infer_types
       unless facts.held_constants.empty?
         method = "#{count(facts.held_constants.size, "constant")} written with a literal"
         @out.puts(json ? JSON.generate({ method:, assumed: LiteralConstants::PREMISE }) : "#{method}: #{LiteralConstants::PREMISE}")

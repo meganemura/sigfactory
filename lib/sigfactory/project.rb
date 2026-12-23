@@ -3119,7 +3119,11 @@ module Sigfactory
       return false unless %i[send csend block numblock itblock].include?(node.type)
 
       call = typing.call_of(node: node)
-      %w[error no_method untyped].include?(CALL_KINDS.fetch(call.class.name, "unknown"))
+      kind = CALL_KINDS.fetch(call.class.name, "unknown")
+      # Whoever answers the name, the value has the type (untyped_answers).
+      return false if kind == "untyped" && @untyped_answers.key?(call.method_name.to_s)
+
+      %w[error no_method untyped].include?(kind)
     rescue Steep::Typing::UnknownNodeError
       true
     end

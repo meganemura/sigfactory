@@ -20,6 +20,12 @@ module Sigfactory
     # objects that it keeps for itself, unless it names their class.
     TOOLS = %w[Bundler Capybara Gem IRB Minitest Parser Prism RBS RDoc Racc Rake RuboCop Selenium Steep Thor WebMock].to_set.freeze #: Set[String]
 
+    # What is taken for granted where a body gives something else and no text
+    # of the app names its class or its library.
+    # `Sigfactory.does_not_hold` makes every such body count.
+    PREMISE = "names that anything may answer: a call on a value sigfactory has no type for never reaches an object that gives another kind of value by that name, " \
+      "unless the app's text names the class of the object or its library" #: String
+
     # The type of a call by each name whoever answers it, and why the other
     # names have none. rows is what the libraries of the booted app hold,
     # texts every Ruby text of the app by its path, and apart the paths of
@@ -32,12 +38,14 @@ module Sigfactory
     # object that gives something else, and that no text of the app names the
     # class or the library of, is asked none of these names by a call whose
     # receiver has no type. The bodies that are `apart` and those of TOOLS
-    # stand under it too, until a text names their class.
+    # stand under it too, until a text names their class. With `every`, the
+    # premise is off and each body counts.
     # @rbs rows: Array[UntypedAnswers::Row]
     # @rbs texts: Hash[String, String]
     # @rbs apart: Array[String]
-    #: (Array[UntypedAnswers::Row], Hash[String, String], ?Array[String]) -> [Hash[String, String], Hash[String, String]]
-    def self.of(rows, texts, apart = [])
+    # @rbs every: bool
+    #: (Array[UntypedAnswers::Row], Hash[String, String], ?Array[String], ?every: bool) -> [Hash[String, String], Hash[String, String]]
+    def self.of(rows, texts, apart = [], every: false)
       reasons = {} #: Hash[String, String]
       nils = {} #: Hash[String, String]
       raising = texts.find { |_, text| text.match?(/\b(?:def\s+(?:self\.)?|alias\s+|(?:define_method|define_singleton_method|alias_method)\W+)(?:raise|fail)\b/) }&.first
@@ -51,14 +59,15 @@ module Sigfactory
       end #: ^(String, String, String, Array[String]) -> void
       rows.each do |row|
         met = row.tops.any? { UntypedAnswers::ALWAYS.include?(_1) || (named.include?(_1) && !TOOLS.include?(_1)) }
-        next unless named.include?(row.owner) || (met && row.gives != UntypedAnswers::APART)
+        next unless every || named.include?(row.owner) || (met && row.gives != UntypedAnswers::APART)
 
         count.call(row.name, row.gives, "#{row.owner} (#{row.place})", row.bare)
       end
+      texts = KnownNames.written(texts)
       texts.sort.each do |path, text|
         UntypedAnswers.open(text).each { count.call(_1.name, _1.gives == UntypedAnswers::NIL && _1.name != UntypedAnswers::MISSING ? UntypedAnswers::NIL : UntypedAnswers::OTHER, "#{path}:#{_1.line}", bare ? [*UntypedAnswers::OBJECT, "to_s"] : []) }
       end
-      Conversions.strange(KnownNames.written(texts), [*UntypedAnswers::GIVES.keys, UntypedAnswers::MISSING]) { |node, name| UntypedAnswers::GIVES.key?(name) && settled?(node, name) }.each { |name, place| count.call(name, UntypedAnswers::OTHER, place, bare ? [*UntypedAnswers::OBJECT, "to_s"] : []) }
+      Conversions.strange(texts, [*UntypedAnswers::GIVES.keys, UntypedAnswers::MISSING]) { |node, name| UntypedAnswers::GIVES.key?(name) && settled?(node, name) }.each { |name, place| count.call(name, UntypedAnswers::OTHER, place, bare ? [*UntypedAnswers::OBJECT, "to_s"] : []) }
       types = UntypedAnswers::GIVES.except(*reasons.keys).to_h { |name, type| [name, nils.key?(name) ? "#{type}?" : type] }
       [types, reasons]
     end

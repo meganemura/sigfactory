@@ -135,6 +135,7 @@ module Sigfactory
     # @rbs @unheld: String?
     # @rbs @closed_world: bool
     # @rbs @library_names: bool
+    # @rbs @named_answers: bool
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
@@ -166,13 +167,16 @@ module Sigfactory
       @closed_world = ENV["SIGFACTORY_CLOSED_WORLD"] == "1" #: bool
       # Whether the premise of GivenNames#sent holds in the app.
       @library_names = true #: bool
+      # Whether the premise of AnswerTypes holds in the app.
+      @named_answers = true #: bool
       config = File.join(@root, Init::CONFIG)
       return unless File.file?(config)
 
       withdrawn = Plain.withdrawn(File.read(config, encoding: "UTF-8"))
       @closed_world &&= !withdrawn.any? { _1.last == Parameters::CLOSED_WORLD }
       @library_names = withdrawn.none? { _1.last == GivenNames::PREMISE }
-      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD, GivenNames::PREMISE])
+      @named_answers = withdrawn.none? { _1.last == AnswerTypes::PREMISE }
+      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD, GivenNames::PREMISE, AnswerTypes::PREMISE])
       line = withdrawn.find { unknown.include?(_1.last) }&.first
       @unheld = "config/sigfactory.rb:#{line}: no type sigfactory ships assumes #{unknown.first.inspect}; copy the sentence from sigfactory assumed" if line
     rescue Plain::Unreadable => e
@@ -1705,6 +1709,18 @@ module Sigfactory
       sent.flat_map { |path, (text, names)| names.keys.map { |offset| [path, text.byteslice(0, offset).to_s.count("\n") + 1] } }.uniq.sort #: Array[[String, Integer]]
     end
 
+    # The names that have a type on a value with none under the premise of
+    # AnswerTypes, and would lose it without: none where it is withdrawn.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    #: (Project, Facts) -> Array[String]
+    def answers_taken(project, facts)
+      rows = facts.untyped_answers
+      return [] unless rows && @named_answers
+
+      untyped_answers(project, facts, rows).first.to_a.difference(untyped_answers(project, facts, rows, every: true).first.to_a).map(&:first)
+    end
+
     # A text that does not parse, or a template of which no one reads the
     # Ruby, counts as one that may name any class it spells.
     # @rbs checked: Array[String]
@@ -3021,20 +3037,23 @@ module Sigfactory
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs rows: Array[UntypedAnswers::Row]
-    #: (Project, Facts, Array[UntypedAnswers::Row]) -> [Hash[String, String], Hash[String, String]]
-    def untyped_answers(project, facts, rows)
+    # @rbs every: bool
+    #: (Project, Facts, Array[UntypedAnswers::Row], ?every: bool) -> [Hash[String, String], Hash[String, String]]
+    def untyped_answers(project, facts, rows, every: !@named_answers)
       texts = app_texts(project, facts)
-      AnswerTypes.of(rows, texts, texts.keys.grep(%r{\A(?:test|spec)/}) - project.checked_files)
+      AnswerTypes.of(rows, texts, texts.keys.grep(%r{\A(?:test|spec)/}) - project.checked_files, every:)
     end
 
     # Every Ruby text of the app by its path, with each template as its Ruby.
+    # A script of a shell can read as Ruby too, and its first line says that
+    # it is none.
     # @rbs project: Project
     # @rbs facts: Facts
     #: (Project, Facts) -> Hash[String, String]
     def app_texts(project, facts)
       ruby = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
       checked = project.checked_files.select { _1.end_with?(".rb") }
-      left_out(checked + ruby.keys).merge(ruby, checked.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
+      left_out(checked + ruby.keys).reject { |_, text| text.b.match?(SHELL) }.merge(ruby, checked.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
     end
 
     # Research, for the closed-world rule: each word of the app's files

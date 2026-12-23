@@ -57,6 +57,8 @@ module Review
     "respond_to? JSON::Ext::Generator::State" => "true, or Hash#has_key?.",
     "to_s Mail::EnvelopeFromElement" => "A String with the values in it, or the address, which the parser gives as a String.",
     "to_s Net::IMAP::SequenceSet" => "The String of the set or an empty one.",
+    "to_s Gem::Requirement" => "Array#join.",
+    "to_s Benchmark::Tms" => "format with no argument, which is a copy of a String constant.",
     "to_s Gem::Version" => "@version, a String that initialize makes.",
     "to_s Regexp::Expression::Shared" => "A copy of an empty String that it adds to.",
     "zero? Zip::FileSystem::File::Stat" => "Zip::FileSystem::File#zero?, whose ends are true, false, and a comparison with 0.",
