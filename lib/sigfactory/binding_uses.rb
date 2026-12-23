@@ -39,8 +39,13 @@ module Sigfactory
     # The calls that run a string in the frame they stand in.
     EVALS = %i[eval instance_eval class_eval module_eval].freeze #: Array[Symbol]
 
-    # The calls that open a class for the block they take.
-    OPENS = %i[class_eval class_exec module_eval module_exec define_method].freeze #: Array[Symbol]
+    # The calls that run their block with the receiver as self. Only the
+    # block that a method takes is known to be a Proc: Rack and Sprockets
+    # take a binding so of an object of their own.
+    ON_SELF = %i[instance_eval instance_exec].freeze #: Array[Symbol]
+
+    # The calls that run a method object on the object they are given.
+    BINDS = %i[bind bind_call].freeze #: Array[Symbol]
 
     # What a string of code may call to write a local with no write of its
     # own, by a call or by a name.
@@ -49,14 +54,14 @@ module Sigfactory
     # The calls that take the name of the method to call.
     BY_NAME = %i[send public_send __send__ try try! method public_method instance_method public_instance_method singleton_method].freeze #: Array[Symbol]
 
-    # procs names the classes and modules whose methods a Proc answers. A
-    # bare `binding` in one of those may be the frame of a caller's block,
-    # and only the booted app knows them all.
+    # A bare `binding` in a method that a Proc answers may be the frame of a
+    # caller's block too. A text shows that only of a method it puts on one
+    # object, as `def block.frame`; of the others Reflect asks the methods
+    # themselves (own?), since a class may be opened under any name.
     # @rbs text: String
     # @rbs asserts: bool
-    # @rbs procs: Array[String]
-    #: (String, ?asserts: bool, ?procs: Array[String]) -> Integer?
-    def self.writer(text, asserts: false, procs: ["Proc"])
+    #: (String, ?asserts: bool) -> Integer?
+    def self.writer(text, asserts: false)
       return nil unless text.b.match?(MAY)
 
       result = Prism.parse(text)
@@ -66,11 +71,11 @@ module Sigfactory
       quiet = Set.new.compare_by_identity #: Set[Prism::Node]
       # A Binding answers what a refinement or a method_missing gives it.
       closed = Binding.instance_method(:method_missing).owner == BasicObject && !result.value.breadth_first_search { |node| node.is_a?(Prism::CallNode) && node.name == :refine && constant(node.arguments&.arguments&.first) == "Binding" }
-      queue = [[result.value, false, []]] #: Array[[Prism::Node, bool, Array[String]]]
-      while (node, in_proc, nesting = queue.shift)
+      queue = [[result.value, false, Set.new]] #: Array[[Prism::Node, bool, Set[Symbol]]]
+      while (node, in_proc, given = queue.shift)
+        given = given(node) if node.is_a?(Prism::DefNode)
         if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
-          in_proc = proc?(node, nesting, procs)
-          nesting = [*nesting, constant(node.constant_path).to_s]
+          in_proc = false
         elsif (node.is_a?(Prism::SingletonClassNode) && other?(node.expression)) || (node.is_a?(Prism::DefNode) && other?(node.receiver))
           in_proc = true
         end
@@ -81,10 +86,14 @@ module Sigfactory
         when Prism::CallNode
           receiver = node.receiver
           block = node.block
-          return node.location.start_line if handed(node).any? { named?(_1) }
+          first = node.arguments&.arguments&.first
+          to_given = receiver.is_a?(Prism::LocalVariableReadNode) && given.include?(receiver.name)
+          return node.location.start_line if handed(node).any? { named?(_1) } || (to_given && (node.name == :extend || (node.name == :instance_eval && first && !reads?(first))))
+          # A method of a module that no Proc includes, bound to the block.
+          return node.location.start_line if BINDS.include?(node.name) && first.is_a?(Prism::LocalVariableReadNode) && given.include?(first.name)
 
-          if block.is_a?(Prism::BlockNode) && opens?(node, procs)
-            queue << [block, true, nesting]
+          if block.is_a?(Prism::BlockNode) && ((node.name == :define_singleton_method && other?(receiver)) || (to_given && ON_SELF.include?(node.name)))
+            queue << [block, true, given]
             quiet << block
           end
           # A name a Binding does not answer raises on one, so the value is
@@ -98,9 +107,27 @@ module Sigfactory
           end
           return node.location.start_line if (TRACES.include?(node.name) && !drops?(node.arguments&.arguments&.first, result.value)) || (gives?(node, in_proc) && !quiet.include?(node))
         end
-        node.compact_child_nodes.each { queue << [_1, in_proc, nesting] unless _1.is_a?(Prism::BlockNode) && quiet.include?(_1) }
+        node.compact_child_nodes.each { queue << [_1, in_proc, given] unless _1.is_a?(Prism::BlockNode) && quiet.include?(_1) }
       end
       nil
+    end
+
+    # The locals of a method that hold the block it takes: its parameter,
+    # and each one that another of them is written to.
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> Set[Symbol]
+    def self.given(node)
+      block = node.parameters&.block
+      names = Set.new #: Set[Symbol]
+      names << block.name if block.is_a?(Prism::BlockParameterNode) && block.name
+      return names if names.empty?
+
+      writes = node.breadth_first_search_all { _1.is_a?(Prism::LocalVariableWriteNode) }
+      loop do
+        size = names.size
+        writes.each { |each| names << each.name if each.is_a?(Prism::LocalVariableWriteNode) && (from = each.value).is_a?(Prism::LocalVariableReadNode) && names.include?(from.name) }
+        return names if names.size == size
+      end
     end
 
     # The nodes a condition only tests.
@@ -110,9 +137,25 @@ module Sigfactory
       node.is_a?(Prism::AndNode) || node.is_a?(Prism::OrNode) ? tested(node.left) + tested(node.right) : [node]
     end
 
+    # Whether the method that a text writes on the line may take the Binding
+    # of the object that answers it, which is the frame of the block where
+    # that object is a Proc. A line with no def or block on it is of a
+    # method made from a string, so any `binding` in the text counts.
+    # @rbs text: String
+    # @rbs line: Integer
+    #: (String, Integer) -> bool
+    def self.own?(text, line)
+      return false unless text.b.match?(MAY)
+
+      made = [Prism::DefNode, Prism::BlockNode, Prism::LambdaNode]
+      # A line may hold several, and the place of a method is its line alone.
+      found = Prism.parse(text).value.breadth_first_search_all { |node| node.location.start_line == line && made.any? { node.is_a?(_1) } }
+      found.empty? || found.any? { |each| each.breadth_first_search { |node| node.is_a?(Prism::CallNode) && gives?(node, true) } }
+    end
+
     # Whether the call gives the Binding of a frame that is not the call's
     # own. A bare `binding` is the text's own frame, except in a method of
-    # Proc, where it is the Proc's.
+    # a Proc, where it is the Proc's.
     # @rbs node: Prism::CallNode
     # @rbs in_proc: bool
     #: (Prism::CallNode, bool) -> bool
@@ -164,19 +207,6 @@ module Sigfactory
       body.breadth_first_search { |node| (node.is_a?(Prism::LocalVariableReadNode) && node.name == frame.name) || HANDS_ON.any? { node.is_a?(_1) } || (node.is_a?(Prism::CallNode) && %i[binding eval].include?(node.name)) }.nil?
     end
 
-    # Whether a Proc may answer the methods of the class or the module. A
-    # path may start at any class around it.
-    # @rbs node: Prism::ClassNode | Prism::ModuleNode
-    # @rbs nesting: Array[String]
-    # @rbs procs: Array[String]
-    #: (Prism::ClassNode | Prism::ModuleNode, Array[String], Array[String]) -> bool
-    def self.proc?(node, nesting, procs)
-      name = constant(node.constant_path).to_s
-      return true if node.is_a?(Prism::ClassNode) && constant(node.superclass) == "Proc"
-
-      (0..nesting.size).any? { |size| procs.include?([*nesting.first(size), name].join("::")) }
-    end
-
     # Whether a symbol or a string is the name `binding`.
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool
@@ -189,9 +219,14 @@ module Sigfactory
     #: (Prism::CallNode) -> Array[Prism::Node]
     def self.handed(node)
       arguments = node.arguments&.arguments || []
-      return arguments.first(1) if BY_NAME.include?(node.name)
+      if BY_NAME.include?(node.name)
+        # `send(:public_send, :binding)` names the call it makes, and that one's.
+        by_name = arguments.take_while { |each| each.is_a?(Prism::SymbolNode) || each.is_a?(Prism::StringNode) ? BY_NAME.any? { _1.name == each.unescaped } : false }
+        return arguments.first(by_name.size + 1)
+      end
 
       case node.name
+      when :to_proc then [node.receiver].compact
       when :alias_method then arguments.drop(1)
       when :delegate, :instance_delegate, :single_delegate then arguments.flat_map { delegated(_1) }
       # The first name is what the calls go to.
@@ -212,18 +247,6 @@ module Sigfactory
         key = pair.key if pair.is_a?(Prism::AssocNode)
         key.is_a?(Prism::ArrayNode) ? key.elements : [key].compact
       end
-    end
-
-    # Whether the block of the call defines methods that a Proc answers. A
-    # block or a string that runs on an object with instance_eval is not asked:
-    # Rack and Sprockets take a binding so, of an object of their own.
-    # @rbs node: Prism::CallNode
-    # @rbs procs: Array[String]
-    #: (Prism::CallNode, Array[String]) -> bool
-    def self.opens?(node, procs)
-      return procs.include?(constant(node.receiver).to_s) if OPENS.include?(node.name)
-
-      node.name == :refine && procs.include?(constant(node.arguments&.arguments&.first).to_s)
     end
 
     # Whether an object that code runs on may be a Proc the caller made: it
