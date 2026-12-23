@@ -50,4 +50,8 @@ CASES = [
   ["RS38 a name that a list ends", "class Q\n  def self.given(name) = define_method(name) { |*| 5 }\n  %w[ra pra].each { |start| given \"\#{start}ise\" }\n  #{RAISING}\nend\n", "Q.new.get", "Q#get"],
   ["RS39 a class set by a computed name", "Object.const_set([\"Q\"].join, Thread)\nclass Q\n  #{RAISING}\nend\n", "Q.new {}.tap(&:join).get", "Q#get"],
   ["RS40 a class set by code in a string", "eval \"Q = Thread\"\nclass Q\n  #{RAISING}\nend\n", "Q.new {}.tap(&:join).get", "Q#get"],
+  ["RS41 a nested class set by a joined name", "class Worker\nend\nmodule Jobs\n  const_set(\"Wor\" + \"ker\", Thread)\n  class Q < Worker\n    #{RAISING}\n  end\nend\n", "Jobs::Q.new {}.tap(&:join).get", "Jobs::Q#get"],
+  ["RS42 a nested class set by a sent call", "class Worker\nend\nmodule Jobs\n  send(\"const_\" \"set\", :Worker, Thread)\n  class Q < Worker\n    #{RAISING}\n  end\nend\n", "Jobs::Q.new {}.tap(&:join).get", "Jobs::Q#get"],
+  ["RS43 a nested class written in a string", "class Worker\nend\nmodule Jobs\n  module_eval \"class Worker < Thread; end\"\n  class Q < Worker\n    #{RAISING}\n  end\nend\n", "Jobs::Q.new {}.tap(&:join).get", "Jobs::Q#get"],
+  ["RS44 a nested class written in code no literal gives", "class Worker\nend\nmodule Jobs\n  code = [\"Worker\", \"Thread\"].join(\" = \")\n  module_eval code\n  class Q < Worker\n    #{RAISING}\n  end\nend\n", "Jobs::Q.new {}.tap(&:join).get", "Jobs::Q#get"],
 ].freeze

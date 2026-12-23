@@ -82,6 +82,9 @@ module Sigfactory
     # : (Array[Prism::ProgramNode], Array[Redefined::Definition], String, String) -> bool
     def self.inert?: (Array[Prism::ProgramNode], Array[Redefined::Definition], String, String) -> bool
 
+    # A string that reads as code that gives the name Rails to something.
+    WRITES_RAILS: Regexp
+
     # Whether a text gives the name Rails to anything but the module at the
     # top, which `module Rails` there opens again, or may give any name to
     # a value (const_set).
@@ -93,6 +96,11 @@ module Sigfactory
     # text need not show.
     # : (Prism::Node) -> bool
     def self.sets_constants?: (Prism::Node) -> bool
+
+    # Whether a node may run code that no literal gives, as `eval(code)`
+    # does, or hands on one of the calls that do.
+    # : (Prism::Node) -> bool
+    def self.runs_unread?: (Prism::Node) -> bool
 
     # The places of the values given to a setting of Rails, as
     # `config.active_support.disallowed_deprecation = :raise` in the block

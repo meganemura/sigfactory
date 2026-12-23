@@ -44,7 +44,7 @@ An `OpenStruct` answers any key it was given, and a key may be `raise`, so a cla
 Where the booted app holds the class, Ruby said what its superclass is.
 Any other class, as in a gem or in a file the boot does not load, has the superclass that the texts give, and they have to agree:
 
-- No text assigns a constant of the class's name, or of a name above it. `Q = Thread` and then `class Q` opens a Thread, and `Worker = Thread` inside a module stands ahead of a `class Worker` at the top. A string that reads as code counts for each constant in it. Where a text names `const_set`, no such class is settled, since the name it sets need not show.
+- No text assigns a constant of the class's name, or of a name above it. `Q = Thread` and then `class Q` opens a Thread, and `Worker = Thread` inside a module stands ahead of a `class Worker` at the top. A string that reads as code counts for each constant in it. Where a text names `const_set`, or runs code that is no literal, no such class is settled, since the name it gives need not show.
 - Each place that writes a superclass for the name writes the one found.
 - No other class of the superclass's name is within reach: none in the texts, and none in a signature where a name around the class inherits from outside the texts.
 

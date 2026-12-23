@@ -124,6 +124,9 @@ module Sigfactory
     end
     private_class_method :inert?
 
+    # A string that reads as code that gives the name Rails to something.
+    WRITES_RAILS = /\b(?:class|module)\s+(?:[\w:]*::)?Rails\b|\bRails\b\s*(?:\|\||&&)?=(?![=~>])/ #: Regexp
+
     # Whether a text gives the name Rails to anything but the module at the
     # top, which `module Rails` there opens again, or may give any name to
     # a value (const_set).
@@ -136,7 +139,7 @@ module Sigfactory
       nodes = [tree] #: Array[Prism::Node]
       nodes.any? do |node|
         nodes.concat(node.compact_child_nodes)
-        next true if sets_constants?(node)
+        next true if sets_constants?(node) || Outline.code(node).to_s.match?(WRITES_RAILS)
 
         (node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)) && node.name == :Rails && !(top.include?(node) && node.constant_path.is_a?(Prism::ConstantReadNode))
       end
@@ -149,6 +152,16 @@ module Sigfactory
     def self.sets_constants?(node) = (node.is_a?(Prism::CallNode) && node.name == :const_set) || names?(node, "const_set")
     private_class_method :sets_constants?
 
+    # Whether a node may run code that no literal gives, as `eval(code)`
+    # does, or hands on one of the calls that do.
+    #: (Prism::Node) -> bool
+    def self.runs_unread?(node)
+      return ClosedWorld::STRING_EVALS.any? { names?(node, _1.to_s) } unless node.is_a?(Prism::CallNode) && ClosedWorld::STRING_EVALS.include?(node.name)
+
+      code = node.arguments&.arguments&.first
+      !code.nil? && Outline.spelled(code).nil?
+    end
+    private_class_method :runs_unread?
     # The places of the values given to a setting of Rails, as
     # `config.active_support.disallowed_deprecation = :raise` in the block
     # of `Rails.application.configure` or in the body of a class that
@@ -189,7 +202,7 @@ module Sigfactory
     # Writer holds the line it resolved against it
     # (Signatures::Writer#settled_line?).
     Lines = Data.define(
-      :open, #: bool -- whether a text may give any name to any class (const_set)
+      :open, #: bool -- whether a text may give any name to any class (const_set, or code that is run and is no literal)
       :loose, #: Set[String] -- names a text may give to a class otherwise than by `class`
       :parents #: Hash[String, Set[String]] -- by class, the last names of the superclasses the texts write, "" for an expression
     )
@@ -216,7 +229,7 @@ module Sigfactory
         end
         nodes.concat(node.compact_child_nodes)
       end
-      Lines.new(open: nodes.any? { sets_constants?(_1) }, loose:, parents:)
+      Lines.new(open: nodes.any? { sets_constants?(_1) || runs_unread?(_1) }, loose:, parents:)
     end
 
     # The last name of a superclass as written. One made by a call on a

@@ -61,6 +61,7 @@ class RaisesTest < Minitest::Test
       "Quiet.reader = :raise" => %w[fail],
       "config_accessor(Struct.new(:x).new.x = :raise)" => %w[fail],
       "config_accessor :raise" => %w[fail],
+      "Rails.application.configure do\n  config.active_support.disallowed_deprecation = :raise\nend\neval \"Rails = Quiet\"" => %w[fail],
       "Rails.application.configure do\n  config.active_support.disallowed_deprecation = :raise\nend\nTag.create!(tag: \"\#{word}_\#{i}\")" => %w[raise fail],
       "config_accessor :\"ra\\x69se\"" => %w[fail],
       "config_accessor \"ra\" \"ise\"" => %w[fail],
@@ -88,6 +89,15 @@ class RaisesTest < Minitest::Test
     assert_equal({ "Q" => Set["Base", "Struct"], "R" => Set[""] }, lines.parents)
     assert_equal %w[Late Thread Worker], lines.loose.sort
     refute lines.open
+  end
+
+  def test_code_that_no_literal_gives_may_write_any_constant
+    ["eval(code)", "Shop.module_eval \"\#{name} = Thread\"", "Shop.send(:module_eval, code)", "Shop.class_eval(*lines)", "%w[a].each(&method(:eval))"].each do |text|
+      assert Sigfactory::Raises.lines("a.rb" => text).open, text
+    end
+    ["Shop.module_eval \"Late = Thread\"", "Shop.class_eval { attr_reader :code }", "Shop.class_eval(&block)"].each do |text|
+      refute Sigfactory::Raises.lines("a.rb" => text).open, text
+    end
   end
 
   def test_a_constant_set_by_name_may_be_any
