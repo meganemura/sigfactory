@@ -68,6 +68,33 @@ class ReplacedReadersTest < Minitest::Test
     }.each { |text, keys| assert_equal keys, found(text, contracts:).keys.sort, text }
   end
 
+  # Action View writes each value that a view is given into a variable of
+  # its name, and the variables of the controller too.
+  def test_a_variable_of_a_view_is_written_by_its_name
+    typed = [member("ActionView::Helpers::TagHelper", "content_tag", reaches: "@tag_builder")]
+    contracts = [C::Contract.new(name: "shop/views", premises: [], typed:, guards: [], assumed: [C::LIBRARY_VALUES])]
+    {
+      "def go(view, kit) = view.assign(\"tag_builder\" => kit)" => ["@tag_builder"],
+      "def go(kit) = ApplicationController.render(inline: \"x\", assigns: { tag_builder: kit })" => ["@tag_builder"],
+      "def go(kit) = ActionView::Base.empty.assign({ \"tag_builder\" => kit })" => ["@tag_builder"],
+      "class LateController < ApplicationController\n  def view_assigns = super.merge(\"tag_builder\" => 7)\nend" => ["@tag_builder"],
+      "class LateController < ApplicationController\n  def show = @tag_builder = 7\nend" => ["@tag_builder"],
+      "def go(view) = view.assign(\"title\" => 7)" => [],
+      "class Late\n  def show = @builder = 7\nend" => []
+    }.each { |text, expected| assert_equal expected, found(text, contracts:).keys, text }
+    assert_equal ["@tag_builder"], found("<% @tag_builder = 7 %>", path: "app/views/orders/late.html.erb", contracts:).keys
+  end
+
+  # A public call of a method that is private, or gone, runs method_missing.
+  def test_a_method_missing_answers_what_the_code_makes_private
+    {
+      "def go = Coupon.class_eval { private :code\n  def method_missing(*) = 7 }" => ["Coupon#code"],
+      "class Coupon\n  def method_missing(*) = 7\nend" => ["Coupon#code"],
+      "def go(coupon)\n  def coupon.method_missing(*) = 7\nend" => ["Coupon#code", "Report::<<self#latest"],
+      "class Late\n  def method_missing(*) = 7\nend" => []
+    }.each { |text, expected| assert_equal expected, found(text).keys.sort, text }
+  end
+
   def test_a_body_on_one_object_takes_the_type_away
     {
       "def go(coupon)\n  def coupon.code = 7\nend" => ["Coupon#code"],
