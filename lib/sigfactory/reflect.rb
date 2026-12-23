@@ -1204,7 +1204,7 @@ def self.check_scripts = @check_scripts
       "names" => /\A(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*\z/,
       "templates" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
       "partials" => /\A(?:bot|(?::[a-z_]\w*|"[a-z_]\w*")(?: \| (?::[a-z_]\w*|"[a-z_]\w*"))*)\z/,
-      "statement" => /\A[a-z_]\w*[?!]?\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
+      "statement" => /\A[a-z_]\w*[?!]?\z/, "element" => /\A[a-z]\w*\z/, "void" => /\A[a-z]\w*\z/, "controller" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "parameters" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "strategy" => /\A[a-z_]\w*\z/, "definition" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/, "table" => /\A[A-Z]\w*(?:::[A-Z]\w*)*\z/
     }.freeze #: Hash[String, Regexp]
 
     # The keys each value of an expansion fills, which a template of it
@@ -1236,7 +1236,9 @@ def self.check_scripts = @check_scripts
       "default_time_zone" => [], #: Array[String]
       "current_time" => [], #: Array[String]
       "zoned_times" => [], #: Array[String]
-      "whole_responses" => [] #: Array[String]
+      "whole_responses" => [], #: Array[String]
+      "tag_elements" => %w[element],
+      "void_tag_elements" => %w[void]
     }.freeze #: Hash[String, Array[String]]
 
     # The keys the first overload of a controller's render takes, as the
@@ -1398,6 +1400,11 @@ def self.check_scripts = @check_scripts
       rescue NameError
         [] #: Array[Hash[String, String]]
       end,
+      # Action View's tag builder has a method for each HTML element, which
+      # it makes from text (TagBuilder.define_element and its two kin): one
+      # that takes content, and one for an element that holds none.
+      "tag_elements" => -> { TagElements.read("element", %i[opt key keyrest block]) },
+      "void_tag_elements" => -> { TagElements.read("void", %i[key keyrest block]) },
       # Active Support's railtie gives Time.zone_default the zone of
       # config.time_zone, and Time.zone gives it where a request set none.
       # The value is a gate, as plain_renders is.
@@ -2434,6 +2441,29 @@ def self.check_scripts = @check_scripts
       end
     end
 
+    # The methods of Action View's tag builder that take what an element
+    # takes. Which of them return an element is for the contract to say, by
+    # the compiled code of each (Definitions.compiled?): these are names.
+    module TagElements
+      BUILDER = "ActionView::Helpers::TagHelper::TagBuilder" #: String
+
+      # The public methods the builder itself has whose parameters are of
+      # the kinds given, each under the key a template names it by.
+      # @rbs key: String
+      # @rbs kinds: Array[Symbol]
+      #: (String, Array[Symbol]) -> Array[Hash[String, String]]
+      def self.read(key, kinds)
+        return [] unless Object.const_defined?(:ActionView)
+
+        builder = Object.const_get(BUILDER) #: untyped
+        Module.instance_method(:public_instance_methods).bind_call(builder, false).select do |name|
+          Module.instance_method(:instance_method).bind_call(builder, name).parameters.map(&:first) == kinds
+        end.map { { key => _1.to_s } }
+      rescue NameError
+        [] #: Array[Hash[String, String]]
+      end
+    end
+
     # Whether the count of rows that update_all and delete_all give is
     # SQLite3's adapter's own. A model may run on any database
     # configuration of any environment (connected_to), and on the one its
@@ -2945,17 +2975,19 @@ def self.check_scripts = @check_scripts
       Definitions.typed(what, root) + Definitions.answering(who, root)
     end
 
-    # Each name ActiveSupport.on_load has run blocks for on one named class
-    # or module: a block the app hands it runs with that one as self. A name
-    # with several, such as :action_controller for both kinds of
-    # controller, says no one self.
-    #: () -> Array[Hash[Symbol, String]]
+    # Each name ActiveSupport.on_load has run blocks for, with the one named
+    # class or module it ran them on: a block the app hands it runs with that
+    # one as self. The base is nil for a name with several, such as
+    # :action_controller for both kinds of controller, and for an object.
+    #: () -> Array[Hash[Symbol, String?]]
     def self.load_hooks
       loaded = ActiveSupport.instance_variable_get(:@loaded) || {} #: Hash[Symbol, Array[untyped]]
       loaded.filter_map do |name, bases|
-        named = bases.uniq.select { Module === _1 }.map { Namespaces::MODULE_NAME.bind_call(_1) }
-        { name: name.to_s, base: named.first } if bases.uniq.size == 1 && named.first
-      end.sort_by { _1[:name] }
+        # An app's class may have an `eql?` of its own.
+        apart = bases.uniq(&:__id__)
+        only = apart.first if apart.size == 1
+        { name: name.to_s, base: (Namespaces::MODULE_NAME.bind_call(only) if Module === only) } unless bases.empty?
+      end.sort_by { _1[:name].to_s }
     end
 
     # The name of each public method that nil answers in the booted app,
@@ -3110,13 +3142,22 @@ def self.check_scripts = @check_scripts
     end
 
     # What the calls in the files of the libraries pass that may reach each
-    # asked class method, given as `Box.load` (LibraryCalls).
+    # asked method, given as `Box.load`, or as `Box#load` for a private one
+    # of the class's objects, with the classes above it where the app's texts
+    # settle them, as `Crate?<Box#load` (LibraryCalls, GivenNames.asked).
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
     #: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls(asked, files)
       require_relative "library_calls"
-      names = asked.map { _1.split(".", 2) }.group_by(&:last).transform_values { |pairs| pairs.map(&:first) }
+      names = {} #: Hash[String, Array[String]]
+      lines = {} #: Hash[String, Array[Array[String]]]
+      named = asked.to_h do |method|
+        owner, kind, name = method.partition(/[.#]/)
+        names[name] = (names[name] || []) | [kind == "#" ? LibraryCalls::OBJECTS : owner]
+        (lines[name] ||= []) << owner.split("<") if kind == "#"
+        [method, name]
+      end
       selves = Class.ancestors.filter_map { Namespaces::MODULE_NAME.bind_call(_1)&.split("::")&.last }.to_set
       found = names.transform_values { Set.new } #: Hash[String, Set[Array[String?]?]]
 
@@ -3124,10 +3165,27 @@ def self.check_scripts = @check_scripts
       sends = LibraryCalls::SENDS | LibraryCalls.renames(texts)
       values = LibraryValues.of(texts, names.keys)
       about = LibraryCalls.about(values)
-      texts.each do |text|
-        LibraryCalls.in(text, names, selves, sends, values, about).each { |name, passed| found.fetch(name).merge(passed) }
+      above = {} #: Hash[String, ClassesAbove::Related?]
+      if lines.each_value.any? { |each| each.all? { _1.size > 1 } }
+        classes = ClassesAbove.new(texts, superclasses)
+        above = lines.transform_values { classes.related(_1) }
       end
-      asked.to_h { |method| [method, found.fetch(method.split(".", 2).last.to_s).sort_by(&:to_json)] }
+      texts.each do |text|
+        LibraryCalls.in(text, names, selves, sends, values, about, above).each { |name, passed| found.fetch(name).merge(passed) }
+      end
+      named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
+    end
+
+    # The classes that the process holds, each with the ones above it.
+    #: () -> Hash[String, Array[String]]
+    def self.superclasses
+      found = {} #: Hash[String, Array[String]]
+      ObjectSpace.each_object(Class) do |klass|
+        next if klass.singleton_class? || (name = Namespaces::MODULE_NAME.bind_call(klass)).nil?
+
+        found[name] = Module.instance_method(:ancestors).bind_call(klass).grep(Class).filter_map { Namespaces::MODULE_NAME.bind_call(_1) } - [name]
+      end
+      found
     end
 
     # The Ruby files that are neither the app's nor of the bundle: each that
@@ -4443,7 +4501,10 @@ def self.check_scripts = @check_scripts
     # Library classes with a method_missing whose calls a signature can
     # name all the same. A collector of formats has a method for each
     # registered format, and its method_missing raises for any other name.
-    NAMED_CALLS = %w[ActionController::MimeResponds::Collector].freeze #: Array[String]
+    # The tag builder has a method for each HTML element, and any other name
+    # the app calls on `tag` is declared from its text (Outline.tags); a
+    # refusal of one more is left out (AnsweringClasses).
+    NAMED_CALLS = %w[ActionController::MimeResponds::Collector ActionView::Helpers::TagHelper::TagBuilder].freeze #: Array[String]
 
     # Whether the class or module of the name answers a call it does not
     # define, through a method_missing of its own on either side. A

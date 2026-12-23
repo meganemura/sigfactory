@@ -4,6 +4,8 @@ module Sigfactory
   # A text-only skeleton cannot rule out a dynamic implementation between
   # a receiver and the ancestor whose signature the checker selected.
   class PlainShadows
+    @told: Hash[[ String, String? ], String]
+
     @any_call: String?
 
     @aliases: Hash[Symbol | Regexp, Symbol]

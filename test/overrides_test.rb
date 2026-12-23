@@ -40,6 +40,25 @@ class OverridesTest < Minitest::Test
     assert_empty overrides("class Late\n  include Module.new\nend", settled: Set["Late"]).loose, "the booted app gave the ancestors"
   end
 
+  # What no outline holds, so that the families read it from here.
+  def test_what_a_text_mixes_in_out_of_the_outlines_sight
+    mixins = ->(code, settled: Set[]) { overrides(code, settled: settled).mixins.map { [_1.host, _1.mixed, _1.how, _1.direct] } }
+    assert_equal [["Late", "Loud", :prepend, true]], mixins.("class Late\n  prepend Loud\nend")
+    ["class Late\n  prepend Loud if big\nend", "module Late\n  self.prepend(Loud)\nend", "class Late\nend\nLate.prepend(Loud)"].each { assert_equal [["Late", "Loud", :prepend, false]], mixins.(_1), _1 }
+    ["class Late\n  include Loud if big\nend", "class Late\n  begin\n    include Loud\n  end\nend", "class Late\n  big && include(Loud)\nend", "class Late\n  x = include(Loud)\nend"].each { assert_equal [["Late", "Loud", :include, false]], mixins.(_1), _1 }
+    assert_equal [["Late", "Loud", :extend, false]], mixins.("class Late\n  extend Loud if big\nend")
+    assert_empty mixins.("class Late\n  include Loud\nend"), "the outline holds it"
+    assert_empty mixins.("class Late\n  prepend Loud\nend", settled: Set["Late"]), "the booted app gave the ancestors"
+    assert_equal Set["Late"], overrides("Parent = Loud\nclass Late\n  prepend Parent\nend").loose
+  end
+
+  # A class that a block opens stands in no outline either.
+  def test_a_class_that_a_block_opens_is_an_unread_one
+    space = overrides("[1].each do\n  class Late < Box\n    include Loud\n    def title = 1\n    def self.size = 1\n  end\nend").unread.fetch(0)
+    assert_equal ["Late", ["Box"], ["Loud"], Set[["title", false], ["size", true]]], [space.name, space.parents, space.mixins, space.defined]
+    assert_empty overrides("class Late < Box\nend").unread
+  end
+
   # A body that no namespace lists, on a class whose methods the object runs.
   def test_an_unlisted_body_has_a_place_where_the_object_may_run_it
     place = lambda do |code, listed: false, ran: false, owners: Set[["Crate", false]]|
@@ -94,6 +113,21 @@ class OverridesTest < Minitest::Test
     # member of a class that nothing names a module.
     ["class Tag < Struct.new(:title)\n  include Lab\nend", "Tag = Struct.new(:size) { include Lab }", "Tag = Class.new(Box) { include Lab }", "Other = Struct.new(:title)", "Tag = Data.define"].each { assert_nil member.(_1), _1 }
     assert_nil overrides("Tag = Struct.new(:title)").place("title", true, ->(_) { false }, ->(_) { true })
+  end
+
+  # In a spec, `include` in an example is RSpec's matcher, and a description
+  # names no member.
+  def test_a_block_of_rspec_makes_no_class_with_a_member
+    member = lambda do |code, path = "spec/late_spec.rb"|
+      texts = { "lib/box.rb" => BASE, path => code }
+      Sigfactory::Overrides.new(texts, texts.each_value.flat_map { Sigfactory::Outline.of(_1) }, Set.new).place("title", false, ->(owner) { owner == "Box" }, ->(_) { true })
+    end
+    example = "RULES.each { |rule| it(\"\#{rule}\") { expect(found).not_to include(Rule.new(rule)) } }"
+    [example, "RSpec.describe('title') { include Lab }", "before(:title) { expect(1).to include(x) }"].each { assert_nil member.(_1), _1 }
+    assert_equal "the member title of the class made at lib/late.rb:1", member.(example, "lib/late.rb")
+    ["it(\"\#{rule}\") { Struct.new(*names) { include Lab } }", "def it(name, &) = Struct.new(name, &)\nit(:title) { include Lab }", "let(:title) { include Lab }", "module Macros\n  def example(name, &) = Struct.new(name, &)\nend\nexample(:title) { include Lab }"].each do |code|
+      assert_match(/\Athe member title of the class made at spec/, member.(code), code)
+    end
   end
 
   # A method taken as an object may run on an object without its module.

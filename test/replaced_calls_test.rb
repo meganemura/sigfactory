@@ -65,6 +65,23 @@ class ReplacedCallsTest < Minitest::Test
     end
   end
 
+  # A module that extends itself, or that only the project's own class
+  # includes, is on no other object, whatever is handed on beside it.
+  def test_a_module_counts_only_where_the_texts_hand_it_on
+    texts = "module Loud\n  extend self\n  def count = 7\nend\nmodule Quiet\nend\n"
+
+    assert_empty affected("#{BOX}#{texts}Array.prepend(Quiet)\n", call(*COUNT), modules: %w[Loud Quiet]).first
+    assert_equal [["a.rb", 2]], affected("#{BOX}#{texts}Array.prepend(Loud)\n", call(*COUNT), modules: %w[Loud Quiet]).first.keys
+  end
+
+  # A concern puts its ClassMethods on each class that includes it.
+  def test_the_class_methods_of_a_concern_go_where_the_concern_does
+    texts = "module Loud\n  module ClassMethods\n    def count = 7\n  end\nend\nmodule Quiet\nend\n"
+
+    assert_equal [["a.rb", 2]], affected("#{BOX}#{texts}Array.include(Loud)\n", call(*COUNT), modules: %w[Loud Loud::ClassMethods Quiet]).first.keys
+    assert_empty affected("#{BOX}#{texts}Array.include(Quiet)\n", call(*COUNT), modules: %w[Loud Loud::ClassMethods Quiet]).first
+  end
+
   def test_a_call_that_reaches_the_projects_own_method_holds_nothing
     assert_empty affected("#{BOX}class Array\n  def count = 7\nend\n", call("count", 3, ["::Till#count"])).first
   end

@@ -44,8 +44,10 @@ module Sigfactory
       given, any = given(texts)
       placed = placed(trees, given.keys + modules.map { last(_1) }, any) #: Set[String]
       ahead = {} #: Hash[String, Array[[Redefined::Definition, Set[String]?, String]]]
+      headers = headers(trees)
+      written = ->(each) { (each.owners || (headers[[each.path, each.offset]] if each.def) || []) } #: ^(Redefined::Definition) -> Array[String]
       definitions.each do |each|
-        owners = (each.owners || []).map { _1.delete_prefix("::") }
+        owners = written.(each).map { _1.delete_prefix("::") }
         why = nil #: String?
         on = nil #: Set[String]?
         if each.singleton != true && owners.any? { |owner| modules.include?(owner) && put?(owner, mixed, placed) }
@@ -68,11 +70,33 @@ module Sigfactory
       definitions.each do |mine|
         next unless mine.def && (name = mine.names&.first).is_a?(String)
 
-        owners = (mine.owners || []).to_set { _1.delete_prefix("::") }
+        owners = written.(mine).to_set { _1.delete_prefix("::") }
         other, _, why = (ahead[name] || []).find do |each, on, _|
-          (each.owners || []).none? { owners.include?(_1.delete_prefix("::")) } && (on.nil? || on.include?(ANY) || owners.any? { on.include?(last(_1)) })
+          written.(each).none? { owners.include?(_1.delete_prefix("::")) } && (on.nil? || on.include?(ANY) || owners.any? { on.include?(last(_1)) })
         end
         found[[mine.path, mine.line]] ||= "#{other.label} at #{other.path}:#{other.line}, #{why}, may answer for it" if other
+      end
+      found
+    end
+
+    # The name that the text writes for the class or module around each def,
+    # by its path and offset. Redefined gives a def no owner where that name
+    # may stand for another class, and which class is the question here.
+    # @rbs trees: Hash[String, Prism::Node]
+    #: (Hash[String, Prism::Node]) -> Hash[[String, Integer], Array[String]]
+    def self.headers(trees)
+      found = {} #: Hash[[String, Integer], Array[String]]
+      trees.each do |path, tree|
+        pending = [[tree, nil]] #: Array[[Prism::Node, String?]]
+        pending.each do |node, around|
+          case node
+          when Prism::ClassNode, Prism::ModuleNode
+            name = node.constant_path.slice
+            around = name.start_with?("::") ? name.delete_prefix("::") : [around, name].compact.join("::")
+          when Prism::DefNode then found[[path, node.location.start_offset]] = [around] if around
+          end
+          node.compact_child_nodes.each { pending << [_1, around] }
+        end
       end
       found
     end

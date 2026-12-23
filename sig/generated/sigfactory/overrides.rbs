@@ -16,11 +16,17 @@ module Sigfactory
   # still run later and make a class below one of the app's. No namespace
   # lists that class, so it is one of the unread here.
   class Overrides
+    # RSpec's calls that define a method of the name they take.
+    SPEC_DEFINERS: Array[Symbol]
+
     # A text without one of these words makes no such class and takes no method.
     HANDS: Regexp
 
     # A text without one of these words mixes nothing in.
     MIXES: Regexp
+
+    # A text without one of these words opens no class in a block.
+    OPENS: Regexp
 
     # The label of a prepend that names its module. Where a text defines the
     # module, its methods are definitions too.
@@ -77,6 +83,30 @@ module Sigfactory
       def members: () -> [ :owner, :names, :place ]
     end
 
+    # A module that a text mixes into a class or module where the outline does
+    # not hold it: a prepend, and an include or extend that is no statement of
+    # the body itself (`include M if big`, `x = include(M)`). host is the full
+    # name where the call stands in the body, else the last name it is written
+    # with, and mixed the last name of the module. how is the call. direct says
+    # whether it is a prepend that is a statement of a class body itself, so
+    # that no object of the class runs without it.
+    class Mixin < Data
+      attr_reader host(): String
+
+      attr_reader mixed(): String
+
+      attr_reader how(): Symbol
+
+      attr_reader direct(): bool
+
+      def self.new: (String host, String mixed, Symbol how, bool direct) -> instance
+                  | (host: String, mixed: String, how: Symbol, direct: bool) -> instance
+
+      def self.members: () -> [ :host, :mixed, :how, :direct ]
+
+      def members: () -> [ :host, :mixed, :how, :direct ]
+    end
+
     # The calls that take a method as an object which `bind` can run on an
     # object without the module.
     TAKES: Set[Symbol]
@@ -101,6 +131,8 @@ module Sigfactory
 
     @taken: Hash[String, String]
 
+    @spec_words: Set[String]
+
     @above: Array[Made]
 
     @made: Array[Made]
@@ -109,12 +141,18 @@ module Sigfactory
 
     @named: Hash[String, Array[Redefined::Definition]]
 
+    @structs: Hash[String, String]
+
     @unspelled: Hash[String, String]
 
     @definitions: Array[Redefined::Definition]
 
     # The classes and modules of the unread texts.
     attr_reader unread: Array[Space]
+
+    # What the texts mix in where no outline holds it, but for what goes into a
+    # class or module whose ancestry the booted app gave.
+    attr_reader mixins: Array[Mixin]
 
     # The variables that an unread text writes, each with the place: by the
     # class and the name where the write is on self in a class statement, and
@@ -161,13 +199,23 @@ module Sigfactory
 
     # The place of a definition of the name that may answer ahead of a listed
     # method, or nil. listed says whether a namespace lists the method of an
-    # owner, and below whether an owner may stand in one ancestry with it.
+    # owner, and below whether an owner may stand in one ancestry with it. own
+    # is the module of the method where the text settles which one a prepend of
+    # its name takes: what such a prepend puts ahead is the method itself.
     # @rbs name: String
     # @rbs singleton: bool
     # @rbs listed: ^(String) -> bool
     # @rbs below: ^(String) -> bool
-    # : (String, bool, ^(String) -> bool, ^(String) -> bool) -> String?
-    def place: (String, bool, ^(String) -> bool, ^(String) -> bool) -> String?
+    # @rbs own: String?
+    # : (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?) -> String?
+    def place: (String, bool, ^(String) -> bool, ^(String) -> bool, ?own: String?) -> String?
+
+    # The struct whose member the class inherits under the name, where the
+    # superclass spells it, as `class Tag < Struct.new(:title)` does.
+    # @rbs owner: String
+    # @rbs name: String
+    # : (String, String) -> String?
+    def member_of: (String, String) -> String?
 
     private
 
@@ -223,6 +271,35 @@ module Sigfactory
     # @rbs nesting: Array[String]
     # : (Prism::Node, Array[String]) -> Array[String]
     def unnamed_mixins: (Prism::Node, Array[String]) -> Array[String]
+
+    # The full name of a class or module statement in the nesting.
+    # @rbs node: Prism::ClassNode | Prism::ModuleNode
+    # @rbs nesting: Array[String]
+    # : (Prism::ClassNode | Prism::ModuleNode, Array[String]) -> Array[String]
+    def within: (Prism::ClassNode | Prism::ModuleNode, Array[String]) -> Array[String]
+
+    # What the calls of include, extend, and prepend with constants mix in, at
+    # any depth of a body or on a constant. body says whether the node is a
+    # statement of a class body itself.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # @rbs body: bool
+    # : (Prism::Node, Array[String], bool) -> Array[Mixin]
+    def mixins_in: (Prism::Node, Array[String], bool) -> Array[Mixin]
+
+    # The classes whose superclass is a struct made where they are opened, each
+    # with that call as written.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # : (Prism::Node, Array[String]) -> Array[[String, String]]
+    def structs_in: (Prism::Node, Array[String]) -> Array[[ String, String ]]
+
+    # The classes and modules that the text opens, at any depth.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    # : (String, Prism::Node, Array[String]) -> Array[Space]
+    def opened_in: (String, Prism::Node, Array[String]) -> Array[Space]
 
     # Whether a call that mixes modules in takes one that no constant names.
     # @rbs call: Prism::CallNode

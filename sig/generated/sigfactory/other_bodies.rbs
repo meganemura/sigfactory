@@ -33,6 +33,13 @@ module Sigfactory
     # : (Hash[String, String], Array[Redefined::Definition], Set[String]?) -> Hash[[String, Integer], String]
     def self.reasons: (Hash[String, String], Array[Redefined::Definition], Set[String]?) -> Hash[[ String, Integer ], String]
 
+    # The name that the text writes for the class or module around each def,
+    # by its path and offset. Redefined gives a def no owner where that name
+    # may stand for another class, and which class is the question here.
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> Hash[[String, Integer], Array[String]]
+    def self.headers: (Hash[String, Prism::Node]) -> Hash[[ String, Integer ], Array[String]]
+
     # Whether code puts a module into a class that the text does not name. The
     # class methods of a concern go where the concern goes.
     # @rbs owner: String
