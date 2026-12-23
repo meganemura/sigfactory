@@ -100,8 +100,8 @@ module Sigfactory
     # For each class of the texts by its last name, the ones that may stand
     # above it as the texts write them, with a `?` after a class that no text
     # opens, which a library has to show (ClassesAbove). A module, and a class
-    # where the texts compute a superclass or give one of the names a value,
-    # has none.
+    # where the texts compute a superclass, give one of the names a value, or
+    # open it in a string, has none.
     # @rbs owners: Array[String]
     # @rbs texts: Array[String]
     # : (Array[String], Array[String]) -> Hash[String, Array[String]]

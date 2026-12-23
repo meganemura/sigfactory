@@ -15,6 +15,16 @@ class ConversionsTest < Minitest::Test
     }.each { |text, names| assert_equal names, strange(text), text }
   end
 
+  # An OrderedOptions gives back what a writer stored, under any name.
+  def test_a_value_that_a_writer_stores_under_the_name
+    {
+      "options.to_i = \"none\"" => %w[to_i], "options&.to_f = nil" => %w[to_f], "options.to_s ||= :none" => %w[to_s], "options.to_i &&= \"none\"" => %w[to_i], "options.to_i += 1" => %w[to_i],
+      "options.to_i, @rest = \"none\", 1" => %w[to_i], "options.public_send(:to_i=, \"none\")" => %w[to_i], "options.send(\"to_i=\", \"none\")" => %w[to_i], "options.send(:\"to_\#{kind}=\", \"none\")" => %w[to_i to_f to_d to_s],
+      "writer = \"to_\" + \"i\"; options.send(\"\#{writer}=\", 1)" => %w[to_i]
+    }.each { |text, names| assert_equal names.sort, strange(text).sort, text }
+    ["to_i = 3", "options.total = 3", "options.to_i == 3", "options.send(\"\#{name}=\", 3)", "options.to_i.zero?"].each { |text| assert_empty strange(text), text }
+  end
+
   def test_a_text_with_bytes_that_are_no_text_says_nothing
     assert_empty strange(%q(broken = "caf\xFF".dup.force_encoding("UTF-8")))
   end

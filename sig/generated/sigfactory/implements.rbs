@@ -46,6 +46,11 @@ module Sigfactory
     # : (String, Hash[Integer, [String, String]]) -> String
     def self.locals: (String, Hash[Integer, [ String, String ]]) -> String
 
+    # The note on a local, with its name and type.
+    # @rbs note: [String, String]
+    # : ([String, String]) -> String
+    def self.local: ([ String, String ]) -> String
+
     # The text with the annotations added, or the same text when no block
     # needs one.
     # self_of gives, by the module a class_methods or an association block

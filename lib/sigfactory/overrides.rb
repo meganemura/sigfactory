@@ -450,6 +450,8 @@ module Sigfactory
         end
       when Prism::DefNode
         own &&= node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) || node.receiver&.slice == nesting.last
+        # Ruby makes a def at the top a method of Object.
+        nesting = ["Object"] if nesting.empty? && node.receiver.nil?
       when Prism::SingletonClassNode
         own &&= node.expression.is_a?(Prism::SelfNode)
       when Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode,
