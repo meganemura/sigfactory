@@ -4551,6 +4551,7 @@ module Sigfactory
       raw = unread.filter_map { |page| (file = File.join(@root, page.path)) && File.file?(file) ? File.read(file, encoding: "UTF-8").scrub : nil }
       reader = VoidResults.new(texts.merge(ruby.to_h), pages.to_h { [_1.path, _1.code.to_s] }, words.map(&:last) + raw, ->(owner, above) { writer.held_with?(owner.delete_prefix("::"), above) }, types,
                                relations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set,
+                               owned: ->(name) { writer.own_kind(name.delete_prefix("::")) }, mixed: ->(owner, above) { writer.written_on?(owner.delete_prefix("::"), above) },
                                code: words.map { |path, text| path.end_with?(".yml", ".yaml", ".json", ".md") ? text.scan(/<%.*?%>/m).join("\n") : text } + raw)
       related = lambda do |one, other|
         next true if one.nil?

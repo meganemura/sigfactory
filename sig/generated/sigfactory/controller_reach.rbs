@@ -59,6 +59,13 @@ module Sigfactory
     # The calls whose block defines methods of another class.
     MOVES: Array[String]
 
+    # The calls that give a class, a module, or an object the methods of a
+    # module.
+    MIXES: Array[String]
+
+    # Where nothing says which class or module is written around a text.
+    UNKNOWN: String
+
     # What `ActiveSupport.on_load(:active_record) { ... }` runs its block on:
     # the class itself, which is no controller.
     LOADED: Hash[String, String]
@@ -73,13 +80,19 @@ module Sigfactory
     # The methods of a test's that take the class they are about.
     ABOUT: Array[String]
 
+    # The names that mean something here, so that none may have another one.
+    KNOWN: Set[String]
+
     LITERALS: Array[singleton(Prism::Node)]
 
-    # Where a node stands: the class or module written around it, whether
-    # self is an object of it rather than the class, the def, and whether a
-    # block may run on another self.
+    # Where a node stands: the class or module whose self runs it, the one
+    # that a constant written there is named below, whether self is an object
+    # of the owner rather than the class, the def, and whether a block may run
+    # on another self.
     class Scope < Data
       attr_reader owner(): String?
+
+      attr_reader space(): String?
 
       attr_reader object(): bool
 
@@ -91,12 +104,12 @@ module Sigfactory
 
       attr_reader routes(): Set[Symbol]
 
-      def self.new: (String? owner, bool object, String? name, Set[String] given, Set[String] hook, Set[Symbol] routes) -> instance
-                  | (owner: String?, object: bool, name: String?, given: Set[String], hook: Set[String], routes: Set[Symbol]) -> instance
+      def self.new: (String? owner, String? space, bool object, String? name, Set[String] given, Set[String] hook, Set[Symbol] routes) -> instance
+                  | (owner: String?, space: String?, object: bool, name: String?, given: Set[String], hook: Set[String], routes: Set[Symbol]) -> instance
 
-      def self.members: () -> [ :owner, :object, :name, :given, :hook, :routes ]
+      def self.members: () -> [ :owner, :space, :object, :name, :given, :hook, :routes ]
 
-      def members: () -> [ :owner, :object, :name, :given, :hook, :routes ]
+      def members: () -> [ :owner, :space, :object, :name, :given, :hook, :routes ]
     end
 
     @texts: Hash[String, String]
@@ -127,13 +140,29 @@ module Sigfactory
 
     @tested: bool
 
+    @held: ^(String) -> String?
+
+    @mixed: ^(String, String) -> bool
+
+    @named: Set[String]
+
+    @loose: Set[String]
+
+    @hooked: bool
+
     # texts are read as Ruby, the templates' among them; words are not.
     # relations are the names of the models' associations.
     # @rbs texts: Hash[String, String]
     # @rbs words: Array[String]
+    # held says of a class or module of the app's own, by its full name, which
+    # of the two it is, and nil of any other name; mixed whether each class
+    # that holds the first one holds a module of the second name. Where the
+    # caller knows no booted app, the texts say it.
     # @rbs relations: Set[String]
-    # : (Hash[String, String], Array[String], ?relations: Set[String]) -> void
-    def initialize: (Hash[String, String], Array[String], ?relations: Set[String]) -> void
+    # @rbs held: (^(String) -> String?)?
+    # @rbs mixed: ^(String, String) -> bool
+    # : (Hash[String, String], Array[String], ?relations: Set[String], ?held: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool) -> void
+    def initialize: (Hash[String, String], Array[String], ?relations: Set[String], ?held: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool) -> void
 
     # The classes and modules whose code hands self on, ANY where the text
     # does not say whose object it is.
@@ -220,6 +249,38 @@ module Sigfactory
     # @rbs nodes: Array[Prism::Node]
     # : (Array[Prism::Node]) -> bool
     def tested?: (Array[Prism::Node]) -> bool
+
+    # The classes and modules that the texts write, by full name.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> ^(String) -> String?
+    def written: (Array[Prism::Node]) -> ^(String) -> String?
+
+    # Whether a node gives a second name to a method that means something
+    # here, or to one that the text does not name.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def renames?: (Prism::Node) -> bool
+
+    # @rbs name: Prism::Node
+    # : (Prism::Node) -> bool
+    def known?: (Prism::Node) -> bool
+
+    # The class or module that a class statement opens, ANY where it may be
+    # another one than its name says: the booted app holds none of the name
+    # and the text does not make a new class of it, or a text assigns the
+    # constant.
+    # @rbs node: Prism::ClassNode | Prism::ModuleNode
+    # @rbs scope: Scope
+    # : (Prism::ClassNode | Prism::ModuleNode, Scope) -> String
+    def opened: (Prism::ClassNode | Prism::ModuleNode, Scope) -> String
+
+    # Notes a module given to something the booted app does not show with it.
+    # @rbs node: Prism::CallNode
+    # @rbs scope: Scope
+    # @rbs name: String
+    # @rbs given: Array[Prism::Node]
+    # : (Prism::CallNode, Scope, String, Array[Prism::Node]) -> void
+    def mix: (Prism::CallNode, Scope, String, Array[Prism::Node]) -> void
 
     # @rbs scope: Scope
     # : (Scope) -> void

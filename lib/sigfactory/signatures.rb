@@ -3373,6 +3373,24 @@ module Sigfactory
         classes.any? && classes.all? { holds?(_1, above) }
       end
 
+      # "class" or "module" for one of the app's own that the booted app
+      # holds, nil for any other name, a library's among them.
+      # @rbs name: String
+      #: (String) -> String?
+      def own_kind(name) = outside?(name) || @declared.library?(name) ? nil : namespace_named(name)&.kind
+
+      # Whether the booted app shows a module, written as above in the text of
+      # owner, on owner or on each class that holds it. A name that no module
+      # of the app's own has is a library's, whose text is not the app's.
+      # @rbs owner: String
+      # @rbs above: String
+      #: (String, String) -> bool
+      def written_on?(owner, above)
+        parts = owner.split("::")
+        near = parts.size.downto(0).map { [*parts.first(_1), above].join("::") }.find { own_kind(_1) }
+        near ? held_with?(owner, near) : @facts.namespaces.none? { _1.name.end_with?("::#{above}") }
+      end
+
       # The modules of the app's own, as the pure step names owners.
       #: () -> Array[String]
       def own_modules = @facts.namespaces.select { _1.kind == "module" && !outside?(_1.name) }.map { "::#{_1.name}" }

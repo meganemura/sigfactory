@@ -1919,6 +1919,20 @@ module Sigfactory
       # : (String, String) -> bool
       def held_with?: (String, String) -> bool
 
+      # "class" or "module" for one of the app's own that the booted app
+      # holds, nil for any other name, a library's among them.
+      # @rbs name: String
+      # : (String) -> String?
+      def own_kind: (String) -> String?
+
+      # Whether the booted app shows a module, written as above in the text of
+      # owner, on owner or on each class that holds it. A name that no module
+      # of the app's own has is a library's, whose text is not the app's.
+      # @rbs owner: String
+      # @rbs above: String
+      # : (String, String) -> bool
+      def written_on?: (String, String) -> bool
+
       # The modules of the app's own, as the pure step names owners.
       # : () -> Array[String]
       def own_modules: () -> Array[String]

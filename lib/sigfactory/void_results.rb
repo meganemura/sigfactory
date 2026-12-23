@@ -177,8 +177,10 @@ module Sigfactory
     # @rbs definitions: Array[Redefined::Definition] -- every definition the texts make
     # @rbs relations: Set[String] -- the names of the models' associations
     # @rbs code: Array[String] -- the parts of words that are code and no data
-    #: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String], ?code: Array[String]) -> void
-    def initialize(texts, pages, words, holds, types = {}, definitions: Redefined.definitions(texts), relations: Set.new, code: words)
+    # @rbs owned: (^(String) -> String?)? -- "class" or "module" for a name of the app's own that the booted app holds
+    # @rbs mixed: ^(String, String) -> bool -- whether the booted app shows a module on what holds another
+    #: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String], ?code: Array[String], ?owned: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool) -> void
+    def initialize(texts, pages, words, holds, types = {}, definitions: Redefined.definitions(texts), relations: Set.new, code: words, owned: nil, mixed: ->(_, _) { true })
       @texts = texts
       @holds = holds
       @types = types
@@ -197,7 +199,7 @@ module Sigfactory
       @yields = {}
       @above = {}
       @page = false
-      @reach = ControllerReach.new(texts.merge(pages), code, relations: relations)
+      @reach = ControllerReach.new(texts.merge(pages), code, relations: relations, held: owned, mixed: mixed)
       trees = texts.transform_values { Prism.parse(_1).value }
       @defined = Set.new
       @definitions = definitions.reject { _1.def || _1.label.start_with?("prepend") }

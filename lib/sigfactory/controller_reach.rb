@@ -53,6 +53,11 @@ module Sigfactory
     HOOKS = %w[included extended prepended inherited].freeze #: Array[String]
     # The calls whose block defines methods of another class.
     MOVES = %w[class_eval class_exec module_eval module_exec instance_eval instance_exec on_load].freeze #: Array[String]
+    # The calls that give a class, a module, or an object the methods of a
+    # module.
+    MIXES = %w[include extend prepend append_features extend_object prepend_features].freeze #: Array[String]
+    # Where nothing says which class or module is written around a text.
+    UNKNOWN = "?" #: String
     # What `ActiveSupport.on_load(:active_record) { ... }` runs its block on:
     # the class itself, which is no controller.
     LOADED = { "active_record" => "::ActiveRecord::Base", "active_job" => "::ActiveJob::Base" }.freeze #: Hash[String, String]
@@ -68,15 +73,19 @@ module Sigfactory
                                select! filter! reject! map! collect! sort_by! uniq! define_method respond_to format html json delete measure timeout]).freeze #: Array[String]
     # The methods of a test's that take the class they are about.
     ABOUT = %w[describe context feature].freeze #: Array[String]
+    # The names that mean something here, so that none may have another one.
+    KNOWN = (GIVES + ODD + EVALS + MOVES + MIXES + %w[new allocate on_load alias_method define_method controller mailer refine]).to_set.freeze #: Set[String]
     LITERALS = [
       Prism::SymbolNode, Prism::StringNode, Prism::IntegerNode, Prism::FloatNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::RegularExpressionNode
     ].freeze #: Array[singleton(Prism::Node)]
 
-    # Where a node stands: the class or module written around it, whether
-    # self is an object of it rather than the class, the def, and whether a
-    # block may run on another self.
+    # Where a node stands: the class or module whose self runs it, the one
+    # that a constant written there is named below, whether self is an object
+    # of the owner rather than the class, the def, and whether a block may run
+    # on another self.
     Scope = Data.define(
       :owner, #: String?
+      :space, #: String?
       :object, #: bool
       :name, #: String?
       :given, #: Set[String]
@@ -98,14 +107,25 @@ module Sigfactory
     # @rbs @words: Array[String]
     # @rbs @relations: Set[String]
     # @rbs @tested: bool
+    # @rbs @held: ^(String) -> String?
+    # @rbs @mixed: ^(String, String) -> bool
+    # @rbs @named: Set[String]
+    # @rbs @loose: Set[String]
+    # @rbs @hooked: bool
 
     # texts are read as Ruby, the templates' among them; words are not.
     # relations are the names of the models' associations.
     # @rbs texts: Hash[String, String]
     # @rbs words: Array[String]
+    # held says of a class or module of the app's own, by its full name, which
+    # of the two it is, and nil of any other name; mixed whether each class
+    # that holds the first one holds a module of the second name. Where the
+    # caller knows no booted app, the texts say it.
     # @rbs relations: Set[String]
-    #: (Hash[String, String], Array[String], ?relations: Set[String]) -> void
-    def initialize(texts, words, relations: Set.new)
+    # @rbs held: (^(String) -> String?)?
+    # @rbs mixed: ^(String, String) -> bool
+    #: (Hash[String, String], Array[String], ?relations: Set[String], ?held: (^(String) -> String?)?, ?mixed: ^(String, String) -> bool) -> void
+    def initialize(texts, words, relations: Set.new, held: nil, mixed: ->(_, _) { true })
       @texts = texts
       @leaks = Set.new
       @foreign = {}
@@ -122,13 +142,24 @@ module Sigfactory
       @classes = controller_classes(@nodes)
       @macros = macros(@nodes)
       @built = @nodes.any? { |node| node.is_a?(Prism::ClassNode) ? controller_class?(node.constant_path) && initialized?(node.body) : node.is_a?(Prism::ModuleNode) && initialized?(node.body) }
+      @held = held || written(trees.values)
+      @mixed = mixed
+      @named = @nodes.filter_map { |node| node.name.to_s if node.is_a?(Prism::ConstantWriteNode) || node.is_a?(Prism::ConstantOrWriteNode) || node.is_a?(Prism::ConstantTargetNode) }.to_set |
+               @nodes.filter_map { |node| last(node.target) if node.is_a?(Prism::ConstantPathWriteNode) || node.is_a?(Prism::ConstantPathOrWriteNode) } | @calls.fetch("const_set", []).flat_map { |call| call.arguments&.arguments || [] }.filter_map { |each| each.unescaped if each.is_a?(Prism::SymbolNode) || each.is_a?(Prism::StringNode) }
+      @loose = Set.new
+      # An app that runs or writes the hooks itself may give them any object.
+      @hooked = @calls.key?("run_load_hooks") || @defs.key?("on_load")
+      @leaks << ANY if @nodes.any? { renames?(_1) }
       # A comment of YAML or a shell is prose.
       @leaks << ANY if words.any? { _1.gsub(/^\s*#\s.*$/, "").match?(PASSED) }
       trees.each do |path, tree|
         @path = path
         @tested = tested?(nodes.fetch(path))
-        read(tree, Scope.new(owner: nil, object: false, name: nil, given: Set.new, hook: Set.new, routes: routes(tree)), true)
+        read(tree, Scope.new(owner: nil, space: nil, object: false, name: nil, given: Set.new, hook: Set.new, routes: routes(tree)), true)
       end
+      # What a module given to something the boot does not show hands on may
+      # be any object.
+      @leaks << ANY if @loose.include?(ANY) ? @leaks.any? { @held.(_1) == "module" } : @leaks.any? { @loose.include?(_1.split("::").last.to_s) }
     end
 
     # The classes and modules whose code hands self on, ANY where the text
@@ -303,6 +334,96 @@ module Sigfactory
       about.empty? || about.any? { controller_class?(_1) }
     end
 
+    # The classes and modules that the texts write, by full name.
+    # @rbs trees: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> ^(String) -> String?
+    def written(trees)
+      found = {} #: Hash[String, String]
+      queue = trees.map { [_1, ""] } #: Array[[Prism::Node, String]]
+      while (row = queue.shift)
+        node, space = row
+        if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+          name = node.constant_path.slice
+          space = name.start_with?("::") ? name : "#{space}::#{name}"
+          found[space] = node.is_a?(Prism::ClassNode) ? "class" : "module"
+        end
+        queue.concat(node.compact_child_nodes.map { [_1, space] })
+      end
+      ->(name) { found[name] }
+    end
+
+    # Whether a node gives a second name to a method that means something
+    # here, or to one that the text does not name.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def renames?(node)
+      case node
+      when Prism::AliasMethodNode then known?(node.old_name)
+      when Prism::CallNode
+        given = node.arguments&.arguments || []
+        case node.name
+        when :alias_method then given.size != 2 || known?(given.fetch(1))
+        when :instance_method, :public_instance_method then given.size != 1 || known?(given.fetch(0))
+        else false
+        end
+      else false
+      end
+    end
+
+    # @rbs name: Prism::Node
+    #: (Prism::Node) -> bool
+    def known?(name)
+      return true unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
+
+      text = name.unescaped.scrub
+      KNOWN.include?(text) || text.match?(CALLBACKS) || text.match?(NAMED) || @macros.include?(text)
+    end
+
+    # The class or module that a class statement opens, ANY where it may be
+    # another one than its name says: the booted app holds none of the name
+    # and the text does not make a new class of it, or a text assigns the
+    # constant.
+    # @rbs node: Prism::ClassNode | Prism::ModuleNode
+    # @rbs scope: Scope
+    #: (Prism::ClassNode | Prism::ModuleNode, Scope) -> String
+    def opened(node, scope)
+      path = node.constant_path
+      name = path.slice
+      return ANY if (scope.space == UNKNOWN && !name.start_with?("::")) || @named.include?(last(path))
+
+      full = name.start_with?("::") ? name : "#{scope.space}::#{name}"
+      return full if @held.(full)
+
+      above = node.is_a?(Prism::ClassNode) ? node.superclass : nil
+      return ANY if above.nil? || controller_class?(path)
+
+      # `Struct.new(:a)` and `ActiveRecord::Migration[8.1]` give a class of the constant's.
+      from = above.is_a?(Prism::CallNode) ? above.receiver : above
+      constant?(from) && !%w[Class Module].include?(from&.slice) && !controller_class?(from || above) ? full : ANY
+    end
+
+    # Notes a module given to something the booted app does not show with it.
+    # @rbs node: Prism::CallNode
+    # @rbs scope: Scope
+    # @rbs name: String
+    # @rbs given: Array[Prism::Node]
+    #: (Prism::CallNode, Scope, String, Array[Prism::Node]) -> void
+    def mix(node, scope, name, given)
+      on = node.receiver
+      own = on.nil? || on.is_a?(Prism::SelfNode)
+      # On the class around it, extend gives a method the class for its self.
+      return if own && (name == "extend" ? !scope.object : scope.object)
+      return if !own && constant?(on) && !controller_class?(on || node) && @held.("::#{on&.slice.to_s.delete_prefix("::")}") == "class"
+
+      given.each do |each|
+        next if LITERALS.any? { |kind| each.is_a?(kind) } || each.is_a?(Prism::SelfNode)
+        next @loose << ANY unless constant?(each)
+        next if own && scope.owner && scope.owner != ANY && @mixed.(scope.owner.to_s, each.slice.delete_prefix("::"))
+
+        @loose << last(each)
+      end
+    end
+
     # @rbs scope: Scope
     #: (Scope) -> void
     def leak(scope) = @leaks << (scope.owner || ANY)
@@ -317,15 +438,14 @@ module Sigfactory
       case node
       when nil then nil
       when Prism::ClassNode, Prism::ModuleNode
-        name = node.constant_path.slice
-        owner = scope.owner
-        inner = name.start_with?("::") || owner.nil? || owner == ANY ? "::#{name.delete_prefix("::")}" : "#{owner}::#{name}"
-        read(node.body, scope.with(owner: inner, object: false, name: nil, given: Set.new, hook: Set.new), true)
-      when Prism::SingletonClassNode then read(node.body, scope.with(object: false, name: nil), true)
+        inner = opened(node, scope)
+        read(node.body, scope.with(owner: inner, space: inner == ANY ? UNKNOWN : inner, object: false, name: nil, given: Set.new, hook: Set.new), true)
+      when Prism::SingletonClassNode then read(node.body, node.expression.is_a?(Prism::SelfNode) ? scope.with(object: false, name: nil) : scope.with(owner: ANY, space: UNKNOWN, object: !constant?(node.expression), name: nil), true)
       when Prism::DefNode
         names = parameters(node)
         # A def outside every class is a method of every object.
-        inner = scope.with(owner: scope.owner || ANY, object: node.receiver.nil?, name: node.name.to_s, given: names, hook: HOOKS.include?(node.name.to_s) ? names : Set.new, routes: routes(node))
+        on = node.receiver
+        inner = scope.with(owner: (on.nil? || on.is_a?(Prism::SelfNode) ? scope.owner : nil) || ANY, object: on.nil? || !(on.is_a?(Prism::SelfNode) || constant?(on)), name: node.name.to_s, given: names, hook: HOOKS.include?(node.name.to_s) ? names : Set.new, routes: routes(node))
         read(node.parameters, inner, true)
         read(node.body, inner, true)
       when Prism::SelfNode then leak(scope) if value && scope.object
@@ -392,7 +512,10 @@ module Sigfactory
       given = node.arguments&.arguments || []
       @leaks << ANY if odd?(node, name, own, given, value)
       made(node, scope, name, on, given) if (value || node.block) && %w[new allocate].include?(name)
-      evaluated(given, scope, own) if EVALS.include?(name)
+      evaluated(given, name == "eval" && own && given.size == 1 ? scope : scope.with(space: UNKNOWN), own) if EVALS.include?(name)
+      if MIXES.include?(name) then mix(node, scope, name, given)
+      elsif SENDS.include?(name) && given.first.then { |sent| (sent.is_a?(Prism::SymbolNode) || sent.is_a?(Prism::StringNode)) && MIXES.include?(sent.unescaped) } then mix(node, scope, "send", given.drop(1))
+      end
       gives = GIVES.include?(name) && !(SENDS.include?(name) && said?(given))
       if own && gives
         leak(scope) if (value || node.block) && (scope.object || name == "binding")
@@ -461,7 +584,10 @@ module Sigfactory
       sure = given.any? { |each| LITERALS.any? { |kind| each.is_a?(kind) } || !(each.is_a?(Prism::SplatNode) || each.is_a?(Prism::KeywordHashNode) || each.is_a?(Prism::ForwardingArgumentsNode)) || (each.is_a?(Prism::KeywordHashNode) && each.elements.any? { _1.is_a?(Prism::AssocNode) }) }
       return if name == "new" && sure && !@built
       return if on && (constant?(on) ? !controller_class?(on) : other_class?(on, scope))
-      return leak(scope) if on.nil? || on.slice.match?(/\A(?:self|(?:self\.)?class)\z/)
+      if on.nil? || on.slice.match?(/\A(?:self|(?:self\.)?class)\z/)
+        # A module's own `new` is that of any class it extends.
+        return @held.(scope.owner.to_s) == "module" && !on&.slice.to_s.end_with?("class") ? @leaks << ANY : leak(scope)
+      end
       return if on.slice == "described_class" && !@tested
 
       @leaks << ANY
@@ -579,7 +705,7 @@ module Sigfactory
       name = given.first
       return unless node.name == :on_load && node.receiver&.slice&.delete_prefix("::") == "ActiveSupport"
 
-      LOADED[name.unescaped] if given.size == 1 && name.is_a?(Prism::SymbolNode)
+      LOADED[name.unescaped] if !@hooked && given.size == 1 && name.is_a?(Prism::SymbolNode)
     end
 
     # The scope of a call's block: the def's own where the call is known to
@@ -591,7 +717,7 @@ module Sigfactory
     #: (Scope, String, Prism::Node?) -> Scope
     def around(scope, name, on)
       own = on.nil? || on.is_a?(Prism::SelfNode)
-      return scope.with(owner: ANY, object: true) if scope.owner.nil? || (MOVES.include?(name) && !own)
+      return scope.with(owner: ANY, object: true) if scope.owner.nil? || name == "refine" || (name == "define_method" && !own) || (MOVES.include?(name) && !own) || (name == "new" && %w[Class Module].include?(on&.slice.to_s.delete_prefix("::")))
       return scope.with(object: true) if own || IN_PLACE.include?(name)
 
       scope.with(owner: ANY, object: true)
