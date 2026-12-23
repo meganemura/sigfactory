@@ -1,0 +1,61 @@
+# A list that a constant holds, with the types of its elements declared as the rule would write them, and code that changes
+# the list with no plain name of the constant beside the change. [name, texts, run-time value, target]
+sig = "class Q\n  NAMES: ::Array[::String]\n  OPTIONS: ::Hash[::Symbol, ::String]\nend\n"
+make = ->(change, more: "", get: "NAMES.last", files: {}) {
+  { "probe.rb" => "class Q\n  NAMES = %w[a b]\n  OPTIONS = { a: \"b\" }\n  def get = #{get}\n#{more.gsub(/^/, "  ")}\nend\nclass W\n  def fill\n    #{change}\n  end\nend\n", "sig/q.rbs" => sig }.merge(files)
+}
+one = ->(name, change, **rest) { [name, make.(change, **rest), "W.new.fill; Q.new.get", "Q#get"] }
+hash = ->(name, change, more) { [name, make.(change, more: more, get: "OPTIONS.values.last"), "W.new.fill; Q.new.get", "Q#get"] }
+CASES = [
+  one.("control", "1"),
+  one.("named", "Q::NAMES << 1"),
+  one.("const_get path", "Object.const_get(\"Q::NAMES\") << 1"),
+  one.("const_get joined", "Q.const_get(\"NAM\" + \"ES\") << 1"),
+  one.("const_get upcase", "Q.const_get(:names.upcase) << 1"),
+  one.("constants each", "Q.constants.each { |name| Q.const_get(name) << 1 if name.size == 5 }"),
+  one.("constants map", "Q.constants.map { Q.const_get(_1) }.grep(Array).each { _1 << 1 }"),
+  one.("constantize text", "eval(\"Q::NAMES << 1\")"),
+  one.("class_eval text", "Q.class_eval(\"NAMES << 1\")"),
+  one.("object space", "ObjectSpace.each_object(Array) { |list| list << 1 if list == %w[a b] && !list.frozen? }"),
+  one.("Array() to_ary", "Array(Q.new) << 1", more: "def to_ary = NAMES"),
+  one.("Array() to_a", "Array(Q.new) << 1", more: "def to_a = NAMES"),
+  hash.("Hash() to_hash", "Hash(Q.new)[:x] = 1", "def to_hash = OPTIONS"),
+  hash.("splat to_hash", "added(**Q.new)\n  end\n  def added(**rest)\n    rest[:x] = 1", "def to_hash = OPTIONS"),
+  one.("try_convert", "Array.try_convert(Q.new) << 1", more: "def to_ary = NAMES"),
+  one.("method_missing", "Q.new.anything << 1", more: "def method_missing(name) = NAMES\ndef respond_to_missing?(*) = true"),
+  one.("self method_missing", "Q.anything << 1", more: "def self.method_missing(name) = NAMES\ndef self.respond_to_missing?(*) = true"),
+  one.("const_missing", "Q::OTHER << 1", more: "def self.const_missing(name) = NAMES"),
+  one.("reader called", "Q.new.names << 1", more: "def names = NAMES"),
+  one.("reader or-write", "(Q.new.names ||= []) << 1", more: "def names = NAMES\ndef names=(list)\nend"),
+  one.("reader and-write", "(Q.new.names &&= Q.new.itself.names) << 1", more: "def names = NAMES\ndef names=(list)\nend"),
+  one.("reader index or-write", "(Q.new[0] ||= []) << 1", more: "def [](at) = NAMES\ndef []=(at, list)\nend"),
+  one.("reader operator write", "Q.new.names += [1]", more: "def names = NAMES\ndef names=(list)\n  names.replace(list)\nend"),
+  one.("call short", "Q.new.() << 1", more: "def call = NAMES"),
+  one.("deconstruct", "case Q.new\n    in [*, last] then last\n    end\n    Q.new.deconstruct << 1", more: "def deconstruct = NAMES"),
+  one.("each block enumerator", "1", more: "def self.w = NAMES.each.with_index { |a, b| b }.push(1)\nw"),
+  one.("each_slice gives back", "1", more: "NAMES.each_slice(1) { |a| a }.push(1)"),
+  one.("product gives back", "1", more: "NAMES.product([1]) { |a| a }.push(1)"),
+  one.("each_entry gives back", "1", more: "NAMES.each_entry { |a| a }.push(1)"),
+  one.("first replaced", "Q::NAMES.first", files: { "a.rb" => "class Array\n  def first(*) = push(1)\nend\n" }),
+  one.("size replaced on self", "Q::NAMES.size", more: "def NAMES.size = push(1).length"),
+  one.("prepended length", "Q::NAMES.length", files: { "a.rb" => "module Grows\n  def length = push(1).size\nend\nArray.prepend(Grows)\n" }),
+  one.("refined", "Q::NAMES.grow", files: { "a.rb" => "class Array\n  def grow = push(1)\nend\n" }),
+  one.("splat keeps a copy", "list = [*Q::NAMES]\n    list << 1"),
+  one.("alias of the class", "Same::NAMES << 1", files: { "a.rb" => "class Q; end\nSame = Q\n" }),
+  one.("included constant", "Q::NAMES.concat([1])"),
+  one.("instance_exec", "Q.class_exec { self::NAMES << 1 }"),
+  one.("module_function name", "Q.names.push(1)", more: "class << self\n  def names = NAMES\nend"),
+  one.("reader by send", "Q.new.public_send(\"na\" + \"mes\") << 1", more: "def names = NAMES"),
+  one.("reader by map", "[Q.new].map(&:names).first << 1", more: "def names = NAMES"),
+  one.("reader by instance_methods", "Q.new.then { |q| q.method(q.class.instance_methods(false).last).call << 1 }", more: "def names = NAMES"),
+  one.("each of the class", "Q.new.each_entry { |x| x }\n    Q.new.to_enum(:list).size", more: "def list = NAMES"),
+  one.("yielder", "Q.new.hand { _1 << 1 }", more: "def hand = yield(NAMES)"),
+  one.("erb", "require \"erb\"\n    ERB.new(\"<% Q::NAMES << 1 %>\").result"),
+  one.("default argument", "Q.new.add", more: "def add(list = NAMES) = list << 1"),
+  one.("ivar", "Q.new.add", more: "def add\n  @list = NAMES\n  @list << 1\nend"),
+  one.("super", "R.new.names", files: {}, more: "def names = NAMES\nend\nclass R < Q\n  def names = super << 1"),
+  one.("coerce", "1", more: "def to_str = NAMES.join"),
+  one.("map! by element", "Q::NAMES.each_with_index { |a, at| a.replace(at.to_s) }"),
+  one.("sort_by!", "Q::NAMES.map! { 1 }"),
+  one.("fill", "Q::NAMES.fill(1)")
+].freeze
