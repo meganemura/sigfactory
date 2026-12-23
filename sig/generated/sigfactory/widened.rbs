@@ -46,8 +46,6 @@ module Sigfactory
       def members: () -> [ :entry, :unsafe, :open ]
     end
 
-    NONE: Hash[String, String]
-
     # The classes whose methods hand a block nothing but their elements, so
     # one with untyped elements hands it untyped values.
     CORE: Regexp

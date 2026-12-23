@@ -43,8 +43,6 @@ module Sigfactory
       :open #: bool
     )
 
-    NONE = {}.freeze #: Hash[String, String]
-
     # The classes whose methods hand a block nothing but their elements, so
     # one with untyped elements hands it untyped values.
     CORE = /\A(?:untyped|\(?::(?::(?:Array|Hash|Set|Enumerator|Enumerator::Lazy)\[untyped(?:, untyped)*\])(?: \| nil\))?)\z/ #: Regexp
@@ -133,7 +131,7 @@ module Sigfactory
           wanted.each_with_index { |(name, type), i| at[places.fetch(i)] = [name, type] }
         end
         notes[place] = wanted
-        unless (before[place] || NONE) == wanted
+        unless before.fetch(place, nil).to_h == wanted
           @turns[place] = @turns.fetch(place, 0) + 1
           next
         end
