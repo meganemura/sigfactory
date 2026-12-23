@@ -57,7 +57,9 @@ class ShippedTest < Minitest::Test
     original = LockedFiles.method(:evidence)
     packages = Inventory.method(:packages)
     LockedFiles.define_singleton_method(:evidence) do |_lock, _cache, files:, partial: [], &block|
-      files.values.flat_map(&:keys).to_h { [_1, block.(_1, sources.fetch(_1))] }
+      paths = files.values.flat_map(&:keys)
+      # A lock that lacks a file of a part holds no evidence of it.
+      paths.to_h { [_1, block&.call(_1, sources.fetch(_1))] } if paths.all? { sources.key?(_1) }
     end
     Inventory.define_singleton_method(:packages) { |_lock, _cache| [{ name: "activesupport" }, { name: "parcel_post" }] }
     yield
@@ -169,6 +171,29 @@ end
     assert_match(/names Integer, Code, _Wet not from the root/, refusal(dir))
   end
 
+  # A newer version of the gem defines the method in another module, in a
+  # file that the shop's lock does not hold. The member takes its parameters
+  # from the def of the locked version and its file from the reviewed list.
+  def test_a_method_a_newer_version_moved_to_another_module_ships_with_its_new_file
+    label = "lib/parcel_post/label.rb"
+    key = "parcel_post #{label} ParcelPost::Label#code@0"
+    reviewed = REVIEWED.merge(key => { "claim" => "code gives the label's code.", "reviewed" => { "cc" => "parcel_post-2.0.0" } })
+    head = HEAD + %(    stands_on "parcel_post", "#{label}" => ["ParcelPost::Label#code: @code"], part: :label\n)
+    moved = ->(from, by: "ParcelPost::Label#code") { %(    gives "ParcelPost::Label#code", "(?::Integer size) -> ::String", by: ["#{by}"], moved_from: "#{from}"\n) }
+    dir = root("gems/parcel_post/label_codes" => head + gives + moved.("ParcelPost::Stamp#code"))
+    members = locked { C.read(text(dir, reviewed:)) }.map { [_1.typed.first, _1.premises] }
+    assert_equal [["ParcelPost::Stamp", STAMP, "(?untyped size)"], ["ParcelPost::Label", label, "(?untyped size)"]].sort, members.map { [_1.first.owner, _1.first.path, _1.first.shape] }.sort
+    premise = members.find { _1.first.owner == "ParcelPost::Label" }.last.first
+    assert_equal [label, "ParcelPost::Label#code@0", ["cc"], true], [premise.path, premise.key, premise.bodies, premise.where_written]
+
+    # The method is one of the same name, and stands by a body of its own.
+    [moved.("ParcelPost::Stamp#ink"), moved.("ParcelPost::Label#code"), moved.("ParcelPost::Stamp#code", by: "ParcelPost::Stamp#code")].each_with_index do |row, place|
+      wrong = root("gems/parcel_post/moved_label#{place}" => head + row)
+      error = locked { assert_raises(ArgumentError) { text(wrong, reviewed:) } }
+      assert_includes error.message, "moved_from: names the same method"
+    end
+  end
+
   def test_one_method_given_twice_is_refused
     dir = root("gems/parcel_post/stamp_first" => HEAD + gives, "gems/parcel_post/stamp_second" => HEAD + gives)
     assert_match(/stamp_second gives ParcelPost::Stamp#code, which stamp_first gives already/, refusal(dir))
@@ -197,7 +222,7 @@ end
     assert_match(/registry: names the registry entry that builds the arguments for a class made for each model, so it goes with answered_by:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "(?) -> bool", by: ["ParcelPost::Stamp#code"], registry: "update") }.message)
     assert_match(/assumes: is a list of sentences/, assert_raises(ArgumentError) { contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: ["ParcelPost::Stamp#code"], assumes: [""]) }.message)
     contract.gives("ParcelPost::Stamp#code", "() -> ::String", by: "ParcelPost::Stamp#code")
-    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil, registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil, compiled: [] }], contract.gives
+    assert_equal [{ method: "ParcelPost::Stamp#code", type: "() -> ::String", by: ["ParcelPost::Stamp#code"], defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil, registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil, compiled: [], moved_from: nil }], contract.gives
     # A method of Ruby's own that the body calls, and another name of one.
     contract.gives("ParcelPost::Stamp#sent?", "() -> bool", by: ["ParcelPost::Stamp#code"], core: ["Time#<"], alias_of: "code", closed: true, library_value: true)
     assert_equal [["Time#<"], "code", true], contract.gives.last.values_at(:core, :alias_of, :library_value)
@@ -228,7 +253,7 @@ end
     # holds %{...}, with expands: and no generator.
     contract.gives("ParcelPost::<<self#stamp", "() -> ::%{application}", by: "ParcelPost::<<self#stamp", keeps: "@stamp", writers: ["stamp="], expands: "rails_application")
     assert_equal({ method: "ParcelPost::<<self#stamp", type: "() -> ::%{application}", by: ["ParcelPost::<<self#stamp"], defined_by: nil, shape: nil, reads: nil, writers: ["stamp="],
-                   through: nil, keeps: "@stamp", generator: nil, expands: "rails_application", answered_by: nil, registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil, compiled: [] }, contract.gives.last)
+                   through: nil, keeps: "@stamp", generator: nil, expands: "rails_application", answered_by: nil, registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil, compiled: [], moved_from: nil }, contract.gives.last)
     assert_match(/the type holds %\{...\} only with expands:/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::%{application}", by: "ParcelPost::<<self#stamp") }.message)
     assert_match(/not "ink="/, assert_raises(ArgumentError) { contract.gives("ParcelPost::<<self#stamp", "() -> ::String", by: "ParcelPost::<<self#stamp", keeps: "@stamp", writers: ["ink="]) }.message)
     assert_match(/or a method of the object as Owner::<<self#name/, assert_raises(ArgumentError) { contract.gives("ParcelPost.stamp", "() -> ::String", by: "ParcelPost::<<self#stamp") }.message)

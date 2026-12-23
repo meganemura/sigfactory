@@ -260,11 +260,18 @@ module Contracts
 # what one of these calls gives. They are in `by:`, `expands:` names
 # where the booted app reads the names, which the method holds as
 # `%{element}`, and `shape:` is the parameters.
+      # `moved_from:` names the method under the module that defines it in an
+      # earlier version of the gem, where a newer version moved the def to
+      # this one. The shop's lock holds the earlier version, so the member
+      # takes its parameters from there and its file from the reviewed list,
+      # in a `part:` the lock may lack. An app holds one of the two, with a
+      # body and parameters of its own to compare, so a type never stands on
+      # the other module's def.
       # `makes:` names each class whose `new` gives the value the type
       # names: the gem asks the booted app and the app's texts who answers
       # `new` there, and what else may stand under the class's name.
 def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads: nil, writers: [], through: nil, keeps: nil, generator: nil, expands: nil, answered_by: nil,
-                registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil, compiled: [])
+                registry: nil, partial: false, assumes: [], calls: [], closed: false, makes: [], library_value: false, core: [], core_as: {}, variables: [], alias_of: nil, compiled: [], moved_from: nil)
         return @gives if method.nil? && type.nil? && by.nil?
 
         form = if answered_by then ANSWERED_METHOD
@@ -327,10 +334,14 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         unless alias_of.nil? || (alias_of.is_a?(String) && !alias_of.include?("#") && (by.include?("#{method.split("#", 2).first}##{alias_of}") || defined_by) && [reads, keeps, generator, answered_by, through].none?)
           raise ArgumentError, "gives #{method}: alias_of: is the name of a def of by: on the same owner, or goes with defined_by: and shape:"
         end
+        unless moved_from.nil? || (moved_from.is_a?(String) && moved_from.match?(GIVEN_METHOD) && moved_from != method && moved_from.split("#", 2).last == method.split("#", 2).last && by.include?(method) &&
+                                   [defined_by, reads, through, keeps, generator, expands, answered_by, alias_of].none? && writers.empty? && compiled.empty?)
+          raise ArgumentError, "gives #{method}: moved_from: names the same method where an earlier version of the gem defines it, as Owner#name, and by: names the method itself, a plain def"
+        end
         makes = Array(makes)
         raise ArgumentError, "gives #{method}: makes: names classes, as Arel::Table" unless makes.all? { _1.match?(/\A[A-Z]\w*(?:::[A-Z]\w*)*\z/) }
 
-        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry:, partial:, assumes:, calls:, closed:, makes:, library_value:, core:, core_as:, variables:, alias_of:, compiled: }
+        @gives << { method:, type:, by:, defined_by:, shape:, reads:, writers:, through:, keeps:, generator:, expands:, answered_by:, registry:, partial:, assumes:, calls:, closed:, makes:, library_value:, core:, core_as:, variables:, alias_of:, compiled:, moved_from: }
 
       end
 

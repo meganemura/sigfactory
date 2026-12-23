@@ -94,6 +94,8 @@ module Contracts
                       generated(folder, row, reviewed, cache)
                     elsif row.fetch(:compiled, []).any?
                       compiled(folder, row, reviewed)
+                    elsif row[:moved_from]
+                      moved(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache, reviewed)
                     else
                       member(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache)
                     end
@@ -611,6 +613,20 @@ module Contracts
       Sigfactory::Contracts::Member.new(owner:, name: method.split("#", 2).last, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
                                         defined_by: nil, statement: nil, reads: nil, reaches: keeps, writers: row.fetch(:writers), generator: nil, expands: row[:expands],
                                         answered_by:, by: row.fetch(:by), registry: row[:registry])
+    end
+
+    # The member of a method that a newer version of the gem defines in
+    # another module: the shop's lock holds the earlier def alone, whose
+    # parameters it takes, and the reviewed list names the file of its own.
+    # An app that holds the newer version is asked for the def in that
+    # file, and other parameters there leave the method untyped.
+    def self.moved(folder, row, sources, lock, cache, reviewed)
+      method = row.fetch(:method)
+      own = premise(folder, method, reviewed)
+      earlier = member(folder, row.merge(method: row.fetch(:moved_from)), sources, lock, cache)
+      raise Refused, "#{folder.name} gives #{method}, which moved from #{row.fetch(:moved_from)} within #{own.path}: name it with no moved_from:" if own.path == earlier.path
+
+      earlier.with(owner: method.split("#", 2).first, path: own.path)
     end
 
     # The calls whose methods Ruby says are defined on one shared line of

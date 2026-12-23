@@ -254,6 +254,267 @@
       "routed_tests": []
     },
     {
+      "name": "actionview/html_results: ActionView::Helpers::NavigationHelper#button_to",
+      "premises": [
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/navigation_helper.rb",
+          "key": "ActionView::Helpers::NavigationHelper#button_to@0",
+          "bodies": [
+            "d6ae1aa632e48722503597875030ae7784f7fd2cd1adf598302bab07888d3f16"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/form_tag_helper.rb",
+          "key": "ActionView::Helpers::FormTagHelper#form_tag@0",
+          "bodies": [
+            "d70de32f827ad3d960d83ae9d2f8f41edb3299f528adab70756afc62ee381489"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/form_tag_helper.rb",
+          "key": "ActionView::Helpers::FormTagHelper#form_tag_with_body@0",
+          "bodies": [
+            "6638fa5a97aff9304f8282b26dc5031e93d7c606893236ec0f1a596f575ffff3"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/content_exfiltration_prevention_helper.rb",
+          "key": "ActionView::Helpers::ContentExfiltrationPreventionHelper#prevent_content_exfiltration@0",
+          "bodies": [
+            "9e465472c59b81e9e5260871ba4cb70a111ff0ff086041c0032a5dde33942403"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/output_safety.rb",
+          "key": "ActiveSupport::SafeBuffer#+@0",
+          "bodies": [
+            "99f8de0ebfb949c5530429b1abc3e479dd9ce97e5cfde9779c44d1fa22aaba59"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/output_safety.rb",
+          "key": "ActiveSupport::SafeBuffer#concat@0",
+          "bodies": [
+            "872d89fb208eb5e8c19b6f926b1e8a1f82b6eebbff7e183d75a2bd086af9f5ad"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#content_tag@0",
+          "bodies": [
+            "a631fb89d7347dfabc337226b8ac0834acdb6747835f300ba81277f09b5b0925"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#tag_builder@0",
+          "bodies": [
+            "a5e19c38eb176427a0bb83df7da6a20909a849a11796e06e05ce341fd6028396"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string@0",
+          "bodies": [
+            "47089f116ca9b3295edf3f19c3effa47bcd650ce1836ce8949000b72ea68cc10",
+            "84a5d1e32cefe530cd6f1b3b1e300cd878615021b907250f70bb1fa9cfda6a2d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/output_safety.rb",
+          "key": "String#html_safe@0",
+          "bodies": [
+            "0045c04d1e9eb7f5f6342e6f1927df260b805c160fef75dbef60872a93ce6cbe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionView::Helpers::NavigationHelper",
+          "name": "button_to",
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/navigation_helper.rb",
+          "shape": "(?untyped name, ?untyped options, ?untyped html_options)",
+          "type": "(?untyped name, ?untyped options, ?untyped html_options) ?{ (untyped) -> untyped } -> ::ActiveSupport::SafeBuffer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionView::Helpers::NavigationHelper#button_to",
+            "ActionView::Helpers::FormTagHelper#form_tag",
+            "ActionView::Helpers::FormTagHelper#form_tag_with_body",
+            "ActionView::Helpers::ContentExfiltrationPreventionHelper#prevent_content_exfiltration",
+            "ActiveSupport::SafeBuffer#+",
+            "ActiveSupport::SafeBuffer#concat",
+            "ActionView::Helpers::TagHelper#content_tag",
+            "ActionView::Helpers::TagHelper#tag_builder",
+            "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string",
+            "String#html_safe"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [
+            "ActionView::Helpers::FormTagHelper#form_tag",
+            "ActionView::Helpers::FormTagHelper#form_tag_with_body",
+            "ActionView::Helpers::ContentExfiltrationPreventionHelper#prevent_content_exfiltration"
+          ],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem gives a view another body of one of these helpers after the app booted; what the booted app holds ahead of them, the gem reads, and it asks the checked code on each run for a body that the code gives by name",
+        "a subclass of String gives a String from to_s, and a subclass of Array an Array from flatten and a String from join",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "actionview/html_results: ActionView::Helpers::NavigationHelper#link_to",
+      "premises": [
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/navigation_helper.rb",
+          "key": "ActionView::Helpers::NavigationHelper#link_to@0",
+          "bodies": [
+            "424a5e58ecd4a2b761f85559a461acf27514ae7bdb24cc50fb7e9ae4dec6f3ef"
+          ],
+          "where_loaded": false,
+          "where_written": true
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#content_tag@0",
+          "bodies": [
+            "a631fb89d7347dfabc337226b8ac0834acdb6747835f300ba81277f09b5b0925"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper#tag_builder@0",
+          "bodies": [
+            "a5e19c38eb176427a0bb83df7da6a20909a849a11796e06e05ce341fd6028396"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/tag_helper.rb",
+          "key": "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string@0",
+          "bodies": [
+            "47089f116ca9b3295edf3f19c3effa47bcd650ce1836ce8949000b72ea68cc10",
+            "84a5d1e32cefe530cd6f1b3b1e300cd878615021b907250f70bb1fa9cfda6a2d"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activesupport",
+          "path": "lib/active_support/core_ext/string/output_safety.rb",
+          "key": "String#html_safe@0",
+          "bodies": [
+            "0045c04d1e9eb7f5f6342e6f1927df260b805c160fef75dbef60872a93ce6cbe"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "ActionView::Helpers::NavigationHelper",
+          "name": "link_to",
+          "gem": "actionview",
+          "path": "lib/action_view/helpers/navigation_helper.rb",
+          "shape": "(?untyped name, ?untyped options, ?untyped html_options)",
+          "type": "(?untyped name, ?untyped options, ?untyped html_options) ?{ (untyped) -> untyped } -> ::ActiveSupport::SafeBuffer",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "ActionView::Helpers::NavigationHelper#link_to",
+            "ActionView::Helpers::TagHelper#content_tag",
+            "ActionView::Helpers::TagHelper#tag_builder",
+            "ActionView::Helpers::TagHelper::TagBuilder#content_tag_string",
+            "String#html_safe"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no gem gives a view another body of one of these helpers after the app booted; what the booted app holds ahead of them, the gem reads, and it asks the checked code on each run for a body that the code gives by name",
+        "a subclass of String gives a String from to_s, and a subclass of Array an Array from flatten and a String from join",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
       "name": "actionview/html_results: ActionView::Helpers::OutputSafetyHelper#raw",
       "premises": [
         {
