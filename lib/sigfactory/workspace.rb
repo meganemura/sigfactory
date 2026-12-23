@@ -57,6 +57,8 @@ require_relative "route_reach"
 require_relative "signatures"
 require_relative "record_ends"
 require_relative "tuple_ends"
+require_relative "literal_ends"
+require_relative "new_lines"
 require_relative "view_variables"
 require_relative "bot_results"
 require_relative "void_results"
@@ -2138,18 +2140,29 @@ module Sigfactory
       none = Set.new #: Set[[String, Integer, Integer]]
       return none if ENV["SIGFACTORY_BRANCH_ENDS"] == "0"
 
+      names, owners, texts = kernels_raises(checked, facts, writer)
+      texts.flat_map do |path, text|
+        Raises.calls(text).select { names.include?(_1.name) && owners.include?([_1.owner, _1.own ? :singleton : :instance]) }.map { [path, _1.line, _1.column] } #: Array[[String, Integer, Integer]]
+      end.to_set
+    end
+
+    # The names of raise and fail that nothing in the app gives to a method,
+    # whose methods run only on objects that take them from Kernel, and the
+    # checked texts.
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs writer: Signatures::Writer
+    #: (Array[String], Facts, Signatures::Writer) -> [Array[String], Set[[String, Symbol]], Hash[String, String]]
+    def kernels_raises(checked, facts, writer)
       texts = checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] }
       given = facts.patches.flat_map { _1.defined_methods + _1.library_methods }
       given += (facts.outside || []).map(&:namespace).select { _1.kind == "module" }.flat_map(&:defined_methods)
       whole = other_texts(checked).merge(texts)
       names = Raises.free(whole) - given.map(&:name)
-      return none if names.empty?
+      return [names, Set.new, texts] if names.empty?
 
       booted = (facts.namespaces + (facts.outside || []).map(&:namespace)).to_set(&:name)
-      owners = writer.raising_owners(booted, Raises.lines(whole))
-      texts.flat_map do |path, text|
-        Raises.calls(text).select { names.include?(_1.name) && owners.include?([_1.owner, _1.own ? :singleton : :instance]) }.map { [path, _1.line, _1.column] } #: Array[[String, Integer, Integer]]
-      end.to_set
+      [names, writer.raising_owners(booted, Raises.lines(whole)), texts]
     end
 
     # What each module of the checked files can call on its self
@@ -2847,8 +2860,8 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
-    # @rbs &check: (Results::Decisions, bool plain) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain)
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
+    # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle(project, facts, declared, outlines, settled: [], &check)
       knowing(project.checked_files, facts, declared) { rounds(project, facts, declared, outlines, settled:, &check) }
     end
@@ -2858,8 +2871,8 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
-    # @rbs &check: (Results::Decisions, bool plain) -> Array[Diagnostic]
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
+    # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic]
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def rounds(project, facts, declared, outlines, settled:, &check)
       # A plain project's type comments are its author's claims, which the
       # checker takes as given: the rounds read the text without them
@@ -3337,7 +3350,14 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       decisions = decisions.with(
         methods: decisions.methods.map { (type = _1.type) ? _1.with(type: RecordEnds.as_rbs(type)) : _1 }
       ) unless records.empty?
-      decisions = with_bot(decisions, methods, opened, texts, writer, facts) if ENV["SIGFACTORY_BOT_RESULTS"] == "1"
+      hinted = lambda do |tried|
+        next [] unless check
+
+        project.returning_nil(false)
+        write_wanted(writer.files_for(tried, hypotheses: @hypotheses))
+        check.call(tried, false, true) + check.call(tried, true, true)
+      end #: ^(Results::Decisions) -> Array[Diagnostic]
+      decisions = with_bot(decisions, methods, opened, texts, writer, facts, &hinted) if check && ENV["SIGFACTORY_BOT_RESULTS"] == "1"
       if check && seen && ENV["SIGFACTORY_INTERFACES"] == "1"
         open = redefined.merge(named)
         # The interfaces are held to what a check says, and a check joins
@@ -3350,6 +3370,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         end)
       end
       decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) if ENV["SIGFACTORY_VOID_RESULTS"] == "1" && !plain?
+      decisions = with_literals(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LITERAL_RESULTS"] == "1"
       marked = write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
@@ -3368,36 +3389,23 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # through and only its body leaves untyped.
     ENDS_UNTYPED = /\A(?:its body never returns a value|the value its body ends with\b)/ #: Regexp
 
-    # Whether raise and fail are Ruby's own on every object, as far as the
-    # checked files and the booted app say. A def of the app's own that a
-    # module, a prepend, or a computed name puts ahead of Kernel's, or a
-    # method a file outside Ruby defines on Kernel or Object, may answer
-    # there. A method written `bot` says so of every call of it, so this
-    # asks more than raise_ends, which reads one exit at a time.
-    # @rbs checked: Array[String]
-    # @rbs facts: Facts
-    #: (Array[String], Facts) -> bool
-    def kernels_raise?(checked, facts)
-      names = %w[raise fail]
-      texts = by_own_names(checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] })
-      return false if names.any? { ClosedWorld.may_answer_ahead?(texts, _1) }
-
-      facts.patches.none? { |patch| %w[Kernel Object BasicObject].include?(patch.name) && patch.defined_methods.any? { names.include?(_1.name) } }
-    end
-
     # The decisions with `bot` for each method that always raises
     # (BotResults): the smallest set in which each way through a body ends
     # in Kernel's raise or in a call on self that only methods of the set
-    # answer. It comes after the rounds, so no other type stands on it.
+    # answer. It comes after the rounds, so no other type stands on it, and
+    # only those stay that no line of a check speaks against
+    # (without_new_lines): the checkers take `name ||= stop!` for a bot.
     # @rbs decisions: Results::Decisions
     # @rbs methods: Array[Results::Method]
     # @rbs results: Array[Results::Result]
     # @rbs texts: Hash[String, String]
     # @rbs writer: Signatures::Writer
     # @rbs facts: Facts
-    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) -> Results::Decisions
-    def with_bot(decisions, methods, results, texts, writer, facts)
-      return decisions unless kernels_raise?(texts.keys, facts)
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_bot(decisions, methods, results, texts, writer, facts, &check)
+      names, owners, = kernels_raises(texts.keys, facts, writer)
+      return decisions unless (BotResults::RAISES - names).empty?
 
       ends = texts.transform_values { BotResults.of(_1) }.reject { |_, found| found.empty? } #: Hash[String, Hash[Integer, Array[Array[String]]]]
       places = results.group_by { [_1.owner.to_s, _1.name, _1.singleton] }
@@ -3412,7 +3420,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
 
         lists = ends[place.path]&.fetch(place.line, nil) or next
         owner = method.owner.delete_prefix("::")
-        asked[key] = [method, lists] if !writer.library_above?(owner, method.singleton, method.name) && writer.kernels?(owner, method.singleton, BotResults::RAISES)
+        next unless owners.include?([owner, method.singleton ? :singleton : :instance]) && writer.unshadowed?(owner, method.singleton, BotResults::RAISES)
+
+        asked[key] = [method, lists] unless writer.library_above?(owner, method.singleton, method.name)
       end
       bots = Set.new #: Set[[String, String, bool]]
       stops = lambda do |key|
@@ -3432,7 +3442,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
 
         bots.subtract(lost)
       end
-      decisions.with(methods: decisions.methods.map { |row| bots.include?([row.owner, row.name, row.singleton]) ? row.with(type: "bot", reason: nil) : row })
+      left = bots.map { |owner, name, singleton| NewLines::Written.new(owner: owner, name: name, singleton: singleton, type: "bot", values: []) }
+      without_new_lines(decisions, left, texts.transform_values { NewLines.scopes(_1) }, &check)
     end
 
     # Whether each method that may answer the name on the method's self is
@@ -3655,6 +3666,66 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         records.delete(key)
         row.body == "untyped" ? row : row.with(body: RecordEnds::KEYS_LOST, returns: [], built: true)
       end
+    end
+
+    # The decisions with the union of its literals for each method whose
+    # every exit is one (LiteralEnds). It comes last, so no other type stands
+    # on a union, and only those stay that no line of a check speaks against
+    # (without_new_lines).
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_literals(decisions, methods, results, texts, &check)
+      found = {} #: Hash[[String, Integer, String], LiteralEnds::Found]
+      texts.each { |path, text| LiteralEnds.scan(text).each { found[[path, _1.line, _1.name]] = _1 } }
+      return decisions if found.empty?
+
+      scopes = texts.transform_values { NewLines.scopes(_1) }
+      silent = scopes.values.flatten.select(&:silent).reduce(Set.new) { |names, scope| names | scope.names } #: Set[String]
+      alone = methods.select { _1.family.empty? && _1.library.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
+      types = decisions.methods.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] }
+      left = results.filter_map do |row|
+        key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
+        each = found.fetch([row.path, row.line, row.name], nil)
+        next unless each && alone.include?(key) && !silent.include?(row.name)
+
+        type = LiteralEnds.union(each, types.fetch(key, nil)) or next
+        NewLines::Written.new(owner: key[0], name: row.name, singleton: row.singleton, type: type, values: each.values)
+      end
+      without_new_lines(decisions, left.uniq, scopes, &check)
+    end
+
+    # The decisions with those of the narrower types that bring no new line of
+    # a check (NewLines): the block gives what a check says, hints included,
+    # with the signatures of the decisions.
+    # @rbs decisions: Results::Decisions
+    # @rbs left: Array[NewLines::Written]
+    # @rbs scopes: Hash[String, Array[NewLines::Scope]]
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    #: (Results::Decisions, Array[NewLines::Written], Hash[String, Array[NewLines::Scope]]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def without_new_lines(decisions, left, scopes, &check)
+      return decisions if left.empty?
+
+      place = ->(line) { [line.path, line.line, line.column, line.id] } #: ^(Diagnostic) -> [String, Integer, Integer, String]
+      known = check.call(decisions).to_set(&place)
+      until left.empty?
+        types = left.to_h { [[_1.owner, _1.name, _1.singleton], _1.type] }
+        tried = decisions.with(methods: decisions.methods.map do |row|
+          type = types.fetch([row.owner, row.name, row.singleton], nil)
+          type ? row.with(type: type, reason: nil) : row
+        end)
+        more = check.call(tried).reject { NewLines::UNREACHED.include?(_1.id) || known.include?(place.call(_1)) }
+        return tried if more.empty?
+
+        left -= more.flat_map do |line|
+          scope = scopes.fetch(line.path, []).select { _1.lines.cover?(line.line) }.min_by { _1.lines.size }
+          NewLines.blamed(line.message, scope, left)
+        end
+      end
+      decisions
     end
 
     # The interface of each parameter that has no type and that every run of
@@ -3934,7 +4005,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

@@ -2757,23 +2757,18 @@ module Sigfactory
         ancestors_of(owner, singleton).any? { |name, kind| outside?(name) && answers?(name, kind, method) }
       end
 
-      # The classes whose objects answer some calls by a method of their own
-      # library's, Kernel's names among them.
-      ANSWERING = %w[Delegator SimpleDelegator Thread Fiber].freeze #: Array[String]
-
-      # Whether Kernel answers the names on every object that runs the
-      # owner's methods, as far as the facts and the signatures say.
+      # Whether no class or module under Kernel answers the names on an object
+      # that runs the owner's methods, as far as the facts and the signatures
+      # say. raising_owners leaves to the checker what a signature declares,
+      # as the raise of a Thread and of a Fiber.
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs names: Array[String]
       #: (String, bool, Array[String]) -> bool
-      def kernels?(owner, singleton, names)
+      def unshadowed?(owner, singleton, names)
         side = singleton ? :singleton : :instance #: Symbol
         [[owner, side], *holders.fetch([owner, side], Set.new)].uniq.all? do |name, kind|
           above = ancestors_of(name, kind == :singleton)
-          next false if kind == :instance && ([name, *superclasses(name)] & ANSWERING).any?
-          next false if [name, *superclasses(name)].any? { namespace_named(_1)&.superclass.to_s.delete_prefix("::") == "BasicObject" }
-
           next false if names.any? { answers?(name, kind, _1) }
 
           above.none? { |one, way| !%w[Object Kernel BasicObject].include?(one) && names.any? { answers?(one, way, _1) } }

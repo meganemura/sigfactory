@@ -1582,17 +1582,15 @@ module Sigfactory
       # : (String, bool, String) -> bool
       def library_above?: (String, bool, String) -> bool
 
-      # The classes whose objects answer some calls by a method of their own
-      # library's, Kernel's names among them.
-      ANSWERING: Array[String]
-
-      # Whether Kernel answers the names on every object that runs the
-      # owner's methods, as far as the facts and the signatures say.
+      # Whether no class or module under Kernel answers the names on an object
+      # that runs the owner's methods, as far as the facts and the signatures
+      # say. raising_owners leaves to the checker what a signature declares,
+      # as the raise of a Thread and of a Fiber.
       # @rbs owner: String
       # @rbs singleton: bool
       # @rbs names: Array[String]
       # : (String, bool, Array[String]) -> bool
-      def kernels?: (String, bool, Array[String]) -> bool
+      def unshadowed?: (String, bool, Array[String]) -> bool
 
       # Whether the class or module named holds a library's module.
       # @rbs owner: String
