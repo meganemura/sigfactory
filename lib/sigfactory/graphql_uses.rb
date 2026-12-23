@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "closed_world"
+require_relative "binding_uses"
 require_relative "form_writes"
 require_relative "outline"
 
@@ -274,9 +275,10 @@ module Sigfactory
       owner = @names.join("::")
       take("#{DEFINED} #{owner}", node) unless node.receiver
       written = writes(node.body) | writes(node.parameters)
+      framed = framed?(node)
       (node.parameters&.keywords || []).each do |keyword|
         said = keyword.name.to_s
-        take("#{WRITTEN} #{owner}##{said}", node) if written.include?(said)
+        take("#{WRITTEN} #{owner}##{said}", node) if framed || written.include?(said)
         next unless keyword.is_a?(Prism::OptionalKeywordParameterNode)
 
         given = literal(keyword.value)
@@ -321,6 +323,16 @@ module Sigfactory
       node.compact_child_nodes.reduce(own.to_a.to_set) { |all, child| all | writes(child) }
     end
 
+    # Whether a def takes its own frame as a Binding or runs a string in it,
+    # which may write any of its locals by name.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def framed?(node)
+      return true if node.is_a?(Prism::CallNode) && (node.name == :binding || BindingUses::EVALS.include?(node.name))
+
+      node.compact_child_nodes.any? { framed?(_1) }
+    end
+
     # @rbs node: Prism::Node?
     # @rbs name: String
     #: (Prism::Node?, String) -> bool
@@ -340,15 +352,16 @@ module Sigfactory
       definition = @defs.last or return take("#{RESOLVE} #{ANY}", node)
       parameters = definition.parameters or return
       written = writes(definition.body) | writes(parameters)
+      framed = framed?(definition)
       parameters.keywords.each do |keyword|
-        changed = written.include?(keyword.name.to_s) || (keyword.is_a?(Prism::OptionalKeywordParameterNode) && !keyword.value.is_a?(Prism::NilNode))
+        changed = framed || written.include?(keyword.name.to_s) || (keyword.is_a?(Prism::OptionalKeywordParameterNode) && !keyword.value.is_a?(Prism::NilNode))
         take("#{RESOLVE} #{keyword.name}", node) if changed
       end
       rest = parameters.keyword_rest
       take(CALLED, node) if rest.nil?
       return unless rest.is_a?(Prism::KeywordRestParameterNode) && (name = rest.name&.to_s)
 
-      take("#{RESOLVE} #{ANY}", node) if written.include?(name) || reads?(definition.body, name) || reads?(parameters, name)
+      take("#{RESOLVE} #{ANY}", node) if framed || written.include?(name) || reads?(definition.body, name) || reads?(parameters, name)
     end
 
     # What a call of resolve hands on. With no keyword it hands on nothing,
