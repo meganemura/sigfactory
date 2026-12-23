@@ -32,6 +32,7 @@ class LiteralShapesTest < Minitest::Test
     [3, 5, 9].each_cons(2).map { |before, after, last| last - before }
     [3, 5, 9].each_slice(2).map { |before, after| after - before }
     OpenStruct.new(name: "red").name("blue")
+    OpenStruct.new(name: "red").naem
   RUBY
 
   def test_the_literal_says_what_the_elements_are
