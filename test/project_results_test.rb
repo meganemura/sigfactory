@@ -872,6 +872,9 @@ end
       SIG
       project = Sigfactory::Project.new(dir)
       project.reading(Shop.facts.libraries&.loaded || [])
+      # As the rounds read it: the checker types a block from what it ends
+      # with, so the literal itself must keep the untyped value.
+      project.exact_joins(true)
       results = project.results([PATH]).to_h { [_1.name, _1.body] }
       %w[branched stored kept looped memo].each { assert_equal "untyped", results[_1], _1 }
       assert_equal "::Array[untyped]", results["inside"]
