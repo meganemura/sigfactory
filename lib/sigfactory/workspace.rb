@@ -3630,7 +3630,7 @@ module Sigfactory
       project.generic_tails(true)
       checked = project.checked_files.select { Project.ruby?(_1) }
       key = decisions_key(project, facts)
-      writes = written_variables(project.checked_files, facts, declared)
+      writes = written_variables(project.checked_files - project.only_read.to_a, facts, declared)
       calls = module_calls(project.checked_files)
       if (kept = decisions(key))
         return Settled.new(decisions: kept, rounds: 0, touched: write_signatures(facts, declared, outlines, kept, written: writes, calls:, project:), bounded: false)

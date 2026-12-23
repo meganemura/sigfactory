@@ -431,12 +431,14 @@ module Sigfactory
 
     # The variables that a contract's reader reads and the checked code
     # writes, each with a file that writes it. The facts name the
-    # variables of a method a library made for one of the app's values.
+    # variables of a method a library made for one of the app's values. A
+    # file that is read for the types of the app's code alone counts as one
+    # that the check leaves out: what the boot ran of it is in the facts.
     # @rbs project: Project
     # @rbs facts: Facts
     # @rbs declared: Declarations
     #: (Project, Facts, Declarations) -> Hash[String, String]
-    def written(project, facts, declared) = @workspace.written_variables(project.checked_files, facts, declared)
+    def written(project, facts, declared) = @workspace.written_variables(project.checked_files - project.only_read.to_a, facts, declared)
 
     # The files that the paths a command was given name, from the root: a
     # file as it is, and a folder as every file in it that the check reads,
