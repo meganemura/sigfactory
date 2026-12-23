@@ -661,6 +661,13 @@ module Sigfactory
     # : (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns, AnsweringClasses) -> Array[Diagnostic]
     def explained: (Array[[ Diagnostic, (Call | Read)? ]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns, AnsweringClasses) -> Array[Diagnostic]
 
+    # Whether the app may define a method of a name, on an object of the
+    # class where that is given. A def in the body of another model is none of
+    # a model that does not descend from it.
+    # @rbs facts: Facts
+    # : (Facts) -> ^(String, String?) -> bool
+    def writers: (Facts) -> ^(String, String?) -> bool
+
     # Whether the diagnostic says that a class which mixes in a view helper
     # is no view, in a signature sigfactory wrote. The app does mix it in, as
     # a test of the helper may, and the self type of the helper is

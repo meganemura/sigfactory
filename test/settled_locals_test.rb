@@ -12,7 +12,7 @@ class SettledLocalsTest < Minitest::Test
     column = at - (text[0...at].rindex("\n") || -1) - 1
     message ||= plain[at..].start_with?("tip") ? "Cannot pass a value of type `nil` as an argument of type `::String`" : "Type `nil` does not have method `x`"
     row = Sigfactory::Diagnostic.new(path: "a.rb", line:, column:, severity: "error", id: "Ruby::NoMethod", message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
-    Sigfactory::SettledLocals.new(->(name) { name == "total=" }) { plain }.settled?(row)
+    Sigfactory::SettledLocals.new(->(name, owner) { name == "total=" && owner != "Bill" }) { plain }.settled?(row)
   end
 
   def test_a_line_above_settles_the_local
@@ -58,6 +58,8 @@ class SettledLocalsTest < Minitest::Test
      "note.body = \"a\" + more\nnote.body «<<» \"b\"\n",
      "if go\n  note.body = \"a\"\nelsif stay\n  note.body = \"b\"\n  note.body << \"c\" if go\nelse\n  return\nend\nnote.body «<<» \"b\"\n",
      "note.body = \"a\"\nnote.body << \"b\"\nnote.title = \"c\"\nputs note.title\nnote.body «<<» \"b\"\n"].each { assert settled?("note = Note.new\n#{_1}", READER), _1 }
+    assert settled?("note = Bill.new\nnote.total = \"a\"\nnote.total «<<» \"b\"\n", READER)
+    refute settled?("note = Bill.new\nnote = Note.new\nnote.total = \"a\"\nnote.total «<<» \"b\"\n", READER)
     ["note.body «<<» \"b\"\n", "note.body = text\nnote.body «<<» \"b\"\n", "note.body = \"a\" if go\nnote.body «<<» \"b\"\n", "note.body = \"a\"\nnote.reload\nnote.body «<<» \"b\"\n",
      "if go\n  note.body = \"a\"\nend\nnote.body «<<» \"b\"\n", "if go\n  note.body = \"a\"\nelse\n  puts 1\nend\nnote.body «<<» \"b\"\n",
      "if go\n  note.body = \"a\"\n  clear(note)\nelse\n  return\nend\nnote.body «<<» \"b\"\n",

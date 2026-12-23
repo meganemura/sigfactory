@@ -58,15 +58,16 @@ module Sigfactory
 
     @trees: Hash[String, Prism::ProgramNode]
 
-    @defines: ^(String) -> bool
+    @defines: ^(String, String?) -> bool
 
     @text: ^(String) -> String?
 
-    # defines says whether the app may define a method of that name itself.
-    # @rbs defines: ^(String) -> bool
+    # defines says whether the app may define a method of that name itself, on
+    # an object of the class where the text names it.
+    # @rbs defines: ^(String, String?) -> bool
     # @rbs &text: (String) -> String?
-    # : (^(String) -> bool) { (String) -> String? } -> void
-    def initialize: (^(String) -> bool) { (String) -> String? } -> void
+    # : (^(String, String?) -> bool) { (String) -> String? } -> void
+    def initialize: (^(String, String?) -> bool) { (String) -> String? } -> void
 
     # @rbs diagnostic: Diagnostic
     # : (Diagnostic) -> bool
@@ -157,12 +158,20 @@ module Sigfactory
     # : (Prism::Node, Symbol, Symbol, Set[Symbol]) -> bool?
     def given: (Prism::Node, Symbol, Symbol, Set[Symbol]) -> bool?
 
+    # The class of the object that a local holds, where its one write is
+    # `Note.new`.
+    # @rbs way: Array[Prism::Node]
+    # @rbs local: Symbol
+    # : (Array[Prism::Node], Symbol) -> String?
+    def made: (Array[Prism::Node], Symbol) -> String?
+
     # The attributes that the def, or the file, writes on the object a local
     # holds, and that the app defines no method for.
     # @rbs way: Array[Prism::Node]
     # @rbs local: Symbol
-    # : (Array[Prism::Node], Symbol) -> Set[Symbol]
-    def attributes: (Array[Prism::Node], Symbol) -> Set[Symbol]
+    # @rbs owner: String?
+    # : (Array[Prism::Node], Symbol, String?) -> Set[Symbol]
+    def attributes: (Array[Prism::Node], Symbol, String?) -> Set[Symbol]
 
     # Whether the value is a string that the text writes out, or one that
     # more is put behind.

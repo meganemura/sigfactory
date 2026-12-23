@@ -1652,8 +1652,7 @@ module Sigfactory
       joined = JoinedTables.new(facts) { text_of(_1) }
       structs = OpenStructs.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
       loaded = LoadedMethods.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
-      own = nil #: Array[Redefined::Definition]?
-      settled = SettledLocals.new(->(name) { (own ||= Redefined.definitions(@workspace.other_texts([]))).any? { |one| ClosedWorld.gives?(one, name) } }) { text_of(_1) }
+      settled = SettledLocals.new(writers(facts)) { text_of(_1) }
       factories = FactoryNames.new { text_of(_1) }
       blocks = TestBlocks.new { text_of(_1) }
       gaps = LibraryGaps.new { text_of(_1) }
@@ -1668,6 +1667,28 @@ module Sigfactory
         said.kind ? said : needed.rewrite(said) { text_of(diagnostic.path) }
       end
       among(found, denied.select { paths.empty? || paths.include?(_1.path) })
+    end
+
+    # Whether the app may define a method of a name, on an object of the
+    # class where that is given. A def in the body of another model is none of
+    # a model that does not descend from it.
+    # @rbs facts: Facts
+    #: (Facts) -> ^(String, String?) -> bool
+    def writers(facts)
+      known = nil #: Array[Redefined::Definition]?
+      models = facts.models.to_h { [_1.name, _1.superclass.delete_prefix("::")] }
+      lambda do |name, owner|
+        above = [owner].compact
+        above << models.fetch(above.last) while models.key?(above.last) && !above.include?(models[above.last])
+        definitions = (known ||= Redefined.definitions(@workspace.other_texts([])))
+        definitions.any? do |one|
+          next false unless ClosedWorld.gives?(one, name)
+
+          owners = one.owners || [] #: Array[String]
+          other = one.label == "def" && models.key?(owner) && owners.any? && owners.all? { models.key?(_1) && !above.include?(_1) }
+          !other
+        end
+      end
     end
 
     # Whether the diagnostic says that a class which mixes in a view helper

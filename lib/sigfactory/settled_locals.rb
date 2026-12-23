@@ -60,13 +60,14 @@ module Sigfactory
     ANSWERED = /\bdef\s+(?:self\.)?(?:system|`|wait2?|waitpid2?)(?![\w?!=])/ #: Regexp
 
     # @rbs @text: ^(String) -> String?
-    # @rbs @defines: ^(String) -> bool
+    # @rbs @defines: ^(String, String?) -> bool
     # @rbs @trees: Hash[String, Prism::ProgramNode]
 
-    # defines says whether the app may define a method of that name itself.
-    # @rbs defines: ^(String) -> bool
+    # defines says whether the app may define a method of that name itself, on
+    # an object of the class where the text names it.
+    # @rbs defines: ^(String, String?) -> bool
     # @rbs &text: (String) -> String?
-    #: (^(String) -> bool) { (String) -> String? } -> void
+    #: (^(String, String?) -> bool) { (String) -> String? } -> void
     def initialize(defines, &text)
       @defines = defines
       @text = text
@@ -92,8 +93,9 @@ module Sigfactory
         local = read.receiver
         return false unless READER.match?(diagnostic.message) && local.is_a?(Prism::LocalVariableReadNode) && read.arguments.nil? && read.block.nil?
 
-        names = [read.name.to_s, "#{read.name}="]
-        names.none? { @defines.call(_1) } && above?(way) { given(_1, local.name, read.name, attributes(way, local.name)) }
+        owner = made(way, local.name)
+        others = attributes(way, local.name, owner)
+        others.include?(read.name) && above?(way) { given(_1, local.name, read.name, others) }
       else false
       end
     end
@@ -267,16 +269,31 @@ module Sigfactory
       false if hands_on?(node, local, name, others)
     end
 
+    # The class of the object that a local holds, where its one write is
+    # `Note.new`.
+    # @rbs way: Array[Prism::Node]
+    # @rbs local: Symbol
+    #: (Array[Prism::Node], Symbol) -> String?
+    def made(way, local)
+      around = way.reverse.find { _1.is_a?(Prism::DefNode) } || way.first or return
+      writes = [] #: Array[Prism::Node]
+      each(around) { writes << _1 if writes?(_1, local) }
+      write = writes.first
+      value = write.value if writes.one? && write.is_a?(Prism::LocalVariableWriteNode)
+      value.receiver&.slice&.delete_prefix("::") if value.is_a?(Prism::CallNode) && value.name == :new && value.block.nil?
+    end
+
     # The attributes that the def, or the file, writes on the object a local
     # holds, and that the app defines no method for.
     # @rbs way: Array[Prism::Node]
     # @rbs local: Symbol
-    #: (Array[Prism::Node], Symbol) -> Set[Symbol]
-    def attributes(way, local)
+    # @rbs owner: String?
+    #: (Array[Prism::Node], Symbol, String?) -> Set[Symbol]
+    def attributes(way, local, owner)
       around = way.reverse.find { _1.is_a?(Prism::DefNode) } || way.first or return Set.new
       found = Set.new #: Set[Symbol]
       each(around) { |node| found << node.name.to_s.delete_suffix("=").to_sym if node.is_a?(Prism::CallNode) && node.attribute_write? && node.name != :[]= && of?(node.receiver, local) }
-      found.reject { |name| @defines.call(name.to_s) || @defines.call("#{name}=") }.to_set
+      found.reject { |name| @defines.call(name.to_s, owner) || @defines.call("#{name}=", owner) }.to_set
     end
 
     # Whether the value is a string that the text writes out, or one that
