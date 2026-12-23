@@ -241,7 +241,7 @@ module Sigfactory
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
       unsaved_code(project, facts)
-      settled = Assigned.variables(ruby_texts(project), facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, ruby_texts(project).keys)).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
+      settled = Assigned.variables(ruby_texts(project, every: true), facts.controllers, templates: facts.templates, plain: facts.read_from == "text", models: facts.models.map(&:name), library: @workspace.library(facts, ruby_texts(project, every: true).keys)).select(&:settled?).map { [_1.owner, _1.name] } #: Array[[String, String]]
       answering = project.answering_results
       # The interfaces of parameters are asked for by the lines that a check
       # gives, so the project reads the code as one does.
@@ -269,7 +269,9 @@ module Sigfactory
         unless asked.empty?
           classes, needs = asked.select { Interfaces.at_every_call?(_1) }.partition { Interfaces.taken?(_1) }
           handed, needs = needs.partition { Interfaces.handed_on?(_1) }
+          kept, needs = needs.partition(&:kept)
           said << "gave #{count(needs.size, "parameter")} an interface of what the body needs" \
+                  "#{", #{kept.size} one of what the object needs" unless kept.empty?}" \
                   "#{", #{classes.size} the class that a library takes" unless classes.empty?}#{", #{handed.size} the type of the place it is handed on to" unless handed.empty?}; " \
                   "#{asked.count { Interfaces.any?(_1) }} more take any value"
         end
@@ -330,7 +332,9 @@ module Sigfactory
     end
 
     # Reads the project as the facts say: with the standard libraries the
-    # app can call, and with its tests where check_tests is on. Whether that
+    # app can call, and with its tests and scripts where the facts read
+    # them. Where only the rounds need those, the check does not report on
+    # them. Whether that
     # changed what the project reads, so facts read before it may not hold.
     # @rbs project: Project
     # @rbs facts: Facts?
@@ -338,9 +342,11 @@ module Sigfactory
     def read_as(project, facts)
       added = project.added_libraries
       project.reading(loaded_libraries(facts))
-      tests = project.checking_tests(facts&.check_tests || false, apart: facts&.test_patches&.any? || false)
+      apart = facts&.test_patches&.any? || false
+      tests = project.checking_tests(facts&.reads_tests? || false, apart: apart)
       db = project.checking_db(facts&.check_db || false)
-      scripts = project.checking_scripts(facts&.check_scripts || false, tasks: facts&.check_tasks || false, config: facts&.check_config || false)
+      scripts = project.checking_scripts(facts&.reads_scripts? || false)
+      project.only_reading(tests: facts&.reads_tests? && !facts.check_tests, scripts: facts&.reads_scripts? && !facts.check_scripts)
       # The signatures declare RakeFiles::MAIN only where Reflect saw what
       # Rake extends main with.
       project.raking(!(facts&.rake_files&.extends || []).empty?)
@@ -430,7 +436,7 @@ module Sigfactory
       missing.each { @err.puts "sigfactory: #{_1}: no such file or folder" }
       return unless missing.empty?
 
-      read = project.checked_files
+      read = project.checked_files - project.only_read.to_a
       # The checker reads a template at its path with .rb added, and reports
       # it at its own.
       read |= facts.templates.flat_map { [_1.path, "#{_1.path}.rb"] } if project.reads_templates?
@@ -464,8 +470,9 @@ module Sigfactory
         @err.puts "sigfactory: the Steepfile reads no signature in #{Workspace::SIGNATURES}; add signature \"#{Workspace::SIGNATURES}\" to a target"
       end
       wanted = scope(paths, project, facts) or return 2
+      silent = wanted.empty? ? project.only_read : Set.new #: Set[String]
       checked = checked(project, facts, wanted, untyped: !shelf.nil?)
-      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted), unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts)))
+      reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted).reject { silent.include?(_1.path) }, unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts)))
       found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
       report(result, json: json, shelf: !shelf.nil?, reads: reads)
@@ -645,7 +652,7 @@ module Sigfactory
     def unsettled(project, facts)
       return [] unless facts.read_from == "text"
 
-      project.checked_files.select { _1.end_with?(".rb") }.sort.flat_map do |path|
+      project.checked_files.select { Project.ruby?(_1) }.sort.flat_map do |path|
         Outline.unsettled(text_of(path) || "", hooks: Workspace::HOOKS).map do |line, owner, subject, reason|
           [owner || path, Facts::Untyped.new(subject: "#{subject} (#{path}:#{line})", reason: reason, fix: nil, library: nil)]
         end
@@ -715,11 +722,12 @@ module Sigfactory
     #: (Array[String], json: bool) -> Integer
     def assumed(paths, json:)
       prepared = prepare(frozen: false) or return 2
-      project, facts, _, unsaved, declared, sources = prepared
+      project, facts, _, unsaved, declared, sources, decisions = prepared
       wanted = scope(paths, project, facts) or return 2
       contracts = Signatures.assumed(facts, declared, sources, @workspace.contracts, written: written(project, facts, declared))
       contracts.each { |method, sentence| @out.puts(json ? JSON.generate({ method: method, assumed: sentence }) : "#{method}: #{sentence}") }
       built_with_new(ruby_texts(project), facts, json:) if facts.infer_types
+      named_sends(project, facts, declared, decisions, json:) if facts.infer_types
       unless facts.held_constants.empty?
         method = "#{count(facts.held_constants.size, "constant")} written with a literal"
         @out.puts(json ? JSON.generate({ method:, assumed: LiteralConstants::PREMISE }) : "#{method}: #{LiteralConstants::PREMISE}")
@@ -742,6 +750,25 @@ module Sigfactory
       end
     end
 
+    # Each send that counts for the names of the app's own callers. One that
+    # may run any name could define any method, so each type from the code of
+    # methods may stand on it: how many do shows once the premise is
+    # withdrawn.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs decisions: Results::Decisions
+    # @rbs json: bool
+    #: (Project, Facts, Declarations, Results::Decisions, json: bool) -> void
+    def named_sends(project, facts, declared, decisions, json:)
+      places = @workspace.named_sends(project.checked_files, facts, declared)
+      return if places.empty?
+
+      places.each { |path, line| @out.puts(json ? JSON.generate({ path:, line:, assumed: GivenNames::PREMISE }) : "#{path}:#{line}: #{GivenNames::PREMISE}") }
+      typed = [*decisions.methods, *decisions.variables, *decisions.parameters].count(&:type)
+      @err.puts "#{count(places.size, "send")} read for the names that the app's callers pass; up to #{count(typed, "type")} from the code of methods may stand on #{places.size == 1 ? "it" : "them"}"
+    end
+
     # Type, call, and verification coverage over the checked files.
     # @rbs paths: Array[String]
     # @rbs json: bool
@@ -753,7 +780,7 @@ module Sigfactory
       project, facts, = prepared
       files = scope(paths, project, facts) or return 2
       wanted = paths.map { @workspace.relative(_1) }
-      checked = project.checked_files.select { _1.end_with?(".rb") }
+      checked = project.checked_files.select { Project.ruby?(_1) }
       checked &= files unless files.empty?
       ruby_files = checked.to_h { [_1, text_of(_1) || ""] }
       rbs_texts = Dir.glob("sig/**/*.rbs", base: @workspace.root).sort.filter_map { text_of(_1) }
@@ -892,7 +919,7 @@ module Sigfactory
     #: (Project) -> Hash[String, [String, String]]
     def noted_texts(project)
       noted = {} #: Hash[String, [String, String]]
-      project.checked_files.select { _1.end_with?(".rb") }.each do |path|
+      project.checked_files.select { Project.ruby?(_1) }.each do |path|
         original = File.read(File.join(@workspace.root, path), encoding: "UTF-8")
         text = project.source(path)
         noted[path] = [original, text] unless text == original
@@ -1146,10 +1173,17 @@ module Sigfactory
       found
     end
 
-    # The app's checked Ruby files by path, each with its text.
+    # The app's checked Ruby files by path, each with its text. A file that
+    # only the rounds read, such as a test, is no part of what a check says
+    # of the app's code: what it defines, it defines in no app. every takes
+    # those in too.
     # @rbs project: Project
-    #: (Project) -> Hash[String, String]
-    def ruby_texts(project) = @workspace.by_own_names(project.checked_files.select { _1.end_with?(".rb") }.to_h { [_1, text_of(_1) || ""] })
+    # @rbs every: bool
+    #: (Project, ?every: bool) -> Hash[String, String]
+    def ruby_texts(project, every: false)
+      silent = every ? Set.new : project.only_read #: Set[String]
+      @workspace.by_own_names(project.checked_files.select { Project.ruby?(_1) && !silent.include?(_1) }.to_h { [_1, text_of(_1) || ""] })
+    end
 
     # What the project takes of the notes: by path, each line with the type
     # of its model's record when that may not be saved.
@@ -1210,8 +1244,9 @@ module Sigfactory
     # @rbs untyped: bool
     #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose(project, facts, denied, unsaved, paths, untyped:)
+      silent = paths.empty? ? project.only_read : Set.new #: Set[String]
       checked = checked(project, facts, paths, untyped: untyped)
-      explained(checked, facts, denied + changed_reads(project, facts, paths), unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts))
+      explained(checked, facts, denied + changed_reads(project, facts, paths).reject { silent.include?(_1.path) }, unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts))
     end
 
     # What the checker says of the files, without the refusals of a call on an
@@ -1304,7 +1339,8 @@ module Sigfactory
     # @rbs paths: Array[String]
     #: (Project, Array[Diagnostic], Array[String]) -> Hash[String, String]
     def other_forms(project, rows, paths)
-      read = project.checked_files.select { _1.end_with?(".rb") && (paths.empty? || paths.include?(_1)) }.to_h { [_1, text_of(_1) || ""] }
+      silent = paths.empty? ? project.only_read : Set.new #: Set[String]
+      read = project.checked_files.select { Project.ruby?(_1) && !silent.include?(_1) && (paths.empty? || paths.include?(_1)) }.to_h { [_1, text_of(_1) || ""] }
       raising = read.slice(*rows.select { OrRaise.refused?(_1) }.map(&:path)).select { |_, text| OrRaise.may?(text) }
       pairs = read.select { |_, text| text.valid_encoding? && text.match?(YieldedValues::MAY) }
       return {} if raising.empty? && pairs.empty?
@@ -1542,7 +1578,7 @@ module Sigfactory
     def held_signatures(project, facts, declared, sources)
       kept = facts.infer_types ? @workspace.kept_decisions(project, facts) : Results::NONE
       if kept
-        return [kept, @workspace.stale_signature(facts, declared, sources, kept, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files))]
+        return [kept, @workspace.stale_signature(facts, declared, sources, kept, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files), project:)]
       end
 
       decisions = Results::NONE #: Results::Decisions
@@ -1595,7 +1631,7 @@ module Sigfactory
       open, closed = declared.claims.methods.partition { |claim| claim.shapes.any? { _1.text.match?(/\buntyped\b|\(\?\)/) } }
       written = open.to_set { claimed(_1) }
       closed.each { |claim| methods[claimed(claim)]&.parameters&.each { settled << "#{claimed(claim)} #{_1.name}" } }
-      advice = LineAdvice.new(texts, calls: project.calls(project.checked_files.select { _1.end_with?(".rb") }), methods:, results:, written:, settled:)
+      advice = LineAdvice.new(texts, calls: project.calls(project.checked_files.select { Project.ruby?(_1) }), methods:, results:, written:, settled:)
       fitting = project.classes_answering(advice.asks.values.uniq)
       rows = advice.rows(fitting, passed: values, plain: project.plain_classes(fitting.values.flatten | values.names))
       rows.each { |row| @out.puts(json ? JSON.generate(row.to_h) : row.to_s) }
@@ -1637,11 +1673,7 @@ module Sigfactory
                  *([[Init::STEEPFILE, Facts::Untyped.new(subject: "db/", reason: "#{reason}, so the checker does not read db/ although check_db is on",
                                                         fix: "add `check \"db\"` to the target that checks app/", library: nil)]] if facts.check_db),
                  *([[Init::STEEPFILE, Facts::Untyped.new(subject: "config/, Rake tasks, and scripts", reason: "#{reason}, so the checker does not read them although check_scripts is on",
-                                                        fix: "add `check \"config\"` and the other files to the target that checks app/", library: nil)]] if facts.check_scripts),
-                 *([[Init::STEEPFILE, Facts::Untyped.new(subject: "config/", reason: "#{reason}, so the checker does not read the configuration files although check_config is on",
-                                                        fix: "add the configuration files to the target that checks app/", library: nil)]] if facts.check_config && !facts.check_scripts),
-                 *([[Init::STEEPFILE, Facts::Untyped.new(subject: "lib/tasks/", reason: "#{reason}, so the checker does not read the tasks although check_tasks is on",
-                                                        fix: "add the task files to the target that checks app/", library: nil)]] if facts.check_tasks && !facts.check_scripts)]
+                                                        fix: "add `check \"config\"` and the other files to the target that checks app/", library: nil)]] if facts.check_scripts)]
               else
                 []
               end #: Array[[String, Facts::Untyped]]

@@ -22,6 +22,7 @@ module Sigfactory
   # a rule that asks for the receiver would have to know every such object.
   class ReplacedCalls
     # @rbs @library: ^(String) -> bool
+    # @rbs @later: Set[String]?
     # @rbs @giving: Array[Redefined::Definition]
     # @rbs @mixed: Array[Redefined::Definition]
     # @rbs @definitions: Array[Redefined::Definition]
@@ -40,6 +41,13 @@ module Sigfactory
     # `<`, and `<=` too, but keep in the union the class that a definition
     # of its own is on.
     BY_NAME = %w[is_a? kind_of? instance_of? nil? ! ===].freeze #: Array[String]
+
+    # The last names of the modules whose methods may run on an object that
+    # no class of the texts and no fact shows to hold them, or nil for any
+    # module: one that code run after the boot mixes in, and one that is
+    # given to an object, whenever that code runs. What such an object
+    # answers a call on self with, its own class says.
+    attr_reader :given #: Set[String]?
 
     # texts are all the texts that may run, checked those whose calls the
     # checker answers. library says of the name of a class or module
@@ -65,36 +73,51 @@ module Sigfactory
       handed = handed(texts, hierarchy, Set.new, opened, Set.new)
       @giving = reaching(handed, hierarchy.modules, namespaces.to_set { last(_1) } - opened)
       # What the boot mixed in, the checker finds in the facts' ancestors.
-      later = booted ? handed(texts, hierarchy, booted[:ran], booted[:held], booted[:hooks]) : handed
-      @mixed = @definitions.select { |each| !each.names.nil? && (each.owners || []).any? { |owner| mixed?(each, owner, later, hierarchy.modules) } }
+      @later = booted ? handed(texts, hierarchy, booted[:ran], booted[:held], booted[:hooks]) : handed
+      @mixed = @definitions.select { |each| !each.names.nil? && (each.owners || []).any? { |owner| mixed?(each, owner, @later, hierarchy.modules) } }
+      later = @later
+      @given = later && holding(later | on_objects(texts, namespaces.to_set { last(_1) }), hierarchy)
       @by_name = BY_NAME.any? { |name| place(name, []) }
 
       checked.each { |path, text| scan(path, Prism.parse(text).value) }
     end
 
+    # The last names of the modules that code mixes in while the app runs,
+    # nil for any module.
+    #: () -> Set[String]?
+    def mixed = @later
+
+    # Whether a definition of the texts may give an object one of the names.
+    # @rbs names: Array[String]
+    #: (Array[String]) -> bool
+    def gives?(names) = @definitions.any? { |each| names.any? { |name| ClosedWorld.gives?(each, name) } }
+
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
     # call may go on in a local. Outside every def, the rest of the file is.
     # below gives the calls that a class below their receiver's answers, each
-    # with the place (OverriddenCalls).
+    # with the place (OverriddenCalls), and wrong the calls whose signature is
+    # not what Ruby gives, each with the reason (RubySignatures).
     # @rbs calls: Array[Parameters::Call]
     # @rbs below: Array[[String, Integer, String, String]]
-    #: (Array[Parameters::Call], ?below: Array[[String, Integer, String, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
-    def affected(calls, below: [])
+    # @rbs wrong: Array[[String, Integer, String]]
+    #: (Array[Parameters::Call], ?below: Array[[String, Integer, String, String]], ?wrong: Array[[String, Integer, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected(calls, below: [], wrong: [])
       reasons = {} #: Hash[[String, Integer], String]
       lines = Set.new #: Set[[String, Integer]]
-      return [reasons, lines] if @lengths.empty? && below.empty?
+      return [reasons, lines] if @lengths.empty? && below.empty? && wrong.empty?
 
       written = calls.filter_map { [_1.path, _1.line, _1.name, _1.reached] if _1.kind == "typed" } #: Array[[String, Integer, String, Array[String]]]
       unwritten = @unwritten.map { |path, line, name| [path, line, name, UNNAMED] } #: Array[[String, Integer, String, Array[String]]]
       found = below.dup
       (written.uniq + unwritten).each { |path, line, name, reached| (why = place(name, reached)) && found << [path, line, name, why] } unless @giving.empty? && @mixed.empty? && !@by_name
-      found.uniq.each do |path, line, name, why|
+      told = found.uniq.map { |path, line, name, why| [path, line, "#{why} may answer `#{name}` on line #{line} in place of the method the checker reads"] } #: Array[[String, Integer, String]]
+      (told + wrong).each do |path, line, why|
         spans = @spans.fetch(path, []) #: Array[[Integer, Integer]]
         around = spans.select { |from, to| line.between?(from, to) }
         lines << [path, line]
         around.each do |from, to|
-          reasons[[path, from]] ||= "#{why} may answer `#{name}` on line #{line} in place of the method the checker reads"
+          reasons[[path, from]] ||= why
           (from..to).each { lines << [path, _1] }
         end
         next unless around.empty?
@@ -121,9 +144,41 @@ module Sigfactory
     #: (Hash[String, String], Receivers::Hierarchy, Set[String], Set[String], Set[String]) -> Set[String]?
     def handed(texts, hierarchy, ran, held, hooks)
       found = ClosedWorld.mixed_later(texts, ran:, held:, boot: ClosedWorld.boot(texts, hooks, @definitions)) or return
+      holding(found, hierarchy)
+    end
+
+    # The last names of modules, with those of the modules that they hold.
+    # @rbs found: Set[String]
+    # @rbs hierarchy: Receivers::Hierarchy
+    #: (Set[String], Receivers::Hierarchy) -> Set[String]
+    def holding(found, hierarchy)
       names = found.to_a
       names.each { |name| hierarchy.mixins.each { |host, held_there| names.concat(held_there.map { last(_1) } - names) if last(host) == name } }
       names.to_set
+    end
+
+    # The last names of the modules that a text gives to an object by their
+    # names, as `card.extend(MoneyHelper)` does. The boot may have run that
+    # code, but the facts hold what a class or a module mixes in, and not
+    # what one object does.
+    # @rbs texts: Hash[String, String]
+    # @rbs spaces: Set[String]
+    #: (Hash[String, String], Set[String]) -> Set[String]
+    def on_objects(texts, spaces)
+      found = Set.new #: Set[String]
+      texts.each_value do |text|
+        next unless text.match?(/\b(?:extend|include|prepend)\b/)
+
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          next unless node.is_a?(Prism::CallNode) && Outline::MIXERS.include?(node.name) && (receiver = node.receiver) && !receiver.is_a?(Prism::SelfNode)
+          next if (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && spaces.include?(last(receiver.slice))
+
+          (node.arguments&.arguments || []).each { |each| found << last(each.slice) if each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode) }
+        end
+      end
+      found
     end
 
     # A module's own singleton methods stay with the module.

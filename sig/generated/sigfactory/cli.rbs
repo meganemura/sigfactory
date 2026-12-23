@@ -91,7 +91,9 @@ module Sigfactory
     def declared_facts: (Project) -> [ Declarations, Facts ]
 
     # Reads the project as the facts say: with the standard libraries the
-    # app can call, and with its tests where check_tests is on. Whether that
+    # app can call, and with its tests and scripts where the facts read
+    # them. Where only the rounds need those, the check does not report on
+    # them. Whether that
     # changed what the project reads, so facts read before it may not hold.
     # @rbs project: Project
     # @rbs facts: Facts?
@@ -258,6 +260,18 @@ module Sigfactory
     # @rbs json: bool
     # : (Hash[String, String], Facts, json: bool) -> void
     def built_with_new: (Hash[String, String], Facts, json: bool) -> void
+
+    # Each send that counts for the names of the app's own callers. One that
+    # may run any name could define any method, so each type from the code of
+    # methods may stand on it: how many do shows once the premise is
+    # withdrawn.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs decisions: Results::Decisions
+    # @rbs json: bool
+    # : (Project, Facts, Declarations, Results::Decisions, json: bool) -> void
+    def named_sends: (Project, Facts, Declarations, Results::Decisions, json: bool) -> void
 
     # Type, call, and verification coverage over the checked files.
     # @rbs paths: Array[String]
@@ -440,10 +454,14 @@ module Sigfactory
     # : (Project, Facts, Array[Unsaved::Note], Array[String], Array[Diagnostic]) -> Array[Diagnostic]
     def taken_as_saved: (Project, Facts, Array[Unsaved::Note], Array[String], Array[Diagnostic]) -> Array[Diagnostic]
 
-    # The app's checked Ruby files by path, each with its text.
+    # The app's checked Ruby files by path, each with its text. A file that
+    # only the rounds read, such as a test, is no part of what a check says
+    # of the app's code: what it defines, it defines in no app. every takes
+    # those in too.
     # @rbs project: Project
-    # : (Project) -> Hash[String, String]
-    def ruby_texts: (Project) -> Hash[String, String]
+    # @rbs every: bool
+    # : (Project, ?every: bool) -> Hash[String, String]
+    def ruby_texts: (Project, ?every: bool) -> Hash[String, String]
 
     # What the project takes of the notes: by path, each line with the type
     # of its model's record when that may not be saved.

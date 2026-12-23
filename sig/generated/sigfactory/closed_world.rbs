@@ -110,8 +110,11 @@ module Sigfactory
     # The place that may give one of DIRECTIVES a body of the app's own, as
     # "path:line", or nil where every private method of the texts is private.
     # A prepend is no such place: a module brings a name only where a text
-    # defines the name in it, which is a definition of its own here. No class
-    # is told apart, since a module or a superclass brings the name as well.
+    # defines the name in it, which is a definition of its own here. Neither
+    # is a load of a path that the text does not say, as for `may_replace?`.
+    # A class body asks the class, which an instance method of a class does
+    # not answer for. No other owner is told apart, since a module or a
+    # superclass brings the name as well.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> String?
     def self.directive: (Hash[String, String]) -> String?
@@ -405,6 +408,19 @@ module Sigfactory
     # @rbs name: String
     # : (Hash[String, String], String) -> String?
     def self.spelled: (Hash[String, String], String) -> String?
+
+    # Every name that a text spells as a symbol or a string, as spelled
+    # looks for one, for a caller that asks about many. The label of a
+    # keyword argument, as in `before_action :find, only: :show`, names an
+    # option and is left out.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String]
+    def self.names_spelled: (Hash[String, String]) -> Set[String]
+
+    # What the keyword arguments of a call hold, without the labels.
+    # @rbs node: Prism::KeywordHashNode
+    # : (Prism::KeywordHashNode) -> Array[Prism::Node]
+    def self.options: (Prism::KeywordHashNode) -> Array[Prism::Node]
 
     # Whether a path may be the constant's: one that ends in its name, after
     # its module or after what is no constant.

@@ -104,8 +104,6 @@ module Sigfactory
   # : () -> bool?
   def self.check_db: () -> bool?
 
-  self.@check_tasks: bool
-
   self.@check_scripts: bool
 
   # Whether the checker reads the app's other Ruby too: config/ (the routes
@@ -123,104 +121,6 @@ module Sigfactory
 
   # : () -> bool
   def self.check_scripts: () -> bool
-
-  # A shop can check its tasks without reading boot scripts.
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.check_tasks=: (bool) -> void
-
-  # : () -> bool
-  def self.check_tasks: () -> bool
-
-  self.@check_config: bool
-
-  # The routes have their own DSL. The rest of config can be checked
-  # without also asking the checker to read every script.
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.check_config=: (bool) -> void
-
-  # : () -> bool
-  def self.check_config: () -> bool
-
-  self.@trace_delegates: bool
-
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.trace_delegates=: (bool) -> void
-
-  # : () -> bool
-  def self.trace_delegates: () -> bool
-
-  self.@spec_constants: bool
-
-  # A checked spec may declare a root value for its own use. This
-  # switch never loads the spec or guesses the type of that value.
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.spec_constants=: (bool) -> void
-
-  # : () -> bool
-  def self.spec_constants: () -> bool
-
-  self.@grape_type_inputs: bool
-
-  # Whether `params[:key]` in the block of a Grape endpoint has the type that
-  # the `params do` block declares, where sigfactory sees that no code writes
-  # the key after Grape converted it. config/sigfactory.rb turns it on:
-  #
-  #   Sigfactory.grape_type_inputs = true
-  #
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.grape_type_inputs=: (bool) -> void
-
-  # : () -> bool
-  def self.grape_type_inputs: () -> bool
-
-  self.@grape_check_entities: bool
-
-  # Whether the check holds each object given to `present` to the names
-  # its Grape entity reads from it, and to the types its documentation
-  # gives. Off unless config/sigfactory.rb turns it on:
-  #   Sigfactory.grape_check_entities = true
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.grape_check_entities=: (bool) -> void
-
-  # : () -> bool
-  def self.grape_check_entities: () -> bool
-
-  self.@active_model_type_attributes: bool
-
-  # Whether the reader of an attribute that a class declares with
-  # ActiveModel::Attributes, as a form object does, has the type that the
-  # attribute casts to, and its writer the values that the cast reads.
-  # config/sigfactory.rb turns it on:
-  #
-  #   Sigfactory.active_model_type_attributes = true
-  #
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.active_model_type_attributes=: (bool) -> void
-
-  # : () -> bool
-  def self.active_model_type_attributes: () -> bool
-
-  self.@graphql_type_arguments: bool
-
-  # Whether a keyword of a GraphQL mutation's or resolver's `resolve`, and a
-  # reader of an input object, has the type that graphql-ruby hands it for
-  # the argument the app declares. config/sigfactory.rb turns it on:
-  #
-  #   Sigfactory.graphql_type_arguments = true
-  #
-  # @rbs on: bool
-  # : (bool) -> void
-  def self.graphql_type_arguments=: (bool) -> void
-
-  # : () -> bool
-  def self.graphql_type_arguments: () -> bool
 
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
@@ -345,6 +245,11 @@ module Sigfactory
     # @rbs mod: untyped
     # : (untyped) -> Array[untyped]
     def self.ancestors_of: (untyped) -> Array[untyped]
+
+    # The name a sentence gives a module, or what it is when it has none.
+    # @rbs value: untyped
+    # : (untyped) -> String
+    def self.module_text: (untyped) -> String
 
     # Whether the value is a class or a module, by what Ruby says of it.
     # @rbs value: untyped
@@ -1335,6 +1240,13 @@ module Sigfactory
     # : () -> Array[Hash[Symbol, String]]
     def self.load_hooks: () -> Array[Hash[Symbol, String]]
 
+    # The name of each public method that nil answers in the booted app,
+    # with `method_missing` where something other than Ruby's own answers
+    # it. Every name is listed, Ruby's too: a library may define one on nil
+    # in C, where nothing tells it from Ruby's.
+    # : () -> Array[String]
+    def self.nil_answers: () -> Array[String]
+
     # The belongs_to associations of each model whose writer is Active
     # Record's own on the model and on every model below it, each with the
     # one class that all of them take: whatever the model is, that writer
@@ -1371,7 +1283,10 @@ module Sigfactory
     def self.binding_writer: (String) -> String?
 
     # What the calls in the files of the libraries pass that may reach each
-    # asked class method, given as `Box.load` (LibraryCalls).
+    # asked method, given as `Box.load`, as `Box#load` for a private one of
+    # the class's objects, or as `Box*load` for a method of either (LibraryCalls).
+    # The answers for one name hold the calls of every method asked by it, so
+    # the last kind is read apart, and widens no answer of the others.
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
     # : (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
@@ -1569,11 +1484,6 @@ module Sigfactory
     # @rbs path: String
     # : (String) -> String?
     def self.real: (String) -> String?
-
-    # The name a sentence gives a module, or what it is when it has none.
-    # @rbs value: untyped
-    # : (untyped) -> String
-    def self.module_text: (untyped) -> String
 
     # A class the app defines in its own files: under app/models, or
     # elsewhere under the root, such as a model in lib/ that extends a

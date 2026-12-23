@@ -49,23 +49,23 @@ module Sigfactory
 
     LITERALS: Array[Class]
 
-    @methods: Hash[String, Array[Needs::Method]]
-
-    @targets: ^(String, Prism::CallNode) -> Array[String]
-
-    @everyone: ^(String) -> bool
-
-    @equals: ^(String, Prism::CallNode) -> bool
-
-    @narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool
-
-    @classes: ^(String) -> bool
-
-    @library: ^(String, Needs::place) -> LibraryPlaces::Place?
+    @back: Set[[ String, Needs::place ]]
 
     @held: Hash[[ String, Needs::place ], bool]
 
-    @back: Set[[ String, Needs::place ]]
+    @library: ^(String, Needs::place) -> LibraryPlaces::Place?
+
+    @classes: ^(String) -> bool
+
+    @narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool
+
+    @equals: ^(String, Prism::CallNode) -> bool
+
+    @everyone: ^(String) -> bool
+
+    @targets: ^(String, Prism::CallNode) -> Array[String]
+
+    @methods: Hash[String, Array[Needs::Method]]
 
     @names: Set[Symbol]
 
@@ -79,6 +79,10 @@ module Sigfactory
 
     @ending: Set[String]
 
+    @stored: Stored?
+
+    @shown: Set[[ String, Needs::place ]]
+
     # @rbs methods: Hash[String, Array[Needs::Method]]
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs everyone: ^(String) -> bool -- whether every object answers a name in public
@@ -86,8 +90,9 @@ module Sigfactory
     # @rbs narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
     # @rbs classes: ^(String) -> bool -- whether a name is a class of the app with Ruby's own `===`
     # @rbs library: ^(String, Needs::place) -> LibraryPlaces::Place? -- what a method of Ruby or a library does with the value at a place
-    # : (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?) -> void
-    def initialize: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?) -> void
+    # @rbs stored: Stored? -- the variables that keep a parameter
+    # : (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?, ?stored: Stored?) -> void
+    def initialize: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?, ?stored: Stored?) -> void
 
     # Whether every def of the method takes any value at a place.
     # : (String key, Needs::place place) -> bool
@@ -129,7 +134,9 @@ module Sigfactory
     def returned?: (Prism::node? node, Set[Symbol] names) -> bool
 
     # Whether the answer of a call may hold the value that it is handed: a
-    # method of the app may give it back.
+    # method of the app may give it back. `new` gives the object, whatever
+    # initialize ends with, and an assignment (`self.name = x`, `self[1] = x`)
+    # gives what is assigned, whatever the method gives.
     # : (Prism::CallNode node) -> bool
     def back?: (Prism::CallNode node) -> bool
 
@@ -159,7 +166,9 @@ module Sigfactory
     # : (Prism::IfNode | Prism::UnlessNode node, bool truth) -> Prism::node?
     def way: (Prism::IfNode | Prism::UnlessNode node, bool truth) -> Prism::node?
 
-    # Whether the value of a node may be the parameter's.
+    # Whether the value of a node may be the parameter's: that of any part of
+    # it may be, but for a text or a test, which hold nothing of theirs. A
+    # write gives the value it writes, as in `y = @x = x`.
     # : (Prism::node node) -> bool
     def holds?: (Prism::node node) -> bool
 
@@ -172,6 +181,15 @@ module Sigfactory
     # give it back to the caller.
     # : (Prism::node? node, bool free) -> bool
     def fine?: (Prism::node? node, bool free) -> bool
+
+    # A call on self that gives back a variable which holds the value.
+    # : (Prism::CallNode node) -> bool
+    def reader?: (Prism::CallNode node) -> bool
+
+    # A write of instance variables: one that keeps the value hands it to
+    # whoever reads the variable.
+    # : (Prism::InstanceVariableWriteNode | Prism::MultiWriteNode node) -> bool
+    def stored?: (Prism::InstanceVariableWriteNode | Prism::MultiWriteNode node) -> bool
 
     # The value of a block goes to whoever yields to it.
     # : (Prism::BlockNode | Prism::LambdaNode node) -> bool

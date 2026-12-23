@@ -133,11 +133,11 @@ module Sigfactory
 
     @apart: bool
 
+    @only_read: [ [ String, Array[String] ], Set[String] ]?
+
+    @silent: { tests: bool, scripts: bool }
+
     @db: bool
-
-    @tasks: bool
-
-    @config_files: bool
 
     @scripts: bool
 
@@ -150,6 +150,8 @@ module Sigfactory
     @unsaved_at: Hash[String, Hash[Integer, String]]
 
     @held_at: Hash[String, Hash[Integer, [ String, String ]]]
+
+    @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
 
     @guarded_at: Hash[String, Hash[Integer, String]]
 
@@ -287,10 +289,22 @@ module Sigfactory
     # as the tests, as config/sigfactory.rb's check_scripts says. Whether it
     # changed what the checker reads.
     # @rbs on: bool
-    # @rbs config: bool
-    # @rbs tasks: bool
-    # : (bool, ?tasks: bool, ?config: bool) -> bool
-    def checking_scripts: (bool, ?tasks: bool, ?config: bool) -> bool
+    # : (bool) -> bool
+    def checking_scripts: (bool) -> bool
+
+    # Says which of the files that checking_tests and checking_scripts added
+    # are read for the types of the app's own code alone: what they call and
+    # hand over counts, and what the checker says of their own lines is not
+    # reported unless a caller names the file.
+    # @rbs tests: bool
+    # @rbs scripts: bool
+    # : (tests: bool, scripts: bool) -> void
+    def only_reading: (tests: bool, scripts: bool) -> void
+
+    # The files read for the types of the app's code alone, by their paths
+    # from the root. A file that the Steepfile itself names is none of them.
+    # : () -> Set[String]
+    def only_read: () -> Set[String]
 
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
     # target, or as the app wrote it again. The rounds of types from bodies
@@ -412,7 +426,14 @@ module Sigfactory
     # : (String) -> String
     def own_text: (String) -> String
 
-    # The text the checker reads for a Ruby file, a path from the root.
+    # The text with sigfactory's own notes. The notes about unsaved records
+    # go in first: Implements leaves a line that has a note already.
+    # @rbs path: String
+    # : (String) -> String
+    def noted_text: (String) -> String
+
+    # The text the checker reads for a Ruby file, a path from the root, with
+    # the notes of the locals whose elements are in doubt (Widened).
     # @rbs path: String
     # : (String) -> String
     def source: (String) -> String
@@ -467,6 +488,12 @@ module Sigfactory
     # : (?String) -> Array[String]
     def scripts: (?String) -> Array[String]
 
+    # Whether a file that a target checks is Ruby by its name: a Rake file,
+    # a rackup file, and a script with no extension count as `.rb` does.
+    # @rbs path: String
+    # : (String) -> bool
+    def self.ruby?: (String) -> bool
+
     # The target that checks test/ and spec/ where the test helpers' requires
     # mixed something in, and the signatures of what they mixed in, which
     # only that target reads.
@@ -505,6 +532,8 @@ module Sigfactory
     # every, so do the refusals that stand only on the overload the checker
     # took for an untyped argument, as the checker itself gives them. With
     # hints, so does whatever else the checker says, the Steepfile aside.
+    # Without paths, the files that are read for types alone (only_read)
+    # say nothing.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     # @rbs every: bool
@@ -532,6 +561,11 @@ module Sigfactory
     # from the root, found as Steep finds them: by the check patterns.
     # : () -> Array[String]
     def checked_files: () -> Array[String]
+
+    # The same of the project that another text of the Steepfile gives.
+    # @rbs steep: untyped
+    # : (untyped) -> Array[String]
+    def files_of: (untyped) -> Array[String]
 
     # Whether some target of the Steepfile reads the signature file.
     # @rbs path: String
@@ -598,6 +632,19 @@ module Sigfactory
     # : (?Array[String]) -> Array[Results::Result]
     def results: (?Array[String]) -> Array[Results::Result]
 
+    # The types Steep printed for the exits of the defs at the given places,
+    # by path, line, and name: the body's and each return value's. Results
+    # gives untyped for a hash with one untyped value; a caller that reads
+    # the values apart (RecordEnds.known) asks here.
+    # @rbs places: Set[[String, Integer, String]]
+    # : (Set[[String, Integer, String]]) -> Hash[[String, Integer, String], Array[String]]
+    def printed_exits: (Set[[ String, Integer, String ]]) -> Hash[[ String, Integer, String ], Array[String]]
+
+    # The returns written in the node, those of a nested def or lambda aside.
+    # @rbs node: untyped
+    # : (untyped) -> Array[untyped]
+    def returns_in: (untyped) -> Array[untyped]
+
     # The value of the block of each call with no receiver whose name is
     # among names, in the given files or in every file the Steepfile
     # checks, as a Result at the line the call opens on, with the call's
@@ -615,11 +662,6 @@ module Sigfactory
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Results::Assignment]
     def assignments: (?Array[String]) -> Array[Results::Assignment]
-
-    # Compiled templates have virtual paths. Keep their stores separate
-    # from assignments, whose owners are classes of the app.
-    # : () -> Array[Results::Assignment]
-    def template_assignments: () -> Array[Results::Assignment]
 
     # Every write to a local variable Steep type checked in the given files,
     # or in every file the Steepfile checks, with the type of the written
@@ -698,10 +740,16 @@ module Sigfactory
     # : (bool) -> void
     def plain_inference: (bool) -> void
 
+    # The notes that give a local its type in a def, by path and line, for
+    # the rounds of body inference alone.
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
+    # : (Hash[String, Hash[Integer, [String, String]]]) -> void
+    def widened_at: (Hash[String, Hash[Integer, [ String, String ]]]) -> void
+
     # Body inference reads the last statement of a listed def as a write to
     # a local (GenericTails), so a generic call there is solved from its
-    # block and not from the skeleton's `-> untyped`. A research switch
-    # (SIGFACTORY_GENERIC_TAIL=1); a check reads the text as written.
+    # block and not from the skeleton's `-> untyped`. A check reads the
+    # text as written.
     # : (bool) -> void
     def generic_tails: (bool) -> void
 
@@ -736,12 +784,6 @@ module Sigfactory
     def mixed_notes: () -> Hash[String, Hash[Integer, String]]
 
     private
-
-    # The text with sigfactory's own notes. The notes about unsaved records
-    # go in first: Implements leaves a line that has a note already.
-    # @rbs path: String
-    # : (String) -> String
-    def noted_text: (String) -> String
 
     # The Steep project of a Steepfile's text. Untyped here: the signatures
     # sigfactory ships name nothing of Steep's.
@@ -791,6 +833,22 @@ module Sigfactory
     # @rbs singleton: bool
     # : (String, String, bool) -> Array[Array[String]]?
     def declared_bounds: (String, String, bool) -> Array[Array[String]]?
+
+    # The class of a literal, by the name the checkers give its node.
+    LITERALS: Hash[String, String]
+
+    # Whether what a call returns may hang on the untyped part of an
+    # argument, as `pick([x])` does where one overload of pick takes a list
+    # of integers and another a list of strings. The checker takes the first
+    # overload that the arguments fit, and an untyped part fits anything.
+    # The choice is sure where that overload takes the arguments whatever
+    # the part is (read as top there), or where every overload they fit
+    # returns one type. block is nil where nobody knows whether the call
+    # passes one.
+    # @rbs call: Parameters::Call
+    # @rbs block: bool?
+    # : (Parameters::Call, bool?) -> bool
+    def choice_by_elements?: (Parameters::Call, bool?) -> bool
 
     # Those of the names that a signature declares as a class or a module
     # with no type parameter, so the name alone is a type.
@@ -1366,13 +1424,6 @@ module Sigfactory
     # : (untyped, untyped, Hash[untyped, untyped]) -> String
     def body_type: (untyped, untyped, Hash[untyped, untyped]) -> String
 
-    # Ruby evaluates the literal once and keeps it as the assignment
-    # value on normal completion. An explicit call of []= has no such
-    # operator and can return whatever the writer chooses.
-    # @rbs node: untyped
-    # : (untyped) -> bool
-    def string_index_write?: (untyped) -> bool
-
     # The type Steep gives a value, or untyped when a call in it chose one
     # of several overloads by an untyped argument: Steep takes the first
     # overload an untyped argument fits, so the type would hold for that
@@ -1485,13 +1536,6 @@ module Sigfactory
     # : (untyped, untyped, ?block: bool, ?holder: untyped) -> bool
     def overload_by_untyped?: (untyped, untyped, ?block: bool, ?holder: untyped) -> bool
 
-    # Whether the node writes a local variable outside a nested def, class,
-    # or module, a write in a block included: the block may run before the
-    # next statement.
-    # @rbs node: untyped
-    # : (untyped) -> bool
-    def writes_local?: (untyped) -> bool
-
     # What a call passes, as Overloads reads it.
     # @rbs arguments: Array[untyped]
     # @rbs block: bool
@@ -1518,6 +1562,42 @@ module Sigfactory
     # @rbs name: untyped
     # : (untyped) -> Array[untyped]?
     def method_types_of: (untyped) -> Array[untyped]?
+
+    # The overloads of a method as a call names it ("::Shop#price",
+    # "::Shop.new"), nil where the signatures do not say.
+    # @rbs name: String
+    # : (String) -> Array[untyped]?
+    def method_types_named: (String) -> Array[untyped]?
+
+    # Whether an overload takes the arguments of a call. sure asks it for
+    # every value that their untyped parts may be, else for some value.
+    # @rbs method_type: untyped
+    # @rbs call: Parameters::Call
+    # @rbs subtyping: untyped
+    # @rbs sure: bool
+    # @rbs passes_block: bool
+    # : (untyped, Parameters::Call, untyped, sure: bool, ?passes_block: bool) -> bool
+    def takes?: (untyped, Parameters::Call, untyped, sure: bool, ?passes_block: bool) -> bool
+
+    # Whether an overload takes a block whatever the block gives: a type
+    # parameter of its own, or a type that every value has. The call's row
+    # does not say what its block gives, which the checker may not know.
+    # @rbs block: untyped
+    # @rbs free: Array[Symbol]
+    # : (untyped, Array[Symbol]) -> bool
+    def any_block?: (untyped, Array[Symbol]) -> bool
+
+    # @rbs text: String
+    # @rbs expected: untyped
+    # @rbs subtyping: untyped
+    # @rbs sure: bool
+    # : (String, untyped, untyped, bool) -> bool
+    def fits_parameter?: (String, untyped, untyped, bool) -> bool
+
+    # A type with top in place of each untyped part.
+    # @rbs type: untyped
+    # : (untyped) -> untyped
+    def as_top: (untyped) -> untyped
 
     # @rbs overloads: Array[untyped]
     # : (Array[untyped]) -> Array[Overloads::Overload]

@@ -213,8 +213,10 @@ class TemplatesTest < Minitest::Test
       FileUtils.mkdir_p(File.dirname(path))
       File.write(path, "<%= Erubi.h(store_name) %>\n<%= Builder::XmlMarkup.new.receipt %>\n")
       # Action View loads Builder only when it compiles a Builder template.
-      File.write(File.join(dir, "config/initializers/builder.rb"), "require \"builder\"\n")
-      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = true\n", mode: "a")
+      # An initializer that names the class, as one does to mix a module into
+      # it, changes nothing where the check reads that file.
+      File.write(File.join(dir, "config/initializers/builder.rb"), "require \"builder\"\nBuilder::XmlMarkup.prepend(Module.new)\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_templates = true\nSigfactory.check_scripts = true\n", mode: "a")
       _, on, = Shop.sigfactory(dir, "check", "--no-baseline")
       assert_empty on.lines.grep(%r{\Aapp/views/}), on
       facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))

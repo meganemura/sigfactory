@@ -17,8 +17,7 @@ module Sigfactory
   # }; value`, which the rounds already take. A write alone is not enough:
   # the checker hands a write's expected type on to its value.
   #
-  # The rule is an allowlist (SIGFACTORY_GENERIC_TAIL=1, off by default):
-  # the def is written with `def ... end`, its body is a plain sequence
+  # The rule is an allowlist: the def is written with `def ... end`, its body is a plain sequence
   # (no rescue or ensure), its last statement is a call with a literal
   # block that holds no `next` or `break` (whose values the checker does
   # not read into the block's type), that statement starts its line after

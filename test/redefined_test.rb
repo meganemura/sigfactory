@@ -80,6 +80,20 @@ class RedefinedTest < Minitest::Test
     assert_empty places(text)
   end
 
+  # Self of a macro's call is a class, and a singleton class is one: what the
+  # macro defines on its instances is then a class's own method.
+  def test_a_macro_of_an_owner_the_text_does_not_name_is_on_either_side
+    box = "class Box\n  def self.body = 1\n  def body = 1\n  class << self\n    extend Notes\n    has_note :body\n  end\nend\n"
+    [
+      "module Notes\n  def has_note(name) = define_method(name) { 2 }\nend\n",
+      "module Notes\n  def has_note(_name) = define_method(:body) { 2 }\nend\n",
+      "module Notes\n  def self.has_note(klass) = klass.define_method(:body) { 2 }\nend\n",
+      "module Notes\n  def has_note(name) = attr_reader(name)\nend\n",
+      "Hook = ->(klass) { klass.class_eval { def body = 2 } }\n"
+    ].each { |macro| assert_empty [[PATH, 2], [PATH, 3]] - places(box + macro).keys, macro }
+    assert_empty places("#{box}Box.define_method(:size) { 2 }\nclass Crate\n  define_method(:body) { 2 }\nend\n")
+  end
+
   def test_another_file_counts_whatever_the_order
     first = "class Box\n  def x = 1\nend\n"
     second = "class Box\n  attr_writer :x\n  attr_accessor :x\nend\n"
@@ -523,6 +537,22 @@ class RedefinedTest < Minitest::Test
     end
   end
 
+  # What each class of a written list gets goes into no other module. Where
+  # the text does not settle what the parameter holds, it may be any.
+  def test_a_module_put_into_each_class_of_a_list
+    text = "class Box\n  def x = 1\nend\nmodule Kit\n  def x = 2\nend\nmodule M\n  def y = 2\nend\nBox.prepend(M)\n"
+    ["[Tin, Out::Lid].each { |kind| kind.include Kit }", "[Tin].each do |kind|\n  kind.include(Kit)\n  kind.before_action :y\nend",
+     "Out::Lid.class_eval do\n  before_action :y\n  include Kit\nend", "Tin.class_exec { self.include(Kit) }"].each do |code|
+      assert_empty whole { places("#{text}#{code}\n") }, code
+    end
+    ["[Tin, M].each { |kind| kind.include Kit }", "[Tin, row].each { |kind| kind.include Kit }", "[*KINDS].each { |kind| kind.include Kit }", "KINDS.each { |kind| kind.include Kit }",
+     "[Tin].each { |kind| other.include Kit }", "[Tin].each { |kind, other| other.include Kit }", "[Tin].each { |kind| kind = row; kind.include Kit }", "[Tin].each { |kind| run(binding); kind.include Kit }",
+     "[Tin].map { |kind| kind.include Kit }", "[Tin].each { |kind| run { |kind| kind.include Kit } }",
+     "M.class_eval { include Kit }", "kind.class_eval { include Kit }", "Tin.class_eval { run { include Kit } }", "Tin.instance_exec(M) { |kind| kind.include Kit }", "Tin.class_exec(M) { |kind| kind.include Kit }"].each do |code|
+      assert_includes whole { places("#{text}#{code}\n") }.keys, [PATH, 2], code
+    end
+  end
+
   # A new class goes into nothing, so what it includes reaches no other one.
   # Another `new` may give back a module that is put ahead of the class.
   def test_a_new_class_that_includes_a_module
@@ -599,6 +629,18 @@ class RedefinedTest < Minitest::Test
     refute_includes macro_places(text.sub("has_note(name)", "has_note(name, extra = [nil, 1], some: { a: :b })")).keys, [PATH, 2]
     # A call that passes nothing reaches neither the name nor the frame.
     refute_includes macro_places(text.sub("has_note(name)", "has_note(name, extra = LIMIT, some: some_by_default)")).keys, [PATH, 2]
+  end
+
+  # The string runs on the class whose body calls the macro, and a call
+  # from another place leaves open which class that is.
+  def test_a_string_macro_defines_on_the_class_that_calls_it
+    text = "class Tin < Base\n  def body = 1\nend\nclass Box < Base\n  has_note :body\nend\n#{MACRO}"
+    assert_empty macro_places(text)
+    assert_empty macro_places(text.sub("  has_note :body", "  self.has_note(:body) if ready"))
+    ["  Tin.has_note :body", "  run { has_note :body }", "  def self.go = has_note(:body)", "  class << self\n    has_note :body\n  end"].each do |call|
+      assert_equal [[PATH, 2]], macro_places(text.sub("  has_note :body", call)).keys, call
+    end
+    assert_equal [[PATH, 2]], macro_places(text.sub("Box < Base", "Tin < Base")).keys
   end
 
   def test_a_string_macro_the_texts_may_reach_otherwise_defines_any_name

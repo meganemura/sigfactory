@@ -9,7 +9,8 @@ module Sigfactory
   #
   # A need holds for every run of the body that ends without an exception.
   # So it is what all the ways out of the body have in common: the normal
-  # end, each `return`, and each `throw`. A way that ends with `raise` asks
+  # end, each `return`, each `throw`, and each place that may run the block of
+  # the caller, where a `break` ends the call. A way that ends with `raise` asks
   # for nothing, since no such run ends. A value that has not the methods of
   # a need therefore raises, or meets an exception first.
   #
@@ -70,21 +71,39 @@ module Sigfactory
     # What a way through the body has asked so far. asked is nil on a way
     # that no run ends on. names holds the locals that hold the parameter.
     # quiet says that no call but the ones on the parameter ran before.
-    # ended holds what a way that stopped had asked by then.
+    # ended holds what a way that stopped had asked by then. passing holds the
+    # variables that a second run of the method that wrote them may write
+    # again, and stale the names that may hold another value since some code
+    # has run: a read of one asks nothing for sure.
     class Way
       attr_accessor asked: Hash[String, bool]?
 
       attr_accessor names: Set[Symbol]
 
-      attr_accessor quiet: bool
+      attr_reader quiet: bool
+
+      attr_accessor stale: Set[Symbol]
+
+      attr_reader passing: Set[Symbol]
 
       attr_accessor ended: Hash[String, bool]
 
-      # : (Hash[String, bool]? asked, Set[Symbol] names, bool quiet, ?Hash[String, bool] ended) -> void
-      def initialize: (Hash[String, bool]? asked, Set[Symbol] names, bool quiet, ?Hash[String, bool] ended) -> void
+      @quiet: bool
+
+      # : (Hash[String, bool]? asked, Set[Symbol] names, bool quiet, ?Hash[String, bool] ended, ?passing: Set[Symbol], ?stale: Set[Symbol]) -> void
+      def initialize: (Hash[String, bool]? asked, Set[Symbol] names, bool quiet, ?Hash[String, bool] ended, ?passing: Set[Symbol], ?stale: Set[Symbol]) -> void
 
       # : () -> Way
       def copy: () -> Way
+
+      # Code that the text does not show may have run, the parameter's own
+      # methods aside.
+      # : (bool value) -> bool
+      def quiet=: (bool value) -> bool
+
+      # Some code has run, and may have run the method that stores again.
+      # : () -> void
+      def stir: () -> void
 
       # : () -> bool
       def ended?: () -> bool
@@ -107,6 +126,10 @@ module Sigfactory
 
     # Reads one def's body for one parameter and one of the three values.
     class Reading
+      @block: Symbol?
+
+      @through: Through?
+
       @shared: Set[Symbol]
 
       @jumps: Array[Way]
@@ -125,8 +148,15 @@ module Sigfactory
 
       @reading: Symbol
 
+      # The variables that hold the parameter on every run that ends.
+      attr_reader kept: Set[Symbol]
+
       # The calls with no receiver that no run ends normally after.
       RAISES: Array[Symbol]
+
+      # The calls on any value that run no code of the app, where the app
+      # gives the name no method of its own.
+      QUESTIONS: Array[Symbol]
 
       # The nodes that run no code of anyone's: literals and reads.
       STILL: Array[singleton(Prism::Node)]
@@ -134,6 +164,9 @@ module Sigfactory
       # Those whose parts all run, once, in order, and that may then call
       # something the text does not show, such as a conversion.
       CALLING: Array[singleton(Prism::Node)]
+
+      # Those of them that may run the block that the caller gave.
+      RUNNING: Array[singleton(Prism::Node)]
 
       # Those that take their value only where the variable is empty, or
       # only where it is not.
@@ -148,9 +181,10 @@ module Sigfactory
       # @rbs replaced: ^(Symbol) -> bool -- whether the app may give the name a method of its own
       # @rbs once: ^(Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
       # @rbs flags: Hash[Symbol, bool] -- the truth of the other parameters that is known
+      # @rbs through: Through? -- how the def goes on through the variables that keep the parameter
       # @rbs told: ^(Prism::CallNode) -> bool -- whether a test has told the class of the parameter before a call on it
-      # : (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool) -> void
-      def initialize: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [ Hash[String, bool], Set[String] ] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool) -> void
+      # : (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool, ?through: Through?) -> void
+      def initialize: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [ Hash[String, bool], Set[String] ] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool, ?through: Through?) -> void
 
       # @rbs definition: Prism::DefNode
       # @rbs name: Symbol
@@ -161,6 +195,16 @@ module Sigfactory
 
       # : (Prism::node? node, Way way) -> void
       def read: (Prism::node? node, Way way) -> void
+
+      # A write that keeps the parameter in a variable, among others of the
+      # same line it may be. No code of anyone's runs where the values are
+      # still and only variables take them.
+      # : (Prism::node node, Way way) -> void
+      def read_stored: (Prism::node node, Way way) -> void
+
+      # The variables among the names that hold the parameter.
+      # : (Way way) -> Set[Symbol]
+      def variables: (Way way) -> Set[Symbol]
 
       # : (Prism::node node, Way way) -> void
       def read_children: (Prism::node node, Way way) -> void
@@ -236,11 +280,21 @@ module Sigfactory
       # : (Prism::node node, Way way) -> void
       def lose: (Prism::node node, Way way) -> void
 
-      # : (Symbol name, Way way, ?first: bool, ?on: Prism::CallNode?) -> void
-      def ask: (Symbol name, Way way, ?first: bool, ?on: Prism::CallNode?) -> void
+      # sure says that the value is the parameter's, and not maybe another one
+      # that a variable holds by now.
+      # : (Symbol name, Way way, ?first: bool, ?on: Prism::CallNode?, ?sure: bool) -> void
+      def ask: (Symbol name, Way way, ?first: bool, ?on: Prism::CallNode?, ?sure: bool) -> void
 
-      # : (Symbol name, bool held, Way way) -> void
-      def give: (Symbol name, bool held, Way way) -> void
+      # : (Symbol name, bool held, Way way, ?stale: bool) -> void
+      def give: (Symbol name, bool held, Way way, ?stale: bool) -> void
+
+      # Whether a value that holds the parameter may be another one by now.
+      # : (Prism::node node, Way way) -> bool
+      def stale?: (Prism::node node, Way way) -> bool
+
+      # Whether a key of a hash is one whose hash is Ruby's own.
+      # : (Prism::node node) -> bool
+      def plain_key?: (Prism::node node) -> bool
 
       # : (Prism::node node, Way way) -> bool
       def holds?: (Prism::node node, Way way) -> bool
@@ -267,6 +321,28 @@ module Sigfactory
       def leaves?: (Prism::node node) -> bool
     end
 
+    # How one def is read through the variables that keep its parameter
+    # (Stored): stored knows the writes, reader the variable that a call on
+    # self gives back, and asks what the methods that a call reaches ask of
+    # the variables, where the call is on self or on the object just made.
+    # passing holds the variables that code which runs may write again.
+    class Through < Data
+      attr_reader stored(): Stored
+
+      attr_reader reader(): ^(Prism::CallNode) -> Symbol?
+
+      attr_reader asks(): ^(Prism::CallNode, Set[Symbol], ^(Prism::node) -> bool) -> Hash[String, bool]
+
+      attr_reader passing(): Set[Symbol]
+
+      def self.new: (Stored stored, ^(Prism::CallNode) -> Symbol? reader, ^(Prism::CallNode, Set[Symbol], ^(Prism::node) -> bool) -> Hash[String, bool] asks, Set[Symbol] passing) -> instance
+                  | (stored: Stored, reader: ^(Prism::CallNode) -> Symbol?, asks: ^(Prism::CallNode, Set[Symbol], ^(Prism::node) -> bool) -> Hash[String, bool], passing: Set[Symbol]) -> instance
+
+      def self.members: () -> [ :stored, :reader, :asks, :passing ]
+
+      def members: () -> [ :stored, :reader, :asks, :passing ]
+    end
+
     # The locals that a part of a body writes, in blocks and patterns too.
     # : (Prism::node node) -> Set[Symbol]
     def self.written: (Prism::node node) -> Set[Symbol]
@@ -283,13 +359,19 @@ module Sigfactory
     # : (Prism::DefNode node) -> Set[Symbol]
     def self.written_in_blocks: (Prism::DefNode node) -> Set[Symbol]
 
-    @callers: Hash[String, Set[String]]
+    @told: ^(String, Prism::CallNode, place?) -> bool
+
+    @wanted: Hash[String, Set[Symbol]]
+
+    @fresh: Array[String]
 
     @some: Hash[[ String, place, Symbol ], Set[String]]
 
+    @objects: Hash[String, [ Array[String], Set[Symbol] ]]
+
     @asked: Hash[[ String, place, Symbol ], Hash[String, bool]]
 
-    @told: ^(String, Prism::CallNode, place?) -> bool
+    @callers: Hash[String, Set[String]]
 
     @library: ^(String, place) -> LibraryPlaces::Place?
 
@@ -297,11 +379,15 @@ module Sigfactory
 
     @takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [ String, bool ]]
 
-    @replaced: ^(Symbol) -> bool
-
     @once: ^(String, Prism::CallNode) -> bool
 
+    @replaced: ^(Symbol) -> bool
+
     @targets: ^(String, Prism::CallNode) -> Array[String]
+
+    @stored: Stored?
+
+    @left: Hash[[ String, place, Symbol ], Set[Symbol]]
 
     # A method of the app: its def, its file, and its key.
     class Method < Data
@@ -328,9 +414,21 @@ module Sigfactory
     # @rbs takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]] -- the class that a library raises without, for each place of a call that takes one, and nil and false beside it
     # @rbs wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]] -- the types that the places of a call take, without nil, and whether they take it too (PassedOn)
     # @rbs library: ^(String, place) -> LibraryPlaces::Place? -- what a method of Ruby or a library asks of the value at a place
+    # @rbs stored: Stored? -- the variables that keep a parameter of the methods of the same texts
     # @rbs told: ^(String, Prism::CallNode, place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
-    # : (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool) -> void
-    def initialize: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [ String, bool ]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[ String, bool ]], ?library: ^(String, place) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool) -> void
+    # : (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool, ?stored: Stored?) -> void
+    def initialize: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [ String, bool ]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[ String, bool ]], ?library: ^(String, place) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool, ?stored: Stored?) -> void
+
+    # What the runs of each public method ask of the variable that keeps a
+    # parameter in every object an initialize has made, by the method's key,
+    # and beside it what those that may answer in its place ask. nil where
+    # not every run that ends keeps it.
+    # : (String key, place place, Hash[String, Array[String]] families) -> Hash[String, Array[Hash[Symbol, Hash[String, bool]]?]]?
+    def object: (String key, place place, Hash[String, Array[String]] families) -> Hash[String, Array[Hash[Symbol, Hash[String, bool]]?]]?
+
+    # What a method asks of variables that hold one value.
+    # : (String key, Set[Symbol] names) -> Hash[Symbol, Hash[String, bool]]
+    def through_object: (String key, Set[Symbol] names) -> Hash[Symbol, Hash[String, bool]]
 
     # What the ways through the bodies ask of one parameter, whether or not
     # every run takes them. A part of a body that is not followed (`lose`)
@@ -383,6 +481,31 @@ module Sigfactory
 
     # : (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags) -> [Hash[String, bool], Set[String]]
     def read: (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags) -> [ Hash[String, bool], Set[String] ]
+
+    # The variables that each run of a method which ends has put a parameter
+    # in, by the parameter's place. They do not grow with what is asked.
+    # : (Method definition, Symbol name, Symbol reading, Set[Symbol] kept) -> void
+    def leave: (Method definition, Symbol name, Symbol reading, Set[Symbol] kept) -> void
+
+    # What some method of the class asks of a variable that the def puts the
+    # parameter in.
+    # : (Method definition, Symbol name, Symbol reading) -> Set[String]
+    def kept_some: (Method definition, Symbol name, Symbol reading) -> Set[String]
+
+    # What a def is read with through the variables, nil where no parameter
+    # is kept in one.
+    # : (Method definition, Symbol reading) -> Through?
+    def through: (Method definition, Symbol reading) -> Through?
+
+    # What the methods that a call surely reaches ask of the variables that
+    # hold the parameter: on self those that hold it by now, and on
+    # `C.new(x)` those that initialize has put it in.
+    # : (Method definition, Prism::CallNode call, Set[Symbol] variables, ^(Prism::node) -> bool holds, Symbol reading) -> Hash[String, bool]
+    def through_variables: (Method definition, Prism::CallNode call, Set[Symbol] variables, ^(Prism::node) -> bool holds, Symbol reading) -> Hash[String, bool]
+
+    # The variables that hold the parameter in the object that a `new` gives.
+    # : (Method definition, Prism::CallNode made, ^(Prism::node) -> bool holds, Symbol reading) -> Set[Symbol]
+    def left: (Method definition, Prism::CallNode made, ^(Prism::node) -> bool holds, Symbol reading) -> Set[Symbol]
 
     # What some way through a method that a call may reach asks of the
     # parameter it hands on.

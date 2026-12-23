@@ -123,16 +123,23 @@ module Sigfactory
     # The place that may give one of DIRECTIVES a body of the app's own, as
     # "path:line", or nil where every private method of the texts is private.
     # A prepend is no such place: a module brings a name only where a text
-    # defines the name in it, which is a definition of its own here. No class
-    # is told apart, since a module or a superclass brings the name as well.
+    # defines the name in it, which is a definition of its own here. Neither
+    # is a load of a path that the text does not say, as for `may_replace?`.
+    # A class body asks the class, which an instance method of a class does
+    # not answer for. No other owner is told apart, since a module or a
+    # superclass brings the name as well.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> String?
     def self.directive(texts)
-      place = Redefined.definitions(texts).find do |definition|
-        next !definition.label.start_with?("prepend") if definition.names.nil?
+      places = Redefined.definitions(texts).select do |definition|
+        next !definition.label.start_with?("prepend", Redefined::COMPUTED_LOAD) if definition.names.nil?
 
         DIRECTIVES.any? { gives?(definition, _1) }
       end
+      return if places.empty?
+
+      plain = Redefined.plain_classes(texts.values.map { Prism.parse(_1) }.select(&:success?).map(&:value))
+      place = places.find { |each| each.singleton != false || each.owners.nil? || each.owners.empty? || each.owners.any? { !plain.include?(_1.delete_prefix("::")) } }
       place && "#{place.path}:#{place.line}"
     end
 
@@ -713,7 +720,6 @@ module Sigfactory
 
     #: (String) -> bool
     def self.spec?(path) = path.start_with?("spec/") || path.include?("/spec/") || path.end_with?("_spec.rb")
-    private_class_method :spec?
 
     # The first place ("path:line") where a text spells the name of a
     # library's constant or method for a call to write: a symbol or a string
@@ -749,6 +755,32 @@ module Sigfactory
       nil
     end
 
+    # Every name that a text spells as a symbol or a string, as spelled
+    # looks for one, for a caller that asks about many. The label of a
+    # keyword argument, as in `before_action :find, only: :show`, names an
+    # option and is left out.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> Set[String]
+    def self.names_spelled(texts)
+      found = Set.new #: Set[String]
+      texts.each_value do |text|
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          found << node.unescaped.scrub.split("::").last.to_s if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
+          nodes.concat(node.is_a?(Prism::KeywordHashNode) ? options(node) : node.compact_child_nodes)
+        end
+      end
+      found
+    end
+
+    # What the keyword arguments of a call hold, without the labels.
+    # @rbs node: Prism::KeywordHashNode
+    #: (Prism::KeywordHashNode) -> Array[Prism::Node]
+    def self.options(node)
+      node.elements.flat_map { |element| element.is_a?(Prism::AssocNode) && element.operator_loc.nil? ? [element.value] : element.compact_child_nodes }
+    end
+    private_class_method :options
+
     # Whether a path may be the constant's: one that ends in its name, after
     # its module or after what is no constant.
     #: (Prism::ConstantPathNode | Prism::ConstantPathTargetNode, String?, String?) -> bool
@@ -779,7 +811,6 @@ module Sigfactory
 
       SPEC_GROUPS.include?(node.name) || (receiver.nil? && SPEC_EXAMPLES.include?(node.name))
     end
-    private_class_method :spec_self?
 
     # Literals that are never a module, so a mixer handed only those raises
     # and mixes in nothing.

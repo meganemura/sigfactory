@@ -689,6 +689,11 @@ end
      "Base = Object; Base.subclasses.each { it.go(Box, name, 1) }", "ObjectSpace.each_object(Class) { it.go(Box, name, 1) }", "Link.class_eval { go(Box, name, 1) }",
      "class Link; go(Box, name, 1); end", "link.class.then { hand(:go) }", "hand(:go, 'Link.new')", "Link.w; hand(:go)", "Link.go(rows, name, 1", "Link.descendants.each { it.go(Box, name, 1) }"].each { refute settled.call(named, { "lib/tasks/a.rake" => _1 }), _1 }
 
+    # The same where the check reads the script, as it reads a test.
+    checked = ->(path, text) { booted({ "box.rb" => box, "use.rb" => named, path => text }, others: {}).find { _1.owner == "::Box" }.settled? }
+    ["execute :docker, :go", "Base.descendants.each(&:reset); hand(Base)"].each { |text| ["bin/load", "test/a_test.rb"].each { assert checked.call(_1, text), text } }
+    ["Link.send(how, Box)", "hand(:go, 'Link.new')"].each { |text| ["bin/load", "test/a_test.rb"].each { refute checked.call(_1, text), text } }
+
     timed = "length.public_send(unit).ago"
     assert settled.call(timed, { "config/a.rb" => "x = 1" })
     ["error.receiver", "error.public_send(:receiver)", "class Object; def ago = self; end", "def method_missing(*) = self"].each { refute settled.call(timed, { "config/a.rb" => _1 }), _1 }

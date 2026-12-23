@@ -62,12 +62,6 @@ module Sigfactory
     # stops once the controller has performed or raised.
     HALTS = (ENDS | %i[render redirect_to redirect_back redirect_back_or_to head]).freeze #: Set[Symbol]
 
-    # Whether the research allowlist for a before_action whose def a
-    # module holds is on: the def at the place the booted app names for
-    # the callback's method counts, not only one the superclasses hold.
-    #: () -> bool
-    def self.placed_callbacks? = ENV["SIGFACTORY_EARLY_EXIT_RENDERS"] == "1"
-
     # Whether the objects of the app's classes are taken to come from new
     # where a text holds code that could build one behind initialize, such
     # as a call by a computed name, and names nothing that does. That is an
@@ -330,7 +324,8 @@ module Sigfactory
         read = others.fetch(0).values.map(&:value) #: Array[Prism::Node]
         unread = @library.unread + others.fetch(1).keys.map { @library.others.fetch(_1) }
         @loud = @builds = true if unread.any? { _1.match?(UNREAD_BUILDS) } || Assigned.run(@library.others).any? { |path, text| path.end_with?(".yml", ".yaml") && text.match?(Loaders::TAG) }
-        @given = GivenNames.new(trees.map(&:last) + rendered, unread, read, @library.callers)
+        own, beside = trees.partition { |path, _| GivenNames.own?(path) }
+        @given = GivenNames.new(own.map(&:last) + rendered, unread, read + beside.map(&:last), @library.callers)
         @receives = (trees.map(&:last) + rendered + read).any? { Code.receives?(_1) }
         @foreign = read.flat_map { Code.defined_names(_1) }.to_set
         # A file the check leaves out, or a template, can change a class or
@@ -1444,20 +1439,6 @@ module Sigfactory
         nil
       end
 
-      # The def written at a place, in a class body or a module body, with
-      # the class or module whose body holds it.
-      #: (String, Integer) -> [String, Def]?
-      def placed(path, line)
-        [@classes, @modules].each do |table|
-          table.each do |owner, body|
-            body.defs.each_value do |found|
-              return [owner, found] if found.path == path && found.node.location.start_line == line
-            end
-          end
-        end
-        nil
-      end
-
       #: (Prism::Node) -> Array[Symbol]
       def self.writes(node)
         names = [] #: Array[Symbol]
@@ -1706,13 +1687,7 @@ module Sigfactory
         if halts
           controller = @controllers.find { _1.name == klass } or return false
           place = controller.defined[name.to_s] or return false
-          unless found && place.path == found.last.path && place.line == found.last.node.location.start_line
-            # The superclass chain misses a def that a module the class
-            # includes holds, as a concern's before_action does. Ruby's own
-            # lookup in the booted app named the place, so the def written
-            # there is the one that runs, whichever module holds it.
-            found = (@code.placed(place.path, place.line) if Assigned.placed_callbacks?) or return false
-          end
+          return false unless found && place.path == found.last.path && place.line == found.last.node.location.start_line
         end
         return false unless found
 

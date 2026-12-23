@@ -37,7 +37,6 @@ module Sigfactory
     :outside, #: Array[Facts::Outside]?
     :referenced, #: Array[Facts::Reference]?
     :indexed, #: Hash[String, String]
-    :delegate_links, #: Hash[String, String]
     :installations, #: Hash[String, String]
     :libraries, #: Facts::Libraries?
     :bodies, #: Array[Facts::Body]?
@@ -52,15 +51,13 @@ module Sigfactory
     :binding_writer, #: String?
     :association_targets, #: Hash[String, Hash[String, String]]
     :stand_ins, #: Array[String]
+    :nil_answers, #: Array[String]?
     :answers, #: Array[Facts::Answer]
     :infer_types, #: bool
     :check_templates, #: bool
     :check_tests, #: bool
     :check_db, #: bool
-    :check_tasks, #: bool
     :check_scripts, #: bool
-    :check_config, #: bool
-    :spec_constants, #: bool
     :untyped_constants, #: Array[String]
     :anonymous_concerns, #: Array[Facts::AnonymousConcern]
     :application_object, #: Facts::ApplicationObject?
@@ -729,7 +726,7 @@ end
     )
 
     # A class with attributes of ActiveModel::Attributes and no table, where
-    # the app asks for their types (active_model_type_attributes): the
+    # the app asks for types from the code (infer_types): the
     # classes and modules it stands under, the classes below it, and its
     # attributes.
     Form = Data.define(
@@ -768,7 +765,7 @@ end
     )
 
     # What the booted app holds of graphql-ruby (GraphqlArguments), where the
-    # app asks for its types (graphql_type_arguments): why no argument has a
+    # app asks for types from the code (infer_types): why no argument has a
     # type, why a query may run with no validation, the classes of its
     # schemas, every class that a declaration sits on, and those of them
     # whose objects are one.
@@ -782,7 +779,7 @@ end
       :readers #: Array[GraphqlArgument]
     )
 
-    # A Grape entity, where the app asks to check them (grape_check_entities):
+    # A Grape entity, where the app asks for types from the code (infer_types):
     # the names it surely sends to its object, or why that is not known.
     Entity = Data.define(
       :name, #: String
@@ -802,7 +799,7 @@ end
     )
 
     # The params that the block of a route reads, where the app asks for
-    # their types (grape_type_inputs): the line the block opens on, why none of
+    # their types (infer_types): the line the block opens on, why none of
     # them has a type, where that is so, and each by name.
     EndpointInput = Data.define(
       :path, #: String
@@ -1185,7 +1182,6 @@ end
         outside: outside&.map { { library: _1.library, namespace: Facts.namespace_value(_1.namespace), app_methods: _1.app_methods.map(&:to_json_value) } },
         referenced: referenced&.map(&:to_h),
         indexed: indexed,
-        delegate_links: delegate_links,
         installations: installations,
         libraries: libraries&.to_h,
         bodies: bodies&.map(&:to_h),
@@ -1197,6 +1193,7 @@ end
         binding_writer: binding_writer,
         association_targets: association_targets,
         stand_ins: stand_ins,
+        nil_answers: nil_answers,
         views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         templates: templates.map(&:to_h),
@@ -1205,10 +1202,7 @@ end
         check_templates: check_templates,
         check_tests: check_tests,
         check_db: check_db,
-        check_tasks: check_tasks,
         check_scripts: check_scripts,
-        check_config: check_config,
-        spec_constants: spec_constants,
         untyped_constants: untyped_constants,
         anonymous_concerns: anonymous_concerns.map(&:to_h),
         application_object: application_object && { superclass: application_object.superclass, methods: application_object.defined_methods.map(&:to_json_value) },
@@ -1240,6 +1234,16 @@ end
     # to_h as JSON reads it back, with text for each key.
     #: () -> Hash[String, untyped]
     def to_value = JSON.parse(JSON.generate(to_h))
+
+    # Whether the checker reads the app's tests: where the check reports on
+    # them, and where the rounds type the app's code from its calls, since a
+    # call in a test is a call too.
+    #: () -> bool
+    def reads_tests? = check_tests || infer_types
+
+    # The same for config/, the Rake tasks, and the scripts.
+    #: () -> bool
+    def reads_scripts? = check_scripts || infer_types
 
     #: (String) -> Model?
     def model(name) = models.find { _1.name == name }
@@ -1306,7 +1310,6 @@ end
           outside: self["outside"].value.nil? ? nil : each("outside") { Outside.new(library: _1.optional("library", String), namespace: _1["namespace"].namespace, app_methods: _1.each("app_methods") { |method| method.defined_method }) },
           referenced: self["referenced"].value.nil? ? nil : each("referenced") { Reference.new(path: _1.fetch("path", String), nesting: _1.each("nesting") { |name| name.as(String) }) },
           indexed: fetch("indexed", Hash).to_h { |text, name| [text, Reader.new(name, "facts.indexed[#{text.inspect}]").as(String)] },
-          delegate_links: fetch("delegate_links", Hash).to_h { |text, name| [text, Reader.new(name, "facts.delegate_links[#{text.inspect}]").as(String)] },
           installations: fetch("installations", Hash).to_h { |text, name| [text, Reader.new(name, "facts.installations[#{text.inspect}]").as(String)] },
           libraries: self["libraries"].value.nil? ? nil : self["libraries"].then { |found| Libraries.new(asked: found.each("asked") { _1.as(String) }, loaded: found.each("loaded") { _1.as(String) }, read: found.each("read") { _1.as(String) }) },
           bodies: self["bodies"].value.nil? ? nil : each("bodies") { _1.body },
@@ -1319,6 +1322,7 @@ end
           binding_writer: self["binding_writer"].value.nil? ? nil : fetch("binding_writer", String),
           association_targets: fetch("association_targets", Hash).to_h { |model, _| [model, self["association_targets"].fetch(model, Hash).to_h { |name, target| [name, Reader.new(target, "facts.association_targets.#{model}.#{name}").as(String)] }] },
           stand_ins: each("stand_ins") { _1.as(String) },
+          nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
           views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },
           templates: each("templates") { _1.template },
@@ -1327,10 +1331,7 @@ end
           check_templates: boolean("check_templates"),
           check_tests: boolean("check_tests"),
           check_db: boolean("check_db"),
-          check_tasks: boolean("check_tasks"),
           check_scripts: boolean("check_scripts"),
-          check_config: boolean("check_config"),
-          spec_constants: boolean("spec_constants"),
           untyped_constants: names("untyped_constants"),
           anonymous_concerns: each("anonymous_concerns") { AnonymousConcern.new(path: _1.fetch("path", String), line: _1.fetch("line", Integer), hosts: _1["hosts"].value.nil? ? nil : _1.names("hosts")) },
           application_object: self["application_object"].value.nil? ? nil : self["application_object"].then { |found| ApplicationObject.new(superclass: found.fetch("superclass", String), defined_methods: found.each("methods") { _1.defined_method }) },

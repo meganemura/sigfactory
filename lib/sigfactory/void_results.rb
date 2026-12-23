@@ -9,10 +9,9 @@ module Sigfactory
   # reads, out. `-> void` says that much and no more: it names no class, and it
   # takes the place of an untyped result alone.
   #
-  # The rule is an allowlist (SIGFACTORY_VOID_RESULTS=1, off by default),
-  # over each place that names the method, on any receiver. The value is
-  # dropped where the call is a statement with another after it, where it is
-  # what a def gives whose own value is dropped, and where the method is a
+  # The rule is an allowlist over each place that names the method, on any
+  # receiver. The value is dropped where the call is a statement with another
+  # after it, where it is what a def gives whose own value is dropped, and where the method is a
   # plain symbol of a callback macro of Rails. Every other place reads it:
   # a condition, an argument, a variable, the end of a block, a string or a
   # symbol of the name, a template.
@@ -26,10 +25,10 @@ module Sigfactory
   # the places that can reach it on the controller itself count, since
   # `create` and `update` are names that every app reads somewhere. A symbol
   # of its name is one of those places only where it names a method to a call
-  # (send, delegate, &:show), since `kind: :create` is data. What Active
-  # Record runs of a migration is dropped the same way. It asks
-  # the caller for the methods and for which owners share an object, and
-  # knows Prism and nothing of Steep or files.
+  # (send, delegate, &:show, a macro of its class), or where code sends to
+  # self a name it computes, since `kind: :create` is data. What Active
+  # Record runs of a migration is dropped the same way. It asks the caller
+  # for the methods and for which owners share an object, and knows Prism and nothing of Steep or files.
   class VoidResults
     # A place that names a method. how is "dropped", "read", "given" (it is
     # what the def at line gives), or "symbol" (written, with no call that
@@ -84,6 +83,9 @@ module Sigfactory
     ACTIONS = %w[only except].freeze #: Array[String]
     # The calls whose first argument names a template or an action.
     RENDERS = %w[render redirect_to].freeze #: Array[String]
+    # The macros of actionpack-page_caching and actionpack-action_caching,
+    # which take the names of actions and run none.
+    CACHES = %w[caches_page caches_action].freeze #: Array[String]
     # The options of a macro that name a method whose value it reads.
     CONDITIONS = %w[if unless].freeze #: Array[String]
     ANY = "*" #: String
@@ -94,10 +96,12 @@ module Sigfactory
     # Rails' own methods that run an action, and a migration. An override in
     # the app may read what they give.
     RUNS_ACTION = %w[process_action send_action].freeze #: Array[String]
-    RUNS_MIGRATION = %w[exec_migration migrate].freeze #: Array[String]
+    RUNS_MIGRATION = %w[exec_migration migrate revert].freeze #: Array[String]
     # The calls that take the name of a method.
     NAMED = %w[send public_send __send__ try try! method public_method instance_method public_instance_method alias_method
-               layout delegate def_delegator def_delegators def_instance_delegator def_instance_delegators helper_method reduce inject].freeze #: Array[String]
+               to_enum enum_for layout delegate def_delegator def_delegators def_instance_delegator def_instance_delegators helper_method reduce inject].freeze #: Array[String]
+    # The calls that run a method by a name, for where the name is computed.
+    SENDS = %w[send public_send __send__ try try! method public_method instance_method public_instance_method].freeze #: Array[String]
     # More arguments than a call writes.
     MANY = 1_000_000 #: Integer
     # The classes that say nothing of an object.
@@ -132,6 +136,11 @@ module Sigfactory
     # @rbs @keyed: Set[[String, Integer]]
     # @rbs @opened: Hash[[String, Integer], Integer]
     # @rbs @jobs: Array[String]
+    # @rbs @overrides: Hash[String, Array[[String?, bool]]]
+    # @rbs @computing: Hash[String, Array[String]]
+    # @rbs @senders: Hash[String, Array[String]]
+    # @rbs @forwards: bool
+    # @rbs @caches: Set[String]
     # @rbs @named: Hash[String, Array[Place]]
     # @rbs @yields: Hash[String, Array[String]]
     # @rbs @above: Hash[String, String?]
@@ -154,13 +163,21 @@ module Sigfactory
       @assigned = Set.new
       @opened = Hash.new(0)
       @jobs = []
+      @overrides = {}
+      @computing = {}
+      @senders = {}
+      @forwards = false
+      @caches = Set.new
       @path = ""
       @found = []
       @yields = {}
       @above = {}
       trees = texts.transform_values { Prism.parse(_1).value }
       @defined = Set.new
-      trees.each { |path, tree| defined_in(path, tree) }
+      trees.each do |path, tree|
+        defined_in(path, tree)
+        computed_in(path, tree, nil, false, nil)
+      end
       trees.each do |path, tree|
         @path = path
         walk(tree, "dropped", TOP)
@@ -202,11 +219,13 @@ module Sigfactory
     def candidate?(method, related)
       return false if method.places.empty? || method.places.any? { @opened[_1] > 1 }
       return false if method.name == "perform" && !@jobs.all? { handed?(_1) }
-      return false if method.action && !(method.arounds.all? { handed?(_1) } && method.through.all? { |name| !@defined.include?(name) || passed?(name) })
+      return false if method.action && !(method.arounds.all? { handed?(_1) } && method.through.all? { |name| passed?(name, method, related) })
 
       found = places(method, related)
-      return false if !method.action && found.none? { reaches?(_1.owner, method.owner, related) }
-      found.all? { |place| %w[dropped given].include?(place.how) || (method.action && place.how == "symbol") }
+      # A call that only the method itself makes, as its own super, does not
+      # say that the app is what calls it.
+      return false if !method.action && found.none? { !(_1.how == "given" && method.places.include?([_1.path, _1.line])) && reaches?(_1.owner, method.owner, related) }
+      found.all? { |place| %w[dropped given].include?(place.how) || (method.action && place.how == "symbol" && @computing.fetch(place.path, []).none? { reaches?(_1, method.owner, related) }) }
     end
 
     # Whether the call may run the method: a call with a receiver runs no
@@ -256,7 +275,7 @@ module Sigfactory
       found = @named.fetch(method.name, []).select { takes?(method, _1) }
       return found unless method.action
 
-      found.select { |place| at_home?(place) && !place.owner.to_s.start_with?("singleton(") && reaches?(place.owner, method.owner, related) }
+      found.select { |place| at_home?(place) && (@forwards || !place.owner.to_s.start_with?("singleton(")) && reaches?(place.owner, method.owner, related) }
     end
 
     # Whether self may be a controller at the place: outside every class and
@@ -274,7 +293,8 @@ module Sigfactory
     # @rbs seen: Array[String]
     #: (String?, String, ^(String?, String) -> bool, ?Array[String]) -> bool
     def reaches?(name, owner, related, seen = [])
-      return true if name.nil? || [ANY, "singleton(#{ANY})"].include?(name) || seen.include?(name)
+      # A class that answers names it does not define may hand on to any.
+      return true if name.nil? || [ANY, "singleton(#{ANY})"].include?(name) || seen.include?(name) || (@forwards && name.start_with?("singleton("))
       return false if name == NONE
 
       name = name.delete_prefix("singleton(").delete_suffix(")")
@@ -290,10 +310,17 @@ module Sigfactory
     #: (String) -> bool
     def handed?(name) = @defined.include?(name) && !@yields.fetch(name, []).include?("read")
 
-    # The same of an override of Rails' own method that runs an action.
+    # The same of the overrides of Rails' own method that runs an action or
+    # a migration: each has to hand on to Rails, since one that does not may
+    # run the method by any name.
     # @rbs name: String
-    #: (String) -> bool
-    def passed?(name) = @named.fetch(name, []).all? { _1.how != "read" && _1.how != "symbol" }
+    # @rbs method: Asked
+    # @rbs related: ^(String?, String) -> bool
+    #: (String, Asked, ^(String?, String) -> bool) -> bool
+    def passed?(name, method, related)
+      found = @overrides.fetch(name, []).select { |owner, _| owner && reaches?(owner, method.owner, related) }
+      found.empty? || (found.all?(&:last) && !@yields.fetch(name, []).include?("read") && @named.fetch(name, []).all? { _1.how != "read" && _1.how != "symbol" })
+    end
 
     # @rbs path: String
     # @rbs node: Prism::Node
@@ -312,6 +339,40 @@ module Sigfactory
           @keyed << [path, part.location.start_line] if part.parameters && (part.parameters&.keywords&.any? || part.parameters&.keyword_rest)
         end
       end
+    end
+
+    # Where code runs a method by a name that the text does not spell there:
+    # on self, any symbol of the file may be the name, and in a def, any
+    # that a caller hands it. A send on self runs a method of that class. Also whether a class answers names it does not
+    # define, so that a call on a constant may end at an object.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs name: String? -- of the def around the node
+    # @rbs single: bool -- whether self is a class or a module there, or may be
+    # @rbs owner: String? -- the class or module written around the node
+    #: (String, Prism::Node, String?, bool, String?) -> void
+    def computed_in(path, node, name, single, owner)
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        single = node.is_a?(Prism::ModuleNode)
+        owner = inside(node, owner)
+      when Prism::SingletonClassNode then single = true
+      when Prism::DefNode
+        name = node.name.to_s
+        # One of the app's own that hands on to the gem's is as good as it.
+        @caches << name if CACHES.include?(name) && !passes?(node.body)
+        @forwards = true if name == "method_missing" && (single || node.receiver)
+      when Prism::CallNode
+        first = node.arguments&.arguments&.first
+        @forwards = true if single && node.name == :delegate_missing_to
+        if first && SENDS.include?(node.name.to_s) && !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
+          on = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode) ? owner || ANY : ANY
+          (@computing[path] ||= []) << on unless on == ANY
+          # `[]` on a value of no type would make every `params[:show]` one.
+          (@senders[name] ||= []) << on if name&.match?(/\A[a-zA-Z_]/)
+        end
+      end
+      node.compact_child_nodes.each { computed_in(path, _1, name, single, owner) }
     end
 
     # @rbs name: String
@@ -343,8 +404,7 @@ module Sigfactory
       when Prism::ParenthesesNode then walk(node.body, how, frame)
       when Prism::ClassNode, Prism::ModuleNode
         walk(node.superclass, "read", frame) if node.is_a?(Prism::ClassNode)
-        name = node.constant_path.slice
-        inner = name.start_with?("::") || frame.owner.nil? ? "::#{name.delete_prefix("::")}" : "#{frame.owner}::#{name}"
+        inner = inside(node, frame.owner)
         # A module may be mixed into any class, so it is not in the list.
         @above[inner] = node.superclass&.slice&.then { "::#{_1.delete_prefix("::")}" } if node.is_a?(Prism::ClassNode) && (node.superclass || !@above.key?(inner))
         body(node.body, Frame.new(owner: inner, line: nil, name: nil, body: true, block: false))
@@ -353,6 +413,7 @@ module Sigfactory
         body(node.body, frame.with(line: nil, name: nil, body: false, block: false))
       when Prism::DefNode
         inner = frame.with(line: node.location.start_line, name: node.name.to_s, body: false, block: false)
+        (@overrides[node.name.to_s] ||= []) << [frame.owner, passes?(node.body)] if RUNS_ACTION.include?(node.name.to_s) || RUNS_MIGRATION.include?(node.name.to_s)
         walk(node.receiver, "read", frame)
         # A block with a name can be called, kept, and handed on.
         (@yields[node.name.to_s] ||= []) << "read" if node.parameters&.block
@@ -409,6 +470,11 @@ module Sigfactory
         (@yields[frame.name.to_s] ||= []) << how
         walk(node.arguments, "read", frame)
       when Prism::CallNode then call(node, how, frame)
+      when Prism::AssocNode
+        key = node.key
+        # A pair that is no option of a call on self, as in a constant, may
+        # reach a macro of any class.
+        key.is_a?(Prism::SymbolNode) && CONDITIONS.include?(key.unescaped) ? handed(node, frame.with(owner: ANY)) : all(node.compact_child_nodes, "read", frame.with(body: false))
       when Prism::SymbolNode then literal(node.unescaped, frame)
       when Prism::AliasMethodNode, Prism::BlockArgumentNode then handed(node, node.is_a?(Prism::AliasMethodNode) ? frame : frame.with(owner: ANY))
       when Prism::StringNode
@@ -419,6 +485,15 @@ module Sigfactory
         all(node.compact_child_nodes, "read", frame)
       else all(node.compact_child_nodes, "read", frame.with(body: false))
       end
+    end
+
+    # The full name of a class or a module written in another.
+    # @rbs node: Prism::ClassNode | Prism::ModuleNode
+    # @rbs owner: String?
+    #: (Prism::ClassNode | Prism::ModuleNode, String?) -> String
+    def inside(node, owner)
+      name = node.constant_path.slice
+      name.start_with?("::") || owner.nil? ? "::#{name.delete_prefix("::")}" : "#{owner}::#{name}"
     end
 
     # A name written as a symbol or a string, in a class or a def, may be
@@ -476,6 +551,8 @@ module Sigfactory
       run(given.first) if EVALS.include?(name) || (name == "new" && node.receiver&.slice.to_s.delete_prefix("::") == "ERB")
       @jobs.concat(node.block ? [""] : given.grep_v(Prism::KeywordHashNode).map { _1.is_a?(Prism::SymbolNode) ? _1.unescaped : "" }) if name == "around_perform"
       given.each { handed(_1, frame.with(owner: ANY)) } if NAMED.include?(name)
+      @senders.fetch(name, []).uniq.each { |one| given.each { |part| handed(part, frame.with(owner: one)) } }
+      handed(node.receiver, frame.with(owner: ANY)) if name == "to_proc" && node.receiver
       if own && callbacks?(name, frame)
         given.each { registered(_1, frame) }
       elsif own && RENDERS.include?(name) && !@defined.include?(name)
@@ -486,8 +563,14 @@ module Sigfactory
         given.each { |part| part.is_a?(Prism::KeywordHashNode) ? part.elements.each { |pair| option(pair, ["with"], frame) } : walk(part, "read", frame) }
       elsif own && frame.body && holds?(frame, ACTION)
         # `only:` and `except:` name actions to a macro of the app or a gem
-        # too, as `rate_limit only: :create`.
-        given.each { |part| part.is_a?(Prism::KeywordHashNode) ? part.elements.each { |pair| option(pair, ACTIONS, frame) } : walk(part, "read", frame.with(body: false)) }
+        # too, as `rate_limit only: :create`. Any other symbol may name a
+        # method that it runs, as `rate_limit by: :account`.
+        given.each do |part|
+          named, others = part.is_a?(Prism::KeywordHashNode) ? part.elements.partition { quiet?(_1) } : [[], [part]] #: [Array[Prism::Node], Array[Prism::Node]]
+          named.each { option(_1, ACTIONS, frame) }
+          plain = VISIBILITY.include?(name) || (CACHES.include?(name) && !@caches.include?(name)) #: bool
+          others.each { plain ? walk(_1, "read", frame.with(body: false)) : handed(_1.is_a?(Prism::AssocNode) ? _1.value : _1, frame) }
+        end
       elsif own && frame.body
         given.each { |part| part.is_a?(Prism::KeywordHashNode) ? part.elements.each { |pair| option(pair, [], frame) } : walk(part, "read", frame.with(body: false)) }
       else
@@ -601,6 +684,23 @@ module Sigfactory
       when Prism::KeywordHashNode then node.elements.each { option(_1, ACTIONS, frame) }
       else walk(node, "read", frame.with(body: false))
       end
+    end
+
+    # Whether the pair names actions to a macro.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def quiet?(node)
+      key = node.is_a?(Prism::AssocNode) ? node.key : nil
+      key.is_a?(Prism::SymbolNode) && ACTIONS.include?(key.unescaped)
+    end
+
+    # Whether a body calls super.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def passes?(node)
+      return false if node.nil?
+
+      node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode) || node.compact_child_nodes.any? { passes?(_1) }
     end
 
     # An option of a macro. A symbol of one that names an action or a

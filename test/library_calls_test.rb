@@ -7,7 +7,7 @@ require "sigfactory/workspace"
 
 # What the calls of a library's text pass to a class method of the app.
 class LibraryCallsTest < Minitest::Test
-  def passed(text) = Sigfactory::LibraryCalls.in(text, { "load" => ["Page"] }, Set["Object"]).fetch("load", [])
+  def passed(text, owners = ["Page"]) = Sigfactory::LibraryCalls.in(text, { "load" => owners }, Set["Object"]).fetch("load", [])
 
   def test_a_call_gives_the_symbols_it_writes_by_place
     { "x.load" => [[]], "x.class.load(rows, :last)" => [[nil, "last"]], "x&.load(rows, side)" => [[nil, nil]], "x.load rows, \"last\"" => [[nil, nil]],
@@ -36,6 +36,18 @@ class LibraryCallsTest < Minitest::Test
     ["x.method(:public_send).call(name, row)", "x.respond_to?(:load)", "module Store; alias_method :read, :load; alias read load; end", "class_methods { def load(row) = row; alias read load; alias_method :go, :load }", "module Store; class_methods { alias_method :go, :load }; end", "x.singleton_class.alias_method(:load, :go)", "Kernel.instance_method(:method).bind_call(x, name)\ngo([:load, row])", "rows.map(&:method)\ngo(:load)", "defaults :load, mode: 1", "delegate :size, to: :load"].each { assert_empty passed(_1), _1 }
   end
 
+  # A private method of the app's objects runs where a library calls it on
+  # its own self, which such an object may be, or by a send that asks for no
+  # public one.
+  def test_a_private_method_of_an_object
+    { "module Kit; def go = load(rows, :last); end" => [[nil, "last"]], "class Case; def go = self.load(rows); end" => [[nil]], "x.send(:load, rows)" => [[nil]], "x.instance_exec { load(rows) }" => [[nil]], "x.method(:load)" => [nil],
+      "module Kit; def go = send(name, rows); NAMES = %i[load]; end" => [[nil]], "x.instance_eval(\"load(1)\")" => [nil], "x.to_enum(:load)" => [nil], "x.instance_method(:load)" => [nil],
+      "class Page; class_eval { alias_method :go, :load }; end" => [nil] }.each { |text, found| assert_equal found, passed(text, ["#"]), text }
+    ["x.load(rows, :last)", "Page.load(rows)", "x.public_send(:load, rows)", "x.try(:load, rows)", "rows.map(&:load)", "x.public_send(NAMES[y], rows)", "x.public_method(:load)", "x.public_send(Kit.pick, rows)", "rows.each(&Kit.pick)", ":load.to_proc"].each { assert_empty passed(_1, ["#"]), _1 }
+    # A class method of the name keeps the wider reading.
+    assert_equal [[nil, "last"]], passed("x.load(rows, :last)", ["#", "Page"])
+  end
+
   # The name of a send may be a value for a while, and an eval's too.
   def test_a_send_that_the_text_holds_as_a_value
     ["op = :public_send\ngo(op, :load)", "OPS = %i[send try]\ngo(OPS.first, [:load, rows])", "go(\"public_\#{x}\", :load)", "op = :method\ngo(op).call(:load, rows)",
@@ -45,12 +57,27 @@ class LibraryCallsTest < Minitest::Test
     ["op = :public_send\nx.send(op, name, rows)", "op = :method\ngo(op, :load)", "op = :eval\ngo(op, :load)", "go(\"_\#{x}\", :load)", "go(\"\#{x}\", :load)", "send(:public_send, :size)\ngo(:load)"].each { assert_empty passed(_1), _1 }
   end
 
+  # A fold with a first value and a name takes the last one as the name.
+  def test_the_first_value_of_a_fold_is_no_name
+    assert_empty passed("NAMES = %i[load]\nrows.reduce(Kit.pick, :|)")
+    assert_equal [[], [nil]], passed("rows.reduce(rows, Kit.pick)")
+    assert_equal [[], [nil]], passed("rows.reduce(Kit.pick)")
+    # A hash may fill itself with names whose text stands there.
+    fill = "module Kit\n  VIA = Hash.new { |all, type| all[type] = :\"on_\#{type}\" }\n  def self.go(x) = x.send(VIA[x.type], x)\nend\n"
+    assert_empty passed(fill)
+    { "on_" => "lo", ":\"on_\#{type}\"" => "Kit.pick(type)", "|all, type| all" => "|all, type| Kit.go(all); all" }.each { |from, to| assert_equal [[nil]], passed(fill.sub(from) { to }), to }
+    # A class may have an `inject` of its own.
+    own = "class Kit\n  def self.go(rows)\n    kit = new(rows)\n    kit.inject(Kit.pick, Kit.other)\n  end\n\n  def inject(one, two) = one\nend\n"
+    assert_empty passed(own)
+    [["kit = new(rows)", "kit = rows"], ["def inject", "def fold"], ["    kit.inject", "    kit = rows\n    kit.inject"], ["def self.go", "def go"]].each { |from, to| assert_equal [[], [nil]], passed(own.sub(from, to)), to }
+  end
+
   # The name of the method may be a value for a while too: each name that
   # the text writes counts as the one, with what the send passes.
   def test_a_name_that_the_text_holds_as_a_value
     { "name = :load\nx.class.public_send(name, rows, :last)" => [[nil, "last"]], "NAMES = %w[load]\nNAMES.each { |name| x.send(name) }" => [[]], "def go(x, name: :load) = x.send(name, *all)" => [nil],
       "@name = \"load\".to_sym\nx.send(\"\#{@name}\", rows)" => [[nil]], "m = x.method(name)\ngo(:load)" => [nil], "name = :load\nrows.map(&name)" => [nil], "name = :load\nname.to_proc.call(x)" => [nil], ":load.to_proc.call(x)" => [nil],
-      "name = :load\n[x, rows].inject(name)" => [nil], "NAME = :load\nrows.each(&NAME)" => [nil], "def_delegators :@page, *NAMES\nNAMES = [:load]" => [nil], "name = :load\non { send(name, rows) }" => [[nil]], "name = \"lo\#{y}\"\nx.send(name, rows)" => [[nil]], "name = :\"\#{y}ad\"\nx.send(name, rows)" => [[nil]] }.each { |text, found| assert_equal found, passed(text), text }
+      "name = :load\n[x, rows].inject(name)" => [[], [nil]], "NAME = :load\nrows.each(&NAME)" => [nil], "def_delegators :@page, *NAMES\nNAMES = [:load]" => [nil], "name = :load\non { send(name, rows) }" => [[nil]], "name = \"lo\#{y}\"\nx.send(name, rows)" => [[nil]], "name = :\"\#{y}ad\"\nx.send(name, rows)" => [[nil]] }.each { |text, found| assert_equal found, passed(text), text }
     ["x.respond_to?(:load)\nx.send(name, *all)", "module Store; alias read load; end\nx.send(name, *all)", "def go(&block) = rows.each(&block)\ngo(:load)", "rows.each(&NAME)\ngo(:load)", "def go = to_enum(__method__)\ngo(:load)", "send(name, *all)\ngo(:load)".then { "module Store; def on = (#{_1.sub("\n", "; ")}); end" },
      "x.send(\"\#{y}=\", rows)\ngo(:load)", "send type: 1\ngo(:load)", "rows.each(&->(row) { row })\ngo(:load)"].each { assert_empty passed(_1), _1 }
   end
@@ -107,6 +134,15 @@ class LibraryCallsTest < Minitest::Test
     ["rows.each(&NAME)", "x.method(NAME)", "NAME.to_proc.call(x)", "def_delegators :@page, *NAME"].each { assert_equal [nil], between("NAME = :load", _1), _1 }
   end
 
+  # A pattern takes the name out of what holds it, and an alias of a global
+  # holds the same value.
+  def test_a_name_that_a_pattern_takes_out
+    ["NAMES => [name]\nx.send(name, rows)", "NAMES in [name, *]\nx.send(name, rows)", "case NAMES\nin [name] then x.send(name, rows)\nend"].each { assert_equal [[nil]], between("NAMES = [:load]", _1), _1 }
+    assert_equal [[nil]], between("VIA = { name: :load }", "VIA => { name: }\nx.send(name, rows)")
+    assert_equal [[nil]], between("$name = :load\nalias $other $name", "x.send($other, rows)")
+    assert_empty between("NAMES = [:load]", "OTHER => [name]\nx.send(name, rows)")
+  end
+
   def test_a_name_that_no_other_file_holds
     ["NAME = :size", "NAME = ->(row) { row.send(:load) }", "OTHER = :load", "x.send(op, :NAME, :load)", "go(:NAME, :load)", "const_set(:OTHER, :load)", "def go = :load\nNAME = go"].each { assert_empty between(_1, "x.send(NAME, rows, :last)"), _1 }
     assert_empty between("NAME = :load", "x.send(name, rows)\ngo(NAME)")
@@ -116,6 +152,8 @@ class LibraryCallsTest < Minitest::Test
   def test_a_name_that_a_module_answers
     assert_equal [[nil, "last"]], passed("x.send(Owner.pick, rows, :last)")
     assert_equal [nil], passed("Owner::Names.pick.to_proc.call(x)")
+    ["VIA[:rows].call", "$via.fetch(:rows)", "@@via[0].name", "Owner.config.name", "const_get(:NAME)", "Owner.const_get(name).first", "self.class.class_variable_get(:@@name)"].each { assert_equal [[nil, "last"]], passed("x.send(#{_1}, rows, :last)"), _1 }
+    ["name", "pick", "row.name", "@via.name", "self.name"].each { assert_empty passed("x.send(#{_1}, rows, :last)"), _1 }
     ["Store.send(Owner.pick, rows)", "rows.each(&Owner.pick)", "Shellwords.method(:split).to_proc"].each { assert_empty passed(_1), _1 }
   end
 

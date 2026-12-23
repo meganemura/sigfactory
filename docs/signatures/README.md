@@ -137,6 +137,23 @@ end
 
 `sigfactory untyped` names each method and variable that stays untyped and why. The types are kept in `.sigfactory/results.json` with a key of what they depend on: the facts, the app's own signature files, the `Steepfile`, the collection's lock, each checked file, and sigfactory's own code. A run with none of them changed asks the checker nothing. The file is a cache that git leaves out, as [the facts are](../commands/README.md#facts-in-git): without it, `sigfactory check --frozen` runs the rounds again and holds the committed signatures to what they give. Each round is one type check of every checked file, with Steep, also where scarp checks the code: scarp does not yet give the type of the write in `@x ||= value`, or say which overload an untyped argument chose. On two open-source Rails apps the rounds took 34 seconds (3 rounds) and 171 seconds (5 rounds).
 
+#### The premise on names that a library sends
+
+A method that something else may define again stays untyped, and a call by a name that the code computes may run a definer. One such call would leave every method of the app untyped, so sigfactory looks for the names that it can run:
+
+```ruby
+class Page
+  def self.load(rows, side) = rows.public_send(side)
+  def self.top(rows) = load(rows, :first)
+end
+```
+
+Every caller of `load` in the app writes `:first`, so the `public_send` counts for that name alone. A library can call `load` too, on the class of an object that it was handed. sigfactory reads the Ruby files of the bundle for such a call: one that writes `load`, or takes the name from a constant, a global, or a class variable. A library may also be handed the name `load` as an argument or in an object, or put it together while it runs, and no file shows such a call. For these the types from method bodies share one premise, named **library names**: such a call passes no other names for `side` than the app's own callers do.
+
+- **Where it is used.** `sigfactory assumed | grep "library names"` prints the line of each such call in the app, and how many types from method bodies may stand on them.
+- **What it is worth.** Copy the sentence into `config/sigfactory.rb` as `Sigfactory.does_not_hold "library names: ..."`. Each of these calls then counts for any name, and `sigfactory stats` before and after gives the number of typed calls that needed it.
+- **Where it does not hold.** Keep that line.
+
 ### Parameters with an interface of what the body asks
 
 With types from bodies on, `SIGFACTORY_INTERFACES=1` gives a parameter that has no type an RBS interface of the methods its body needs. It is off by default while it is on trial.
@@ -240,6 +257,35 @@ def generate!: (name: ::String, ?email: ::String?) ?{ (?) -> untyped } -> (::Cus
 - Any other caller that the checker refuses takes the type away and gets no line: one that may pass `nil`, one whose value has a type that may hold such a value, one in a test, and one whose exception the code around it takes.
 - In a project that is no Rails app nothing gets one, since the callers of a gem are not there to show where a library's signature refuses a value that runs.
 - `sigfactory rbs` prints how many there are, and `.sigfactory/results.json` gives the type with an `=` in front among what the parameter asks for.
+
+#### A value that an instance variable keeps
+
+```ruby
+class EmailSettings
+  def initialize(env) = @env = env
+  def from_address = @env["MAILER_FROM_ADDRESS"].presence
+end
+
+class ReceiptMailer < ApplicationMailer
+  def receipt(customer)
+    @customer = customer
+    mail(to: @customer.email)
+  end
+end
+```
+
+```rbs
+def initialize: (::Sigfactory::_Needs_index env) -> void
+def receipt: (::Sigfactory::_Needs_email customer) -> untyped
+```
+
+A read of the variable counts as a read of the parameter. There are three cases:
+
+- **The run that keeps the value also asks it**, as `receipt` does. It may ask through an `attr_reader`, through a method that it calls on itself, or through an object that it makes for one call, as in `Import::Avatar.new(user).attach`. This is the same statement as every other interface: a call with a value that lacks the method never comes back.
+- **No method of the class asks the variable for anything.** Then the parameter takes any value and gets the type of such a parameter: `top`, or the interface of the methods that every object answers, where a method calls one.
+- **Only another method of the object asks**, as `from_address` does. `EmailSettings.new(nil)` raises nothing, so this says less: an object made with such a value has a public method that never comes back. The interface holds what every run of each public method calls. `sigfactory check` never reports a call for it: a caller that may pass another value takes the interface away. `sigfactory rbs` prints how many there are, and `.sigfactory/results.json` marks them with `kept`.
+
+All of them need the write to be the only one that can reach the variable: in the class, in the classes above and below it, in the modules they mix in, by an attribute writer, and by a name that the code computes. Where a method other than `initialize` keeps the value, a read counts only until some other code has run, since that code may run the method again on the same object.
 
 #### A body that asks for more on some ways
 

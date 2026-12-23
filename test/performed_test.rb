@@ -116,6 +116,7 @@ class PerformedTest < Minitest::Test
                      "Record.perform" => "::Crate",
                      "Self.perform" => "::Crate",
                      "SetLater.perform" => "::Integer | ::String",
+                     "Task.perform" => "::Integer | ::String",
                      "TextLater.perform" => "::String",
                      "TextNow.perform" => "::ActiveSupport::SafeBuffer",
                      "Watched.perform" => "::Integer",
@@ -128,6 +129,7 @@ class PerformedTest < Minitest::Test
       # call on it counts for every job, and for every mailer.
       Probe.write(dir, "app/models/crate_lookup.rb", "class CrateLookup\n  def self.run(name) = name.constantize.perform_later(\"large\")\nend\n")
       assert_equal({ "SetLater.perform" => "::Integer | ::String",
+                     "Task.perform" => "::Integer | ::String",
                      "TextLater.perform" => "::String",
                      "mailer.labeled" => "::Integer | ::String" },
                    given(dir).reject { |_, type| type == "untyped" }.sort.to_h)

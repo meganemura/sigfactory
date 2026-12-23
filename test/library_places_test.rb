@@ -50,7 +50,7 @@ class LibraryPlacesTest < Minitest::Test
     assert_equal ["::String | ::_ToPath", "upcase"], found.sort
     assert_equal ["::String | ::_ToPath"], Sigfactory::Interfaces.taken(found)
 
-    decision = Sigfactory::Interfaces::Decision.new(owner: "Q", method: "m", parameter: "x", asks: found, passes: [], body: "interface", given: [], block: false, path: "q.rb", line: 2, reason: nil)
+    decision = Sigfactory::Interfaces::Decision.new(owner: "Q", method: "m", parameter: "x", asks: found, passes: [], body: "interface", given: [], block: false, path: "q.rb", line: 2, reason: nil, kept: false)
     refute Sigfactory::Interfaces.taken?(decision)
     refute Sigfactory::Interfaces.handed_on?(decision)
     assert Sigfactory::Interfaces.taken?(decision.with(asks: ["::Integer | ::String"]))

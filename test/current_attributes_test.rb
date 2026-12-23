@@ -55,7 +55,7 @@ class CurrentAttributesTest < Minitest::Test
     assert_includes decide([typed, call("shopper=", "untyped", reached: [], kind: "untyped", line: 9)]).first.last, "could not resolve the call"
     assert_includes decide([typed, call("set", "::Hash[::Symbol, ::Customer]", reached: ["::Current.set"])]).first.last, "by key"
     assert_includes decide([call("shopper=", "untyped", reached: ["::Current.shopper="])]).first.last, "is untyped"
-    named = P::Name.new(path: "lib/tasks/seed.rake", line: 2, owner: nil, name: "shopper=", how: "symbol", passes: nil)
+    named = P::Name.new(path: "lib/tasks/seed.rake", line: 2, owner: nil, name: "shopper=", how: "symbol", passes: nil, around: [])
     assert_includes decide([typed], [named]).first.last, "something may write it by that name"
     assert_includes decide([typed], attribute: attribute(open: "Current defines shopper= itself")).first.last, "defines shopper= itself"
     assert_includes decide([]).first.last, "no call the checker read writes shopper"
