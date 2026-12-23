@@ -131,6 +131,7 @@ module Sigfactory
 
     # @rbs @unheld: String?
     # @rbs @closed_world: bool
+    # @rbs @library_names: bool
     # @rbs @hypotheses: Array[String]
     # @rbs @closed_world_unread: Hash[String, String]?
     # @rbs @other_texts: Hash[String, String]?
@@ -160,12 +161,15 @@ module Sigfactory
       @hypotheses = [] #: Array[String]
       # Research: the closed-world rule for public parameters (Parameters.decide_public).
       @closed_world = ENV["SIGFACTORY_CLOSED_WORLD"] == "1" #: bool
+      # Whether the premise of GivenNames#sent holds in the app.
+      @library_names = true #: bool
       config = File.join(@root, Init::CONFIG)
       return unless File.file?(config)
 
       withdrawn = Plain.withdrawn(File.read(config, encoding: "UTF-8"))
       @closed_world &&= !withdrawn.any? { _1.last == Parameters::CLOSED_WORLD }
-      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD])
+      @library_names = withdrawn.none? { _1.last == GivenNames::PREMISE }
+      @contracts, unknown = Contracts.withdraw(contracts, withdrawn.map(&:last) - [Parameters::CLOSED_WORLD, GivenNames::PREMISE])
       line = withdrawn.find { unknown.include?(_1.last) }&.first
       @unheld = "config/sigfactory.rb:#{line}: no type sigfactory ships assumes #{unknown.first.inspect}; copy the sentence from sigfactory assumed" if line
     rescue Plain::Unreadable => e
@@ -391,7 +395,9 @@ module Sigfactory
     def library(facts, read)
       lock = File.join(@root, "Gemfile.lock")
       unread = facts.templates.reject(&:code).map { File.join(@root, _1.path) }.select { File.file?(_1) }
-      Assigned.library(facts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, unread.map { File.read(_1, encoding: "UTF-8").scrub }, left_out(read + facts.templates.map(&:path)))
+      found = Assigned.library(facts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, unread.map { File.read(_1, encoding: "UTF-8").scrub }, left_out(read + facts.templates.map(&:path)))
+      # A method whose callers are not known gives its sends any name.
+      @library_names ? found : found.with(callers: {})
     end
 
     # Whether a gem holds a native extension, whose code defines methods
@@ -1682,6 +1688,17 @@ module Sigfactory
         kept = @known_names = [facts, checked.sort, !declared.nil?, known_names(checked, facts, declared)]
       end
       GivenNames.knowing(kept[3], &)
+    end
+
+    # The place of each send that counts for the names of the app's own
+    # callers alone (GivenNames::PREMISE).
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    #: (Array[String], Facts, Declarations) -> Array[[String, Integer]]
+    def named_sends(checked, facts, declared)
+      sent = knowing(checked, facts, declared) { GivenNames.known.sent }
+      sent.flat_map { |path, (text, names)| names.keys.map { |offset| [path, text.byteslice(0, offset).to_s.count("\n") + 1] } }.uniq.sort #: Array[[String, Integer]]
     end
 
     # A text that does not parse, or a template of which no one reads the

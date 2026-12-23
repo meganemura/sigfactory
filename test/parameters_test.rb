@@ -181,6 +181,47 @@ class ParametersTest < Minitest::Test
     ['c.instance_eval("unstow(5)")', "c.instance_eval { size }", 'puts("x = stow(5)")'].each { |text| assert_equal({ "item" => "::Integer" }, decide(method, [call], P.names_in(PATH, text)), text) }
   end
 
+  # Code in a string may take the name from a value too, on self or on any
+  # other object, and it may not parse where it stands.
+  def test_a_string_run_as_code_that_computes_a_name_opens_every_method
+    reason = { "item" => "the string run as code at app/models/crate.rb:1 may call it, so sigfactory leaves its parameters untyped" }
+    ["send(name, 5)", "other.send(name, 5)", "public_send(:send, name, 5)", "method(name).call(5)", "alias_method(:other, name)", "public(*names)", "eval(code)",
+     "send(%(st\#{:ow}), 5)", "[5].each(&name)", "def map(&) = other.instance_exec(&)", "if size"].each do |code|
+      assert_equal reason, decide(method, [call], P.names_in(PATH, "Crate.class_eval(#{code.dump})")), code
+    end
+    ["send(:size, 5)", "other.public_send(:size)", "[5].each(&:size)", "public :size"].each do |code|
+      assert_equal({ "item" => "::Integer" }, decide(method, [call], P.names_in(PATH, "Crate.class_eval(#{code.dump})")), code)
+    end
+  end
+
+  # The name of a writer is no word of the code that calls it.
+  def test_a_string_run_as_code_that_writes_opens_the_writer
+    writer = method("item=")
+    names = ->(code) { P.names_in(PATH, "Crate.class_eval(#{code.dump})").select { _1.how == "run" }.map(&:name) }
+    ["self.item = 5", "self.item ||= 5", "self.item &&= 5", "self.item += 5", "self.item, size = 5, 1", "for self.item in [5] do end", "begin; go; rescue => self.item; end"].each do |code|
+      assert_includes names.(code), "item=", code
+      assert_equal "the string run as code at app/models/crate.rb:1 may call it", P.in_a_string(writer, P.names_in(PATH, "Crate.class_eval(#{code.dump})")), code
+    end
+    refute_includes names.("self.item"), "item="
+    assert_includes names.("self[1] ||= 5"), "[]="
+  end
+
+  # A class that the string makes calls the initialize above it with super.
+  def test_a_string_run_as_code_that_calls_super_opens_initialize
+    built = method("initialize")
+    found = P.names_in(PATH, "eval(#{"class Box < Crate\n  def initialize(item) = super(5)\nend".dump})")
+    assert_equal "the string run as code at app/models/crate.rb:1 may call it", P.in_a_string(built, found)
+    assert_nil P.in_a_string(built, P.names_in(PATH, "eval(\"class Box < Crate; end\")"))
+  end
+
+  # A file whose calls the checker did not answer spells a writer without
+  # its sign.
+  def test_an_unread_file_that_spells_a_writer_opens_it
+    writer = method("item=")
+    assert_equal "lib/x.rb names it, and the checker gave no answer for that file, so sigfactory leaves its parameters untyped", P.unread(writer, P.words("lib/x.rb" => "self.item = 5"))
+    assert_nil P.unread(writer, P.words("lib/x.rb" => "self.size = 5"))
+  end
+
   # An iterator of the checked code's own may run its block on any object.
   def test_a_block_of_an_iterator_the_code_defines_opens_it
     text = "class Other\n  def go(c) = c.map { stow(5) }\n  def map(&) = instance_exec(&)\nend"
