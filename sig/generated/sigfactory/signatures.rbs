@@ -2168,6 +2168,14 @@ module Sigfactory
       # : (String, bool, String) -> String?
       def late: (String, bool, String) -> String?
 
+      # Where code that runs after the boot may give a class a method of the
+      # name (Workspace#replaced_readers), nil where none does.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # : (String, bool, String) -> String?
+      def replaced_at: (String, bool, String) -> String?
+
       # The class of the endpoints that run the block or the def which
       # opens at a line of a file, nil where none does.
       # @rbs path: String

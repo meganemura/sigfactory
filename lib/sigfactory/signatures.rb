@@ -2448,9 +2448,9 @@ module Sigfactory
       def form_attributes
         broken = forms_unread unless @form_attributes
         @form_attributes ||= (@facts.forms || []).flat_map do |form|
-          between = %w[attribute _write_attribute].filter_map { late(form.name, false, _1) }.first
+          between = %w[attribute _write_attribute].filter_map { replaced_at(form.name, false, _1) }.first
           form.attributes.filter_map do |attribute|
-            place = between || late(form.name, false, attribute.name)
+            place = between || replaced_at(form.name, false, attribute.name)
             names = attribute.reads.to_s.scan(/::([A-Z]\w*)/).flatten
             unknown = names.find { !known?(_1) }
             reason = attribute.reason || broken #: String?
@@ -2487,7 +2487,7 @@ module Sigfactory
       # sits on a method of the name, nil where none does.
       # @rbs name: String
       #: (String) -> String?
-      def graphql_late(name) = (@facts.graphql&.family || []).lazy.filter_map { |owner| late(owner, false, name) || late(owner, true, name) }.first
+      def graphql_late(name) = (@facts.graphql&.family || []).lazy.filter_map { |owner| replaced_at(owner, false, name) || replaced_at(owner, true, name) }.first
 
       # The type of each argument, by the class or module and the method
       # that takes it: `resolve`, or the reader's own name.
@@ -2538,7 +2538,7 @@ module Sigfactory
         if reader
           return "#{found.(GraphqlUses::INPUTS)} may make or write an input object itself" if found.(GraphqlUses::INPUTS)
 
-          place = [row.name, "[]", "initialize"].filter_map { late(row.owner, false, _1) }.first
+          place = [row.name, "[]", "initialize"].filter_map { replaced_at(row.owner, false, _1) }.first
           return place && "#{place} may give the argument another reader after the boot"
         end
         if (place = found.("#{GraphqlUses::RESOLVE} #{row.name}") || found.("#{GraphqlUses::RESOLVE} #{GraphqlUses::ANY}"))
@@ -3775,13 +3775,21 @@ module Sigfactory
       # @rbs name: String
       #: (String, bool, String) -> String?
       def late(owner, singleton, name)
-        place = @late["#{owner}#{SINGLETON if singleton}"]&.find { _1.first.match?(name) }&.last
+        place = replaced_at(owner, singleton, name)
         return "#{place} may give it another body after the boot" if place
 
         names = @below[[owner, singleton]] or return
         below = names[name] || names[nil]
         "#{below}, a model below it, may answer it another way" if below
       end
+
+      # Where code that runs after the boot may give a class a method of the
+      # name (Workspace#replaced_readers), nil where none does.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      #: (String, bool, String) -> String?
+      def replaced_at(owner, singleton, name) = @late["#{owner}#{SINGLETON if singleton}"]&.find { _1.first.match?(name) }&.last
 
       # The class of the endpoints that run the block or the def which
       # opens at a line of a file, nil where none does.
