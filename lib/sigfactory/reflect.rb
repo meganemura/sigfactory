@@ -7313,7 +7313,9 @@ def self.check_scripts = @check_scripts
       #: (untyped, Array[String], ?wrapped: bool) -> String?
       def displacing(method, gems, wrapped: true)
         require_relative "hands_on"
-        folders = [*gems.filter_map { gem_folder(_1) }, "#{Reflect.real(RbConfig::CONFIG.fetch("rubylibdir"))}/"]
+        # Psych is Ruby's own YAML also where the bundle holds a newer one. It
+        # gives every class a `yaml_tag`.
+        folders = [*[*gems, "psych"].filter_map { gem_folder(_1) }, "#{Reflect.real(RbConfig::CONFIG.fetch("rubylibdir"))}/"]
         name = method.name.to_s
         while method
           file, line = method.source_location

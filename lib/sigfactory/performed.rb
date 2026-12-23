@@ -118,6 +118,12 @@ module Sigfactory
     # What gives the class itself, so that code may keep it.
     ITSELF = %i[tap then yield_self itself dup clone].to_set.freeze #: Set[Symbol]
 
+    # The calls of a schema, as Rails writes them.
+    TABLE_CALLS = %i[create_table create_virtual_table create_enum create_schema enable_extension add_foreign_key].freeze #: Array[Symbol]
+    COLUMN_CALLS = %i[bigint binary blob bit boolean box check_constraint cidr citext column date datetime decimal enum exclusion_constraint float foreign_key hstore index inet
+                      integer interval json jsonb macaddr numeric point primary_key string text time timestamp timestamptz tsvector unique_constraint uuid
+                      virtual xml].freeze #: Array[Symbol]
+
     # The namespaces, whose parts a class that includes one names by the last
     # part alone.
     NAMESPACES = %w[ActiveJob ActionMailer AbstractController GlobalID].freeze #: Array[String]
@@ -952,9 +958,31 @@ module Sigfactory
     #: (String, String) -> Text
     def scan(path, text)
       found = Text.new(sites: {}, handed: [], uses: [], quiet: [], helped: [], stubbed: [], strings: [], codes: [], performs: [], opened: [], held: [], mixed: [], added: [], module_defs: [], loose: [], aimed: [], lent: [], built: Set.new, kept: [], passed: Set.new, valued: [], made: [], defines: Set.new, reruns: [])
-      walk(Prism.parse(text).value, nil, Frame.new(nesting: [], kind: "top", me: false, body: true, block: false, own: false, late: false, fresh: false, setup: nil, jobs: [], call: nil, to: nil, scopes: []), path, text.include?("and_wrap_original"), found)
+      tree = Prism.parse(text).value
+      return found if schema?(tree)
+
+      walk(tree, nil, Frame.new(nesting: [], kind: "top", me: false, body: true, block: false, own: false, late: false, fresh: false, setup: nil, jobs: [], call: nil, to: nil, scopes: []), path, text.include?("and_wrap_original"), found)
       found.kept.each { |local, line| found.loose << line if found.passed.include?(local) }
       found
+    end
+
+    # Whether a text is a schema as Rails writes one, whose strings name
+    # tables and columns: a table of a queue has a column "arguments".
+    # @rbs tree: Prism::ProgramNode
+    #: (Prism::ProgramNode) -> bool
+    def schema?(tree)
+      call = tree.statements.body.first
+      return false unless tree.statements.body.size == 1 && call.is_a?(Prism::CallNode) && call.name == :define && call.block.is_a?(Prism::BlockNode)
+      return false unless call.receiver&.slice.to_s.match?(/\A(?:::)?ActiveRecord::Schema(?:\[[\d.]+\])?\z/)
+
+      left = [call.block] #: Array[Prism::Node]
+      left.all? do |node|
+        left.concat(node.compact_child_nodes)
+        case node
+        when Prism::CallNode then node.receiver.nil? ? TABLE_CALLS.include?(node.name) : node.receiver.is_a?(Prism::LocalVariableReadNode) && COLUMN_CALLS.include?(node.name)
+        else !constant?(node) && !node.is_a?(Prism::DefNode) && !node.is_a?(Prism::SingletonClassNode) && !node.is_a?(Prism::ClassNode) && !node.is_a?(Prism::ModuleNode)
+        end
+      end
     end
 
     # @rbs node: Prism::Node
@@ -982,7 +1010,10 @@ module Sigfactory
         walk(node.body, node, inner, path, wraps, found) if node.body
         return
       when Prism::SingletonClassNode
-        found.added << ["other", [], line] unless constant?(node.expression) || node.expression.is_a?(Prism::SelfNode) || boot?(path, frame)
+        unless constant?(node.expression) || node.expression.is_a?(Prism::SelfNode) || boot?(path, frame)
+          inside = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body]
+          inside.each { |each| found.added << (each.is_a?(Prism::DefNode) && each.receiver.nil? ? ["method", [each.name.to_s], line] : ["other", [], line]) }
+        end
         frame = frame.with(me: false, body: false)
       when Prism::DefNode
         found.defines << node.name

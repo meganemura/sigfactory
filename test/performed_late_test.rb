@@ -63,7 +63,9 @@ class PerformedLateTest < Minitest::Test
     ["any.define_method(any) { 1 }", []],
     ["any.send(:define_method, any) { 1 }", []],
     ["any.send(:remove_method, :deserialize)", []],
-    ["class << any\n      def weigh = 1\n    end", []],
+    ["class << any\n      def find(*) = 1\n    end", []],
+    ["class << any\n      include Unknown\n    end", []],
+    ["class << any\n      def weigh = 1\n      alias find weigh\n    end", []],
     ["Object.const_set(:PackJob, any)", []],
     ["def Crate.find(*) = any", %w[PackJob PackMailer]],
     ["ApplicationRecord.extend(Wide)", %w[PackJob PackMailer]],
@@ -93,6 +95,7 @@ class PerformedLateTest < Minitest::Test
     "any.define_singleton_method(:weigh) { 1 }",
     "any.instance_exec(1) { |one| weigh(one) }",
     "any.prepend(\"wide\")",
+    "class << any\n      def weigh = 1\n    end",
     "Crate.define_singleton_method(:weigh) { 1 }",
     "Crate.singleton_class.remove_method(:weigh)",
     "ActiveRecord::Tasks::DatabaseTasks.singleton_class.prepend(Wide)",
@@ -199,6 +202,17 @@ class PerformedLateTest < Minitest::Test
     load = "Dir[\"app/overrides/*.rb\"].each { load _1 }"
     assert_equal TYPED, types(sender.merge("config/application.rb" => "Rails.application.config.to_prepare do\n  #{load}\nend\n"))
     assert_empty types(sender.merge("config/application.rb" => "Bus.on do\n  #{load}\nend\n")).compact
+  end
+
+  # The table of a queue has a column of the name.
+  def test_a_schema_that_names_a_column_arguments
+    sender = { "app/models/sender.rb" => format(SENDER, "") }
+    schema = "ActiveRecord::Schema[8.1].define(version: 1) do\n  create_table \"jobs\", force: :cascade do |t|\n    t.text \"arguments\"\n    t.index [\"arguments\"], name: \"by\"\n  end\n%send\n"
+    assert_equal TYPED, types(sender.merge("db/queue_schema.rb" => schema.sub("%s", "")))
+    ["  any.first.send(\"arguments\")\n", "  run(\"arguments\")\n", "  def weigh = 1\n"].each do |line|
+      refute_equal TYPED, types(sender.merge("db/queue_schema.rb" => schema.sub("%s", line))), line
+    end
+    refute_equal TYPED, types(sender.merge("db/queue_schema.rb" => schema.sub("%s", "") + "ActiveJob::Base.prepend(Wide)\n"))
   end
 
   # A change counts whatever else its file says.

@@ -104,6 +104,11 @@ module Sigfactory
     # What gives the class itself, so that code may keep it.
     ITSELF: Set[Symbol]
 
+    # The calls of a schema, as Rails writes them.
+    TABLE_CALLS: Array[Symbol]
+
+    COLUMN_CALLS: Array[Symbol]
+
     # The namespaces, whose parts a class that includes one names by the last
     # part alone.
     NAMESPACES: Array[String]
@@ -617,6 +622,12 @@ module Sigfactory
     # @rbs text: String
     # : (String, String) -> Text
     def scan: (String, String) -> Text
+
+    # Whether a text is a schema as Rails writes one, whose strings name
+    # tables and columns: a table of a queue has a column "arguments".
+    # @rbs tree: Prism::ProgramNode
+    # : (Prism::ProgramNode) -> bool
+    def schema?: (Prism::ProgramNode) -> bool
 
     # @rbs node: Prism::Node
     # @rbs parent: Prism::Node?
