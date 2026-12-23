@@ -68,6 +68,8 @@ class LibraryPlacesTest < Minitest::Test
     refute takes?("tag(name: x)")
     refute takes?("keep(1, x)")
     refute takes?("keep([x])")
+    # As a key it is no value of the keyword's.
+    refute takes?("tag(x => 1)")
     refute takes?("digest(x)")
     refute takes?("other(x)")
   end
@@ -91,10 +93,12 @@ class LibraryPlacesTest < Minitest::Test
     assert_equal Set["to_s"], needs.some("::Q#m", 0).fetch(:value)
   end
 
-  def element(body, tag: ["::ActionView::Helpers::TagHelper#tag"], own: [])
+  def element(body, tag: ["::ActionView::Helpers::TagHelper#tag"], own: [], text: "")
     call = Prism.parse(body).value.statements.body.first
+    texts = { "r.rb" => text }
+    replaced = Sigfactory::Interfaces.replaced_on(%w[ActionView::Helpers::TagHelper::TagBuilder Object BasicObject], Sigfactory::Redefined.definitions(texts), texts, Shop.facts.namespaces)
     targets = ->(_, each) { each.name == :tag ? tag : own }
-    Sigfactory::Interfaces.elements(targets, { "q.rb" => body }, ->(name) { name == "to_query" }).call("q.rb", call)
+    Sigfactory::Interfaces.elements(targets, { "q.rb" => body }, ->(name) { name == "to_query" }, replaced).call("q.rb", call)
   end
 
   def test_the_element_that_a_call_on_tag_makes
@@ -105,6 +109,14 @@ class LibraryPlacesTest < Minitest::Test
     assert_empty element("tag.div", tag: ["::Order#tag"])
     assert_empty element("tag.div", tag: ["::ActionView::Helpers::TagHelper#tag", "::Order#tag"])
     ["tag(:br).div", "order.tag.div", "tag.to_query(1)", "tag.attributes(id: 1)", "tag.content_tag_string(1)", "tag.div(TagBuilder)", "label.div"].each { assert_empty element(_1), _1 }
+  end
+
+  # An element that the app's own text writes, and another body for what the
+  # builder runs, may ask an attribute for more.
+  def test_an_element_that_the_app_writes_itself
+    ["view.tag.class.class_eval { def card(title:) = title.name }", "t = tag\ndef t.card(title:) = title.name", "tag.define_singleton_method(:card) { |title:| title.name }",
+     "view.tag.class.class_eval { def content_tag_string(_, _, o, *) = o.first.last.name }", "module MoreEscape\n  def unwrapped_html_escape(s) = s.name\nend\nERB::Util.singleton_class.prepend(MoreEscape)"].each { assert_empty element("tag.card(title: 1)", text: _1), _1 }
+    ["class Order\n  def card(title:) = title.name\nend", "view.tag.class.class_eval { def other(title:) = title.name }"].each { refute_empty element("tag.card(title: 1)", text: _1), _1 }
   end
 
   # Ruby's own rows, on the Ruby that runs this: an object with no method

@@ -2675,6 +2675,14 @@ module Sigfactory
       # : (String, Array[Facts::View]) -> String
       def common_view: (String, Array[Facts::View]) -> String
 
+      # The parameters of a method of helper_method's in the views: those
+      # that its module is written with, where the same module is the first
+      # to answer the name in each of them, else what the app shows.
+      # @rbs method: Facts::Method
+      # @rbs views: Array[Facts::View]
+      # : (Facts::Method, Array[Facts::View]) -> String
+      def helper_parameters: (Facts::Method, Array[Facts::View]) -> String
+
       # The route helper modules the owner of a view includes: a
       # controller has the path and url helpers, a mailer the url ones.
       # @rbs view: Facts::View
@@ -2687,8 +2695,9 @@ module Sigfactory
       # @rbs helpers: Array[String]
       # @rbs given: Array[Facts::Method]
       # @rbs routes: Array[String]
-      # : (String, Array[String], Array[Facts::Method], Array[String]) -> String
-      def view_class: (String, Array[String], Array[Facts::Method], Array[String]) -> String
+      # @rbs views: Array[Facts::View]
+      # : (String, Array[String], Array[Facts::Method], Array[String], Array[Facts::View]) -> String
+      def view_class: (String, Array[String], Array[Facts::Method], Array[String], Array[Facts::View]) -> String
 
       # The options set on Rails.application.config, a reader and a writer
       # each, untyped: Rails answers them by method_missing, and what each

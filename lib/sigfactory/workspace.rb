@@ -4476,7 +4476,8 @@ module Sigfactory
       marked = hand ? handed.marked(known) : [] #: Array[Interfaces::Decision]
       handed.hear(check.call(decisions.with(interfaces: marked)).fetch(1)) unless marked.empty?
       listed = LibraryPlaces.new(LibraryPlaces::RUBY + Contracts.places(@contracts, facts.bodies).reject { |row| row.calls.any? { replaced.call(_1.to_sym) } })
-      targets = Interfaces.elements(targets, whole, known.everyone)
+      builds = Interfaces.replaced_on(["ActionView::Helpers::TagHelper::TagBuilder", "Object", "BasicObject"], definitions, whole, facts.namespaces)
+      targets = Interfaces.elements(targets, whole, known.everyone, builds)
       library = ->(key, place) { listed.at(key, place) } #: ^(String, Needs::place) -> LibraryPlaces::Place?
       stored = stored(keeping, methods_of, targets, writer, whole)
       told = Interfaces.narrowed(calls, doubted)
@@ -4601,7 +4602,7 @@ module Sigfactory
       objects = Workspace.on_objects(whole)
       found.select do |each, takes|
         owner, side, name = takes.rpartition(/[.#]/)
-        next false if objects.intersect?(Set[each.to, each.name, name.to_s])
+        next false if objects.intersect?(Set[nil, each.to, each.name, name.to_s])
 
         own = writer.defines?(owner.delete_prefix("::"), side == ".", name) ? 1 : 0
         writes.givers(each.owner, each.to, false).zero? && writes.givers(each.owner, each.name, false) <= 1 && writes.givers(owner, name, side == ".") <= own
@@ -4624,9 +4625,12 @@ module Sigfactory
         takes = plain.include?(key) ? writer.helper_takes(target.fetch(0).delete_prefix("::"), target.fetch(1)) : nil
         found[key] = takes if takes && plain.include?([takes.rpartition("#").fetch(0), target.fetch(1)])
       end
-      return {} if found.empty?
+      return {} if found.empty? || Workspace.other_controller?(whole)
 
-      writes = Workspace.writes_among(Redefined.definitions(whole), writer, facts)
+      definitions = Redefined.definitions(whole)
+      return {} if definitions.any? { |each| each.names&.any? { _1 === "controller" } }
+
+      writes = Workspace.writes_among(definitions, writer, facts)
       objects = Workspace.on_objects(whole)
       found.reject do |(helpers, name), takes|
         controller = forwards.fetch([helpers, name]).fetch(0)
@@ -4635,9 +4639,17 @@ module Sigfactory
         # views' module too: that body takes the same.
         owner = takes.rpartition("#").fetch(0)
         own = facts.namespace(owner.delete_prefix("::"))&.kind == "module" ? 1 : 0
-        objects.include?(name) || writes.givers(helpers, name, false) > own || [owner, *family].any? { writes.givers(_1, name, false) > 1 }
+        objects.intersect?(Set[nil, name]) || writes.givers(helpers, name, false) > own || [owner, *family].any? { writes.givers(_1, name, false) > 1 }
       end
     end
+
+    # Whether a text may give a view another controller than the one that
+    # made it, or mix a controller's module of helper methods into another
+    # class. A plain word is enough: a text of an app names neither for
+    # anything else.
+    # @rbs whole: Hash[String, String]
+    #: (Hash[String, String]) -> bool
+    def self.other_controller?(whole) = whole.each_value.any? { _1.match?(/\bassign_controller\b|\.controller\s*=(?![=~>])|\bcontroller=|@_controller\b|\bHelperMethods\b|\b_helpers\b/) }
 
     # The definitions, asked by the class they may reach.
     # @rbs definitions: Array[Redefined::Definition]
@@ -4649,9 +4661,9 @@ module Sigfactory
     end
 
     # The names of the methods that code gives one object, which answer ahead
-    # of its class's own.
+    # of its class's own, and nil where a text does not write such a name.
     # @rbs whole: Hash[String, String]
-    #: (Hash[String, String]) -> Set[String]
+    #: (Hash[String, String]) -> Set[String?]
     def self.on_objects(whole) = whole.values.flat_map { AssociationWrites.on_objects(_1) }.to_set
 
     # Why the rests of each delegate that takes no other method's

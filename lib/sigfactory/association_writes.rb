@@ -67,11 +67,13 @@ module Sigfactory
 
     # The names that a text gives a method on one object: a `def self.tag` or a
     # `class << self` in a block or in another def, where self is the object
-    # that the code runs on, and a `def order.tag` anywhere.
+    # that the code runs on, a `def order.tag` anywhere, and what
+    # define_singleton_method makes, called or named. nil among them is a
+    # name that the text does not write.
     # @rbs text: String
-    #: (String) -> Array[String]
+    #: (String) -> Array[String?]
     def self.on_objects(text)
-      found = [] #: Array[String]
+      found = [] #: Array[String?]
       queue = [[Prism.parse(text).value, false, false]] #: Array[[Prism::node, bool, bool]]
       while (entry = queue.pop)
         node, inside, opened = entry
@@ -84,11 +86,28 @@ module Sigfactory
         when Prism::SingletonClassNode then opened = one.(node.expression)
         when Prism::ClassNode, Prism::ModuleNode then opened = false
         when Prism::BlockNode, Prism::LambdaNode then inside = true
+        when Prism::CallNode
+          given = node.arguments&.arguments || [] #: Array[Prism::node]
+          if node.name == ONE_OBJECT
+            found << written(given.first) if (receiver = node.receiver) ? one.(receiver) : inside
+          elsif (at = given.index { written(_1) == ONE_OBJECT.to_s })
+            # `send(:define_singleton_method, :tag)` names it, and a method
+            # object may be called with any name.
+            found << written(given[at + 1])
+          end
         end
         node.compact_child_nodes.each { queue << [_1, inside, opened] }
       end
       found
     end
+
+    # The method of Ruby's that gives one object a method.
+    ONE_OBJECT = :define_singleton_method #: Symbol
+
+    # The name that a symbol or a string writes, or nil.
+    # @rbs node: Prism::node?
+    #: (Prism::node?) -> String?
+    def self.written(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil
 
     # models gives each model's belongs_to associations with the class each
     # takes, and columns the names whose writers Active Record makes for it,
