@@ -179,6 +179,14 @@ entity が expose する名前はオブジェクトのメソッドでなけれ�
 たとえば、`OrderEntity` は `nmae` を expose しているが `Order` にそのメソッドはない、と指摘します。
 既定ではオフです。
 
+`Sigfactory.active_model_type_attributes = true` は、フォームオブジェクトのようにテーブルを持たないクラスの属性に、`ActiveModel::Attributes` の宣言から型をつけます。
+`attribute :quantity, :integer` があれば `quantity` は `Integer` か nil になり、変換できない値を渡す `form.quantity = Date.today` は検査の行になります。
+型がつくのは整数、浮動小数点数、10 進数、真偽値、文字列です。
+日付と時刻は、知らない値を変換せずにそのまま返すので、型なしのままです。
+起動のあとに動くコードが属性を宣言し直したり、変換を通さずに値を書いたりするかもしれないときも型なしのままで、その行は `sigfactory untyped` が示します。
+この型には前提が 1 つあり、`sigfactory assumed` が表示します。フォームに渡る値は Ruby 自身のクラスと同じように変換できる、という前提です。
+既定ではオフです。
+
 `Sigfactory.check_config = true` は、通常の検査に `config/` 以下の Ruby ファイルを加えます。
 `routes.rb` と `sigfactory.rb` は除きます。両方を有効にしても各ファイルを読むのは一度です。
 `check_config` を有効にして、起動したアプリが確認済みのメソッドを継承しているときは、

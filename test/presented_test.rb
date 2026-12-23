@@ -12,13 +12,13 @@ class PresentedTest < Minitest::Test
 
   def read(name, type = nil, using: nil) = Sigfactory::Facts::EntityRead.new(name: name, using: using, type: type, record: false)
 
-  # The message that is left of a refusal at the start of the text, nil
-  # where it is dropped.
+  # The message that is left of a refusal at the first present of the text,
+  # nil where it is dropped. The checker counts its column in characters.
   def said(text, object: "::Order", receiver: "::Grape::Endpoint", reads: [read("sum"), read("nmae")], id: REFUSED.id, others: {}, answering: [], queried: [])
     facts = Shop.facts.with(endpoints: Sigfactory::Facts::Endpoints.new(helpers: [], places: [], files: [], scopes: [], inputs: [], entities: [], answering: answering))
     argument = Sigfactory::Argument.new(keyword: nil, symbol: nil, type: object, at: [1, 8], value_at: [1, 8], inside: [])
     call = Sigfactory::Call.new(method: "present", receiver: receiver, arguments: [argument])
-    Sigfactory::Presented.of([[REFUSED.with(id: id), call]], text, { "Entities::OrderEntity" => reads, **others }, facts, -> { Sigfactory::QueryNames.of(queried, facts) }).dig(0, 0)&.message
+    Sigfactory::Presented.of([[REFUSED.with(id: id, column: text.index(/(?:self\.)?present/) || 0), call]], text, { "Entities::OrderEntity" => reads, **others }, facts, -> { Sigfactory::QueryNames.of(queried, facts) }).dig(0, 0)&.message
   end
 
   def test_a_call_that_names_the_entity_is_said_in_its_words
@@ -28,6 +28,14 @@ class PresentedTest < Minitest::Test
     assert_equal expected, said("present orders, with: Entities::OrderEntity", object: "::Array[::Order]")
     assert_equal expected, said("present order, with: Entities::OrderEntity", object: "(::Order | nil)")
     assert_equal expected, said("present order, with: Entities::OrderEntity", receiver: "::Sigfactory::Endpoints::Route1")
+  end
+
+  # A letter of three bytes in front of the call is one column.
+  def test_a_call_behind_text_that_is_not_ascii
+    expected = "`Entities::OrderEntity` exposes `sum`, `nmae`, but `Order` has no such method"
+    assert_equal expected, said("\"注文\"; present order, with: Entities::OrderEntity")
+    assert_equal expected, said("\"注文\"; present order, with: Entities::OrderEntity; present order, with: Other")
+    assert_nil said("\"#{"注" * 20}\"; present order, with: Other; present order, with: Entities::OrderEntity")
   end
 
   def test_a_name_the_record_answers_is_not_named

@@ -103,19 +103,20 @@ module Sigfactory
     # block, by where it opens, the keys with their types, and for a key or
     # a whole block that has none, the reason. Where several endpoints run
     # one block, as a mounted API's do, a key has the type all of them give.
+    # Only the code that an endpoint runs is asked here: what any other text
+    # of the app writes is Workspace#changed_params's to say on each run.
     # @rbs root: String
     #: (String) -> Array[Hash[Symbol, untyped]]
     def self.inputs(root)
       return [] unless defined?(::Grape::Endpoint) && defined?(::Grape::API)
 
       require_relative "endpoint_params"
-      elsewhere = writes_elsewhere(root)
       found = {} #: Hash[[String, Integer], Array[Hash[Symbol, untyped]]]
       ObjectSpace.each_object(Object.const_get("Grape::Endpoint")) do |endpoint|
         next unless endpoint.inheritable_setting
 
         place = place(endpoint.source, root) or next
-        (found[place] ||= []) << input(endpoint, elsewhere)
+        (found[place] ||= []) << input(endpoint)
       end
       found.sort_by(&:first).map do |(path, line), each|
         reasons = each.filter_map { _1[:reason] } #: Array[String?]
@@ -128,9 +129,8 @@ module Sigfactory
     # What one endpoint gives its block: the reason nothing has a type, or
     # its params.
     # @rbs endpoint: untyped
-    # @rbs elsewhere: Hash[String, String]
-    #: (untyped, Hash[String, String]) -> Hash[Symbol, untyped]
-    def self.input(endpoint, elsewhere)
+    #: (untyped) -> Hash[Symbol, untyped]
+    def self.input(endpoint)
       setting = settings(endpoint)
       modules = setting.fetch(:helpers).flat_map(&:ancestors).uniq
       reason = unlike(endpoint, setting, modules)
@@ -141,7 +141,7 @@ module Sigfactory
       return { reason: "#{other.fetch(:name) || "a validator with no name"} may write any param", params: [] } if other
 
       after = [endpoint.source, *setting.fetch(:after)].map { code_place(_1) } + helper_places(modules) + added_places(endpoint.class)
-      written = elsewhere.merge(writes(after))
+      written = writes(after)
       # A key that a filter writes before the check is converted with the
       # rest. An object that it keeps can be written after the check too.
       before = writes(setting.fetch(:before).map { code_place(_1) })
@@ -292,17 +292,6 @@ module Sigfactory
       end
     end
 
-    # The keys that the app's files write on the params of another object.
-    # @rbs root: String
-    #: (String) -> Hash[String, String]
-    def self.writes_elsewhere(root)
-      none = {} #: Hash[String, String]
-      apis = ObjectSpace.each_object(Object.const_get("Grape::API").singleton_class).filter_map { |api| MODULE_NAME.bind_call(api) }.filter_map { |name| Object.const_source_location(name)&.first&.delete_prefix("#{root}/") }.to_set
-      Dir.glob("{app,lib,config}/**/*.rb", base: root).sort.reduce(none) do |all, path|
-        reading(File.join(root, path)).writes_on_others(bare: !path.start_with?("app/controllers/") && !apis.include?(path)).transform_values { "#{path}:#{_1}" }.merge(all)
-      end
-    end
-
     # A file, read once for all the endpoints that run code of it. One that
     # cannot be read may write any param (EndpointParams#writes).
     # @rbs path: String
@@ -348,7 +337,7 @@ module Sigfactory
     # on every endpoint, by reopening Grape::Endpoint or including a module
     # in it. A method that Forwardable makes calls the one method its
     # statement names, and Grape has such methods of its own: the statement
-    # is in the text that writes_elsewhere reads.
+    # is in a text that Workspace#changed_params reads.
     # @rbs endpoint: untyped
     #: (untyped) -> Array[[String, Integer]?]
     def self.added_places(endpoint)
