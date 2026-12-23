@@ -88,6 +88,7 @@ module Sigfactory
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @in_place: Hash[String, String]
+    # @rbs @said_anew: Hash[String, String]
     # @rbs @mixed_at: Hash[String, Hash[Integer, String]]
     # @rbs @raking: bool
     # @rbs @file_owners: Hash[String, String]
@@ -201,6 +202,7 @@ module Sigfactory
       @guarded_at = {}
       @told_at = {}
       @in_place = {}
+      @said_anew = {}
       @mixed_at = {}
       @raking = false
       @file_owners = {}
@@ -389,6 +391,17 @@ module Sigfactory
       @guarded_at = notes
     end
 
+    # Has the checker read each named file as the text given, which says the
+    # same as the file does in a form the checker follows, with every line and
+    # column kept (OrRaise). It stands until the next call, so all that reads
+    # the file again reads that text.
+    # @rbs texts: Hash[String, String]
+    #: (Hash[String, String]) -> void
+    def saying_anew(texts)
+      @said_anew = texts
+      reread
+    end
+
     # Yields while the checker reads each named file with an expression in
     # front of each of its places (ReaderTests), or a text in place of its
     # own (RangedRand), and gives what the block gave. What it said of the files as they are does not stay with Steep,
@@ -465,6 +478,11 @@ module Sigfactory
       end.to_h
     end
 
+    # A file's text, or the one said in its place (saying_anew).
+    # @rbs path: String
+    #: (String) -> String
+    def own_text(path) = @said_anew.fetch(path) { File.read(File.join(@root, path), encoding: "UTF-8") }
+
     # The text the checker reads for a Ruby file, a path from the root.
     # The notes about unsaved records go in first: Implements leaves a
     # line that has a note already.
@@ -474,7 +492,7 @@ module Sigfactory
       template = @templates[path]
       return template.text if template
 
-      text = File.read(File.join(@root, path), encoding: "UTF-8")
+      text = own_text(path)
       return RakeFiles.wrap(text).first || text if @raking && RakeFiles.file?(path)
       return text unless path.end_with?(".rb")
 
