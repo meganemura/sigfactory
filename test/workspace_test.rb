@@ -183,19 +183,22 @@ class WorkspaceTest < Minitest::Test
     end
   end
 
+  # The first file on which the facts and the app disagree.
+  def changed_input(dir, facts = Shop.facts) = facts.inputs.reread(dir).changes_since(facts.inputs).first
+
   def test_the_facts_name_the_input_that_changed
     Dir.mktmpdir do |dir|
       Shop.copy(dir)
       workspace = Sigfactory::Workspace.new(dir)
-      assert_nil workspace.changed_input(Shop.facts)
+      assert_nil changed_input(dir)
       File.write(File.join(dir, "app/models/refund.rb"), "class Refund < ApplicationRecord\nend\n")
-      assert_equal "app/models/refund.rb", workspace.changed_input(Shop.facts)
+      assert_equal "app/models/refund.rb", changed_input(dir)
       FileUtils.rm(File.join(dir, "app/models/refund.rb"))
       FileUtils.rm(File.join(dir, "config/sigfactory.rb"))
-      assert_equal "config/sigfactory.rb", workspace.changed_input(Shop.facts)
+      assert_equal "config/sigfactory.rb", changed_input(dir)
       FileUtils.cp(File.join(Shop::DIR, "config/sigfactory.rb"), File.join(dir, "config"))
       File.write(File.join(dir, "db/schema.rb"), "\n", mode: "a")
-      assert_equal "db/schema.rb", workspace.changed_input(Shop.facts)
+      assert_equal "db/schema.rb", changed_input(dir)
     end
   end
 
@@ -235,13 +238,13 @@ class WorkspaceTest < Minitest::Test
         require Rails.root.join("lib/loud").to_s
         ActiveSupport.on_load(:active_record) { ActiveRecord::Relation.prepend(Loud) }
       RUBY2
-      assert_equal "config/initializers/loud.rb", workspace.changed_input(Shop.facts)
+      assert_equal "config/initializers/loud.rb", changed_input(dir)
       assert_equal 0, Shop.sigfactory(dir, "rbs").first
       facts = workspace.facts or flunk("no facts")
       assert_equal ["Loud"], facts.outside&.find { _1.namespace.name == "ActiveRecord::Relation" }&.namespace&.prepends
       assert_includes facts.inputs.files.keys, "lib/loud.rb"
       File.write(File.join(dir, "lib/loud.rb"), "\n", mode: "a")
-      assert_equal "lib/loud.rb", workspace.changed_input(facts)
+      assert_equal "lib/loud.rb", changed_input(dir, facts)
     end
   end
 
@@ -256,12 +259,12 @@ class WorkspaceTest < Minitest::Test
       FileUtils.rm(File.join(dir, "bin/rails"))
       workspace = Sigfactory::Workspace.new(dir)
       File.write(File.join(dir, "sig/order.rbs"), "class Order\nend\n")
-      assert_equal "sig/order.rbs", workspace.changed_input(Shop.facts)
+      assert_equal "sig/order.rbs", changed_input(dir)
       facts = workspace.fresh_facts(Sigfactory::Declarations.read(dir, []), libraries: false)
       assert_equal Shop.facts.namespaces, facts.namespaces
       assert_equal [{ "summary" => Shop.facts.answers.find { _1.name == "Order" }&.instance_methods&.fetch("summary") }, {}],
                    [Shop.facts, facts].map { |each| each.answers.find { _1.name == "Order" }&.instance_methods }
-      assert_nil workspace.changed_input(facts)
+      assert_nil changed_input(dir, facts)
       File.write(File.join(dir, "app/services/shipping_quote.rb"), "\n", mode: "a")
       assert_raises(Sigfactory::Workspace::BootFailed) { workspace.fresh_facts(Sigfactory::Declarations.read(dir, []), libraries: false) }
     end
