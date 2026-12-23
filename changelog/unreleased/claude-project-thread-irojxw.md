@@ -13,7 +13,7 @@
 - A call with a key that the text computes, such as `stow(label: 1, key => :s)`, types no keyword parameter, since the key may be `label` too.
 - Code in the block of `test`, `setup`, or `teardown` in the body of a class counts as run by an object of that class.
 - An untyped argument no longer takes the type of the other arguments of the same call away. With scarp, a value keeps its type where the signatures show that every overload the call can reach gives the same one.
-- With `Sigfactory.infer_types = true`, the `self` that a callback passes on, as `after_create -> { Ledger.note(self) }` does, gives the parameter it goes to the class of the callback's object, and so does a `self` in the block of `transaction` or `with_lock`.
+- With `Sigfactory.infer_types = true`, the `self` that a callback passes on, as `after_create { Ledger.note(self) }` does, gives the parameter it goes to the class of the callback's object, and so does a `self` in the block of `transaction` or `with_lock`.
 - With `SIGFACTORY_CLOSED_WORLD=1`, a call that leaves a parameter to a default that is no literal, as `def rows(user: Current.user)`, passes the type of that expression, where the checker settles it in a method of the same class. A list, a hash, and `self` stay untyped there.
 - With `Sigfactory.infer_types = true`, a call that passes keywords to a method that names none, as `label("large", size: 1)` for `def label(name, options = {})`, types the other parameters. All of them stayed untyped before.
 - With `Sigfactory.infer_types = true`, a `new(**attributes)` that a class method calls on its own class holds back the types of that class alone. Before, it held back the `initialize` of every class that could take the arguments.

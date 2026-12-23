@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 # The object that a callback of a model hands to a method of the app
-# (SelfArguments). Each reader keeps what it is given. CS1 to CS3 are the
-# controls, which give the parameter the model's class. In the others the
+# (SelfArguments). Each reader keeps what it is given. CS2 is the
+# control, which gives the parameter the model's class. A lambda and a condition
+# (CS1, CS3) run on the object too, and give no type yet. In the others the
 # lambda runs on something else. An expression runs without the app, so it
 # writes the class it needs.
 reader = ->(name) { "class #{name}Reader\n  def self.keepit(item) = item\nend\n" }

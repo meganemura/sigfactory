@@ -3928,7 +3928,7 @@ module Sigfactory
       definitions = Redefined.definitions(texts)
       iterators = (Parameters::ITERATORS + SelfArguments::YIELDERS).reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }
       macros = Signatures.callback_macros.reject { |name, _| definitions.any? { ClosedWorld.gives?(_1, name) } }
-      macros = {} unless SelfArguments.callbacks_stand?(apart.merge(texts)) { defined.include?(_1) }
+      macros.clear unless SelfArguments.callbacks_stand?(apart.merge(texts)) { defined.include?(_1) }
       selves = passed_selves(texts, written_defs, facts, declared, outlines, iterators, macros)
       own_roots = (facts.namespaces + outlines).filter_map { _1.name.delete_prefix("::")[/\A\w+/] }.to_set
       placed_there = {} #: Hash[String, Hash[[Integer, String], PlacedArguments::Placed]]
