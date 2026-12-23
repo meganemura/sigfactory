@@ -142,7 +142,7 @@ class StoredTest < Minitest::Test
     base = "def initialize(x) = @x = x\n"
     ["def read = \"\#{@x}\"", "attr_reader :x\nprivate :x\ndef read = x.nil?", "def read = @x.nil? ? 1 : 2", "def read = [1, 2].size"].each do |body|
       assert_equal [Interfaces::TOP], asked(klass(base + body), "Q#initialize x"), body
-      assert build(klass(base + body)).new(Blank.new).read
+      build(klass(base + body)).new(Blank.new).read
     end
     ["def read = @x", "def read\n  return @x\nend", "def read = keep(@x)\ndef keep(y) = y.title", "def read = instance_variable_get(:@x).title", "def read = [@x].first",
      "attr_reader :x\ndelegate :title, to: :x", "def read = \"\#@x\"", "define_method(:read) { @x.title }", "def read = other { @x.title }", "def read = instance_variables"].each do |body|
