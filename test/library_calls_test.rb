@@ -25,27 +25,38 @@ class LibraryCallsTest < Minitest::Test
     { "x.send(:public_send, :load, rows, :last)" => [[nil, "last"]], "x.class.send(:__send__, :try, \"load\", :last)" => [["last"]], "x.send(*[:public_send, :load, rows])" => [[nil]],
       "x.send(:method, :load)" => [nil], "x.send(:class_eval, \"load(1)\")" => [nil], "x.send(:puts, :load)" => [],
       # The name that is computed may be a send's, which takes the next one.
-      "x.send(name, :load, rows)" => [nil], "x.send(:public_send, name, :load)" => [nil], "x.send(name, rows)" => [] }.each { |text, found| assert_equal found, passed(text), text }
+      "x.send(name, :load, rows)" => [nil, ["load", nil]], "x.send(:public_send, name, :load)" => [nil, ["load"]], "x.send(name, rows)" => [] }.each { |text, found| assert_equal found, passed(text), text }
   end
 
   # A callable of a send, a macro, and a fold run the name where no call shows it.
   def test_a_name_that_runs_where_no_call_stands
     ["x.method(:public_send).call(:load, row)", "[[x, :load]].each(&:send)", "[x, :load].reduce(:public_send)", "Kernel.instance_method(:method).bind_call(x, :load)", "x.send(:method, :send).(\"load\")",
-     "delegate :load, to: :page", "def_delegators :@page, :size, :load", "[x, rows].inject(:load)", "x.to_enum(:load, rows)"].each { assert_equal [nil], passed(_1), _1 }
-    ["x.method(:public_send).call(name, row)", "x.respond_to?(:load)", "alias_method :read, :load", "Kernel.instance_method(:method).bind_call(x, name)\ngo([:load, row])", "rows.map(&:method)\ngo(:load)", "defaults :load, mode: 1", "delegate :size, to: :load"].each { assert_empty passed(_1), _1 }
+     "delegate :load, to: :page", "def_delegators :@page, :size, :load", "[x, rows].inject(:load)", "x.singleton_class.alias_method(:go, :load)", "class << x; alias go load; end", "x.class_eval { alias_method :go, 'load' }", "x.to_enum(:load, rows)"].each { assert_equal [nil], passed(_1), _1 }
+    ["x.method(:public_send).call(name, row)", "x.respond_to?(:load)", "module Store; alias_method :read, :load; alias read load; end", "class_methods { def load(row) = row; alias read load; alias_method :go, :load }", "module Store; class_methods { alias_method :go, :load }; end", "x.singleton_class.alias_method(:load, :go)", "Kernel.instance_method(:method).bind_call(x, name)\ngo([:load, row])", "rows.map(&:method)\ngo(:load)", "defaults :load, mode: 1", "delegate :size, to: :load"].each { assert_empty passed(_1), _1 }
   end
 
   # The name of a send may be a value for a while, and an eval's too.
   def test_a_send_that_the_text_holds_as_a_value
-    ["op = :public_send\nx.send(op, :load, rows)", "op = :public_send\ngo(op, :load)", "OPS = %i[send try]\ngo(OPS.first, [:load, rows])", "go(\"public_\#{x}\", :load)", "op = :method\ngo(op).call(:load, rows)",
+    ["op = :public_send\ngo(op, :load)", "OPS = %i[send try]\ngo(OPS.first, [:load, rows])", "go(\"public_\#{x}\", :load)", "op = :method\ngo(op).call(:load, rows)",
      "m = x.method(op)\nm.call(:load, rows)", "op = :class_eval\nx.send(op, \"load(1, 2)\")", "op = :\"public_\\x73end\"\ngo(op, :load)"].each { assert_equal [nil], passed(_1), _1 }
+    assert_includes passed("op = :public_send\nx.send(op, :load, rows)"), nil
     assert_equal [[]], passed("op = :eval\ngo(op, 'load')")
     ["op = :public_send\nx.send(op, name, rows)", "op = :method\ngo(op, :load)", "op = :eval\ngo(op, :load)", "go(\"_\#{x}\", :load)", "go(\"\#{x}\", :load)", "send(:public_send, :size)\ngo(:load)"].each { assert_empty passed(_1), _1 }
   end
 
+  # The name of the method may be a value for a while too: each name that
+  # the text writes counts as the one, with what the send passes.
+  def test_a_name_that_the_text_holds_as_a_value
+    { "name = :load\nx.class.public_send(name, rows, :last)" => [[nil, "last"]], "NAMES = %w[load]\nNAMES.each { |name| x.send(name) }" => [[]], "def go(x, name: :load) = x.send(name, *all)" => [nil],
+      "@name = \"load\".to_sym\nx.send(\"\#{@name}\", rows)" => [[nil]], "m = x.method(name)\ngo(:load)" => [nil], "name = :load\nrows.map(&name)" => [nil], "name = :load\nname.to_proc.call(x)" => [nil], ":load.to_proc.call(x)" => [nil],
+      "name = :load\n[x, rows].inject(name)" => [nil], "NAME = :load\nrows.each(&NAME)" => [nil], "def_delegators :@page, *NAMES\nNAMES = [:load]" => [nil], "name = :load\non { send(name, rows) }" => [[nil]] }.each { |text, found| assert_equal found, passed(text), text }
+    ["x.respond_to?(:load)\nx.send(name, *all)", "module Store; alias read load; end\nx.send(name, *all)", "def go(&block) = rows.each(&block)\ngo(:load)", "rows.each(&NAME)\ngo(:load)", "def go = to_enum(__method__)\ngo(:load)", "send(name, *all)\ngo(:load)".then { "module Store; def on = (#{_1.sub("\n", "; ")}); end" },
+     "x.send(\"\#{y}=\", rows)\ngo(:load)", "send type: 1\ngo(:load)", "rows.each(&->(row) { row })\ngo(:load)"].each { assert_empty passed(_1), _1 }
+  end
+
   # An escape in a literal gives a character of the name.
   def test_the_ways_a_text_writes_a_name
-    ['"lo\x61d"', ':"l\157ad"', '"\u006coad"', '"\u{6c}oad"', '"\u{6C}\x6Fad"', '"\load"', '"lo" "ad"', "\"lo\" \\\n \"ad\"", "\"lo\\\nad\""].each { assert_equal [[nil, nil]], passed("x.send(#{_1}, rows, side)"), _1 }
+    ['"lo\x61d"', ':"l\157ad"', '"\u006coad"', '"\u{6c}oad"', '"\u{6C}\x6Fad"', '"\u{6c 6F 61 64}"', '"l\u{ 6f 61 }d"', '"\load"', '"lo" "ad"', "\"lo\" \\\n \"ad\"", "\"lo\\\nad\""].each { assert_equal [[nil, nil]], passed("x.send(#{_1}, rows, side)"), _1 }
     ['"lo\x62d"', '"lo", "ad"', '"\u{6d}oad"'].each { assert_empty passed("x.send(#{_1}, rows, side)"), _1 }
   end
 
@@ -63,8 +74,8 @@ class LibraryCallsTest < Minitest::Test
   # Self is the library's own, but in a block, on an object that only the run
   # knows, and in a class whose methods every class answers.
   def test_a_call_on_self_and_on_a_constant
-    ["module Store; def go = load(1); end", "module Store; def self.go = load(1); end", "module Store; class << self; def go = load(1); end; end", "Store.load(1)", "download(1)", "x.loads(1)", "x.load = 1"].each { assert_empty passed(_1), _1 }
-    ["load(1)", "class Object; def go = load(1); end", "module Store; def go = on { load(1) }; end", "module Store; def x.go = load(1); end", "module Store; class << x; def go = load(1); end; end", "Page.load(1)", "App::Page.load(1)"].each { assert_equal [[nil]], passed(_1), _1 }
+    ["module Store; def go = load(1); end", "module Store; def self.go = load(1); end", "module Store; class << self; def go = load(1); end; end", "module Store; def self.go(name) = define_singleton_method(name) { load(1) }; end", "Store.load(1)", "download(1)", "x.loads(1)", "x.load = 1"].each { assert_empty passed(_1), _1 }
+    ["load(1)", "class Object; def go = load(1); end", "module Store; def go = on { load(1) }; end", "module Store; def go(name) = x.define_singleton_method(name) { load(1) }; end", "on { define_method(name) { load(1) } }", "module Store; def x.go = load(1); end", "module Store; class << x; def go = load(1); end; end", "Page.load(1)", "App::Page.load(1)"].each { assert_equal [[nil]], passed(_1), _1 }
   end
 
   def test_the_files_a_text_runs

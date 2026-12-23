@@ -33,6 +33,9 @@ module Sigfactory
     # and the next one beside it, or a line that a backslash carries on.
     CARRIED: String
 
+    # An escape that gives several characters.
+    CODEPOINTS: Regexp
+
     # The ways a text may write a name, as a pattern: each character as it
     # is or by an escape that gives it.
     # @rbs name: String
@@ -47,6 +50,9 @@ module Sigfactory
 
     # The calls of a callable.
     CALLS: Array[Symbol]
+
+    # The calls that take a name and run nothing by it.
+    INERT: Array[Symbol]
 
     # The calls that run or name a file.
     REQUIRES: Array[Symbol]
@@ -104,6 +110,11 @@ module Sigfactory
     # : (Array[String]) -> Regexp
     def self.mentions: (Array[String]) -> Regexp
 
+    # The method that a node gives a second name, nil where it is no alias.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.aliased: (Prism::Node) -> String?
+
     # What one call passes to each of the names that it may call.
     # @rbs node: Prism::CallNode
     # @rbs names: Hash[String, Array[String]]
@@ -124,6 +135,28 @@ module Sigfactory
     # @rbs sends: Array[Symbol]
     # : (Prism::CallNode, Array[Symbol]) -> Array[Prism::Node]
     def self.relayed: (Prism::CallNode, Array[Symbol]) -> Array[Prism::Node]
+
+    # What a call passes to a method whose name it does not write, nil where
+    # it writes the name or runs none. A constant that this text does not
+    # write holds no literal of it.
+    # @rbs node: Prism::CallNode
+    # @rbs sends: Array[Symbol]
+    # @rbs constants: Set[Symbol]
+    # @rbs blocks: Set[Symbol?]
+    # : (Prism::CallNode, Array[Symbol], Set[Symbol], Set[Symbol?]) -> Array[passed]?
+    def self.unwritten: (Prism::CallNode, Array[Symbol], Set[Symbol], Set[Symbol?]) -> Array[passed]?
+
+    # Whether a block argument is a callable: one that its text makes, or
+    # the block that a def takes.
+    # @rbs node: Prism::Node
+    # @rbs blocks: Set[Symbol?]
+    # : (Prism::Node, Set[Symbol?]) -> bool
+    def self.callable?: (Prism::Node, Set[Symbol?]) -> bool
+
+    # Whether a name is computed in whole: no part of it is written.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def self.computed?: (Prism::Node?) -> bool
 
     # The sends whose name a literal may give. One written in part says so
     # by two letters, since many texts put a `_` beside a value.
