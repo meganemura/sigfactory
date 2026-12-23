@@ -9,6 +9,9 @@ module Sigfactory
   # checked or not, and the methods that a library may call; the names and
   # the code out. It knows Prism and no checker, no file, and no Rails.
   #
+  # GivenNames settles the sends of a class method and of a private method by
+  # a rule of its own, and its names stand here as they are.
+  #
   # The methods are settled together. The first call that hands one of them
   # a value no text writes would come from a call by a name, or from code in
   # a string, that these texts do not settle, or that an earlier such call
@@ -87,12 +90,16 @@ module Sigfactory
     # : (Hash[String, String], Hash[String, Array[Array[String?]?]]) -> Found
     def self.of: (Hash[String, String], Hash[String, Array[Array[String?]?]]) -> Found
 
+    # The names of each read, and the code of each call, that are settled as
+    # long as all of them are; nil where none is.
     # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs strings: Array[[String, Prism::CallNode]]
     # @rbs uses: Array[Use]
     # @rbs words: Set[String]
     # @rbs callers: Hash[String, Array[Array[String?]?]]
-    # : (Array[[String, Prism::Node]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]]) -> Found
-    def self.settle: (Array[[ String, Prism::Node ]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]]) -> Found
+    # @rbs given: Hash[Prism::Node, Array[String]]
+    # : (Array[[String, Prism::Node]], Array[[String, Prism::CallNode]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]]) -> [Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]]?
+    def self.settle: (Array[[ String, Prism::Node ]], Array[[ String, Prism::CallNode ]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]]) -> [ Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]] ]?
 
     # Whether a call of a library runs the method: Ruby raises on one that
     # passes more or fewer arguments than it takes. nil may be any number.

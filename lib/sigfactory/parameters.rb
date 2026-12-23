@@ -488,12 +488,17 @@ module Sigfactory
     # @rbs call: Call
     #: (Method, Call) -> bool
     def self.takes?(method, call)
-      return true if call.spread
+      !!call.spread || binds?(method, call.arguments.size, call.keywords.keys)
+    end
 
+    # The same for so many plain arguments and these keywords.
+    # @rbs method: Method
+    # @rbs positional: Integer
+    # @rbs written: Array[String]
+    #: (Method, Integer, Array[String]) -> bool
+    def self.binds?(method, positional, written)
       parameters = method.parameters
       kinds = parameters.map(&:kind)
-      written = call.keywords.keys
-      positional = call.arguments.size
       keyed = kinds.any? { %w[key keyreq keyrest].include?(_1) }
       return false if kinds.include?("nokey") && !written.empty?
 
@@ -606,7 +611,9 @@ module Sigfactory
     # @rbs spelled: bool
     #: (Method, Elsewhere?, ?spelled: bool) -> String?
     def self.outside(method, elsewhere, spelled: false)
-      why = elsewhere&.reason(method.name, method.callers + method.above, built: method.name == "initialize", spelled:) { accepts?(method, _1) } or return nil
+      why = elsewhere&.reason(method.name, method.callers + method.above, built: method.name == "initialize", spelled:) do |passed|
+        passed.is_a?(Elsewhere::Built) ? binds?(method, passed.count, passed.keywords) : accepts?(method, passed)
+      end or return nil
       "#{why}, so sigfactory leaves its parameters untyped"
     end
 
@@ -991,18 +998,11 @@ module Sigfactory
     # @rbs settled: SettledSends::Found
     #: (Array[Name], SettledSends::Found) -> Array[Name]
     def self.settled(names, settled)
-      left = names.flat_map do |name|
-        next [name] unless name.name.nil?
-
-        none = [] #: Array[Name]
-        place = [name.path, name.line] #: [String, Integer]
-        case name.how
-        when "dynamic", "public", "loose" then settled.names.key?(place) ? none : [name]
-        when "run" then settled.code[place]&.flat_map { |code| code_names(code).map { name.with(name: _1) } } || [name]
-        else [name]
-        end
-      end
-      left + settled.names.flat_map do |(path, line), sent|
+      computed, plain = names.partition { _1.name.nil? }
+      run, sends = computed.partition { _1.how == "run" }
+      left = sends.reject { %w[dynamic public loose].include?(_1.how) && settled.names.key?([_1.path, _1.line]) }
+      ran = run.flat_map { |name| (settled.code[[name.path, name.line]]&.flat_map { code_names(_1) } || [nil]).map { name.with(name: _1) } }
+      plain + left + ran + settled.names.flat_map do |(path, line), sent|
         sent.map { Name.new(path: path, line: line, owner: nil, name: _1, how: "symbol", passes: nil) }
       end
     end

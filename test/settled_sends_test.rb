@@ -67,6 +67,17 @@ class SettledSendsTest < Minitest::Test
     assert_empty of({ "pair.rb" => "#{pair}Pair.new.one(:size)\nPair.new.two(name)\n", "box.rb" => "", "user.rb" => "" }).names
   end
 
+  # GivenNames has a rule of its own for a class method, and its names stand
+  # also where a text keeps this rule from settling anything.
+  def test_the_names_that_given_names_settles
+    page = "class Page\n  def self.load(rows, side) = rows.public_send(side, 1)\nend\n"
+    known = Sigfactory::GivenNames::Known.new(sent: { "page.rb" => [page, { page.index("side, 1") => %w[first last] }] }, libraries: Set.new)
+    found = ->(more) { Sigfactory::GivenNames.knowing(known) { of({ "page.rb" => page, "more.rb" => more }) } }
+    assert_equal({ ["page.rb", 2] => %w[first last], ["box.rb", 2] => %w[size] }, found.("").names)
+    assert_equal({ ["page.rb", 2] => %w[first last] }, found.("code.binding").names)
+    assert_empty found.("Page.send(name, 1)").names.except(["page.rb", 2])
+  end
+
   MACRO = "class Base\n  def self.has(name, by: size)\n    class_eval \"def \#{name} = held_\#{name}(1)\"\n  end\nend\n"
 
   def test_the_code_of_a_string

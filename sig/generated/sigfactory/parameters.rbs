@@ -390,6 +390,13 @@ module Sigfactory
     # : (Method, Call) -> bool
     def self.takes?: (Method, Call) -> bool
 
+    # The same for so many plain arguments and these keywords.
+    # @rbs method: Method
+    # @rbs positional: Integer
+    # @rbs written: Array[String]
+    # : (Method, Integer, Array[String]) -> bool
+    def self.binds?: (Method, Integer, Array[String]) -> bool
+
     # The first reason a call the checker did not resolve may reach the
     # public method, nil when every call of its name is resolved and one
     # reaches it.

@@ -100,4 +100,33 @@ class ElsewhereTest < Minitest::Test
     assert_nil by_value(script, "bin/setup")
     refute_nil Sigfactory::Elsewhere.new({ "bin/setup" => script }).reason("initialize", ["::Badge"], built: true)
   end
+  # Whether a file may build a Badge whose initialize takes two arguments.
+  def badge(text, path = "a.rb", **)
+    found = Sigfactory::Elsewhere.new({ path => text }, **)
+    found.reason("initialize", ["::Badge"], built: true) { |passed| !passed.is_a?(Sigfactory::Elsewhere::Built) || passed.count == 2 && passed.keywords.empty? }
+  end
+
+  def test_a_file_holds_a_class_only_where_it_may_build_it
+    ["Badge::SIZES.first", "x = 1 # a Badge", "Badge::Deep::SIZES.size", "p \"Object.x(Badge, 'a', { get: () => 1 })\"", "Struct.new(:size).new(1, 2)", "::Struct.new(:size, keyword_init: true).new(1, 2)"].each { assert_nil badge(_1), _1 }
+    ["Badge.new(1, 2)", "Shop::Badge.new(1, 2)", "p Badge", "Badge::DEFAULT.new(1, 2)", "use(Badge::DEFAULT)", "Badge::SIZES", "class Low < Badge; end", "p \"Badge\"", "p \"Shop::Badge\"", "p \"\#{x}::Badge\"", "p \"Badge.new(1, 2)\"",
+     "p :Badge", "p %w[Badge]", "Badge ||= 1", "Badge, x = 1, 2", "Struct.new(*names).new(1, 2)", "Struct.new(:size) { }.new(1, 2)", "Shop::Struct.new(:size).new(1, 2)"].each { refute_nil badge(_1), _1 }
+    refute_nil badge("p= Badge::SIZES.first", "a.slim")
+    assert_nil badge("<p>Badge</p><%= title %>", "a.html.erb")
+    refute_nil badge("<p><%= Badge.new(1, 2) %></p>", "a.html.erb")
+  end
+
+  def test_a_new_on_a_value_builds_what_its_arguments_fit
+    ["row.new(1)", "row.new", "row.new(1, 2, 3)", "row.new(1, 2, by: 3)", "row.new(1) { 2 }"].each { assert_nil badge(_1), _1 }
+    ["row.new(1, 2)", "row.new(*all)", "row.new(1, **all)", "row.new(1, \"a\" => 2)", "row.new(1, &block)", "def go(...) = row.new(...)", "row.send(:new, 1)", "row.method(:new)", "rows.map(&:new)"].each { refute_nil badge(_1), _1 }
+  end
+
+  # A `new` of the app's own may hand initialize two arguments for one.
+  def test_a_new_that_the_app_defines_may_pass_anything
+    refute_nil badge("row.new(1)", own_new: true)
+    ["class Badge2\n  def self.new(x) = super(x, 2)\nend", "class Row\n  class << self\n    def new(x) = super(x, 2)\n  end\nend", "module Makes\n  def new(x) = super(x, 2)\nend", "x.define_singleton_method(:new) { 1 }", "class Row\n  class << self\n    alias new build\n  end\nend", "class Row\n  class_methods do\n    def new(x) = super(x, 2)\n  end\nend"].each do |text|
+      assert Sigfactory::Elsewhere.own_new?("a.rb", text), text
+      refute_nil badge("#{text}\nrow.new(1)"), text
+    end
+    ["class RowsController\n  def new = render\nend", "x = :new", "p 'def new'"].each { refute Sigfactory::Elsewhere.own_new?("a.rb", _1), _1 }
+  end
 end

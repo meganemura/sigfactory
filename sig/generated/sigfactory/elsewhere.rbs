@@ -17,7 +17,10 @@ module Sigfactory
   # Ruby runs a private method for a call on self alone, so of a file that is
   # surely Ruby only the names count that its tree calls so, or gives as a
   # symbol, in a string, or in a def: `SecureRandom.token(4)` and a comment
-  # call no private `token`.
+  # call no private `token`. A class is one that the text may build where a
+  # constant or a string names it, but not where it is only the way to a
+  # constant in it (`Provider::DEFAULTS.to_json`), nor in a string that holds
+  # neither its name alone nor Ruby.
   class Elsewhere
     # A word that may name a method, a class, or a module.
     WORD: Regexp
@@ -46,26 +49,63 @@ module Sigfactory
 
     BUILT: Regexp
 
-    @builds: String?
-
-    @public_calls: String?
-
-    @private_calls: Hash[Integer?, String]
-
-    @known: Hash[String, Hash[Integer, Array[String]]]
-
-    @published: bool
+    @words: Hash[String, String]
 
     @called: Hash[String, String]
 
-    @words: Hash[String, String]
+    @classes: Hash[String, String]
+
+    @published: bool
+
+    @known: Hash[String, Hash[Integer, Array[String]]]
+
+    @private_calls: Hash[Integer?, String]
+
+    @public_calls: String?
+
+    @builds: Array[[ Built?, String ]]
+
+    @own_new: bool
+
+    @ways: Set[Prism::Node]
+
+    # A text that may define `new`.
+    OWN_NEW: Regexp
+
+    # What a `new` on a value passes: the plain arguments and the keywords.
+    class Built < Data
+      attr_reader count(): Integer
+
+      attr_reader keywords(): Array[String]
+
+      def self.new: (Integer count, Array[String] keywords) -> instance
+                  | (count: Integer, keywords: Array[String]) -> instance
+
+      def self.members: () -> [ :count, :keywords ]
+
+      def members: () -> [ :count, :keywords ]
+    end
 
     # settled holds the names that a computed send can take, by the path and
     # the offset of the read that gives it one (SettledSends).
     # @rbs texts: Hash[String, String]
     # @rbs settled: Hash[String, Hash[Integer, Array[String]]]
-    # : (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]]) -> void
-    def initialize: (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]]) -> void
+    # @rbs own_new: bool -- whether code of the app may define a `new`, which hands initialize what it likes
+    # : (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]], ?own_new: bool) -> void
+    def initialize: (Hash[String, String], ?settled: Hash[String, Hash[Integer, Array[String]]], ?own_new: bool) -> void
+
+    # Whether the text may give a class a `new` of its own, which can hand
+    # initialize other arguments than it takes. A def right in a class is a
+    # method of its objects, as the action of a controller is.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> bool
+    def self.own_new?: (String, String) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs plain: bool -- whether a def here is a method of a class's objects
+    # : (Prism::Node, bool) -> bool
+    def self.makes_new?: (Prism::Node, bool) -> bool
 
     # What Ruby reads in a file: the text as it stands, as the Ruby of a
     # compiled template does, and the tags of a text that holds some. A text
@@ -96,10 +136,11 @@ module Sigfactory
     # @rbs name: String
     # @rbs names: Array[String]
     # @rbs built: bool
-    # The block says whether a call with so many arguments can run it.
+    # The block says whether a call with so many arguments, or a new that
+    # passes what it is given, can run it.
     # @rbs spelled: bool -- whether a call by a computed name is taken not to reach it
-    # : (String, Array[String], built: bool, ?spelled: bool) ?{ (Integer?) -> bool } -> String?
-    def reason: (String, Array[String], built: bool, ?spelled: bool) ?{ (Integer?) -> bool } -> String?
+    # : (String, Array[String], built: bool, ?spelled: bool) ?{ (Integer | Built | nil) -> bool } -> String?
+    def reason: (String, Array[String], built: bool, ?spelled: bool) ?{ (Integer | Built | nil) -> bool } -> String?
 
     private
 
@@ -116,6 +157,15 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (Prism::Node) { (String) -> void } -> void
     def called: (Prism::Node) { (String) -> void } -> void
+
+    # The names of the classes that a node may hand on or build: each
+    # constant, but not one that only leads to another that is asked for
+    # something at once, and what a symbol or a string says. A string says a
+    # class by its path alone or as code, and a part of one may be a part of
+    # either.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) { (String) -> void } -> void
+    def classes: (Prism::Node) { (String) -> void } -> void
 
     # Whether the receiver is self, in parentheses or not.
     # @rbs node: Prism::Node?
@@ -153,11 +203,23 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def builds?: (Prism::Node) -> bool
 
+    # What a `new` passes, nil where the text does not say, or where it is
+    # handed on as a name.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Built?
+    def built: (Prism::Node) -> Built?
+
     # Whether the value is a class that the text spells: a constant, a choice
-    # between constants, or a class made on the spot from constants.
+    # between constants, or a class made on the spot from constants, or from
+    # the names of a struct's members.
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def spelled?: (Prism::Node?) -> bool
+
+    # `Struct.new(:email, :name)`, whose objects run Struct's own initialize.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def struct?: (Prism::CallNode) -> bool
 
     # @rbs path: String
     # @rbs text: String
