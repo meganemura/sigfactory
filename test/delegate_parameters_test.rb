@@ -8,9 +8,11 @@ class DelegateParametersTest < Minitest::Test
   # What stands in Order below, by the method. A nil target gives nil for any
   # argument where `allow_nil` says so. `quantity` is a column of the lines and
   # no class method of theirs, and code puts another body in place of `sku`.
+  # A callback gives one customer a `badge` of its own, and an order below has a
+  # payer of another class.
   LINES = {
     "email" => "()", "contact_name" => "()", "buyer_email" => "(*untyped, **untyped)", "bills" => "(untyped count)", "quantity" => "(*untyped, **untyped)", "sku" => "(*untyped, **untyped)",
-    "settings" => "(?untyped more)", "preferences" => "()"
+    "payer_name" => "(*untyped, **untyped)", "badge" => "(*untyped, **untyped)", "settings" => "(?untyped more)", "preferences" => "()"
   }.freeze
 
   def test_a_delegate_takes_what_the_method_it_calls_takes
@@ -25,7 +27,13 @@ class DelegateParametersTest < Minitest::Test
           delegate :settings, to: :customer
           def settings(more = nil) = super()
           delegate :bills, :quantity, :sku, to: :line_items
+          belongs_to :payer, class_name: "Customer", optional: true
+          delegate :name, to: :payer, prefix: true
+          delegate :badge, to: :customer
       RUBY
+      File.write(File.join(dir, "app/models/rush_order.rb"), "class RushOrder < Order\n  belongs_to :payer, class_name: \"Coupon\", optional: true\nend\n")
+      customer = File.join(dir, "app/models/customer.rb")
+      File.write(customer, "#{File.read(customer)}\nclass Customer\n  def badge(size) = size.to_s\n  after_find { def self.badge(*sizes) = sizes.join }\nend\n")
       item = File.join(dir, "app/models/line_item.rb")
       File.write(item, "#{File.read(item)}\nclass LineItem\n  def self.bills(count) = [count.to_s]\n  def self.sku = \"\"\nend\nLineItem.define_singleton_method(:sku) { |x = 1| x }\n")
       status, out, err = Shop.sigfactory(dir, "rbs")

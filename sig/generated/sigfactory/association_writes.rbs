@@ -59,6 +59,13 @@ module Sigfactory
     # : (Hash[String, String], Array[String]) -> bool
     def self.stood_in?: (Hash[String, String], Array[String]) -> bool
 
+    # The names that a text gives a method on one object: a `def self.tag` or a
+    # `class << self` in a block or in another def, where self is the object
+    # that the code runs on, and a `def order.tag` anywhere.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.on_objects: (String) -> Array[String]
+
     # models gives each model's belongs_to associations with the class each
     # takes, and columns the names whose writers Active Record makes for it,
     # all by the model's name as the checker spells it. related gives the

@@ -60,6 +60,10 @@ module Sigfactory
     #: (String) -> bool
     def self.wanted?(ask) = ask.start_with?(WANTED) && !%w[== === =~].include?(ask)
 
+    # Calls that may end the run of the methods around them where a caller
+    # goes on: `throw`, `Fiber.yield`, and the end of a thread.
+    LEAVES = %i[throw yield exit exit! abort kill terminate].to_set.freeze #: Set[Symbol]
+
     # The exception that a transaction takes without a word.
     ROLLBACK = "Rollback" #: String
 
@@ -128,6 +132,7 @@ module Sigfactory
       # @rbs @jumps: Array[Way]
       # @rbs @shared: Set[Symbol]
       # @rbs @uses: Rests::Uses?
+      # @rbs @leaving: Set[Symbol]
 
       # The calls with no receiver that no run ends normally after.
       RAISES = %i[raise fail exit abort exit!].freeze #: Array[Symbol]
@@ -170,9 +175,11 @@ module Sigfactory
       # @rbs flags: Hash[Symbol, bool] -- the truth of the other parameters that is known
       # @rbs told: ^(Prism::CallNode) -> bool -- whether a test has told the class of the parameter before a call on it
       # @rbs uses: Rests::Uses? -- what the def does with each value, where the parameter is a rest
-      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?listed: ^(Symbol) -> bool, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool, ?uses: Rests::Uses?) -> void
-      def initialize(reading, passed, replaced, once, listed: replaced, flags: {}, told: ->(_) { false }, uses: nil)
+      # @rbs leaving: Set[Symbol] -- the names of the methods that may end a loop around them
+      #: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?listed: ^(Symbol) -> bool, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool, ?uses: Rests::Uses?, ?leaving: Set[Symbol]) -> void
+      def initialize(reading, passed, replaced, once, listed: replaced, flags: {}, told: ->(_) { false }, uses: nil, leaving: LEAVES)
         @uses = uses
+        @leaving = leaving
         @reading = reading
         @passed = passed
         @replaced = replaced
@@ -491,7 +498,7 @@ module Sigfactory
           @jumps = around
           way.names -= written(block)
         elsif (name = @uses&.asks&.fetch(node))
-          asked = { name.to_s => false } unless @listed.call(node.name) || (name == :to_proc && @reading == :null)
+          asked = { name.to_s => false } unless @listed.call(node.name) || (!block.nil? && @listed.call(:to_proc)) || (name == :to_proc && @reading == :null)
           @some << name.to_s
         end
         asked.each_key { |each| way.asked&.store(each, way.asked&.fetch(each, false) || false) }
@@ -502,7 +509,7 @@ module Sigfactory
       def stops?(node)
         case node
         when Prism::ReturnNode, Prism::BreakNode, Prism::RedoNode, Prism::RetryNode then true
-        when Prism::CallNode then node.name == :throw || node.compact_child_nodes.any? { stops?(_1) }
+        when Prism::CallNode then @leaving.include?(node.name) || node.compact_child_nodes.any? { stops?(_1) }
         when Prism::DefNode then false
         else node.compact_child_nodes.any? { stops?(_1) }
         end
@@ -727,6 +734,9 @@ module Sigfactory
     # @rbs @some: Hash[[String, place, Symbol], Set[String]]
     # @rbs @callers: Hash[String, Set[String]]
     # @rbs @uses: Hash[[String, Integer, String], Rests::Uses]
+    # @rbs @bound: bool -- whether a text reads a frame through a block
+    # @rbs @flagged: bool -- whether a text may have a list end with the keywords of a call
+    # @rbs @leaving: Set[Symbol]
 
     # A method of the app: its def, its file, and its key.
     Method = Data.define(
@@ -742,12 +752,13 @@ module Sigfactory
     # @rbs once: ^(String, Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
     # @rbs replaced: ^(Symbol) -> bool -- whether the app may give a name of Ruby's own a method of its own
     # @rbs listed: ^(Symbol) -> bool -- the same on an Array or a Hash of Ruby's own, as a rest is
+    # @rbs others: Array[String] -- the app's texts that hold none of the methods
     # @rbs takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]] -- the class that a library raises without, for each place of a call that takes one, and nil and false beside it
     # @rbs wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]] -- the types that the places of a call take, without nil, and whether they take it too (PassedOn)
     # @rbs library: ^(String, place) -> LibraryPlaces::Place? -- what a method of Ruby or a library asks of the value at a place
     # @rbs told: ^(String, Prism::CallNode, place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
-    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool) -> void
-    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, listed: replaced, takes: ->(_, _) { {} }, wants: ->(_, _, _) { [] }, library: ->(_, _) {}, told: ->(_, _, _) { false })
+    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?others: Array[String], ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool) -> void
+    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, listed: replaced, others: [], takes: ->(_, _) { {} }, wants: ->(_, _, _) { [] }, library: ->(_, _) {}, told: ->(_, _, _) { false })
       @targets = targets
       @takes = takes
       @wants = wants
@@ -764,6 +775,10 @@ module Sigfactory
         collect(result.value, path, [], false)
       end
       @uses = {} #: Hash[[String, Integer, String], Rests::Uses]
+      whole = texts.values + others
+      @bound = whole.any? { Rests.binds?(_1) }
+      @flagged = whole.any? { _1.include?("ruby2_keywords") }
+      @leaving = leaving
       @asked = {} #: Hash[[String, place, Symbol], Hash[String, bool]]
       @some = {} #: Hash[[String, place, Symbol], Set[String]]
       settle
@@ -897,7 +912,10 @@ module Sigfactory
           found = defs.zip(places).map do |definition, held|
             name = held&.fetch(place)
             uses = uses(definition, place)
-            name.nil? || uses&.lost ? [NOTHING, Set.new] : read(definition, name, reading, {}, uses)
+            next [NOTHING, Set.new] if name.nil? || uses&.lost
+
+            asked, some = read(definition, name, reading, {}, uses)
+            [uses && open_end?(definition, place) ? NOTHING : asked, some]
           end #: Array[[Hash[String, bool], Set[String]]]
           common = Needs.common(found.map(&:first))
           some = found.map(&:last).reduce(Set.new) { |all, each| all | each }
@@ -920,17 +938,68 @@ module Sigfactory
         all, more = spread(definition, call, name, reading)
         [asked.merge(all) { |_, a, b| a || b }, some | more]
       end #: ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]]
-      reader = Reading.new(reading, handed, @replaced, ->(call) { @once.call(definition.path, call) }, listed: @listed, flags:, told: ->(call) { @told.call(definition.path, call, nil) }, uses:)
+      reader = Reading.new(reading, handed, @replaced, ->(call) { @once.call(definition.path, call) }, listed: @listed, flags:, told: ->(call) { @told.call(definition.path, call, nil) }, uses:, leaving: @leaving)
       [reader.of(definition.node, name), reader.some]
     end
+
+    # Whether a run may come back before it has asked each value of a rest,
+    # by code of the caller's. The list may end with the keywords of the call
+    # as one Hash, which another method takes apart again.
+    #: (Method definition, place place) -> bool
+    def open_end?(definition, place) = Rests.yields?(definition.node) || (place == Rests::LIST && @flagged)
+
+    # The names of the methods that may end a run around them, with no
+    # exception that a missing method would raise too: by a call of LEAVES,
+    # or by a call of one of these names.
+    #: () -> Set[Symbol]
+    def leaving
+      callers = Hash.new { |hash, key| hash[key] = Set.new } #: Hash[Symbol, Set[Symbol]]
+      waiting = LEAVES.to_a
+      @methods.each_value do |defs|
+        defs.each do |each|
+          queue = [each.node.body].compact #: Array[Prism::node]
+          while (current = queue.pop)
+            callers[current.name] << each.node.name if current.is_a?(Prism::CallNode)
+            queue.concat(current.compact_child_nodes)
+          end
+        end
+      end
+      found = Set.new #: Set[Symbol]
+      while (name = waiting.pop)
+        waiting.concat(callers.fetch(name, Set.new).to_a) if found.add?(name)
+      end
+      found
+    end
+
+    public
 
     # What a def does with each value of a rest, nil for another place.
     #: (Method definition, place place) -> Rests::Uses?
     def uses(definition, place)
       return nil unless place.is_a?(String) && Rests::BOTH.include?(place) && Rests.places(definition.node).key?(place)
 
-      @uses[[definition.path, definition.node.location.start_offset, place]] ||= Rests.uses(definition.node, place)
+      @uses[[definition.path, definition.node.location.start_offset, place]] ||= begin
+        found = Rests.uses(definition.node, place)
+        block = Needs.blocks(definition.node).first if @bound
+        block && found.lost.nil? ? found.with(lost: block.location.start_line) : found
+      end
     end
+
+    # The blocks and lambdas in a def.
+    #: (Prism::DefNode node) -> Array[Prism::node]
+    def self.blocks(node)
+      found = [] #: Array[Prism::node]
+      queue = node.compact_child_nodes #: Array[Prism::node]
+      while (current = queue.shift)
+        next if current.is_a?(Prism::DefNode)
+
+        found << current if current.is_a?(Prism::BlockNode) || current.is_a?(Prism::LambdaNode)
+        queue.concat(current.compact_child_nodes)
+      end
+      found
+    end
+
+    private
 
     # What the methods that a call surely reaches ask of every value of a
     # rest that it hands on by a splat, and what some way through them asks.

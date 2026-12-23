@@ -484,8 +484,8 @@ module Sigfactory
     end
 
     # The classes that an Array or a Hash is an object of, whatever the app
-    # defines.
-    LISTS = %w[Array Hash Object BasicObject].freeze #: Array[String]
+    # defines, and Symbol, whose to_proc a `&:name` over a list calls.
+    LISTS = %w[Array Hash Symbol Object BasicObject].freeze #: Array[String]
 
     # The same as replaced, for a call on an Array or a Hash that Ruby made,
     # as a rest is. A method of any other class is none of its methods. One

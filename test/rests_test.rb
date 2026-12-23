@@ -11,20 +11,20 @@ class RestsTest < Minitest::Test
   Rests = Sigfactory::Rests
   EVERYONE = Object.new.public_methods.map(&:to_s)
 
-  def read(source, reached)
+  def read(source, reached, listed: ->(_) { false }, others: [])
     targets = ->(_, call) { reached.fetch(call.name, []) }
-    needs = Sigfactory::Needs.new({ "q.rb" => source }, targets)
-    any = Sigfactory::AnyValue.new(needs.methods, targets, everyone: ->(name) { EVERYONE.include?(name) }, landed: ->(*spot) { needs.landed(*spot) })
+    needs = Sigfactory::Needs.new({ "q.rb" => source }, targets, listed:, others:)
+    any = Sigfactory::AnyValue.new(needs.methods, targets, everyone: ->(name) { EVERYONE.include?(name) }, landed: ->(*spot) { needs.landed(*spot) }, listed:, uses: ->(*spot) { needs.uses(*spot) })
     [needs, any]
   end
 
-  def asks(body, parameters: "y, *list", place: "*", reached: {}, more: "")
-    needs, = read("class Q\n  def m(#{parameters})\n#{body}\n  end\n#{more}\nend\n", reached)
+  def asks(body, parameters: "y, *list", place: "*", reached: {}, more: "", **app)
+    needs, = read("class Q\n  def m(#{parameters})\n#{body}\n  end\n#{more}\nend\n", reached, **app)
     needs.of("::Q#m", place).fetch(:value).keys.sort
   end
 
-  def takes?(body, parameters: "y, *list", place: "*", reached: {}, more: "")
-    read("class Q\n  def m(#{parameters})\n#{body}\n  end\n#{more}\nend\n", reached).last.takes?("::Q#m", place)
+  def takes?(body, parameters: "y, *list", place: "*", reached: {}, more: "", **app)
+    read("class Q\n  def m(#{parameters})\n#{body}\n  end\n#{more}\nend\n", reached, **app).last.takes?("::Q#m", place)
   end
 
   # Whether a value with no method but an object's own gets through.
@@ -130,6 +130,50 @@ class RestsTest < Minitest::Test
     assert_equal 3, lines.("later { go(*list) }\nlist.each { |x| x.name }")
     assert_nil lines.("@later = -> { list.map { |x| x } }\nlist.each { |x| x.name }\nnil")
     assert_nil lines.("list.each { |x| x.name }\nlist.each { |x| x.name }")
+  end
+
+  # A `break` in the caller's block ends the def, and so does code it calls.
+  def test_a_run_that_the_caller_may_end_asks_nothing
+    body = "list.each { |x| x.name }"
+    assert_equal ["name"], asks(body)
+    ["list.each { |x| yield x\nx.name }", "list.each { |x| y.each(&) }\n#{body}", "super(y)\n#{body}", "list.each { |x| throw :done\nx.name }", "list.each { |x| Fiber.yield\nx.name }"].each { |each| assert_equal [], asks(each, parameters: "y, *list, &"), each }
+    assert_equal [], asks("list.each { |x| block.call\nx.name }", parameters: "y, *list, &block")
+    assert_equal [], asks("list.each { |x| stop\nx.name }", more: "def stop = leave\ndef leave = throw(:done)")
+    assert_equal ["name"], asks("list.each { |x| stop\nx.name }", more: "def stop = 1")
+  end
+
+  # With ruby2_keywords, the last value is the Hash of the keywords, which a
+  # splat takes apart again. A binding of a block reads the list by its name.
+  def test_a_text_of_the_app_that_reaches_the_list
+    body = "list.each { |x| x.name }"
+    assert_equal [], asks(body, more: "ruby2_keywords :m")
+    assert_equal [], asks(body, others: ["Q.send(:ruby2_keywords, :m)"])
+    keys = { parameters: "y, **list", place: "**", more: "def go(a: 1) = a.name", reached: { go: ["::Q#go"] } }
+    assert_equal ["name"], asks("go(**list)", **keys, others: ["Q.send(:ruby2_keywords, :m)"])
+    assert_equal [], asks(body, others: ["def open(block) = block.binding"])
+    assert_equal ["name"], asks(body, others: ["# the binding of a book\nx = 1"])
+    refute takes?("list.each { |x| x.to_s }", others: ["blocks.map(&:binding)"])
+    assert takes?("list.size", others: ["blocks.map(&:binding)"])
+  end
+
+  def test_a_method_of_a_list_that_the_app_replaces
+    replaced = ->(*names) { ->(name) { names.include?(name) } }
+    assert_equal [], asks("list.map(&:name)", listed: replaced.(:to_proc))
+    assert_equal ["name"], asks("list.map { |x| x.name }", listed: replaced.(:to_proc))
+    { "list.size" => :size, "list.each { |x| x.to_s }" => :each, "list.map(&:to_s)" => :to_proc }.each do |body, name|
+      assert takes?(body), body
+      refute takes?(body, listed: replaced.(name)), body
+    end
+  end
+
+  # What gives a value back leaves it to code that no reading of the rest sees.
+  def test_an_answer_that_may_hold_a_value
+    ["list.map(&:itself)", "list.map(&:dup)", "z = list.map(&:then)\nz"].each { |body| refute takes?(body), body }
+    ["list.map(&:to_s)", "list.map(&:class)", "list.each(&:itself)\n1"].each { |body| assert takes?(body), body }
+    reached = { go: ["::Q#go"] }
+    more = "def go(*xs) = xs.each { |x| x.to_s }"
+    refute takes?("go(*list).first.name", more:, reached:)
+    assert takes?("go(*list)\n1", more:, reached:)
   end
 
   def test_the_reason_names_the_read_that_is_not_followed

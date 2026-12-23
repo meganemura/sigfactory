@@ -3276,7 +3276,7 @@ mailer_actions = mailer_parameters ? Workspace.following(Needs.new(texts, ->(_, 
 found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: Set[String]
       strict_construction = ENV["SIGFACTORY_INITIALIZE_ARGUMENTS"] == "1"
       handing = undelegated ? {} : delegate_takes(delegations, methods, writer, facts, apart.merge(texts)) #: Hash[[String, String], String]
-      bodies = Needs.new(texts, ->(_, _) { [] })
+      bodies = Needs.new(texts, ->(_, _) { [] }, others: apart.values)
       takers = Workspace.following(bodies, takers)
       publics = Workspace.following(bodies, publics)
       if strict_construction
@@ -3996,10 +3996,10 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       library = ->(key, place) { listed.at(key, place) } #: ^(String, Needs::place) -> LibraryPlaces::Place?
       told = Interfaces.narrowed(calls, doubted)
       on_lists = Interfaces.replaced_on_lists(definitions, whole, facts.namespaces)
-      needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, takes:, library:, told:, wants: ->(path, call, spots) { hand ? handed.types(path, call, spots) : [] })
+      needs = Needs.new(texts, targets, once:, replaced:, listed: on_lists, others: apart.values, takes:, library:, told:, wants: ->(path, call, spots) { hand ? handed.types(path, call, spots) : [] })
       any = AnyValue.new(needs.methods, targets, everyone: known.everyone, equals: Interfaces.equals(calls, facts.models.map { "::#{_1.name}" }, replaced),
                                                  narrowed: told, classes: Interfaces.classes(facts.namespaces.map(&:name), replaced), library:,
-                                                 landed: ->(key, call, place) { needs.landed(key, call, place) }, listed: on_lists)
+                                                 landed: ->(key, call, place) { needs.landed(key, call, place) }, listed: on_lists, uses: ->(definition, place) { needs.uses(definition, place) })
       only = lambda do |key, place|
         found = methods_of.fetch(key, [])
         !found.empty? && found.all? { |each| (name = Needs.all_places(each.node)[place]) && handed.only?(each, name) }
@@ -4113,8 +4113,12 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       lines = definitions.select(&loose).flat_map { _1.names.to_a }.tally
       settled = definitions.reject { |each| loose.call(each) && each.names.to_a.all? { lines[_1] == placed[_1.to_s] } }
       writes = AssociationWrites.new({}, {}, ->(name) { writer.related(name) }, settled, facts.namespaces.select { _1.kind == "module" }.to_set(&:name))
+      # A method that code gives one object answers ahead of the class's own.
+      objects = whole.values.flat_map { AssociationWrites.on_objects(_1) }.to_set
       found.select do |each, takes|
         owner, side, name = takes.rpartition(/[.#]/)
+        next false if objects.intersect?(Set[each.to, each.name, name.to_s])
+
         own = writer.defines?(owner.delete_prefix("::"), side == ".", name) ? 1 : 0
         writes.givers(each.owner, each.to, false).zero? && writes.givers(each.owner, each.name, false) <= 1 && writes.givers(owner, name, side == ".") <= own
       end.transform_keys { |each| [each.owner, each.name] }

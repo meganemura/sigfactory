@@ -20,6 +20,8 @@ BACK = {
   "the parameter of the block is written" => "list.max_by { |x|\n  x = 5\n  x\n}",
   "a block takes a list apart" => "list.max_by { |x, y| y }",
   "the next of a block" => "list.max_by { |x|\n  next 5 if x\n  x\n}",
+  "a yield ahead of the ask" => "list.each { |x| yield x if block_given? }\nlist.max_by { |x| x.size }",
+  "itself of each" => "list.map(&:itself).push(5).max_by { |x| x.size }",
   "tapped" => "list.tap { |l| l << 5 }\nlist.max_by { |x| x.size }"
 }.freeze
 CASES = BACK.map do |name, body|

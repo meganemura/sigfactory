@@ -968,7 +968,12 @@ module Sigfactory
         next [name, [nil, refused[name]]] if refused.key?(name)
         next [name, [nil, "no call that sigfactory reads passes a value to it, #{left}"]] if RESTS.include?(parameter.kind) && passed.fetch(name).empty?
 
-        [name, Results.typed(Results.union(passed.fetch(name)), "its type", ", #{left}")]
+        type = Results.union(passed.fetch(name))
+        # Each value has its own place in the list, and the body may read each
+        # by its place. A type of all of them together would refuse that body.
+        next [name, [nil, "its calls pass values of several classes (#{type}), and each may have its own place, #{left}"]] if RESTS.include?(parameter.kind) && Results.arms(type.to_s).size > 1
+
+        [name, Results.typed(type, "its type", ", #{left}")]
       end
     end
 

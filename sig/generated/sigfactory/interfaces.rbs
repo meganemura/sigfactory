@@ -409,7 +409,7 @@ module Sigfactory
     def self.replaced: (Array[Redefined::Definition], Hash[String, String], Set[String]) -> ^(Symbol) -> bool
 
     # The classes that an Array or a Hash is an object of, whatever the app
-    # defines.
+    # defines, and Symbol, whose to_proc a `&:name` over a list calls.
     LISTS: Array[String]
 
     # The same as replaced, for a call on an Array or a Hash that Ruby made,

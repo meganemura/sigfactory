@@ -64,6 +64,10 @@ module Sigfactory
     # : (String) -> bool
     def self.wanted?: (String) -> bool
 
+    # Calls that may end the run of the methods around them where a caller
+    # goes on: `throw`, `Fiber.yield`, and the end of a thread.
+    LEAVES: Set[Symbol]
+
     # The exception that a transaction takes without a word.
     ROLLBACK: String
 
@@ -107,6 +111,8 @@ module Sigfactory
 
     # Reads one def's body for one parameter and one of the three values.
     class Reading
+      @leaving: Set[Symbol]
+
       @uses: Rests::Uses?
 
       @shared: Set[Symbol]
@@ -155,8 +161,9 @@ module Sigfactory
       # @rbs flags: Hash[Symbol, bool] -- the truth of the other parameters that is known
       # @rbs told: ^(Prism::CallNode) -> bool -- whether a test has told the class of the parameter before a call on it
       # @rbs uses: Rests::Uses? -- what the def does with each value, where the parameter is a rest
-      # : (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?listed: ^(Symbol) -> bool, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool, ?uses: Rests::Uses?) -> void
-      def initialize: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [ Hash[String, bool], Set[String] ] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?listed: ^(Symbol) -> bool, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool, ?uses: Rests::Uses?) -> void
+      # @rbs leaving: Set[Symbol] -- the names of the methods that may end a loop around them
+      # : (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [Hash[String, bool], Set[String]] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?listed: ^(Symbol) -> bool, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool, ?uses: Rests::Uses?, ?leaving: Set[Symbol]) -> void
+      def initialize: (Symbol reading, ^(Prism::CallNode, ^(Prism::node) -> bool) -> [ Hash[String, bool], Set[String] ] passed, ^(Symbol) -> bool replaced, ^(Prism::CallNode) -> bool once, ?listed: ^(Symbol) -> bool, ?flags: Hash[Symbol, bool], ?told: ^(Prism::CallNode) -> bool, ?uses: Rests::Uses?, ?leaving: Set[Symbol]) -> void
 
       # @rbs definition: Prism::DefNode
       # @rbs name: Symbol
@@ -302,15 +309,18 @@ module Sigfactory
     # : (Prism::DefNode | Prism::BlockNode node) -> Set[Symbol]
     def self.written_in_blocks: (Prism::DefNode | Prism::BlockNode node) -> Set[Symbol]
 
+    # whether a text may have a list end with the keywords of a call
+    @flagged: bool
+
     @uses: Hash[[ String, Integer, String ], Rests::Uses]
 
     @callers: Hash[String, Set[String]]
 
     @some: Hash[[ String, place, Symbol ], Set[String]]
 
-    @asked: Hash[[ String, place, Symbol ], Hash[String, bool]]
-
     @told: ^(String, Prism::CallNode, place?) -> bool
+
+    @targets: ^(String, Prism::CallNode) -> Array[String]
 
     @library: ^(String, place) -> LibraryPlaces::Place?
 
@@ -324,7 +334,12 @@ module Sigfactory
 
     @once: ^(String, Prism::CallNode) -> bool
 
-    @targets: ^(String, Prism::CallNode) -> Array[String]
+    @asked: Hash[[ String, place, Symbol ], Hash[String, bool]]
+
+    # whether a text reads a frame through a block
+    @bound: bool
+
+    @leaving: Set[Symbol]
 
     # A method of the app: its def, its file, and its key.
     class Method < Data
@@ -349,12 +364,13 @@ module Sigfactory
     # @rbs once: ^(String, Prism::CallNode) -> bool -- whether the call runs its block once, before it returns
     # @rbs replaced: ^(Symbol) -> bool -- whether the app may give a name of Ruby's own a method of its own
     # @rbs listed: ^(Symbol) -> bool -- the same on an Array or a Hash of Ruby's own, as a rest is
+    # @rbs others: Array[String] -- the app's texts that hold none of the methods
     # @rbs takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]] -- the class that a library raises without, for each place of a call that takes one, and nil and false beside it
     # @rbs wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]] -- the types that the places of a call take, without nil, and whether they take it too (PassedOn)
     # @rbs library: ^(String, place) -> LibraryPlaces::Place? -- what a method of Ruby or a library asks of the value at a place
     # @rbs told: ^(String, Prism::CallNode, place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
-    # : (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool) -> void
-    def initialize: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [ String, bool ]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[ String, bool ]], ?library: ^(String, place) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool) -> void
+    # : (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?others: Array[String], ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool) -> void
+    def initialize: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?others: Array[String], ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [ String, bool ]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[ String, bool ]], ?library: ^(String, place) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool) -> void
 
     # What the ways through the bodies ask of one parameter, whether or not
     # every run takes them. A part of a body that is not followed (`lose`)
@@ -417,9 +433,29 @@ module Sigfactory
     # : (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags, ?Rests::Uses? uses) -> [Hash[String, bool], Set[String]]
     def read: (Method definition, Symbol name, Symbol reading, Hash[Symbol, bool] flags, ?Rests::Uses? uses) -> [ Hash[String, bool], Set[String] ]
 
+    # Whether a run may come back before it has asked each value of a rest,
+    # by code of the caller's. The list may end with the keywords of the call
+    # as one Hash, which another method takes apart again.
+    # : (Method definition, place place) -> bool
+    def open_end?: (Method definition, place place) -> bool
+
+    # The names of the methods that may end a run around them, with no
+    # exception that a missing method would raise too: by a call of LEAVES,
+    # or by a call of one of these names.
+    # : () -> Set[Symbol]
+    def leaving: () -> Set[Symbol]
+
+    public
+
     # What a def does with each value of a rest, nil for another place.
     # : (Method definition, place place) -> Rests::Uses?
     def uses: (Method definition, place place) -> Rests::Uses?
+
+    # The blocks and lambdas in a def.
+    # : (Prism::DefNode node) -> Array[Prism::node]
+    def self.blocks: (Prism::DefNode node) -> Array[Prism::node]
+
+    private
 
     # What the methods that a call surely reaches ask of every value of a
     # rest that it hands on by a splat, and what some way through them asks.

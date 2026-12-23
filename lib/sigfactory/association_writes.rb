@@ -65,6 +65,31 @@ module Sigfactory
       stand_ins.any? { |name| name.split("::").values_at(0, -1).all? { named.include?(_1) } }
     end
 
+    # The names that a text gives a method on one object: a `def self.tag` or a
+    # `class << self` in a block or in another def, where self is the object
+    # that the code runs on, and a `def order.tag` anywhere.
+    # @rbs text: String
+    #: (String) -> Array[String]
+    def self.on_objects(text)
+      found = [] #: Array[String]
+      queue = [[Prism.parse(text).value, false, false]] #: Array[[Prism::node, bool, bool]]
+      while (entry = queue.pop)
+        node, inside, opened = entry
+        one = ->(object) { object.is_a?(Prism::SelfNode) ? inside : !object.is_a?(Prism::ConstantReadNode) && !object.is_a?(Prism::ConstantPathNode) } #: ^(Prism::node) -> bool
+        case node
+        when Prism::DefNode
+          receiver = node.receiver
+          found << node.name.to_s if receiver.nil? ? opened : one.(receiver)
+          inside = true
+        when Prism::SingletonClassNode then opened = one.(node.expression)
+        when Prism::ClassNode, Prism::ModuleNode then opened = false
+        when Prism::BlockNode, Prism::LambdaNode then inside = true
+        end
+        node.compact_child_nodes.each { queue << [_1, inside, opened] }
+      end
+      found
+    end
+
     # models gives each model's belongs_to associations with the class each
     # takes, and columns the names whose writers Active Record makes for it,
     # all by the model's name as the checker spells it. related gives the

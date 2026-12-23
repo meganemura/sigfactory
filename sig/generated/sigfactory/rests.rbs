@@ -38,7 +38,11 @@ module Sigfactory
     # What a def does with each value. loops gives, by the call that iterates
     # over the list, the name its block gives the element. asks gives, by
     # the call, a method that Ruby calls on every element there. splats holds
-    # the calls that take every value on, and lost the line of the first read
+    # the calls that take every value on, counts the questions about the list,
+    # ends
+    # what becomes of the answer of each of these calls: `dropped`, `given` to
+    # the caller alone, or nil where the def goes on with it, and lost the line
+    # of the first read
     # of another form, where nothing else counts.
     class Uses < Data
       attr_reader loops(): Hash[Prism::CallNode, Symbol]
@@ -47,20 +51,28 @@ module Sigfactory
 
       attr_reader splats(): Hash[Prism::CallNode, bool]
 
+      attr_reader counts(): Set[Symbol]
+
+      attr_reader ends(): Hash[Prism::CallNode, Symbol?]
+
       attr_reader lost(): Integer?
 
-      def self.new: (Hash[Prism::CallNode, Symbol] loops, Hash[Prism::CallNode, Symbol] asks, Hash[Prism::CallNode, bool] splats, Integer? lost) -> instance
-                  | (loops: Hash[Prism::CallNode, Symbol], asks: Hash[Prism::CallNode, Symbol], splats: Hash[Prism::CallNode, bool], lost: Integer?) -> instance
+      def self.new: (Hash[Prism::CallNode, Symbol] loops, Hash[Prism::CallNode, Symbol] asks, Hash[Prism::CallNode, bool] splats, Set[Symbol] counts, Hash[Prism::CallNode, Symbol?] ends, Integer? lost) -> instance
+                  | (loops: Hash[Prism::CallNode, Symbol], asks: Hash[Prism::CallNode, Symbol], splats: Hash[Prism::CallNode, bool], counts: Set[Symbol], ends: Hash[Prism::CallNode, Symbol?], lost: Integer?) -> instance
 
-      def self.members: () -> [ :loops, :asks, :splats, :lost ]
+      def self.members: () -> [ :loops, :asks, :splats, :counts, :ends, :lost ]
 
-      def members: () -> [ :loops, :asks, :splats, :lost ]
+      def members: () -> [ :loops, :asks, :splats, :counts, :ends, :lost ]
     end
 
     class Uses
       # Whether the def reads the list nowhere.
       # : () -> bool
       def none?: () -> bool
+
+      # Whether the def gives the list itself to its caller.
+      # : () -> bool
+      def gives?: () -> bool
     end
 
     # The names of the rest and of the keyword rest of a def, by their
@@ -73,6 +85,19 @@ module Sigfactory
     # @rbs place: String
     # : (Prism::DefNode, String) -> Uses
     def self.uses: (Prism::DefNode, String) -> Uses
+
+    # Whether a def may run the block of its caller, which may end the def
+    # with a `break` that no text of the def shows: a yield, a read of the
+    # block's name, or a call that takes the block on.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.yields?: (Prism::DefNode) -> bool
+
+    # Whether a text spells `binding`, by which code may read a list through a
+    # block that another def made, and change it.
+    # @rbs text: String
+    # : (String) -> bool
+    def self.binds?: (String) -> bool
 
     # The parameters of a def that may get a value which a call hands on by a
     # splat, nil where the text does not settle that each value gets to one
@@ -113,6 +138,10 @@ module Sigfactory
       @given: Integer?
 
       @lost: Integer?
+
+      @ends: Hash[Prism::CallNode, Symbol?]
+
+      @counts: Set[Symbol]
 
       @splats: Hash[Prism::CallNode, bool]
 

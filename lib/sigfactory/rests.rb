@@ -40,12 +40,18 @@ module Sigfactory
     # What a def does with each value. loops gives, by the call that iterates
     # over the list, the name its block gives the element. asks gives, by
     # the call, a method that Ruby calls on every element there. splats holds
-    # the calls that take every value on, and lost the line of the first read
+    # the calls that take every value on, counts the questions about the list,
+    # ends
+    # what becomes of the answer of each of these calls: `dropped`, `given` to
+    # the caller alone, or nil where the def goes on with it, and lost the line
+    # of the first read
     # of another form, where nothing else counts.
     Uses = Data.define(
       :loops, #: Hash[Prism::CallNode, Symbol]
       :asks, #: Hash[Prism::CallNode, Symbol]
       :splats, #: Hash[Prism::CallNode, bool]
+      :counts, #: Set[Symbol]
+      :ends, #: Hash[Prism::CallNode, Symbol?]
       :lost #: Integer?
     )
 
@@ -53,6 +59,10 @@ module Sigfactory
       # Whether the def reads the list nowhere.
       #: () -> bool
       def none? = lost.nil? && loops.empty? && asks.empty? && splats.empty?
+
+      # Whether the def gives the list itself to its caller.
+      #: () -> bool
+      def gives? = loops.merge(asks).any? { |call, _| SAME.include?(call.name) && ends[call] == :given }
     end
 
     # The names of the rest and of the keyword rest of a def, by their
@@ -74,6 +84,45 @@ module Sigfactory
     #: (Prism::DefNode, String) -> Uses
     def self.uses(node, place)
       Reader.new(node, place, places(node).fetch(place)).uses
+    end
+
+    # Whether a def may run the block of its caller, which may end the def
+    # with a `break` that no text of the def shows: a yield, a read of the
+    # block's name, or a call that takes the block on.
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> bool
+    def self.yields?(node)
+      parameters = node.parameters
+      block = parameters&.block&.name
+      queue = [node.body, *parameters&.optionals, *parameters&.keywords].compact #: Array[Prism::node]
+      while (current = queue.pop)
+        case current
+        when Prism::DefNode then next
+        when Prism::YieldNode, Prism::ForwardingSuperNode, Prism::SuperNode, Prism::ForwardingArgumentsNode then return true
+        when Prism::BlockArgumentNode then return true if current.expression.nil?
+        when Prism::LocalVariableReadNode then return true if !block.nil? && current.name == block
+        end
+        queue.concat(current.compact_child_nodes)
+      end
+      false
+    end
+
+    # Whether a text spells `binding`, by which code may read a list through a
+    # block that another def made, and change it.
+    # @rbs text: String
+    #: (String) -> bool
+    def self.binds?(text)
+      return false unless text.include?("binding")
+
+      queue = [Prism.parse(text).value] #: Array[Prism::node]
+      while (current = queue.pop)
+        case current
+        when Prism::CallNode then return true if current.name == :binding
+        when Prism::SymbolNode, Prism::StringNode then return true if current.unescaped.b.match?(/\bbinding\b/)
+        end
+        queue.concat(current.compact_child_nodes)
+      end
+      false
     end
 
     # The parameters of a def that may get a value which a call hands on by a
@@ -134,6 +183,8 @@ module Sigfactory
       # @rbs @loops: Hash[Prism::CallNode, Symbol]
       # @rbs @asks: Hash[Prism::CallNode, Symbol]
       # @rbs @splats: Hash[Prism::CallNode, bool]
+      # @rbs @counts: Set[Symbol]
+      # @rbs @ends: Hash[Prism::CallNode, Symbol?]
       # @rbs @lost: Integer?
       # @rbs @given: Integer? -- the line of a call whose answer, the list, goes to the caller
       # @rbs @kept: bool -- whether a block or a lambda reads the list
@@ -161,6 +212,9 @@ module Sigfactory
         @loops = loops.compare_by_identity
         @asks = asks.compare_by_identity
         @splats = splats.compare_by_identity
+        ends = {} #: Hash[Prism::CallNode, Symbol?]
+        @ends = ends.compare_by_identity
+        @counts = Set.new #: Set[Symbol]
         @lost = nil
         @given = nil
         @kept = false
@@ -174,7 +228,7 @@ module Sigfactory
         # The caller may change a list it was given, before code that the def
         # kept reads it again.
         @lost ||= @given if @kept
-        Uses.new(loops: @loops, asks: @asks, splats: @splats, lost: @lost)
+        Uses.new(loops: @loops, asks: @asks, splats: @splats, counts: @counts, ends: @ends, lost: @lost)
       end
 
       private
@@ -233,11 +287,13 @@ module Sigfactory
         if receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == @name
           return lose(node) unless @place == LIST ? asked?(node, last) : counted?(node)
 
+          @ends[node] = last
           @kept ||= @inside.positive?
           @given ||= node.location.start_line if last == :given && SAME.include?(node.name)
           return read(node.block, nil)
         end
         read(receiver, nil)
+        @ends[node] = last
         read_arguments(node)
         read(node.block, nil)
       end
@@ -271,7 +327,12 @@ module Sigfactory
 
       # @rbs node: Prism::CallNode
       #: (Prism::CallNode) -> bool
-      def counted?(node) = COUNTS.include?(node.name) && node.arguments.nil? && node.block.nil? && !node.safe_navigation?
+      def counted?(node)
+        return false unless COUNTS.include?(node.name) && node.arguments.nil? && node.block.nil? && !node.safe_navigation?
+
+        @counts << node.name
+        true
+      end
 
       # Whether a call on the list is one that is followed.
       # @rbs node: Prism::CallNode

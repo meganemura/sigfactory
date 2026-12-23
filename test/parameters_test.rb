@@ -73,7 +73,8 @@ class ParametersTest < Minitest::Test
     calls << call("stow", [["int", "::Integer"], ["sym", "::Symbol"]], line: 5)
     assert_equal "::String", decide(found, calls).fetch("more")
     calls << call("stow", [["int", "::Integer"], ["int", "::Integer"], ["sym", "::Symbol"]], line: 6)
-    assert_equal "::Integer | ::String", decide(found, calls).fetch("more")
+    # A body may read each by its place, so no type of them together is given.
+    assert_equal "its calls pass values of several classes (::Integer | ::String), and each may have its own place, so sigfactory leaves it untyped", decide(found, calls).fetch("more")
     calls << call("stow", [["int", "::Integer"], ["int", "::Integer"], ["lvar", "untyped"], ["sym", "::Symbol"]], line: 7)
     assert_equal "the value passed at app/models/crate.rb:7 is untyped, so sigfactory leaves it untyped", decide(found, calls).fetch("more")
   end
@@ -81,7 +82,9 @@ class ParametersTest < Minitest::Test
   def test_a_keyword_rest_takes_the_keywords_with_no_name
     found = method("stow", [parameter("key", "size"), parameter("keyrest", "**")])
     calls = [call("stow", [], keywords: { "size" => "::Integer", "tag" => "::String", "note" => "nil" })]
-    assert_equal({ "size" => "::Integer", "**" => "::String | nil" }, decide(found, calls))
+    assert_equal({ "size" => "::Integer", "**" => "its calls pass values of several classes (::String | nil), and each may have its own place, so sigfactory leaves it untyped" }, decide(found, calls))
+    alike = [call("stow", [], keywords: { "size" => "::Integer", "tag" => "::String", "note" => "::String" })]
+    assert_equal "::String", decide(found, alike).fetch("**")
     spread = [*calls, call("stow", [], keywords: { "tag" => "::String" }, spread: "a keyword splat", line: 9)]
     assert_match(/the call at app\/models\/crate.rb:9 passes a keyword splat/, decide(found, spread).fetch("**"))
   end

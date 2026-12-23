@@ -2249,6 +2249,8 @@ module Sigfactory
         record = @facts.model(target) or return nil
         return nil if associations.size > 1 || delegation.allow_nil != false || @declared.answers?(owner, :instance, to) || late(owner, false, to)
         return nil if [owner, *below(owner)].any? { defines?(_1, false, to) }
+        # A class below may declare the association again, of another class.
+        return nil if below(owner).any? { |each| (@facts.model(each)&.associations || []).any? { _1.name == to && [_1.model, _1.collection] != [target, reader.collection] } }
 
         if reader.collection
           made = record.class_method_owners[name]
