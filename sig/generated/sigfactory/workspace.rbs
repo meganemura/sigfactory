@@ -57,6 +57,8 @@ module Sigfactory
 
     @unheld: String?
 
+    @written_out: Hash[String, String]
+
     @closed_world: bool
 
     @hypotheses: Array[String]
@@ -386,7 +388,8 @@ module Sigfactory
     def own_requires: (Array[String]) -> Array[String]
 
     # The class methods of the checked files that call by a name a parameter
-    # holds: the libraries may call one through an object of its class.
+    # holds, and the macros of the app: the libraries may call one through an
+    # object of its class.
     # @rbs checked: Array[String]
     # : (Array[String]) -> Array[String]
     def sent_by_parameter: (Array[String]) -> Array[String]
@@ -1337,6 +1340,25 @@ module Sigfactory
     # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
     # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+
+    # Yields while the checker and every reader of the app's code here read
+    # the methods that the app's own macros make as defs (WrittenOut). What a
+    # reader kept of the files as they are goes, before and after. Only a
+    # booted app says which method a macro made, and of a model alone.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs &: () -> Settled
+    # : (Project, Facts) { () -> Settled } -> Settled
+    def writing_out: (Project, Facts) { () -> Settled } -> Settled
+
+    # Reads the app's code again when it is asked next.
+    # : () -> void
+    def forget_texts: () -> void
+
+    # A file's text as the rounds read it.
+    # @rbs path: String
+    # : (String) -> String
+    def code_text: (String) -> String
 
     # @rbs project: Project
     # @rbs facts: Facts

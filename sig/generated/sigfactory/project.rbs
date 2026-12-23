@@ -159,6 +159,8 @@ module Sigfactory
 
     @said_anew: Hash[String, String]
 
+    @written_out: Hash[String, String]
+
     @mixed_at: Hash[String, Hash[Integer, String]]
 
     @raking: bool
@@ -359,6 +361,13 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> void
     def saying_anew: (Hash[String, String]) -> void
+
+    # Has the checker read each named file as the text given, in which the
+    # methods that a macro of the app makes stand as defs (WrittenOut). It
+    # stands until the next call.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> void
+    def writing_out: (Hash[String, String]) -> void
 
     # Yields while the checker reads each named file with an expression in
     # front of each of its places (ReaderTests), or a text in place of its
@@ -711,6 +720,9 @@ module Sigfactory
 
     # : () -> Hash[String, Templates::Read]
     def templates: () -> Hash[String, Templates::Read]
+
+    # : () -> Hash[String, String]
+    def texts_written_out: () -> Hash[String, String]
 
     # : () -> Hash[String, Hash[Integer, String]]
     def unsaved_notes: () -> Hash[String, Hash[Integer, String]]
