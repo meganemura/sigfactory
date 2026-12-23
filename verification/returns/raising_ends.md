@@ -29,7 +29,7 @@ An exit gives no value where all of these hold:
 
 1. The checker resolved the call to `::Kernel#raise` or `::Kernel#fail`, by every declaration it lists for the call.
 2. The call is on self, in a def that stands in the body of a class, and every class above that class is known: one the texts or the booted app hold, or one a signature declares. Or it is in a def of a class's or a module's own, `def self.find` or a def in `class << self`.
-3. No file of the app, checked or not, gives the name to anything: by a `def`, an alias, a delegator, or a string of code, on any class, module, or object, or by a symbol, a string, or a key of a hash that spells it, whatever takes it. `config_accessor :raise` spells it, and so do `{ fail: 1 }`, `Tally.reader = :raise`, `:"ra\x69se"`, and `"ra" "ise"`. A literal with a computed part spells each name that its other parts fit, as `"#{start}ise"` does, where those parts hold a letter. The one exception is a setting of Rails that has `:raise` for one of its words, below.
+3. No file of the app, checked or not, gives the name to anything: by a `def`, an alias, a delegator, or a string of code, on any class, module, or object, or by a symbol, a string, or a key of a hash that spells it, whatever takes it. `config_accessor :raise` spells it, and so do `{ fail: 1 }`, `Tally.reader = :raise`, `:"ra\x69se"`, and `"ra" "ise"`. A literal with a computed part spells each name that its other parts fit, as `"#{start}ise"` does, where those parts hold a letter. So does a text put together, as `"ra" + "ise"`, where the parts that the text shows hold two letters in a row. A string that may be code is read as a text of its own, however deep it stands and whatever takes it, so `class_eval "config_accessor :raise"` spells the name. The one exception is a setting of Rails that has `:raise` for one of its words, below.
 4. No gem defines one on a class or a module it did not make, such as `Object`, or on a module, in the booted app.
 
 Each name is asked about apart: an app that spells `fail` keeps the rule for `raise`.
@@ -44,7 +44,7 @@ An `OpenStruct` answers any key it was given, and a key may be `raise`, so a cla
 Where the booted app holds the class, Ruby said what its superclass is.
 Any other class, as in a gem or in a file the boot does not load, has the superclass that the texts give, and they have to agree:
 
-- No text assigns a constant of the class's name, or of a name above it. `Q = Thread` and then `class Q` opens a Thread, and `Worker = Thread` inside a module stands ahead of a `class Worker` at the top. A string that reads as code counts for each constant in it. Where a text names `const_set`, or runs code that is no literal, no such class is settled, since the name it gives need not show.
+- No text assigns a constant of the class's name, or of a name above it. `Q = Thread` and then `class Q` opens a Thread, and `Worker = Thread` inside a module stands ahead of a `class Worker` at the top. A string that reads as code counts for each constant in it. Where a text, or a string that may be code, names `const_set`, or runs code that is no literal, no such class is settled, since the name it gives need not show.
 - Each place that writes a superclass for the name writes the one found.
 - No other class of the superclass's name is within reach: none in the texts, and none in a signature where a name around the class inherits from outside the texts.
 
