@@ -323,6 +323,17 @@ class ParametersTest < Minitest::Test
     end
   end
 
+  # Active Support runs the block of `test` on an object of the class around,
+  # which the checker reads it on, and the helpers of a test yield.
+  def test_a_block_of_a_test_opens_nothing
+    decided = ->(body, more = "") { decide(method, [call], P.names_in(PATH, "class OtherTest < ActiveSupport::TestCase\n  #{body}\nend\n#{more}")).fetch("item") }
+    ["test \"a\" do\n stow(5)\n end", "setup { stow(5) }", "teardown { stow(5) }", "%w[a b].each { |word| test(word) { stow(5) } }",
+     "test \"a\" do\n assert_difference(-> { Order.count }) { travel_to(now) { stow(5) } }\n end"].each { |body| assert_equal "::Integer", decided.(body), body }
+    ["other.test(\"a\") { stow(5) }", "def go = test(\"a\") { stow(5) }", "included { test(\"a\") { stow(5) } }", "test(\"a\") { run { stow(5) } }", "test(\"a\") { -> { stow(5) } }",
+     "test(\"a\") { page.assert_difference(1) { stow(5) } }"].each { |body| assert_match(/may run on another object/, decided.(body), body) }
+    assert_match(/may run on another object/, decided.("test(\"a\") { stow(5) }", "class Runner\n  def self.test(name, &) = Shelf.new.instance_exec(&)\nend"))
+  end
+
   # Ruby runs the block of Data.define on the class it makes, and a concern's
   # class_methods on its module ClassMethods.
   def test_a_block_that_is_the_body_of_a_class_opens_nothing

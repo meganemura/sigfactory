@@ -99,7 +99,7 @@ module Sigfactory
     # the text does not give it. A "block" name is one a call with no
     # receiver, or on self, writes in a block: the checker reads it on the
     # self of the code around, and instance_eval may run it on another. It
-    # is "iterated" where only calls of ITERATORS take the blocks around it,
+    # is "iterated" where only calls of KEEPERS take the blocks around it,
     # which around names, and an iterator that the checked code defines itself
     # and that may run its block on another object is a "defines" name.
     # A "super" name is the method a super hands its arguments up from, where
@@ -224,6 +224,18 @@ module Sigfactory
                    sort_by! uniq zip to_h to_set transform_values transform_values! transform_keys delete_if keep_if take_while
                    drop_while chunk_while slice_when times upto downto step loop tap then fetch
                    find_each find_in_batches in_batches].freeze #: Array[String]
+
+    # The calls of a test class's body whose block Active Support runs on an
+    # object of the class, which is the self the checker gives it, and the
+    # helpers of Minitest and Rails that yield to theirs where it stands.
+    TESTS = %w[test setup teardown].freeze #: Array[String]
+    YIELDERS = %w[assert_difference assert_no_difference assert_changes assert_no_changes assert_raises assert_raise assert_nothing_raised assert_throws
+                  assert_output assert_silent capture_io stub_const travel travel_to travel_back freeze_time
+                  perform_enqueued_jobs assert_enqueued_jobs assert_no_enqueued_jobs assert_enqueued_with assert_performed_jobs assert_no_performed_jobs assert_performed_with
+                  assert_emails assert_no_emails assert_enqueued_emails assert_no_enqueued_emails assert_enqueued_email_with
+                  assert_broadcasts assert_no_broadcasts assert_broadcast_on
+                  assert_queries_count assert_no_queries assert_queries_match assert_no_queries_match].freeze #: Array[String]
+    KEEPERS = (ITERATORS + TESTS + YIELDERS).freeze #: Array[String]
 
     # The classes whose methods every object runs, and the top of a file,
     # where a def is a method of Object.
@@ -1205,9 +1217,10 @@ module Sigfactory
         run_words(node).each { note.(_1, "run") }
         page_words(node).each { note.(_1, "run") }
         rails_words(node).each { note.(_1, "made") }
-        taken = (blocked || []) | [ITERATORS.include?(node.name.to_s) ? node.name.to_s : ANY_CALL]
+        kept = ITERATORS.include?(node.name.to_s) || (own && (TESTS.include?(node.name.to_s) ? frame.name.nil? : YIELDERS.include?(node.name.to_s)))
+        taken = (blocked || []) | [kept ? node.name.to_s : ANY_CALL]
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
-        (given_names(node) & ITERATORS).each { note.(_1, "defines") }
+        (given_names(node) & KEEPERS).each { note.(_1, "defines") }
         # Active Support runs the block of a concern's `class_methods do` on
         # the module ClassMethods, whose methods the classes answer.
         if node.name == :class_methods && frame.kind == "concern" && frame.name.nil? && !blocked && node.receiver.nil? && node.arguments.nil? && (body = node.block).is_a?(Prism::BlockNode)
@@ -1230,11 +1243,11 @@ module Sigfactory
         end
       end
       # A def in the checked code may run the block it takes on any object.
-      if node.is_a?(Prism::DefNode) && ITERATORS.include?(node.name.to_s) && !keeps_self?(node)
+      if node.is_a?(Prism::DefNode) && KEEPERS.include?(node.name.to_s) && !keeps_self?(node)
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.name.to_s, how: "defines", passes: nil, around: [])
       end
       # So may a method that gets an iterator's name by an alias.
-      (given_names(node) & ITERATORS).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "defines", passes: nil, around: []) }
+      (given_names(node) & KEEPERS).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "defines", passes: nil, around: []) }
       if (node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)) && frame.kind != "class"
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: frame.name, how: "super", passes: nil, around: [])
       end

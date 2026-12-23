@@ -96,7 +96,7 @@ module Sigfactory
     # the text does not give it. A "block" name is one a call with no
     # receiver, or on self, writes in a block: the checker reads it on the
     # self of the code around, and instance_eval may run it on another. It
-    # is "iterated" where only calls of ITERATORS take the blocks around it,
+    # is "iterated" where only calls of KEEPERS take the blocks around it,
     # which around names, and an iterator that the checked code defines itself
     # and that may run its block on another object is a "defines" name.
     # A "super" name is the method a super hands its arguments up from, where
@@ -263,6 +263,15 @@ module Sigfactory
     # their block on the self it was written with. Active Record and Active
     # Support answer several of them, and hand the block on as it came.
     ITERATORS: Array[String]
+
+    # The calls of a test class's body whose block Active Support runs on an
+    # object of the class, which is the self the checker gives it, and the
+    # helpers of Minitest and Rails that yield to theirs where it stands.
+    TESTS: Array[String]
+
+    YIELDERS: Array[String]
+
+    KEEPERS: Array[String]
 
     # The classes whose methods every object runs, and the top of a file,
     # where a def is a method of Object.
