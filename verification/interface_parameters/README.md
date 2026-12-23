@@ -87,10 +87,10 @@ Two later changes, on the three applications that were not altered: an interface
 
 | application | parameters | with an interface | of these counted | takes any value | the rest |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Writebook | 259 | 64 | 62 | 53 | 142 |
-| Lobsters | 426 | 175 | 173 | 52 | 199 |
-| CodeTriage | 181 | 47 | 43 | 28 | 106 |
-| all | 866 | 286 | 278 | 133 | 447 |
+| Writebook | 259 | 64 | 62 | 37 | 158 |
+| Lobsters | 426 | 175 | 173 | 48 | 203 |
+| CodeTriage | 181 | 47 | 43 | 18 | 116 |
+| all | 866 | 286 | 278 | 103 | 477 |
 
 `sigfactory check` printed the same lines with the switch on and off in each: 40, 176, and 73.
 
