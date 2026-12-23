@@ -44,58 +44,40 @@ class VoidResultsTest < Minitest::Test
 
   def test_a_name_that_something_may_run_reads_it
     [
-      "def go\n method(:run)\n 1\nend", "def go\n send(\"run\")\n 1\nend", "def go\n list.map(&:run)\n 1\nend", "def go\n shop.send(\"\#{a}un\")\n run\n 1\nend",
-      "def go\n send(name).to_s\n run\n 1\nend", "delegate :run, to: :shop", "alias_method :other, :run", "def go\n instance_eval(\"a = run\")\n run\n 1\nend"
+      "def go\n method(:run)\n 1\nend", "def go\n send(\"run\")\n 1\nend", "def go\n list.map(&:run)\n 1\nend",
+      "delegate :run, to: :shop", "def go\n tick\n run\n 1\nend\nmemoize def run = tick", "alias_method :other, :run", "def go\n instance_eval(\"a = run\")\n run\n 1\nend"
     ].each { refute record(_1), _1 }
-    # A word of a text for people is no name.
-    assert record("def go\n run\n create!(name: \"\#{a}_\#{b}n\", also: 1)\n create!({ name: \"\#{a}n\" })\n 1\nend")
-    refute record("def go\n run\n keep(\"\#{a}n\")\n 1\nend\ndef keep(name) = shop.send(name).to_s")
-    refute record("def go\n run\n names << \"\#{a}n\"\n 1\nend")
   end
 
-  def test_a_computed_name_may_be_what_the_call_can_run
-    go = "def go\n run\n 1\nend"
-    refute record("#{go}\ndef ask(shop, name) = shop.public_send(name).to_s")
-    # A private method, and arguments that the def does not take.
-    assert record("#{go}\ndef ask(shop, name) = shop.public_send(name).to_s", hidden: true)
-    refute record("#{go}\ndef ask(shop, name) = shop.send(name).to_s", hidden: true)
-    assert record("#{go}\ndef ask(shop, name) = shop.send(name, 1).to_s", hidden: true)
-    refute record("#{go}\ndef ask(shop, name, *all) = shop.send(name, *all).to_s")
-    refute record("#{go}\ndef ask(shop, name, **all) = shop.send(name, **all).to_s")
-    refute record("#{go}\ndef ask(shop, name) = shop.method(name).to_proc")
-    refute record("#{go}\ndef ask(shop, text) = shop.instance_eval(text)")
+  # No checker follows such a call, so its value is untyped there and a void
+  # method refuses nothing.
+  def test_a_call_that_computes_the_name_says_nothing
+    go = "def go\n run\n 1\nend\n"
+    ["send(name).to_s", "public_send(name).to_s", "method(name).to_proc", "send(\"r\" + rest).to_s", "send(\"\#{a}un\").to_s", "instance_eval(text).to_s"].each { assert record("#{go}def ask(shop, name) = shop.#{_1}"), _1 }
+    assert record("#{go}create!(name: \"\#{a}_run\")")
+    # A text that is run spells its own words.
+    refute record("#{go}class_eval \"def \#{name} = run.to_s\"")
   end
 
-  def test_a_parameter_that_every_caller_spells_is_no_computed_name
-    ask = "def go\n run\n 1\nend\ndef ask(shop, name) = shop.send(name).to_s\n"
-    assert record("#{ask}def one = ask(shop, :title)")
-    [
-      "", "def one = ask(shop, :run)", "def one = ask(shop, :title)\ndef two = ask(shop, params[:a])", "def one = ask(shop, :title)\ndef two = ask(*all)",
-      "def one = ask(shop, :title)\ndef two = method(:ask)", "def one = ask(shop, :title)\ndef two(name) = send(name, shop, :x)",
-      "def one = ask(shop, :title)\ndef two = send(\"\#{a}sk\", shop, 1)"
-    ].each { refute record("#{ask}#{_1}"), _1 }
-    refute record("#{ask}def one = ask(shop, :title)", words: ["<% ask(shop, name) %>"])
-    refute record("def go\n run\n 1\nend\ndef ask(shop, name)\n name = name.succ\n shop.send(name).to_s\nend\ndef one = ask(shop, :title)")
+  def test_a_call_with_a_receiver_runs_no_private_method_and_the_arguments_must_fit
+    go = "def go\n run\n 1\nend\n"
+    refute record("#{go}def ask(shop) = shop.run.to_s")
+    assert record("#{go}def ask(shop) = shop.run.to_s", hidden: true)
+    refute record("#{go}def ask = self.run.to_s", hidden: true)
+    refute record("#{go}def ask(shop) = shop.send(:run).to_s", hidden: true)
+    assert record("#{go}def ask(shop) = shop.run(1).to_s")
+    ["(*all)", "(**all)", "(a: 1)", "(...)"].each { refute record("#{go}def ask#{_1 == "(...)" ? _1 : ""}\n shop.run#{_1}.to_s\nend"), _1 }
 
-    keyed = "def go\n run\n 1\nend\ndef ask(shop, by:) = shop.send(by).to_s\n"
-    assert record("#{keyed}def one = ask(shop, by: :title)")
-    refute record("#{keyed}def one = ask(shop, by: :run)")
-    refute record("#{keyed}def one = ask(shop, **all)")
-
-    made = "def go\n run\n 1\nend\ndef self.ask(name)\n class_eval \"def \#{name}_text = \#{name}.to_s\"\nend\n"
-    assert record("#{made}ask :title")
-    refute record("#{made}ask :run")
-    refute record("#{made}ask kind")
+    given = "class Shop\n  def run(more) = tick\n  def go\n    run(1)\n    1\n  end\n%s\nend\n"
+    ["run(a: 1).to_s", "run(**all).to_s", "run(*all).to_s"].each { assert_empty dropped(format(given, "  def ask = #{_1}"), "run"), _1 }
+    assert_equal ["run"], dropped(format(given, "  def ask = shop.run.to_s"), "run")
   end
 
   def test_a_value_that_leaves_by_another_way_is_read
     refute record("def go\n list.each { return run }\n 1\nend")
     refute record("def go\n -> { return run }\n 1\nend")
-    refute record("def go\n run\n send(\"r\" + rest)\n 1\nend")
     # Two defs on a line cannot be told apart.
     refute record("def go; run; 1; end; def other = run")
-    # A string of two pieces is one string, and a mark ends a name.
-    assert record("def go\n run\n say \"a b \" \"\#{a}n\"\n 1\nend\ndef say(text) = text")
   end
 
   def test_a_name_written_elsewhere_may_be_sent_to_a_controller
@@ -153,7 +135,6 @@ class VoidResultsTest < Minitest::Test
     end
     refute controller("def go\n a = show\n 1\nend")
     refute controller("def go = show")
-    refute controller("def go\n a = send(name)\n 1\nend")
     refute controller("caches_page :show")
     refute controller("", texts: { "b.rb" => "module Help\n  def go = controller.show\nend\n" })
     refute controller("", texts: { "b.rb" => "class Below < ShopsController\n  def show\n    a = super\n  end\nend\n" })

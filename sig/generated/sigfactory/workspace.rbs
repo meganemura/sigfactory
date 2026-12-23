@@ -1284,6 +1284,33 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
     def rounds: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
 
+    # What Results says of a result that every hold on its method let
+    # through and only its body leaves untyped.
+    ENDS_UNTYPED: Regexp
+
+    # The decisions with `bot` for each method that always raises
+    # (BotResults): the smallest set in which each way through a body ends
+    # in Kernel's raise or in a call on self that only methods of the set
+    # answer. It comes after the rounds, so no other type stands on it.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) -> Results::Decisions
+    def with_bot: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) -> Results::Decisions
+
+    # Whether each method that may answer the name on the method's self is
+    # one of the bots, and one surely does.
+    # @rbs name: String
+    # @rbs method: Results::Method
+    # @rbs others: Array[Results::Method]
+    # @rbs bots: Set[[String, String, bool]]
+    # @rbs writer: Signatures::Writer
+    # : (String, Results::Method, Array[Results::Method], Set[[String, String, bool]], Signatures::Writer) -> bool
+    def only_bots?: (String, Results::Method, Array[Results::Method], Set[[ String, String, bool ]], Signatures::Writer) -> bool
+
     # The decisions with `void` for each untyped method whose value nobody
     # reads (VoidResults). It comes after the rounds, since it stands on no
     # type and gives none to a caller.
@@ -1328,6 +1355,46 @@ module Sigfactory
     # @rbs changed: ^(String) -> bool
     # : (Array[Results::Result], Hash[[String, String, bool], [Integer, String]], ^(String) -> bool) -> Array[Results::Result]
     def as_tuples: (Array[Results::Result], Hash[[ String, String, bool ], [ Integer, String ]], ^(String) -> bool) -> Array[Results::Result]
+
+    # The defs that give a new hash with its keys written out (RecordEnds),
+    # by the line each opens on. A method that a text names or hands on is
+    # left out, since a wrapper may keep the hash, and so is one that a
+    # template or a Rake file calls: the checker reads those too, and the
+    # rounds do not ask what they do with the value.
+    # @rbs project: Project | ScarpProject
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Project | ScarpProject, Hash[String, String], Facts) -> Hash[[String, Integer, String], Array[Symbol]]
+    def keyed_defs: (Project | ScarpProject, Hash[String, String], Facts) -> Hash[[ String, Integer, String ], Array[Symbol]]
+
+    # The methods that Results leaves untyped only because the checker does
+    # not keep the keys of their hash, each with those keys. As for a tuple,
+    # a method with a family or of a library's is left out.
+    # @rbs keyed: Hash[[String, Integer, String], Array[Symbol]]
+    # @rbs results: Array[Results::Result]
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs asked: Set[[String, String, bool]]
+    # : (Hash[[String, Integer, String], Array[Symbol]], Array[Results::Result], Results::Decisions, Array[Results::Method], Set[[String, String, bool]]) -> Hash[[String, String, bool], Array[Symbol]]
+    def hashes_to_ask: (Hash[[ String, Integer, String ], Array[Symbol]], Array[Results::Result], Results::Decisions, Array[Results::Method], Set[[ String, String, bool ]]) -> Hash[[ String, String, bool ], Array[Symbol]]
+
+    # The record the checker gave each asked method, where it says of the
+    # values what the hash type said before.
+    # @rbs answers: Array[Results::Result]
+    # @rbs before: Array[Results::Result]
+    # @rbs wanted: Hash[[String, String, bool], Array[Symbol]]
+    # @rbs twice: Set[String]
+    # : (Array[Results::Result], Array[Results::Result], Hash[[String, String, bool], Array[Symbol]], Set[String]) -> Hash[[String, String, bool], String]
+    def records_given: (Array[Results::Result], Array[Results::Result], Hash[[ String, String, bool ], Array[Symbol]], Set[String]) -> Hash[[ String, String, bool ], String]
+
+    # The results of a round with one record for each method typed as one. A
+    # method whose hash may change after a caller has it is untyped again.
+    # @rbs results: Array[Results::Result]
+    # @rbs records: Hash[[String, String, bool], Array[Symbol]]
+    # @rbs twice: Set[String]
+    # @rbs changed: ^(String) -> bool
+    # : (Array[Results::Result], Hash[[String, String, bool], Array[Symbol]], Set[String], ^(String) -> bool) -> Array[Results::Result]
+    def as_records: (Array[Results::Result], Hash[[ String, String, bool ], Array[Symbol]], Set[String], ^(String) -> bool) -> Array[Results::Result]
 
     # The interface of each parameter that has no type and that every run of
     # the body asks for a method (Interfaces), after the callers were asked:
