@@ -3,10 +3,30 @@
 require "test_helper"
 
 # `note ||= raise("none")` leaves the local with its old value, which the
-# checker forgets. The text it reads says the same with `or`.
+# checker forgets. Where it refused the code for that, it reads a text that
+# says the same with `or`.
 class OrRaiseTest < Minitest::Test
   def written(text, own = [])
-    Sigfactory::OrRaise.may?(text) ? Sigfactory::OrRaise.rewrite(text, own) : text
+    Sigfactory::OrRaise.may?(text) ? Sigfactory::OrRaise.rewrite(text, reached(text), own) : text
+  end
+
+  # Each call as the checker finds it, on Ruby's own method unless a class
+  # is given.
+  def reached(text, owner = "::Kernel")
+    text.lines.flat_map.with_index(1) do |line, at|
+      line.scan(/\b(?:raise|fail|abort|exit)\b!?/).map do |name|
+        Sigfactory::Parameters::Call.new(path: "a.rb", line: at, name: name, kind: "typed", receiver: nil, receiver_type: nil, reached: ["#{owner}##{name}"],
+                                         arguments: [], keywords: {}, spread: nil)
+      end
+    end
+  end
+
+  # A library's class may have a method of the name that returns.
+  def test_only_a_call_of_rubys_own_method_counts
+    text = "x = a\nx ||= fail(\"no\")"
+    assert_equal text, Sigfactory::OrRaise.rewrite(text, reached(text, "::Login::Strategy"), [])
+    assert_equal text, Sigfactory::OrRaise.rewrite(text, reached(text) + reached(text, "::Login::Strategy"), [])
+    assert_equal text, Sigfactory::OrRaise.rewrite(text, [], [])
   end
 
   def test_a_write_that_never_writes_is_a_test
@@ -62,6 +82,12 @@ class OrRaiseTest < Minitest::Test
         customer.nmae
       end
 
+      def shop_name(id)
+        customer = Customer.find_by(id: id)
+        customer ||= fail("no customer") unless id.nil?
+        customer.name
+      end
+
       def open(id)
         customer = Customer.find_by(id: id)
         customer ||= Customer.find_by(name: "Ann")
@@ -70,7 +96,7 @@ class OrRaiseTest < Minitest::Test
     end
   RUBY
 
-  # A nil that no line rules out, and a name the model does not have, stay
+  # A nil that no line rules out (23 and 29), and a name the model does not have, stay
   # refused.
   def test_the_check_reads_on_with_the_old_type
     Shop.require!(self)
@@ -82,12 +108,15 @@ class OrRaiseTest < Minitest::Test
         [out.scan(%r{^app/models/desk\.rb:(\d+)}).flatten.map(&:to_i).uniq, out + err]
       end
       found, said = reported.call
-      assert_equal [17, 23], found, said
+      assert_equal [17, 23, 29], found, said
       assert_includes said, "nmae"
 
-      File.write(File.join(dir, "app/models/lamp.rb"), "class Lamp\n  def raise(*) = nil\nend\n")
-      found, said = reported.call
-      assert_equal [5, 11, 17, 23], found, "a method of the app's own may return\n#{said}"
+      # A method of the app's own may return, also one with a name in pieces.
+      ["class Lamp\n  def raise(*) = nil\nend\n", "class Lamp\n  def self.change = Kernel.define_method(\"ra\" + \"ise\") { |*| nil }\nend\n"].each do |text|
+        File.write(File.join(dir, "app/models/lamp.rb"), text)
+        found, said = reported.call
+        assert_equal [5, 11, 17, 23, 29], found, "#{text}\n#{said}"
+      end
     end
   end
 end

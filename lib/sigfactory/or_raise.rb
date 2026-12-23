@@ -3,6 +3,8 @@
 
 require "prism"
 require "set"
+require_relative "diagnosis"
+require_relative "parameters"
 
 module Sigfactory
   # Pure: a Ruby text in, the same text with `or ` in place of the `||=` of
@@ -19,14 +21,23 @@ module Sigfactory
   # Only a write that is a statement of its own changes: `or` binds less
   # than `=` and than an argument's comma. A local with no write before it
   # stays too, since a bare name would then be a call. An instance variable
-  # stays, because the checker follows no test of one. It knows Prism and
-  # nothing of Steep or files.
+  # stays, because the checker follows no test of one. And the checker must
+  # have found that the call reaches Ruby's own method: a library's class may
+  # have a `fail` that returns. It knows Prism and nothing of Steep or files.
   module OrRaise
     # Ruby's own methods that never return, called with no receiver.
     NAMES = %i[raise fail abort exit exit! throw].freeze #: Array[Symbol]
 
+    # The same, as the checker names them.
+    KERNEL = NAMES.flat_map { ["::Kernel##{_1}", "::Kernel.#{_1}"] }.freeze #: Array[String]
+
     # A text that may hold such a write.
     MAY = /\|\|=\s*(?:begin\b|\(|(?:#{Regexp.union(NAMES.map(&:to_s))})(?![\w=:]))/ #: Regexp
+
+    # Whether the checker may have refused the code for such a write.
+    # @rbs diagnostic: Diagnostic
+    #: (Diagnostic) -> bool
+    def self.refused?(diagnostic) = diagnostic.message.match?(/\bbot\b/)
 
     # @rbs text: String
     #: (String) -> bool
@@ -45,14 +56,22 @@ module Sigfactory
       NAMES.select { |name| text.match?(/(?:\bdef\s+(?:self\s*\.\s*)?|#{DEFINERS}[\s:"'])#{Regexp.escape(name.to_s)}(?![\w=:])/) }
     end
 
+    # The text the checker is to read: calls are what it found in the text,
+    # and own the names that a text of the app defines.
     # @rbs text: String
+    # @rbs calls: Array[Parameters::Call]
     # @rbs own: Array[Symbol]
-    #: (String, Array[Symbol]) -> String
-    def self.rewrite(text, own)
+    #: (String, Array[Parameters::Call], Array[Symbol]) -> String
+    def self.rewrite(text, calls, own)
       result = Prism.parse(text)
       return text unless result.success?
 
-      places = writes(result.value, NAMES - own)
+      # A call has no column, so every call of the name on a line must agree.
+      kernel = (NAMES - own).to_h do |name|
+        lines = calls.select { _1.name == name.to_s }.group_by(&:line).reject { |_, rows| rows.any? { |row| row.reached.empty? || (row.reached - KERNEL).any? } }.keys
+        [name, lines]
+      end #: Hash[Symbol, Array[Integer]]
+      places = writes(result.value, kernel)
       return text if places.empty?
 
       # A place counts only where Ruby reads the new text as meant.
@@ -71,8 +90,8 @@ module Sigfactory
 
     # Where the operator of each such write is, as a byte offset.
     # @rbs root: Prism::Node
-    # @rbs names: Array[Symbol]
-    #: (Prism::Node, Array[Symbol]) -> Array[Integer]
+    # @rbs names: Hash[Symbol, Array[Integer]]
+    #: (Prism::Node, Hash[Symbol, Array[Integer]]) -> Array[Integer]
     def self.writes(root, names)
       found = [] #: Array[Integer]
       queue = [root] #: Array[Prism::Node]
@@ -102,11 +121,11 @@ module Sigfactory
 
     # Whether the value never comes.
     # @rbs node: Prism::Node?
-    # @rbs names: Array[Symbol]
-    #: (Prism::Node?, Array[Symbol]) -> bool
+    # @rbs names: Hash[Symbol, Array[Integer]]
+    #: (Prism::Node?, Hash[Symbol, Array[Integer]]) -> bool
     def self.never?(node, names)
       case node
-      when Prism::CallNode then node.receiver.nil? && names.include?(node.name)
+      when Prism::CallNode then node.receiver.nil? && (names[node.name] || []).include?((node.message_loc || node.location).start_line)
       when Prism::ParenthesesNode then never?(node.body, names)
       when Prism::StatementsNode then never?(node.body.last, names)
       when Prism::BeginNode then node.rescue_clause.nil? && node.ensure_clause.nil? && never?(node.statements, names)

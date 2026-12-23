@@ -5,7 +5,6 @@ require "set"
 require "steep"
 require_relative "asserted"
 require_relative "generic_tails"
-require_relative "or_raise"
 require_relative "implements"
 require_relative "interfaces"
 require_relative "parameters"
@@ -72,7 +71,6 @@ module Sigfactory
   class Project
     # @rbs @plain_inference: bool
     # @rbs @generic_tails: bool
-    # @rbs @own_raises: Array[Symbol]?
     # @rbs @raise_ends: bool
     # @rbs @steepfile: String
     # @rbs @libraries: Array[String]
@@ -483,7 +481,6 @@ module Sigfactory
       text = @in_place.fetch(path, text)
       told = @told_at[path]
       text = ReaderTests.written(text, told) if told
-      text = OrRaise.rewrite(text, own_raises) if OrRaise.may?(text)
       # sigfactory's own notes go in after, so they stay.
       text = Asserted.blank(text) if @plain_inference
       text = GenericTails.rewrite(text).text if @generic_tails
@@ -500,14 +497,6 @@ module Sigfactory
       return text unless owner
 
       LibraryFiles.wrap(text, owner).first || text
-    end
-
-    # The names of Ruby's methods that never return which a checked file
-    # defines too, or spells where a call may define it (OrRaise). Read once,
-    # and only where some text asks.
-    #: () -> Array[Symbol]
-    def own_raises
-      @own_raises ||= checked_files.flat_map { OrRaise.defined_in(File.read(File.join(@root, _1), encoding: "UTF-8")) }.uniq
     end
 
     # The text with test/ and spec/ where check_tests is on, db/ where
