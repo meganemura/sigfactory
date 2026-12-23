@@ -1618,7 +1618,7 @@ module Sigfactory
       # A public call of a method that code makes private, or takes away, goes
       # to method_missing, whose body may be the app's: in the class of the
       # library that has the method, or on one object.
-      missing = definitions.select { ClosedWorld.gives?(_1, "method_missing") }
+      missing = definitions.select { _1.names&.include?("method_missing") }
       typed.each do |member|
         base = member.owner.delete_suffix(Signatures::SINGLETON)
         place = missing.find { |each| each.owners.nil? || each.owners&.any? { |owner| owner == Redefined::ANY || owner.delete_prefix("::") == base } }
