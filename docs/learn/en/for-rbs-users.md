@@ -46,6 +46,8 @@ This is how it connects to the other tools.
 
 sigfactory reads the RBS that people write in `sig/` too.
 It does not write again what you declared there.
+The same holds for the RBS that rbs_rails writes.
+We put it in the sample Shop app, together with the RBS of gem_rbs_collection, and the number of findings stayed the same.
 
 ## Idea 1: write RBS for each app
 
@@ -161,9 +163,8 @@ Lean runs only while sigfactory is developed, and it does not check the RBS of y
 - **It has to boot the Rails app to write the RBS.** A tool that needs no boot is easier to start with.
 - **It supports Steep 2.1 only.** Steep 2.2 is not supported yet.
   Ruby 3.4 or later is required.
-- **When you use it together with rbs_rails, it prints findings that it should not.** The RBS of rbs_rails is right, but sigfactory reports some modules in that RBS as missing from the app.
-  This is for sigfactory to fix.
 - **It is before 1.0.** Settings and output can change.
+  We checked this page with the version on GitHub that is still in development. The released 0.3.0 does not have all of it yet, such as the check of views and `untyped --lines`.
 
 ## Where it is going
 

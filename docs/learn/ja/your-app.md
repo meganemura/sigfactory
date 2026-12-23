@@ -25,6 +25,17 @@ bundle exec sigfactory init
 
 **ハル**: Ruby は 3.4 以上。sigfactory はまだ 1.0 の前だから、まず手元で試してみて。
 
+**ソラ**: ここに出てくるのと、同じ結果になる?
+
+**ハル**: 今リリースされている 0.3.0 だと、少し違う。この会話は、GitHub にある開発中の版で確かめているから。
+同じ版で試すなら、`gem` の行をこう変える。
+
+```ruby
+gem "sigfactory",
+  github: "meganemura/sigfactory",
+  require: false
+```
+
 **ハル**: 途中で、アプリを一度起動するよ。
 
 **ソラ**: 起動するの? コードを読むだけの道具だと思ってた。
