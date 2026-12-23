@@ -15,9 +15,37 @@ WAYS = {
   "send of enum_for" => "ShelfZZ.new.send(:enum_for, %w[refuse d_zz].join, ARGS).to_a",
   "& of a computed send" => "hand(ShelfZZ.new, %w[refuse d_zz].join, ARGS, &%w[se nd].join.to_sym)",
   "public again by send" => "part = 'd_zz'\n    hand(ShelfZZ.new, ARGS, &:\"refuse\#{part}\")",
-  "public again by __send__" => "part = 'd_zz'\n    hand(ShelfZZ.new, ARGS, &:\"refuse\#{part}\")"
+  "public again by __send__" => "part = 'd_zz'\n    hand(ShelfZZ.new, ARGS, &:\"refuse\#{part}\")",
+  "an alias of send" => "part = 'd_zz'\n    ShelfZZ.new.go_on(\"refuse\#{part}\", ARGS)",
+  "an alias_method of send" => "part = 'd_zz'\n    ShelfZZ.new.go_on(\"refuse\#{part}\", ARGS)",
+  "a delegator of send" => "part = 'd_zz'\n    ShelfZZ.new.go_on(\"refuse\#{part}\", ARGS)",
+  "a delegate of send" => "part = 'd_zz'\n    ShelfZZ.new.go_on(\"refuse\#{part}\", ARGS)",
+  "a define_method of send" => "part = 'd_zz'\n    ShelfZZ.new.go_on(\"refuse\#{part}\", ARGS)",
+  "a delegate of send, called as it is" => "part = 'd_zz'\n    ShelfZZ.new.go_send(\"refuse\#{part}\", ARGS)",
+  "an alias of an alias of send" => "part = 'd_zz'\n    ShelfZZ.new.go_on(\"refuse\#{part}\", ARGS)",
+  "an alias of method" => "part = 'd_zz'\n    ShelfZZ.new.go_on(\"refuse\#{part}\").call(ARGS)",
+  "an alias of __send__ by a computed name" => "part = 'd_zz'\n    ShelfZZ.new.go_on(\"refuse\#{part}\", ARGS)",
+  "an alias of public on its class" => "part = 'd_zz'\n    ShelfZZ.open_up(:\"refuse\#{part}\")\n    ShelfZZ.new.refused_zz(ARGS)",
+  "an alias of instance_method" => "part = 'd_zz'\n    ShelfZZ.pick(:\"refuse\#{part}\").bind_call(ShelfZZ.new, ARGS)",
+  "an alias of tap that hands send" => "part = 'd_zz'\n    ShelfZZ.new.go_on(:send, \"refuse\#{part}\", ARGS)",
+  "an alias of send in Kernel" => "part = 'd_zz'\n    ShelfZZ.new.go_on(\"refuse\#{part}\", ARGS)"
 }.freeze
-LEVEL = { "public again by send" => "send(:public)", "public again by __send__" => "__send__(:public)" }.freeze
+LEVEL = {
+  "public again by send" => "send(:public)", "public again by __send__" => "__send__(:public)",
+  "an alias of send" => "alias go_on send",
+  "an alias_method of send" => "alias_method :go_on, :send",
+  "a delegator of send" => "extend Forwardable\n  def_delegator :itself, :send, :go_on\n  public :go_on",
+  "a delegate of send" => "delegate :send, to: :itself, prefix: :go_on\n  alias go_on go_on_send\n  public :go_on",
+  "a define_method of send" => "define_method(:go_on, instance_method(:send))\n  public :go_on",
+  "a delegate of send, called as it is" => "delegate :send, to: :itself, prefix: :go\n  public :go_send",
+  "an alias of an alias of send" => "alias go_a send\n  alias go_on go_a",
+  "an alias of method" => "alias go_on method",
+  "an alias of __send__ by a computed name" => "alias_method :\"go_\#{'on'}\", :__send__",
+  "an alias of public on its class" => "class << self\n    alias open_up public\n    public :open_up\n  end",
+  "an alias of instance_method" => "class << self\n    alias pick instance_method\n  end",
+  "an alias of tap that hands send" => "alias go_on public_send",
+  "an alias of send in Kernel" => "::Kernel.module_eval { alias_method :go_on, :send }"
+}.freeze
 only = ENV["ONLY"] && Regexp.new(ENV["ONLY"])
 files = {}
 rows = WAYS.each_with_index.filter_map do |(name, code), at|

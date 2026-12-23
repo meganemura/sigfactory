@@ -4,11 +4,15 @@
 
 ## Which calls may run a private method
 
-`hidden_callers.rb` hands a name of its own to the parameter in 72 ways and opens the method in 23 more, under two orders of the parameters, and compares what Ruby sent with what `GivenNames` says. `shop_cases.rb` keeps the ways that no other reader sees and replaces a typed method of a booted app through them.
+`hidden_callers.rb` hands a name of its own to the parameter in over a hundred ways, or opens the method first, under two orders of the parameters, and compares what Ruby sent with what `GivenNames` says. `shop_cases.rb` keeps the ways that no other reader sees and replaces a typed method of a booted app through them.
 
 What gets past a list of calls by a name: a call by a name that is handed the word for another one (`x.send(:send, "ref#{part}", ...)`, `x.public_send(:method, "ref#{part}")`, `x.try(:send, ...)`), a block made of a computed symbol, two literals beside each other, and `send(:public)` in the class body after `private`.
 
 > A call by a name counts by the name it runs in the end. Where that is a literal which is itself a call by a name, a level (`public`), or a second name (`alias_method`), the arguments move up by one and the question is asked again, whichever call stands outside. A name that the text puts together out of parts counts wherever it stands, and not only as the first argument.
+
+A name that the app gives to one of these calls is the call itself: `alias go_on send`, `alias_method :go_on, :method`, `alias pick instance_method` on the class.
+
+> The reader of the callers takes the texts with Ruby's own names put back, for each name that it asks about: the calls by a name, the ones that give a method object, `to_enum`, `try`, and the levels. A list of the names put back that is shorter than the list of the names asked leaves the rest open.
 
 ## Whose body it is
 
