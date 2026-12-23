@@ -111,7 +111,7 @@ module Sigfactory
       @open, named = @definitions.reject { _1.owners.nil? }.partition { _1.names.nil? || _1.names.any?(Regexp) }
       @named = {}
       named.each { |each| (each.names || []).each { |name| (@named[name.to_s] ||= []) << each } }
-      written, any = values(texts)
+      written, any = Overrides.given_constants(texts)
       stated = unread.flat_map { |path, text| Outline.of(text, hooks: hooks).map { |outline| [path, outline] } } #: Array[[String, Outline::Namespace]]
       outlines += stated.map(&:last)
       held = outlines.to_set { last(_1.name) }
@@ -259,7 +259,7 @@ module Sigfactory
     def note(path, call, owner, handed)
       block = call.block
       mixes = block.is_a?(Prism::BlockNode) && mixes?(block)
-      return unless makes?(call) || mixes
+      return unless Overrides.makes?(call) || mixes
 
       given = call.arguments&.arguments || [] #: Array[Prism::Node]
       # `Class.new(Base) { include Lab }` names a parent and no method.
@@ -368,7 +368,7 @@ module Sigfactory
       path = parent[CONSTANT]
       # `ActiveRecord::Migration[8.1]` is the library's to answer.
       library = parent[/\A((?:::)?[A-Z]\w*(?:::[A-Z]\w*)*)\[\d+(?:\.\d+)?\]\z/, 1] unless path
-      return !makes?(Prism.parse(parent).value.statements.body.first) unless path || library
+      return !Overrides.makes?(Prism.parse(parent).value.statements.body.first) unless path || library
       return true if written.include?(last((path || library).to_s))
 
       library ? held.include?(last(library)) : any && !held.include?(last(path.to_s))
@@ -378,7 +378,7 @@ module Sigfactory
     # A call on that class may give any other (`Struct.new(:a).then { Base }`).
     # @rbs value: Prism::Node?
     #: (Prism::Node?) -> bool
-    def makes?(value)
+    def self.makes?(value)
       value.is_a?(Prism::CallNode) && MAKES.include?([value.receiver&.slice.to_s.delete_prefix("::"), value.name])
     end
 
@@ -455,7 +455,7 @@ module Sigfactory
     # than a literal, and whether a text writes one it does not name.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> [Set[String], bool]
-    def values(texts)
+    def self.given_constants(texts)
       found = Set.new #: Set[String]
       any = false
       texts.each_value do |text|
@@ -481,7 +481,7 @@ module Sigfactory
     # Whether a value may be a class with a superclass of the project's.
     # @rbs value: Prism::Node
     #: (Prism::Node) -> bool
-    def class?(value)
+    def self.class?(value)
       return false if makes?(value)
 
       Redefined::Walk::LITERALS.none? { value.is_a?(_1) }

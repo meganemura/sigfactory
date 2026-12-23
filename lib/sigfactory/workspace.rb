@@ -1223,15 +1223,16 @@ module Sigfactory
       kept = @written_variables
       return kept[2] if kept && kept[0].equal?(facts) && kept[1] == texts
 
-      found = knowing(checked, facts, declared) { variables_written(by_own_names(texts), facts) }
+      found = knowing(checked, facts, declared) { variables_written(by_own_names(texts), facts, declared) }
       @written_variables = [facts, texts, found]
       found
     end
 
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
-    #: (Hash[String, String], Facts) -> Hash[String, String]
-    def variables_written(texts, facts)
+    # @rbs declared: Declarations?
+    #: (Hash[String, String], Facts, ?Declarations?) -> Hash[String, String]
+    def variables_written(texts, facts, declared = nil)
       expanded = Contracts.expand(@contracts, facts.expansions)
       typed = expanded.flat_map(&:typed)
       readers = {} #: Hash[String, Array[String]]
@@ -1293,7 +1294,7 @@ module Sigfactory
           found[key] ||= place if place
         end
       end
-      hierarchy = receivers(every.values, facts) unless readers.empty?
+      hierarchy = shown_classes(receivers(every.values, facts), texts, others, facts, declared) unless readers.empty?
       parents = hierarchy ? library_parents(facts).merge(hierarchy.parents) : {} #: Hash[String, String?]
       # Two classes whose superclasses are all known share no object when
       # neither inherits from the other, a library's class like the app's.
@@ -2236,6 +2237,35 @@ module Sigfactory
         mixins[name] = view.helpers.map { _1.delete_prefix("::") }
       end
       Receivers.hierarchy(parents:, modules:, mixins:, closed:, views:)
+    end
+
+    # The hierarchy for the writes of a library's variables, without the
+    # classes whose line the texts do not show. `class ActionController::API`
+    # with no superclass opens a library's class, whose superclass the facts
+    # may give, and a class of Ruby's stands above classes that no text
+    # names. A name that a text gives a class with `=` or const_set
+    # (`Purchase = Order`) opens that class. The facts hold each library's
+    # class that a checked file opens (Reflect); in a file that the check
+    # leaves out, a class with no superclass may be anyone's.
+    # @rbs hierarchy: Receivers::Hierarchy
+    # @rbs texts: Hash[String, String]
+    # @rbs others: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations?
+    #: (Receivers::Hierarchy, Hash[String, String], Hash[String, String], Facts, Declarations?) -> Receivers::Hierarchy
+    def shown_classes(hierarchy, texts, others, facts, declared)
+      booted = facts.namespaces.to_set(&:name)
+      libraries = library_parents(facts)
+      given = Overrides.given_constants(texts.merge(others)).first
+      asked = texts.values.flat_map { Outline.of(_1, hooks: HOOKS) }.to_set(&:name)
+      shown = hierarchy.parents.select do |name, parent|
+        next true if booted.include?(name)
+        next false if name.split("::").any? { given.include?(_1) } || declared&.library?(name)
+
+        libraries.key?(name) || !parent.nil? || asked.include?(name)
+      end
+      opened = libraries.slice(*shown.keys).reject { |name, _| booted.include?(name) }
+      hierarchy.with(parents: shown.merge(opened), closed: hierarchy.closed.select { shown.key?(_1) && !opened.key?(_1) }.to_set)
     end
 
     # The tag builder as the checked code calls it: an element method for
