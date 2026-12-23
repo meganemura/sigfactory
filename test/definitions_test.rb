@@ -284,6 +284,56 @@ class DefinitionsTest < Minitest::Test
     assert_equal ["unloaded", "library", nil, nil], answers.("DefinitionsProbe::Nowhere", "fold")
   end
 
+  # A body of Ruby's own under another name, and a block that Ruby gives no
+  # line, name no file, as Ruby's own method does. Only the same answer of
+  # a Ruby that loaded nothing else is Ruby's own. The replacements run in
+  # a process of their own, since this one tells the time.
+  def test_a_body_of_rubys_own_under_another_name_is_not_rubys_own
+    script = <<~'RUBY'
+      require "json"
+      require "sigfactory/definitions"
+      class Time
+        alias_method :hour, :zone
+        define_method(:min, instance_method(:zone))
+        define_method(:sec, &:zone)
+        define_method(:day, &5.method(:succ))
+        define_method(:tone, &:zone)
+        alias_method :month, :tone
+        alias_method :early?, :<
+        singleton_class.alias_method :utc, :now
+      end
+      asked = %w[hour min sec day month year iso8601 early?].map { { "owner" => "Time", "name" => _1 } } + [{ "owner" => "Time::<<self", "name" => "utc" }]
+      puts JSON.generate(Sigfactory::Definitions.answering(asked, Dir.pwd).to_h { [_1[:name], _1.values_at(:defined_as, :defined_by)] })
+    RUBY
+    said, status = Open3.capture2(RbConfig.ruby, "-I", File.expand_path("../lib", __dir__), "-e", script)
+    assert_predicate status, :success?
+    assert_equal({ "hour" => ["library", "Time#zone"], "min" => ["library", "Time#zone"],
+                   "sec" => ["library", "a block that Time#sec runs"], "day" => ["library", "a block that Time#day runs"], "month" => ["library", "a block that Time#tone runs"],
+                   "year" => ["ruby", "Time#year"], "iso8601" => ["ruby", "Time#xmlschema"], "early?" => ["compiled", "Time#<"], "utc" => ["library", "Time::<<self#now"] }, JSON.parse(said))
+  end
+
+  # One statement can make many methods, and one def that defines methods
+  # as well. A method that other code gave another's name is not the one
+  # that the statement made under it.
+  def test_a_made_method_under_another_name_is_not_the_one_the_statement_made
+    File.write(File.join(@dir, "shelf.rb"), <<~RUBY)
+      class DefinitionsProbe::Shelf
+        %w[left right].each { |side| define_method(side) { side } }
+        def self.board(name) = class_eval("def \#{name} = 1", __FILE__, __LINE__)
+        board :upper
+        board :lower
+      end
+    RUBY
+    load File.join(@dir, "shelf.rb")
+    kinds = -> { Sigfactory::Definitions.typed(%w[left right upper lower].map { { "owner" => "DefinitionsProbe::Shelf", "name" => _1 } }, @dir).map { _1.fetch(:defined_as) } }
+    assert_equal %w[statement statement generated generated], kinds.()
+    DefinitionsProbe::Shelf.class_eval do
+      alias_method :left, :right
+      alias_method :upper, :lower
+    end
+    assert_equal %w[unread statement unread generated], kinds.()
+  end
+
   # Ruby names the line of the def for every other name of it. The one
   # `alias` of the file that gives the name is what defines it. An
   # alias_method, two aliases of the name, and an alias of another def

@@ -2859,7 +2859,7 @@
    "state": "defined",
    "gem": null,
    "path": null,
-   "defined_as": "ruby",
+   "defined_as": "compiled",
    "defined_by": "ActiveSupport::TimeWithZone#>",
    "reads": null,
    "ahead": []
@@ -2881,7 +2881,7 @@
    "state": "defined",
    "gem": null,
    "path": null,
-   "defined_as": "ruby",
+   "defined_as": "compiled",
    "defined_by": "ActiveSupport::TimeWithZone#<",
    "reads": null,
    "ahead": []

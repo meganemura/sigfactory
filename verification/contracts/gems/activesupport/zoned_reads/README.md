@@ -27,7 +27,7 @@ The parameters keep the shape of the skeleton, so no call that runs is refused.
 Every method reads `utc` or `time`, and both are a `Time`:
 
 - `initialize` makes `@utc` with `Time.utc` from what it is given, or keeps it where it is a `Time` in UTC.
-- Where it is given a local time instead, `@time` is kept when it answers `utc?` with true, and made with `Time.utc` when not. So `ActiveSupport::TimeWithZone.new(nil, zone, DateTime.now.utc)` holds a DateTime. Each method above gives the same class for it, which the conformance reads too.
+- Where it is given a local time instead, `@time` is kept when it answers `utc?` with true, and made with `Time.utc` when not. So `ActiveSupport::TimeWithZone.new(nil, zone, DateTime.now.new_offset(0))` holds a DateTime. Each method above gives the same class for it, which the conformance reads too.
 - `utc` and `time` add an offset to the other one, which gives a Time again.
 
 `before?` and `after?` are aliases of Comparable's `<` and `>`, which give true or false or raise.
@@ -35,12 +35,16 @@ Every method reads `utc` or `time`, and both are a `Time`:
 
 The bodies call methods of Ruby's own: `Time#hour`, `Time#strftime`, `Date#==`.
 Active Support puts its own in front of some of them, and those bodies are read here.
-No gem's file holds the rest, so each one is a `core:` method of the contract: the booted app says who answers it, and it must be Ruby or a body that the contract read.
+No gem's file holds the rest, so each one is a `core:` method of the contract: the booted app says who answers it, and it must be Ruby or the body that the contract read for that method.
+A gem can put one of Ruby's own bodies behind another name, as `Time.alias_method :hour, :zone` does, or a block that names no line, as `Time.define_method(:hour, &:zone)` does, and Ruby names no file for either, as for its own.
+So the booted app's answer counts as Ruby's own where a Ruby of the same version that loaded nothing else gives the same one, and where the method holds no block.
+A compiled extension of a gem that defines such a method in C is not told apart. None of the gems of the four apps below does that.
 
 ## Where it stays untyped
 
 - A class inherits from `ActiveSupport::TimeWithZone`, in the booted app or in a text.
 - The app or a gem gives a zoned time, `Time`, or `Date` another body for a method that the type stands on: at the boot, which the booted app says, or in a text that runs later. The other methods keep their types: `def hour` on Time takes `hour` alone.
+- A text writes `@time` or `@utc` on a zoned time in plain sight: `at.instance_variable_set(:@time, value)`, `@time = value` in a block of `instance_eval` or in a method added to the class, `attr_writer :time` on it. A `@time` that a class of the app's own writes on its objects takes nothing away.
 - A text defines such a method under a name that it computes, and spells the name (`%w[hour].each { Time.define_method(_1) { nil } }`). One that hides the name is what [the premise on the values a library holds](../../../../../docs/research/2026-12/22-names-in-sight.md) covers, so `sigfactory assumed` lists each of these types under it.
 
 ## What is left out

@@ -182,6 +182,8 @@ module VerifiedGeneration
         names = [member.name, *(member.calls + member.core).map { _1.split("#", 2).last }]
         shape = nil if names.any? { @written.key?("##{_1}") }
       end
+      # And of a variable that the bodies read beside the one Lean is given.
+      shape = nil if member.variables.any? { @written.key?(_1) }
       shape = nil if member.makes.any? { made_elsewhere(_1, answers) }
       fields = [member.method_name.to_json, member.type.to_json, "[#{premises.join(",")}]",
                 member.gem.to_json, member.path.to_json, option(member.reads), option(member.reaches),

@@ -237,16 +237,22 @@ class ContractTypesTest < Minitest::Test
   end
 
   # A body that calls a method of Ruby's own (core:) stands where Ruby
-  # answers it, or a def that the contract read.
+  # answers it, or a def that the contract read for it: one of its name, or
+  # the one core_as names. Another def of by: gives another type.
   def test_a_method_of_rubys_own_that_the_body_calls_is_rubys_or_one_read
-    called = PATHS.with(typed: [MEMBER.with(core: ["Module#name"])])
+    named = PATHS.with(typed: [MEMBER.with(core: ["Module#name"])])
+    called = named.with(typed: [named.typed.first.with(core_as: { "Module#name" => "#{OWNER}#controller_path" })])
     ran = { owner: "Module", name: "name", state: "defined", gem: nil, path: nil, defined_as: "ruby", defined_by: "Module#name", reads: nil, ahead: [] }
     app = ->(**row) { facts.then { |given| given.with(typed_methods: given.typed_methods + [F::TypedMethod.new(**ran, **row)]) } }
     assert_equal plain.sub(UNTYPED, TYPED), written(app.(), [called]).fetch(FILE)
     read = { gem: "actionpack", path: PATH, defined_as: "library", defined_by: "#{OWNER}#controller_path" }
     assert_equal plain.sub(UNTYPED, TYPED), written(app.(**read), [called]).fetch(FILE)
+    assert_equal plain, written(app.(**read), [named]).fetch(FILE)
+    assert_equal ["sigfactory has a type for it, and here Module#name, which it calls, is answered by #{OWNER}#controller_path in actionpack/#{PATH}, so it stays untyped"], reasons(app.(**read), [named])
     { app.(state: "absent", defined_as: "library", defined_by: nil) => "Module#name, which it calls, is not there",
       app.(gem: "loud", path: "lib/loud.rb", defined_as: "library", defined_by: "Loud#name") => "Module#name, which it calls, is answered by Loud#name in loud/lib/loud.rb",
+      app.(defined_as: "library", defined_by: "Module#to_s") => "Module#name, which it calls, is answered by Module#to_s",
+      app.(defined_as: "compiled", defined_by: "Module#to_s") => "Module#name, which it calls, is answered by Module#to_s",
       app.(**read, path: "lib/other.rb") => "Module#name, which it calls, is answered by #{OWNER}#controller_path in actionpack/lib/other.rb",
       facts => "the app has not answered for Module#name, which it calls" }.each do |given, why|
       assert_equal plain, written(given, [called]).fetch(FILE), why
@@ -260,14 +266,26 @@ class ContractTypesTest < Minitest::Test
     aliased = PATHS.with(typed: [MEMBER.with(alias_of: "name")])
     ran = { owner: OWNER, name: "controller_path", state: "defined", gem: nil, path: nil, defined_as: "ruby", defined_by: "Module#name", reads: nil, ahead: [] }
     app = ->(**row) { facts(held: { gem: nil, path: nil, defined_as: "unread" }).then { |given| given.with(typed_methods: given.typed_methods + [F::TypedMethod.new(**ran, **row)]) } }
-    assert_equal plain.sub(UNTYPED, TYPED), written(app.(), [aliased]).fetch(FILE)
+    [{}, { defined_as: "compiled" }].each { assert_equal plain.sub(UNTYPED, TYPED), written(app.(**_1), [aliased]).fetch(FILE) }
     assert_equal plain.sub(UNTYPED, TYPED), written(app.(gem: "actionpack", path: PATH, defined_as: "library", defined_by: "#{OWNER}#name"), [aliased]).fetch(FILE)
     { app.(defined_by: "Module#to_s") => "it is no alias of name, which the type is for",
+      app.(defined_as: "library", defined_by: "Module#name") => "it is an alias of a method that Ruby does not define",
       app.(gem: "loud", path: "lib/loud.rb", defined_as: "library", defined_by: "Loud#name") => "it is an alias of a method that Ruby does not define",
       facts => "the app has not answered for what it is an alias of" }.each do |given, why|
       assert_equal plain, written(given, [aliased]).fetch(FILE), why
       assert_equal ["sigfactory has a type for it, and here #{why}, so it stays untyped"], reasons(given, [aliased])
     end
+  end
+
+  # A body that reads a value from the object's own variables (variables:)
+  # stands where no file of the app writes one.
+  def test_a_method_that_reads_the_objects_variables_is_untyped_where_the_app_writes_one
+    reading = PATHS.with(typed: [MEMBER.with(variables: %w[@name @path])])
+    app = ->(*names) { Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, [reading], written: names.to_h { [_1, "app/models/order.rb"] }).fetch(FILE) }
+    assert_equal plain.sub(UNTYPED, TYPED), app.("@other")
+    %w[@name @path].each { assert_equal plain, app.(_1) }
+    untyped = Sigfactory::Signatures.untyped(facts, Shop.declarations, Shop.outlines, [reading], written: { "@path" => "app/models/order.rb" }).filter_map { |owner, entry| entry.reason if owner == OWNER && entry.subject == "method controller_path" }
+    assert_equal ["sigfactory has a type for it as a method that reads @path, and a file of the app writes @path (app/models/order.rb), so it stays untyped"], untyped
   end
 
   # A type of Ruby's own reader of a variable is written where the app's

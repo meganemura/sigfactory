@@ -157,6 +157,12 @@ module Sigfactory
 # defines them, or Active Support does in front of Ruby, so no gem's file
 # holds the premise. The booted app says who answers each, and it must be
 # Ruby or a def of by; the app's texts are read for each as for calls.
+# core_as names the defs of by that answer one of them under another
+# name, as Active Support's plus_with_duration answers Time#+.
+#
+# variables names the instance variables, as "@time", that the bodies
+# read the value from and that no reader of the library's makes: a write
+# of the app's on such an object takes the type away, as for reaches.
 #
 # alias_of is the name of the method that this one is an alias of, as
 # `alias_method :iso8601, :xmlschema` makes it: Ruby then runs that
@@ -196,6 +202,8 @@ Member = Data.define(
   :closed, #: bool
   :makes, #: Array[String]
   :core, #: Array[String]
+  :core_as, #: Hash[String, String]
+  :variables, #: Array[String]
   :alias_of #: String?
 )
 
@@ -221,14 +229,16 @@ class Member
   # @rbs closed: bool
   # @rbs makes: Array[String]
   # @rbs core: Array[String]
+  # @rbs core_as: Hash[String, String]
+  # @rbs variables: Array[String]
   # @rbs alias_of: String?
-  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?alias_of: String?) -> void
-  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil, partial: false, calls: [], closed: false, makes: [], core: [], alias_of: nil) = super
+  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?) -> void
+  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil, partial: false, calls: [], closed: false, makes: [], core: [], core_as: {}, variables: [], alias_of: nil) = super
 
-  # The member as the shipped file writes it: makes, core, and alias_of
+  # The member as the shipped file writes it: the fields that few have
   # only where they say something.
   #: () -> Hash[Symbol, untyped]
-  def to_row = to_h.reject { |key, value| %i[makes core alias_of].include?(key) && (value.nil? || value.respond_to?(:empty?) && value.empty?) }
+  def to_row = to_h.reject { |key, value| %i[makes core core_as variables alias_of].include?(key) && (value.nil? || value.respond_to?(:empty?) && value.empty?) }
 
   # How a `by:` list names the method.
   #: () -> String
@@ -906,6 +916,8 @@ end
                                closed: member.key?("closed") ? boolean(member["closed"], "#{typed_at}.closed") : false,
                                makes: member.key?("makes") ? list(member["makes"], "#{typed_at}.makes").map { string(_1, "#{typed_at}.makes") } : [],
                                core: member.key?("core") ? list(member["core"], "#{typed_at}.core").map { string(_1, "#{typed_at}.core") } : [],
+                               core_as: member.key?("core_as") ? hash(member["core_as"], "#{typed_at}.core_as").transform_values { string(_1, "#{typed_at}.core_as") } : {},
+                               variables: member.key?("variables") ? list(member["variables"], "#{typed_at}.variables").map { string(_1, "#{typed_at}.variables") } : [],
                                alias_of: member["alias_of"]&.then { string(_1, "#{typed_at}.alias_of") })
             # A template is filled by the app's values. A member that is no
             # template and names an expansion is gated by it: it stands once

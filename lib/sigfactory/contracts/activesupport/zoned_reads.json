@@ -282,6 +282,13 @@
             "Time#between?",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -470,6 +477,13 @@
             "Time#day",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -670,6 +684,13 @@
             "Time#>",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -858,6 +879,13 @@
             "Time#hour",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -1046,6 +1074,13 @@
             "Time#httpdate",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -1237,6 +1272,13 @@
             "Time::<<self#utc",
             "Time#+"
           ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
+          ],
           "alias_of": "xmlschema"
         }
       ],
@@ -1425,6 +1467,13 @@
             "Time#mday",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -1613,6 +1662,13 @@
             "Time#min",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -1801,6 +1857,13 @@
             "Time#mon",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -1989,6 +2052,13 @@
             "Time#month",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -2191,6 +2261,13 @@
             "Time::<<self#utc",
             "Time#+"
           ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
+          ],
           "alias_of": "tomorrow?"
         }
       ],
@@ -2379,6 +2456,13 @@
             "Time#nsec",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -2579,6 +2663,13 @@
             "Time#<",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -2780,6 +2871,13 @@
             "Date#==",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ],
           "alias_of": "yesterday?"
         }
@@ -3035,6 +3133,14 @@
             "Time#to_fs",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "ActiveSupport::TimeWithZone#getlocal": "ActiveSupport::TimeWithZone#localtime",
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -3225,6 +3331,13 @@
             "Time#getlocal",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ],
           "alias_of": "xmlschema"
         }
@@ -3481,6 +3594,14 @@
             "Time::<<self#utc",
             "Time#+"
           ],
+          "core_as": {
+            "ActiveSupport::TimeWithZone#getlocal": "ActiveSupport::TimeWithZone#localtime",
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
+          ],
           "alias_of": "rfc2822"
         }
       ],
@@ -3669,6 +3790,13 @@
             "Time#sec",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -3871,6 +3999,14 @@
             "Time#strftime",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "ActiveSupport::TimeWithZone#getlocal": "ActiveSupport::TimeWithZone#localtime",
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -4059,6 +4195,13 @@
             "Time#to_date",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -4247,6 +4390,13 @@
             "Time#to_f",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -4490,6 +4640,14 @@
             "Time::<<self#utc",
             "Time#+"
           ],
+          "core_as": {
+            "ActiveSupport::TimeWithZone#getlocal": "ActiveSupport::TimeWithZone#localtime",
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
+          ],
           "alias_of": "to_fs"
         }
       ],
@@ -4732,6 +4890,14 @@
             "Time#to_fs",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "ActiveSupport::TimeWithZone#getlocal": "ActiveSupport::TimeWithZone#localtime",
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -4920,6 +5086,13 @@
             "Time#to_i",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -5123,6 +5296,14 @@
             "Time#to_s",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "ActiveSupport::TimeWithZone#getlocal": "ActiveSupport::TimeWithZone#localtime",
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -5324,6 +5505,13 @@
             "Date#==",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -5525,6 +5713,13 @@
             "Date#==",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -5714,6 +5909,13 @@
             "Time::<<self#utc",
             "Time#+"
           ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
+          ],
           "alias_of": "to_i"
         }
       ],
@@ -5902,6 +6104,13 @@
             "Time#usec",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -6090,6 +6299,13 @@
             "Time#wday",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -6280,6 +6496,13 @@
             "Time#getlocal",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -6468,6 +6691,13 @@
             "Time#yday",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -6656,6 +6886,13 @@
             "Time#year",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],
@@ -6857,6 +7094,13 @@
             "Date#==",
             "Time::<<self#utc",
             "Time#+"
+          ],
+          "core_as": {
+            "Time#+": "Time#plus_with_duration"
+          },
+          "variables": [
+            "@time",
+            "@utc"
           ]
         }
       ],

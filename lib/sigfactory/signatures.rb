@@ -3819,7 +3819,7 @@ module Sigfactory
               answer = answer_to(answers, guard.owner, name)
               member = Contracts::Member.new(owner: guard.owner, name:, gem: guard.gem, path: guard.path, shape:, type: "() -> untyped", defined_by: nil,
                                              statement: nil, reads: nil, reaches: kept, writers: [], generator: guard.generator, expands: nil, answered_by: nil, by: [], registry: nil,
-                                             partial: false, calls: [], closed: false, makes: [], core: [], alias_of: nil)
+                                             partial: false, calls: [], closed: false, makes: [], core: [], core_as: {}, variables: [], alias_of: nil)
               reason = method ? withheld(stood, member, method, answer)&.first : "#{guard.owner} does not define #{name} in the app"
               [name, [reason, answer]]
             end
@@ -4297,7 +4297,8 @@ module Sigfactory
 
         # A method that reads the variable through the reader, as a
         # delegate to it does, stands on the same writers.
-        variable = member.reads || member.reaches
+        variables = [member.reads || member.reaches, *member.variables].compact
+        variable = variables.find { @written.key?(_1) } || variables.first
         as = member.reads ? "as a reader of #{variable}" : "as a method that reads #{variable}"
         if variable && (path = @written[variable])
           return ["sigfactory has a type for it #{as}, and a file of the app writes #{variable} (#{path}), so it stays untyped",
@@ -4402,7 +4403,10 @@ module Sigfactory
       end
 
       # Where a method of one of Ruby's own classes that the member's bodies
-      # call is answered by neither Ruby nor a def that the contract read.
+      # call is answered by neither Ruby nor a def that the contract read for
+      # it: one of the name, or the one that core_as names. Another def of by:
+      # under that name, as a gem's `Time.alias_method :hour, :to_fs` puts
+      # there, gives another type.
       # @rbs member: Contracts::Member
       # @rbs answers: Array[Facts::TypedMethod]?
       # @rbs premises: Array[Contracts::Premise]
@@ -4414,8 +4418,9 @@ module Sigfactory
           return "#{call}, which it calls, is not there" unless who.state == "defined"
           next if who.defined_as == "ruby"
 
+          named = member.core_as.fetch(call) { "##{call.split("#", 2).last}" }
           body = premises.find { _1.key == "#{who.defined_by}@0" }
-          next if body && body.gem == who.gem && body.path == who.path
+          next if body && who.defined_by.to_s.end_with?(named) && body.gem == who.gem && body.path == who.path
 
           place = [who.gem, who.path].compact.join("/")
           return "#{call}, which it calls, is answered by #{who.defined_by}#{" in #{place}" unless place.empty?}"
@@ -4560,7 +4565,7 @@ module Sigfactory
         return "the app has not answered for what it is an alias of" unless who
         return "it is no alias of #{aliased}, which the type is for" unless who.defined_by.to_s.end_with?("##{aliased}")
 
-        "it is an alias of a method that Ruby does not define" unless who.defined_as == "ruby" || (who.gem == member.gem && who.path == member.path)
+        "it is an alias of a method that Ruby does not define" unless %w[ruby compiled].include?(who.defined_as) || (who.gem == member.gem && who.path == member.path)
       end
 
       # A model's name may have no namespace fact when it is defined outside

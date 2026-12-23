@@ -1232,8 +1232,7 @@ module Sigfactory
       typed = expanded.flat_map(&:typed)
       readers = {} #: Hash[String, Array[String]]
       typed.each do |member|
-        variable = member.reads || member.reaches
-        (readers[variable] ||= []) << member.owner if variable
+        [member.reads || member.reaches, *member.variables].compact.each { |variable| (readers[variable] ||= []) << member.owner }
       end
       # A guard's reader keeps its value in a variable the same way.
       expanded.flat_map(&:guards).each { |guard| (kept = guard.kept) && (readers[kept] ||= []) << guard.owner }

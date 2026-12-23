@@ -81,8 +81,9 @@ module Contracts
         "DateAndTime::Calculations#yesterday?: to_date == ::Date.current.yesterday"
       ],
       "lib/active_support/duration.rb" => ["ActiveSupport::Duration#since: sum(1, time)", "ActiveSupport::Duration#sum: t.since(sign * number * 3600)"]
-    at_run_time "the time that the object holds", free: "initialize, time, and utc put a Time in both variables, made with Time.utc or by adding an offset to " \
-      "one, whatever time they are given. An object given a DateTime in UTC as its local time holds that DateTime, and each method here gives the same class for it"
+    at_run_time "the time that the object holds", guarded: "initialize, time, and utc put a Time in both variables, made with Time.utc or by adding an offset to " \
+      "one, whatever time they are given. An object given a DateTime in UTC as its local time holds that DateTime, and each method here gives the same class for it. " \
+      "The texts of the app are read on each run for a write of @time or @utc on such an object (variables:)"
     at_run_time "the formats of Time::DATE_FORMATS", free: "to_fs hands a text to strftime and calls to_s on what any other format gives, which is a String either way"
     at_run_time "a class below ActiveSupport::TimeWithZone", guarded: "the booted app and its texts say whether there is one (the zoned_times gate), since it may put another value in the two variables"
     at_run_time "the methods of Time and Date that the bodies call", guarded: "the booted app says that Ruby or a def the contract read answers each (core:), and the texts of the app are read on each run"
@@ -96,10 +97,14 @@ module Contracts
     MOVED = ["Time#plus_with_duration", "ActiveSupport::Duration#since", "ActiveSupport::Duration#sum", "Time#advance", "Time#since"].freeze
     HELD = [*defs("initialize"), *CALLED, *MOVED].freeze
     CORE = ["Time::<<self#utc", "Time#+"].freeze
+    # The defs that answer one of these under another name.
+    CORE_AS = { "Time#+" => "Time#plus_with_duration", "#{ZONED}#getlocal" => "#{ZONED}#localtime" }.freeze
+    VARIABLES = %w[@time @utc].freeze
 
     def self.reads(name, type, by: [], calls: [], core: [], **more)
-      gives "#{ZONED}##{name}", type, by: [*defs(more[:alias_of] || name), *by, *HELD].uniq, calls: [*calls, *CALLED].uniq, core: [*core, *CORE].uniq,
-        closed: true, library_value: true, expands: "zoned_times", **more
+      core = [*core, *CORE].uniq
+      gives "#{ZONED}##{name}", type, by: [*defs(more[:alias_of] || name), *by, *HELD].uniq, calls: [*calls, *CALLED].uniq, core:, core_as: CORE_AS.slice(*core),
+        variables: VARIABLES, closed: true, library_value: true, expands: "zoned_times", **more
     end
 
     LOOPED.each { |name| reads name, "() -> ::#{name == "to_date" ? "Date" : "Integer"}", core: ["Time##{name}"], defined_by: LOOP, shape: "()" }

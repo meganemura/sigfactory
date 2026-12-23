@@ -84,13 +84,19 @@ module Contracts
           typed = members&.fetch(label) do
             raise Refused, "the committed file has no member of #{label}: run `#{COMMAND}`"
           end&.with(type: row.fetch(:type), by: row.fetch(:by))
+          unless members
+            row.fetch(:variables, []).each do |variable|
+              missing = assigning(folder, row.fetch(:method).split("#", 2).first, variable, lock, cache).keys - row.fetch(:by)
+              raise Refused, "#{folder.name} gives #{label}, which reads #{variable}, and by: leaves out #{missing.join(", ")}, which writes it" unless missing.empty?
+            end
+          end
           typed ||= if row[:generator]
                       generated(folder, row, reviewed, cache)
                     else
                       member(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache)
                     end
           typed = typed.with(calls: row.fetch(:calls, []), closed: row.fetch(:closed, false), makes: row.fetch(:makes, []),
-                             core: row.fetch(:core, []), alias_of: row[:alias_of])
+                             core: row.fetch(:core, []), core_as: row.fetch(:core_as, {}), variables: row.fetch(:variables, []), alias_of: row[:alias_of])
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{label}", premises:, typed: [typed], guards: [], assumed: assumed(folder) + row.fetch(:assumes, []))
         end
       end
@@ -680,15 +686,7 @@ module Contracts
     # reader gives. A write outside a def is refused, since no body of it
     # can be read.
     def self.writers(folder, reader, variable, lock, cache)
-      hierarchy = nil
-      found = defs_at(folder, lock, cache, variable, "writes #{variable}") do |tree|
-        written_lines(tree, variable) do |owner|
-          next true unless owner && owner != reader
-
-          hierarchy ||= writer_hierarchy(folder, lock, cache)
-          Sigfactory::Receivers.shared?(hierarchy, reader, owner)
-        end
-      end
+      found = assigning(folder, reader, variable, lock, cache)
       loop do
         reached = found.keys.flat_map do |key|
           owner, method = key.split("#", 2)
@@ -698,6 +696,19 @@ module Contracts
         break found.sort.to_h if added.empty?
 
         found.merge!(added)
+      end
+    end
+
+    # The defs whose own body writes the variable of an object of reader.
+    def self.assigning(folder, reader, variable, lock, cache)
+      hierarchy = nil
+      defs_at(folder, lock, cache, variable, "writes #{variable}") do |tree|
+        written_lines(tree, variable) do |owner|
+          next true unless owner && owner != reader
+
+          hierarchy ||= writer_hierarchy(folder, lock, cache)
+          Sigfactory::Receivers.shared?(hierarchy, reader, owner)
+        end
       end
     end
 

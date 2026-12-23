@@ -2322,7 +2322,10 @@ module Sigfactory
       def displaced_call: (Contracts::Member, Array[Facts::TypedMethod]?, ?Array[Contracts::Premise]) -> String?
 
       # Where a method of one of Ruby's own classes that the member's bodies
-      # call is answered by neither Ruby nor a def that the contract read.
+      # call is answered by neither Ruby nor a def that the contract read for
+      # it: one of the name, or the one that core_as names. Another def of by:
+      # under that name, as a gem's `Time.alias_method :hour, :to_fs` puts
+      # there, gives another type.
       # @rbs member: Contracts::Member
       # @rbs answers: Array[Facts::TypedMethod]?
       # @rbs premises: Array[Contracts::Premise]
