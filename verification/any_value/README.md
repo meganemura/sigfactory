@@ -39,3 +39,14 @@ Four rows are weaker, since only the text of the value decides: `Integer(x.to_s)
 On 3ae117879 the three causes are gone, in the plain project and in the booted shop alike: of the 134 first bodies, 36 right, 62 fine, 32 missed, and 4 WRONG, which are the four weaker rows. The three `try` forms that drop, test, or print the answer are marked, and those with an argument or a block are not.
 
 21 more bodies ask for a refusal in another form. `Kernel.raise`, `raise` in a block, a lambda, or an `ensure`, a `case … in` with no `else`, and a refusal by a method of another object are seen. Ten are marked though nil or every value but a String raises: `send(:raise)`, `send(:refuse)`, `method(:refuse).call`, and calls that raise for a reason of their own under a test of `x` (`nil.nowhere if x.nil?`, `Integer("a") if x.nil?`, `{ a: 1 }.fetch(:b) if x.nil?`). No body can be shown never to raise, so the mark says that the body asks nothing of the value that some object lacks, and not that no value raises.
+
+## `top` for such a parameter
+
+de92b0507 writes `top` for a marked parameter. `top` holds every value, so the type cannot be wrong. What can go wrong is at the callers: a body that calls something on the value needs a second overload, `{ (?) -> ::Sigfactory::for_the_body_alone }`, ahead of the one with `top`, and a checker may read a caller's block, splat, or answer in another way with two overloads than with one.
+
+`callers.rb` holds 28 bodies whose parameter takes any value, 25 forms of a call, and three values each: 1,941 calls that Ruby runs, and six kinds of mistakes for each body. It runs `sigfactory check` with the switch off and on.
+
+- With scarp and with Steep, in six groups of forms (`FORMS=`): no new line and no line gone. 26 of the 28 bodies have `top` in five of the groups. The two that never have it are defined again below with `super`.
+- With 165 mistakes among the callers: 113 are reported before and after.
+
+It holds since a parameter goes back to `untyped` where a caller reads otherwise. That is also what the second overload costs. A call that a checker refuses anyway, for too many arguments or a name its answer lacks, takes `top` from the body it calls, and so do three right forms: a splat (16 of the 28 bodies keep `top`), `&:name` or `&run` (9), and `&nil` (10). A body that calls nothing on the value has one overload, and keeps `top` with every caller.

@@ -80,3 +80,21 @@ abc03c686 closes the seven causes: `built_reads.rb` keeps 72 of 73 and voids the
 - Every text that spells the name keeps `untyped`: the three protected ones, and both with keywords into a last parameter.
 - What is void and read all the same computes the name: 17 texts of `built_reads.rb` and 30 of `built_bounds.rb`. No checker sees a value there (`hidden_reads.rb`).
 - `built_shop.rb`: 22 rows, no MISS.
+
+## Actions whose name is also data, and migrations
+
+778782aae takes a symbol of an action's name for data, unless a call on its list takes it for a method. That leaves the value of an action unread by the text where it was read by a guess before. Three scripts ask what the text still shows.
+
+- `argument_shapes.rb`: 14 lists of parameters against 20 lists of arguments. 163 pairs run the action, and none of them leaves it void.
+- `migrations.rb`: 15 migrations run both ways in Active Record. Three are read and void.
+- `named_actions.rb`: 52 controllers in a booted shop, each with a line that names its action. 21 are read and void, 24 are read and kept.
+
+None of them brings a line of `sigfactory check`: with and without the switch the 52 controllers print the same 59 lines, since each of these calls gives `untyped` by its own signature. So no type is wrong. What is untrue is that nobody reads the value, and each time the text shows the reader. The 24 have five causes:
+
+1. **`if:` and `unless:` with the action's name, away from the line of a macro on self** (4): in a constant that a macro takes by `**`, on `base` in `self.included`, in a method that a class is extended with, and on the controller's name from outside. Condition: a pair `if:` or `unless:` with the name counts wherever it is written, unless self or the receiver is a class that the action's class has nothing to do with.
+2. **A macro of a library, or of the app, that is on no list** (4): `rate_limit by: :act`, `delegate_missing_to :act`, `watch :act` with `send(name)` in the macro, of the class itself or of a concern. Condition: in the body of a controller or of a module, a symbol of the name handed to a call on self is a read, unless the call is known to drop the value or to take the names of actions (the callbacks, `only:`, `except:`, `skip_*`, `render`, `redirect_to`, and `rate_limit with:`, `allow_browser block:`).
+3. **A name that the app's own code runs** (8): `keep(:act)`, `%i[act].each { public_send(_1) }`, a constant, a local, a keyword, `%w[act]`, and an object that is handed the page and the name. Condition: where a def or a block of a controller, or of a module, calls `send`, `public_send`, `__send__`, or `method` on self with a name that is no literal, the symbols of the names in the same file or in the files that call that def count again.
+4. **Ruby's own calls that take a name** (3): `:act.to_proc`, `to_enum(:act)`, `enum_for(:act)`. They belong on the list beside `method`.
+5. **A constant that hands a call on** (2): a class or module whose own `method_missing`, or `delegate_missing_to` in `class << self`, sends the name to the page. `Current.act` is then a plain call of the action, and its value is read. Condition: a constant counts as a class only where no text defines `method_missing` or a `delegate_missing_to` on a singleton.
+
+And for migrations: `revert` runs the block that calls `change`, so an app's own `revert` may read it, as an own `exec_migration` may. An own `exec_migration` or `process_action` that runs the way by its name (`keep(public_send(way))`) reads it with no `super`. Condition: `revert` joins the two names, and an own def of one of them has to hand the value of `super` on.
