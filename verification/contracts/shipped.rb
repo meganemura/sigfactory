@@ -176,6 +176,18 @@ module Contracts
                                               raises: [method])
         end
       end
+      # Nor does what a method asks of a value it is handed.
+      contracts += Contracts.all(root).flat_map do |folder|
+        folder.implementation.place.map do |row|
+          method = row.fetch(:method)
+          raise Refused, "#{folder.folder}: a contract under shapes/ stands on no gem, so it says nothing of what one asks" unless folder.gem
+
+          premises = row.fetch(:by).map { premise(folder, _1, reviewed) }
+          place = Sigfactory::LibraryPlaces::Place.new(method: "::#{method}", **row.slice(:place, :asks, :passes, :any))
+          Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: asks #{method} #{row.fetch(:place)}", premises:, typed: [], guards: [], assumed: assumed(folder),
+                                              places: [place])
+        end
+      end
       # Nor does a method that runs its blocks on the caller's self.
       contracts += Contracts.all(root).flat_map do |folder|
         folder.implementation.keeps_self.map do |row|

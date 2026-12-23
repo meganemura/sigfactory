@@ -92,8 +92,11 @@ module Sigfactory
       def members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :given, :block, :path, :line, :reason ]
     end
 
-    # The reason of a parameter that no type is missing for (AnyValue).
+    # The reason of a parameter that no type is missing for (AnyValue), and
+    # what stands for its type, `top`, among what a body asks.
     ANY: String
+
+    TOP: String
 
     # How a body reads its parameter: by the interface; by that and Object,
     # where it also calls what every object answers; or untyped, where it asks
@@ -281,13 +284,19 @@ module Sigfactory
     # : (Prism::DefNode) -> bool
     def self.takes_block?: (Prism::DefNode) -> bool
 
-    # Whether a parameter takes any value. Its type stays untyped: top would
-    # hold for it, and refuse the calls of its own body. It is counted on its
-    # own, neither with the ones that have a type nor with the ones that
-    # nothing is known of.
+    # Whether a parameter takes any value. It is counted on its own, neither
+    # with the ones that have a type nor with the ones that nothing is known
+    # of.
     # @rbs decision: Decision
     # : (Decision) -> bool
     def self.any?: (Decision) -> bool
+
+    # Whether `top` is written for it: no narrower type would hold, since a
+    # call with any value runs. It stays untyped where the checker reads a
+    # caller in another way with it.
+    # @rbs decision: Decision
+    # : (Decision) -> bool
+    def self.top?: (Decision) -> bool
 
     # @rbs asks: Array[String]
     # @rbs passes: Array[String]

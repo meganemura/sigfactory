@@ -1,0 +1,89 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "sigfactory/any_value"
+require "sigfactory/contracts"
+require "sigfactory/interfaces"
+require "sigfactory/library_places"
+
+# What a method of Ruby or a library asks of a value goes to the parameter
+# that a body hands to it.
+class LibraryPlacesTest < Minitest::Test
+  Places = Sigfactory::LibraryPlaces
+
+  ROWS = [
+    ["::Kernel#keep", 0, [], [], true], ["::Kernel#digest", 0, %w[bytesize], [], false], ["::Kernel#lines_of", 0, %w[each_line], %w[nil], false],
+    ["::Kernel#tag", "label", [], [], true], ["::Kernel#either", 0, %w[bytesize size], [], false]
+  ].map { |method, place, asks, passes, any| Places::Place.new(method:, place:, asks:, passes:, any:) }
+
+  def places = @places ||= Places.new(ROWS)
+
+  def reached = ->(_, call) { call.name == :both ? ["::Kernel#digest", "::Kernel#either"] : ["::Kernel##{call.name}"] }
+
+  def needs(body) = Sigfactory::Needs.new({ "q.rb" => text(body) }, reached, library: ->(key, place) { places.at(key, place) })
+
+  def text(body) = "class Q\n  def m(x, y = nil)\n#{body}\n  end\nend\n"
+
+  def asked(body, reading = :value) = needs(body).of("::Q#m", 0).fetch(reading)
+
+  def takes?(body)
+    Sigfactory::AnyValue.new(needs(body).methods, reached, everyone: ->(name) { name == "to_s" }, library: ->(key, place) { places.at(key, place) }).takes?("::Q#m", 0)
+  end
+
+  # Something in the library may end the run first, so nothing it asks is
+  # held to come first.
+  def test_what_a_method_of_a_library_asks_is_asked_of_the_parameter
+    assert_equal({ "bytesize" => false }, asked("digest(x)"))
+    assert_equal({ "bytesize" => false }, asked("digest(x)", :null))
+    assert_equal({ "each_line" => false }, asked("lines_of(x)"))
+    assert_empty asked("lines_of(x)", :null)
+    assert_empty asked("digest(x) if y")
+    assert_empty asked("digest(y, x)")
+    assert_empty asked("other(x)")
+  end
+
+  # A call that may reach two methods asks what both ask.
+  def test_two_methods_that_may_answer
+    assert_equal ["bytesize"], asked("both(x)").keys
+  end
+
+  def test_a_place_that_takes_any_value
+    assert takes?("keep(x)")
+    assert takes?("tag(label: x)")
+    assert takes?("keep(x)\nx.to_s")
+    refute takes?("tag(name: x)")
+    refute takes?("keep(1, x)")
+    refute takes?("keep([x])")
+    refute takes?("digest(x)")
+    refute takes?("other(x)")
+  end
+
+  # Ruby's own rows, on the Ruby that runs this: an object with no method
+  # but an object's own goes through each.
+  def test_rubys_own_rows_hold_on_this_ruby
+    Places::RUBY.each do |row|
+      owner, name = row.method.delete_prefix("::").split("#")
+      receiver = { "Hash" => { a: 1 } }.fetch(owner)
+      asked = [] #: Array[Symbol]
+      value = Object.new
+      value.define_singleton_method(:method_missing) { |missing, *| asked << missing; super(missing) }
+      value.define_singleton_method(:respond_to_missing?) { |missing, _| asked << missing; false }
+      receiver.public_send(name, value)
+      assert_empty asked, row.method
+    end
+  end
+
+  def test_a_contract_says_what_its_gem_asks
+    premise = Sigfactory::Contracts::Premise.new(gem: "digest", path: "lib/digest.rb", key: "Digest#of@0", bodies: ["b"], where_loaded: false, where_written: false)
+    contract = Sigfactory::Contracts::Contract.new(name: "digest/places", premises: [premise], typed: [], guards: [], assumed: [], places: [ROWS[1]])
+    body = Sigfactory::Facts::Body.new(gem: "digest", version: "1.0", path: "lib/digest.rb", key: "Digest#of@0", digest: "b", state: "active", detail: nil)
+    assert_equal [ROWS[1]], Sigfactory::Contracts.places([contract], [body])
+    assert_empty Sigfactory::Contracts.places([contract], [body.with(digest: "c")])
+    assert_empty Sigfactory::Contracts.places([contract], nil)
+
+    text = Sigfactory::Contracts.dump([contract])
+    assert_equal [ROWS[1]], Sigfactory::Contracts.read(text).flat_map(&:places)
+    broken = text.sub('"any": false', '"any": true')
+    assert_match(/either takes any value or asks for something/, assert_raises(Sigfactory::Contracts::Invalid) { Sigfactory::Contracts.read(broken) }.message)
+  end
+end

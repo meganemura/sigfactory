@@ -1427,7 +1427,7 @@ module Sigfactory
           (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] = type if type
           reason = decision.reason or next
           asked = needs[[decision.owner, decision.method, decision.parameter]]
-          next if asked && Interfaces.at_every_call?(asked)
+          next if asked && (Interfaces.at_every_call?(asked) || Interfaces.top?(asked))
 
           leave(decision.owner.delete_prefix("::"), "parameter #{decision.parameter} of method #{decision.method}", asked && Interfaces.any?(asked) ? Interfaces::ANY : reason)
         end

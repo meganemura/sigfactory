@@ -73,8 +73,10 @@ module Sigfactory
       :reason #: String?
     )
 
-    # The reason of a parameter that no type is missing for (AnyValue).
+    # The reason of a parameter that no type is missing for (AnyValue), and
+    # what stands for its type, `top`, among what a body asks.
     ANY = "it takes any value: the body asks nothing of it that some object lacks" #: String
+    TOP = "=top" #: String
 
     # How a body reads its parameter: by the interface; by that and Object,
     # where it also calls what every object answers; or untyped, where it asks
@@ -234,7 +236,7 @@ module Sigfactory
     def self.mark(asks, names)
       name = names.fetch(asks - taken(asks)) { taken(asks).fetch(0).delete_prefix(Needs::WANTED) }
       name = "::#{name}" if name.start_with?(PREFIX)
-      /#{Regexp.escape(name)}(?!\w|::\w)/
+      /#{"(?<!\\w)" unless name.start_with?("::")}#{Regexp.escape(name)}(?!\w|::\w)/
     end
 
     # @rbs name: String
@@ -257,7 +259,7 @@ module Sigfactory
     # counted with those that have no type.
     # @rbs decision: Decision
     #: (Decision) -> bool
-    def self.at_every_call?(decision) = decision.asks.any? && decision.given.none? { _1.asks.empty? } && !(decision.block && decision.body == BODIES.last)
+    def self.at_every_call?(decision) = decision.asks.any? && !top?(decision) && decision.given.none? { _1.asks.empty? } && !(decision.block && decision.body == BODIES.last)
 
     # Whether the text of a def takes a block, or hands its own on.
     # @rbs node: Prism::DefNode
@@ -275,13 +277,19 @@ module Sigfactory
       false
     end
 
-    # Whether a parameter takes any value. Its type stays untyped: top would
-    # hold for it, and refuse the calls of its own body. It is counted on its
-    # own, neither with the ones that have a type nor with the ones that
-    # nothing is known of.
+    # Whether a parameter takes any value. It is counted on its own, neither
+    # with the ones that have a type nor with the ones that nothing is known
+    # of.
     # @rbs decision: Decision
     #: (Decision) -> bool
-    def self.any?(decision) = decision.reason == ANY
+    def self.any?(decision) = decision.reason == ANY || top?(decision)
+
+    # Whether `top` is written for it: no narrower type would hold, since a
+    # call with any value runs. It stays untyped where the checker reads a
+    # caller in another way with it.
+    # @rbs decision: Decision
+    #: (Decision) -> bool
+    def self.top?(decision) = decision.asks == [TOP]
 
     # @rbs asks: Array[String]
     # @rbs passes: Array[String]
@@ -332,8 +340,12 @@ module Sigfactory
       end
       all = told + [Overload.new(types: full, passed: nil, alone: false)]
       opened = decisions.select { _1.body == BODIES.last }.map(&:parameter).select { |name| all.all? { _1.types.key?(name) } }
-      all << Overload.new(types: full.except(*opened), passed: nil, alone: true) unless opened.empty?
-      all.size == 1 ? [] : all
+      return all.size == 1 ? [] : all if opened.empty?
+
+      # The checkers take the first of top and untyped for the two together,
+      # so the overload for the body stands ahead of one that says top.
+      alone = Overload.new(types: full.except(*opened), passed: nil, alone: true)
+      decisions.any? { top?(_1) } ? [alone, *all] : [*all, alone]
     end
 
     # The RBS file of the interfaces, nil where there is none. `(?)` takes
@@ -342,7 +354,7 @@ module Sigfactory
     # @rbs opened: bool -- whether some method has the overload for its body
     #: (Hash[Array[String], String], opened: bool) -> String?
     def self.declarations(names, opened:)
-      return nil if names.empty?
+      return nil if names.empty? && !opened
 
       body = names.sort_by(&:last).map do |asks, name|
         "  interface #{name}\n#{asks.map { "    def #{spell(_1)}: (?) -> untyped\n" }.join}  end\n"
@@ -645,7 +657,8 @@ module Sigfactory
           value, passes = read.call(asked, place)
           [shown(value, answers), passes]
         end
-        rows.concat(here)
+        free, silent = silent.partition { any?(_1.decision) }
+        rows.concat(here, free.map { |row| row.with(decision: row.decision.with(asks: [TOP], reason: nil)) })
         refused.concat(silent.map(&:decision))
       end
       [rows, refused]
@@ -790,7 +803,7 @@ module Sigfactory
       # which asks more of the value on some ways than on every way. The type
       # checker reads the body with what all the overloads take, so the body may do
       # that, and holds each caller to the overload it fits. A block that returns
-      # never fits this one, so a caller has to pass what the first one asks for.
+      # never fits this one, so a caller has to pass what the other one asks for.
       type #{ALONE} = bot
     RBS
 
@@ -841,7 +854,7 @@ module Sigfactory
         beyond = inside.select { asked.call(_1, passed || line.message) }
         if !beyond.empty?
           extra = line.message[MISSING, 1]
-          beyond.each { |row| looser[row] = !extra.nil? && everyone.call(extra) && looser.fetch(row, "object") == "object" && row.decision.body != "object" ? "object" : "untyped" }
+          beyond.each { |row| looser[row] = !extra.nil? && everyone.call(extra) && !top?(row.decision) && looser.fetch(row, "object") == "object" && row.decision.body != "object" ? "object" : "untyped" }
         elsif passed && taken && !line.gone
           named = rows.select { asked.call(_1, taken) }
           next named.each { found[_1] ||= "the checker does not say what the call at #{place} reaches" } if (named & here).empty?
@@ -871,6 +884,8 @@ module Sigfactory
           called = [line.message[UNFIT, 1], *around.starts.map { unfit[[line.path, _1]] }].compact
           called << "initialize" if called.include?("new")
           near = here.empty? ? rows.select { called.include?(_1.decision.method.delete_prefix("self.")) } : here
+          spoken = near.select { asked.call(_1, line.message) }
+          near = spoken unless spoken.empty?
           # A line that names an interface, as one on a block made of a method
           # does, speaks of the parameters that have it and of no other.
           near = rows.select { asked.call(_1, line.message) } if near.empty?
@@ -895,7 +910,7 @@ module Sigfactory
         else row
         end
       end
-      [left, gone.filter_map { |row, why| row.decision.with(asks: [], passes: [], body: BODIES.fetch(0), given: [], reason: why) unless row.always }]
+      [left, gone.filter_map { |row, why| row.decision.with(asks: [], passes: [], body: BODIES.fetch(0), given: [], reason: top?(row.decision) ? ANY : why) unless row.always }]
     end
 
     # In place of a body's reading: nil fits the interface from now on.

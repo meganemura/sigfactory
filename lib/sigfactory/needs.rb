@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "library_places"
 
 module Sigfactory
   # What the body of a method surely asks of each of its parameters. It is
@@ -655,6 +656,7 @@ module Sigfactory
     # @rbs @replaced: ^(Symbol) -> bool
     # @rbs @takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]]
     # @rbs @wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]]
+    # @rbs @library: ^(String, place) -> LibraryPlaces::Place?
     # @rbs @asked: Hash[[String, place, Symbol], Hash[String, bool]]
     # @rbs @callers: Hash[String, Set[String]]
 
@@ -673,11 +675,13 @@ module Sigfactory
     # @rbs replaced: ^(Symbol) -> bool -- whether the app may give a name of Ruby's own a method of its own
     # @rbs takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]] -- the class that a library raises without, for each place of a call that takes one, and nil and false beside it
     # @rbs wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]] -- the types that the places of a call take, without nil, and whether they take it too (PassedOn)
-    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]]) -> void
-    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, takes: ->(_, _) { {} }, wants: ->(_, _, _) { [] })
+    # @rbs library: ^(String, place) -> LibraryPlaces::Place? -- what a method of Ruby or a library asks of the value at a place
+    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place) -> LibraryPlaces::Place?) -> void
+    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, takes: ->(_, _) { {} }, wants: ->(_, _, _) { [] }, library: ->(_, _) {})
       @targets = targets
       @takes = takes
       @wants = wants
+      @library = library
       @once = once
       @methods = {}
       @replaced = replaced
@@ -847,7 +851,7 @@ module Sigfactory
       reached.each { @callers[_1] << definition.key }
 
       asked = Needs.common(reached.map do |key|
-        places.map { |place| @asked.fetch([key, place, reading], NOTHING) }.reduce { |one, other| one.merge(other) { |_, a, b| a || b } } || NOTHING
+        places.map { |place| @asked.fetch([key, place, reading]) { listed(key, place, reading) } }.reduce { |one, other| one.merge(other) { |_, a, b| a || b } } || NOTHING
       end)
       # Nil and false are taken beside the class.
       asked = asked.merge(@takes.call(call, reached).slice(*places).values.to_h) { |_, a, b| a || b } if reading == :value
@@ -855,6 +859,19 @@ module Sigfactory
       # comes first says that the value is as the caller gave it.
       @wants.call(definition.path, call, places).each { |type, null| asked = { "#{WANTED}#{type}" => true, **asked } unless null && reading == :null }
       call.block ? asked.select { |name, first| first && !Needs.wanted?(name) } : asked
+    end
+
+    # What a method of Ruby or a library asks at a place. Another part of it
+    # may end the run ahead of that.
+    # @rbs key: String
+    # @rbs place: place
+    # @rbs reading: Symbol
+    #: (String, place, Symbol) -> Hash[String, bool]
+    def listed(key, place, reading)
+      row = @library.call(key, place)
+      return NOTHING if row.nil? || (reading == :null && row.passes.include?("nil")) || (reading == :falsy && row.passes.include?("false"))
+
+      row.asks.to_h { [_1, false] }
     end
 
     # The places of the arguments that hand the parameter on, up to a splat.

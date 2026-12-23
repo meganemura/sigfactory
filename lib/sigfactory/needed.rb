@@ -33,7 +33,7 @@ module Sigfactory
     def initialize(decisions)
       @names = Interfaces.names(decisions)
       @taken = decisions.any? { |each| [each.asks, *each.given.map(&:asks)].any? { Interfaces.taken(_1).any? } }
-      @decisions = decisions.reject { _1.asks.empty? }.group_by { _1.method == "initialize" ? "new" : _1.method.delete_prefix("self.") }
+      @decisions = decisions.reject { _1.asks.empty? || Interfaces.top?(_1) }.group_by { _1.method == "initialize" ? "new" : _1.method.delete_prefix("self.") }
     end
 
     # @rbs diagnostic: Diagnostic
