@@ -77,7 +77,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 105 #: Integer
+    FORMAT = 106 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -157,7 +157,8 @@ module Sigfactory
     # no library signature can know, and mailer_actions are a mailer's
     # actions, which the class answers too. delivered_later is, for a
     # mailer, "exact" where deliver_later gives its action the arguments
-    # of the class call as Active Job gives them back, else why not.
+    # of the class call as Active Job gives them back, and for a job where
+    # its perform gets those of the call that names it, else why not.
     Namespace = Data.define(
       :name, #: String
       :kind, #: String

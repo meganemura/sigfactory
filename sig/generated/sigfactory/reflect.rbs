@@ -2774,16 +2774,51 @@ module Sigfactory
       def forwarded: (untyped) -> Array[Hash[Symbol, untyped]]
 
       # deliver_later hands an action's arguments to the mailer's delivery
-      # job through Active Job's serializers, and the job calls the class
-      # method again with what they give back. That is the same class for a
-      # plain value, and the record the default Global ID locator finds for
-      # a record, only where the job is Action Mailer's own, the app
-      # registers no locator, and every serializer is Active Job's own,
-      # since a serializer of the app may claim a subclass of String.
-      # "exact" then, else why not; nil for a class that is not a mailer.
+      # job, and the job calls the class method again with what Active Job
+      # gives back. That is what the contract on it says only where the job
+      # is Action Mailer's own and Action Mailer runs the action (queued).
+      # "exact" then, else why not; for a job, what queued says of it; nil
+      # for any other class.
       # @rbs mod: untyped
       # : (untyped) -> String?
       def delivered_later: (untyped) -> String?
+
+      # The methods of Active Job between a call that names a job and its
+      # perform. HANDED take the arguments themselves, so no other
+      # definition may stand in front of them; THROUGH may be wrapped by one
+      # that hands on what it was given (HandsOn).
+      HANDED: Array[Symbol]
+
+      THROUGH: Array[Symbol]
+
+      BUILDS: Array[Symbol]
+
+      # Whether a job's perform gets the arguments of the call that names the
+      # job, as Active Job gives them back where the call goes through the
+      # queue: every method on the way is Active Job's own, the app registers
+      # no Global ID locator, and every serializer is Active Job's own, since
+      # one of the app may claim a subclass of String. "exact", else why not.
+      # @rbs job: untyped
+      # : (untyped) -> String
+      def queued: (untyped) -> String
+
+      # @rbs mod: untyped
+      # @rbs name: Symbol
+      # : (untyped, Symbol) -> bool
+      def found?: (untyped, Symbol) -> bool
+
+      # What stands in front of the gems' own method, or in its place, nil
+      # when nothing does that may change what it takes. Ruby's own
+      # definitions at the end of the chain, as Class#new, are no change.
+      # @rbs method: untyped
+      # @rbs gems: Array[String]
+      # @rbs wrapped: bool
+      # : (untyped, Array[String], ?wrapped: bool) -> String?
+      def displacing: (untyped, Array[String], ?wrapped: bool) -> String?
+
+      # @rbs name: String
+      # : (String) -> String?
+      def gem_folder: (String) -> String?
 
       # Only Rails knows the lookup order, including inherited views.
       # : (untyped) -> Array[String]

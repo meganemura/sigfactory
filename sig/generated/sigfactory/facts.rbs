@@ -247,7 +247,8 @@ module Sigfactory
     # no library signature can know, and mailer_actions are a mailer's
     # actions, which the class answers too. delivered_later is, for a
     # mailer, "exact" where deliver_later gives its action the arguments
-    # of the class call as Active Job gives them back, else why not.
+    # of the class call as Active Job gives them back, and for a job where
+    # its perform gets those of the call that names it, else why not.
     class Namespace < Data
       attr_reader name(): String
 
