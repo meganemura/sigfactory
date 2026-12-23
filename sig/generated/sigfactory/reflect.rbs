@@ -2556,6 +2556,12 @@ module Sigfactory
       # : (untyped) -> bool
       def helper?: (untyped) -> bool
 
+      # The classes with a helper module. A class's own respond_to? would run
+      # its respond_to_missing?, which may answer any name with yes, or
+      # raise, and the app's code is not asked.
+      # : () -> Array[untyped]
+      def helped: () -> Array[untyped]
+
       # The methods of a gem's module that the app opens which no file of
       # the app defines, as "name" or "self.name": the gem's own, which the
       # skeleton declares and which are no methods of the app's to decide.
