@@ -356,6 +356,14 @@ module Sigfactory
     # : (String, String, bool) { (Source, Prism::Node) -> void } -> void
     def callers: (String, String, bool) { (Source, Prism::Node) -> void } -> void
 
+    # The sends by a name that the text does not show, which may run a private
+    # method too, as public_send and try do not. A public one they run on an
+    # object that its class keeps.
+    # What a constant names is no object, and only of a class's own methods
+    # the class, whose name is given.
+    # : (String?) { (Source, Prism::Node) -> void } -> void
+    def computed: (String?) { (Source, Prism::Node) -> void } -> void
+
     # : (Prism::DefNode) { (Prism::Node) -> void } -> void
     def supers: (Prism::DefNode) { (Prism::Node) -> void } -> void
 

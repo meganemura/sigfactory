@@ -55,6 +55,11 @@ class KeptObjectsTest < Minitest::Test
     assert_includes cart(shop.("def add = self.cart.own(1) { |own| Registry.add(own) }"), body: CART.sub("def put(item) = item", "def put(item) = item\n  def own(item) = yield(self)"), objects: %w[put own], hidden: hidden), "add"
     assert handed?(shop.("def add = Registry.add(@cart)"))
     assert_includes cart(shop.("def add = 1"), "class Shop\n  def pay = Registry.add(cart)\nend", hidden: hidden), "add"
+    # A send by a computed name may run a private method.
+    assert_includes cart(shop.("def add = 1"), "Registry.add(shop.send(name))", hidden: hidden), "add"
+    refute handed?(shop.("def add = 1"), "shop.send(name)", hidden: hidden)
+    refute handed?(shop.("def add = 1"), "Registry.add(Shop.send(name))", hidden: hidden)
+    refute handed?(shop.("def add = 1"), "Registry.add(shop.public_send(name))", hidden: hidden)
     # A public method may be called by a library that holds the shop.
     assert handed?("class Shop\n  def cart = Cart.new\nend")
     assert handed?(shop.("def add = 1"), spelled: %w[cart])

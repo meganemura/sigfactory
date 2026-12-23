@@ -711,6 +711,7 @@ module Sigfactory
       unparsed(name) if @unparsed.any? { |path, _| path.end_with?(".erb", ".haml", ".slim", ".rb") }
       last = owner.split("::").last.to_s
       own = @hidden.include?([owner, name])
+      computed(singleton ? last : nil, &found) if own
       holding(name).each do |source|
         source.calls.fetch(name.to_sym, []).each do |call|
           receiver = call.receiver
@@ -720,6 +721,29 @@ module Sigfactory
           next if (receiver.nil? || receiver.is_a?(Prism::SelfNode)) && answers_itself?(source, call, name, owner)
 
           found.call(source, call)
+        end
+      end
+    end
+
+    # The sends by a name that the text does not show, which may run a private
+    # method too, as public_send and try do not. A public one they run on an
+    # object that its class keeps.
+    # What a constant names is no object, and only of a class's own methods
+    # the class, whose name is given.
+    #: (String?) { (Source, Prism::Node) -> void } -> void
+    def computed(last)
+      %i[send __send__ method instance_method singleton_method].each do |name|
+        holding(name.to_s).each do |source|
+          source.calls.fetch(name, []).each do |call|
+            asked = call.arguments&.arguments&.first if call.is_a?(Prism::CallNode)
+            next if asked.nil? || asked.is_a?(Prism::SymbolNode) || asked.is_a?(Prism::StringNode)
+
+            receiver = call.receiver if call.is_a?(Prism::CallNode)
+            next if (receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)) && receiver.slice.split("::").last != last
+
+            handed(source, call, "takes a private method by a computed name") if ClosedWorld::METHOD_OBJECTS.include?(name)
+            yield source, call
+          end
         end
       end
     end
