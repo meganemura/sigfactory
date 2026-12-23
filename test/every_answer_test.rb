@@ -21,17 +21,28 @@ class EveryAnswerTest < Minitest::Test
     "true unless @value" => [%i[bool nil], []],
     "@value && true" => [%i[bool nil], []],
     "@value.nil? && true" => [[:bool], ["nil?"]],
-    "@value.nil? || false" => [[:bool], ["nil?"]],
+    "false || @value.nil?" => [[:bool], ["nil?"]],
     "return nil if @value\ntrue" => [%i[bool nil], []],
     "[1].each { |x| return if x }\ntrue" => [%i[bool nil], []],
     "begin\n  true\nrescue ArgumentError\n  nil\nelse\n  false\nensure\n  1\nend" => [%i[bool nil], []],
+    "@value == 1" => [[], ["=="]],
+    "case @value\nwhen 1 then true\nelse @value.eql?(2)\nend" => [[:bool], ["eql?"]],
+    "case @value\nwhen 1 then true\nend" => [%i[bool nil], []],
     "raise 'no'" => [[], []]
+  }.freeze
+
+  # A body that gives only a true value of another on, or ends in a method
+  # with another name, with the names of each kind.
+  LEANING = {
+    "@value == 1 || super" => [["nil?"], ["=="], []],
+    "raise 'no'" => [[], [], ["raise"]],
+    "@value.nil? && true" => [["nil?"], [], []]
   }.freeze
 
   # The forms that do not show what they give.
   UNREAD = [
     "@value", "1", "@value.size", "@value || true", "@value&.nil?", "@value.nil?(1)", "@value.present? { 1 }", "@value.is_a?(*@list)",
-    "return @value if @other\ntrue", "case @value\nwhen 1 then true\nend", "x = true", "yield", "@value.send(:nil?)", "return true, false", "while @value\n  break 1\nend"
+    "return @value if @other\ntrue", "case @value\nwhen 1 then 1\nelse true\nend", "case @value\nin 1 then true\nend", "x = true", "yield", "@value.send(:nil?)", "return true, false", "while @value\n  break 1\nend"
   ].freeze
 
   # A method_missing with whether it hands the call on.
@@ -52,6 +63,34 @@ class EveryAnswerTest < Minitest::Test
 
       assert_equal [kinds.sort, asks], [read.kinds.sort, read.asks.sort], body
     end
+  end
+
+  def test_a_body_names_what_it_stands_on
+    LEANING.each do |body, expected|
+      read = Sigfactory::EveryAnswer.read(node("def nil?\n#{body}\nend"), "nil?")
+
+      assert_equal expected, [read.asks.sort, read.truths.sort, read.leans.sort], body
+    end
+  end
+
+  # The classes that answer a method that a body ends with, each with it.
+  LEANED = {
+    "class Crate < String\n  def empty? = 3\nend" => "empty?",
+    "class Crate\n  def self.==(other) = 3\nend" => "==",
+    "class Crate\n  def raise(*) = 3\nend" => "raise",
+    "class Crate\n  def send(*) = 3\nend" => "send",
+    "module Front\n  def send(...) = super\nend\nclass Crate\n  def send(*) = 3\n  prepend Front\nend" => "send"
+  }.freeze
+
+  def test_a_body_is_held_by_another_class_that_answers_what_it_ends_with
+    base = [BasicObject, Kernel, Object, Module, Class, String, Array]
+    LEANED.each do |text, name|
+      own = ->(path) { File.basename(path).start_with?("case") }
+
+      assert_nil Sigfactory::EveryAnswer.new(base, own: own) { _1 }.send(:leaning, name), name
+      refute_nil Sigfactory::EveryAnswer.new(base + loaded(text), own: own) { _1 }.send(:leaning, name), text
+    end
+    assert_nil Sigfactory::EveryAnswer.new(base + loaded("class Crate\n  def empty? = 3\nend")) { _1 }.send(:leaning, "empty?")
   end
 
   def test_a_form_that_does_not_show_its_value_is_not_read
@@ -76,7 +115,7 @@ class EveryAnswerTest < Minitest::Test
   def test_ruby_itself_gives_true_or_false
     given = answers([BasicObject, Kernel, NilClass, Object, Delegator, SimpleDelegator, *Delegator.ancestors])
 
-    assert_equal({ "!" => "bool", "!=" => "bool", "equal?" => "bool", "is_a?" => "bool", "kind_of?" => "bool", "instance_of?" => "bool", "nil?" => "bool" },
+    assert_equal({ "!" => "bool", "!=" => "bool", "equal?" => "bool", "is_a?" => "bool", "kind_of?" => "bool", "instance_of?" => "bool", "nil?" => "bool", "==" => "bool", "eql?" => "bool" },
                  given.transform_values(&:gives).except("present?", "blank?"))
   end
 
@@ -90,16 +129,27 @@ class EveryAnswerTest < Minitest::Test
     "class Odd\n  attr_reader :held\n  alias nil? held\nend" => { "nil?" => nil },
     "class Odd\n  class << self\n    def nil? = 1\n  end\nend" => { "nil?" => nil },
     "module Odd\n  refine(String) { def nil? = 1 }\nend" => { "nil?" => nil },
+    "class Some\n  def ==(other)\n    case other\n    when Some then true\n    end\n  end\nend" => { "==" => "bool?" },
+    "class Alike\n  def ==(other) = eql?(other)\n  def eql?(other) = 1\nend" => { "==" => nil, "eql?" => nil },
+    "class Proc2\n  %i[nil? ==].each { |name| define_method(name) { |*a, &b| @held.__send__(name, *a, &b) } }\nend" => {},
+    "class Odd\n  %i[nil? ==].each { |name| define_method(name) { |*a, &b| @held.__send__(:size, *a, &b) } }\nend" => { "nil?" => nil, "==" => nil },
+    "module Front
+  def nil? = super
+end
+class Odd
+  prepend Front
+  def nil? = 3
+end" => { "nil?" => nil },
     # A call with no argument raises.
     "class Other\n  def nil?(value) = value\nend" => {},
     # The one asked by another is held with it.
     "class Odd\n  def equal?(other) = other.nil?\n  def nil? = 1\nend" => { "nil?" => nil, "equal?" => nil },
-    "class Bare < BasicObject\n  def method_missing(name, *) = [name]\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil },
+    "class Bare < BasicObject\n  def method_missing(name, *) = [name]\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "eql?" => nil },
     "class Bare < BasicObject\nend" => {},
     "class Proxy < BasicObject\n  def method_missing(...) = @held.__send__(...)\nend" => {},
     "class Bare\n  undef_method :nil?\n  def method_missing(name, *) = [name]\nend" => { "nil?" => nil },
     "class Bare\n  private :nil?\n  def method_missing(name, *) = [name]\nend" => { "nil?" => nil },
-    "class Top < BasicObject\n  def method_missing(name, *) = name\nend\nclass Bare < Top\n  def method_missing(name, *) = super\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil }
+    "class Top < BasicObject\n  def method_missing(name, *) = name\nend\nclass Bare < Top\n  def method_missing(name, *) = super\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "eql?" => nil }
   }.freeze
 
   def test_one_body_of_a_library_is_enough
@@ -115,21 +165,23 @@ class EveryAnswerTest < Minitest::Test
     "class Own\n  def nil? = true\n  alias_method :is_a?, :nil?\nend" => {},
     "class Odd\n  def nil? = 1\nend" => { "nil?" => nil },
     "class Odd\n  def held = 1\n  alias nil? held\nend" => { "nil?" => nil },
+    "class Odd\n  def ==(other) = 1\n  alias_method :same, :==\n  alias eql? same\nend" => { "==" => nil, "eql?" => nil },
+    "class Own\n  alias eql? ==\nend" => {},
     "class Odd\n  alias nil? held\nend" => { "nil?" => nil },
     "class Odd\n  define_method(:nil?) { 1 }\nend" => { "nil?" => nil },
     "class Odd\n  define_method(\"nil?\") { 1 }\nend" => { "nil?" => nil },
     "class Odd\n  macro :nil?\nend" => { "nil?" => nil },
     "class Odd\n  attr_reader :nil?\nend" => { "nil?" => nil },
     "def self.included(base) = base.define_method(:nil?) { 1 }" => { "nil?" => nil },
-    "class Bare < BasicObject\n  def method_missing(name, *) = [name]\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil },
-    "class Bare < ::BasicObject\n  include Odd\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil },
+    "class Bare < BasicObject\n  def method_missing(name, *) = [name]\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "eql?" => nil },
+    "class Bare < ::BasicObject\n  include Odd\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "eql?" => nil },
     "class Bare < BasicObject\n  include ::Kernel\nend" => {},
     "class Proxy < BasicObject\n  def method_missing(...) = @held.__send__(...)\nend" => {},
     "class Bare\n  undef_method :nil?\n  def method_missing(name, *) = [name]\nend" => { "nil?" => nil },
     "class Bare\n  undef nil?\n  def method_missing(name, *) = [name]\nend" => { "nil?" => nil },
     "class Dsl < Other\n  [:gem].each { |x| undef_method x }\n  def method_missing(name, *) = [name]\nend" => {},
-    "class Dsl < Other\n  [:gem, :nil?].each { |x| undef_method x }\n  def method_missing(name, *) = [name]\nend" => { "!" => nil, "!=" => nil, "equal?" => nil, "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil },
-    "class Below < Lib::Top\n  def method_missing(name, *) = [name]\nend\nclass Top < BasicObject\n  def method_missing(name, *) = @held.send(name)\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil },
+    "class Dsl < Other\n  [:gem, :nil?].each { |x| undef_method x }\n  def method_missing(name, *) = [name]\nend" => { "!" => nil, "!=" => nil, "equal?" => nil, "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "==" => nil, "eql?" => nil },
+    "class Below < Lib::Top\n  def method_missing(name, *) = [name]\nend\nclass Top < BasicObject\n  def method_missing(name, *) = @held.send(name)\nend" => { "is_a?" => nil, "kind_of?" => nil, "instance_of?" => nil, "nil?" => nil, "eql?" => nil },
     "class Fine\n  def method_missing(name, *) = [name]\nend" => {}
   }.freeze
 

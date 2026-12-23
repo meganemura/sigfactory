@@ -904,7 +904,9 @@ module Sigfactory
     # What a name such as `nil?` gives for any value of the booted app: "bool",
     # "bool?" (true, false, or nil), or nil where a body that answers it is not
     # known to give one, with that body. apart names the libraries whose bodies
-    # the answer leaves out (EveryValue).
+    # the answer leaves out, leans the methods with other names that a body ends
+    # with, and bare the last names of the classes that answer the name by
+    # method_missing alone (EveryValue).
     class EveryAnswer < Data
       attr_reader gives(): String?
 
@@ -912,12 +914,16 @@ module Sigfactory
 
       attr_reader apart(): Array[String]
 
-      def self.new: (String? gives, String? held, Array[String] apart) -> instance
-                  | (gives: String?, held: String?, apart: Array[String]) -> instance
+      attr_reader leans(): Array[String]
 
-      def self.members: () -> [ :gives, :held, :apart ]
+      attr_reader bare(): Array[String]
 
-      def members: () -> [ :gives, :held, :apart ]
+      def self.new: (String? gives, String? held, Array[String] apart, Array[String] leans, Array[String] bare) -> instance
+                  | (gives: String?, held: String?, apart: Array[String], leans: Array[String], bare: Array[String]) -> instance
+
+      def self.members: () -> [ :gives, :held, :apart, :leans, :bare ]
+
+      def members: () -> [ :gives, :held, :apart, :leans, :bare ]
     end
 
     class RakeFiles < Data

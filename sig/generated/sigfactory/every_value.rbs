@@ -24,6 +24,14 @@ module Sigfactory
   class EveryValue
     @reasons: Hash[String, String?]?
 
+    @opened: bool
+
+    @open: String?
+
+    @literal: LiteralNames
+
+    @code: Hash[String, String]
+
     @trees: Hash[String, Array[Prism::Node]]
 
     @templates: Array[Facts::Template]
@@ -88,6 +96,42 @@ module Sigfactory
     # : (String) -> String?
     def reason: (String) -> String?
 
+    # Whether a definition may give a value a body of one of the names: by the
+    # name, by one that it computes and no text settles, or by a
+    # method_missing of an object that has none of Ruby's own methods.
+    # @rbs definition: Redefined::Definition
+    # @rbs asked: Array[String]
+    # : (Redefined::Definition, Array[String]) -> bool
+    def defines?: (Redefined::Definition, Array[String]) -> bool
+
+    # The text that may make a class that answers names by method_missing:
+    # one that takes Ruby's own methods away, or a class below one of the
+    # process that has none. What stands outside the defs and the blocks of a
+    # file that the boot loaded is in the process. names are the last parts of
+    # the names of such classes.
+    # @rbs names: Array[String]
+    # : (Array[String]) -> String?
+    def bare: (Array[String]) -> String?
+
+    # The text that may give an OpenStruct a name from data.
+    # : () -> String?
+    def open: () -> String?
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def later?: (Prism::Node) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs names: Array[String]
+    # : (Prism::Node, Array[String]) -> bool
+    def bare?: (Prism::Node, Array[String]) -> bool
+
+    # Whether a call that takes the methods away may take one of the asked
+    # names, without which a method_missing answers it.
+    # @rbs given: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def takes?: (Array[Prism::Node]) -> bool
+
     # Whether a text calls the name with another number of arguments, so a
     # method that only bears the name may answer, or tells a mock to answer
     # a name that the text does not show.
@@ -103,6 +147,18 @@ module Sigfactory
     # : (String, String) -> bool
     def spells?: (String, String) -> bool
 
+    # The calls that give an object a method by a name they are handed. The
+    # ones that define it, as `delegate`, are definitions already.
+    GIVERS: Regexp
+
+    # Whether a text hands the name to a call that gives an object a method.
+    # The methods that a body stands on have names that an app writes for
+    # other ends, as `with` in `validates :name, format: { with: /a/ }`.
+    # @rbs path: String
+    # @rbs name: String
+    # : (String, String) -> bool
+    def stubs?: (String, String) -> bool
+
     # @rbs path: String
     # : (String) -> Array[Prism::Node]
     def tree: (String) -> Array[Prism::Node]
@@ -114,12 +170,16 @@ module Sigfactory
     def apart: (String) -> String?
 
     # Whether a text may hold a transaction of Active Record's: the block of
-    # `transaction` is given it, and `current_transaction` returns it.
+    # `transaction` is given it, `current_transaction` returns it, and an
+    # event's payload holds it. The name as a symbol or a string may call the
+    # method, unless it names a strategy of DatabaseCleaner.
     # @rbs path: String
     # : (String) -> bool
     def transaction?: (String) -> bool
 
     NOTHING: Regexp
+
+    NOTIFIED: Regexp
 
     # Whether a text may hold what `allow_any_instance_of(...).to` gives,
     # which is one of RSpec's own proxies.
@@ -133,6 +193,9 @@ module Sigfactory
 
     PLAIN: Regexp
 
+    # The calls that put one image into another.
+    JOINS: Regexp
+
     # Whether a text may hold an image of Vips, which answers `!` and `!=`
     # with another image: it names the class or a way to one, unless each
     # image is only called and what a call gives is a number, a string, or
@@ -142,8 +205,9 @@ module Sigfactory
     def image?: (String) -> bool
 
     # A text without the parts that hand no object on: the comments, what a
-    # require or a line of the Gemfile loads, and a class that gets a module of the app's which does
-    # not speak of self, where self is an object of the class.
+    # require or a line of the Gemfile loads, the title of a test, and a
+    # class that gets a module of the app's which does not speak of self,
+    # where self is an object of the class.
     # @rbs path: String
     # : (String) -> String
     def code: (String) -> String
@@ -177,6 +241,12 @@ module Sigfactory
     # @rbs local: Symbol
     # : (String, Symbol) -> bool
     def self.only_called?: (String, Symbol) -> bool
+
+    # Whether the node may give the template's Binding, which hands out each
+    # of its locals.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.bound?: (Prism::Node) -> bool
 
     # Whether something below the node keeps a builder.
     # @rbs node: Prism::Node

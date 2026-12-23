@@ -1,4 +1,4 @@
-# What gives `x == y` or `x.to_s` a type, where nothing is known of `x`?
+# What gives `x.to_s` or `x.empty?` a type, where nothing is known of `x`?
 
 ## What is unsure
 
@@ -11,8 +11,9 @@ In Writebook, the `.jbuilder` templates hold a `Jbuilder` that no text names, an
 
 ## What the code does now
 
-Nine names count, each only where every body of it was read: `!`, `!=`, `equal?`, `is_a?`, `kind_of?`, `instance_of?`, `nil?`, `present?`, and `blank?`.
+Eleven names count, each only where every body of it was read: `!`, `!=`, `equal?`, `is_a?`, `kind_of?`, `instance_of?`, `nil?`, `present?`, and `blank?`, which give `bool`, and `==` and `eql?`, which give `bool` or nil.
 `EveryAnswer` reads the bodies of the booted application and those in the Ruby files of its gems that are not loaded, and `EveryValue` reads the application's texts.
+A definition by a computed name, an OpenStruct of parsed data, and a class with none of Ruby's own methods that a method makes each take the names away, unless the text settles which names they give.
 A call of any other name on a value with no type is untyped, and so is a method that ends with it.
 
 One thing stays out of sight: a body that a library makes after the boot under a name that no text spells, by a computed name, from a string, or in a compiled file.
@@ -25,10 +26,10 @@ At 2026-12-23, by local runs on Writebook, Campfire, CodeTriage, and Lobsters wi
 | What counts | Methods |
 |---|---|
 | Any of 34 names, taking for granted that no object of a library that the text does not name is asked one | 91 |
-| The nine names, as the code does now | 28, and Lobsters not counted yet |
+| The eleven names, as the code does now | 55: Writebook 16, Campfire 16, Lobsters 14, CodeTriage 9 |
 
-`sigfactory check` printed the same number of lines with the nine names and without them.
+`sigfactory check` printed the same number of lines with the eleven names and without them.
 
 ## What would settle it
 
-The bodies of `==`, `eql?`, `to_s`, `empty?`, and the names of strings and numbers read as those of the nine names are, and a rule for the classes that answer them with something else.
+The bodies of `to_s`, `empty?`, and the names of strings and numbers read as those of the eleven names are, and a rule for the classes that answer them with something else.

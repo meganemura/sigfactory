@@ -79,7 +79,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 106 #: Integer
+    FORMAT = 107 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -624,11 +624,15 @@ CorePlaces = Data.define(
 # What a name such as `nil?` gives for any value of the booted app: "bool",
 # "bool?" (true, false, or nil), or nil where a body that answers it is not
 # known to give one, with that body. apart names the libraries whose bodies
-# the answer leaves out (EveryValue).
+# the answer leaves out, leans the methods with other names that a body ends
+# with, and bare the last names of the classes that answer the name by
+# method_missing alone (EveryValue).
 EveryAnswer = Data.define(
   :gives, #: String?
   :held, #: String?
-  :apart #: Array[String]
+  :apart, #: Array[String]
+  :leans, #: Array[String]
+  :bare #: Array[String]
 )
 
 RakeFiles = Data.define(
@@ -1415,7 +1419,7 @@ end
         gives = optional("gives", String)
         raise Invalid, "#{@at}.gives: #{gives.inspect}" unless [nil, "bool", "bool?"].include?(gives)
 
-        EveryAnswer.new(gives: gives, held: optional("held", String), apart: names("apart"))
+        EveryAnswer.new(gives: gives, held: optional("held", String), apart: names("apart"), leans: names("leans"), bare: names("bare"))
       end
 
       #: () -> Patch

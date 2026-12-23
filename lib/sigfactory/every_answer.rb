@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "digest"
 require "prism"
 require "rbconfig"
 require "set"
@@ -23,7 +24,8 @@ module Sigfactory
   class EveryAnswer
     # The names, each with how many arguments a call passes.
     NAMES = {
-      "!" => 0, "!=" => 1, "equal?" => 1, "is_a?" => 1, "kind_of?" => 1, "instance_of?" => 1, "nil?" => 0, "present?" => 0, "blank?" => 0
+      "!" => 0, "!=" => 1, "equal?" => 1, "is_a?" => 1, "kind_of?" => 1, "instance_of?" => 1, "nil?" => 0, "present?" => 0, "blank?" => 0,
+      "==" => 1, "eql?" => 1
     }.freeze #: Hash[String, Integer]
 
     MISSING = "method_missing" #: String
@@ -35,6 +37,12 @@ module Sigfactory
     COMPILED = %w[
       BasicObject#! BasicObject#!= BasicObject#equal? Kernel#is_a? Kernel#kind_of? Kernel#instance_of? Kernel#nil? NilClass#nil?
       Hash#empty? Array#empty? Symbol#empty? String#empty? Nokogiri::XML::Node#blank?
+      Array#== BasicObject#== BigDecimal#== Comparable#== Complex#== Data#== Digest::Instance#== Enumerator::ArithmeticSequence#== Exception#==
+      FFI::Pointer#== Float#== Hash#== Integer#== MatchData#== Method#== Module#== NameError::message#== OpenSSL::ASN1::ObjectId#== OpenSSL::BN#==
+      OpenSSL::PKey::EC::Group#eql? OpenSSL::PKey::EC::Point#eql? OpenSSL::SSL::Session#== OpenSSL::X509::Certificate#== Pathname#== Proc#== Process::Status#== Random#==
+      Range#== Rational#== Regexp#== Set#== String#== Struct#== Symbol#== UnboundMethod#== TZInfo::Timestamp#== Parser::Source::Range#== ActionView::LookupContext::DetailsKey#equal?
+      Array#eql? BigDecimal#eql? Complex#eql? Data#eql? Date#eql? Enumerator::ArithmeticSequence#eql? Float#eql? Hash#eql? Kernel#eql? MatchData#eql? Method#eql? Numeric#eql?
+      OpenSSL::BN#eql? OpenSSL::X509::Name#eql? Pathname#eql? Proc#eql? Range#eql? Regexp#eql? Set#eql? String#eql? Struct#eql? Time#eql? UnboundMethod#eql?
       ActiveRecord::Promise#is_a? Aws::Xml::DefaultMap#empty? Aws::Xml::DefaultList#empty?
     ].to_set.freeze #: Set[String]
 
@@ -91,10 +99,77 @@ module Sigfactory
       "YARD::Server::LibraryVersion#eql?" => %w[fa76be9859336d287c288f74faeec2a0e35f96af11843d12faa83af425092e81],
       "YARD::Tags::OverloadTag#is_a?" => %w[83f50584843c343e8931097de045edd38927ab08314ee49ea6dfab418a8c5bdc],
       "YARD::Docstring#blank?" => %w[8e6416803c9f9a3cf9ee36bcac4b9531ce26eeb455d0d57f3ee8974e4d12f421],
+      # Each ends in Array#all?, Array#any?, a comparison, or a method of the
+      # library that ends in one. Parser's joins comparisons with `&`.
+      "Concurrent::ImmutableStruct#==" => %w[90457070a200db12aad0ac6cd0f012366a58c5732871e398a162f34cf302c8c3],
+      "Concurrent::MutableStruct#==" => %w[630bf30c06336177e74a70f29baec5677e4f2496dcad46b1fd5e51c33df4a83b],
+      "Concurrent::SettableStruct#==" => %w[630bf30c06336177e74a70f29baec5677e4f2496dcad46b1fd5e51c33df4a83b],
+      "Mail::Field#==" => %w[8e1cdaac271e1c5656f281979971bbf1a7b8f1ed5cf71d875a867f6491a565c0],
+      "Mime::Type#==" => %w[55483ac346967f22a274bb5aff0d30b10207923477a7e0a323ee0f5afa69a753 f0a989acb5598f8fcf5796a5280bd784e76a3e68e46a8c286b928f03d6b316e9],
+      "OAuth::Signature::Base#==" => %w[7c607984ae5f3aa73d2b0300807ceebb32e9faa32507891d0eb376f97d0f7507],
+      "OAuth::Signature::RSA::SHA1#==" => %w[63455bfc094d161d75aef0ac5d151145bd9ecb06c8cf4c39ecac2b0399d4651f],
+      "Oj::Bag#eql?" => %w[90893ee4fc5226cf08884027f28f02818a9e8e3262aeedbfe84c4118de945308],
+      "OpenSSL::HMAC#==" => %w[047b5fa16bf47ddca065ad70e1b8996c74579e3a86e4f96a8601db304b582e16],
+      "Parser::Source::Map#==" => %w[97537ec32d880ab0a99842236c69d8fb66162822ea09acb5118f342b1a285713],
+      "Pry::Code#==" => %w[e11d06a20f70c5d7e4df52f6c9eff60fbdce987ae74481894fb0a02873c5eb62],
+      "RDoc::Markup::HardBreak#==" => %w[45e7e0c29d92c33865ddbff89879f98fe3245241fcce05683c98be85569bc4c6],
+      "RSpec::Mocks::Proxy#==" => %w[578cc813e47e5c3f8517b0713d02ca79b8cc0879bc3636e2d7b54e7149222594],
+      "Rake::LinkedList#==" => %w[cdf8c87a2ede6dbf0d65bf55ab7775fe7d405bc4873c236323e977273f42fa0a],
+      "Regexp::Expression::Shared#==" => %w[17f123abc6d2e1c0cef726cce34856c0ce1f6e0acc5bd1c3c5d35e02c60ab152 14a13312fae162736ea60252d74bb1152889e76510e23ede58ed170c3d0d0918],
+      "RuboCop::Cop::Offense#==" => %w[c046776caf33767f991a1506f324db923665e326bd4d7a5aac9114de9ba8569d],
+      "RuboCop::RSpec::ExpectOffense::AnnotatedSource#==" => %w[8dc3c8590437342452dedd355220075742e9cc3e2b45e453054ae5ac328e7ada],
+      "Sass::Script::Value::Base#==" => %w[bef59d952ef229ca8d1e34306f0d35cfe2f979ce40190a450937b8316a13602c],
+      "Sass::Selector::AbstractSequence#eql?" => %w[343ff5bea60e634d4acb847322e842184067d828232599f7aab8c128f816e885],
+      "Set#==" => %w[f0a2213cca30b1fcf43d6366f4d62dea147d640a42f839f76228041848aa1c11],
+      "Set::SubclassCompatible#==" => %w[ca38833b5ddfb552c600508cf77a739621dc73adf8647c39e886d2ba14723998],
+      "Set::SubclassCompatible#eql?" => %w[b2b2dec343d30c913f896b1aaea8c94b363cf90d664092ac8d42295d18e6503a],
+      "Steep::Equatable#==" => %w[bb06377cbcded82392b7b59e7d67d1507fad8cee8f16df59248b2b432f224e19],
+      "SuperDiff::Core::GemVersion#==" => %w[73781d88fde5cfa973032d63bce14bce38c31a5706adb403621e5782417acd25],
+      "WebMock::Matchers::HashArgumentMatcher#==" => %w[bb2ab1346580e3ed339f17122491793e4e0166ad2c8ccd389f803314db9da8af],
+      "Zip::DOSTime::JRubyCMP#==" => %w[bfce3b9a67e8dde2fe10c5275f26dd203f2368dc63f695db271b3228848f2d2a],
+      "Zip::Entry#==" => %w[cbfbc1c1844ea8a5aa537af175e61e3278a36592d510230adeb3beea6b344439],
+      "Gem::Specification#eql?" => %w[68a175aa44c2610c9a760e9d25aa9bbf2dff4e31e0560960b2b691100ff24b75],
+      "Time#eql_with_coercion" => %w[85f8b0315441d1becfb337e0e0ce12c0f85a773ba794a668a6153a412fbf82b2],
+      "Gem::Requirement#==" => %w[30d850cacf65d1879e2b1c075451ca848c479cf51bcae050223e627ecc8b19e1],
       # It gives nil only while its value stands for one that is not known
       # yet, in the statement that Active Record keeps for itself.
       "ActiveRecord::Relation::QueryAttribute#nil?" => %w[1f9638d9f7e59d93eaaf8c30276aab52ed70fe911879f5e3b022d83af74ade3c 0b35c9ff3469a5896f0b8eee94ff6650227054fee265aade333fd0ad717883b7]
     }.freeze #: Hash[String, Array[String]]
+
+    # The compiled bodies that may give nil too: a converter gives it for an
+    # object that is no converter.
+    COMPILED_OR_NIL = %w[Encoding::Converter#==].freeze #: Array[String]
+
+    # The names whose reviewed bodies ask one another.
+    EQUALITIES = Set["==", "eql?"].freeze #: Set[String]
+
+    # The methods that a library makes from a string, with the digest of the
+    # file that makes them or of the one that opens the class. Concurrent
+    # Ruby calls `super` under a lock, and the page number of will_paginate
+    # hands the call on to its Integer.
+    MADE = {
+      "Concurrent::CRubySet#==" => %w[b0fb7e694d69300d66d0471aeec9b19d2db324d978f51a745b996fc4d22e4685],
+      "Concurrent::CRubySet#eql?" => %w[b0fb7e694d69300d66d0471aeec9b19d2db324d978f51a745b996fc4d22e4685],
+      "WillPaginate::PageNumber#==" => %w[afb0a9447138c641420468e343b23123b019da0e9d722b4a4b11eb0ea36a8e73]
+    }.freeze #: Hash[String, Array[String]]
+
+    # The methods of Ruby's that the reviewed bodies end with, each with the
+    # classes of what they are called on: a class below one may answer with
+    # something else. "File." is the class itself. And the bodies of them that
+    # a person read, which give true or false too, or for `send` what the
+    # method gives.
+    LEANED = {
+      "empty?" => %w[String Array], "match?" => %w[Regexp], "all?" => %w[Array Set], "any?" => %w[Array Set], "include?" => %w[Array], "reduce" => %w[Array], "zero?" => %w[Integer], "exist?" => %w[File.],
+      "==" => %w[Module], "send" => %w[BasicObject], "public_send" => %w[BasicObject], "__send__" => %w[BasicObject]
+    }.freeze #: Hash[String, Array[String]]
+    KNOWN = %w[
+      ActiveModel::Validations::AcceptanceValidator::LazilyDefineAttributes#== ActiveSupport::ArrayInquirer#any? Concurrent::Agent#send FactoryBot::Decorator#send Minitest::Mock#__send__ Minitest::Mock#public_send Minitest::Mock#send
+      REXML::Functions.send Resolv::DNS::Requester::ConnectedUDP::Sender#send Resolv::DNS::Requester::TCP::Sender#send Resolv::DNS::Requester::UnconnectedUDP::Sender#send
+    ].freeze #: Array[String]
+    # The bodies whose last `==` is asked of a class for sure, since what
+    # stands before it raises for any other object.
+    OF_A_CLASS = %w[Zip::FileSystem::File::Stat#kind_of?].freeze #: Array[String]
+    SENDS = %w[__send__ public_send send].freeze #: Array[String]
 
     # Libraries whose objects answer with something else, and that hand them
     # out in ways a text shows. The app's texts say whether one can be a
@@ -108,6 +183,15 @@ module Sigfactory
       "RSpec::Mocks" => /\ARSpec::Mocks::AnyInstance::FluentInterfaceProxy\b/,
       # `is_a?` of an object that YARD has not resolved gives what Module#<=
       # gives, which may be nil.
+      # `send` of a Ractor hands it a message, so what a proxy of one gives is
+      # the Ractor.
+      "Ractor" => /\ARactor\b/,
+      # `==` of Bundler's graph gives the graph's vertices.
+      "Molinillo" => /\A(?:Gem|Bundler|PubGrub)::(?:\w+::)*Molinillo\b|\AMolinillo\b/,
+      # `eql?` of its empty range asks `empty?` of the other object.
+      "PubGrub" => /\A(?:Bundler::)?PubGrub::/,
+      # `===` of what stands for a matcher of RSpec gives what that one gives.
+      "WebMock" => /\AWebMock::Util::ValuesStringifier::NestedRSpecMatcher\b/,
       "YARD" => /\AYARD::CodeObjects::Proxy\b/,
       "Jbuilder" => /\AJbuilder/,
       "Builder" => /\A(?:Builder::|BlankSlate\z)/,
@@ -123,18 +207,23 @@ module Sigfactory
 
     # What one name gives: "bool", "bool?" (a bool or nil), or nil where a
     # body is held, with the place of it, and the libraries of APART whose
-    # bodies are left out of it.
+    # bodies are left out of it. leans are the methods with other names that a
+    # body ends with, as `blank?` of a String does with `empty?`, and bare the
+    # last names of the classes that answer the name by method_missing alone.
     Answer = Data.define(
       :gives, #: String?
       :held, #: String?
-      :apart #: Array[String]
+      :apart, #: Array[String]
+      :leans, #: Array[String]
+      :bare #: Array[String]
     )
 
     # A body in a file that the process has not loaded: the name it answers,
     # its key and place, its def, or nil where the text shows none, and
     # whether it is a method_missing. above is the superclass as written, for
     # a method_missing of a class that has Ruby's own methods by its own text.
-    # hands says that a `delegate` line gives the method of another object.
+    # hands is the name whose bodies answer in its place, for a `delegate`
+    # line or an alias of another of the names.
     Later = Data.define(
       :key, #: String
       :place, #: [String, Integer]
@@ -142,14 +231,18 @@ module Sigfactory
       :result, #: Prism::ParseResult
       :missing, #: bool
       :above, #: String?
-      :hands #: bool
+      :hands #: String?
     )
 
     # What a body gives by itself (:bool, :nil), and the names it asks of
-    # another object, whose bodies are all read too.
+    # another object, whose bodies are all read too. truths are the ones of
+    # which only a true value is given on, as by `klass == Time || super`, and
+    # leans the methods with other names that it ends with (LEANED).
     Read = Data.define(
       :kinds, #: Set[Symbol]
-      :asks #: Set[String]
+      :asks, #: Set[String]
+      :truths, #: Set[String]
+      :leans #: Set[String]
     )
 
     # @rbs @modules: Array[Module]
@@ -158,19 +251,24 @@ module Sigfactory
     # @rbs @shown: ^(String) -> String
     # @rbs @columns: Hash[String, String]
     # @rbs @texts: Hash[String, Prism::ParseResult]
+    # @rbs @bare: Hash[String, Set[String]]
+    # @rbs @leaning: Hash[String, String?]
+    # @rbs @own: ^(String) -> bool
     # @rbs @reads: Hash[[String, Integer, String], Read]
 
     # Every class and module of the process. shown gives a path as the facts
     # may hold it. columns are the attributes of the models, each with one
     # that has it: Active Record writes `present?` for a column named present
     # at its first use. files are the Ruby files of the libraries that the
-    # process has not loaded and may load later.
+    # process has not loaded and may load later. own says whether a file is
+    # the app's.
     # @rbs modules: Array[Module]
     # @rbs columns: Hash[String, String]
     # @rbs &shown: (String) -> String
     # @rbs files: Array[String]
-    #: (Array[Module], ?columns: Hash[String, String], ?files: Array[String]) { (String) -> String } -> void
-    def initialize(modules, columns: {}, files: [], &shown)
+    # @rbs own: (^(String) -> bool)?
+    #: (Array[Module], ?columns: Hash[String, String], ?files: Array[String], ?own: (^(String) -> bool)?) { (String) -> String } -> void
+    def initialize(modules, columns: {}, files: [], own: nil, &shown)
       @modules = modules
       @columns = columns
       @files = files
@@ -178,6 +276,9 @@ module Sigfactory
       @shown = shown
       @texts = {} #: Hash[String, Prism::ParseResult]
       @reads = {} #: Hash[[String, Integer, String], Read]
+      @bare = {} #: Hash[String, Set[String]]
+      @leaning = {} #: Hash[String, String?]
+      @own = own || ->(_) { false }
     end
 
     # The names as a text writes them, and the forms by which a file may give
@@ -194,15 +295,27 @@ module Sigfactory
     def answers
       read = NAMES.keys.to_h { [_1, of(_1)] }
       NAMES.keys.to_h do |name|
-        reached = [name]
-        reached.each { |each| reached.concat(read.fetch(each)[0].asks.to_a - reached) }
-        held = reached.filter_map { read.fetch(_1)[1] }.first #: String?
-        kinds = reached.map { read.fetch(_1)[0].kinds }.reduce(:|) || Set[]
-        apart = reached.flat_map { read.fetch(_1)[2] }.uniq.sort
+        whole = [name] # What is asked for its every value.
+        whole.each { |each| whole.concat(read.fetch(each)[0].asks.to_a - whole) }
+        reached = whole.dup
+        reached.each { |each| reached.concat((read.fetch(each)[0].asks | read.fetch(each)[0].truths).to_a - reached) }
+        leans = reached.flat_map { read.fetch(_1)[0].leans.to_a }.uniq.sort
+        held = reached.filter_map { read.fetch(_1)[1] }.first || leans.filter_map { leaning(_1) }.first #: String?
+        kinds = whole.map { read.fetch(_1)[0].kinds }.reduce(:|) || Set[]
+        kinds |= Set[:bool] if reached.size > whole.size
+        apart = reached.flat_map { read.fetch(_1)[2] }
+        apart |= ["Ractor"] if leans.intersect?(SENDS)
         gives = kinds.include?(:nil) ? "bool?" : "bool" unless held || kinds.empty?
-        [name, Answer.new(gives: gives, held: held, apart: apart)]
+        [name, Answer.new(gives: gives, held: held, apart: apart.uniq.sort, leans: leans, bare: reached.flat_map { bare_names(_1).to_a }.uniq.sort)]
       end
     end
+
+    # @rbs kinds: Set[Symbol]
+    # @rbs asks: Set[String]
+    # @rbs truths: Set[String]
+    # @rbs leans: Set[String]
+    #: (?kinds: Set[Symbol], ?asks: Set[String], ?truths: Set[String], ?leans: Set[String]) -> Read
+    def self.given(kinds: Set[], asks: Set[], truths: Set[], leans: Set[]) = Read.new(kinds: kinds, asks: asks, truths: truths, leans: leans)
 
     # What the body of a method gives. name is the name it answers, and
     # missing says that it is a method_missing asked for it.
@@ -221,6 +334,8 @@ module Sigfactory
     def of(name)
       kinds = Set.new #: Set[Symbol]
       asks = Set.new #: Set[String]
+      truths = Set.new #: Set[String]
+      leans = Set.new #: Set[String]
       apart = Set.new #: Set[String]
       column = @columns[name.delete_suffix("?")] if name.end_with?("?")
       held = "the column #{name.delete_suffix("?")} of #{column}" if column
@@ -231,6 +346,8 @@ module Sigfactory
         found = body(method, name, missing) or next
         kinds.merge(found.kinds)
         asks.merge(found.asks)
+        truths.merge(found.truths)
+        leans.merge(found.leans)
       rescue Unread
         held ||= "#{named(method.owner) || named(mod) || "a class with no name"}##{method.name}#{place(method)}"
       end
@@ -241,10 +358,12 @@ module Sigfactory
         found = later_body(each, name) or next
         kinds.merge(found.kinds)
         asks.merge(found.asks)
+        truths.merge(found.truths)
+        leans.merge(found.leans)
       rescue Unread
         held ||= "#{each.key} (#{@shown.call(each.place[0])}:#{each.place[1]})"
       end
-      [Read.new(kinds: kinds, asks: asks), held, apart.to_a]
+      [EveryAnswer.given(kinds: kinds, asks: asks, truths: truths, leans: leans), held, apart.to_a]
     end
 
     # What a body of a file that is not loaded gives, nil for one that takes
@@ -253,13 +372,14 @@ module Sigfactory
     # @rbs name: String
     #: (Later, String) -> Read?
     def later_body(body, name)
-      return Read.new(kinds: Set[], asks: Set[name]) if body.hands
-
       node = body.node
-      return Read.new(kinds: Set[:bool], asks: Set[]) if node.nil? && COMPILED.include?(body.key)
+      hands = body.hands if node.nil?
+      return EveryAnswer.given(kinds: Set[], asks: Set[hands]) if hands
+      return EveryAnswer.given(kinds: Set[:bool], asks: Set[]) if node.nil? && COMPILED.include?(body.key)
+      return EveryAnswer.given(kinds: Set[:bool, :nil], asks: Set[]) if node.nil? && COMPILED_OR_NIL.include?(body.key)
       raise Unread if node.nil?
       return if !body.missing && !takes?(node, NAMES.fetch(name))
-      return Read.new(kinds: Set[:bool], asks: Set[name]) if REVIEWED.fetch(body.key, []).include?(digest(node, body.result))
+      return Body.new(node, name, body.missing).reviewed(asked(name), OF_A_CLASS.include?(body.key)) if REVIEWED.fetch(body.key, []).include?(digest(node, body.result))
 
       EveryAnswer.read(node, name, missing: body.missing)
     end
@@ -295,8 +415,7 @@ module Sigfactory
         unsettled = found.delete("") || []
         NAMES.each_key do |name|
           below = unsettled
-          without = found.fetch(name, []).select(&:missing).to_set { last(_1.key.delete_suffix("##{MISSING}")) }
-          without.merge(@modules.select { Class === _1 && !ask(_1, :public_method_defined?, name) }.filter_map { named(_1) }.map { last(_1) })
+          without = bare_names(name).merge(found.fetch(name, []).select(&:missing).map { last(_1.key.delete_suffix("##{MISSING}")) })
           loop do
             more = below.select { _1.above && without.include?(last(_1.above)) }
             break if more.empty?
@@ -310,6 +429,15 @@ module Sigfactory
         end
         found
       end
+    end
+
+    # The last names of the classes that do not have the method, so a class
+    # below one answers the name by its method_missing. The ones of the files
+    # that are not loaded are added as those are read.
+    # @rbs name: String
+    #: (String) -> Set[String]
+    def bare_names(name)
+      @bare[name] ||= @modules.select { Class === _1 && !ask(_1, :public_method_defined?, name) && !ask(_1, :singleton_class?) }.filter_map { named(_1) }.to_set { last(_1) }
     end
 
     # The last part of a constant's name.
@@ -332,9 +460,9 @@ module Sigfactory
       when Prism::ClassNode, Prism::ModuleNode
         owner = [owner, node.constant_path.slice].reject(&:empty?).join("::")
         above = node.is_a?(Prism::ClassNode) ? node.superclass&.slice : nil
-        bare(node).each { |name, missing| give.call(name, Later.new(key: "#{owner}##{MISSING}", place: place, node: missing, result: result, missing: true, above: above, hands: false)) }
+        bare(node).each { |name, missing| give.call(name, Later.new(key: "#{owner}##{MISSING}", place: place, node: missing, result: result, missing: true, above: above, hands: nil)) }
       when Prism::DefNode
-        give.call(node.name.to_s, Later.new(key: "#{owner}##{node.name}", place: place, node: node, result: result, missing: false, above: nil, hands: false)) if NAMES.key?(node.name.to_s)
+        give.call(node.name.to_s, Later.new(key: "#{owner}##{node.name}", place: place, node: node, result: result, missing: false, above: nil, hands: nil)) if NAMES.key?(node.name.to_s)
       when Prism::AliasMethodNode
         aliased(node.new_name, node.old_name, owner, place, result, &give)
       when Prism::CallNode
@@ -364,7 +492,7 @@ module Sigfactory
         name = spelled(each)
         next aliased(each, nil, owner, place, result, &give) unless name && delegate?(node, name)
 
-        give.call(name, Later.new(key: "#{owner}##{name}", place: place, node: nil, result: result, missing: false, above: nil, hands: true))
+        give.call(name, Later.new(key: "#{owner}##{name}", place: place, node: nil, result: result, missing: false, above: nil, hands: name))
       end
     end
 
@@ -382,9 +510,29 @@ module Sigfactory
       old = spelled(from)
       nodes = [result.value] #: Array[Prism::Node]
       nodes.each { nodes.concat(_1.compact_child_nodes) }
+      old = first_name(nodes, old)
+      hands = old if old && old != name && NAMES.fetch(old, nil) == NAMES.fetch(name)
       defs = nodes.select { |each| each.is_a?(Prism::DefNode) && each.name.to_s == old }
       node = defs.first
-      give.call(name, Later.new(key: "#{owner}##{old || name}", place: place, node: defs.one? && node.is_a?(Prism::DefNode) ? node : nil, result: result, missing: false, above: nil, hands: false))
+      give.call(name, Later.new(key: "#{owner}##{old || name}", place: place, node: defs.one? && node.is_a?(Prism::DefNode) ? node : nil, result: result, missing: false, above: nil, hands: hands))
+    end
+
+    # The name that a chain of aliases in a text starts from.
+    # @rbs nodes: Array[Prism::Node]
+    # @rbs name: String?
+    #: (Array[Prism::Node], String?) -> String?
+    def first_name(nodes, name)
+      aliases = nodes.filter_map do |node|
+        case node
+        when Prism::AliasMethodNode then [spelled(node.new_name), spelled(node.old_name)]
+        when Prism::CallNode then node.arguments&.arguments&.first(2)&.map { spelled(_1) } if node.name == :alias_method
+        end
+      end.uniq
+      seen = [name]
+      while (above = aliases.select { _1.first == name }).one? && !seen.include?(above.fetch(0)[1])
+        seen << (name = above.fetch(0)[1])
+      end
+      name
     end
 
     # @rbs node: Prism::Node?
@@ -404,8 +552,8 @@ module Sigfactory
       missing = inside.find { |each| each.is_a?(Prism::DefNode) && each.name.to_s == MISSING }
       missing = nil unless missing.is_a?(Prism::DefNode)
       above = node.is_a?(Prism::ClassNode) ? node.superclass&.slice.to_s.delete_prefix("::") : nil
-      # Ruby gives BasicObject itself these three.
-      names = above == "BasicObject" && node.constant_path.slice != "Object" ? NAMES.keys - %w[! != equal?] : [] #: Array[String]
+      # Ruby gives BasicObject itself these four.
+      names = above == "BasicObject" && node.constant_path.slice != "Object" ? NAMES.keys - %w[! != equal? ==] : [] #: Array[String]
       mixed = false
       inside.each do |each|
         case each
@@ -434,6 +582,48 @@ module Sigfactory
       list.elements.all? { |each| (name = spelled(each)) && !NAMES.key?(name) }
     end
 
+    # The definitions of a method that stand in the module itself. One that is
+    # prepended to it hides the module's own, and calls it by super.
+    # @rbs mod: Module
+    # @rbs method: UnboundMethod?
+    #: (Module, UnboundMethod?) -> Array[UnboundMethod]
+    def own(mod, method)
+      return [method].compact.select { _1.owner.equal?(mod) } if ask(mod, :ancestors).first.equal?(mod)
+
+      found = [] #: Array[UnboundMethod]
+      chain = [method].compact
+      chain.each do |each|
+        found << each if each.owner.equal?(mod)
+        above = each.super_method
+        chain << above if above
+      end
+      found
+    end
+
+    # The place of a body, other than Ruby's own, that may run where a body
+    # ends with a call of the name, nil for none. For a name of LEANED every
+    # class below the ones named there counts, and for any other name, which
+    # a library calls on what it made itself, the bodies that the app wrote.
+    # @rbs name: String
+    #: (String) -> String?
+    def leaning(name)
+      return @leaning[name] if @leaning.key?(name)
+
+      owners = LEANED[name]&.filter_map { |owner| owner.end_with?(".") ? Object.const_get(owner.delete_suffix(".")).singleton_class : Object.const_get(owner) } #: Array[Module]?
+      place = nil #: String?
+      @modules.each do |mod|
+        next if owners&.none? { ask(mod, :<=, _1) }
+
+        own(mod, method_of(mod, name)).each do |method|
+          path = method.source_location&.first
+          next if path.nil? || path.start_with?("<internal:") || (owners ? KNOWN.include?("#{called(method.owner)}#{name}") : !@own.call(path))
+
+          place ||= "#{named(method.owner) || "a class with no name"}##{name}#{place(method)}"
+        end
+      end
+      @leaning[name] = place
+    end
+
     # Each method that may run for a call of the name, with the class or the
     # module it was found on, and whether it is a method_missing. A
     # method_missing hands on to the next one above by super.
@@ -444,7 +634,7 @@ module Sigfactory
       seen = Set.new #: Set[untyped]
       @modules.each do |mod|
         method = method_of(mod, name)
-        found << [mod, method, false] if method && method.owner.equal?(mod)
+        own(mod, method).each { found << [mod, _1, false] }
         next if !(Class === mod) || (method && ask(mod, :public_method_defined?, name))
 
         chain = [method_of(mod, MISSING)].compact
@@ -470,16 +660,39 @@ module Sigfactory
       return if !missing && (method.arity.negative? ? count < -method.arity - 1 : count != method.arity)
 
       path, line = method.source_location
+      # Ruby writes some of its own methods in Ruby, by its version.
+      path = nil if path&.start_with?("<internal:")
       key = "#{named(method.owner)}##{method.original_name}"
       return if key.match?(RAISING) && path.nil?
 
-      return Read.new(kinds: Set[:bool], asks: Set[]) if path.nil? && (COMPILED.include?(key) || copied?(method))
+      return EveryAnswer.given(kinds: Set[:bool], asks: Set[]) if path.nil? && (COMPILED.include?(key) || copied?(method))
+      return EveryAnswer.given(kinds: Set[:bool, :nil], asks: Set[]) if path.nil? && COMPILED_OR_NIL.include?(key)
       raise Unread if path.nil? || line.nil?
+      return EveryAnswer.given(kinds: Set[], asks: Set[name]) if made?(key, path, method.owner)
+
       # Ruby's Delegator, and each class that DelegateClass makes, sends the
       # call to the object it holds.
-      return Read.new(kinds: Set[], asks: Set[name]) if delegator?(path)
+      return EveryAnswer.given(kinds: Set[], asks: Set[name]) if delegator?(path)
 
       @reads[[path, line, name]] ||= written(path, line, method.original_name.to_s, key, name, missing, method.owner)
+    end
+
+    # What a reviewed body may ask: the same name of what it holds, and the
+    # bodies of `==` and `eql?` ask one another.
+    # @rbs name: String
+    #: (String) -> Set[String]
+    def asked(name) = EQUALITIES.include?(name) ? EQUALITIES : Set[name]
+
+    # Whether the method is one of MADE, by the file that it names or by the
+    # one that opens its class.
+    # @rbs key: String
+    # @rbs path: String
+    # @rbs owner: Module
+    #: (String, String, Module) -> bool
+    def made?(key, path, owner)
+      digests = MADE.fetch(key, nil) or return false
+      opened = Object.const_source_location(named(owner).to_s)&.first #: String?
+      [path, opened].compact.any? { |file| File.file?(file) && digests.include?(Digest::SHA256.file(file).hexdigest) }
     end
 
     # @rbs path: String
@@ -496,13 +709,13 @@ module Sigfactory
       found = [] #: Array[Prism::Node]
       nodes.each do |node|
         nodes.concat(node.compact_child_nodes)
-        found << node if node.location.start_line == line && ((node.is_a?(Prism::DefNode) && node.name.to_s == original) || delegate?(node, original) || proxy?(node, owner))
+        found << node if node.location.start_line == line && ((node.is_a?(Prism::DefNode) && node.name.to_s == original) || delegate?(node, original) || proxy?(node, owner) || forwards?(node))
       end
       raise Unread unless result.success? && found.size == 1
 
       node = found.fetch(0)
-      return Read.new(kinds: Set[], asks: Set[name]) unless node.is_a?(Prism::DefNode)
-      return Read.new(kinds: Set[:bool], asks: Set[name]) if REVIEWED.fetch(key, []).include?(digest(node, result))
+      return EveryAnswer.given(kinds: Set[], asks: Set[name]) unless node.is_a?(Prism::DefNode)
+      return Body.new(node, name, missing).reviewed(asked(name), OF_A_CLASS.include?(key)) if REVIEWED.fetch(key, []).include?(digest(node, result))
 
       EveryAnswer.read(node, name, missing: missing)
     rescue SystemCallError
@@ -523,6 +736,22 @@ module Sigfactory
         options.elements.all? { |pair| pair.is_a?(Prism::AssocNode) && (key = pair.key).is_a?(Prism::SymbolNode) && key.unescaped == "to" }
     rescue NameError
       false
+    end
+
+    # Whether a call makes methods by a name in hand that each call the one of
+    # the same name on another object, as
+    # `define_method(name) { |*a, &b| @proc.__send__(name, *a, &b) }`.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def forwards?(node)
+      return false unless node.is_a?(Prism::CallNode) && node.name == :define_method && (block = node.block).is_a?(Prism::BlockNode) && (body = block.body).is_a?(Prism::StatementsNode)
+
+      call = body.body.first
+      made = node.arguments&.arguments&.first
+      return false unless body.body.one? && call.is_a?(Prism::CallNode) && call.receiver && Body::SENDS.include?(call.name) && made.is_a?(Prism::LocalVariableReadNode)
+
+      given = call.arguments&.arguments&.first
+      given.is_a?(Prism::LocalVariableReadNode) && given.name == made.name && given.depth == made.depth + 1
     end
 
     # Whether the call made the class, as Active Support's own DelegateClass
@@ -574,6 +803,15 @@ module Sigfactory
       nil
     end
 
+    # The name of a class with the mark before a method: `.` for a method of
+    # the class itself.
+    # @rbs mod: Module
+    #: (Module) -> String
+    def called(mod)
+      name = named(mod)
+      name ? "#{name}#" : "#{mod.inspect[/\A#<Class:([\w:]+)>\z/, 1]}."
+    end
+
     # @rbs mod: Module
     #: (Module) -> String?
     def named(mod) = ask(mod, :name)
@@ -591,6 +829,8 @@ module Sigfactory
       # @rbs @name: String
       # @rbs @missing: bool
       # @rbs @asks: Set[String]
+      # @rbs @truths: Set[String]
+      # @rbs @leans: Set[String]
 
       # The ways to call a method by a name in hand.
       SENDS = %i[__send__ send public_send].freeze #: Array[Symbol]
@@ -604,6 +844,8 @@ module Sigfactory
         @name = name
         @missing = missing
         @asks = Set.new #: Set[String]
+        @truths = Set.new #: Set[String]
+        @leans = Set.new #: Set[String]
       end
 
       #: () -> Read
@@ -620,10 +862,72 @@ module Sigfactory
 
           kinds |= value(given.first)
         end
-        Read.new(kinds: kinds, asks: @asks)
+        EveryAnswer.given(kinds: kinds, asks: @asks, truths: @truths, leans: @leans)
+      end
+
+      # What a body that a person read gives: true or false, by the methods
+      # it ends with, which another class may answer in its own way. classes
+      # says that its `==` is asked of a class.
+      # @rbs asked: Set[String]
+      # @rbs classes: bool
+      #: (Set[String], bool) -> Read
+      def reviewed(asked, classes)
+        ends(@node.body, false)
+        nodes = [@node.body].compact #: Array[Prism::Node]
+        nodes.each do |each|
+          nodes.concat(each.compact_child_nodes) unless each.is_a?(Prism::DefNode)
+          each.arguments&.arguments&.each { ends(_1, false) } if each.is_a?(Prism::ReturnNode)
+        end
+        @leans << "==" if classes && @asks.delete?("==")
+        EveryAnswer.given(kinds: Set[:bool], asks: @asks | asked, truths: @truths, leans: @leans)
       end
 
       private
+
+      # Notes the methods that a body gives the values of. truth says that
+      # only a true value is given on.
+      # @rbs node: Prism::Node?
+      # @rbs truth: bool
+      #: (Prism::Node?, bool) -> void
+      def ends(node, truth)
+        case node
+        when Prism::ParenthesesNode, Prism::BlockNode then ends(node.body, truth)
+        when Prism::StatementsNode then ends(node.body.last, truth)
+        when Prism::ElseNode, Prism::WhenNode then ends(node.statements, truth)
+        when Prism::IfNode then [node.statements, node.subsequent].each { ends(_1, truth) }
+        when Prism::UnlessNode, Prism::CaseNode then [*(node.is_a?(Prism::CaseNode) ? node.conditions : [node.statements]), node.else_clause].each { ends(_1, truth) }
+        when Prism::BeginNode
+          clauses = [node.rescue_clause].compact
+          clauses.each { |clause| (after = clause.subsequent) && clauses << after }
+          clauses.each { ends(_1.statements, truth) }
+          ends(node.else_clause || node.statements, truth)
+        when Prism::AndNode then [node.left, node.right].each { ends(_1, truth) }
+        when Prism::OrNode
+          ends(node.left, true)
+          ends(node.right, truth)
+        when Prism::LocalVariableReadNode then written(node.name, truth)
+        when Prism::CallNode
+          name = node.name.to_s
+          if NAMES.fetch(name, nil) == (node.arguments&.arguments || []).size then (truth ? @truths : @asks) << name
+          else @leans << name
+          end
+          ends(node.block, truth) if HANDING.include?(node.name)
+        end
+      end
+
+      # The calls that give what their block does.
+      HANDING = %i[synchronize with].freeze #: Array[Symbol]
+
+      # @rbs name: Symbol
+      # @rbs truth: bool
+      #: (Symbol, bool) -> void
+      def written(name, truth)
+        nodes = [@node.body].compact #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          ends(node.value, truth) if node.is_a?(Prism::LocalVariableWriteNode) && node.name == name && !node.value.is_a?(Prism::LocalVariableReadNode)
+        end
+      end
 
       # What a node gives: true or false, nil, or nothing where it asks
       # another body or raises.
@@ -639,8 +943,10 @@ module Sigfactory
         when Prism::IfNode then value(node.statements) | value(node.subsequent)
         when Prism::UnlessNode then value(node.statements) | value(node.else_clause)
         when Prism::BeginNode then begun(node)
+        when Prism::CaseNode then node.conditions.map { value(_1) }.reduce(value(node.else_clause), :|)
+        when Prism::WhenNode then value(node.statements)
         when Prism::AndNode then failing(node.left) | value(node.right)
-        when Prism::OrNode then (value(node.left) - [:nil]) | value(node.right)
+        when Prism::OrNode then truthy(node.left) | value(node.right)
         when Prism::ReturnNode then Set[]
         when Prism::SuperNode, Prism::ForwardingSuperNode then above
         when Prism::CallNode then called(node)
@@ -663,11 +969,27 @@ module Sigfactory
       # @rbs node: Prism::Node
       #: (Prism::Node) -> Set[Symbol]
       def failing(node)
-        before = @asks.dup
+        asks = @asks.dup
+        truths = @truths.dup
+        leans = @leans.dup
         value(node)
       rescue Unread
-        @asks = before || Set[]
+        @asks = asks || @asks
+        @truths = truths || @truths
+        @leans = leans || @leans
         Set[:bool, :nil]
+      end
+
+      # What the left of an `||` gives where the right does not run.
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> Set[Symbol]
+      def truthy(node)
+        before = @asks
+        @asks = Set.new
+        given = value(node) - [:nil]
+        @truths |= @asks
+        @asks = before
+        given
       end
 
       # The next body above: another definition of the name, or the next
@@ -682,9 +1004,15 @@ module Sigfactory
       #: (Prism::CallNode) -> Set[Symbol]
       def called(node)
         arguments = node.arguments&.arguments || []
-        return Set[] if node.receiver.nil? && node.name == :raise
+        if node.receiver.nil? && node.name == :raise
+          @leans << "raise"
+          return Set[]
+        end
         raise Unread if node.safe_navigation?
-        return handed if @missing && handed?(node, arguments)
+        if @missing && handed?(node, arguments)
+          @leans << node.name.to_s
+          return handed
+        end
         raise Unread if node.block || arguments.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
 
         name = node.name.to_s

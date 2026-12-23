@@ -580,7 +580,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       graphql = graphql()
       helpers_of_routes = route_helpers
       facts = {
-        sigfactory: 106,
+        sigfactory: 107,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -3138,7 +3138,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       end
       # sigfactory's own classes leave with this process.
       modules = ObjectSpace.each_object(Module).reject { ask(_1, :name).to_s.start_with?("Sigfactory::") } #: Array[Module]
-      EveryAnswer.new(modules, columns: columns, files: files_to_come(root)) { |path| shown.call(real(path) || path) }.answers.transform_values(&:to_h)
+      EveryAnswer.new(modules, columns: columns, files: files_to_come(root), own: ->(path) { (file = real(path)) ? file.start_with?(own) && gems.none? { file.start_with?(_1.first) && _1.first != own } : false }) { |path| shown.call(real(path) || path) }.answers.transform_values(&:to_h)
     end
 
     # The Ruby files of the libraries that this process has not loaded and

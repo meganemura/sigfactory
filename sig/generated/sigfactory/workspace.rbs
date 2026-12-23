@@ -1100,8 +1100,9 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs texts: Hash[String, String]
     # @rbs apart: Hash[String, String]
-    # : (Facts, Hash[String, String], Hash[String, String]) -> Hash[String, String]
-    def every_value: (Facts, Hash[String, String], Hash[String, String]) -> Hash[String, String]
+    # @rbs declared: Declarations
+    # : (Facts, Hash[String, String], Hash[String, String], Declarations) -> Hash[String, String]
+    def every_value: (Facts, Hash[String, String], Hash[String, String], Declarations) -> Hash[String, String]
 
     # The library method that writes the defs of a delegate line.
     DELEGATE: String

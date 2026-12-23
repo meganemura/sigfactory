@@ -2533,12 +2533,14 @@ module Sigfactory
     # @rbs facts: Facts
     # @rbs texts: Hash[String, String]
     # @rbs apart: Hash[String, String]
-    #: (Facts, Hash[String, String], Hash[String, String]) -> Hash[String, String]
-    def every_value(facts, texts, apart)
+    # @rbs declared: Declarations
+    #: (Facts, Hash[String, String], Hash[String, String], Declarations) -> Hash[String, String]
+    def every_value(facts, texts, apart, declared)
       answers = facts.every_answers or return {}
       every = apart.merge(texts)
       none = {} #: Hash[String, String]
-      EveryValue.new(answers, later_definitions(none, every, facts), every, ran(facts), facts.templates).names
+      definitions = knowing(texts.keys, facts, declared) { later_definitions(none, every, facts) }
+      EveryValue.new(answers, definitions, every, ran(facts), facts.templates).names
     end
 
     # The library method that writes the defs of a delegate line.
@@ -3451,7 +3453,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # The names that raise on nil (NilCalls), which the rounds alone
       # declare so: the files written at the end hold no such line.
       nil_calls = nil_calls(facts, declared, texts, apart, elsewhere.mixed)
-      project.untyped_answers(every_value(facts, texts, apart))
+      project.untyped_answers(every_value(facts, texts, apart, declared))
       raising = Set.new #: Set[String]
       taken = Set.new #: Set[String]
       read = lambda do |found|

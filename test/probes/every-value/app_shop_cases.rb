@@ -15,7 +15,7 @@ SHOP = {
         def absent(x) = x.nil?
         def one_of(x) = x.is_a?(Integer)
         def kind(x) = x.kind_of?(Integer)
-        def same(x, y) = x.equal?(y)
+        def identical(x, y) = x.equal?(y)
         def unlike(x, y) = x != y
         def either(x, y) = x.nil? || y.nil?
         def both(x, y) = !x && !y
@@ -25,6 +25,7 @@ SHOP = {
         def exactly(x) = x.instance_of?(Integer)
         def safe(x) = x&.nil?
         def equal(x) = x == 1
+        def alike(x, y) = x.eql?(y)
         def text(x) = x.to_s
         def given(x) = x.nil? { 1 }
         def handed(x) = x.nil? || x
@@ -38,7 +39,7 @@ CASES = [
   ["a question of nil", nil, "true", "EveryShop#absent"],
   ["a question of the class", nil, "true", "EveryShop#one_of"],
   ["its other name", nil, "true", "EveryShop#kind"],
-  ["identity", nil, "false", "EveryShop#same"],
+  ["identity", nil, "false", "EveryShop#identical"],
   ["a denied equality", nil, "false", "EveryShop#unlike"],
   ["one or the other", nil, "true", "EveryShop#either"],
   ["one and the other", nil, "false", "EveryShop#both"],
@@ -48,6 +49,7 @@ CASES = [
   ["a name that a script gives one object", nil, '"Integer"', "EveryShop#exactly"],
   ["safe navigation", nil, "nil", "EveryShop#safe"],
   ["an equality, which a relation answers with nil", nil, "nil", "EveryShop#equal"],
+  ["the equality of a hash's keys", nil, "true", "EveryShop#alike"],
   ["a text", nil, '""', "EveryShop#text"],
   ["a block", nil, "true", "EveryShop#given"],
   ["the value itself", nil, '"a"', "EveryShop#handed"]

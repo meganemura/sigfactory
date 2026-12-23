@@ -27,6 +27,18 @@ class EveryValueTest < Minitest::Test
     "a call with any arguments" => "x.nil?(*list)\n",
     "a mock of a name in hand" => "Minitest::Mock.new.expect(name, 1)\n",
     "a mock of the name" => "Minitest::Mock.new.expect(:nil?, 1)\n",
+    "a name in hand" => "class Order\n  def make(name) = define_singleton_method(name) { 3 }\nend\n",
+    "a string of code with a name in hand" => "class Order\n  def self.make(name) = class_eval(\"def \#{name} = 3\")\nend\nOrder.make(params[:name])\n",
+    "a string of code with the name" => "class Order\n  def self.make(name) = class_eval(\"def \#{name}? = 3\")\nend\nOrder.make(:nil)\n",
+    "a call by a name in hand" => "def call(name, given) = Order.public_send(name, given)\ncall(:define_method, 1)\n",
+    "a method_missing on one object" => "def HELD.method_missing(*) = 3\n",
+    "a struct of parsed names" => "def make(text) = JSON.parse(text, object_class: OpenStruct)\n",
+    "a struct of a hash in hand" => "OpenStruct.new(row)\n",
+    "a struct with a name written later" => "row = OpenStruct.new(a: 1)\nrow[key] = 1\n",
+    "a struct by its name" => "\"OpenStruct\".constantize.new(row)\n",
+    "a string that takes a method away" => "Order.class_eval(\"undef to_s\")\n",
+    "an undefined method by its name" => "class Order\n  undef_method :nil?\nend\n",
+    "an undef" => "class Order\n  undef nil?\nend\n",
     "an undefined method" => "class Order\n  undef_method(*instance_methods)\nend\n"
   }.freeze
 
@@ -37,11 +49,17 @@ class EveryValueTest < Minitest::Test
     "a block pass" => "orders.reject(&:nil?)\n",
     "a send" => "order.public_send(:nil?)\norder.try(:nil?)\n",
     "an assertion" => "assert_predicate order, :nil?\n",
+    "an alias of the name" => "class Order\n  alias none? nil?\nend\n",
+    "a removed method of another name" => "Order.singleton_class.remove_method(:make!)\nclass Order\n  undef size\nend\n",
+    "an option of encode" => "text.encode(\"UTF-8\", invalid: :replace, undef: :replace)\n",
     "another def" => "class Order\n  def none? = 1\nend\n",
     "a prepend" => "Order.singleton_class.prepend Named\nOrder.prepend(PARTS.fetch(0))\n",
     "a mock of another name" => "Minitest::Mock.new.expect(:size, 1)\n",
     "a value in a string" => "\"\#{x}nil?\#{y}\"\n",
     "another string" => "\"nil? is a method\"\n",
+    "a string of code with a name written elsewhere" => "class Order\n  def self.make(name) = class_eval(\"def \#{name} = 3\")\n  make :size\nend\n",
+    "a call by a name written elsewhere" => "def call(name, given) = Order.public_send(name, given)\ncall(:sum, 1)\n",
+    "a struct with its names" => "OpenStruct.new(a: 1)\ncounts = Hash.new { |hash, key| hash[key] = 0 }\ncounts[key] = 1\n",
     "a factory" => "FactoryBot.define do\n  factory :order do\n    number { nil }\n    sequence(:name) { |n| n }\n    after(:create) { |order, held| order.save if held.nil? }\n    trait(:paid) { paid { true } }\n  end\nend\n"
   }.freeze
 
@@ -56,12 +74,21 @@ class EveryValueTest < Minitest::Test
     "YARD" => ["YARD::Registry.all\n"],
     "RSpec::Mocks" => ["x = allow_any_instance_of(Order).to receive(:a)\nkeep(x)\n", "def stub = allow_any_instance_of(Order).to(receive(:a))\n"],
     "ActiveRecord::Transaction" => [
+      "ActiveSupport::Notifications.subscribe(\"sql.active_record\") { |*, payload| keep(payload[:transaction]) }\n", "ActiveSupport::Notifications.subscribe(/active_record/) { |*, payload| keep(payload) }\n",
+      "ActiveSupport::Notifications.subscribe(\"sql.active_record\") { |event| event.payload.each_value { keep(_1) } }\n", "ActiveSupport::Notifications.subscribe(\"sql.active_record\", Watcher.new)\n",
+      "ActiveSupport::Notifications.subscribe { |*given| keep(given) }\n", "Watcher.attach_to :active_record\nclass Watcher < ActiveSupport::Subscriber\nend\n",
+      "Order.send(:transaction) { |held| held }\n", "Order.method(:transaction).call { |held| held }\n",
       "Order.transaction { |held| keep(held) }\n", "Order.transaction { keep(_1) }\n", "Order.transaction { keep(it) }\n", "Order.transaction(&block)\n", "keep(Order.current_transaction)\n",
       "x.is_a?(ActiveRecord::ConnectionAdapters::RealTransaction) || ActiveRecord::Transaction\n"
     ],
+    "Ractor" => ["Ractor.new { 1 }\n"],
     "Vips" => [
+      "image = Vips::Image.find_load(path)\nlogo = Vips::Image.new_from_file(path)\nimage.insert(logo, 0)\n",
+      "\"Vips::Image\".constantize.new_from_file(path)\n", "Object.const_get(:Vips)::Image.new_from_file(path)\n", "Vips::Image.new_from_file(path).instance_eval { keep(self) }.size\n",
       "keep(Vips::Image.new_from_file(path))\n", "image = Vips::Image.new_from_file(path)\nkeep(image)\n", "image = Vips::Image.new_from_file(path)\nkeep(image.resize(2))\n", "x = !Vips::Image.black(1, 1)\n",
       "@image = Vips::Image.black(1, 1)\n", "def image = Vips::Image.black(1, 1)\n", "Vips::Image.black(1, 1).mutate { |held| keep(held) }\n", "KINDS = [Vips::Image]\n", "include Vips\n", "keep(Vips)\n",
+      "image = Vips::Image.new_from_file(path)\nlogo = Vips::Image.new_from_file(path)\nkeep(image.insert(logo, 0, 0))\n", "image = Vips::Image.new_from_file(path)\nlogo = Vips::Image.new_from_file(path)\nlist.insert(logo, 0)\n", "image = Vips::Image.new_from_file(path)\nlogo = Vips::Image.new_from_file(path)\nimage = []\nimage.insert(0, logo)\n", "image = Vips::Image.new_from_file(path)\nlogo = Vips::Image.new_from_file(path)\ndef a(image) = image.insert(logo, 0)\n",
+      "image = Vips::Image.new_from_file(path)\nlogo = Vips::Image.new_from_file(path)\nimage.keep(logo)\n", "image = Vips::Image.new_from_file(path)\nlogo = Vips::Image.new_from_file(path)\njoined = image.insert(logo, 0, 0)\nkeep(joined)\n",
       "ImageProcessing::Vips.source(file).call(save: false)\n", "read_image { |image| keep(image) }\n", "test(\"a\") { x = [Vips::Image.black(1, 1)] }\n"
     ],
     "FactoryBot" => [
@@ -75,13 +102,18 @@ class EveryValueTest < Minitest::Test
 
   # The texts that name such a library and hand nothing of it on.
   NAMED = {
-    "Jbuilder" => ["# Jbuilder keeps its own cache\nrequire \"jbuilder/jbuilder_template\"\n", "module Kept\n  private\n\n  def keep(key) = @context.cache.write(key, yield)\nend\nJbuilderTemplate.prepend(Kept)\n"],
+    "Jbuilder" => ["test \"Jbuilder keeps its cache\" do\nend\n", "# Jbuilder keeps its own cache\nrequire \"jbuilder/jbuilder_template\"\n", "module Kept\n  private\n\n  def keep(key) = @context.cache.write(key, yield)\nend\nJbuilderTemplate.prepend(Kept)\n"],
     "ScoutApm" => ["ScoutApm::Context.add(user: 1)\n"],
     "RSpec::Mocks" => ["it \"a\" do\n  allow_any_instance_of(Order).to receive(:a)\n  allow_any_instance_of(Order).to receive(:a).and_return(1)\nend\n"],
-    "ActiveRecord::Transaction" => ["Order.transaction { save }\nOrder.current_transaction.after_commit { save }\n", "class Transaction\nend\nTransaction.new\n"],
+    "ActiveRecord::Transaction" => [
+      "ActiveSupport::Notifications.subscribe(\"sql.active_record\") { |event| warn(event.payload[:sql]) if event.duration > 1 }\n",
+      "count = 0\ncounter = ->(*, payload) { count += 1 unless payload[:name] == \"SCHEMA\" }\nActiveSupport::Notifications.subscribed(counter, \"sql.active_record\", &block)\n",
+      "ActiveSupport::Notifications.subscribed(->(event) { keep(event.payload) }, \"render.action_view\") { get(path) }\n", "DatabaseCleaner.strategy = :transaction\n",
+      "Order.transaction { save }\nOrder.current_transaction.after_commit { save }\n", "class Transaction\nend\nTransaction.new\n"],
     "Vips" => [
       "gem \"image_processing\"\n", "ActiveStorage::Transformers::Vips\nVips.block_untrusted(true)\n", "keep(Vips::Image.new_from_file(path).webpsave_buffer)\n", "image = Vips::Image.new_from_file(path)\nimage = image.resize(2) if image.bands > 3\nkeep(image.width)\n",
-      "assert_raises(Vips::Error) { Vips::Image.public_send(name, path) }\n", "rescue_from(Vips::Error)\n"
+      "image = Vips::Image.new_from_buffer(data, \"\")\nlogo = Vips::Image.new_from_file(path)\nlogo = logo.resize(1.0 / logo.height) if logo.height > image.height / 5\njoined = image.insert(logo, 0, image.height)\njoined.write_to_buffer(\".png\")\n",
+      "def blocked(name) = assert_raises(Vips::Error) { Vips::Image.public_send(name, path) }\nblocked(:magickload)\n", "rescue_from(Vips::Error)\n"
     ]
   }.freeze
 
@@ -95,6 +127,9 @@ class EveryValueTest < Minitest::Test
     ["jbuilder", "x = json.a\nkeep(x)"] => false,
     ["jbuilder", "keep(json.a)"] => false,
     ["jbuilder", "json.nil?"] => false,
+    ["jbuilder", "json.a binding"] => false,
+    ["jbuilder", "json.a { keep(binding.local_variable_get(:json)) }"] => false,
+    ["jbuilder", "json.a send(:binding)"] => false,
     ["jbuilder", "json.a { |inner| keep(inner) }"] => false,
     ["jbuilder", "json.a { keep(_1) }"] => false,
     ["jbuilder", "json.a { keep(it) }"] => false,
@@ -115,7 +150,7 @@ class EveryValueTest < Minitest::Test
   end
 
   def test_the_other_texts_keep_every_name
-    lost = KEPT.filter_map { |label, text| [label, value(text).reasons.compact] unless value(text).names.size == 9 }
+    lost = KEPT.filter_map { |label, text| [label, value(text).reasons.compact] unless value(text).names.size == 11 }
 
     assert_empty lost
   end
@@ -127,6 +162,39 @@ class EveryValueTest < Minitest::Test
     assert_equal "bool", given.names.fetch("!")
     refute given.names.key?("blank?")
     assert_equal "of Odd#blank? (odd odd.rb:1)", given.reasons.fetch("blank?")
+  end
+
+  # The texts of files that the boot loaded, which make a class later that
+  # has none of Ruby's own methods.
+  LATER = [
+    "class Crate\n  def self.make = Class.new(BasicObject) { def method_missing(*) = 3 }.new\nend\n",
+    "class Crate\n  def bare = singleton_class.class_eval { instance_methods.each { |name| undef_method(name) } }\nend\n",
+    "class Crate\n  def self.make = Class.new(Lib::Proxy).new\nend\n"
+  ].freeze
+
+  def test_a_class_that_a_loaded_file_makes_later_counts
+    given = answers.merge("nil?" => answer("bool", bare: %w[BasicObject Proxy]))
+    LATER.each { |text| refute value(text, given, ran: Set["a.rb"]).names.key?("nil?"), text }
+
+    below = "class Crate < Proxy\n  def size = 3\nend\n"
+
+    refute value(below, given).names.key?("nil?")
+    assert value(below, given, ran: Set["a.rb"]).names.key?("nil?")
+    assert value("class Crate < Proxy2\nend\n", given).names.key?("nil?")
+  end
+
+  def test_a_name_goes_with_the_ones_its_bodies_stand_on
+    given = answers.merge("blank?" => answer("bool", leans: ["empty?"]))
+
+    refute value("def text.empty? = 3\n", given).names.key?("blank?")
+    assert value("def text.empty? = 3\n", given).names.key?("nil?")
+  end
+
+  def test_a_template_counts_as_a_text
+    code = "Order.transaction { |held| @output_buffer.append = keep(held) }"
+    template = Struct.new(:path, :handler, :code).new("a", "erb", code)
+
+    refute value("", answers.merge("nil?" => answer("bool", apart: ["ActiveRecord::Transaction"])), templates: [template]).names.key?("nil?")
   end
 
   # The boot loaded the class, so what the class answers is in its answers.
@@ -172,7 +240,7 @@ class EveryValueTest < Minitest::Test
 
   private
 
-  def answer(gives, held: nil, apart: []) = Sigfactory::Facts::EveryAnswer.new(gives: gives, held: held, apart: apart)
+  def answer(gives, held: nil, apart: [], leans: [], bare: []) = Sigfactory::Facts::EveryAnswer.new(gives: gives, held: held, apart: apart, leans: leans, bare: bare)
 
   def answers = Sigfactory::EveryValue::NAMES.to_h { [_1, answer("bool")] }
 
