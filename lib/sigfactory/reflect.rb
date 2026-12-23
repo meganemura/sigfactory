@@ -615,6 +615,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
         config_options: config_options,
         load_hooks: load_hooks,
         binding_writer: binding_writer(root),
+        other_raises: other_raises(namespaces),
         association_targets: association_targets(models),
         views: view_classes,
         controllers: controllers(root),
@@ -3098,6 +3099,36 @@ def self.graphql_type_arguments = @graphql_type_arguments
       missing = ask(NilClass, :instance_method, :method_missing) #: untyped
       names |= [:method_missing] unless missing.owner.equal?(BasicObject) && missing.source_location.nil?
       names.map(&:to_s).sort
+    end
+
+    # Which classes of the app give their objects another raise or fail than
+    # Kernel's, as `Shop::Job#raise`, and which classes and modules answer
+    # another one themselves, as `Shop::Job.raise`. Each is written with
+    # `raise` for both names. A member of a Struct whose names a call
+    # computes, or a method that is undefined, shows in no text.
+    # @rbs namespaces: Array[Hash[Symbol, untyped]]
+    #: (Array[Hash[Symbol, untyped]]) -> Array[String]
+    def self.other_raises(namespaces)
+      namespaces.flat_map do |space|
+        mod = Object.const_get(space[:name])
+        next [] unless Module === mod
+
+        asked = { "." => ask(mod, :singleton_class) } #: Hash[String, untyped]
+        asked["#"] = mod if Class === mod
+        asked.reject { |_, on| %i[raise fail].all? { kernels?(on, _1) } }.keys.map { "#{space[:name]}#{_1}raise" }
+      rescue NameError
+        []
+      end.sort
+    end
+
+    # Whether the class gives its objects Kernel's method of the name.
+    # @rbs on: untyped
+    # @rbs name: Symbol
+    #: (untyped, Symbol) -> bool
+    def self.kernels?(on, name)
+      ask(on, :instance_method, name).owner.equal?(Kernel)
+    rescue NameError
+      false
     end
 
     # The belongs_to associations of each model whose writer is Active

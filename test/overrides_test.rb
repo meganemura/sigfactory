@@ -98,11 +98,11 @@ class OverridesTest < Minitest::Test
 
   # A method taken as an object may run on an object without its module.
   def test_a_method_taken_as_an_object_has_a_place
-    ["Lab.instance_method(:title).bind_call(box)", "Lab.public_instance_method('title')"].each do |code|
+    ["Lab.instance_method(:title).bind_call(box)", "Lab.public_instance_method('title')", "Thread.define_method(:any, box.method(:title))", "job.send(:define_singleton_method, :any, box.public_method(:title))"].each do |code|
       assert_equal ["lib/late.rb:1", nil], %w[title size].map { |name| overrides(code).taken(name) }, code
     end
-    ["Lab.instance_method(name)", "box.method(:size).unbind", "Lab.send(:instance_method, name)", "take(:unbind)"].each { assert_equal "lib/late.rb:1", overrides(_1).taken("title"), _1 }
-    ["box.method(:title).call", "# instance_method", "\"\\xFF\\xD8\"; include Lab"].each { assert_nil overrides(_1).taken("title"), _1 }
+    ["Lab.instance_method(name)", "box.method(:size).unbind", "Lab.send(:instance_method, name)", "take(:unbind)", "Thread.define_method(:any, taken)", "define_method(*given)", "Thread.send(:define_method, :any, taken)"].each { assert_equal "lib/late.rb:1", overrides(_1).taken("title"), _1 }
+    ["box.method(:title).call", "define_method(:any) { title }", "define_method(:any, -> { title })", "define_method(:any, &body)", "# instance_method", "\"\\xFF\\xD8\"; include Lab"].each { assert_nil overrides(_1).taken("title"), _1 }
   end
 
   # A block may run on any class that its call is given or makes.

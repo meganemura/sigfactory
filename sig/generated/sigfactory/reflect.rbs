@@ -1344,6 +1344,21 @@ module Sigfactory
     # : () -> Array[String]
     def self.nil_answers: () -> Array[String]
 
+    # Which classes of the app give their objects another raise or fail than
+    # Kernel's, as `Shop::Job#raise`, and which classes and modules answer
+    # another one themselves, as `Shop::Job.raise`. Each is written with
+    # `raise` for both names. A member of a Struct whose names a call
+    # computes, or a method that is undefined, shows in no text.
+    # @rbs namespaces: Array[Hash[Symbol, untyped]]
+    # : (Array[Hash[Symbol, untyped]]) -> Array[String]
+    def self.other_raises: (Array[Hash[Symbol, untyped]]) -> Array[String]
+
+    # Whether the class gives its objects Kernel's method of the name.
+    # @rbs on: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> bool
+    def self.kernels?: (untyped, Symbol) -> bool
+
     # The belongs_to associations of each model whose writer is Active
     # Record's own on the model and on every model below it, each with the
     # one class that all of them take: whatever the model is, that writer

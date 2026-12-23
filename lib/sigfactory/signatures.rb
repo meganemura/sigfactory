@@ -3077,6 +3077,9 @@ module Sigfactory
       # uses the gem's module. lent is nil where that may be any module. A
       # class the booted app holds has the superclass that Ruby gave; any
       # other, only where the texts settle its line of them (settled_line?).
+      # Of a class that the booted app holds, the app says whose raise it
+      # answers (Facts#other_raises), as of one whose Struct makes a member of
+      # the name.
       # @rbs booted: Set[String]
       # @rbs lines: Raises::Lines
       # @rbs lent: Set[String]?
@@ -3085,6 +3088,7 @@ module Sigfactory
         patched = @facts.patches.flat_map { _1.includes + _1.prepends + _1.extends }
         plain = {} #: Hash[[String, Symbol], bool]
         kernels = Set.new #: Set[[String, Symbol]]
+        others = @facts.other_raises.to_set
         @facts.namespaces.each do |space|
           next unless settled_line?(space.name, booted, lines)
 
@@ -3092,6 +3096,7 @@ module Sigfactory
           alone = space.kind == "class" || (!lent.nil? && booted.include?(space.name) && !lent.include?(last_name(space.name)) && !patched.include?(space.name) && holders.fetch([space.name, :instance], Set.new).all? { |name, side| plain.fetch([name, side]) { plain[[name, side]] = keeps_kernels?(name, side) } })
           kernels << [space.name, :instance] if alone && kernel?(space.name, :instance)
         end
+        kernels.reject! { |name, side| others.include?("#{name}#{side == :singleton ? "." : "#"}raise") }
         kernels.select { holders.fetch(_1, Set.new).subset?(kernels) }.to_set
       end
 

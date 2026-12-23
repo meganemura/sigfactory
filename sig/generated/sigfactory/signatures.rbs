@@ -1764,6 +1764,9 @@ module Sigfactory
       # uses the gem's module. lent is nil where that may be any module. A
       # class the booted app holds has the superclass that Ruby gave; any
       # other, only where the texts settle its line of them (settled_line?).
+      # Of a class that the booted app holds, the app says whose raise it
+      # answers (Facts#other_raises), as of one whose Struct makes a member of
+      # the name.
       # @rbs booted: Set[String]
       # @rbs lines: Raises::Lines
       # @rbs lent: Set[String]?

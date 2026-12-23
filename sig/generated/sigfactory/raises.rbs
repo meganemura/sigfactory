@@ -176,11 +176,24 @@ module Sigfactory
     # text says less than two letters in a row does not count, as in
     # ClosedWorld.mixed_later. held names the classes and modules whose
     # mixins the facts hold; the body of any other gives its own to a class
-    # nobody asked about, as `class Thread` in a test does.
+    # nobody asked about, as `class Thread` in a test does. A concern that a
+    # text lends gives what its blocks mix in to the class that takes it.
     # @rbs texts: Hash[String, String]
     # @rbs held: Set[String]
     # : (Hash[String, String], Set[String]) -> Set[String]?
     def self.lent: (Hash[String, String], Set[String]) -> Set[String]?
+
+    # What the mixers called on self in a concern's block hand over.
+    # @rbs block: Prism::Node
+    # @rbs tree: Prism::Node
+    # : (Prism::Node, Prism::Node) -> Array[Prism::Node]
+    def self.mixed_in: (Prism::Node, Prism::Node) -> Array[Prism::Node]
+
+    # The calls of RSpec's matcher `include` in what `expect(orders).to` and
+    # its kind take: they hold values, and mix nothing in.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def self.matchers_in: (Prism::CallNode) -> Array[Prism::Node]
 
     # Whether a node hands on a method as an object, or spells the name of a
     # call that lends a module's methods, for a send to take.

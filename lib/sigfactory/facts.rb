@@ -50,6 +50,7 @@ module Sigfactory
     :config_options, #: Array[String]
     :load_hooks, #: Array[Facts::LoadHook]
     :binding_writer, #: String?
+    :other_raises, #: Array[String]
     :association_targets, #: Hash[String, Hash[String, String]]
     :stand_ins, #: Array[String]
     :nil_answers, #: Array[String]?
@@ -1179,6 +1180,7 @@ end
         config_options: config_options,
         load_hooks: load_hooks.map(&:to_h),
         binding_writer: binding_writer,
+        other_raises: other_raises,
         association_targets: association_targets,
         stand_ins: stand_ins,
         nil_answers: nil_answers,
@@ -1301,6 +1303,7 @@ end
           config_options: each("config_options") { _1.as(String) },
           load_hooks: each("load_hooks") { LoadHook.new(name: _1.fetch("name", String), base: _1.fetch("base", String)) },
           binding_writer: self["binding_writer"].value.nil? ? nil : fetch("binding_writer", String),
+          other_raises: each("other_raises") { _1.as(String) },
           association_targets: fetch("association_targets", Hash).to_h { |model, _| [model, self["association_targets"].fetch(model, Hash).to_h { |name, target| [name, Reader.new(target, "facts.association_targets.#{model}.#{name}").as(String)] }] },
           stand_ins: each("stand_ins") { _1.as(String) },
           nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
