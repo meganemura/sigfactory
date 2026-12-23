@@ -57,7 +57,7 @@ def matchesDefinition (r : Row) (a : Answer) : Bool :=
         match r.generator, r.statement with
         | some g, _ => a.kind == some "generated" && a.origin == some g
         | none, some s => a.kind == some "statement" && a.origin == some s
-        | none, none => a.kind == some (if r.compiled then "compiled" else "def")))
+        | none, none => a.kind == some (if r.compiled then "batch" else "def")))
 
 def Definition (r : Row) (a : Answer) : Prop :=
   a.state = "defined" ∧ a.reads = r.reads ∧
@@ -67,7 +67,7 @@ def Definition (r : Row) (a : Answer) : Prop :=
         match r.generator, r.statement with
         | some g, _ => a.kind = some "generated" ∧ a.origin = some g
         | none, some s => a.kind = some "statement" ∧ a.origin = some s
-        | none, none => a.kind = some (if r.compiled then "compiled" else "def")
+        | none, none => a.kind = some (if r.compiled then "batch" else "def")
 
 theorem definition_iff (r : Row) (a : Answer) :
     matchesDefinition r a = true ↔ Definition r a := by

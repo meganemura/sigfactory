@@ -26,6 +26,8 @@ module Sigfactory
 
     attr_reader route_helpers(): Array[String]
 
+    attr_reader route_overrides(): Hash[String, Array[String]]
+
     attr_reader routes(): Array[Facts::Route]
 
     attr_reader namespaces(): Array[Facts::Namespace]
@@ -72,6 +74,10 @@ module Sigfactory
 
     attr_reader binding_writer(): String?
 
+    attr_reader association_targets(): Hash[String, Hash[String, String]]
+
+    attr_reader stand_ins(): Array[String]
+
     attr_reader answers(): Array[Facts::Answer]
 
     attr_reader infer_types(): bool
@@ -112,12 +118,12 @@ module Sigfactory
 
     attr_reader library_calls(): Hash[String, Array[Array[String?]?]]
 
-    def self.new: (String read_from, String ruby, String rails, Inputs inputs, Array[String] route_extensions, Array[String] route_helpers, Array[Facts::Route] routes, Array[Facts::Namespace] namespaces, Array[String] constants, Hash[String, String] held_constants, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Hash[String, String] indexed, Hash[String, String] delegate_links, Hash[String, String] installations, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::TypedMethod]? typed_methods, Hash[String, Array[Hash[String, String]]]? expansions, Array[Facts::Patch] patches, Array[Facts::View] views, Array[Facts::Controller] controllers, Array[Facts::Template] templates, Array[String] config_options, Array[Facts::LoadHook] load_hooks, String? binding_writer, Array[Facts::Answer] answers, bool infer_types, bool check_templates, bool check_tests, bool check_db, bool check_tasks, bool check_scripts, bool check_config, bool spec_constants, Array[String] untyped_constants, Array[Facts::AnonymousConcern] anonymous_concerns, Facts::ApplicationObject? application_object, Facts::Endpoints? endpoints, Array[Facts::Form]? forms, Facts::Graphql? graphql, Array[Facts::TestLibrary]? test_libraries, Facts::RakeFiles? rake_files, Hash[String, Array[String]] required_constants, Facts::LibraryFiles? library_files, Hash[String, Array[Array[String?]?]] library_calls) -> instance
-                | (read_from: String, ruby: String, rails: String, inputs: Inputs, route_extensions: Array[String], route_helpers: Array[String], routes: Array[Facts::Route], namespaces: Array[Facts::Namespace], constants: Array[String], held_constants: Hash[String, String], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, indexed: Hash[String, String], delegate_links: Hash[String, String], installations: Hash[String, String], libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, typed_methods: Array[Facts::TypedMethod]?, expansions: Hash[String, Array[Hash[String, String]]]?, patches: Array[Facts::Patch], views: Array[Facts::View], controllers: Array[Facts::Controller], templates: Array[Facts::Template], config_options: Array[String], load_hooks: Array[Facts::LoadHook], binding_writer: String?, answers: Array[Facts::Answer], infer_types: bool, check_templates: bool, check_tests: bool, check_db: bool, check_tasks: bool, check_scripts: bool, check_config: bool, spec_constants: bool, untyped_constants: Array[String], anonymous_concerns: Array[Facts::AnonymousConcern], application_object: Facts::ApplicationObject?, endpoints: Facts::Endpoints?, forms: Array[Facts::Form]?, graphql: Facts::Graphql?, test_libraries: Array[Facts::TestLibrary]?, rake_files: Facts::RakeFiles?, required_constants: Hash[String, Array[String]], library_files: Facts::LibraryFiles?, library_calls: Hash[String, Array[Array[String?]?]]) -> instance
+    def self.new: (String read_from, String ruby, String rails, Inputs inputs, Array[String] route_extensions, Array[String] route_helpers, Hash[String, Array[String]] route_overrides, Array[Facts::Route] routes, Array[Facts::Namespace] namespaces, Array[String] constants, Hash[String, String] held_constants, Array[Facts::Model] models, Array[Facts::Tableless] tableless, Array[String] unloaded, Array[Facts::Outside]? outside, Array[Facts::Reference]? referenced, Hash[String, String] indexed, Hash[String, String] delegate_links, Hash[String, String] installations, Facts::Libraries? libraries, Array[Facts::Body]? bodies, Array[Facts::TypedMethod]? typed_methods, Hash[String, Array[Hash[String, String]]]? expansions, Array[Facts::Patch] patches, Array[Facts::View] views, Array[Facts::Controller] controllers, Array[Facts::Template] templates, Array[String] config_options, Array[Facts::LoadHook] load_hooks, String? binding_writer, Hash[String, Hash[String, String]] association_targets, Array[String] stand_ins, Array[Facts::Answer] answers, bool infer_types, bool check_templates, bool check_tests, bool check_db, bool check_tasks, bool check_scripts, bool check_config, bool spec_constants, Array[String] untyped_constants, Array[Facts::AnonymousConcern] anonymous_concerns, Facts::ApplicationObject? application_object, Facts::Endpoints? endpoints, Array[Facts::Form]? forms, Facts::Graphql? graphql, Array[Facts::TestLibrary]? test_libraries, Facts::RakeFiles? rake_files, Hash[String, Array[String]] required_constants, Facts::LibraryFiles? library_files, Hash[String, Array[Array[String?]?]] library_calls) -> instance
+                | (read_from: String, ruby: String, rails: String, inputs: Inputs, route_extensions: Array[String], route_helpers: Array[String], route_overrides: Hash[String, Array[String]], routes: Array[Facts::Route], namespaces: Array[Facts::Namespace], constants: Array[String], held_constants: Hash[String, String], models: Array[Facts::Model], tableless: Array[Facts::Tableless], unloaded: Array[String], outside: Array[Facts::Outside]?, referenced: Array[Facts::Reference]?, indexed: Hash[String, String], delegate_links: Hash[String, String], installations: Hash[String, String], libraries: Facts::Libraries?, bodies: Array[Facts::Body]?, typed_methods: Array[Facts::TypedMethod]?, expansions: Hash[String, Array[Hash[String, String]]]?, patches: Array[Facts::Patch], views: Array[Facts::View], controllers: Array[Facts::Controller], templates: Array[Facts::Template], config_options: Array[String], load_hooks: Array[Facts::LoadHook], binding_writer: String?, association_targets: Hash[String, Hash[String, String]], stand_ins: Array[String], answers: Array[Facts::Answer], infer_types: bool, check_templates: bool, check_tests: bool, check_db: bool, check_tasks: bool, check_scripts: bool, check_config: bool, spec_constants: bool, untyped_constants: Array[String], anonymous_concerns: Array[Facts::AnonymousConcern], application_object: Facts::ApplicationObject?, endpoints: Facts::Endpoints?, forms: Array[Facts::Form]?, graphql: Facts::Graphql?, test_libraries: Array[Facts::TestLibrary]?, rake_files: Facts::RakeFiles?, required_constants: Hash[String, Array[String]], library_files: Facts::LibraryFiles?, library_calls: Hash[String, Array[Array[String?]?]]) -> instance
 
-    def self.members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :routes, :namespaces, :constants, :held_constants, :models, :tableless, :unloaded, :outside, :referenced, :indexed, :delegate_links, :installations, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :binding_writer, :answers, :infer_types, :check_templates, :check_tests, :check_db, :check_tasks, :check_scripts, :check_config, :spec_constants, :untyped_constants, :anonymous_concerns, :application_object, :endpoints, :forms, :graphql, :test_libraries, :rake_files, :required_constants, :library_files, :library_calls ]
+    def self.members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :route_overrides, :routes, :namespaces, :constants, :held_constants, :models, :tableless, :unloaded, :outside, :referenced, :indexed, :delegate_links, :installations, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :binding_writer, :association_targets, :stand_ins, :answers, :infer_types, :check_templates, :check_tests, :check_db, :check_tasks, :check_scripts, :check_config, :spec_constants, :untyped_constants, :anonymous_concerns, :application_object, :endpoints, :forms, :graphql, :test_libraries, :rake_files, :required_constants, :library_files, :library_calls ]
 
-    def members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :routes, :namespaces, :constants, :held_constants, :models, :tableless, :unloaded, :outside, :referenced, :indexed, :delegate_links, :installations, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :binding_writer, :answers, :infer_types, :check_templates, :check_tests, :check_db, :check_tasks, :check_scripts, :check_config, :spec_constants, :untyped_constants, :anonymous_concerns, :application_object, :endpoints, :forms, :graphql, :test_libraries, :rake_files, :required_constants, :library_files, :library_calls ]
+    def members: () -> [ :read_from, :ruby, :rails, :inputs, :route_extensions, :route_helpers, :route_overrides, :routes, :namespaces, :constants, :held_constants, :models, :tableless, :unloaded, :outside, :referenced, :indexed, :delegate_links, :installations, :libraries, :bodies, :typed_methods, :expansions, :patches, :views, :controllers, :templates, :config_options, :load_hooks, :binding_writer, :association_targets, :stand_ins, :answers, :infer_types, :check_templates, :check_tests, :check_db, :check_tasks, :check_scripts, :check_config, :spec_constants, :untyped_constants, :anonymous_concerns, :application_object, :endpoints, :forms, :graphql, :test_libraries, :rake_files, :required_constants, :library_files, :library_calls ]
   end
 
   class Facts
@@ -589,11 +595,16 @@ module Sigfactory
     # "generated" for a line inside the body of a def that defines the
     # method when it runs, as `class_eval` with `__FILE__` and `__LINE__`
     # names such a line, with that def's key (as Bodies writes it) in
-    # defined_by, "compiled" for a method a library makes from text in a
+    # defined_by, "batch" for a method a library makes from text in a
     # batch, whose compiled code returns what the calls the contract names
     # give (Definitions.compiled?),
     # "unread" where the line cannot be read, and "none" where the owner
-    # does not define the name. reads is the instance variable the method
+    # does not define the name. Where a contract asks who answers a method of
+    # one of Ruby's own classes, or an alias (Contracts.core), defined_as is
+    # "ruby" for a method that Ruby itself defines under that name,
+    # "compiled" for another with no file, as a library's alias of `<`, and
+    # "library" for any other, and defined_by is the method that runs, as
+    # `Owner#name` with the name it was defined with. reads is the instance variable the method
     # reads when it is Ruby's own attribute reader, as attr_reader and
     # attr_internal make one, and nil for any other method. parameters
     # are the def's, as Method#parameters gives them, for a class the
@@ -651,6 +662,10 @@ module Sigfactory
     TYPED_STATES: Array[String]
 
     DEFINITIONS: Array[String]
+
+    # The answers to the question who answers a method, and not what a
+    # class defines (TypedMethod#defined_as).
+    RUNS: Array[String]
 
     # The keys a value the booted app gave for a template of a contract
     # (Reflect::EXPANSIONS) can fill, each with its form: a scope and a
@@ -1555,12 +1570,16 @@ module Sigfactory
 
       attr_reader supers(): Hash[String, String]
 
-      def self.new: (String name, String superclass, String table, String | Array[String] | nil primary_key, String path, Array[Attribute] attributes, Array[Attribute] virtual_attributes, Hash[String, String] aliases, Array[Association] associations, Array[Enum] enums, Array[String] scopes, Array[ScopeExtension] scope_extensions, Array[Method] relation_methods, Array[Method] proxy_methods, Hash[String, MethodOwner] class_method_owners, Array[Method] generated_methods, Array[String] accessors, Unsaved unsaved, Array[Untyped] untyped, Hash[String, String] supers) -> instance
-                  | (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], supers: Hash[String, String]) -> instance
+      attr_reader replaced(): Hash[String, String]
 
-      def self.members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped, :supers ]
+      attr_reader takers(): Hash[String, String]
 
-      def members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped, :supers ]
+      def self.new: (String name, String superclass, String table, String | Array[String] | nil primary_key, String path, Array[Attribute] attributes, Array[Attribute] virtual_attributes, Hash[String, String] aliases, Array[Association] associations, Array[Enum] enums, Array[String] scopes, Array[ScopeExtension] scope_extensions, Array[Method] relation_methods, Array[Method] proxy_methods, Hash[String, MethodOwner] class_method_owners, Array[Method] generated_methods, Array[String] accessors, Unsaved unsaved, Array[Untyped] untyped, Hash[String, String] supers, Hash[String, String] replaced, Hash[String, String] takers) -> instance
+                  | (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], supers: Hash[String, String], replaced: Hash[String, String], takers: Hash[String, String]) -> instance
+
+      def self.members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped, :supers, :replaced, :takers ]
+
+      def members: () -> [ :name, :superclass, :table, :primary_key, :path, :attributes, :virtual_attributes, :aliases, :associations, :enums, :scopes, :scope_extensions, :relation_methods, :proxy_methods, :class_method_owners, :generated_methods, :accessors, :unsaved, :untyped, :supers, :replaced, :takers ]
     end
 
     class Model
@@ -1568,8 +1587,14 @@ module Sigfactory
       # generates for a column ("attribute") or an association
       # ("association"), by name, as the booted class's lookup says. A
       # model built without it, as a test's is, holds none.
-      # : (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String]) -> void
-      def initialize: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String]) -> void
+      # replaced: each method Rails makes for a column, an association, or
+      # an enum that the booted class answers with another one, which is not
+      # a def of the model itself, by name, with what defines that one.
+      # takers: each method between the attributes a caller gives and their
+      # writers that is not Rails' and may give the writers something else,
+      # by name (`self.` before a class method), with what defines it.
+      # : (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String], ?replaced: Hash[String, String], ?takers: Hash[String, String]) -> void
+      def initialize: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String], ?replaced: Hash[String, String], ?takers: Hash[String, String]) -> void
 
       # : () -> Attribute?
       def key_attribute: () -> Attribute?

@@ -245,7 +245,7 @@ module Sigfactory
     # @rbs facts: Facts
     #: (Facts::Model, Array[Facts::EntityRead], Facts) -> [String, String, String]?
     def self.documented_otherwise(model, reads, facts)
-      own = (facts.namespace(model.name)&.defined_methods || []).reject(&:singleton).map(&:name)
+      own = Signatures.own_names(facts, model)
       reads.each do |read|
         type = read.type
         gives = (model.attributes + model.virtual_attributes).find { _1.name == read.name }&.reads

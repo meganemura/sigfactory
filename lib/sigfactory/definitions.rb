@@ -200,14 +200,137 @@ module Sigfactory
         gem, path = own ? written(file, root) : [nil, nil]
         sends = row["compiled"]
         defined_as, defined_by = if own.nil? then ["none", nil]
-                                 elsif sends && compiled?(own, sends) then ["compiled", nil]
-                                 else definition(file, line, name, original: own.original_name.to_s)
+                                 elsif sends && compiled?(own, sends) then ["batch", nil]
+                                 else definition(file, line, name, original: own.original_name.to_s, reader: !reads(own).nil?)
                                  end
         answer = { owner: owner, name: name, state: state, gem: gem, path: path, defined_as: defined_as, defined_by: defined_by, reads: own && reads(own),
                    ahead: own && !row["public_call"] ? ahead(holder, name.to_sym, ancestor || holder, under[holder] ||= below(holder, modules)) : [] } #: Hash[Symbol, untyped]
         answer[:parameters] = own.parameters.map { |kind, parameter| parameter ? [kind.to_s, parameter.to_s] : [kind.to_s] } if own && (row["answered_by"] || row["public_call"])
         answer
       end
+    end
+
+    # Who answers each method asked: the first def Ruby finds from the
+    # owner, whichever class or module holds it, with the name it was
+    # defined with. A module prepended to the owner is found first, so it
+    # is named in place of the method behind it.
+    #
+    # A gem can put one of Ruby's own bodies behind another name, as
+    # `Time.alias_method :hour, :zone` does, and Ruby then names no file. So
+    # a method is "ruby" only where a Ruby that loaded nothing else answers
+    # with the same one. A name such a Ruby does not know, as a library's
+    # alias of `<`, is "compiled" where Ruby names no file and no block made
+    # it, and any other method is the "library"'s.
+    # @rbs asked: Array[Hash[String, untyped]]
+    # @rbs root: String
+    #: (Array[Hash[String, untyped]], String) -> Array[Hash[Symbol, untyped]]
+    def self.answering(asked, root)
+      bare = asked.empty? ? {} : bare_ruby(asked.map { "#{_1.fetch("owner")}##{_1.fetch("name")}" }) #: Hash[String, String]
+      asked.map do |row|
+        owner = row.fetch("owner") #: String
+        name = row.fetch("name") #: String
+        holder = constant(owner)
+        found = holder && begin
+          Module.instance_method(:instance_method).bind_call(holder, name)
+        rescue NameError
+          nil
+        end
+        file, = found&.source_location
+        gem, path = found ? written(file, root) : [nil, nil]
+        by = found && "#{keyed(found.owner)}##{found.original_name}"
+        made = found && file.nil? && from_block?(found)
+        known = bare["#{owner}##{name}"]
+        kind = if found.nil? || made then "library"
+               elsif known == UNKNOWN && file.nil? then "compiled"
+               else known == by && ruby?(file, gem) ? "ruby" : "library"
+               end
+        { owner: owner, name: name, state: holder.nil? ? "unloaded" : found ? "defined" : "absent", gem: gem, path: path,
+          defined_as: kind, defined_by: made ? "a block that #{by} runs" : by, reads: nil, ahead: [] } #: Hash[Symbol, untyped]
+      end
+    end
+
+    # A class or module as the reviewed list keys it: the singleton class
+    # of `Time` is `Time::<<self`.
+    # @rbs mod: Module
+    #: (Module) -> String
+    def self.keyed(mod)
+      of = singleton_of(mod)
+      name = Module.instance_method(:name).bind_call(of || mod)
+      return "a #{Class === mod ? "class" : "module"} with no name" unless name
+
+      of ? "#{name}::<<self" : name
+    end
+
+    # What a Ruby with its own library and nothing else answers for each
+    # method, as `Owner#name` with the name it was defined with: Ruby itself
+    # makes an alias, as `iso8601` of `xmlschema`, and which ones differs
+    # between its versions. A method it does not have is UNKNOWN. The child
+    # gets no option of the bundle, which would load it.
+    UNKNOWN = "-" #: String
+    BARE = <<~'RUBY' #: String
+      $stdin.each_line(chomp: true) do |method|
+        owner, name = method.split("#", 2)
+        holder = Object.const_get(owner.delete_suffix("::<<self"))
+        holder = holder.singleton_class if owner.end_with?("::<<self")
+        found = holder.instance_method(name)
+        of = found.owner.singleton_class? ? "#{holder.attached_object}::<<self" : found.owner.name
+        puts "#{method} #{of}##{found.original_name}"
+      rescue NameError
+        puts "#{method} -"
+      end
+    RUBY
+
+    # @rbs methods: Array[String]
+    #: (Array[String]) -> Hash[String, String]
+    def self.bare_ruby(methods)
+      said = IO.popen({ "RUBYOPT" => nil, "RUBYLIB" => nil }, [RbConfig.ruby, "--disable=gems", "-rtime", "-rdate", "-e", BARE], "r+") do |child|
+        child.puts(methods)
+        child.close_write
+        child.read
+      end #: String
+      said.lines(chomp: true).to_h do |line|
+        method, by = line.split(" ", 2)
+        [method.to_s, by.to_s]
+      end
+    end
+
+    # Whether the method runs a block or a method object that was handed to
+    # define_method, as `define_method(:hour, &:zone)` hands one that has no
+    # source location. Ruby's entry of such a method holds a Proc, and the
+    # entry of an alias of it holds that entry.
+    # @rbs method: UnboundMethod
+    #: (UnboundMethod) -> bool
+    def self.from_block?(method)
+      require "objspace"
+      objects = [method] #: Array[untyped]
+      seen = Set.new #: Set[Integer]
+      objects.each do |object|
+        (ObjectSpace.reachable_objects_from(object) || []).each do |held|
+          return true if Proc === held
+          next unless ObjectSpace::InternalObjectWrapper === held && held.type == :T_IMEMO
+
+          objects << held if seen.add?(held.internal_object_id)
+        end
+      end
+      false
+    end
+
+    # The gems that hold a part of Ruby's own classes, where a bundle has a
+    # newer one than Ruby ships.
+    RUBY_GEMS = %w[time date].freeze #: Array[String]
+
+    # Whether Ruby itself defines a method with this source location: in
+    # C, inside the interpreter, or in the library folder Ruby ships.
+    # @rbs file: String?
+    # @rbs gem: String?
+    #: (String?, String?) -> bool
+    def self.ruby?(file, gem)
+      return true if file.nil? || file.start_with?("<internal:") || RUBY_GEMS.include?(gem)
+      return false if gem
+
+      full = real(file) or return false
+      home = real(RbConfig::CONFIG["rubylibdir"].to_s)
+      !home.nil? && full.start_with?("#{home}/") && !full.start_with?("#{home}/gems/")
     end
 
     # @rbs holder: Module
@@ -314,13 +437,17 @@ module Sigfactory
     # does not say which method it made; that is for a contract to refuse.
     # Of another name of a def, as `alias to_a to_ary` gives, Ruby names
     # the def's line: the `alias` that gives the name in the same file is
-    # its statement where the file holds one such.
+    # its statement where the file holds one such. A statement or a def can
+    # make many methods, so one that it made under another name, which some
+    # other code then gave this name, is not the method it says: that is
+    # "unread", but for a reader, which says what it reads by itself.
     # @rbs file: String?
     # @rbs line: Integer?
     # @rbs name: String
     # @rbs original: String -- the name the method was defined with
-    #: (String?, Integer?, String, ?original: String) -> [String, String?]
-    def self.definition(file, line, name, original: name)
+    # @rbs reader: bool
+    #: (String?, Integer?, String, ?original: String, ?reader: bool) -> [String, String?]
+    def self.definition(file, line, name, original: name, reader: false)
       full = file && real(file)
       return ["unread", nil] unless full && line && File.file?(full)
 
@@ -336,9 +463,11 @@ module Sigfactory
       end
 
       inside = Bodies.around(source, line, digests: false)
-      return ["generated", inside.key] if inside
+      renamed = original != name && !reader
+      return renamed && inside.key[KEY, 4] != original ? ["unread", nil] : ["generated", inside.key] if inside
+      return ["unread", nil] if renamed
 
-      found = statement_at(result.value, line) or return ["unread", nil]
+      found = statement_at(result.value, line) || statement_over(result.value, source, line) or return ["unread", nil]
 
       ["statement", TreeDigest.of(found, result.source.encoding)]
     rescue TreeDigest::Unknown
@@ -394,6 +523,40 @@ module Sigfactory
         found = inner if inner
       end
       found
+    end
+
+    # The statement of a class or module body that a line of a string stands
+    # in, as the loop is that hands each name to `class_eval` with a heredoc,
+    # `__FILE__`, and `__LINE__`: no statement starts on that line. nil where
+    # the line is no line of a heredoc.
+    # @rbs node: Prism::Node
+    # @rbs source: String
+    # @rbs line: Integer
+    #: (Prism::Node, String, Integer) -> Prism::Node?
+    def self.statement_over(node, source, line)
+      return nil if node.is_a?(Prism::DefNode)
+
+      node.compact_child_nodes.each do |child|
+        next unless (child.location.start_line..child.location.end_line).cover?(line)
+
+        inner = statement_over(child, source, line)
+        return inner if inner
+      end
+      body = (node.body if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode) || node.is_a?(Prism::SingletonClassNode))
+      return nil unless body.is_a?(Prism::StatementsNode)
+
+      found = body.body.find { (_1.location.start_line.._1.location.end_line).cover?(line) }
+      found if found && heredoc_over?(found, line)
+    end
+
+    #: (Prism::Node, Integer) -> bool
+    def self.heredoc_over?(node, line)
+      if (node.is_a?(Prism::StringNode) || node.is_a?(Prism::InterpolatedStringNode)) && node.heredoc?
+        opened = node.opening_loc
+        closed = node.closing_loc
+        return true if opened && closed && line > opened.start_line && line < closed.start_line
+      end
+      node.compact_child_nodes.any? { heredoc_over?(_1, line) }
     end
 
     # The class's or module's own definition of the name, nil when it has

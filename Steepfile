@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # `sig` holds this gem's own signatures, which the gem ships. `sig-deps`
-# holds stubs for the parts of Steep, Parser, Rails, Bundler, and Open3
-# that lib/ calls and that no library signature gives.
+# holds stubs for the parts of Steep, Parser, Rails, Bundler, Open3, and
+# objspace that lib/ calls and that no library signature gives.
 target :lib do
   signature "sig", "sig-deps"
   check "lib"

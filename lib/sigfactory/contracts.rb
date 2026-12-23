@@ -152,6 +152,22 @@ module Sigfactory
 # checked code may do that, and the premise is checked on every run in
 # place of being assumed.
 #
+# core names the methods, as `Owner#name`, that the bodies of by call on a
+# value of Ruby's own class, as TimeWithZone#hour calls Time#hour. Ruby
+# defines them, or Active Support does in front of Ruby, so no gem's file
+# holds the premise. The booted app says who answers each, and it must be
+# Ruby or a def of by; the app's texts are read for each as for calls.
+# core_as names the defs of by that answer one of them under another
+# name, as Active Support's plus_with_duration answers Time#+.
+#
+# variables names the instance variables, as "@time", that the bodies
+# read the value from and that no reader of the library's makes: a write
+# of the app's on such an object takes the type away, as for reaches.
+#
+# alias_of is the name of the method that this one is an alias of, as
+# `alias_method :iso8601, :xmlschema` makes it: Ruby then runs that
+# method's body, a def of by, or one of Ruby's own as Comparable's `<`.
+#
 # makes names the classes whose `new` gives the value the type names, as
 # respond_to yields what Collector.new gives. An object or a module of the
 # app's may answer `new` in place of Ruby's own, on the class itself, in
@@ -195,6 +211,10 @@ Member = Data.define(
   :calls, #: Array[String]
   :closed, #: bool
   :makes, #: Array[String]
+  :core, #: Array[String]
+  :core_as, #: Hash[String, String]
+  :variables, #: Array[String]
+  :alias_of, #: String?
   :compiled #: Array[String]
 )
 
@@ -219,14 +239,18 @@ class Member
   # @rbs calls: Array[String]
   # @rbs closed: bool
   # @rbs makes: Array[String]
+  # @rbs core: Array[String]
+  # @rbs core_as: Hash[String, String]
+  # @rbs variables: Array[String]
+  # @rbs alias_of: String?
   # @rbs compiled: Array[String]
-  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?compiled: Array[String]) -> void
-  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil, partial: false, calls: [], closed: false, makes: [], compiled: []) = super
+  #: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?, ?compiled: Array[String]) -> void
+  def initialize(owner:, name:, gem:, path:, shape:, type:, defined_by:, statement:, reads:, reaches:, writers:, generator:, expands:, answered_by: nil, by: [], registry: nil, partial: false, calls: [], closed: false, makes: [], core: [], core_as: {}, variables: [], alias_of: nil, compiled: []) = super
 
-  # The member as the shipped file writes it: makes and compiled only
-  # where they name something.
+  # The member as the shipped file writes it: the fields that few have
+  # only where they say something.
   #: () -> Hash[Symbol, untyped]
-  def to_row = to_h.reject { |key, value| %i[makes compiled].include?(key) && value.empty? }
+  def to_row = to_h.reject { |key, value| %i[makes core core_as variables alias_of compiled].include?(key) && (value.nil? || value.respond_to?(:empty?) && value.empty?) }
 
   # How a `by:` list names the method.
   #: () -> String
@@ -321,6 +345,13 @@ end
     # bodies, and only there does a column writer of the app's models
     # count as a change of those readers alone.
     #
+    # raises names the methods of the library, as `Owner#name`, that raise
+    # for a value of another class than the one they ask for, as Active
+    # Record's association writers do: the contract stands where the app
+    # holds the reviewed bodies of every method between a call and the one
+    # that raises, and only there does the gem say the class of a parameter
+    # that is handed to such a writer.
+    #
     # helper_tests names the test classes of the library, such as
     # ActionView::TestCase, whose direct subclasses include the helper
     # module they test when Ruby makes their first instance: the contract
@@ -355,6 +386,7 @@ end
       :helper_tests, #: Array[String]
       :routed_tests, #: Array[String]
       :keeps_self, #: Array[String]
+      :raises, #: Array[String]
       :withdrawn #: String?
     )
 
@@ -375,9 +407,10 @@ end
       # @rbs helper_tests: Array[String]
       # @rbs routed_tests: Array[String]
       # @rbs keeps_self: Array[String]
+      # @rbs raises: Array[String]
       # @rbs withdrawn: String?
-      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?withdrawn: String?) -> void
-      def initialize(name:, premises:, typed:, guards:, assumed:, string_ids: false, forwards: [], spec_shared: [], spec_groups: {}, spec_folders: {}, renders: [], writes: [], answered: [], helper_tests: [], routed_tests: [], keeps_self: [], withdrawn: nil) = super
+      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?raises: Array[String], ?withdrawn: String?) -> void
+      def initialize(name:, premises:, typed:, guards:, assumed:, string_ids: false, forwards: [], spec_shared: [], spec_groups: {}, spec_folders: {}, renders: [], writes: [], answered: [], helper_tests: [], routed_tests: [], keeps_self: [], raises: [], withdrawn: nil) = super
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -515,6 +548,18 @@ end
       rows.uniq.sort_by { [_1, _2, _3.to_s] }
     end
 
+    # The methods, as `Owner#name`, that the app is asked who answers: the
+    # ones of Ruby's own classes that the members' bodies call, and the
+    # members that are aliases.
+    # @rbs contracts: Array[Contract]
+    #: (Array[Contract]) -> Array[[String, String]]
+    def self.core(contracts)
+      contracts.flat_map(&:typed).flat_map { |member| member.core + (member.alias_of ? [member.method_name] : []) }.uniq.sort.map do |method|
+        owner, _, name = method.partition("#")
+        [owner, name]
+      end
+    end
+
     # The module or class whose def each template owner answers with, by
     # the owner and name the contracts type: the booted app is asked about
     # that def where it fills such an owner (Member#answered_by).
@@ -641,7 +686,10 @@ end
       return true if expanded(contracts).any? { !expansions&.key?(_1) }
 
       answered = (bodies || []).to_set { [_1.gem, _1.path, _1.key] }
-      held = (typed || []).to_set { [_1.owner, _1.name] }
+      runs, rest = (typed || []).partition { Facts::RUNS.include?(_1.defined_as) }
+      held = rest.to_set { [_1.owner, _1.name] }
+      return true unless (core(contracts) - runs.map { [_1.owner, _1.name] }).empty?
+
       contracts.flat_map(&:premises).any? { !answered.include?([_1.gem, _1.path, _1.key]) } ||
         typed(expand(contracts, expansions)).any? { !held.include?([_1, _2]) }
     end
@@ -710,6 +758,22 @@ end
 
       broken = stood.first&.broken&.first or return nil
       "sigfactory reads what #{method} changes only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
+    end
+
+    # Why the gem does not know that that method (`Owner#name`) raises for
+    # a value of another class, as the contracts on it say, nil when one of
+    # them stands.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # @rbs method: String
+    #: (Array[Contract], Array[Facts::Body]?, String) -> String?
+    def self.unraised(contracts, bodies, method)
+      stood = standing(contracts.select { _1.raises.include?(method) }, bodies)
+      return "no contract sigfactory ships says what #{method} raises for" if stood.empty?
+      return nil if stood.any?(&:stands?)
+
+      broken = stood.first&.broken&.first or return nil
+      "sigfactory reads what #{method} raises for only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
     end
 
     # Why the app does not render a partial in the view of the template
@@ -838,7 +902,7 @@ end
       rows = contracts.sort_by(&:name).map do |contract|
         { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_row), guards: contract.guards.map(&:to_h),
           answered: contract.answered.map(&:to_h), assumed: contract.assumed, string_ids: contract.string_ids, forwards: contract.forwards, renders: contract.renders,
-          writes: contract.writes, spec_shared: contract.spec_shared, spec_groups: contract.spec_groups, spec_folders: contract.spec_folders, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }.merge(contract.keeps_self.empty? ? {} : { keeps_self: contract.keeps_self })
+          writes: contract.writes, spec_shared: contract.spec_shared, spec_groups: contract.spec_groups, spec_folders: contract.spec_folders, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }.merge(contract.keeps_self.empty? ? {} : { keeps_self: contract.keeps_self }).merge(contract.raises.empty? ? {} : { raises: contract.raises })
       end
       "#{JSON.pretty_generate({ sigfactory_contracts: FORMAT, digests: TreeDigest.form_name, contracts: rows })}\n"
     end
@@ -897,6 +961,10 @@ end
                                calls: member.key?("calls") ? list(member["calls"], "#{typed_at}.calls").map { string(_1, "#{typed_at}.calls") } : [],
                                closed: member.key?("closed") ? boolean(member["closed"], "#{typed_at}.closed") : false,
                                makes: member.key?("makes") ? list(member["makes"], "#{typed_at}.makes").map { string(_1, "#{typed_at}.makes") } : [],
+                               core: member.key?("core") ? list(member["core"], "#{typed_at}.core").map { string(_1, "#{typed_at}.core") } : [],
+                               core_as: member.key?("core_as") ? hash(member["core_as"], "#{typed_at}.core_as").transform_values { string(_1, "#{typed_at}.core_as") } : {},
+                               variables: member.key?("variables") ? list(member["variables"], "#{typed_at}.variables").map { string(_1, "#{typed_at}.variables") } : [],
+                               alias_of: member["alias_of"]&.then { string(_1, "#{typed_at}.alias_of") },
                                compiled: member.key?("compiled") ? list(member["compiled"], "#{typed_at}.compiled").map { string(_1, "#{typed_at}.compiled") } : [])
             # A template is filled by the app's values. A member that is no
             # template and names an expansion is gated by it: it stands once
@@ -951,6 +1019,7 @@ end
           routed_tests: list(contract["routed_tests"], "#{at}.routed_tests").map { string(_1, "#{at}.routed_tests") },
           # Written only where a contract names one, so older rows read as none.
           keeps_self: list(contract.fetch("keeps_self", []), "#{at}.keeps_self").map { string(_1, "#{at}.keeps_self") },
+          raises: list(contract.fetch("raises", []), "#{at}.raises").map { string(_1, "#{at}.raises") },
           answered: list(contract["answered"], "#{at}.answered").each_with_index.map { |found, place| answered(found, "#{at}.answered[#{place}]") },
           # Only the app withdraws a contract, never the file.
           withdrawn: nil

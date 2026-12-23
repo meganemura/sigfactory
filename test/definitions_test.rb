@@ -261,9 +261,119 @@ class DefinitionsTest < Minitest::Test
       asked = names.map { { "owner" => "DefinitionsProbe::Press", "name" => _1, "compiled" => calls }.compact }
       Sigfactory::Definitions.typed(asked, @dir).to_h { [_1.fetch(:name), _1.fetch(:defined_as)] }
     end
-    assert_equal %w[card note], kinds.(%w[print_out print_blank]).select { _2 == "compiled" }.keys
-    assert_equal %w[card], kinds.(%w[print_out]).select { _2 == "compiled" }.keys
-    assert_empty(kinds.(nil).select { _2 == "compiled" })
+    assert_equal %w[card note], kinds.(%w[print_out print_blank]).select { _2 == "batch" }.keys
+    assert_equal %w[card], kinds.(%w[print_out]).select { _2 == "batch" }.keys
+    assert_empty(kinds.(nil).select { _2 == "batch" })
+  end
+
+  # A loop of a class body that gives each name to class_eval with a
+  # heredoc: Ruby names a line of the string, on which no statement starts,
+  # and the answer names the loop. A line of the file that the string only
+  # says it stands on names none.
+  def test_a_method_a_loop_of_strings_makes_is_named_by_the_loop
+    loop_of = <<~'RUBY'.chomp
+      %w[wide tall].each do |name|
+        class_eval <<-METHOD, __FILE__, __LINE__ + 1
+          def #{name}
+            1
+          end
+        METHOD
+      end
+    RUBY
+    File.write(File.join(@dir, "frame.rb"), <<~RUBY)
+      class DefinitionsProbe::Frame
+        #{loop_of.gsub("\n", "\n  ")}
+
+        def deep
+          3
+        end
+        class_eval "def thin = 2", __FILE__, #{loop_of.lines.size + 5}
+      end
+    RUBY
+    load File.join(@dir, "frame.rb")
+    statement = Prism.parse_file(File.join(@dir, "frame.rb")).value.statements.body.first.body.body.first
+    digest = Sigfactory::TreeDigest.of(statement, Encoding::UTF_8)
+    wide, tall, thin = Sigfactory::Definitions.typed(%w[wide tall thin].map { { "owner" => "DefinitionsProbe::Frame", "name" => _1 } }, @dir)
+    [wide, tall].each { assert_equal ["defined", "statement", digest], _1.values_at(:state, :defined_as, :defined_by) }
+    refute_equal "statement", thin.fetch(:defined_as)
+  end
+
+  # Who runs, wherever it is defined: Ruby, or the def ahead of it, under
+  # the name that def was written with.
+  def test_who_answers_a_method_is_ruby_or_the_def_ahead
+    File.write(File.join(@dir, "clock.rb"), <<~RUBY)
+      class DefinitionsProbe::Clock < Time
+        def hour = 25
+        def self.utc(*) = nil
+      end
+      DefinitionsProbe::Clock.prepend(Module.new { def min = 61 })
+    RUBY
+    load File.join(@dir, "clock.rb")
+    answers = lambda do |owner, name|
+      found = Sigfactory::Definitions.answering([{ "owner" => owner, "name" => name }], @dir).fetch(0)
+      assert_equal [owner, name, nil, []], found.values_at(:owner, :name, :reads, :ahead)
+      found.values_at(:state, :defined_as, :defined_by, :path)
+    end
+    assert_equal ["defined", "ruby", "Time#hour", nil], answers.("Time", "hour")
+    assert_equal ["defined", "ruby", "Comparable#<", nil], answers.("Time", "<")
+    assert_equal ["defined", "ruby", "Time#min", nil], answers.("Time", "min")
+    assert_equal ["defined", "ruby", "Time::<<self#utc", nil], answers.("Time::<<self", "utc")
+    assert_equal ["defined", "library", "DefinitionsProbe::Clock#hour", "clock.rb"], answers.("DefinitionsProbe::Clock", "hour")
+    assert_equal ["defined", "library", "DefinitionsProbe::Clock::<<self#utc", "clock.rb"], answers.("DefinitionsProbe::Clock::<<self", "utc")
+    assert_equal ["defined", "library", "a module with no name#min", "clock.rb"], answers.("DefinitionsProbe::Clock", "min")
+    assert_equal ["defined", "library", "DefinitionsProbe::Loud#tear", "other.rb"], answers.("DefinitionsProbe::Sheet", "tear")
+    assert_equal ["absent", "library", nil, nil], answers.("Time", "fold")
+    assert_equal ["unloaded", "library", nil, nil], answers.("DefinitionsProbe::Nowhere", "fold")
+  end
+
+  # A body of Ruby's own under another name, and a block that Ruby gives no
+  # line, name no file, as Ruby's own method does. Only the same answer of
+  # a Ruby that loaded nothing else is Ruby's own. The replacements run in
+  # a process of their own, since this one tells the time.
+  def test_a_body_of_rubys_own_under_another_name_is_not_rubys_own
+    script = <<~'RUBY'
+      require "json"
+      require "sigfactory/definitions"
+      class Time
+        alias_method :hour, :zone
+        define_method(:min, instance_method(:zone))
+        define_method(:sec, &:zone)
+        define_method(:day, &5.method(:succ))
+        define_method(:tone, &:zone)
+        alias_method :month, :tone
+        alias_method :early?, :<
+        singleton_class.alias_method :utc, :now
+      end
+      asked = %w[hour min sec day month year iso8601 early?].map { { "owner" => "Time", "name" => _1 } } + [{ "owner" => "Time::<<self", "name" => "utc" }]
+      puts JSON.generate(Sigfactory::Definitions.answering(asked, Dir.pwd).to_h { [_1[:name], _1.values_at(:defined_as, :defined_by)] })
+    RUBY
+    said, status = Open3.capture2(RbConfig.ruby, "-I", File.expand_path("../lib", __dir__), "-e", script)
+    assert_predicate status, :success?
+    assert_equal({ "hour" => ["library", "Time#zone"], "min" => ["library", "Time#zone"],
+                   "sec" => ["library", "a block that Time#sec runs"], "day" => ["library", "a block that Time#day runs"], "month" => ["library", "a block that Time#tone runs"],
+                   "year" => ["ruby", "Time#year"], "iso8601" => ["ruby", "Time#xmlschema"], "early?" => ["compiled", "Time#<"], "utc" => ["library", "Time::<<self#now"] }, JSON.parse(said))
+  end
+
+  # One statement can make many methods, and one def that defines methods
+  # as well. A method that other code gave another's name is not the one
+  # that the statement made under it.
+  def test_a_made_method_under_another_name_is_not_the_one_the_statement_made
+    File.write(File.join(@dir, "shelf.rb"), <<~RUBY)
+      class DefinitionsProbe::Shelf
+        %w[left right].each { |side| define_method(side) { side } }
+        def self.board(name) = class_eval("def \#{name} = 1", __FILE__, __LINE__)
+        board :upper
+        board :lower
+      end
+    RUBY
+    load File.join(@dir, "shelf.rb")
+    kinds = -> { Sigfactory::Definitions.typed(%w[left right upper lower].map { { "owner" => "DefinitionsProbe::Shelf", "name" => _1 } }, @dir).map { _1.fetch(:defined_as) } }
+    assert_equal %w[statement statement generated generated], kinds.()
+    DefinitionsProbe::Shelf.class_eval do
+      alias_method :left, :right
+      alias_method :upper, :lower
+    end
+    assert_equal %w[unread statement unread generated], kinds.()
   end
 
   # Ruby names the line of the def for every other name of it. The one

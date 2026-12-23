@@ -160,6 +160,24 @@ end
     refute_empty Sigfactory::ClosedWorld.replaceable_defs(texts)
   end
 
+  # A writer that attr_writer or attr_accessor makes outside the class's
+  # own statement, or under a name that the text does not say, writes the
+  # variable from any call.
+  def test_a_writer_that_no_outline_shows_writes_its_variable
+    facts = Shop.facts
+    made = ->(text, ran: false) { Sigfactory::Workspace.made_writers({ "lib/q.rb" => text }, [["::Q", "@size"]], facts, ->(_) { ran }) }
+    assert_equal [{}, nil, { ["::Q", "@note"] => "lib/q.rb:1" }], made.("Q.attr_writer :note, :size")
+    assert_equal [{}, nil, { ["::Q", nil] => "lib/q.rb:2" }], made.("class Q\n  attr_accessor(*LIST)\nend")
+    assert_equal [{}, nil, { ["::Q", nil] => "lib/q.rb:2" }], made.("class Q\n  LIST.each { attr_writer \"a_\#{_1}\" }\nend")
+    assert_equal [{ "@note" => "lib/q.rb:1" }, nil, {}], made.("def go(q) = q.attr_writer(:note)")
+    assert_equal [{}, "lib/q.rb:1", {}], made.("def go(q, name) = q.attr_writer(name)")
+    [["class Q\n  attr_reader(*LIST)\nend"], ["class Q\n  class << self\n    attr_accessor(*LIST)\n  end\nend"], ["class Q\n  attr_accessor(*LIST)\nend", { ran: true }]].each { |text, rest| assert_equal [{}, nil, {}], made.(text, **rest.to_h), text }
+
+    row = Sigfactory::Results::Variable.new(owner: "::Q", name: "@note", type: "::Integer", reason: nil)
+    written = Sigfactory::Workspace.set_writes([row], made.("class Q\n  attr_accessor(*LIST)\nend"), by: "the writer that a call makes").fetch(0)
+    assert_equal [nil, "the writer that a call makes at lib/q.rb:2 writes @note on an object the checker does not follow, so sigfactory leaves it untyped"], [written.type, written.reason]
+  end
+
   def test_a_forwarded_setter_invalidates_an_inferred_integer
     box = Class.new do
       def initialize = @item = 1

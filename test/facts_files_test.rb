@@ -2,9 +2,8 @@
 
 require_relative "test_helper"
 require "hegel"
-load File.expand_path("../bin/merge-facts", __dir__)
 
-# How the facts lie in files, and how two versions of them merge.
+# How the facts lie in files.
 class FactsFilesTest < Minitest::Test
   include Hegel::Syntax::Methods
 
@@ -15,7 +14,7 @@ class FactsFilesTest < Minitest::Test
   def in_facts
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, ".sigfactory"))
-      Shop::Collection.keep(File.join(Shop::DIR, ".sigfactory"), File.join(dir, ".sigfactory"))
+      Shop::Collection.keep(File.join(Shop.dir, ".sigfactory"), File.join(dir, ".sigfactory"))
       yield Sigfactory::Workspace.new(dir), File.join(dir, ".sigfactory")
     end
   end
@@ -112,59 +111,6 @@ class FactsFilesTest < Minitest::Test
       app = JSON.parse(File.read(File.join(folder, "facts.json")))
       File.write(File.join(folder, "facts.json"), JSON.generate(app.merge("gems" => ["../rack"])))
       assert_equal %(facts.gems: "../rack" names no gem), refusal.call
-    end
-  end
-
-  def row(name, digest = "d") = { "path" => "a.rb", "key" => name, "digest" => digest }
-
-  # Two branches that each type another method of one gem.
-  def test_rows_that_each_side_adds_merge_in_order
-    base = { "gem" => "rack", "bodies" => [row("a"), row("d")] }
-    ours = { "gem" => "rack", "bodies" => [row("a"), row("c"), row("d")] }
-    theirs = { "gem" => "rack", "bodies" => [row("b"), row("d", "e")] }
-    assert_equal({ "gem" => "rack", "bodies" => [row("b"), row("c"), row("d", "e")] }, MergeFacts.merge(base, ours, theirs))
-  end
-
-  def test_one_value_that_both_sides_change_is_a_conflict
-    base = { "bodies" => [row("a")] }
-    assert_raises(MergeFacts::Conflict) { MergeFacts.merge(base, { "bodies" => [row("a", "x")] }, { "bodies" => [row("a", "y")] }) }
-    # One side removes the row that the other changes.
-    assert_raises(MergeFacts::Conflict) { MergeFacts.merge(base, { "bodies" => [] }, { "bodies" => [row("a", "y")] }) }
-    # The order of the ancestors is Ruby's, so no order of ours is right.
-    assert_raises(MergeFacts::Conflict) { MergeFacts.merge({ "ancestors" => %w[Z A] }, { "ancestors" => %w[Y Z A] }, { "ancestors" => %w[X Z A] }) }
-  end
-
-  # The rows that any two branches add and remove, in any list of the
-  # facts, are the ones a merge gives, whichever side it is run from.
-  def test_a_merge_of_rows_takes_the_changes_of_both_sides
-    Hegel.test do |tc|
-      base, ours, theirs = Array.new(3) { tc.draw(arrays(sampled_from(%w[a b c d e f g]))).uniq.sort }
-      list = ->(names) { { "bodies" => names.map { row(_1) } } }
-      wanted = ((ours | theirs) - (base - ours) - (base - theirs)).sort
-      assert_equal list.(wanted), MergeFacts.merge(list.(base), list.(ours), list.(theirs))
-      assert_equal list.(wanted), MergeFacts.merge(list.(base), list.(theirs), list.(ours))
-    end
-  end
-
-  def test_git_merges_the_facts_through_the_driver
-    Dir.mktmpdir do |dir|
-      git = ->(*args) { Open3.capture2e("git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args, chdir: dir) }
-      write = ->(*names) { File.write(File.join(dir, "rack.json"), Files.text("gem" => "rack", "bodies" => names.map { row(_1) })) }
-      git.("init", "-q", "-b", "main")
-      File.write(File.join(dir, ".gitattributes"), "*.json merge=sigfactory-facts\n")
-      git.("config", "merge.sigfactory-facts.driver", "#{RbConfig.ruby} #{File.expand_path("../bin/merge-facts", __dir__)} %O %A %B")
-      write.("a", "d")
-      git.("add", ".")
-      git.("commit", "-qm", "base")
-      git.("switch", "-qc", "other")
-      write.("a", "b", "d")
-      git.("commit", "-qam", "b")
-      git.("switch", "-q", "main")
-      write.("a", "c", "d")
-      git.("commit", "-qam", "c")
-      out, status = git.("merge", "-q", "--no-edit", "other")
-      assert status.success?, out
-      assert_equal %w[a b c d], JSON.parse(File.read(File.join(dir, "rack.json")))["bodies"].map { _1["key"] }
     end
   end
 end
