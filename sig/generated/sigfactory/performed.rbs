@@ -101,10 +101,26 @@ module Sigfactory
     # a mail gets. Any other call may be one.
     STEADY: Set[Symbol]
 
-    # The calls whose block runs while the app boots.
+    # What gives the class itself, so that code may keep it.
+    ITSELF: Set[Symbol]
+
+    # The namespaces, whose parts a class that includes one names by the last
+    # part alone.
+    NAMESPACES: Array[String]
+
+    # The files that Rails loads while the app boots. A template is a file of
+    # app/ that runs later.
+    BOOTED: Regexp
+
+    # The calls on Rails' own configuration whose block runs while the app
+    # boots, and the load hooks that have run once it has.
     BOOTS: Set[Symbol]
 
     HOOKS: Array[String]
+
+    # The constants whose lists are Ruby's own, so that the block of an
+    # iterator on one runs at once.
+    LISTS: Array[String]
 
     # What every class answers, so a method there may run on a job's class.
     ROOTS: Array[String]
@@ -204,6 +220,8 @@ module Sigfactory
 
       attr_reader opened(): Array[[ String, Integer ]]
 
+      attr_reader held(): Array[[ String, String ]]
+
       attr_reader mixed(): Array[[ Array[String], Array[String]? ]]
 
       attr_reader added(): Array[[ String, Array[String], Integer ]]
@@ -228,12 +246,12 @@ module Sigfactory
 
       attr_reader defines(): Set[Symbol]
 
-      def self.new: (Hash[[ Integer, String ], Array[Site]] sites, Array[[ String, Integer ]] handed, Array[Use] uses, Array[[ Integer, String ]] quiet, Array[[ String, Integer, Symbol ]] helped, Array[[ Integer, String, Symbol ]] stubbed, Array[[ String, Integer ]] strings, Array[[ String, Integer ]] codes, Array[Integer] performs, Array[[ String, Integer ]] opened, Array[[ Array[String], Array[String]? ]] mixed, Array[[ String, Array[String], Integer ]] added, Array[[ String, String ]] module_defs, Array[Integer] loose, Array[[ String, Integer, String, String ]] aimed, Array[[ String, Integer ]] lent, Set[String] built, Array[[ [ Integer, Symbol ], Integer ]] kept, Set[[ Integer, Symbol ]] passed, Array[String] valued, Array[[ String, String? ]] made, Set[Symbol] defines) -> instance
-                  | (sites: Hash[[ Integer, String ], Array[Site]], handed: Array[[ String, Integer ]], uses: Array[Use], quiet: Array[[ Integer, String ]], helped: Array[[ String, Integer, Symbol ]], stubbed: Array[[ Integer, String, Symbol ]], strings: Array[[ String, Integer ]], codes: Array[[ String, Integer ]], performs: Array[Integer], opened: Array[[ String, Integer ]], mixed: Array[[ Array[String], Array[String]? ]], added: Array[[ String, Array[String], Integer ]], module_defs: Array[[ String, String ]], loose: Array[Integer], aimed: Array[[ String, Integer, String, String ]], lent: Array[[ String, Integer ]], built: Set[String], kept: Array[[ [ Integer, Symbol ], Integer ]], passed: Set[[ Integer, Symbol ]], valued: Array[String], made: Array[[ String, String? ]], defines: Set[Symbol]) -> instance
+      def self.new: (Hash[[ Integer, String ], Array[Site]] sites, Array[[ String, Integer ]] handed, Array[Use] uses, Array[[ Integer, String ]] quiet, Array[[ String, Integer, Symbol ]] helped, Array[[ Integer, String, Symbol ]] stubbed, Array[[ String, Integer ]] strings, Array[[ String, Integer ]] codes, Array[Integer] performs, Array[[ String, Integer ]] opened, Array[[ String, String ]] held, Array[[ Array[String], Array[String]? ]] mixed, Array[[ String, Array[String], Integer ]] added, Array[[ String, String ]] module_defs, Array[Integer] loose, Array[[ String, Integer, String, String ]] aimed, Array[[ String, Integer ]] lent, Set[String] built, Array[[ [ Integer, Symbol ], Integer ]] kept, Set[[ Integer, Symbol ]] passed, Array[String] valued, Array[[ String, String? ]] made, Set[Symbol] defines) -> instance
+                  | (sites: Hash[[ Integer, String ], Array[Site]], handed: Array[[ String, Integer ]], uses: Array[Use], quiet: Array[[ Integer, String ]], helped: Array[[ String, Integer, Symbol ]], stubbed: Array[[ Integer, String, Symbol ]], strings: Array[[ String, Integer ]], codes: Array[[ String, Integer ]], performs: Array[Integer], opened: Array[[ String, Integer ]], held: Array[[ String, String ]], mixed: Array[[ Array[String], Array[String]? ]], added: Array[[ String, Array[String], Integer ]], module_defs: Array[[ String, String ]], loose: Array[Integer], aimed: Array[[ String, Integer, String, String ]], lent: Array[[ String, Integer ]], built: Set[String], kept: Array[[ [ Integer, Symbol ], Integer ]], passed: Set[[ Integer, Symbol ]], valued: Array[String], made: Array[[ String, String? ]], defines: Set[Symbol]) -> instance
 
-      def self.members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :opened, :mixed, :added, :module_defs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines ]
+      def self.members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :opened, :held, :mixed, :added, :module_defs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines ]
 
-      def members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :opened, :mixed, :added, :module_defs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines ]
+      def members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :opened, :held, :mixed, :added, :module_defs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines ]
     end
 
     @records: Hash[String, Set[String]]
@@ -583,8 +601,34 @@ module Sigfactory
     # @rbs call: Prism::CallNode
     # @rbs block: Prism::BlockNode
     # @rbs frame: Frame
-    # : (Prism::CallNode, Prism::BlockNode, Frame) -> Frame
-    def in_block: (Prism::CallNode, Prism::BlockNode, Frame) -> Frame
+    # @rbs path: String
+    # : (Prism::CallNode, Prism::BlockNode, Frame, String) -> Frame
+    def in_block: (Prism::CallNode, Prism::BlockNode, Frame, String) -> Frame
+
+    # Whether the block runs at once, or while the app boots. A method of the
+    # app may keep the block of a call by any of these names, so it counts only
+    # on what is Ruby's or Rails' own.
+    # @rbs call: Prism::CallNode
+    # @rbs path: String
+    # : (Prism::CallNode, String) -> bool
+    def at_once?: (Prism::CallNode, String) -> bool
+
+    # Whether the call gives a block to a load hook that ran while the app
+    # booted.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def hooked?: (Prism::CallNode) -> bool
+
+    # Whether the block of a load hook keeps the class that it runs on.
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def keeps_self?: (Prism::CallNode) -> bool
+
+    # The classes that a value may hold: the constants in it that are no
+    # receiver.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def named_in: (Prism::Node) -> Array[Prism::Node]
 
     # A name that a call by a name may reach the arguments of a job with.
     # @rbs node: Prism::SymbolNode | Prism::StringNode
@@ -628,11 +672,12 @@ module Sigfactory
     # : (String, Frame) -> bool
     def boot?: (String, Frame) -> bool
 
-    # The name of a class that code opens: its last part, and Active Record's
-    # own in full, since every library has a Base.
+    # The name of a class that code opens: its last part, and Base for any
+    # part of Active Record, since a record comes back through many of them.
     # @rbs node: Prism::Node?
-    # : (Prism::Node?) -> String
-    def opened_name: (Prism::Node?) -> String
+    # @rbs frame: Frame
+    # : (Prism::Node?, Frame) -> String
+    def opened_name: (Prism::Node?, Frame) -> String
 
     # A change of what Active Job and Action Mailer hand on.
     # @rbs path: String
@@ -647,6 +692,14 @@ module Sigfactory
     # @rbs frame: Frame
     # : (Prism::Node, Prism::Node?, Frame) -> bool
     def steady?: (Prism::Node, Prism::Node?, Frame) -> bool
+
+    # Whether code that runs at the boot keeps the class as a value, so that
+    # later code may change it under another name.
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    # @rbs frame: Frame
+    # : (Prism::Node, Prism::Node?, Frame) -> bool
+    def kept?: (Prism::Node, Prism::Node?, Frame) -> bool
 
     # Whether the constant is a class that the code gives other methods.
     # @rbs node: Prism::Node
@@ -663,12 +716,13 @@ module Sigfactory
     # What a call that gives a class or an object a method says, but for the
     # ones in the body of a class, which the booted app shows.
     # @rbs node: Prism::CallNode
+    # @rbs how: Symbol
     # @rbs given: Array[Prism::Node]
     # @rbs frame: Frame
     # @rbs path: String
     # @rbs found: Text
-    # : (Prism::CallNode, Array[Prism::Node], Frame, String, Text) -> void
-    def adds: (Prism::CallNode, Array[Prism::Node], Frame, String, Text) -> void
+    # : (Prism::CallNode, Symbol, Array[Prism::Node], Frame, String, Text) -> void
+    def adds: (Prism::CallNode, Symbol, Array[Prism::Node], Frame, String, Text) -> void
 
     # @rbs node: Prism::CallNode
     # @rbs parent: Prism::Node?
@@ -678,6 +732,17 @@ module Sigfactory
     # @rbs found: Text
     # : (Prism::CallNode, Prism::Node?, Frame, String, bool, Text) -> void
     def called: (Prism::CallNode, Prism::Node?, Frame, String, bool, Text) -> void
+
+    # Whether a call of `with` may write the list of a job: Ruby's own calls
+    # the writer of each keyword.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def sets?: (Prism::CallNode) -> bool
+
+    # Whether the chain of calls starts from a stub.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def stubs?: (Prism::Node?) -> bool
 
     # @rbs node: Prism::LocalVariableReadNode | Prism::LocalVariableWriteNode
     # @rbs frame: Frame

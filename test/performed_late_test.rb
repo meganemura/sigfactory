@@ -32,6 +32,11 @@ class PerformedLateTest < Minitest::Test
     ["Crate.define_singleton_method(:find) { |*| any }", %w[PackJob PackMailer]],
     ["Crate.singleton_class.prepend(Wide)", %w[PackJob PackMailer]],
     ["PackMailer.singleton_class.define_method(:packed) { |*| any }", %w[CrateJob PackJob]],
+    ["ActiveRecord::Relation.prepend(Wide)", %w[PackJob PackMailer]],
+    ["def (ActiveRecord::Core::ClassMethods).find(*) = any", %w[PackJob PackMailer]],
+    ["def any.find(*) = 1", []],
+    ["any.with(arguments: [\"wide\"]) { |job| job.perform_now }", []],
+    ["any.with(**any)", []],
     ["def Crate.find(*) = any", %w[PackJob PackMailer]],
     ["ApplicationRecord.extend(Wide)", %w[PackJob PackMailer]],
     ["Crate.public_send(:extend, Wide)", %w[PackJob PackMailer]]
@@ -55,7 +60,9 @@ class PerformedLateTest < Minitest::Test
     "Crate.where(id: 1).find_each { |crate| crate.save }",
     "any.extend(Wide)",
     "Crate.public_send(:recent)",
-    "any.tagged(perform: 1)"
+    "any.tagged(perform: 1)",
+    "any.with(size: 1)",
+    "PackMailer.with(arguments: 1).packed(1).deliver_later"
   ].freeze
 
   def test_a_plain_use_keeps_the_types
@@ -83,6 +90,35 @@ class PerformedLateTest < Minitest::Test
     end
   end
 
+  # Each block and file looks like one of the boot, and may run later.
+  def test_what_only_looks_like_the_boot
+    sender = { "app/models/sender.rb" => format(SENDER, "") }
+    change = "ActiveJob::Base.prepend(Wide)"
+    ["Parcel.configure { #{change} }", "Parcel.setup { #{change} }", "Parcel.to_prepare { #{change} }", "Parcel.all.each { #{change} }", "each { #{change} }",
+     "ActiveSupport.on_load(:parcel) { #{change} }", "Rails.application.config.to_prepare { Parcel.configure { #{change} } }", "configure { #{change} }"].each do |line|
+      assert_empty types(sender.merge("config/initializers/odd.rb" => "#{line}\n")).compact, line
+    end
+    ["config/late/wide.rb", "lib/wide.rb", "app/views/crates/wide.html.erb.rb"].each { |path| assert_empty types(sender.merge(path => "#{change}\n")).compact, path }
+    ["Rails.application.configure { #{change} }", "config.after_initialize { #{change} }", "[1].each { #{change} }", "Dir.glob(\"*\").each { #{change} }",
+     "ActiveSupport::Reloader.to_prepare { #{change} }", "ActiveSupport.on_load(:parcel) { include Parcel }"].each do |line|
+      assert_equal TYPED, types(sender.merge("config/initializers/odd.rb" => "#{line}\n")), line
+    end
+  end
+
+  # Later code changes a class through any constant that holds it.
+  def test_a_class_that_the_boot_keeps_under_another_name
+    sender = { "app/models/sender.rb" => format(SENDER, "HELD.define_singleton_method(:find) { |*| 1 }") }
+    ["HELD = ActiveJob::Base", "HELD = [ActiveJob::Arguments]", "HELD = ActiveJob::Base.singleton_class", "Parcel.base = ActiveJob::Base", "ActiveJob::Base.tap { |base| HELD = base }",
+     "ActiveSupport.on_load(:active_job) { HELD = self }", "ActiveSupport.on_load(:active_job) { |base| Parcel.base = base }", "module ActiveJob\n  class Base\n    HELD = self\n  end\nend",
+     "include ActiveJob", "HELD = GlobalID::Locator"].each do |line|
+      assert_empty types(sender.merge("config/initializers/odd.rb" => "#{line}\n")).compact, line
+    end
+    ["HELD = Crate", "OTHER = Crate\nHELD = OTHER", "HELD = ApplicationRecord.itself", "HELD = ActiveRecord::Base", "HELD ||= Crate"].each do |line|
+      assert_equal TYPED.slice("PackJob", "PackMailer"), types(sender.merge("config/initializers/odd.rb" => "#{line}\n")).compact, line
+    end
+    ["HELD = Parcel", "OTHER = Crate", "HELD = Crate.new"].each { |line| assert_equal TYPED, types(sender.merge("config/initializers/odd.rb" => "#{line}\n")), line }
+  end
+
   # A bare call in what every class answers may run on the class of a job.
   def test_a_bare_call_in_what_every_class_answers_counts_for_every_job
     sender = { "app/models/sender.rb" => format(SENDER, "") }
@@ -102,6 +138,10 @@ class PerformedLateTest < Minitest::Test
     single = "module Widens\n  def widen = perform_later(\"wide\")\nend\nParcel.singleton_class.prepend(Widens)\n"
     assert_equal TYPED, types(sender.merge("lib/widen.rb" => single), [bare("perform_later", "lib/widen.rb")])
     assert_equal TYPED.slice("PackMailer"), types(sender.merge("lib/widen.rb" => single.sub("Parcel", "PackJob")), [bare("perform_later", "lib/widen.rb")]).compact
+    plain = "module Widens\n  def widen = perform_later(\"wide\")\nend\n"
+    ["Module.include(*[Widens])", "Module.include(any)", "Class.send(:include, Widens)", "Object.public_send(:include, *[Widens])", "class Module\n  include(*[Widens])\nend"].each do |line|
+      assert_empty types(sender.merge("lib/widen.rb" => plain + line), [bare("perform_later", "lib/widen.rb")]).compact.except("PackMailer"), line
+    end
     other = "class Parcel\n  def widen = perform_later(\"wide\")\nend\n"
     assert_equal TYPED, types(sender.merge("lib/widen.rb" => other), [bare("perform_later", "lib/widen.rb")])
   end

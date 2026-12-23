@@ -114,9 +114,25 @@ module Sigfactory
                               unregister_observer rescue_from serializers serialize deserialize execute new perform_later perform_now locate locate_signed
                               locate_many locate_many_signed fetch parse find create name subclasses descendants nil? == < <= ===]].to_set.freeze #: Set[Symbol]
 
-    # The calls whose block runs while the app boots.
-    BOOTS = %i[to_prepare after_initialize on_load configure setup].to_set.freeze #: Set[Symbol]
-    HOOKS = %w[active_job action_mailer active_record].freeze #: Array[String]
+    # What gives the class itself, so that code may keep it.
+    ITSELF = %i[tap then yield_self itself dup clone].to_set.freeze #: Set[Symbol]
+
+    # The namespaces, whose parts a class that includes one names by the last
+    # part alone.
+    NAMESPACES = %w[ActiveJob ActionMailer AbstractController GlobalID].freeze #: Array[String]
+
+    # The files that Rails loads while the app boots. A template is a file of
+    # app/ that runs later.
+    BOOTED = %r{\A(?:app/(?:[^/]+/)*[^/.]+|config/(?:application|environment|boot)|config/(?:environments|initializers)/(?:[^/]+/)*[^/]+)\.rb\z} #: Regexp
+
+    # The calls on Rails' own configuration whose block runs while the app
+    # boots, and the load hooks that have run once it has.
+    BOOTS = %i[to_prepare before_configuration before_initialize before_eager_load after_initialize on_load configure].to_set.freeze #: Set[Symbol]
+    HOOKS = %w[active_job action_mailer active_record before_configuration before_initialize before_eager_load after_initialize].freeze #: Array[String]
+
+    # The constants whose lists are Ruby's own, so that the block of an
+    # iterator on one runs at once.
+    LISTS = %w[Dir Rails ENV].freeze #: Array[String]
 
     # What every class answers, so a method there may run on a job's class.
     ROOTS = %w[Class Module Object Kernel BasicObject].freeze #: Array[String]
@@ -178,6 +194,7 @@ module Sigfactory
       :codes, #: Array[[String, Integer]] -- the capitalized words that a longer string holds where code names a class
       :performs, #: Array[Integer] -- the lines where a call takes `perform` as the name of a method
       :opened, #: Array[[String, Integer]] -- a class that code changes after the boot
+      :held, #: Array[[String, String]] -- a constant, with a class that the text puts in it
       :mixed, #: Array[[Array[String], Array[String]?]] -- a module, with the class or module that a call after its body mixes it into, nil where the text does not say, each by the names it may have there, innermost first
       :added, #: Array[[String, Array[String], Integer]] -- "module" or "method", and which one, that a call puts on an object the text does not show
       :module_defs, #: Array[[String, String]] -- a module, and a method it defines
@@ -262,6 +279,12 @@ module Sigfactory
       @others = unread.to_h { |path, text| [path, scan(path, text)] } #: Hash[String, Text]
       every = @texts.merge(@others)
       @opened = every.flat_map { |path, text| text.opened.map { |name, line| [name, "#{path}:#{line}"] } }.reverse.to_h #: Hash[String, String]
+      # A class that another constant holds is changed through that one too.
+      held = every.values.flat_map(&:held)
+      spread(held.map { |constant, klass| [klass, constant] }, @opened.keys.to_set).each do |klass|
+        by, = held.find { |constant, one| one == klass && @opened.key?(constant) }
+        @opened[klass] ||= @opened.fetch(by.to_s, @opened.values.first.to_s)
+      end
       @records = records.reject { |_, names| @opened.key?("ActiveRecord::Base") || names.any? { |name| @opened.key?(name) } }
       mixed = every.values.flat_map(&:mixed).map { |name, host| [known(name), host && known(host)] } #: Array[[String, String?]]
       @rooted = spread(mixed, ROOTS.to_set) | ROOTS
@@ -717,7 +740,7 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     #: (Array[Parameters::Call]) -> Hash[[String, String?], String]
     def changed(calls)
-      types = calls.select { _1.name.start_with?("arguments") }.group_by { [_1.path, _1.line] }
+      types = calls.select { _1.name.start_with?("arguments") || _1.name == "with" }.group_by { [_1.path, _1.line] }
       found = {} #: Hash[[String, String?], String]
       @texts.each_value do |text|
         text.uses.each do |use|
@@ -743,7 +766,7 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     #: (Array[Parameters::Call]) -> String?
     def remade(calls)
-      types = calls.select { _1.name.start_with?("arguments") }.group_by { [_1.path, _1.line] }
+      types = calls.select { _1.name.start_with?("arguments") || _1.name == "with" }.group_by { [_1.path, _1.line] }
       @texts.each do |path, text|
         use = text.uses.find { |use| use.owner ? DELIVERS.include?(use.owner) : delivers?(types.fetch([path, use.line], [])) }
         return "#{path}:#{use.line} #{use.kind} the arguments of a job, which may be a delivery" if use
@@ -877,9 +900,9 @@ module Sigfactory
     # @rbs text: String
     #: (String, String) -> Text
     def scan(path, text)
-      found = Text.new(sites: {}, handed: [], uses: [], quiet: [], helped: [], stubbed: [], strings: [], codes: [], performs: [], opened: [], mixed: [], added: [], module_defs: [], loose: [], aimed: [], lent: [], built: Set.new, kept: [], passed: Set.new, valued: [], made: [], defines: Set.new)
+      found = Text.new(sites: {}, handed: [], uses: [], quiet: [], helped: [], stubbed: [], strings: [], codes: [], performs: [], opened: [], held: [], mixed: [], added: [], module_defs: [], loose: [], aimed: [], lent: [], built: Set.new, kept: [], passed: Set.new, valued: [], made: [], defines: Set.new)
       # A text with none of these words says nothing here.
-      return found unless text.match?(/perform|arguments|new\b|enqueue|receive|stubs|expects|Active|GlobalID|delivery_job|instance_values|include|extend|prepend|define_|alias_method|singleton|class_e|module_e|instance_e|def \(?(?:::)?[A-Z]/) || SOURCES.any? { text.include?(_1.to_s) } ||
+      return found unless text.match?(/perform|\b[A-Z]\w*\s*(?:\|\|)?=(?![=~>])|arguments|new\b|enqueue|receive|stubs|expects|Active|GlobalID|delivery_job|instance_values|include|extend|prepend|define_|alias_method|singleton|class_e|module_e|instance_e|with\b|def \(|def (?:::)?[A-Za-z_]\w*\./) || SOURCES.any? { text.include?(_1.to_s) } ||
                           @last.keys.any? { text.include?(_1) } || @mixed_names.any? { text.include?(_1) } || @mailers.any? { text.include?(_1.name) }
 
       walk(Prism.parse(text).value, nil, Frame.new(nesting: [], kind: "top", me: false, body: true, block: false, own: false, late: false, jobs: [], call: nil, to: nil, scopes: []), path, text.include?("and_wrap_original"), found)
@@ -906,7 +929,7 @@ module Sigfactory
           found.uses << late(path, line)
         end
         # A file that the boot leaves out may open a class of the app again.
-        found.opened << [last(name), line] if !boot?(path, frame) && node.body && node.body.slice.scan(/\bdef (?:self\.)?([a-z_]\w*[!?=]?)/).any? { |word,| BETWEEN.include?(word) }
+        found.opened << [opened_name(node.constant_path, frame), line] if !boot?(path, frame) && node.body && node.body.slice.scan(/\bdef (?:self\.)?([a-z_]\w*[!?=]?)/).any? { |word,| BETWEEN.include?(word) }
         inner = inner.with(late: frame.late)
         walk(node.superclass, node, frame, path, wraps, found) if node.is_a?(Prism::ClassNode) && node.superclass && !constant?(node.superclass)
         walk(node.body, node, inner, path, wraps, found) if node.body
@@ -919,14 +942,19 @@ module Sigfactory
         held = node.receiver
         held = held.body if held.is_a?(Prism::ParenthesesNode)
         held = held.body.first if held.is_a?(Prism::StatementsNode)
-        found.opened << [opened_name(held), line] if constant?(held) && !boot?(path, frame)
+        found.opened << [opened_name(held, frame), line] if constant?(held) && !boot?(path, frame)
+        found.added << ["method", [node.name.to_s], line] if held && !constant?(held) && !held.is_a?(Prism::SelfNode) && !boot?(path, frame)
         frame = frame.with(late: true, me: frame.kind != "top" && frame.body && node.receiver.nil?, body: false, block: frame.block, jobs: [], call: nil)
+      when Prism::ConstantWriteNode, Prism::ConstantPathWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantPathOrWriteNode
+        to = node.is_a?(Prism::ConstantPathWriteNode) || node.is_a?(Prism::ConstantPathOrWriteNode) ? last(node.target.slice) : node.name.to_s
+        named_in(node.value).each { |one| found.held << [to, opened_name(one, frame)] }
       when Prism::ConstantReadNode, Prism::ConstantPathNode
         constant(node, parent, frame, path, found)
         node.compact_child_nodes.each { walk(_1, node, frame, path, wraps, found) unless constant?(_1) }
         return
       when Prism::SelfNode
         receives = parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node)
+        found.uses << late(path, line) if !receives && frame.kind != "top" && frame.body && HOLDERS.match?(frame.nesting.join("::")) && !parent.is_a?(Prism::SingletonClassNode) && !parent.is_a?(Prism::DefNode)
         plain = receives || parent.is_a?(Prism::SingletonClassNode) || parent.is_a?(Prism::DefNode)
         found.lent << ["::#{frame.nesting.join("::")}", line] if frame.me && !plain
         found.handed << [last(frame.nesting.last.to_s), line] if frame.kind != "top" && !frame.me && !plain && @home_names.include?(last(frame.nesting.last.to_s))
@@ -956,7 +984,7 @@ module Sigfactory
         block = node.block
         node.compact_child_nodes.each do |child|
           if child.equal?(block) && block.is_a?(Prism::BlockNode)
-            walk(child, node, in_block(node, block, frame), path, wraps, found)
+            walk(child, node, in_block(node, block, frame, path), path, wraps, found)
           else
             walk(child, node, child.equal?(node.arguments) ? frame.with(call: node.name, to: (to = job_of(node.receiver)) ? last(to) : frame.to) : frame.with(call: nil), path, wraps, found)
           end
@@ -977,8 +1005,9 @@ module Sigfactory
     # @rbs call: Prism::CallNode
     # @rbs block: Prism::BlockNode
     # @rbs frame: Frame
-    #: (Prism::CallNode, Prism::BlockNode, Frame) -> Frame
-    def in_block(call, block, frame)
+    # @rbs path: String
+    #: (Prism::CallNode, Prism::BlockNode, Frame, String) -> Frame
+    def in_block(call, block, frame, path)
       plain = frame.me && PLAIN_BLOCKS.include?(call.name)
       jobs = frame.jobs
       if CALLBACKS.include?(call.name) && call.receiver.nil? && frame.body && frame.kind == "class"
@@ -988,7 +1017,70 @@ module Sigfactory
       end
       plainly = PLAIN_BLOCKS.include?(call.name)
       own = frame.own || (!plainly && constant?(call.receiver) && @last.key?(last(call.receiver&.slice.to_s)))
-      frame.with(own: own, late: frame.late || !(plainly || BOOTS.include?(call.name) || ON_CLASS.include?(call.name)), me: plain, body: false, block: frame.block || !PLAIN_BLOCKS.include?(call.name), jobs: jobs, call: nil)
+      frame.with(own: own, late: frame.late || !at_once?(call, path), me: plain, body: false, block: frame.block || !PLAIN_BLOCKS.include?(call.name), jobs: jobs, call: nil)
+    end
+
+    # Whether the block runs at once, or while the app boots. A method of the
+    # app may keep the block of a call by any of these names, so it counts only
+    # on what is Ruby's or Rails' own.
+    # @rbs call: Prism::CallNode
+    # @rbs path: String
+    #: (Prism::CallNode, String) -> bool
+    def at_once?(call, path)
+      root = innermost(call.receiver)
+      name = last(root&.slice.to_s) if constant?(root)
+      return !call.receiver.nil? if ON_CLASS.include?(call.name)
+      if PLAIN_BLOCKS.include?(call.name)
+        return LISTS.include?(name.to_s) || root.is_a?(Prism::ArrayNode) || root.is_a?(Prism::HashNode) || root.is_a?(Prism::ParenthesesNode) || root.is_a?(Prism::IntegerNode)
+      end
+      return false unless BOOTS.include?(call.name)
+      return true if %w[Rails Application Reloader].include?(name.to_s)
+      return hooked?(call) if call.name == :on_load
+
+      path.start_with?("config/") && root.is_a?(Prism::CallNode) && root.name == :config && root.receiver.nil?
+    end
+
+    # Whether the call gives a block to a load hook that ran while the app
+    # booted.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def hooked?(call)
+      hook = call.arguments&.arguments&.first
+      constant?(call.receiver) && last(call.receiver&.slice.to_s) == "ActiveSupport" && hook.is_a?(Prism::SymbolNode) && HOOKS.include?(hook.unescaped)
+    end
+
+    # Whether the block of a load hook keeps the class that it runs on.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def keeps_self?(call)
+      block = call.block
+      return !block.nil? unless block.is_a?(Prism::BlockNode)
+
+      given = block.parameters.is_a?(Prism::BlockParametersNode) ? block.parameters.parameters&.requireds.to_a : [] #: Array[Prism::Node]
+      names = given.filter_map { _1.name if _1.is_a?(Prism::RequiredParameterNode) } #: Array[Symbol]
+      left = [[block.body, nil]] #: Array[[Prism::Node?, Prism::Node?]]
+      until left.empty?
+        node, parent = left.pop
+        next unless node
+
+        own = node.is_a?(Prism::SelfNode) || (node.is_a?(Prism::LocalVariableReadNode) && names.include?(node.name)) || node.is_a?(Prism::ItLocalVariableReadNode)
+        return true if own && !(parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !ITSELF.include?(parent.name)) && !parent.is_a?(Prism::SingletonClassNode) && !parent.is_a?(Prism::DefNode)
+
+        node.compact_child_nodes.each { left << [_1, node] }
+      end
+      false
+    end
+
+    # The classes that a value may hold: the constants in it that are no
+    # receiver.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def named_in(node)
+      return [node] if constant?(node)
+      return [] if node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)
+
+      left = node.receiver if node.is_a?(Prism::CallNode) && !KEEPS.include?(node.name) && !%i[singleton_class freeze].include?(node.name)
+      node.compact_child_nodes.flat_map { |child| child.equal?(left) ? [] : named_in(child) }
     end
 
     # A name that a call by a name may reach the arguments of a job with.
@@ -1044,8 +1136,9 @@ module Sigfactory
       name = node.name.to_s
       unless boot?(path, frame)
         found.uses << late(path, node.location.start_line) if RAILS.match?(node.slice) && !steady?(node, parent, frame)
-        found.opened << [opened_name(node), node.location.start_line] if opens?(node, parent)
+        found.opened << [opened_name(node, frame), node.location.start_line] if opens?(node, parent)
       end
+      found.uses << late(path, node.location.start_line) if RAILS.match?(node.slice) && boot?(path, frame) && kept?(node, parent, frame)
       if @mixed_names.include?(name)
         read = parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !Parameters::BY_NAME.include?(parent.name.to_s)
         found.valued << name unless read || frame.call == :include || frame.call == :prepend || parent.is_a?(Prism::ConstantPathNode)
@@ -1066,15 +1159,16 @@ module Sigfactory
     # @rbs path: String
     # @rbs frame: Frame
     #: (String, Frame) -> bool
-    def boot?(path, frame) = !frame.late && path.start_with?("config/", "app/")
+    def boot?(path, frame) = !frame.late && path.match?(BOOTED)
 
-    # The name of a class that code opens: its last part, and Active Record's
-    # own in full, since every library has a Base.
+    # The name of a class that code opens: its last part, and Base for any
+    # part of Active Record, since a record comes back through many of them.
     # @rbs node: Prism::Node?
-    #: (Prism::Node?) -> String
-    def opened_name(node)
+    # @rbs frame: Frame
+    #: (Prism::Node?, Frame) -> String
+    def opened_name(node, frame)
       name = node&.slice.to_s.delete_prefix("::")
-      name == "ActiveRecord::Base" ? name : last(name)
+      name.start_with?("ActiveRecord::") || frame.nesting.first.to_s.match?(/\AActiveRecord(?:::|\z)/) ? "ActiveRecord::Base" : last(name)
     end
 
     # A change of what Active Job and Action Mailer hand on.
@@ -1097,6 +1191,20 @@ module Sigfactory
       when Prism::WhenNode, Prism::RescueNode, Prism::DefinedNode then return true
       end
       !frame.call.nil? && (HELPERS.include?(frame.call) || CALLBACKS.include?(frame.call) || %i[include extend prepend == === < <= rescue_from].include?(frame.call))
+    end
+
+    # Whether code that runs at the boot keeps the class as a value, so that
+    # later code may change it under another name.
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    # @rbs frame: Frame
+    #: (Prism::Node, Prism::Node?, Frame) -> bool
+    def kept?(node, parent, frame)
+      return true if NAMESPACES.include?(node.slice.delete_prefix("::")) && %i[include extend prepend].include?(frame.call)
+      return ITSELF.include?(parent.name) if parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node)
+      return false if parent.is_a?(Prism::SingletonClassNode) || parent.is_a?(Prism::DefNode) || parent.is_a?(Prism::ParenthesesNode) || parent.is_a?(Prism::StatementsNode)
+
+      !steady?(node, parent, frame)
     end
 
     # Whether the constant is a class that the code gives other methods.
@@ -1129,12 +1237,13 @@ module Sigfactory
     # What a call that gives a class or an object a method says, but for the
     # ones in the body of a class, which the booted app shows.
     # @rbs node: Prism::CallNode
+    # @rbs how: Symbol
     # @rbs given: Array[Prism::Node]
     # @rbs frame: Frame
     # @rbs path: String
     # @rbs found: Text
-    #: (Prism::CallNode, Array[Prism::Node], Frame, String, Text) -> void
-    def adds(node, given, frame, path, found)
+    #: (Prism::CallNode, Symbol, Array[Prism::Node], Frame, String, Text) -> void
+    def adds(node, how, given, frame, path, found)
       line = node.location.start_line
       own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
       holder = frame.nesting.last && last(frame.nesting.last.to_s)
@@ -1147,7 +1256,9 @@ module Sigfactory
       # A module on the class of a job runs its bare calls there.
       host = ROOTS.first(1) if constant?(on) && @home_names.include?(last(on&.slice.to_s))
       found.opened << [holder, line] if own && holder && !frame.body && !frame.block && !boot?(path, frame)
-      if %i[include extend prepend].include?(node.name)
+      if %i[include extend prepend].include?(how)
+        # A module that the text does not name may be any one of the app.
+        found.uses << late(path, line) if given.any? { !constant?(_1) } && host && ROOTS.include?(last(host.first.to_s))
         given.each do |each|
           next unless constant?(each)
 
@@ -1179,7 +1290,18 @@ module Sigfactory
       if ADDS.include?(node.name) && !frame.body && @home_names.include?(last(frame.nesting.last.to_s)) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
         found.handed << [last(frame.nesting.last.to_s), line]
       end
-      adds(node, given, frame, path, found) if ADDS.include?(node.name)
+      how, *rest = given if Parameters::IMMEDIATE.include?(name)
+      sent = how.unescaped.to_sym if how.is_a?(Prism::SymbolNode) || how.is_a?(Prism::StringNode)
+      if ADDS.include?(node.name) then adds(node, node.name, given, frame, path, found)
+      elsif sent && ADDS.include?(sent) then adds(node, sent, rest.to_a, frame, path, found)
+      end
+      if node.name == :singleton_class && RAILS.match?(node.receiver&.slice.to_s) && !(parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node))
+        found.uses << late(path, line)
+      end
+      found.uses << late(path, line) if node.name == :on_load && hooked?(node) && keeps_self?(node)
+      if name == "with" && !constant?(node.receiver) && sets?(node)
+        found.uses << use(path, line, job?(node.receiver, frame) ? frame : frame.with(kind: "other"), "may change", nil)
+      end
       found.uses << late(path, line) if name == "instance_values" || (name == "delivery_job=" && !boot?(path, frame))
       if name == "on_load" && frame.late && (hook = given.first).is_a?(Prism::SymbolNode) && HOOKS.include?(hook.unescaped)
         found.uses << late(path, line)
@@ -1220,6 +1342,29 @@ module Sigfactory
         held: (node.receiver.slice if node.receiver.is_a?(Prism::InstanceVariableReadNode)))
       (found.sites[key] ||= []) << site
     end
+
+    # Whether a call of `with` may write the list of a job: Ruby's own calls
+    # the writer of each keyword.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def sets?(node)
+      return false if stubs?(node.receiver)
+
+      words = node.arguments&.arguments&.last
+      return false unless words.is_a?(Prism::KeywordHashNode)
+
+      words.elements.any? do |each|
+        next true if each.is_a?(Prism::AssocSplatNode)
+
+        key = each.key
+        !key.is_a?(Prism::SymbolNode) || %w[arguments serialized_arguments].include?(key.unescaped)
+      end
+    end
+
+    # Whether the chain of calls starts from a stub.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def stubs?(node) = node.is_a?(Prism::CallNode) && (STUBS.include?(node.name) || stubs?(node.receiver))
 
     # @rbs node: Prism::LocalVariableReadNode | Prism::LocalVariableWriteNode
     # @rbs frame: Frame
