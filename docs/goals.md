@@ -20,7 +20,7 @@ Ruby code often knows what a value must do before it knows what the value is. So
 | Interface | An interface that names methods and no class | What every value there must answer |
 | `untyped` | `untyped`, with its reason | Nothing yet |
 
-A move down the table loses knowledge, and a move up needs evidence. An interface is a true statement and not a weaker class: it counts as its own step and never as a class. `void`, `bool`, and the other forms that say how a value is used are counted apart from the three steps. An empty or trivially wide statement, written only so that a place does not count as `untyped`, is forbidden as a wrong type is.
+A move down the table loses knowledge, and a move up needs evidence. An interface is a true statement and not a weaker class: it counts as its own step and never as a class. `void`, `bool`, and the other forms that say how a value is used are counted apart from the three steps. An empty or trivially wide statement, written only so that a place does not count as `untyped`, is forbidden as a wrong type is. `top` is written for one kind of place alone: a parameter where every read in the body was followed and the body asks nothing of the value, as `formal` in `def greeting(formal) = formal ? "Good evening" : "Hi"`. No narrower demand on the callers is true there. Where the body calls only what every object answers, as `"Dear #{name},"` calls `to_s` on `name`, the interface of those methods is written. Both are counted apart from the three steps, and a parameter that nobody could follow stays `untyped`.
 
 The third goal does not move the second. A rename needs to know every call that reaches a method, and an interface does not say which class a receiver is. The 90% is measured as before.
 
@@ -52,7 +52,7 @@ Two things never give a type:
 - running the application's tests, or watching it run in production;
 - a rule that asks the application to be written another way.
 
-How a body uses a value says what the value needs, and never which class it is. "It calls `downcase`, so it is a String" is a guess and is never written. "Every run of this body calls `downcase` on it" is a fact about the body, and sigfactory may write it as an interface on the parameter: a demand on the callers that names no class and gives no other value a type. Where every run only hands the value on, unchanged, to a place whose type is known, as `def generate!(scope:) = create!(scope: scope)` does, the demand on the callers is the type of that place. It gives no other value a type. A class that happens to have every method the body calls may be shown to a person as a question, and is never written as a type.
+How a body uses a value says what the value needs, and never which class it is. "It calls `downcase`, so it is a String" is a guess and is never written. "Every run of this body calls `downcase` on it" is a fact about the body, and sigfactory may write it as an interface on the parameter: a demand on the callers that names no class and gives no other value a type. Where every run only hands the value on, unchanged, to a place whose type is known, as `def generate!(scope:) = create!(scope: scope)` does, the demand on the callers is the type of that place. It gives no other value a type. Where `initialize` only keeps the value, and every run of a public method of the object calls a method on it, as `from_address` does with `@env["MAILER_FROM_ADDRESS"]`, the interface says what the object needs. That is a weaker statement, since an object can be made with another value and never used. So it is counted in a row of its own, and it never refuses a call. A class that happens to have every method the body calls may be shown to a person as a question, and is never written as a type.
 
 ## The ideal
 
@@ -127,7 +127,7 @@ The same run measures the ordinary rename and a second rename with the checked t
 
 ### Goal 3. As little `untyped` as is true
 
-`slots.rb` counts the places in the application's own code that can hold a type: a method's result, a parameter, an instance variable. Each place is at one step: class, interface, or `untyped`. Report the three counts side by side, per kind of place, and never add the first two into one share: a place at the interface step still has a cause that keeps its class unknown, and that cause stays in the list. A place whose written form says only how the value is used, such as `void`, is counted apart.
+`slots.rb` counts the places in the application's own code that can hold a type: a method's result, a parameter, an instance variable. Each place is at one step: class, interface, or `untyped`. Report the three counts side by side, per kind of place, and never add the first two into one share: a place at the interface step still has a cause that keeps its class unknown, and that cause stays in the list. A place whose written form says only how the value is used, such as `void`, is counted apart, and so is a parameter that takes any value. The count of those parameters is shown per application beside the three steps, and a change that adds some says how many.
 
 Progress is a place that moves up a step with its evidence. A place that moves down a step because a wrong statement was found is also progress, toward the first goal. No gate is set for this measure yet.
 
