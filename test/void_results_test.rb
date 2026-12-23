@@ -335,6 +335,25 @@ class VoidResultsTest < Minitest::Test
     ].each { |text| assert controller("", texts: use.merge("c.rb" => text)), text }
   end
 
+  # A block or a method that another class wrote runs on the controller too.
+  def test_a_block_kept_elsewhere_may_run_on_the_controller
+    use = { "b.rake" => "a = @shops.show\n" }
+    ["define_method(:me, &:itself)", "define_method(:go, &Setup::GO)", "define_method(:go, &Setup.block)", "define_method(:go, Setup::GO)", "define_method(:go, other)", "send(:define_method, :go, &Setup::GO)", "send(:alias_method, :hand, :tap)", "class_eval(\"alias me itself\")", "class_eval(\"def me = self\")",
+     "delegate :tap, to: :itself, prefix: :my", "delegate :itself, to: :shop, prefix: true", "def_delegator :itself, :show, :me", "rescue_from Oops, with: Setup::GO", "rate_limit to: 1, by: Setup.block"].each { |line| refute controller(line, texts: use), line }
+    ["define_method(:go) { 1 }", "define_method(:go, &:name)", "delegate :name, to: :shop", "send(:alias_method, :hand, :head)", "class_eval(\"def me = 1\")", "rescue_from Oops, with: :lost", "rate_limit to: 1, by: -> { request.ip }"].each { |line| assert controller(line, texts: use), line }
+  end
+
+  # A module that no text names, given to what is no controller, takes nothing
+  # away, though a module of the app's hands self on.
+  def test_a_module_given_to_what_is_no_controller
+    hand = "module Watched\n def go = keep(self)\nend\n"
+    use = { "b.rake" => "a = @shops.show\n" }
+    ["class Shop\n include made(1)\nend", "class Shop\n class << self\n  include made(1)\n end\nend", "made = Module.new { extend ActiveSupport::Concern }", "ActiveSupport.on_load(:active_record_sqlite3adapter) { prepend made }", "describe { it { expect(page).to include(shop) } }", "RSpec.configure { |config| config.include Other, type: :request }", "ActiveSupport.run_load_hooks(:shop, 1)\nActiveSupport.on_load(:active_record) { include made }",
+     "it { expect(page).not_to match(1).and(include(shop)) }"].each { |text| assert controller("", texts: use.merge("c.rb" => hand + text)), text }
+    ["include made(1)", "it { include(shop) }", "it { page.to include(shop) }", "def expect(a) = self\nit { expect(page).to include(shop) }", "it { expect(page).to satisfy { include(shop) } }", "ActiveSupport.on_load(:action_controller) { prepend made }", "class ShopsController\n include made(1)\nend",
+     "module Other\n include made(1)\nend", "ActiveSupport.run_load_hooks(name, 1)\nActiveSupport.on_load(:active_record) { include made }"].each { |text| refute controller("", texts: use.merge("c.rb" => hand + text)), text }
+  end
+
   # The booted app settles which names are its own, and which module is on
   # which class.
   def test_a_class_that_the_booted_app_does_not_hold_may_be_another

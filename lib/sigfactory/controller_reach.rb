@@ -56,11 +56,19 @@ module Sigfactory
     # The calls that give a class, a module, or an object the methods of a
     # module.
     MIXES = %w[include extend prepend append_features extend_object prepend_features].freeze #: Array[String]
+    # The macros of a controller that run a block on it, and the keys of theirs
+    # that take one.
+    RUNS = %w[rescue_from rate_limit allow_browser].freeze #: Array[String]
+    RUN_KEYS = %w[with by block].freeze #: Array[String]
     # Where nothing says which class or module is written around a text.
     UNKNOWN = "?" #: String
     # What `ActiveSupport.on_load(:active_record) { ... }` runs its block on:
     # the class itself, which is no controller.
-    LOADED = { "active_record" => "::ActiveRecord::Base", "active_job" => "::ActiveJob::Base" }.freeze #: Hash[String, String]
+    LOADED = {
+      "active_record" => "::ActiveRecord::Base", "active_job" => "::ActiveJob::Base",
+      "active_record_mysql2adapter" => "::ActiveRecord::ConnectionAdapters::Mysql2Adapter", "active_record_postgresqladapter" => "::ActiveRecord::ConnectionAdapters::PostgreSQLAdapter",
+      "active_record_sqlite3adapter" => "::ActiveRecord::ConnectionAdapters::SQLite3Adapter", "active_record_trilogyadapter" => "::ActiveRecord::ConnectionAdapters::TrilogyAdapter"
+    }.freeze #: Hash[String, String]
     # Ruby's own calls that hand their block what the receiver holds.
     ITERATORS = %w[each map flat_map collect select filter filter_map reject find detect each_with_index each_with_object each_slice each_cons each_entry
                    each_key each_value each_pair each_index sort_by min_by max_by sum any? all? none? one? count partition group_by times upto downto step
@@ -112,6 +120,7 @@ module Sigfactory
     # @rbs @named: Set[String]
     # @rbs @loose: Set[String]
     # @rbs @hooked: bool
+    # @rbs @matchers: Set[Prism::CallNode]
 
     # texts are read as Ruby, the templates' among them; words are not.
     # relations are the names of the models' associations.
@@ -148,7 +157,8 @@ module Sigfactory
                @nodes.filter_map { |node| last(node.target) if node.is_a?(Prism::ConstantPathWriteNode) || node.is_a?(Prism::ConstantPathOrWriteNode) } | @calls.fetch("const_set", []).flat_map { |call| call.arguments&.arguments || [] }.filter_map { |each| each.unescaped if each.is_a?(Prism::SymbolNode) || each.is_a?(Prism::StringNode) }
       @loose = Set.new
       # An app that runs or writes the hooks itself may give them any object.
-      @hooked = @calls.key?("run_load_hooks") || @defs.key?("on_load")
+      @hooked = @defs.key?("on_load") || @spelled.include?("run_load_hooks") || @calls.fetch("run_load_hooks", []).any? { |call| (name = call.arguments&.arguments&.first).is_a?(Prism::SymbolNode) ? LOADED.key?(name.unescaped) : true }
+      @matchers = @defs.key?("expect") || @spelled.include?("expect") ? Set.new : (@calls.fetch("to", []) + @calls.fetch("not_to", []) + @calls.fetch("to_not", [])).flat_map { matchers(_1) }.to_set.compare_by_identity
       @leaks << ANY if @nodes.any? { renames?(_1) }
       # A comment of YAML or a shell is prose.
       @leaks << ANY if words.any? { _1.gsub(/^\s*#\s.*$/, "").match?(PASSED) }
@@ -360,14 +370,65 @@ module Sigfactory
       case node
       when Prism::AliasMethodNode then known?(node.old_name)
       when Prism::CallNode
-        given = node.arguments&.arguments || []
-        case node.name
-        when :alias_method then given.size != 2 || known?(given.fetch(1))
-        when :instance_method, :public_instance_method then given.size != 1 || known?(given.fetch(0))
+        name, given = sent(node)
+        case name
+        when "alias_method" then given.size != 2 || known?(given.fetch(1))
+        when "instance_method", "public_instance_method" then given.size != 1 || known?(given.fetch(0))
+        when "delegate"
+          keys = keywords(node)
+          itself?(keys["to"]) || (keys.key?("prefix") && given[...-1].to_a.any? { known?(_1) })
+        when /\Adef_(?:instance_|single_)?delegator|\A(?:instance_|single_)?delegate\z/ then itself?(given.first) || given.drop(1).any? { known?(_1) }
         else false
         end
       else false
       end
+    end
+
+    # The name and the arguments of a call, or of the one that `send` makes.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> [String, Array[Prism::Node]]
+    def sent(node)
+      name = node.name.to_s
+      given = node.arguments&.arguments || []
+      first = given.first
+      SENDS.include?(name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) ? [first.unescaped.scrub, given.drop(1)] : [name, given]
+    end
+
+    # The keywords of a call that the text spells.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Hash[String, Prism::Node]
+    def keywords(node)
+      last = node.arguments&.arguments&.last
+      return {} unless last.is_a?(Prism::KeywordHashNode)
+
+      found = {} #: Hash[String, Prism::Node]
+      last.elements.each { found[_1.key.slice.delete(":")] = _1.value if _1.is_a?(Prism::AssocNode) }
+      found
+    end
+
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def itself?(node) = (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && %w[itself self].include?(node.unescaped)
+
+    # Whether a call makes a value a method, or gives it to a macro that runs
+    # it on the controller, where the block may be written in another class.
+    # A block that the def takes is read where a caller writes it.
+    # @rbs node: Prism::CallNode
+    # @rbs scope: Scope
+    # @rbs own: bool
+    #: (Prism::CallNode, Scope, bool) -> bool
+    def kept?(node, scope, own)
+      name, given = sent(node)
+      making = %w[define_method define_singleton_method].include?(name)
+      return false unless making || RUNS.include?(name)
+      return true if making && given.size > 1
+
+      block = node.block
+      value = block.is_a?(Prism::BlockArgumentNode) ? block.expression : nil
+      return true if value.is_a?(Prism::SymbolNode) && known?(value)
+      return true if block.is_a?(Prism::BlockArgumentNode) && !value.is_a?(Prism::SymbolNode) && !(own && !scope.object && scope.name && parameter?(block, scope.given))
+
+      !making && keywords(node).slice(*RUN_KEYS).each_value.any? { constant?(_1) || _1.is_a?(Prism::CallNode) }
     end
 
     # @rbs name: Prism::Node
@@ -412,16 +473,49 @@ module Sigfactory
       on = node.receiver
       own = on.nil? || on.is_a?(Prism::SelfNode)
       # On the class around it, extend gives a method the class for its self.
-      return if own && (name == "extend" ? !scope.object : scope.object)
+      # The block of a call that nothing knows may run on either.
+      return if own && scope.owner != ANY && (name == "extend" ? !scope.object : scope.object)
       return if !own && constant?(on) && !controller_class?(on || node) && @held.("::#{on&.slice.to_s.delete_prefix("::")}") == "class"
+      return if own && plain?(scope.owner)
+      return if @matchers.include?(node)
 
       given.each do |each|
-        next if LITERALS.any? { |kind| each.is_a?(kind) } || each.is_a?(Prism::SelfNode)
+        # `config.include Helper, type: :request` takes keywords, and no module is a Hash.
+        next if LITERALS.any? { |kind| each.is_a?(kind) } || each.is_a?(Prism::SelfNode) || each.is_a?(Prism::KeywordHashNode)
         next @loose << ANY unless constant?(each)
         next if own && scope.owner && scope.owner != ANY && @mixed.(scope.owner.to_s, each.slice.delete_prefix("::"))
 
         @loose << last(each)
       end
+    end
+
+    # Whether a name is that of a class that is no controller's.
+    # @rbs owner: String?
+    #: (String?) -> bool
+    def plain?(owner)
+      return true if owner && LOADED.value?(owner)
+      return false if owner.nil? || owner == ANY || owner.match?(NAMED) || owner.match?(ROOTS) || @classes.include?(owner.split("::").last.to_s)
+
+      @held.(owner) == "class"
+    end
+
+    # The calls that make what `expect(page).to include(story)` compares with.
+    # Ruby asks expect first, and no class or module answers it.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::CallNode]
+    def matchers(node)
+      asked = node.receiver
+      return [] unless asked.is_a?(Prism::CallNode) && asked.name == :expect && asked.receiver.nil?
+
+      found = [] #: Array[Prism::CallNode]
+      queue = (node.arguments&.arguments || []).dup #: Array[Prism::Node]
+      while (each = queue.shift)
+        next if each.is_a?(Prism::BlockNode) || each.is_a?(Prism::LambdaNode)
+
+        found << each if each.is_a?(Prism::CallNode)
+        queue.concat(each.compact_child_nodes)
+      end
+      found
     end
 
     # @rbs scope: Scope
@@ -439,7 +533,9 @@ module Sigfactory
       when nil then nil
       when Prism::ClassNode, Prism::ModuleNode
         inner = opened(node, scope)
-        read(node.body, scope.with(owner: inner, space: inner == ANY ? UNKNOWN : inner, object: false, name: nil, given: Set.new, hook: Set.new), true)
+        # A library's module may be on any controller.
+        owner = @held.(inner) == "space" ? ANY : inner
+        read(node.body, scope.with(owner: owner, space: inner == ANY ? UNKNOWN : inner, object: false, name: nil, given: Set.new, hook: Set.new), true)
       when Prism::SingletonClassNode then read(node.body, node.expression.is_a?(Prism::SelfNode) ? scope.with(object: false, name: nil) : scope.with(owner: ANY, space: UNKNOWN, object: !constant?(node.expression), name: nil), true)
       when Prism::DefNode
         names = parameters(node)
@@ -511,6 +607,7 @@ module Sigfactory
       own = on.nil? || on.is_a?(Prism::SelfNode)
       given = node.arguments&.arguments || []
       @leaks << ANY if odd?(node, name, own, given, value)
+      @leaks << ANY if kept?(node, scope, own)
       made(node, scope, name, on, given) if (value || node.block) && %w[new allocate].include?(name)
       evaluated(given, name == "eval" && own && given.size == 1 ? scope : scope.with(space: UNKNOWN), own) if EVALS.include?(name)
       if MIXES.include?(name) then mix(node, scope, name, given)
@@ -655,7 +752,9 @@ module Sigfactory
       text = code.is_a?(Prism::StringNode) ? code.unescaped : filled(code)
       return @leaks << ANY if text.nil?
 
-      read(Prism.parse(text).value, own ? scope : scope.with(owner: ANY, object: true), true)
+      code = Prism.parse(text).value
+      @leaks << ANY if all(code).any? { renames?(_1) }
+      read(code, own ? scope : scope.with(owner: ANY, object: true), true)
     end
 
     # The text of a string where each value put in is a part of a name, as in
@@ -717,7 +816,9 @@ module Sigfactory
     #: (Scope, String, Prism::Node?) -> Scope
     def around(scope, name, on)
       own = on.nil? || on.is_a?(Prism::SelfNode)
-      return scope.with(owner: ANY, object: true) if scope.owner.nil? || name == "refine" || (name == "define_method" && !own) || (MOVES.include?(name) && !own) || (name == "new" && %w[Class Module].include?(on&.slice.to_s.delete_prefix("::")))
+      # The block of `Module.new` runs on the module, and a proc on what it is given to.
+      return scope.with(owner: ANY, object: false, name: nil) if name == "new" && %w[Class Module].include?(on&.slice.to_s.delete_prefix("::"))
+      return scope.with(owner: ANY, object: true) if scope.owner.nil? || (own && %w[proc lambda].include?(name)) || (name == "new" && on&.slice.to_s.delete_prefix("::") == "Proc") || name == "refine" || (name == "define_method" && !own) || (MOVES.include?(name) && !own)
       return scope.with(object: true) if own || IN_PLACE.include?(name)
 
       scope.with(owner: ANY, object: true)

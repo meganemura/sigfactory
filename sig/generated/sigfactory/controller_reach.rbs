@@ -63,6 +63,12 @@ module Sigfactory
     # module.
     MIXES: Array[String]
 
+    # The macros of a controller that run a block on it, and the keys of theirs
+    # that take one.
+    RUNS: Array[String]
+
+    RUN_KEYS: Array[String]
+
     # Where nothing says which class or module is written around a text.
     UNKNOWN: String
 
@@ -149,6 +155,8 @@ module Sigfactory
     @loose: Set[String]
 
     @hooked: bool
+
+    @matchers: Set[Prism::CallNode]
 
     # texts are read as Ruby, the templates' among them; words are not.
     # relations are the names of the models' associations.
@@ -261,6 +269,29 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def renames?: (Prism::Node) -> bool
 
+    # The name and the arguments of a call, or of the one that `send` makes.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> [String, Array[Prism::Node]]
+    def sent: (Prism::CallNode) -> [ String, Array[Prism::Node] ]
+
+    # The keywords of a call that the text spells.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Hash[String, Prism::Node]
+    def keywords: (Prism::CallNode) -> Hash[String, Prism::Node]
+
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def itself?: (Prism::Node?) -> bool
+
+    # Whether a call makes a value a method, or gives it to a macro that runs
+    # it on the controller, where the block may be written in another class.
+    # A block that the def takes is read where a caller writes it.
+    # @rbs node: Prism::CallNode
+    # @rbs scope: Scope
+    # @rbs own: bool
+    # : (Prism::CallNode, Scope, bool) -> bool
+    def kept?: (Prism::CallNode, Scope, bool) -> bool
+
     # @rbs name: Prism::Node
     # : (Prism::Node) -> bool
     def known?: (Prism::Node) -> bool
@@ -281,6 +312,17 @@ module Sigfactory
     # @rbs given: Array[Prism::Node]
     # : (Prism::CallNode, Scope, String, Array[Prism::Node]) -> void
     def mix: (Prism::CallNode, Scope, String, Array[Prism::Node]) -> void
+
+    # Whether a name is that of a class that is no controller's.
+    # @rbs owner: String?
+    # : (String?) -> bool
+    def plain?: (String?) -> bool
+
+    # The calls that make what `expect(page).to include(story)` compares with.
+    # Ruby asks expect first, and no class or module answers it.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::CallNode]
+    def matchers: (Prism::CallNode) -> Array[Prism::CallNode]
 
     # @rbs scope: Scope
     # : (Scope) -> void

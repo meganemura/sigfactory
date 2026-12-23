@@ -3373,11 +3373,40 @@ module Sigfactory
         classes.any? && classes.all? { holds?(_1, above) }
       end
 
-      # "class" or "module" for one of the app's own that the booted app
-      # holds, nil for any other name, a library's among them.
+      # "class", "module", or "controller" for one of the app's own that the
+      # booted app holds, "class" for a class of a library's signatures that no
+      # controller of the app's inherits from, "space" for a module of theirs,
+      # which only holds other names here, and nil for any other name: each
+      # object is one of Object's, and Rails' own bases have controllers below.
       # @rbs name: String
       #: (String) -> String?
-      def own_kind(name) = outside?(name) || @declared.library?(name) ? nil : namespace_named(name)&.kind
+      def own_kind(name)
+        unless @declared.library?(name)
+          return nil if outside?(name)
+
+          kind = namespace_named(name)&.kind
+          return kind == "class" && routed?(name) ? "controller" : kind
+        end
+        return nil if @declared.alias?(name)
+        return "space" if @declared.module?(name)
+        return nil if %w[Object BasicObject Module Class].include?(name) || name.match?(/(?:\A|::)(?:Base|Metal|API)\z/)
+
+        "class" if @facts.lineages.none? { |base, above| [base, *above].include?(name) && [base, *above].include?("AbstractController::Base") }
+      end
+
+      # Whether the class named has a class of Rails or a gem above it that
+      # answers a request or writes a mail.
+      # @rbs name: String
+      #: (String) -> bool
+      def routed?(name)
+        seen = Set.new #: Set[String]
+        current = name #: String
+        while seen.add?(current)
+          above = namespace_named(current)&.superclass or break
+          current = above
+        end
+        [current, *@facts.lineages.fetch(current, [])].any? { |each| CONTROLLERS.include?(each) || each == "AbstractController::Base" }
+      end
 
       # Whether the booted app shows a module, written as above in the text of
       # owner, on owner or on each class that holds it. A name that no module
@@ -3387,7 +3416,7 @@ module Sigfactory
       #: (String, String) -> bool
       def written_on?(owner, above)
         parts = owner.split("::")
-        near = parts.size.downto(0).map { [*parts.first(_1), above].join("::") }.find { own_kind(_1) }
+        near = parts.size.downto(0).map { [*parts.first(_1), above].join("::") }.find { !@declared.library?(_1) && own_kind(_1) }
         near ? held_with?(owner, near) : @facts.namespaces.none? { _1.name.end_with?("::#{above}") }
       end
 
