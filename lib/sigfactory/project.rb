@@ -120,6 +120,7 @@ module Sigfactory
     # file did not parse. Its default severities hide both.
     UNEXPECTED = "Ruby::UnexpectedError" #: String
     NO_METHOD = "Ruby::NoMethod" #: String
+    DEPRECATED_NAME = "RBS::DeprecatedTypeName" #: String
     UNRESOLVED = "Ruby::UnresolvedOverloading" #: String
     SYNTAX = "Ruby::SyntaxError" #: String
 
@@ -630,6 +631,14 @@ module Sigfactory
     # @rbs refusals: String?
     #: (String, ?refusals: String?) -> Project
     def self.open(root, refusals: nil) = ScarpProject.available? ? ScarpProject.new(root, refusals: refusals) : new(root)
+
+    # Whether the checker says only that a signature sigfactory wrote names a
+    # deprecated class. The line is not the app's to change, and a class that
+    # a library adds to keeps those methods for as long as Ruby has it.
+    # @rbs path: String
+    # @rbs id: String
+    #: (String, String) -> bool
+    def self.written_deprecation?(path, id) = id == DEPRECATED_NAME && path.start_with?(Inputs::OUTPUT)
 
     # Whether Ruby itself comes with the library: as a default gem, or as a
     # file of its standard library. A name that is neither may be misspelled.
@@ -2275,6 +2284,8 @@ module Sigfactory
         service.validate_signature(path: path, target: target)
         diagnostics = service.signature_validation_diagnostics.fetch(target.name)[path] or next
         diagnostics.each do |diagnostic|
+          next if Project.written_deprecation?(path.to_s, diagnostic.diagnostic_code)
+
           location = diagnostic.location
           found << [build(path, location.start_line, location.start_column, "error", diagnostic), nil]
         end

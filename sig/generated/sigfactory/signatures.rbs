@@ -2742,7 +2742,8 @@ module Sigfactory
 
       # The declaration line with nothing after the name. Every declaration
       # of a class must give the same type parameters, so it copies the
-      # other signatures'.
+      # other signatures'. A name that a signature declares as an alias takes
+      # no declaration, so what the alias stands for is written.
       # : () -> String
       def head: () -> String
 

@@ -4712,6 +4712,11 @@ module Sigfactory
         # The skeleton of one that sigfactory writes has all of it.
         return nil if !@declared.declared?(patch.name) || outside?(patch.name)
 
+        name = @declared.real_name(patch.name)
+        if @declared.alias?(name)
+          return leave(patch.name, "what libraries and the app add", "a signature declares it as an alias of a class or module that no signature declares, so sigfactory writes nothing for it")
+        end
+
         # A declared module is written only where the signatures leave the
         # mixin out, and only without a self type, which the library class
         # may not meet.
@@ -4738,7 +4743,7 @@ module Sigfactory
                 patch.prepends.select(&mixable.(:prepend)).map { "prepend ::#{_1}" } + patched_methods(patch) + library_methods(patch)
         # Every declaration of a class gives the same type parameters.
         params = @declared.type_params(patch.name)
-        lines.empty? ? nil : "#{patch.kind} ::#{patch.name}#{"[#{params.join(", ")}]" unless params.empty?}\n#{Signatures.indent(lines)}\nend\n"
+        lines.empty? ? nil : "#{patch.kind} ::#{name}#{"[#{params.join(", ")}]" unless params.empty?}\n#{Signatures.indent(lines)}\nend\n"
       end
 
       # The methods the app's own files define on a library class, untyped,
@@ -5222,11 +5227,12 @@ module Sigfactory
 
       # The declaration line with nothing after the name. Every declaration
       # of a class must give the same type parameters, so it copies the
-      # other signatures'.
+      # other signatures'. A name that a signature declares as an alias takes
+      # no declaration, so what the alias stands for is written.
       #: () -> String
       def head
         params = @writer.declared.type_params(@name)
-        "#{@namespace.kind} ::#{@name}#{"[#{params.join(", ")}]" unless params.empty?}"
+        "#{@namespace.kind} ::#{@writer.declared.real_name(@name)}#{"[#{params.join(", ")}]" unless params.empty?}"
       end
 
       # @rbs name: String
