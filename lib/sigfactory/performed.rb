@@ -48,7 +48,7 @@ module Sigfactory
 
     # The names that reach the arguments of any job, or of a mail (`@args`),
     # whatever they are said to.
-    CHANGES = %w[arguments= @arguments serialized_arguments= @serialized_arguments @args].freeze #: Array[String]
+    CHANGES = %w[arguments= @arguments serialized_arguments= @serialized_arguments @args instance_values delivery_job=].freeze #: Array[String]
 
     # Active Job's test helpers and rspec-rails' matchers, which compare the
     # class they are handed with that of an enqueued job, and the calls that
@@ -99,6 +99,31 @@ module Sigfactory
     # reading of the class shows.
     ADDS = %i[define_singleton_method define_method extend include prepend alias_method].to_set.freeze #: Set[Symbol]
 
+    # The parts of Rails between the call of a job or a mail and its method.
+    RAILS = /\A(?:::)?(?:ActiveJob|ActionMailer|AbstractController|GlobalID)(?:::|\z)(?!QueueAdapters)(?!.*(?:Error|Test\w*|Preview|Railtie|LogSubscriber|VERSION)\z)/ #: Regexp
+
+    # What the code of an app calls on them without a change of what a job or
+    # a mail gets. Any other call may be one.
+    STEADY = [*CALLBACKS, *%i[queue_adapter queue_adapter= queue_adapter_name logger logger= deliveries default_url_options default_url_options= delivery_method
+                              delivery_method= perform_deliveries perform_deliveries= raise_delivery_errors raise_delivery_errors= smtp_settings smtp_settings=
+                              asset_host asset_host= default perform_all_later version gem_version register_interceptor register_observer unregister_interceptor
+                              unregister_observer rescue_from serializers serialize deserialize execute new perform_later perform_now locate locate_signed
+                              locate_many locate_many_signed fetch parse find create name subclasses descendants nil? == < <= ===]].to_set.freeze #: Set[Symbol]
+
+    # The calls whose block runs while the app boots.
+    BOOTS = %i[to_prepare after_initialize on_load configure setup].to_set.freeze #: Set[Symbol]
+    HOOKS = %w[active_job action_mailer active_record].freeze #: Array[String]
+
+    # What every class answers, so a method there may run on a job's class.
+    ROOTS = %w[Class Module Object Kernel BasicObject].freeze #: Array[String]
+
+    # The methods that give a job, a mail, or a record another value once a
+    # module puts its own in front.
+    BETWEEN = %w[arguments arguments= serialize_arguments_if_needed deserialize_arguments_if_needed serialize_arguments deserialize_arguments arguments_serialized?
+                 serialized_arguments= initialize serialize deserialize perform_now enqueue raw_enqueue _raw_enqueue _perform_job set retry_job run_callbacks new
+                 perform_later job_or_instantiate execute process process_action method_for_action send_action method_missing with processed_mailer deliver_later
+                 deliver_later! deliver_now deliver_now! enqueue_delivery to_global_id find where unscoped includes].to_set.freeze #: Set[String]
+
     # The calls that take a word as data, and call no method by it.
     WORDS = %i[[] []= fetch dig key? delete slice except values_at to_s ==].to_set.freeze #: Set[Symbol]
 
@@ -115,6 +140,7 @@ module Sigfactory
       :me, #: String?
       :owner, #: String?
       :bare, #: bool
+      :block, #: bool -- in a block that may run on another object
       :held #: String?
     )
 
@@ -147,6 +173,10 @@ module Sigfactory
       :strings, #: Array[[String, Integer]]
       :codes, #: Array[[String, Integer]] -- the capitalized words that a longer string holds where code names a class
       :performs, #: Array[Integer] -- the lines where a call takes `perform` as the name of a method
+      :opened, #: Array[[String, Integer]] -- a class that code changes after the boot
+      :mixed, #: Array[[String, String?]] -- a module, with the class or module that a call after its body mixes it into, nil where the text does not say
+      :added, #: Array[[String, String, Integer]] -- "module" or "method", and which one, that a call puts on an object the text does not show
+      :module_defs, #: Array[[String, String]] -- a module, and a method it defines
       :loose, #: Array[Integer] -- the lines where the class of any job or mailer may be a value
       :aimed, #: Array[[String, Integer, String, String]] -- a name's kind, line, and word, with the last name of the class it is said to
       :lent, #: Array[[String, Integer]] -- a class or module whose own object goes to other code
@@ -171,9 +201,12 @@ module Sigfactory
     # @rbs @lent_job: String?
     # @rbs @free: Set[Parameters::Method]
     # @rbs @actions: Set[String]
-    # @rbs @records: Set[String]
+    # @rbs @records: Hash[String, Set[String]]
     # @rbs @selves: Hash[String, String?]
     # @rbs @home_names: Set[String]
+    # @rbs @rooted: Set[String]
+    # @rbs @spread: Set[String]
+    # @rbs @opened: Hash[String, String]
     # @rbs @own_names: Set[String]
     # @rbs @mixed_names: Set[String]
     # @rbs @made: Hash[String, Array[String?]]
@@ -187,7 +220,8 @@ module Sigfactory
     # library may run a mailer's action once it holds the class, by owner
     # and name, selves the type of self in a def of each class and module of
     # the app whose objects are known, and records the models whose record
-    # comes back through Active Record's own find. unread holds the texts
+    # comes back through Active Record's own find, each with the last names of
+    # the classes and modules that the find comes through. unread holds the texts
     # whose calls the checker does not give, and spoken the ones that are no
     # Ruby.
     # @rbs jobs: Array[Parameters::Method]
@@ -196,11 +230,11 @@ module Sigfactory
     # @rbs mailers_of: Family
     # @rbs lent: Hash[[String, String], String]
     # @rbs selves: Hash[String, String?]
-    # @rbs records: Set[String]
+    # @rbs records: Hash[String, Set[String]]
     # @rbs texts: Hash[String, String]
     # @rbs unread: Hash[String, String]
     # @rbs spoken: Hash[String, String]
-    #: (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[String, String], String], selves: Hash[String, String?], records: Set[String], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String]) -> void
+    #: (jobs: Array[Parameters::Method], mailers: Array[Parameters::Method], jobs_of: Family, mailers_of: Family, lent: Hash[[String, String], String], selves: Hash[String, String?], records: Hash[String, Set[String]], texts: Hash[String, String], unread: Hash[String, String], spoken: Hash[String, String]) -> void
     def initialize(jobs:, mailers:, jobs_of:, mailers_of:, lent:, selves:, records:, texts:, unread:, spoken:)
       @jobs = jobs
       @mailers = mailers
@@ -223,6 +257,11 @@ module Sigfactory
       @texts = texts.to_h { |path, text| [path, scan(path, text)] }
       @others = unread.to_h { |path, text| [path, scan(path, text)] } #: Hash[String, Text]
       every = @texts.merge(@others)
+      @opened = every.flat_map { |path, text| text.opened.map { |name, line| [name, "#{path}:#{line}"] } }.reverse.to_h #: Hash[String, String]
+      @records = records.reject { |_, names| @opened.key?("ActiveRecord::Base") || names.any? { |name| @opened.key?(name) } }
+      mixed = every.values.flat_map(&:mixed)
+      @rooted = spread(mixed, ROOTS.to_set) | ROOTS
+      @spread = spread(mixed, Set[nil]) - @rooted
       # A module that is a value somewhere may be mixed into any object.
       valued = every.except(*every.keys.select { DATA.include?(File.extname(_1)) }).values.flat_map(&:valued).to_set
       @selves = @selves.to_h { |name, type| [name, type == name || !valued.include?(last(name)) ? type : nil] }
@@ -239,6 +278,8 @@ module Sigfactory
       run &&= "#{run} may run a job or change its arguments, and the check does not read that file"
       @run = run #: String?
       by_name = every.find { |_, text| !text.performs.empty? }
+      late = added(every)
+      run ||= "#{late} may change what Active Job hands on" if late
       run ||= "#{by_name.first}:#{by_name.last.performs.first} takes perform as the name of a method, and may run any job" if by_name
       jobs.each { |job| (why = handed(job, spoken) || unread_run(job) || run) && @closed[job.owner] = why }
       @free = mailers.reject { handed(_1, spoken) || lent?(_1) }.to_set #: Set[Parameters::Method]
@@ -268,10 +309,10 @@ module Sigfactory
       decided += @mailers.flat_map do |mailer|
         why = read ? "the call at #{read.path}:#{read.line} takes the arguments of a delivery, which code may change" : rewritten
         if @free.include?(mailer) && !given_out(mailer, calls)
-          mailer = mailer.with(open: mailer.open || why || unread_run(mailer))
+          mailer = mailer.with(open: mailer.open || why || unread_run(mailer) || changed_late(mailer))
           Parameters.decide_public([mailer], on_class(mailer, sent), aimed_at(mailer, names), unchecked, defaults: defaults)
         else
-          mailer = mailer.with(open: @lent[[mailer.owner, mailer.name]] || mailer.open || why)
+          mailer = mailer.with(open: @lent[[mailer.owner, mailer.name]] || mailer.open || why || changed_late(mailer))
           Parameters.decide_public([mailer], sent, names, unread, defaults: defaults)
         end
       end
@@ -341,7 +382,12 @@ module Sigfactory
         return [found, false] if found.size < 2
       end
       if call.receiver.nil? || call.receiver == "self"
+        # Much is made by a bare new, which is a job's only where the class of
+        # one goes somewhere, or its own code or a class of Ruby's holds the call.
+        far = call.name == "new" && site&.owner && (site.block || @spread.include?(last(site.owner.to_s)))
         classes = run_on(site&.owner)
+        classes ||= [] if far && !@rooted.include?(last(site&.owner.to_s))
+        return [classes.select { @below.key?(_1) }, true] if far && classes && @lent_job
         return classes ? [classes.select { @below.key?(_1) }, false] : [[], true]
       end
 
@@ -455,9 +501,47 @@ module Sigfactory
     # @rbs owner: String?
     #: (String?) -> Array[String]?
     def run_on(owner)
+      return if owner && (@rooted.include?(last(owner)) || (@spread.include?(last(owner)) && @homes.none? { |_, homes| homes.include?(owner) }))
       return [] if owner && !@home_names.include?(last(owner))
 
       @homes.filter_map { |name, homes| name if homes.include?(owner) } if owner && @selves.key?(owner)
+    end
+
+    # The modules that land on one of the hosts, by the module that holds them
+    # too, each by its last name.
+    # @rbs mixed: Array[[String, String?]]
+    # @rbs hosts: Set[String?]
+    #: (Array[[String, String?]], Set[String?]) -> Set[String]
+    def spread(mixed, hosts)
+      found = Set.new #: Set[String]
+      loop do
+        more = mixed.filter_map { |name, host| name if !found.include?(name) && (hosts.include?(host) || (host && found.include?(host))) }
+        return found if more.empty?
+
+        found.merge(more)
+      end
+    end
+
+    # Where a call puts a method between a job and its arguments on an object
+    # that the text does not show.
+    # @rbs every: Hash[String, Text]
+    #: (Hash[String, Text]) -> String?
+    def added(every)
+      between = every.values.flat_map(&:module_defs).filter_map { |name, method| name if BETWEEN.include?(method) }.to_set
+      every.each do |path, text|
+        _, _, line = text.added.find { |how, name, _| how == "module" ? between.include?(name) : BETWEEN.include?(name) }
+        return "#{path}:#{line}" if line
+      end
+      nil
+    end
+
+    # Where code changes the class of the method, or one above it, after the
+    # boot, whose state is all that the booted app tells.
+    # @rbs method: Parameters::Method
+    #: (Parameters::Method) -> String?
+    def changed_late(method)
+      name = (around(classes_of(method)) | classes_of(method).map { last(_1) }).find { @opened.key?(_1) } or return
+      "#{@opened.fetch(name)} may change #{name} after the boot"
     end
 
     # Whether the code of a class or a module may run on one of the classes.
@@ -756,6 +840,8 @@ module Sigfactory
       :me, #: bool
       :body, #: bool
       :block, #: bool -- in a block that may run on another object than the one around it
+      :own, #: bool -- in a block that the class of a job or a mailer is handed
+      :late, #: bool -- in code that may run after the boot
       :jobs, #: Array[Symbol]
       :call, #: Symbol?
       :to, #: String? -- the last name of the class that a call around the node is made on
@@ -766,12 +852,12 @@ module Sigfactory
     # @rbs text: String
     #: (String, String) -> Text
     def scan(path, text)
-      found = Text.new(sites: {}, handed: [], uses: [], quiet: [], helped: [], stubbed: [], strings: [], codes: [], performs: [], loose: [], aimed: [], lent: [], built: Set.new, kept: [], passed: Set.new, valued: [], made: [], defines: Set.new)
+      found = Text.new(sites: {}, handed: [], uses: [], quiet: [], helped: [], stubbed: [], strings: [], codes: [], performs: [], opened: [], mixed: [], added: [], module_defs: [], loose: [], aimed: [], lent: [], built: Set.new, kept: [], passed: Set.new, valued: [], made: [], defines: Set.new)
       # A text with none of these words says nothing here.
-      return found unless text.match?(/perform|arguments|new\b|enqueue|receive|stubs|expects/) || SOURCES.any? { text.include?(_1.to_s) } ||
+      return found unless text.match?(/perform|arguments|new\b|enqueue|receive|stubs|expects|Active|GlobalID|delivery_job|instance_values|include|extend|prepend|define_|alias_method|singleton|class_e|module_e|instance_e|def \(?(?:::)?[A-Z]/) || SOURCES.any? { text.include?(_1.to_s) } ||
                           @last.keys.any? { text.include?(_1) } || @mixed_names.any? { text.include?(_1) } || @mailers.any? { text.include?(_1.name) }
 
-      walk(Prism.parse(text).value, nil, Frame.new(nesting: [], kind: "top", me: false, body: true, block: false, jobs: [], call: nil, to: nil, scopes: []), path, text.include?("and_wrap_original"), found)
+      walk(Prism.parse(text).value, nil, Frame.new(nesting: [], kind: "top", me: false, body: true, block: false, own: false, late: false, jobs: [], call: nil, to: nil, scopes: []), path, text.include?("and_wrap_original"), found)
       found.kept.each { |local, line| found.loose << line if found.passed.include?(local) }
       found
     end
@@ -790,7 +876,11 @@ module Sigfactory
       when Prism::ClassNode, Prism::ModuleNode
         name = node.constant_path.slice
         nesting = name.start_with?("::") ? [name.delete_prefix("::")] : frame.nesting + [name]
-        inner = Frame.new(nesting:, kind: node.is_a?(Prism::ClassNode) ? "class" : "module", me: false, body: true, block: false, jobs: [], call: nil, to: nil, scopes: [])
+        inner = Frame.new(nesting:, kind: node.is_a?(Prism::ClassNode) ? "class" : "module", me: false, body: true, block: false, own: false, late: false, jobs: [], call: nil, to: nil, scopes: [])
+        if RAILS.match?(nesting.join("::")) && !boot?(path, frame) && !path.start_with?("db/") && node.body && nesting.join("::").include?("::")
+          found.uses << late(path, line)
+        end
+        inner = inner.with(late: frame.late)
         walk(node.superclass, node, frame, path, wraps, found) if node.is_a?(Prism::ClassNode) && node.superclass && !constant?(node.superclass)
         walk(node.body, node, inner, path, wraps, found) if node.body
         return
@@ -798,9 +888,14 @@ module Sigfactory
         frame = frame.with(me: false, body: false)
       when Prism::DefNode
         found.defines << node.name
-        frame = frame.with(me: frame.kind != "top" && frame.body && node.receiver.nil?, body: false, block: frame.block, jobs: [], call: nil)
+        found.module_defs << [last(frame.nesting.last.to_s), node.name.to_s] if frame.kind == "module"
+        held = node.receiver
+        held = held.body if held.is_a?(Prism::ParenthesesNode)
+        held = held.body.first if held.is_a?(Prism::StatementsNode)
+        found.opened << [opened_name(held), line] if constant?(held) && !boot?(path, frame)
+        frame = frame.with(late: true, me: frame.kind != "top" && frame.body && node.receiver.nil?, body: false, block: frame.block, jobs: [], call: nil)
       when Prism::ConstantReadNode, Prism::ConstantPathNode
-        constant(node, parent, frame, found)
+        constant(node, parent, frame, path, found)
         node.compact_child_nodes.each { walk(_1, node, frame, path, wraps, found) unless constant?(_1) }
         return
       when Prism::SelfNode
@@ -814,10 +909,11 @@ module Sigfactory
       when Prism::StringNode
         reflected(node, parent, path, line, frame, found)
         found.aimed << ["string", line, node.unescaped, frame.to.to_s] if frame.to
-        coded(node, line, frame, found)
+        coded(node, path, line, frame, found)
+        found.uses << late(path, line) if RAILS.match?(node.unescaped.scrub.strip) && !boot?(path, frame) && !(frame.call && (HELPERS | TITLES).include?(frame.call))
         found.strings << [node.unescaped.scrub.strip, line] if node.unescaped.scrub.strip.match?(/\A(?:::)?[A-Z][\w:]*\z/)
       when Prism::XStringNode
-        coded(node, line, frame, found)
+        coded(node, path, line, frame, found)
       when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode,
            Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
         unless node.is_a?(Prism::InstanceVariableReadNode)
@@ -846,7 +942,7 @@ module Sigfactory
         node.statements&.body.to_a.each { walk(_1, node, frame, path, wraps, found) }
         return
       when Prism::LambdaNode
-        frame = frame.with(me: false, body: false, call: nil)
+        frame = frame.with(me: false, body: false, late: true, call: nil)
       end
       node.compact_child_nodes.each { walk(_1, node, frame, path, wraps, found) }
     end
@@ -863,7 +959,9 @@ module Sigfactory
         first = given.parameters&.requireds&.first if given.is_a?(Prism::BlockParametersNode)
         jobs = [first.name] if first.is_a?(Prism::RequiredParameterNode)
       end
-      frame.with(me: plain, body: false, block: frame.block || !PLAIN_BLOCKS.include?(call.name), jobs: jobs, call: nil)
+      plainly = PLAIN_BLOCKS.include?(call.name)
+      own = frame.own || (!plainly && constant?(call.receiver) && @last.key?(last(call.receiver&.slice.to_s)))
+      frame.with(own: own, late: frame.late || !(plainly || BOOTS.include?(call.name) || ON_CLASS.include?(call.name)), me: plain, body: false, block: frame.block || !PLAIN_BLOCKS.include?(call.name), jobs: jobs, call: nil)
     end
 
     # A name that a call by a name may reach the arguments of a job with.
@@ -878,7 +976,7 @@ module Sigfactory
       word = node.unescaped
       key = parent.is_a?(Prism::AssocNode) && parent.key.equal?(node)
       passed = !key && !(frame.call && (STUBS | WORDS).include?(frame.call))
-      found.performs << line if word == "perform" && passed && (parent.is_a?(Prism::BlockArgumentNode) || Parameters::BY_NAME.include?(frame.call.to_s))
+      found.performs << line if word == "perform" && passed && !(frame.call && (HELPERS | TITLES).include?(frame.call))
       return unless CHANGES.include?(word) || (word == "arguments" && passed)
 
       found.uses << use(path, line, frame.with(kind: "other"), "may change", nil)
@@ -888,16 +986,18 @@ module Sigfactory
     # classes it calls something on or hands on, and all that it names where
     # a call runs it. "PackJob failed" is a sentence.
     # @rbs node: Prism::StringNode | Prism::XStringNode
+    # @rbs path: String
     # @rbs line: Integer
     # @rbs frame: Frame
     # @rbs found: Text
-    #: (Prism::StringNode | Prism::XStringNode, Integer, Frame, Text) -> void
-    def coded(node, line, frame, found)
+    #: (Prism::StringNode | Prism::XStringNode, String, Integer, Frame, Text) -> void
+    def coded(node, path, line, frame, found)
       return if frame.call && TITLES.include?(frame.call)
 
       said = node.unescaped.scrub
       runs = frame.call && ClosedWorld::STRING_EVALS.include?(frame.call)
       words = said.scan(runs ? /(?<!\w)([A-Z]\w*)/ : /(?<!\w)([A-Z]\w*)(?=\s*(?:&?\.\s*[a-z_]|[,)\]}|]))|(?<=[(,=\[{|&]|[(,=\[{|&]\s)([A-Z]\w*)/).flatten.compact
+      found.uses << late(path, line) if runs && said.match?(/\b(?:ActiveJob|ActionMailer|GlobalID)\b/)
       words.uniq.each { found.codes << [_1, line] if @last.key?(_1) }
     end
 
@@ -910,21 +1010,113 @@ module Sigfactory
     # @rbs node: Prism::ConstantReadNode | Prism::ConstantPathNode
     # @rbs parent: Prism::Node?
     # @rbs frame: Frame
+    # @rbs path: String
     # @rbs found: Text
-    #: (Prism::ConstantReadNode | Prism::ConstantPathNode, Prism::Node?, Frame, Text) -> void
-    def constant(node, parent, frame, found)
+    #: (Prism::ConstantReadNode | Prism::ConstantPathNode, Prism::Node?, Frame, String, Text) -> void
+    def constant(node, parent, frame, path, found)
       name = node.name.to_s
+      unless boot?(path, frame)
+        found.uses << late(path, node.location.start_line) if RAILS.match?(node.slice) && !steady?(node, parent, frame)
+        found.opened << [opened_name(node), node.location.start_line] if opens?(node, parent)
+      end
       if @mixed_names.include?(name)
         read = parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !Parameters::BY_NAME.include?(parent.name.to_s)
         found.valued << name unless read || frame.call == :include || frame.call == :prepend || parent.is_a?(Prism::ConstantPathNode)
       end
       return unless @last.key?(name)
-      return if parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !ON_CLASS.include?(parent.name) && !ADDS.include?(parent.name)
+      # What a block runs on that the class takes as a value is not known.
+      return if parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !ON_CLASS.include?(parent.name) && !ADDS.include?(parent.name) &&
+                !(parent.block.is_a?(Prism::BlockArgumentNode) && !CALLBACKS.include?(parent.name))
       return if parent.is_a?(Prism::WhenNode) || parent.is_a?(Prism::RescueNode)
 
       line = node.location.start_line
       helper = frame.call if frame.call && HELPERS.include?(frame.call)
       helper ? found.helped << [name, line, helper] : found.handed << [name, line]
+    end
+
+    # Whether the code runs while the app boots, so that the booted app shows
+    # what it does.
+    # @rbs path: String
+    # @rbs frame: Frame
+    #: (String, Frame) -> bool
+    def boot?(path, frame) = !frame.late && path.start_with?("config/", "app/")
+
+    # The name of a class that code opens: its last part, and Active Record's
+    # own in full, since every library has a Base.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> String
+    def opened_name(node)
+      name = node&.slice.to_s.delete_prefix("::")
+      name == "ActiveRecord::Base" ? name : last(name)
+    end
+
+    # A change of what Active Job and Action Mailer hand on.
+    # @rbs path: String
+    # @rbs line: Integer
+    #: (String, Integer) -> Use
+    def late(path, line) = Use.new(path:, line:, owner: DELIVERS.first, kind: "may change", at: nil)
+
+    # Whether a class is only read, or called in a way that changes nothing
+    # between a job and its arguments.
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    # @rbs frame: Frame
+    #: (Prism::Node, Prism::Node?, Frame) -> bool
+    def steady?(node, parent, frame)
+      case parent
+      when Prism::CallNode
+        return STEADY.include?(parent.name) if parent.receiver.equal?(node)
+      when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then return STEADY.include?(parent.read_name)
+      when Prism::WhenNode, Prism::RescueNode, Prism::DefinedNode then return true
+      end
+      !frame.call.nil? && (HELPERS.include?(frame.call) || CALLBACKS.include?(frame.call) || %i[include extend prepend == === < <= rescue_from].include?(frame.call))
+    end
+
+    # Whether the constant is a class that the code gives other methods.
+    # @rbs node: Prism::Node
+    # @rbs parent: Prism::Node?
+    #: (Prism::Node, Prism::Node?) -> bool
+    def opens?(node, parent)
+      return true if parent.is_a?(Prism::SingletonClassNode)
+      return false unless parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node)
+
+      name = parent.name
+      if Parameters::IMMEDIATE.include?(name.to_s)
+        word = parent.arguments&.arguments&.first
+        name = word.unescaped.to_sym if word.is_a?(Prism::SymbolNode) || word.is_a?(Prism::StringNode)
+      end
+      ADDS.include?(name) || ON_CLASS.include?(name)
+    end
+
+    # What a call that gives a class or an object a method says, but for the
+    # ones in the body of a class, which the booted app shows.
+    # @rbs node: Prism::CallNode
+    # @rbs given: Array[Prism::Node]
+    # @rbs frame: Frame
+    # @rbs path: String
+    # @rbs found: Text
+    #: (Prism::CallNode, Array[Prism::Node], Frame, String, Text) -> void
+    def adds(node, given, frame, path, found)
+      line = node.location.start_line
+      own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+      holder = frame.nesting.last && last(frame.nesting.last.to_s)
+      return if frame.body && own && !holder
+
+      host = holder if own && !frame.block
+      host = last(node.receiver&.slice.to_s) if constant?(node.receiver)
+      # A module on the class of a job runs its bare calls there.
+      host = ROOTS.first if constant?(node.receiver) && @home_names.include?(host.to_s)
+      found.opened << [holder, line] if own && holder && !frame.body && !frame.block && !boot?(path, frame)
+      if %i[include extend prepend].include?(node.name)
+        given.each do |each|
+          next unless constant?(each)
+
+          found.mixed << [last(each.slice), host] unless own && frame.body && frame.kind == "class" && !ROOTS.include?(holder.to_s)
+          found.added << ["module", last(each.slice), line] unless host || boot?(path, frame)
+        end
+      elsif (word = given.first).is_a?(Prism::SymbolNode) || word.is_a?(Prism::StringNode)
+        found.added << ["method", word.unescaped, line] unless host || boot?(path, frame)
+      end
     end
 
     # @rbs node: Prism::CallNode
@@ -946,6 +1138,11 @@ module Sigfactory
       end
       if ADDS.include?(node.name) && !frame.body && @home_names.include?(last(frame.nesting.last.to_s)) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
         found.handed << [last(frame.nesting.last.to_s), line]
+      end
+      adds(node, given, frame, path, found) if ADDS.include?(node.name)
+      found.uses << late(path, line) if name == "instance_values" || (name == "delivery_job=" && !boot?(path, frame))
+      if name == "on_load" && frame.late && (hook = given.first).is_a?(Prism::SymbolNode) && HOOKS.include?(hook.unescaped)
+        found.uses << late(path, line)
       end
       if %i[subclasses descendants].include?(node.name) && constant?(node.receiver)
         found.handed << [node.receiver&.slice.to_s.split("::").last.to_s, line]
@@ -977,9 +1174,9 @@ module Sigfactory
       # knows the self of the most, and reads a bare new as that one's. The
       # `new Cart()` of a script for the browser reads as Ruby's too.
       owner = if frame.kind == "top" then "" if frame.body || (name == "new" && path.match?(/\.[mc]?[jt]sx?\z/))
-              elsif name == "new" || !frame.block then "::#{frame.nesting.join("::")}"
+              elsif (name == "new" && !frame.own) || !frame.block then "::#{frame.nesting.join("::")}"
               end
-      site = Site.new(job: job_of(node.receiver), me: frame.me ? owner : nil, owner: owner, bare: node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode),
+      site = Site.new(job: job_of(node.receiver), me: frame.me ? owner : nil, owner: owner, bare: node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode), block: frame.block,
         held: (node.receiver.slice if node.receiver.is_a?(Prism::InstanceVariableReadNode)))
       (found.sites[key] ||= []) << site
     end

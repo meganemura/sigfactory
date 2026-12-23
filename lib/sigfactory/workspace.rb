@@ -3219,11 +3219,13 @@ module Sigfactory
     # class: the Global ID locator asks the class for them, so a model with
     # one of those methods of the app's own, on itself, on a superclass of
     # the app's, or from a module that one of them extends, is left out.
+    # Each comes with the last names of those classes and modules.
     # @rbs facts: Facts
-    #: (Facts) -> Set[String]
+    #: (Facts) -> Hash[String, Set[String]]
     def self.found_records(facts)
       namespaces = facts.namespaces.to_h { [_1.name, _1] }
-      facts.models.each_with_object(Set.new) do |model, found|
+      found = {} #: Hash[String, Set[String]]
+      facts.models.each do |model|
         lineage = [] #: Array[Facts::Namespace]
         name = model.name.delete_prefix("::")
         while (space = namespaces.fetch(name, nil)) && !lineage.include?(space)
@@ -3233,8 +3235,9 @@ module Sigfactory
         extended = lineage.flat_map(&:extends).filter_map { namespaces.fetch(_1, nil) }
         own = lineage.any? { |space| space.defined_methods.any? { _1.singleton && LOCATES.include?(_1.name) } } ||
               extended.any? { |space| space.defined_methods.any? { !_1.singleton && LOCATES.include?(_1.name) } }
-        found << "::#{model.name.delete_prefix("::")}" unless own
+        found["::#{model.name.delete_prefix("::")}"] = [*lineage, *extended].to_set { _1.name.split("::").last.to_s } unless own
       end
+      found
     end
 
     # What a Global ID locator calls on a model's class.

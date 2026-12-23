@@ -1432,9 +1432,10 @@ module Sigfactory
     # class: the Global ID locator asks the class for them, so a model with
     # one of those methods of the app's own, on itself, on a superclass of
     # the app's, or from a module that one of them extends, is left out.
+    # Each comes with the last names of those classes and modules.
     # @rbs facts: Facts
-    # : (Facts) -> Set[String]
-    def self.found_records: (Facts) -> Set[String]
+    # : (Facts) -> Hash[String, Set[String]]
+    def self.found_records: (Facts) -> Hash[String, Set[String]]
 
     # What a Global ID locator calls on a model's class.
     LOCATES: Array[String]
