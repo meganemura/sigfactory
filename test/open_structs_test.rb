@@ -12,6 +12,9 @@ class OpenStructsTest < Minitest::Test
     "OpenStruct.new(1)" => true,
     "OpenStruct.new(id: Order.first!.nmae)" => true,
     "OpenStruct.new(id: 1).totl" => true,
+    "OpenStruct.new(id: 1).id" => false,
+    "OpenStruct.new(id: 1).id(2)" => true,
+    "OpenStruct.new(id: 1).then { |one| one.kind = 2 }" => false,
     "OpenStruct.nwe(id: 1)" => true,
     "Object.new(id: 1)" => true,
     "OpenStruct.new(id: Object.new(id: 1))" => true
@@ -39,6 +42,25 @@ class OpenStructsTest < Minitest::Test
     assert taken?("OpenStruct.new(total: 1, id: 1)")
     refute taken?("OpenStruct.new(id: 1)", id: "Ruby::NoMethod")
     ["OpenStruct.new(1, id: 1)", "OpenStruct.new(**given, id: 1)", "Paper::OpenStruct.new(id: 1)", "Other.new(id: 1)", "OpenStruct.make(id: 1)", "OpenStruct.new(note: Other.new(id: 1))"].each { |code| refute taken?(code), code }
+  end
+
+  def answered?(code, texts = {}, at: code.rindex(".") + 1)
+    diagnostic = Sigfactory::Diagnostic.new(path: "a.rb", line: 1, column: at, severity: "error", id: "Ruby::NoMethod", message: "Type `::OpenStruct` does not have method `x`",
+                                            model: nil, kind: nil, name: nil, suggestion: nil, nil_read: nil)
+    Sigfactory::OpenStructs.new(-> { { "a.rb" => code, **texts } }) { code }.answered?(diagnostic)
+  end
+
+  # Ruby gives nil for a name it does not hold, so no error would show a
+  # misspelled one.
+  def test_a_name_that_the_app_gives_to_no_open_struct_stays_refused
+    label = "OpenStruct.new(name: 1)"
+    assert answered?("#{label}.name")
+    assert answered?("#{label}.name?")
+    assert answered?("label.size", { "b.rb" => "OpenStruct.new({ \"size\" => 1 })" })
+    assert answered?("label.size", { "b.rb" => "label.size = 2" })
+    ["OpenStruct.new(row)", "OpenStruct.new(**row)", "OpenStruct.new(kind => 1)"].each { |text| assert answered?("label.size", { "b.rb" => text }), text }
+    ["#{label}.naem", "#{label}.name(1)", "#{label}.name(&block)"].each { |code| refute answered?(code), code }
+    refute answered?("#{label}.name", { "b.rb" => "class OpenStruct\n  undef_method :method_missing\nend" })
   end
 
   def test_an_open_struct_of_the_app_keeps_the_refusal

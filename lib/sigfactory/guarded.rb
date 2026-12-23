@@ -6,6 +6,7 @@ require "prism"
 require "set"
 require_relative "facts"
 require_relative "assigned"
+require_relative "away_modules"
 require_relative "closed_world"
 require_relative "results"
 require_relative "ruby_calls"
@@ -77,7 +78,9 @@ module Sigfactory
     # checker typed without nil. writes holds the values themselves, so
     # a def can exclude types written only in another action. replaced
     # holds the calls that end a request which a file of the app, checked or
-    # not, may define again.
+    # not, may define again. built holds the variables, by owner and name,
+    # that every object `new` makes holds with a value from the start: each
+    # def that reads one gets a note.
     # @rbs files: Hash[String, String]
     # @rbs controllers: Array[Facts::Controller]
     # @rbs variables: Array[[String, String, String]]
@@ -88,21 +91,28 @@ module Sigfactory
     # @rbs truths: Set[[String, Integer, Integer, String]]
     # @rbs others: Hash[String, String]
     # @rbs replaced: Set[Symbol]?
-    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?) -> Array[Note]
-    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil)
+    # @rbs built: Set[[String, String]]
+    #: (Hash[String, String], Array[Facts::Controller], Array[[String, String, String]], ?taken: Hash[String, Set[Integer]], ?seen: Set[[String, Symbol]], ?written: Set[[String, Integer, String]], ?writes: Array[Results::Assignment], ?truths: Set[[String, Integer, Integer, String]], ?others: Hash[String, String], ?replaced: Set[Symbol]?, ?built: Set[[String, String]]) -> Array[Note]
+    def self.notes(files, controllers, variables, taken: {}, seen: Set.new, written: Set.new, writes: [], truths: Set.new, others: {}, replaced: nil, built: Set.new)
       code = Assigned::Code.new(files, replaced:)
       truths = library_only(truths, files, others)
       modules = module_defs(files)
       unwalked = unwalked(files, others)
+      # What can run a def of a controller, for an owner whose objects are all
+      # controllers.
+      running = controllers.empty? ? unwalked : unwalked(files, others, controllers:)
+      named = controllers.to_set(&:name)
       used = taken.transform_values(&:dup)
       groups = writes.group_by { [_1.owner.to_s, _1.name] }
       variables.sort.flat_map do |owner, name, type|
         held = held(type)
         next [] unless code.classes.key?(owner)
 
-        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked:)
+        ways = code.family(owner).all? { named.include?(_1) } ? running : unwalked
+        walk = Walk.new(code, modules, controllers, owner, name.to_sym, seen:, written:, truths:, unwalked: ways)
         choices = walk.narrower(type, groups.fetch([owner, name], [])).to_h
         walk.guarded.each { |found| choices[found] ||= held } if held
+        walk.reading.each { |found| choices[found] ||= held } if held && built.include?([owner, name])
         choices.filter_map do |found, chosen|
           place = place(found, files.fetch(found.path, ""), used[found.path] ||= Set.new) or next
           Note.new(path: found.path, line: place, owner: owner, name: name, type: chosen)
@@ -140,47 +150,79 @@ module Sigfactory
     # a block outside any def, or anywhere in a file the check leaves out, by
     # its name. A super in such a def runs the def of its own name. A send
     # counts by the name it spells, on any receiver, and nil stands for one on
-    # self that spells none.
+    # self that spells none. Given the controllers, the calls are those that
+    # can run a def of one, so the modules that stand in none are left out
+    # (AwayModules): `public_send(name)` in a concern of a model runs no
+    # action.
     # @rbs files: Hash[String, String]
     # @rbs others: Hash[String, String]
-    #: (Hash[String, String], ?Hash[String, String]) -> Set[Symbol?]
-    def self.unwalked(files, others = {})
+    # @rbs controllers: Array[Facts::Controller]
+    #: (Hash[String, String], ?Hash[String, String], ?controllers: Array[Facts::Controller]) -> Set[Symbol?]
+    def self.unwalked(files, others = {}, controllers: [])
       found = Set.new #: Set[Symbol?]
       apart = Assigned.run(others).values.map { Prism.parse(_1) }.select(&:success?).map(&:value) #: Array[Prism::Node]
-      apart.each { called_on_self(_1, nil, found) }
-      files.each_value do |text|
-        pending = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+      trees = files.values.map { Prism.parse(_1).value } #: Array[Prism::Node]
+      away = controllers.empty? ? Set.new : AwayModules.names(trees + apart, controllers) #: Set[String]
+      # No other reader sees the classes of a file the check leaves out, so
+      # an away module that holds one is read whole, as the rest of the file.
+      alone = apart.flat_map { AwayModules.nodes(_1, away) } #: Array[[Prism::Node, String]]
+      apart.each { called_on_self(_1, nil, found, without: alone.map(&:first)) }
+      roots = trees.map { [_1, ""] } #: Array[[Prism::Node, String]]
+      roots.concat(alone).each do |tree, outside|
+        pending = [[tree, false, outside, false]] #: Array[[Prism::Node, bool, String, bool]]
         until pending.empty?
           pair = pending.pop or break
-          node, in_class = pair
+          node, in_class, around, off = pair
           case node
-          when Prism::ClassNode, Prism::SingletonClassNode then in_class = true
-          when Prism::ModuleNode then in_class = false
+          when Prism::ClassNode, Prism::SingletonClassNode
+            in_class = true
+            off = false
+            around = AwayModules.opened(node, around) if node.is_a?(Prism::ClassNode)
+          when Prism::ModuleNode
+            in_class = false
+            around = AwayModules.opened(node, around)
+            off = away.include?(around)
           when Prism::DefNode
-            called_on_self(node, node.name, found) if !in_class && node.receiver.nil?
-            next
+            next if in_class || node.receiver
+
+            called_on_self(node, node.name, found) unless off
+            next unless off
+          when Prism::CallNode
+            # A block of an away module runs on what the module stands in,
+            # unless the call may hand it to another object.
+            block = node.block
+            if off && block.is_a?(Prism::BlockNode) && WITHIN.include?(node.name)
+              [*(node.compact_child_nodes - [block]), *block.compact_child_nodes].each { pending << [_1, in_class, around, off] }
+              next
+            end
           when Prism::BlockNode, Prism::LambdaNode
             called_on_self(node, nil, found)
           end
-          node.compact_child_nodes.each { pending << [_1, in_class] }
+          node.compact_child_nodes.each { pending << [_1, in_class, around, off] }
         end
       end
       found
     end
 
+    # The calls whose block runs on self, or on what a concern stands in.
+    WITHIN = [*ClosedWorld::LEXICAL_BLOCKS, :included, :prepended, :class_methods, :define_method].freeze #: Array[Symbol]
+
     # Adds the names of the methods the node calls on self: by name, through
     # super in the def of the name within, and through a send or a method
     # object. A class method runs with its class as self, which is no
     # controller's object: `new` in `def self.parse` is not the action. A
-    # block in it may run on any object.
+    # block in it may run on any object. The nodes of without are not read.
     # @rbs node: Prism::Node
     # @rbs within: Symbol?
     # @rbs found: Set[Symbol?]
-    #: (Prism::Node, Symbol?, Set[Symbol?]) -> void
-    def self.called_on_self(node, within, found)
+    # @rbs without: Array[Prism::Node]
+    #: (Prism::Node, Symbol?, Set[Symbol?], ?without: Array[Prism::Node]) -> void
+    def self.called_on_self(node, within, found, without: [])
       pending = [[node, :object]] #: Array[[Prism::Node, Symbol]]
       while (pair = pending.pop)
         child, place = pair
+        next if without.any? { _1.equal?(child) }
+
         case child
         when Prism::ClassNode, Prism::ModuleNode then place = :body
         when Prism::DefNode then place = place == :body && child.receiver.is_a?(Prism::SelfNode) ? :class : :object
@@ -459,6 +501,10 @@ module Sigfactory
         end
       end
 
+      # The defs of the class and its subclasses that read the variable.
+      #: () -> Array[Assigned::Def]
+      def reading = @code.family(@owner).flat_map { @code.classes.fetch(_1).defs.values }.select { mentions_read?(_1.node) }
+
       # A note covers a whole def. A direct write must precede every
       # read, with no other write or call that can change it afterwards.
       # A callback may supply the write only for the actions it reaches.
@@ -707,18 +753,22 @@ module Sigfactory
       end
 
       # Whether the before_actions that run for the action leave the
-      # variable guarded: each one that can write it ends guarded, and one
-      # without a condition does. A block callback may write it, and the
-      # text of a block is not read here. An around callback can write it on
-      # its way to the action too, wherever it stands in the chain.
+      # variable guarded: one without a condition ends guarded, whatever ran
+      # before it did, and each one after it that can write the variable
+      # does too. A block callback may write it, and the text of a block is
+      # not read here; the one of `allow_browser`, which a new application
+      # calls, runs ahead of what its controllers add. An around callback can
+      # write it on its way to the action too, wherever it stands in the
+      # chain.
       #: (Facts::Controller, String) -> bool
       def guards?(controller, action)
         running = controller.callbacks.select { _1.runs?(action) }
-        return false if running.any? { _1.method.nil? } || wrapped?(controller, action)
+        return false if wrapped?(controller, action)
 
-        guarding = running.select { ends_guarded?(controller.name, _1.method.to_s.to_sym) }
-        writing = running.select { writes?(controller.name, _1.method.to_s.to_sym) }
-        guarding.any? { !_1.conditional } && writing.all? { guarding.include?(_1) }
+        # A block's callback has no name, so it guards nothing.
+        guarding = running.select { |callback| (method = callback.method) && ends_guarded?(controller.name, method.to_sym) }
+        last = running.rindex { !_1.conditional && guarding.include?(_1) } or return false
+        running.drop(last + 1).all? { |callback| guarding.include?(callback) || ((method = callback.method) && !writes?(controller.name, method.to_sym)) }
       end
 
       # Whether an around callback of the action can write the variable

@@ -39,7 +39,7 @@ SQLite3::SQLException: no such column: orders.staus
 
 ## 2. 動かす前に見つける
 
-**ハル**: **sigfactory** という道具で調べると、こうなる。
+**ハル**: **sigfactory** というツールで調べると、こうなる。
 
 ```
 $ bundle exec sigfactory check
@@ -58,11 +58,11 @@ Did you mean status?
 
 | 間違えたコード | 何が間違い? |
 | --- | --- |
-| `Order.includes(:custmer)` | `custmer` は `o` が抜けている。注文の関連の名前は `customer` |
-| `Order.where(placed_at: 42)` | `placed_at` は日時のカラム。数字の `42` では探せない |
-| `Customer.first!.email.upcase` | `email` が空(`nil`)のお客さんだと、`upcase` でエラーになる |
+| `Order.includes(:custmer)` | `custmer` は `o` が抜けている。`Order` の関連名は `customer` |
+| `Order.where(placed_at: 42)` | `placed_at` は日時のカラム。数値の `42` では探せない |
+| `Customer.first!.email.upcase` | `email` が `nil` の `Customer` だと、`upcase` でエラーになる |
 
-**ソラ**: 3 つめは、ふだんは動くのに、たまに落ちるやつだ。
+**ソラ**: 3 つ目は、ふだんは動くのに、たまに落ちるやつだ。
 
 **ハル**: +👍
 
@@ -81,7 +81,7 @@ Did you mean status?
 **ハル**: 説明書には「`Order` には `status` がある。中身は文字列」のように書いてある。
 コードと説明書を見くらべて、合わないところを探すんだ。
 
-**ハル**: この説明書を **RBS**、見くらべる道具を **型チェッカー(type checker)** という。
+**ハル**: この説明書を **RBS**、見くらべるツールを **型チェッカー(type checker)** という。
 
 **ソラ**: 説明書は、だれが書くの?
 
