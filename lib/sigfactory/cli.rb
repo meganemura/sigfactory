@@ -6,6 +6,7 @@ require "fileutils"
 require "json"
 require "optparse"
 require_relative "answering_classes"
+require_relative "asked_first"
 require_relative "assigned"
 require_relative "changed_reads"
 require_relative "condition_self"
@@ -1284,7 +1285,10 @@ module Sigfactory
       declared = nil #: Declarations?
       signed = ->(owner, kind, name) { (declared ||= declarations(project)).member?(owner, kind, name) } #: ^(String, Symbol, String) -> bool
       splats = OpenSplats.new(signed) { text_of(_1) }
+      asked = AskedFirst.new { text_of(_1) }
       found = in_other_forms(project, untyped, paths).reject { |diagnostic,| splats.unknown?(diagnostic) }
+      asks = ruby_texts(project).each_value.none? { AskedFirst.replaced?(_1) }
+      found = found.reject { |diagnostic,| asked.answered?(diagnostic) } if asks
       found = without_ranged_rand(project, found, paths)
       found = without_unnamed_class(project, found)
       found = without_module_self(project, facts, without_condition_self(project, facts, without_rake_self(project, facts, found)))
@@ -1310,26 +1314,52 @@ module Sigfactory
         changed = effects.of(names) or next false
         changed.all? { |change| names.all? { columns[_1.split("#").first.to_s]&.include?(change) } }
       end #: ^(Array[String]) -> bool
-      places = ReaderTests.of(files, calls, pure, rows, changes_nothing, single_defs(files, facts))
+      bodies = single_defs(files, facts)
+      places = ReaderTests.of(files, ReaderTests.filled(calls), pure, rows, changes_nothing, bodies)
       return found if places.empty?
 
       before = ChangedReads.of(files, calls, pure, read_only, writes, keys:).map { [_1.path, _1.line, _1.owner, _1.name] }
-      gone = ReaderTests.turns(places).flat_map do |turn|
-        told = files.to_h { |path, text| [path, turn.key?(path) ? ReaderTests.written(text, turn.fetch(path)) : text] }
-        changed = [] #: Array[ChangedReads::Read]
-        after = project.telling(turn) do
-          again = project.diagnostics(turn.keys).map(&:first)
-          changed = ChangedReads.of(told, calls_named(project, facts, turn.keys), pure, read_only, writes, keys:, guessed: true)
-          # A file the checker fails on has no refusal left, and shows none gone.
-          turn = turn.except(*project.failed.keys)
-          again
+      gone = Set.new #: Set[Diagnostic]
+      behind = [] #: Array[[Diagnostic, (Call | Read)?]]
+      NILS_BEHIND.times do
+        seen = [] #: Array[Parameters::Call]
+        gone = Set.new
+        behind = []
+        ReaderTests.turns(places).each do |turn|
+          told = files.to_h { |path, text| [path, turn.key?(path) ? ReaderTests.written(text, turn.fetch(path)) : text] }
+          changed = [] #: Array[ChangedReads::Read]
+          said = [] #: Array[[Diagnostic, (Call | Read)?]]
+          project.telling(turn) do
+            said = project.diagnostics(turn.keys)
+            here = calls_named(project, facts, turn.keys)
+            seen.concat(here)
+            changed = ChangedReads.of(told, here, pure, read_only, writes, keys:, guessed: true)
+            # A file the checker fails on has no refusal left, and shows none gone.
+            turn = turn.except(*project.failed.keys)
+            said.map(&:first)
+          end
+          changed = changed.reject { before.include?([_1.path, _1.line, _1.owner, _1.name]) }.group_by(&:path)
+          turn.each do |path, rows_of|
+            here = rows.select { _1.path == path }
+            after = said.map(&:first).select { _1.path == path }
+            left = ReaderTests.gone(files.fetch(path), rows_of, here, after, (changed[path] || []).map(&:line))
+            gone.merge(left)
+            ReaderTests.behind(files.fetch(path), rows_of, here, after, left).each do |row|
+              behind << [row, said.assoc(row)&.last] unless splats.unknown?(row) || (asks && asked.answered?(row))
+            end
+          end
         end
-        changed = changed.reject { before.include?([_1.path, _1.line, _1.owner, _1.name]) }.group_by(&:path)
-        turn.flat_map do |path, rows_of|
-          ReaderTests.gone(files.fetch(path), rows_of, rows.select { _1.path == path }, after.select { _1.path == path }, (changed[path] || []).map(&:line))
-        end
-      end.to_set
-      found.reject { |row, _| gone.include?(row) }
+        break if behind.none? { |row, _| ReaderTests.nil?(row) }
+
+        # A call on the nil had no type, so only now does a test of
+        # `order.coupon&.code` show which reader it asks.
+        more = ReaderTests.of(files, ReaderTests.filled(calls, seen), pure, rows + behind.map(&:first), changes_nothing, bodies)
+        break if more == places
+
+        places = more
+      end
+      kept = found.reject { |row, _| gone.include?(row) }
+      behind.empty? ? kept : (kept + behind.uniq(&:first)).each_with_index.sort_by { |(row, _), at| [row.path, row.line, row.column, at] }.map(&:first)
     end
 
     # The diagnostics of the files, where one that holds a form the checker

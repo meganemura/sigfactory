@@ -399,6 +399,52 @@ class TestLibrariesTest < Minitest::Test
     end
   end
 
+  # rspec-rails writes `refute` on each group that includes its module, and
+  # includes the app's route helpers in a feature group alone, both in a
+  # block that no def shows. A model group has none of them.
+  def test_a_group_answers_what_the_include_of_its_module_gives_it
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      File.write(File.join(dir, "Steepfile"), File.read(File.join(dir, "Steepfile")).sub(/^(  check .*)$/) { "#{$1}, \"spec\"" })
+      File.write(File.join(dir, ".rspec"), "--require rails_helper\n")
+      %w[features models].each { FileUtils.mkdir_p(File.join(dir, "spec", _1)) }
+      File.write(File.join(dir, "spec/rails_helper.rb"), <<~RUBY)
+        require "rspec/rails"
+        RSpec.configure { |config| config.infer_spec_type_from_file_location! }
+      RUBY
+      File.write(File.join(dir, "spec/features/visits_spec.rb"), <<~RUBY)
+        RSpec.describe "visits" do
+          it "shows an order" do
+            order_path(1).upcase
+            order_url(1)
+            refute order_path(1).nil?
+            assert_equal "/orders/1", order_path(1)
+            ordr_path(1)
+            order_path(1).upcaze
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "spec/models/coupon_spec.rb"), <<~RUBY)
+        RSpec.describe Coupon do
+          it "has a code" do
+            refute_nil Coupon.new
+            refuse Coupon.new
+            order_path(1)
+          end
+        end
+      RUBY
+      File.write(File.join(dir, "sig/rspec.rbs"), <<~RBS)
+        module RSpec
+          def self.describe: (*untyped) ?{ () -> untyped } -> untyped
+          def self.configure: () { (untyped) -> untyped } -> untyped
+        end
+      RBS
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline")
+      names = out.lines.grep(%r{\Aspec/}).map { _1[/does not have method `([^`]+)`/, 1] }
+      assert_equal %w[order_path ordr_path refuse upcaze], names.compact.sort, [out, err].join("\n---\n")
+    end
+  end
+
 # A module the boot loaded answers with the first require of a helper,
 # as with a gem of the test group that Bundler.require loads.
 def test_a_module_the_boot_loaded_answers_with_the_first_require
