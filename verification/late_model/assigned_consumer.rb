@@ -1,0 +1,74 @@
+# Run each FORM separately. A library receives a factory instance, never its class.
+require "test_helper"
+require "open3"
+
+class AssignedConsumer < Minitest::Test
+  def test_reader
+    form = ENV.fetch("FORM", "external")
+    Dir.mktmpdir do |lib|
+      Dir.mktmpdir do |root|
+        Shop.copy(root, database: true)
+        FileUtils.rm_f(File.join(root, Sigfactory::Workspace::FACTS))
+        File.open(File.join(root,"config/sigfactory.rb"),"a") { _1.puts "\nSigfactory.infer_types = #{ENV.fetch("INFER", "1") == "1"}" }
+        source = "module LiveDispatcher; def self.run(obj, host) = obj.class.pick(host, :allocate); end"
+        if form == "external"
+          file = File.join(lib,"dispatcher.rb")
+          File.write(file,source)
+          Probe.write(root,"config/initializers/dispatcher.rb","require #{file.inspect}")
+        elsif form == "visible"
+          Probe.write(root,"app/models/live_dispatcher.rb",source)
+        end
+        Probe.write(root,"app/models/parcel_box.rb", <<~SRC)
+          class ParcelBox
+            def initialize
+              @weight = 1
+            end
+            def weight = @weight
+            def grams = weight
+            def bump = grams.succ
+          end
+        SRC
+        default = form == "default" ? ", extra=binding.local_variable_set(:side,:allocate)" : ""
+        call = %w[external visible].include?(form) ? "LiveDispatcher.run(FactoryProbe.new, ParcelBox)" : "first"
+        Probe.write(root,"app/models/factory_probe.rb", <<~SRC)
+          class FactoryProbe
+            def self.pick(host, side#{default}) = host.public_send(side)
+            def first = FactoryProbe.pick(ParcelBox, :new)
+            def read = #{call}
+          end
+        SRC
+        script = <<~SRC
+          require "./config/environment"
+          Rails.application.eager_load!
+          box = FactoryProbe.new.read
+          p [box.weight, box.grams]
+          begin
+            p box.bump
+          rescue NoMethodError => e
+            raise unless e.name == :succ && e.receiver.nil?
+            puts "nil.succ"
+          end
+        SRC
+        out,err,status = Bundler.with_unbundled_env { Open3.capture3(RbConfig.ruby,"-e",script,chdir:root) }
+        assert status.success?, err
+        puts out
+        assert_equal form == "control" ? ["[1, 1]", "2"] : ["[nil, nil]", "nil.succ"], out.lines.last(2).map(&:strip)
+        code,msg,err = Shop.sigfactory(root,"rbs")
+        assert_equal 0, code, msg + err
+        text = File.read(File.join(root,"sig/sigfactory/parcel_box.rbs"))
+        puts text
+        puts File.read(File.join(root,"sig/sigfactory/factory_probe.rbs"))
+        status, output, errors = Shop.sigfactory(root,"check","--no-baseline","app/models/parcel_box.rb")
+        puts output
+        assert_includes [0,1], status, errors
+        actual = output.lines.grep(/parcel_box\.rb:7:/)
+        if form == "control"
+          assert_empty actual
+        else
+          refute_match(/(?:@weight: |def (?:weight|grams): .* -> )::Integer$/, text)
+          refute_empty actual if text.lines.grep(/def grams:.*nil/).any?
+        end
+      end
+    end
+  end
+end
