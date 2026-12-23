@@ -423,6 +423,13 @@ module Sigfactory
     # : (Prism::CallNode, Prism::Node) -> Array[String]
     def self.attribute_writes: (Prism::CallNode, Prism::Node) -> Array[String]
 
+    # Whether the options of a class_attribute leave the instances with no
+    # writer, as a literal false of instance_writer does, or one of
+    # instance_accessor with no other option that the text does not settle.
+    # @rbs options: Prism::KeywordHashNode
+    # : (Prism::KeywordHashNode) -> bool
+    def self.no_instance_writer?: (Prism::KeywordHashNode) -> bool
+
     # The symbols and strings written under the nodes.
     # @rbs nodes: Array[Prism::Node]
     # : (Array[Prism::Node]) -> Array[String]
@@ -587,10 +594,11 @@ module Sigfactory
 
     # The variables of the writers an attribute macro makes: each literal
     # name's, or any variable (nil) for a name the text does not give.
+    # @rbs macro: Symbol
     # @rbs args: Array[Prism::Node]
     # @rbs line: Integer
-    # : (Array[Prism::Node], Integer) -> Array[[String?, Integer]]
-    def self.attribute_names: (Array[Prism::Node], Integer) -> Array[[ String?, Integer ]]
+    # : (Symbol, Array[Prism::Node], Integer) -> Array[[String?, Integer]]
+    def self.attribute_names: (Symbol, Array[Prism::Node], Integer) -> Array[[ String?, Integer ]]
 
     MIXERS: Array[Symbol]
 
@@ -1089,6 +1097,21 @@ module Sigfactory
     # them, because a later statement can change what an earlier one
     # defined: a visibility call, an alias, a second def.
     class Reader
+      # The receivers that are the class's own singleton class, as written.
+      SINGLETON_CLASS: Array[String]
+
+      # The macros read on one. Ruby takes the visibility around a call for
+      # an attribute only on the class whose body it is, so each is public.
+      ON_SINGLETON_CLASS: Array[Symbol]
+
+      # Active Support's macros that define on the class or module and on
+      # its instances, with the names each defines for a name it is given.
+      # Redefined::MACROS lists the same, and a test holds the two together.
+      SHARED_ATTRIBUTES: Hash[Symbol, Array[String]]
+
+      # Active Support's attributes whose variable has another name.
+      INTERNAL_ATTRIBUTES: Hash[Symbol, Array[String]]
+
       # A call of the writer can store a value the assignments in the file never show.
       attr_reader attribute_writers: Array[[ String, String ]]
 
@@ -1359,6 +1382,28 @@ module Sigfactory
       # : (Symbol, Array[Prism::Node], Frame) -> Array[[bool, String]]
       def attributes: (Symbol, Array[Prism::Node], Frame) -> Array[[ bool, String ]]
 
+      # Active Support's attributes of a class or module: each literal name
+      # is a method of the class or module itself, and one of its instances
+      # unless an option says false, all public whatever visibility is
+      # around the call. An option whose value the text does not settle, or
+      # a splat of options, leaves the instance's methods out, and
+      # class_attribute's predicate too. class_attribute is a method of
+      # Class, so in a module's body it is another method or an error.
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      # : (Symbol, Array[Prism::Node], Frame) -> void
+      def shared_attributes: (Symbol, Array[Prism::Node], Frame) -> void
+
+      # Active Support's attr_internal and its two halves: attributes whose
+      # variable has another name, public whatever visibility is around
+      # them, since the call that makes each runs in a method of its own.
+      # @rbs name: Symbol
+      # @rbs arguments: Array[Prism::Node]
+      # @rbs frame: Frame
+      # : (Symbol, Array[Prism::Node], Frame) -> void
+      def internal_attributes: (Symbol, Array[Prism::Node], Frame) -> void
+
       # Active Support's delegate, which every Rails app has: a method per
       # name that forwards its arguments, public whatever visibility is
       # around it unless private: true says so, named with the prefix the
@@ -1369,8 +1414,10 @@ module Sigfactory
       def delegated: (Array[Prism::Node], Frame) -> Array[[ bool, String ]]
 
       # An alias is a copy of the method as it is now, with its visibility.
-      # The method of a superclass or a library is not in the text, so an
-      # alias of one is not settled.
+      # The method of a superclass or a library is not in the text. Ruby
+      # raises where there is none, so the alias is a method for sure, and
+      # only its parameters and its visibility are not known: it is written
+      # to take anything, and public, which refuses no call.
       # @rbs new_name: Prism::Node
       # @rbs old_name: Prism::Node
       # @rbs frame: Frame

@@ -210,10 +210,11 @@ module Kpi
     # The split by hypotheses can be missing while the counts stand; the
     # tool then says why in its reasons.
     gamma = found["gamma"]&.slice("unconditional", "conditional")
-    # A slot known only by the methods it needs is no typed slot. The key
-    # is absent for a run from before they were counted.
-    { "total" => found.fetch("total"), "typed" => found.fetch("typed"), **found.slice("interface"),
-      "by_kind" => SLOT_KINDS.to_h { [_1, found.fetch("by_kind").fetch(_1).slice("total", "typed", "interface")] },
+    # A slot known only by the methods it needs is no typed slot. A result
+    # that nobody reads (`void`) is one, with a count of its own. Each key is
+    # absent for a run from before they were counted.
+    { "total" => found.fetch("total"), "typed" => found.fetch("typed"), **found.slice("interface", "void"),
+      "by_kind" => SLOT_KINDS.to_h { [_1, found.fetch("by_kind").fetch(_1).slice("total", "typed", "interface", "void")] },
       "gamma" => gamma,
       "causes" => found.fetch("causes").map { _1.slice("cause", "untyped", "freed_alone") } }
       .then { |kept| gamma ? kept : kept.merge("reasons" => { "gamma" => found.dig("reasons", "gamma") || "the run did not split the typed slots by their hypotheses" }) }

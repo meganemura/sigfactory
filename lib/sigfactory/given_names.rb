@@ -48,6 +48,13 @@ module Sigfactory
     ASKED = %i[coerce call each exception deconstruct deconstruct_keys refined _load _dump marshal_load marshal_dump init_with encode_with].freeze #: Array[Symbol]
     RUBYS = (Class.instance_methods + Class.private_instance_methods + Module.private_instance_methods + ASKED - [:load]).to_set.freeze #: Set[Symbol]
 
+    # What `sent` takes for granted beside the texts: a library may reach the
+    # method by a name that it was handed as an argument or in an object, or
+    # that it puts together, and no one file shows such a call. `sigfactory
+    # assumed` prints the sentence with each send that is read so, and
+    # `Sigfactory.does_not_hold` takes the reading away.
+    PREMISE = "library names: a library that calls the method around this line by a name that the library's files do not show passes no other names than the app's own callers pass" #: String
+
     # Whether Ruby may call a method of the name by itself.
     # @rbs name: Symbol
     #: (Symbol) -> bool

@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "sigfactory/captured_self"
+require "sigfactory/declarations"
 require "hegel"
 
 # Where the checkers' word self may mean another object, and what another
@@ -40,18 +41,47 @@ class CapturedSelfTest < Minitest::Test
     assert_equal(1, C.scan(text, C::CHANGES | [:on]).captures.size)
   end
 
+  def test_a_local_from_outside_that_a_block_writes
+    assert_equal([true], held("x = 1\nother.on { x = self }\nx", { [3, 11] => "self" }))
+    assert_equal([true], held("x = 1\nother.on { [1].each { x = self } }\nx", { [3, 22] => "self" }))
+    assert_equal([false], held("x = self\nother.on { x = 1 }\nx", { [2, 0] => "self", [3, 11] => "::Integer" }))
+    assert_empty(held("other.on { x = self }", { [2, 11] => "self" }))
+  end
+
+  def test_a_lambda_handed_to_a_method_the_caller_names
+    text = "def to\n  me = self\n  other.on(if: -> { me })\nend\n"
+    assert_empty(C.scan(text).captures)
+    assert_equal(1, C.scan(text, C::CHANGES | [:on]).captures.size)
+  end
+
+  def copies(text, types = []) = C.scan(text).copies.select { C.class?(_1, types) }.map(&:line)
+
+  def test_the_defs_that_copy_a_class
+    ["class Q\n  def self.a = dup\nend", "class Q\n  class << self\n    def a = self.clone\n  end\nend", "module Q\n  def a = dup\nend", "class Class\n  def a = dup\nend",
+     "class Q\n  def a = Q.then(&:dup)\nend", "class Q\n  def a = Q.send(\"clone\")\nend", "Q.class_eval do\n  def a = dup\nend"].each { refute_empty(copies(_1), _1) }
+    ["class Q\n  def a = dup\nend", "module M\n  class Q\n    def a = self.dup\n  end\nend", "class Q\n  def a = b.dup\nend"].each { assert_empty(copies(_1), _1) }
+    taken = "class Q\n  def a = b.dup\nend"
+    ["singleton(::Q)", "class", "::Class", "::Module | nil"].each { assert_equal([2], copies(taken, [_1]), _1) }
+    assert_equal([2], copies("class Q\n  def self.a = b.dup\nend", ["self"]))
+    ["::Q", "self", "::Classy", "::Module::Q", "{ class: ::Q }", nil].each { assert_empty(copies(taken, [_1])) }
+  end
+
   def test_the_defs_with_a_return_in_a_block
     text = "def a = 1\ndef b\n  each { return self }\nend\ndef c\n  return self\nend\ndef d\n  -> { return self }\nend\n"
     assert_equal(Set[2, 8], C.scan(text).returns)
   end
 
   def test_the_methods_a_signature_gives_a_block_of_another_self
-    assert_equal(Set[:on, :put, :go?], C.changers(<<~RBS))
+    assert_equal(Set[:on, :put, :go?, :far, :kept, :at, :off], Sigfactory::Declarations.other_selves([<<~RBS, "class R\n  alias at on\n  alias self.off self.at\n  alias no plain\nend\n"]))
       class Q
         def on: () { () [self: Other] -> void } -> void
         def self.put: (Integer) -> void
                     | () { () [self: Other] -> void } -> void
         def `go?`: () { () [self: singleton(::Other)] -> void } -> void
+        def far: () {
+          () [ self : Other ] -> void
+        } -> void
+        def kept: (?run: ^() [self: Other] -> void) -> void
         def plain: () { (self) -> void } -> self
       end
     RBS
