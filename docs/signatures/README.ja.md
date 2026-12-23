@@ -253,7 +253,7 @@ end
 # sig/sigfactory/greeting.rbs
 class ::Greeting
   def heading: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> ::String
-  def opening: (::Sigfactory::_Needs_name? person) ?{ (?) -> untyped } -> ::String
+  def opening: ((::Sigfactory::_Needs_name & ::Object)? person) ?{ (?) -> untyped } -> ::String
 end
 
 # sig/sigfactory/_needs.rbs
@@ -266,7 +266,8 @@ end
 
 interface は呼び出し側への要求です。
 `name` を持たない値を渡すと、`heading` は例外になります。
-`Greeting.new.heading(Order.new)` は ``Cannot pass a value of type `(::Order & ::Order::_Unsaved)` as an argument of type `::Sigfactory::_Needs_name` `` というエラーになります。
+`Greeting.new.heading(Order.new)` は、`sigfactory check` で ``Cannot pass `Order` as `person`: `Greeting#heading` needs a value that answers `name` `` というエラーになります。
+Steep だけで検査すると、値が `::Sigfactory::_Needs_name` に合わないというエラーになります。
 interface はクラスを決めず、`person` が何かも述べないので、ほかの値にここから型がつくことはありません。
 interface のメソッドは、どんな引数も受け取って `untyped` を返します。
 
@@ -274,7 +275,7 @@ interface のメソッドは、どんな引数も受け取って `untyped` を�
 - `nil` と `false` は別に追います。`opening` のように本体が `nil` を受け入れるなら、型も `nil` を受け入れます。
 - アプリの別のメソッドへ渡すだけの引数には、渡した先のメソッドが必要とするものがつきます。
 - `to_s` のようにどのオブジェクトも答えるメソッドは除きます。メソッドが 1 つも残らない引数は `untyped` のままです。`top` は正しくても、何も述べない型だからです。必要なメソッドのほかに本体がそうしたメソッドも呼ぶときは、型は `(::Sigfactory::_Needs_name & ::Object)` になります。
-- 本体は、この型のままで正しく検査を通る必要があります。`person.name` のあとに `person.email if detailed` と続くように、ある道でだけ多くを求める本体では、interface をつけると `person.email` がエラーになるので、引数は `untyped` のままです。sigfactory を通さずに `steep check` を実行しても、本体に新しいエラーは出ません。
+- ある道でだけ、または別の引数の値によって多くを求める本体には、[オーバーロード](#ある道でだけ多くを求める本体)がつきます。
 - 対象は、何が動くかがコードから決まるメソッドです。同じ名前の別のメソッドが定義されうるときは、引数は `untyped` のままです。上か下のクラスのメソッドが代わりに答えうるときは、そのすべてが必要とするものだけがつきます。
 
 最後に決めるのは呼び出し側です。
@@ -285,6 +286,7 @@ sigfactory は interface なしとありの両方でコードを検査し、増�
 - 渡した値は、呼び出しの場所に、リテラル、`self`、インスタンス変数、`Order.new`、アプリ自身のメソッドの呼び出し、またはそれらだけを持つローカル変数として書かれています。配列やハッシュの要素は、確実ではありません。検査器は、要素を書いたときの型を持ち続けるからです。
 - 本体が必要とするメソッドを、シグネチャに出ない方法で値に足しうるコードがありません。`def row.name`、実行中の `extend`、`method_missing` などがその方法です。
 - 本体はそのメソッドをほかの何よりも先に呼ぶので、それより前に実行が終わることはありません。
+- 本体が必要とするメソッドの中に、`transaction` のように、シグネチャがブロックなしの呼び方を 1 つも持たないものはありません。検査器はそうしたメソッドを interface のメソッドとして認めないので、それを持つ値までエラーにするからです。`nil`、`true`、`false` には関係しません。
 - 呼び出しは、テスト、`rescue` に守られた場所、何かを呼ぶ `ensure` のある場所、Ruby 自身のコレクションと relation の繰り返し以外のブロックの中にはありません。後から動くメールやジョブの呼び出しでもありません。
 
 1 つでも欠ければ、その interface を外し、引数を `untyped` に戻します。
@@ -294,6 +296,53 @@ sigfactory は interface なしとありの両方でコードを検査し、増�
 `.sigfactory/results.json` の `interfaces` に、引数ごとに必要なメソッドか、つかない理由が入ります。
 クラスは分からないままなので、`sigfactory untyped` は今もこれらの引数を挙げます。
 `sigfactory stats` は、これらの引数への呼び出しを型のついた呼び出しには入れず、`interface only` の行に分けて数えます。
+
+#### ある道でだけ多くを求める本体
+
+```ruby
+def label(book)
+  book.special? ? "#{book.title} by #{book.author}" : "#{book.title}"
+end
+
+def line(book, full: false)
+  full ? "#{book.title} by #{book.author}" : "#{book.title}"
+end
+```
+
+```rbs
+def label: (::Sigfactory::_Needs_special_p_and_title book) ?{ (?) -> untyped } -> ::String
+         | (untyped book) { (?) -> ::Sigfactory::for_the_body_alone } -> ::String
+def line: (::Sigfactory::_Needs_title book, ?full: (false | nil)) ?{ (?) -> untyped } -> ::String
+        | (::Sigfactory::_Needs_author_and_title book, ?full: untyped) ?{ (?) -> untyped } -> ::String
+        | (untyped book, ?full: untyped) { (?) -> ::Sigfactory::for_the_body_alone } -> ::String
+```
+
+`label` は、どの道を通っても `special?` と `title` を呼びます。
+そのため、呼び出し側が渡す値に必要なのはこの 2 つです。
+本体は `author` も呼びますが、interface には入っていません。
+どの道で呼ぶかを、型では書けないからです。
+最後のオーバーロードは、この本体のためにあります。
+型検査器は、本体を読むときはすべてのオーバーロードを合わせて引数の型を決めるので、本体の中の `book` は `untyped` になります。
+呼び出し側には、引数に合う最初のオーバーロードを当てはめます。
+`for_the_body_alone` は、決して返らないことを表す型 `bot` の別名です。
+ブロックのない呼び出しも、型の分かる値を返すブロックを渡す呼び出しも、このオーバーロードには合いません。
+値が `untyped` のブロックは合うので、そのような呼び出しでは `book` について何も言いません。
+Steep も scarp も同じように読みます。
+
+`line` に著者が必要なのは `full` が真のときだけで、`full` の値はたいていの呼び出しで分かります。
+そこで、著者のないページを渡す `line(page)` は通り、`line(page, full: true)` は `` `Shelf#line` takes no such call: `book` has to be a value that answers `title`, and `author` too when `full` is true `` というエラーになります。
+次の両方を満たす引数を、このような切り替えの引数として扱います。
+
+- 本体がその引数だけを条件にして分かれ(`if full`、`full && ...`、`return unless full`)、メソッドの中でその名前に別の値が入りません。
+- その引数自身には interface がつかず、別の省略できる位置引数の後ろにある省略できる位置引数でもありません。
+
+`true` か `false` か検査器に分からない値を渡す呼び出しでは、両方の道に必要なものを値が持っている必要があります。
+それで正しいかもしれない呼び出しがエラーになるときは、切り替えの扱いをやめ、どの道でも必要なものだけを引数につけます。
+
+次の 2 種類の引数は、interface がついていても、型のない引数として数えます。
+
+- `book.author if full` のように、切り替えの引数が真のときだけ何かを求められる引数。ほかの呼び出しではどんな値も受け取るからです。
+- ブロックを受け取るメソッドで、本体のためのオーバーロードがついた引数。
 
 ### テストなどオートローダーが読み込まないコード
 

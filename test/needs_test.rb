@@ -33,6 +33,29 @@ class NeedsTest < Minitest::Test
     Needs.new({ "q.rb" => text }, targets || ->(_, _) { [] }, once: ->(_, call) { once.include?(call.name) }).of("::Q#m", place)&.fetch(reading)
   end
 
+  # A `raise`, a `nil?` or a `!` that the app answers itself may do
+  # anything: a run then goes on, or leaves, where Ruby's own would not.
+  def test_a_name_that_the_app_may_answer_says_nothing_of_the_way
+    { raise: "if other then raise else x.title end", nil?: "return 1 if x.nil?\nx.title", "!": "return 1 if !x\nx.title" }.each do |name, body|
+      text = "class Q\n  def m(x, other)\n#{body}\n  end\nend\n"
+      asked = ->(replaced) { Needs.new({ "q.rb" => text }, ->(_, _) { [] }, replaced: ->(each) { replaced.include?(each) }).of("::Q#m", 0).fetch(:value).keys }
+      assert_includes asked.([]), "title", body
+      refute_includes asked.([name]), "title", body
+    end
+  end
+
+  # nil&.! gives nil, which is as false as nil is, and false&.! gives true.
+  def test_a_safe_navigation_of_a_negation_leaves_nil_as_it_is
+    asked = ->(body) { %i[value null falsy].to_h { [_1, needs(body, reading: _1).keys - ["!"]] } }
+
+    assert_equal({ value: ["title"], null: ["title"], falsy: [] }, asked.("return 1 if x&.!\nx.title"))
+    assert_equal({ value: [], null: [], falsy: ["title"] }, asked.("return 1 unless x&.!\nx.title"))
+    assert_equal({ value: ["title"], null: [], falsy: ["title"] }, asked.("return 1 unless x&.! || x\nx.title"))
+    assert_equal({ value: [], null: [], falsy: [] }, asked.("return 1 unless nil&.!\nx.title"))
+    assert_equal({ value: ["title"], null: [], falsy: [] }, asked.("return 1 if !x\nx.title"))
+    assert_equal [nil, true, false], [nil, false, true].map { _1&.! }
+  end
+
   # "title" is asked on every way, and first where nothing else ran ahead.
   def test_a_call_that_every_run_makes_is_asked_first
     ["x.title", "x.title.to_s", "\"a \#{x.title}\"", "y = x\ny.title", "return x.title", "[x.title]", "if x.title then 1 end", "x.title && other",
@@ -158,6 +181,28 @@ class NeedsTest < Minitest::Test
     { "take(x)" => { "title" => true }, "take(other, &(other = x))" => {}, "take(x, &(x = nil))" => {}, "take(x, (x = 1))" => {}, "take(x, &other)" => { "title" => false }, "take(x, &:size)" => { "title" => true } }.each do |body, asked|
       needs = Needs.new({ "q.rb" => text.sub("BODY", body) }, ->(_, call) { ["::Q##{call.name}"] })
       assert_equal asked, needs.of("::Q#m", 0).fetch(:value), body
+    end
+  end
+
+  # Another parameter that is true or not says which way the body goes, as
+  # long as its name holds nothing else.
+  def test_a_flag_that_is_known_says_which_way_the_body_goes
+    { "x.title if other" => [%w[title], []], "return if !other\nx.title" => [%w[title], []], "other ? x.title : x.size" => [%w[title], %w[size]],
+      "x.size\nx.title unless other" => [%w[size], %w[size title]], "x.title if other && x.size" => [%w[size], []], "x.title if other || x.size" => [%w[title], %w[size]],
+      "x.title if other.nil?" => [[], []], "x.title if other == 1" => [[], []], "case other when true then x.title end" => [[], []] }.each do |body, (on, off)|
+      text = "class Q\n  def m(x, other)\n#{body}\n  end\nend\n"
+      needs = Needs.new({ "q.rb" => text }, ->(_, _) { [] })
+      assert_equal [on, off], [true, false].map { |truth| needs.given("::Q#m", 0, 1, truth).fetch(:value).keys.sort }, body
+    end
+    ["other = 1\nx.title if other", "[1].each { |other| x.title if other }\nx.title if other", "/(?<other>a)/ =~ @a\nx.title if other", "@a => { other: }\nx.title if other"].each do |body|
+      assert_nil Needs.new({ "q.rb" => "class Q\n  def m(x, other)\n#{body}\n  end\nend\n" }, ->(_, _) { [] }).given("::Q#m", 0, 1, true), body
+    end
+  end
+
+  def test_the_argument_that_a_place_gets
+    call = ->(text) { Prism.parse(text).value.statements.body.fetch(0) }
+    { ["m(1, 2)", 1] => "2", ["m(1, k: 3)", "k"] => "3", ["m(1, k: 3)", 1] => nil, ["m(*a, 2)", 1] => nil, ["m(1)", 1] => nil, ["m(1, **a)", "k"] => nil, ["m(k: 1, **a)", "k"] => nil, ["m(\"k\" => 1)", "k"] => nil, ["m", 0] => nil }.each do |(text, place), value|
+      assert_equal [value], [Needs.argument(call.(text), place)&.slice], text
     end
   end
 

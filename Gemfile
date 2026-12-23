@@ -19,7 +19,7 @@ end
 # platforms only, so sigfactory uses it where it is installed and does not
 # depend on it. The tests run with it where the bundle holds it.
 group :scarp do
-  gem "scarp", "0.3.3", require: false
+  gem "scarp", "0.3.4", require: false
 end
 
 # CI holds what sigfactory reads of Grape APIs to real requests
@@ -30,4 +30,10 @@ group :grape do
   gem "bigdecimal", "4.1.3", require: false
   gem "grape", "4.1.0", require: false
   gem "grape-entity", "1.1.0", require: false
+end
+
+# CI holds the types of GraphQL arguments to real queries
+# (verification/graphql/).
+group :graphql do
+  gem "graphql", "2.6.16", require: false
 end
