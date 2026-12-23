@@ -5,3 +5,4 @@
 - `sigfactory check` reads the condition a controller hands to a macro of a library, as in `caches_page :index, if: -> { params[:page].blank? }`, on the controller. A name that no controller answers is still refused.
 - `sigfactory check` takes any number as the distance in `assert_in_delta 60, seconds, 2` and its like, as Minitest does.
 - `sigfactory check` knows Rake's `task`, `namespace`, and `desc` at the top level of a `.rb` file that defines tasks, as it does in a Rake file.
+- What a view answers now holds the helpers that a library defines while the routes load, as Devise does with `user_signed_in?`, so `sigfactory check` knows them in a helper module.

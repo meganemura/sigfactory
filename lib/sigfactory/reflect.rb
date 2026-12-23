@@ -556,6 +556,9 @@ def self.graphql_type_arguments = @graphql_type_arguments
       unresolved = (referenced || []).reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) || reader.resolve(_1.fetch("path"), _1.fetch("nesting"), old: true) }
       patches = declared ? reader.patches(namespaces, declared) : [] #: Array[Hash[Symbol, untyped]]
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
+      # Before the views are read: a library may define their methods as the
+      # routes load, as Devise's `user_signed_in?`.
+      helpers_of_routes = route_helpers
       view_classes = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       compiled = templates(root, views)
       # The checker reads the templates only where the app turns them on,
@@ -578,7 +581,6 @@ def self.graphql_type_arguments = @graphql_type_arguments
       endpoints = endpoints(root)
       forms = forms(root)
       graphql = graphql()
-      helpers_of_routes = route_helpers
       facts = {
         sigfactory: 104,
         read_from: "app",
