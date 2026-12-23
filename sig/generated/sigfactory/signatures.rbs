@@ -90,6 +90,25 @@ module Sigfactory
     # parameters or more handed over with `&` gets that warning.
     LIBRARY_BLOCK: String
 
+    # graphql-ruby runs the block of these with instance_exec on the field,
+    # the argument, or the enum's value it makes, so a call in it with no
+    # receiver is not one on the class around it. Which class that object
+    # has is a setting of the app (`field_class`), and it may differ from
+    # one type to the next, so self answers what any of them does. An
+    # untyped self would refuse every call: the checkers look up a call
+    # with no receiver on it as on a type with no methods.
+    GRAPHQL_MACROS: Array[String]
+
+    GRAPHQL_DEFINITIONS: Array[String]
+
+    GRAPHQL_DEFINITION: String
+
+    GRAPHQL_BLOCK: String
+
+    GRAPHQL_MEMBERS: String
+
+    GRAPHQL_PATH: String
+
     # Finders that can load a partial record from the current scope.
     RECORD_FINDERS: Array[String]
 
@@ -717,10 +736,6 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @resting: Array[[ String, Contracts::Contract ]]
-
-      @ahead: Hash[String, Array[[ Regexp, String ]]]
-
       @written: Hash[String, String]
 
       @overloads: Hash[[ String, String ], Array[Interfaces::Overload]]
@@ -761,6 +776,12 @@ module Sigfactory
 
       @entity_reads: Hash[String, Array[Facts::EntityRead]]?
 
+      @graphql_types: Hash[[ String, String ], Hash[String, String]]?
+
+      @graphql_rules: Array[Contracts::Contract]
+
+      @graphql_break: String?
+
       @form_attributes: Hash[[ String, String ], Facts::FormAttribute]?
 
       @form_rules: Array[Contracts::Contract]
@@ -771,7 +792,11 @@ module Sigfactory
 
       @endpoint_names: Array[String]?
 
+      @graphql_names: Array[String]?
+
       @relation_names: Array[String]?
+
+      @resting: Array[[ String, Contracts::Contract ]]
 
       @shipped_contract_names: Set[[ String, String ]]?
 
@@ -796,6 +821,8 @@ module Sigfactory
       @tested: Hash[String, String]
 
       @mixed_helper_holders: Hash[String, Array[String]]?
+
+      @base_helpers: Array[String]
 
       @view_helpers: Hash[Array[String], Set[String]]
 
@@ -826,6 +853,8 @@ module Sigfactory
       @ahead_answers: Hash[[ Array[String], String ], String?]
 
       @routed: Set[String]
+
+      @ahead: Hash[String, Array[[ Regexp, String ]]]
 
       attr_reader files: Hash[String, String]
 
@@ -1084,6 +1113,14 @@ module Sigfactory
       # : (String) -> Array[Facts::Method]
       def view_methods: (String) -> Array[Facts::Method]
 
+      # The modules of Action View that ActionView::Base holds and declares
+      # itself. A helper module that includes one of them again, as a gem's
+      # does, adds nothing to the view: Ruby keeps the place the module has
+      # in ActionView::Base. An untyped copy in the interface would hide the
+      # type the module's own signature gives the method.
+      # : () -> Array[String]
+      def base_helpers: () -> Array[String]
+
       # The modules that a helper of views and classes includes, itself or
       # through another, where its signature includes them all. They answer
       # with their own types there, and an untyped copy in the interface
@@ -1331,6 +1368,53 @@ module Sigfactory
       # Each attribute that has a type, by the class that declares it.
       # : () -> Hash[[String, String], Facts::FormAttribute]
       def form_attributes: () -> Hash[[ String, String ], Facts::FormAttribute]
+
+      # Why no argument of a GraphQL resolver or an input object has a type,
+      # nil where they can: a schema says so, a body of graphql-ruby that the
+      # types stand on is not the reviewed one, or code run after the boot
+      # may change a declaration or a body.
+      # @rbs graphql: Facts::Graphql
+      # : (Facts::Graphql) -> String?
+      def graphql_unread: (Facts::Graphql) -> String?
+
+      # Where code run after the boot may give a class that a declaration
+      # sits on a method of the name, nil where none does.
+      # @rbs name: String
+      # : (String) -> String?
+      def graphql_late: (String) -> String?
+
+      # The type of each argument, by the class or module and the method
+      # that takes it: `resolve`, or the reader's own name.
+      # : () -> Hash[[String, String], Hash[String, String]]
+      def graphql_types: () -> Hash[[ String, String ], Hash[String, String]]
+
+      # @rbs return: Hash[[String, String], Hash[String, String]]
+      def read_graphql: () -> Hash[[ String, String ], Hash[String, String]]
+
+      # Why the app's code may hand the argument another value, nil where it
+      # does not.
+      # @rbs row: Facts::GraphqlArgument
+      # @rbs reader: bool
+      # : (Facts::GraphqlArgument, bool) -> String?
+      def graphql_reason: (Facts::GraphqlArgument, bool) -> String?
+
+      # The classes of the values, with the ones of the default that a def
+      # gives a keyword left out, or why that is not known.
+      # @rbs row: Facts::GraphqlArgument
+      # @rbs reader: bool
+      # : (Facts::GraphqlArgument, bool) -> [Array[String]?, String?]
+      def graphql_reads: (Facts::GraphqlArgument, bool) -> [ Array[String]?, String? ]
+
+      # The type of a reader that graphql-ruby made for an argument of an
+      # input object.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def graphql_reader: (String, Facts::Method) -> String?
+
+      # What the types of the arguments take for granted.
+      # : () -> void
+      def rest_graphql: () -> void
 
       # Whether the class method is one Active Support writes on a subclass
       # of CurrentAttributes for a public instance method the subclass's
@@ -1779,6 +1863,23 @@ module Sigfactory
       # : (String, Facts::Method) -> String?
       def endpoint_block: (String, Facts::Method) -> String?
 
+      # The block of a macro of graphql-ruby, on its own class or module or
+      # on a class of the app's that wraps the macro. A resolver method of
+      # the app may have the name `value` too, and that one is no macro.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> String?
+      def graphql_block: (String, Facts::Method) -> String?
+
+      # The names that a field, an argument, or an enum's value answers, of
+      # graphql-ruby's own classes and the app's.
+      # : () -> Array[String]
+      def graphql_names: () -> Array[String]
+
+      # What the block of such a macro runs on.
+      # : () -> String?
+      def graphql_definition: () -> String?
+
       # The self of a params block in the body of an API or a helper module
       # whose `params` is Grape's own.
       # @rbs owner: String
@@ -2031,6 +2132,14 @@ module Sigfactory
       # @rbs types: Hash[[String, String], String]
       # : (Facts::TypedMethod, String, Hash[[String, String], String]) -> String?
       def obstruction: (Facts::TypedMethod, String, Hash[[ String, String ], String]) -> String?
+
+      # What answers ahead of the owner where a checked call can reach it.
+      # A module that stands ahead only in classes that no signature names,
+      # as the one Action View includes in the objects that build its form
+      # fields, answers no call the checker reads.
+      # @rbs answer: Facts::TypedMethod
+      # : (Facts::TypedMethod) -> Array[Facts::Ahead]
+      def reached_ahead: (Facts::TypedMethod) -> Array[Facts::Ahead]
 
       # Whether the class named is the one whose own object the owner is, or
       # a superclass of it.
@@ -2875,6 +2984,10 @@ module Sigfactory
     # The types of a form's attributes hold while the app holds the bodies
     # that the contract of this method names.
     FORM_READER: String
+
+    # The way of graphql-ruby from a query to the method of a resolver, which
+    # the types of its keywords and of an input object's readers stand on.
+    GRAPHQL: String
 
     # What the writer of an attribute takes, by the type class it casts
     # with: the values that the cast reads as Ruby's own do. Anything else

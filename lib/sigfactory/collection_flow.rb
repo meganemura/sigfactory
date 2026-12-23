@@ -3,6 +3,7 @@
 
 require "prism"
 require_relative "closed_world"
+require_relative "places"
 require_relative "results"
 require "set"
 
@@ -51,18 +52,59 @@ module Sigfactory
     # locals has the place of each write of a local whose value it typed as
     # one, and variables that of each such write of an instance variable.
     # stores has the calls by line whose every store it accepted, and
-    # refused the other stores in what it typed as a collection.
+    # refused the other stores in what it typed as a collection. handed has
+    # the calls that are given a tuple or a record, which they may change.
+    # places has where the checker typed a variable as one of those: a write
+    # of a local by its column, one of an instance variable by its name, and
+    # a call by its name, whose receiver is one. nested has the same of a
+    # collection that holds others.
     Typed = Data.define(
       :locals, #: Set[[String, Integer, Integer]]
       :variables, #: Set[[String, Integer, String]]
       :stores, #: Set[[String, Integer, String]]
-      :refused #: Set[[String, Integer, String]]
+      :refused, #: Set[[String, Integer, String]]
+      :handed, #: Set[[String, Integer, String]]
+      :places, #: Set[[String, Integer, Integer | String]]
+      :nested #: Set[[String, Integer, Integer | String]]
     )
-    UNTYPED = Typed.new(locals: Set.new, variables: Set.new, stores: Set.new, refused: Set.new) #: Typed
+    UNTYPED = Typed.new(locals: Set.new, variables: Set.new, stores: Set.new, refused: Set.new, handed: Set.new, places: Set.new, nested: Set.new) #: Typed
 
-    # The type of a collection whose elements the checker knows. A call may
-    # give a tuple, as `Array(1)` and `divmod` do, or a record.
-    COLLECTION = /::(?:Array|Hash|Set)\[(?!untyped(?:, untyped)?\])|(?<![\w:])\[(?!\])|\{/ #: Regexp
+    # The type of a value whose parts the checker knows: a class with type
+    # arguments, a tuple, as `Array(1)` and `divmod` give, or a record. The
+    # class is not named, since one of a library is filled as an array is.
+    # A range does not change, and a relation takes records of its model alone.
+    COLLECTION = /(?<=\w)(?<!::Relation|::Range)\[(?!untyped(?:, untyped)*\])|(?<!\w)(?:\[(?!\])|\{)/ #: Regexp
+
+    # The type of a tuple or a record, alone or in a union. The checker
+    # gives each place of one a type of its own, and keeps it there whatever
+    # moves or takes away an element.
+    PLACES = /(?:\A|\(|\| )[\[{]/ #: Regexp
+
+    # The type of a collection that holds another.
+    NESTED = /\[.*(?:#{COLLECTION})/ #: Regexp
+
+    # The calls that leave each element of a tuple or a record in its place.
+    # A call with another name counts as a change, and so does one of these
+    # with an untyped argument, for which the checker takes the first place.
+    # tap and then are not here, since they hand the value on, and reject is
+    # not, since RBS says of it, as of delete_if, that it gives the receiver.
+    PLACE_READS = %i[[] at dig fetch first last values_at slice slice_when take take_while drop drop_while size length count empty? any? all? none? one?
+                     each each_with_index each_with_object each_pair each_key each_value each_entry each_slice each_cons each_index reverse_each
+                     map collect flat_map collect_concat filter_map select filter find detect find_index index rindex partition group_by sort_by
+                     min max minmax min_by max_by sum sort reverse rotate inject reduce zip product compact uniq flatten transpose join pack
+                     to_a to_ary to_h to_hash to_set to_s inspect entries include? member? key? has_key? value? has_value? key keys values except merge
+                     invert transform_values transform_keys tally cycle + - & | * <=> == != === =~ ! eql? equal? hash
+                     is_a? kind_of? instance_of? nil? respond_to? class dup clone itself freeze frozen? present? blank? presence].freeze #: Array[Symbol]
+
+    # The reads that may give back the receiver itself.
+    PLACE_BACK = (PLACE_READS & SELF_RETURNING | %i[presence]).freeze #: Array[Symbol]
+
+    # The comparisons that ask the other value, where it answers to_ary or
+    # to_hash, and so hand it the receiver.
+    ASKING = %i[== != ===].freeze #: Array[Symbol]
+
+    # The types whose own comparison changes nothing.
+    ASKED = /\A(?:[\[{"\d-]|:(?!:)|(?:nil|true|false|bool)\b)|\A::(?:Array|Hash|String|Symbol|Integer|Float|Range|NilClass)\b(?!::)/ #: Regexp
 
     # A store of an untyped value may store anything, and one in a union
     # says nothing of the one collection that it reaches.
@@ -83,8 +125,22 @@ module Sigfactory
         elsif rows.any? { _1.receiver_type.to_s.match?(COLLECTION) } then refused.merge(rows.map { [_1.path, _1.line, _1.name] })
         end
       end
+      handed = Set.new #: Set[[String, Integer, String]]
+      places = Set.new #: Set[[String, Integer, Integer | String]]
+      calls.each do |row|
+        given = [*row.arguments.map(&:last), *row.keywords.values]
+        read = PLACE_READS.include?(row.name.to_sym) && !(ASKING.include?(row.name.to_sym) && given.any? { !_1.match?(ASKED) })
+        places << [row.path, row.line, row.name] if row.receiver_type.to_s.match?(PLACES)
+        refused << [row.path, row.line, row.name] if row.receiver_type.to_s.match?(PLACES) && (!read || given.include?("untyped"))
+        handed << [row.path, row.line, row.name] if !read && given.any? { _1.match?(PLACES) }
+      end
+      writes.each { places << [_1.path, _1.line, _1.column] if _1.type.match?(PLACES) }
+      assignments.each { places << [_1.path, _1.line, _1.name] if _1.type.to_s.match?(PLACES) }
+      nested = Set.new #: Set[[String, Integer, Integer | String]]
+      writes.each { nested << [_1.path, _1.line, _1.column] if _1.type.match?(NESTED) }
+      assignments.each { nested << [_1.path, _1.line, _1.name] if _1.type.to_s.match?(NESTED) }
       Typed.new(locals: writes.select { _1.type.match?(COLLECTION) }.to_set { [_1.path, _1.line, _1.column] },
-                variables: assignments.select { _1.type.to_s.match?(COLLECTION) }.to_set { [_1.path, _1.line, _1.name] }, stores: accepted, refused:)
+                variables: assignments.select { _1.type.to_s.match?(COLLECTION) }.to_set { [_1.path, _1.line, _1.name] }, stores: accepted, refused:, handed:, places:, nested:)
     end
 
     attr_reader :defs #: Set[[String, Integer]]
@@ -513,6 +569,8 @@ module Sigfactory
       params = methods.to_h { [_1.node.name, _1.node.parameters] }
       exposing = Set.new #: Set[String]
       flat = flat_literals(methods)
+      gone = let_go(methods)
+      [arrays, changed].each { _1.merge(gone) }
       methods.each do |entry|
         fn = entry.node
         nodes = [fn] #: Array[Prism::Node]
@@ -529,7 +587,7 @@ module Sigfactory
             to = node.is_a?(Prism::LocalVariableWriteNode) ? "#{fn.name}:#{node.name}" : node.name.to_s
             reads << to
             edges << [to, to.delete_prefix("@")] if to.start_with?("@")
-            made = if node.is_a?(Prism::LocalVariableWriteNode) then @typed.locals.include?([entry.path, node.location.start_line, node.location.start_column])
+            made = if node.is_a?(Prism::LocalVariableWriteNode) then @typed.locals.include?([entry.path, node.location.start_line, node.location.start_character_column])
                    else @typed.variables.include?([entry.path, node.location.start_line, node.name.to_s])
                    end
             literal << to if container?(node.value)
@@ -610,8 +668,9 @@ module Sigfactory
             # A list that no write names, such as the one `tap` hands to its
             # block or an element of another, is changed under each name that
             # the store reaches it by.
-            if @typed.refused.include?([entry.path, node.location.start_line, node.name.to_s])
-              named = [node.receiver].compact #: Array[Prism::Node]
+            at = [entry.path, node.location.start_line, node.name.to_s] #: [String, Integer, String]
+            named = [(node.receiver if @typed.refused.include?(at)), (node.arguments if @typed.handed.include?(at))].compact #: Array[Prism::Node]
+            if @typed.refused.include?(at) || named.any?
               named.each { |part| named.concat(part.compact_child_nodes) }
               held = named.filter_map { |part| reference(fn.name, part) }
               held = [fn.name.to_s] if held.empty?
@@ -712,6 +771,72 @@ module Sigfactory
       end
     end
 
+    # The variables that hold a tuple or a record whose value the texts let
+    # go of somewhere, where any code may move its elements, and the ones
+    # that hold another collection whose value ends a block or a case takes.
+    # @rbs methods: Array[Assigned::Def]
+    #: (Array[Assigned::Def]) -> Set[String]
+    def let_go(methods)
+      gone = Set.new #: Set[String]
+      held = Set.new #: Set[String]
+      nested = Set.new #: Set[String]
+      other = Set.new #: Set[String]
+      same = [] #: Array[[String, String]]
+      given = [] #: Array[[String, String]]
+      found = [] #: Array[[Assigned::Def, String, Prism::Node]]
+      methods.each do |entry|
+        nodes = [entry.node] #: Array[Prism::Node]
+        nodes.each do |node|
+          nodes.concat(node.compact_child_nodes)
+          line = node.location.start_line
+          case node
+          when Prism::LocalVariableReadNode, Prism::InstanceVariableReadNode
+            found << [entry, named_value(entry, node), node]
+          when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode
+            name = named_value(entry, node)
+            found << [entry, name, node]
+            at = node.is_a?(Prism::LocalVariableWriteNode) ? node.location.start_character_column : node.name.to_s
+            value = node.value
+            held << name if @typed.places.include?([entry.path, line, at])
+            nested << name if @typed.nested.include?([entry.path, line, at])
+            other << name if container?(value) || (node.is_a?(Prism::LocalVariableWriteNode) ? @typed.locals : @typed.variables).include?([entry.path, line, at])
+            same << [name, named_value(entry, value)] if value.is_a?(Prism::LocalVariableReadNode) || value.is_a?(Prism::InstanceVariableReadNode)
+          when Prism::CallNode
+            on = node.receiver
+            if (on.is_a?(Prism::LocalVariableReadNode) || on.is_a?(Prism::InstanceVariableReadNode)) && @typed.places.include?([entry.path, line, node.name.to_s])
+              held << named_value(entry, on)
+            end
+            # A block over a collection of others is handed one of them.
+            from = reference(entry.node.name, on)
+            block_names(node.block).each { given << [from, "#{entry.node.name}:#{_1}"] } if from && node.block.is_a?(Prism::BlockNode)
+          end
+        end
+      end
+      [held, nested, other].each { grow(_1, same) }
+      loop do
+        size = nested.size
+        given.each { |from, name| nested << name if nested.include?(from) }
+        break if nested.size == size
+      end
+      other.merge(nested)
+      flows = {} #: Hash[Assigned::Def, Places]
+      found.each do |entry, name, node|
+        next if gone.include?(name) || !(held.include?(name) || other.include?(name))
+
+        flow = (flows[entry] ||= Places.new(entry.node, PLACE_READS, PLACE_BACK))
+        gone << name if (held.include?(name) && !flow.kept?(node)) || flow.leaves?(node, nested.include?(name))
+      end
+      gone
+    end
+
+    # The name a scan gives the variable a node reads or writes.
+    # @rbs entry: Assigned::Def
+    # @rbs node: Prism::LocalVariableReadNode | Prism::LocalVariableWriteNode | Prism::InstanceVariableReadNode | Prism::InstanceVariableWriteNode | Prism::InstanceVariableOrWriteNode
+    #: (Assigned::Def, Prism::LocalVariableReadNode | Prism::LocalVariableWriteNode | Prism::InstanceVariableReadNode | Prism::InstanceVariableWriteNode | Prism::InstanceVariableOrWriteNode) -> String
+    def named_value(entry, node)
+      node.name.start_with?("@") ? node.name.to_s : "#{entry.node.name}:#{node.name}"
+    end
+
     # The names whose collection a value may be: the branches of a
     # condition, the sides of an `||`, and the value of a write.
     # @rbs method: Symbol
@@ -725,8 +850,37 @@ module Sigfactory
         node.compact_child_nodes.flat_map { references(method, _1) }
       when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode
         ["#{method}:#{node.name}", *references(method, node.value)]
+      when Prism::CallNode then [reference(method, node), *yielded_back(node).flat_map { references(method, _1) }].compact
       else [reference(method, node)].compact
       end
+    end
+
+    # What a call may give back that a block or a lambda handed to it, or to
+    # a call it is made on, ends with, as `fetch(:key) { list }` does, or
+    # leaves with by a `next`, a `break`, or a lambda's `return`. What a block
+    # ends with of its own parameters is the receiver's already.
+    # @rbs call: Prism::CallNode
+    #: (Prism::CallNode) -> Array[Prism::Node]
+    def yielded_back(call)
+      receiver = call.receiver
+      found = receiver.is_a?(Prism::CallNode) ? yielded_back(receiver) : [] #: Array[Prism::Node]
+      [call.block, *call.arguments&.arguments].each do |given|
+        given = given.expression if given.is_a?(Prism::BlockArgumentNode)
+        next unless given.is_a?(Prism::BlockNode) || given.is_a?(Prism::LambdaNode)
+
+        body = given.body
+        last = body.is_a?(Prism::StatementsNode) ? body.body.last : body
+        own = given.is_a?(Prism::BlockNode) ? block_names(given) : [] #: Array[Symbol]
+        ends = [last] #: Array[Prism::Node?]
+        inner = [body].compact #: Array[Prism::Node]
+        inner.each do |node|
+          inner.concat(node.compact_child_nodes)
+          ends.concat(node.arguments&.arguments || []) if node.is_a?(Prism::BreakNode) || node.is_a?(Prism::NextNode) ||
+                                                             (node.is_a?(Prism::ReturnNode) && given.is_a?(Prism::LambdaNode))
+        end
+        ends.each { |node| found << node if node && !(node.is_a?(Prism::LocalVariableReadNode) && own.include?(node.name)) }
+      end
+      found
     end
 
     # Sorts the instance variable writes of a held def into the ones that
@@ -992,13 +1146,17 @@ module Sigfactory
       end
     end
 
+    # Whether a send may store in its receiver. The checker looks at nothing
+    # a send passes on, and the class of the receiver may be a library's,
+    # whose stores have any name, so a send that passes a value counts.
     # @rbs call: Prism::CallNode
     #: (Prism::CallNode) -> bool
     def mutating_send?(call)
       return false unless SENDS.include?(call.name)
 
-      name = CollectionFlow.literal_name(call.arguments&.arguments&.first)
-      name.nil? || MUTATORS.include?(name)
+      given = call.arguments&.arguments || []
+      literal = CollectionFlow.literal_name(given.first)
+      literal.nil? || MUTATORS.include?(literal) || given.size > 1 || !call.block.nil?
     end
 
     # @rbs block: Prism::Node

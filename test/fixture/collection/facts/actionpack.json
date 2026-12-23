@@ -36,7 +36,7 @@
    "defined_as": "statement",
    "defined_by": "dfba09eb101f6dcddab8bca5f983426de2836d27384c802833515055692388ee",
    "reads": null,
-   "ahead": [{"name":"ActionDispatch::TestProcess","kind":"module"}]
+   "ahead": [{"name":"ActionDispatch::TestProcess","kind":"module","within":["ActionController::Base","ActionView::TestCase::TestController"]}]
   },
   {
    "owner": "ActionController::Head",
@@ -86,7 +86,7 @@
    "defined_as": "statement",
    "defined_by": "b530511446cb89e71abd88827799a4d70265c139b6b9f97da5ca1505ea417a38",
    "reads": null,
-   "ahead": [{"name":"ActionDispatch::TestProcess","kind":"module"}]
+   "ahead": [{"name":"ActionDispatch::TestProcess","kind":"module","within":["ActionController::Base","ActionController::Metal","ActionView::TestCase::TestController"]}]
   },
   {
    "owner": "ActionController::MimeResponds",
@@ -229,7 +229,7 @@
    "defined_as": "def",
    "defined_by": null,
    "reads": null,
-   "ahead": [{"name":"ActionView::Helpers::ControllerHelper","kind":"module"}]
+   "ahead": [{"name":"ActionView::Helpers::ControllerHelper","kind":"module","within":["ActionView::TestCase"]}]
   },
   {
    "owner": "ActionDispatch::TestProcess",
@@ -239,7 +239,7 @@
    "defined_as": "def",
    "defined_by": null,
    "reads": null,
-   "ahead": [{"name":"ActionView::Helpers::ControllerHelper","kind":"module"}]
+   "ahead": [{"name":"ActionView::Helpers::ControllerHelper","kind":"module","within":["ActionView::TestCase"]}]
   }
  ],
  "bodies": [

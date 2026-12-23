@@ -576,7 +576,7 @@ module Sigfactory
       #: (String, Prism::CallNode) -> bool
       def true?(path, node)
         at = node.location
-        node.receiver.nil? && node.block.nil? && at.start_line_slice.ascii_only? && @truths.include?([path, at.start_line, at.start_column, node.name.to_s])
+        node.receiver.nil? && node.block.nil? && @truths.include?([path, at.start_line, at.start_character_column, node.name.to_s])
       end
 
       # Whether running the node can leave the variable with another
