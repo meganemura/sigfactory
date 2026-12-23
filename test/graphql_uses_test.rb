@@ -15,11 +15,11 @@ class GraphqlUsesTest < Minitest::Test
   # holds them.
   def found(texts) = all(texts).reject { |kind, _| kind.start_with?("defined ") || kind == "called" }
 
-  def all(texts)
+  def all(texts, mixed = Set.new)
     texts = { BOOTED => "", LATER => "" }.merge(texts)
     boot = Sigfactory::ClosedWorld.boot(texts, Set.new, Sigfactory::Redefined.definitions(texts))
     family = Set["ShopSchema", "AddLine", "BaseMutation", "LineInput", "SizeEnum", "Schema", "Resolver", "InputObject"]
-    writes = Sigfactory::FormWrites::Known.new(ran: Set[BOOTED], boot:, mixed: Set.new, family:, held: family | ["Order", "OrdersController"], declaring: Set["BaseArgument"])
+    writes = Sigfactory::FormWrites::Known.new(ran: Set[BOOTED], boot:, mixed:, family:, held: family | ["Order", "OrdersController"], declaring: Set["BaseArgument"])
     Uses.of(texts, Uses::Known.new(writes:, schemas: Set["ShopSchema", "Schema"], inputs: Set["LineInput"]))
   end
 
@@ -29,6 +29,19 @@ class GraphqlUsesTest < Minitest::Test
   # What each text takes, all on its first line.
   def assert_takes(kinds)
     kinds.each { |code, kind| assert_equal(kind ? { kind => "#{LATER}:1" } : {}, later(code), code) }
+  end
+
+  # The booted app says which declarations a `visible?` may hide, so only one
+  # that it did not run counts.
+  def test_a_visible_that_the_boot_did_not_run
+    assert_takes("argument.define_singleton_method(:visible?) { false }" => "unseen", "def argument.visible?(context) = false" => "unseen", "BaseArgument.class_eval { def visible?(context) = false }" => "unseen",
+                 "BaseArgument.class_eval \"def visible?(context) = false\"" => "unseen", "class ShopSchema; def self.visible?(member, context) = false; end" => "unseen", "record.send(:alias_method, :visible?, :hidden?)" => "unseen",
+                 "class Page; def visible? = true; end" => nil, "page.visible?" => nil, "pages.select(&:visible?)" => nil)
+    assert_empty booted("class BaseArgument\n  def visible?(context) = super\n  define_method(:visible?) { |context| super(context) }\nend")
+    flags = { LATER => "module Flags\n  def visible?(context) = false\nend" }
+    assert_empty all(flags)
+    assert_equal({ "unseen" => "#{LATER}:2" }, all(flags, Set["Flags"]))
+    assert_equal({ "unseen" => "#{LATER}:2" }, all(flags, nil))
   end
 
   def test_what_the_boot_ran_changes_nothing

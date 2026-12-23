@@ -64,6 +64,7 @@ class GraphqlTypesTest < Minitest::Test
   def test_nothing_has_a_type_where_the_way_to_resolve_is_not_the_read_one
     assert_includes written(broken: "ShopSchema rescues StandardError"), LEFT
     assert_includes written({ "any" => "app/models/order.rb:3" }), LEFT
+    assert_includes written({ "unseen" => "app/models/order.rb:3" }), LEFT
     assert_includes written(digest: "another body"), LEFT
   end
 

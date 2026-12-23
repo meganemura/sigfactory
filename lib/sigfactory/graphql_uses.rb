@@ -28,6 +28,7 @@ module Sigfactory
     WRITTEN = "written" #: String -- a keyword that the def of resolve writes, as Owner#name
     DEFAULT = "default" #: String -- as Owner#name, what the def itself gives an argument left out
     CALLED = "called" #: String -- a call of resolve that may leave a keyword out
+    UNSEEN = "unseen" #: String -- a `visible?` that the booted app does not show
     DEFINED = "defined" #: String -- followed by the class or module that a text gives a resolve
 
     # The methods that change an argument, a field, or a schema that has been
@@ -61,6 +62,8 @@ module Sigfactory
     # The calls that define a method by a name, or run a text that does.
     DEFINERS = (%i[define_method define_singleton_method alias_method attr_reader attr_accessor delegate def_delegator def_instance_delegator def_delegators def_instance_delegators] +
                 ClosedWorld::STRING_EVALS + ClosedWorld::SENDS).freeze #: Array[Symbol]
+    # What hides a declaration from a query.
+    VISIBLE = "visible?" #: String
     # What makes an input object by itself.
     MAKING = %w[coerce_input coerce_isolated_input ruby_kwargs ruby_kwargs:].freeze #: Array[String]
     RUNNING = %i[execute multiplex].freeze #: Array[Symbol]
@@ -106,6 +109,7 @@ module Sigfactory
         line = reading.computed or next
         found[ANY] ||= line if DECLARING.any? { spelled.include?(_1.to_s) }
         found[ENUMS] ||= line if spelled.include?("value")
+        found[UNSEEN] ||= line if spelled.include?(VISIBLE)
         found["#{RESOLVE} #{ANY}"] ||= line if spelled.include?("resolve")
       end
       found
@@ -132,6 +136,7 @@ module Sigfactory
     # @rbs @late: Array[Range[Integer]]
     # @rbs @names: Array[String]
     # @rbs @defs: Array[Prism::DefNode]
+    # @rbs @mixins: Array[bool]
     # @rbs @calls: Array[Symbol]
     # @rbs @labels: Set[Prism::Node]
 
@@ -162,6 +167,7 @@ module Sigfactory
       @opened = nil
       @names = []
       @defs = []
+      @mixins = []
       @calls = []
       labels = Set.new #: Set[Prism::Node]
       @labels = labels.compare_by_identity
@@ -186,7 +192,9 @@ module Sigfactory
       case node
       when Prism::ClassNode, Prism::ModuleNode
         made(node.superclass, node) if node.is_a?(Prism::ClassNode)
-        within(@names, node.constant_path.slice.delete_prefix("::")) { node.compact_child_nodes.each { walk(_1) } }
+        within(@mixins, node.is_a?(Prism::ModuleNode)) do
+          within(@names, node.constant_path.slice.delete_prefix("::")) { node.compact_child_nodes.each { walk(_1) } }
+        end
         return
       when Prism::DefNode
         defined(node)
@@ -198,7 +206,9 @@ module Sigfactory
         return
       when Prism::SuperNode then handed(node.arguments&.arguments || [], node) if resolving?
       when Prism::ForwardingSuperNode then passed_up(node)
-      when Prism::AliasMethodNode then take("#{RESOLVE} #{ANY}", node) if spelling(node.old_name) == "resolve"
+      when Prism::AliasMethodNode
+        take("#{RESOLVE} #{ANY}", node) if spelling(node.old_name) == "resolve"
+        take(UNSEEN, node) if spelling(node.new_name) == VISIBLE && unseen?(node)
       when Prism::AssocNode then pair(node)
       when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then written_by(node.write_name, node)
       when Prism::CallTargetNode then written_by(node.name, node)
@@ -235,6 +245,19 @@ module Sigfactory
     #: (Prism::Node) -> bool
     def late?(node) = @late.any? { _1.cover?(node.location.start_offset) }
 
+    # Whether what a text defines here may reach a declaration of GraphQL
+    # after the boot: in a module that such code mixes in, or in such code
+    # itself, unless that is the body of a class of another name.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def unseen?(node)
+      name = @names.last&.split("::")&.last
+      mixed = @known.writes.mixed
+      return true if (@mixins.last || @calls.any?) && (mixed.nil? || mixed.include?(name.to_s))
+
+      late?(node) && (name.nil? || @calls.any? || @defs.any? || (node.is_a?(Prism::DefNode) && !node.receiver.nil?) || @known.writes.family.include?(name))
+    end
+
     #: () -> bool
     def resolving? = @defs.empty? || @defs.last&.name == :resolve
 
@@ -245,6 +268,7 @@ module Sigfactory
     def defined(node)
       name = node.name.to_s
       take("#{ARGUMENT} #{name.delete_prefix("load_")}", node) if name.start_with?("load_") && late?(node)
+      take(UNSEEN, node) if name == VISIBLE && unseen?(node)
       return unless name == "resolve"
 
       owner = @names.join("::")
@@ -495,6 +519,7 @@ module Sigfactory
       @spelled << text if text.match?(/\A\w+[=?!]?\z/)
       take(CALLED, node) if text == "resolve"
       text.scan(/\bload_(\w+)/) { |(loaded)| take("#{ARGUMENT} #{loaded}", node) } if DEFINERS.include?(@calls.last) && late?(node)
+      take(UNSEEN, node) if text.match?(/\bvisible\?/) && DEFINERS.include?(@calls.last) && unseen?(node)
       return take(NIL, node) if UNVALIDATED.include?(text)
       return take(INPUTS, node) if MAKING.include?(text)
 

@@ -158,6 +158,15 @@ app "a definition above that one behind a flag covers", true, **FLAG, before: "#
 app "a default whose enum value is behind a flag", true, before: "class Shown < GraphQL::Schema::EnumValue\n def visible?(c) = super && (graphql_name != \"RED\" || c[:hide].nil?)\nend\nclass Shade < GraphQL::Schema::Enum\n enum_value_class Shown\n value \"RED\", value: 1\n value \"BLUE\", value: 2\nend\n",
     type: "Shade, required: false, default_value: 1, replace_null_with_default: true", queries: ["ShopSchema.execute('mutation { change { ok } }', context: { hide: true })", "ShopSchema.execute('mutation { change(v: BLUE) { ok } }')"]
 
+# A flag that a text gives after the boot, which the booted app does not show.
+{ "one argument" => "Change.arguments[\"v\"].define_singleton_method(:visible?) { |c| super(c) && !c[:beta].nil? }", "an argument class" => "Plain.class_eval { def visible?(c) = super && !c[:beta].nil? }",
+  "an argument class, as a text" => "Plain.class_eval(\"def visible?(c) = super && !c[:beta].nil?\")",
+  "the schema" => "ShopSchema.define_singleton_method(:visible?) { |member, c| super(member, c) && (member.graphql_name != \"v\" || !c[:beta].nil?) }",
+  "the library's argument" => "GraphQL::Schema::Argument.prepend(Flags)", "an argument that a module extends" => "Change.arguments[\"v\"].extend(Flags)" }.each do |name, code|
+  app "visible? of #{name}, after the boot", false, default: " nil", mutation: "argument_class Plain", later: "class Later\n  def run = #{code}\nend\n", queries: ["Later.new.run", *BETA],
+      before: "class Plain < GraphQL::Schema::Argument\nend\nmodule Flags\n def visible?(c) = super && (graphql_name != \"v\" || !c[:beta].nil?)\nend\n"
+end
+
 # The default of a def that a query always hands a value to.
 app "a call of resolve with nothing", true, default: " \"own\"", later: "class Later\n  def run = Change.allocate.resolve\nend\n", queries: ["Later.new.run", QUERIES.first]
 app "a call of resolve with nothing, nil by default", false, default: " nil", later: "class Later\n  def run = Change.allocate.resolve\nend\n", queries: ["Later.new.run", QUERIES.first]
@@ -192,11 +201,13 @@ def read(one)
   texts = { "app.rb" => one.app, "later.rb" => one.later }
   boot = Sigfactory::ClosedWorld.boot(texts, Set.new, Sigfactory::Redefined.definitions(texts))
   last = ->(names) { names.to_set { |name| name.split("::").last } }
-  writes = Sigfactory::FormWrites::Known.new(ran: Set["app.rb"], boot:, mixed: Set.new, family: last.(facts[:family]), held: last.(facts[:family]) | ["Later"], declaring: last.(facts[:declaring]))
+  held = last.(facts[:family]) | ["Later"]
+  mixed = Sigfactory::ClosedWorld.mixed_later(texts, ran: Set["app.rb"], held:, boot:)
+  writes = Sigfactory::FormWrites::Known.new(ran: Set["app.rb"], boot:, mixed:, family: last.(facts[:family]), held:, declaring: last.(facts[:declaring]))
   uses = Sigfactory::GraphqlUses.of(texts, Sigfactory::GraphqlUses::Known.new(writes:, schemas: last.(facts[:schemas]), inputs: last.(facts[:readers].map { _1[:owner] })))
   { v: facts[:arguments].find { _1[:owner] == one.owner && _1[:name] == "v" }, line: facts[:readers].find { _1[:owner] == "LineInput" && _1[:name] == "v" } }.to_h do |key, row|
     late = "#{Sigfactory::GraphqlUses::DEFINED} "
-    keys = ["any", "argument v", *(key == :v ? ["resolve v", "resolve any"] : ["inputs"]), *("enums" if row[:enum])]
+    keys = ["any", "unseen", "argument v", *(key == :v ? ["resolve v", "resolve any"] : ["inputs"]), *("enums" if row[:enum])]
     why = facts[:broken] || row[:reason] || uses.values_at(*keys).compact.first
     why ||= row[:ahead].find { !uses.key?("#{late}#{_1}") }&.then { "#{_1} answers resolve first" }
     reads = row[:reads].to_a

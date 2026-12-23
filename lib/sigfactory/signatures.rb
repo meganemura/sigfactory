@@ -2062,6 +2062,9 @@ module Sigfactory
         place = @written["#{GRAPHQL} #{GraphqlUses::ANY}"]
         return "#{place} may declare an argument, or run a GraphQL query, in a way the booted app does not show" if place
 
+        place = @written["#{GRAPHQL} #{GraphqlUses::UNSEEN}"]
+        return "#{place} may hide an argument from a query after the boot" if place
+
         place = @written[GRAPHQL]
         place ||= [*@graphql_rules.flat_map(&:premises).map { _1.key[/[#.]([^#.@]+)@/, 1].to_s }, "visible?"].uniq.lazy.filter_map { graphql_late(_1) }.first
         "#{place} may replace a method of graphql-ruby between the query and the method" if place

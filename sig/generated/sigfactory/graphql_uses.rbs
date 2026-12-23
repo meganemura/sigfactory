@@ -31,6 +31,8 @@ module Sigfactory
 
     CALLED: String
 
+    UNSEEN: String
+
     DEFINED: String
 
     # The methods that change an argument, a field, or a schema that has been
@@ -70,6 +72,9 @@ module Sigfactory
 
     # The calls that define a method by a name, or run a text that does.
     DEFINERS: Array[Symbol]
+
+    # What hides a declaration from a query.
+    VISIBLE: String
 
     # What makes an input object by itself.
     MAKING: Array[String]
@@ -124,6 +129,8 @@ module Sigfactory
     @labels: Set[Prism::Node]
 
     @calls: Array[Symbol]
+
+    @mixins: Array[bool]
 
     @defs: Array[Prism::DefNode]
 
@@ -191,6 +198,13 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def late?: (Prism::Node) -> bool
+
+    # Whether what a text defines here may reach a declaration of GraphQL
+    # after the boot: in a module that such code mixes in, or in such code
+    # itself, unless that is the body of a class of another name.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def unseen?: (Prism::Node) -> bool
 
     # : () -> bool
     def resolving?: () -> bool
