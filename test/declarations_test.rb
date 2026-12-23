@@ -128,6 +128,42 @@ class DeclarationsTest < Minitest::Test
     assert_equal Set["::Lantern::Post#wick", "::Lantern::Post.lit", "::Lantern::Post#glass", "::Lantern::Post#glow", "::Lantern::Post#cord", "::Lantern::Post::_Lamp#shade"], declared.pure
   end
 
+  # RBS takes no second declaration of an alias, so sigfactory asks for the
+  # name an alias stands for, read where the alias is written: a neighbor
+  # first, through another alias, and never the alias itself.
+  def test_an_alias_answers_for_what_it_stands_for
+    text = <<~RBS
+      module Lantern
+        class Glass[T]
+          def shine: () -> T
+        end
+        class Pane = Glass
+        class Lamp = Pane
+        class Glow = ::Glow
+        class Wick = Oil
+      end
+      class Glow
+        include Lamps
+      end
+      module Lamps
+        def burn: () -> void
+      end
+      class Loop = Round
+      class Round = Loop
+      class Glass
+      end
+    RBS
+    entries = Sigfactory::Declarations.new.add(Sigfactory::Declarations.parse(RBS::Buffer.new(name: "a.rbs", content: text)).last).entries
+    # As a library's come, from the cache or not.
+    read = Sigfactory::Declarations.new.absorb(entries)
+    assert_equal %w[Lantern::Glass Lantern::Glass Lantern::Glass Glow], %w[Lantern::Glass Lantern::Pane Lantern::Lamp Lantern::Glow].map { read.real_name(_1) }
+    assert_equal ["T"], read.type_params("Lantern::Lamp")
+    assert read.member?("Lantern::Lamp", :instance, "shine")
+    assert read.answers?("Lantern::Glow", :instance, "burn")
+    assert_equal "Lantern::Wick", read.real_name("Lantern::Wick")
+    assert read.alias?(read.real_name("Loop"))
+  end
+
   def test_a_type_alias_is_a_member_of_where_it_is_written
     Dir.mktmpdir do |dir|
       collection(dir, "1.0")

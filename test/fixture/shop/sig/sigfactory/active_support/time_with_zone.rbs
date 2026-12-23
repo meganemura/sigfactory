@@ -10,22 +10,22 @@ class ::ActiveSupport::TimeWithZone
   def `<=>`: (untyped other) ?{ (untyped) -> untyped } -> untyped
   def acts_like_time?: () ?{ (untyped) -> untyped } -> untyped
   def advance: (untyped options) ?{ (untyped) -> untyped } -> untyped
-  def after?: (untyped) ?{ (untyped) -> untyped } -> untyped
+  def after?: (untyped) -> bool
   def ago: (untyped other) ?{ (untyped) -> untyped } -> untyped
   def as_json: (?untyped options) ?{ (untyped) -> untyped } -> untyped
-  def before?: (untyped) ?{ (untyped) -> untyped } -> untyped
-  def between?: (untyped min, untyped max) ?{ (untyped) -> untyped } -> untyped
+  def before?: (untyped) -> bool
+  def between?: (untyped, untyped) -> bool
   def blank?: () -> false
   def change: (untyped options) ?{ (untyped) -> untyped } -> untyped
   def comparable_time: () ?{ (untyped) -> untyped } -> untyped
-  def day: () ?{ (untyped) -> untyped } -> untyped
+  def day: () -> ::Integer
   def dst?: () ?{ (untyped) -> untyped } -> untyped
   private def duration_of_variable_length?: (untyped obj) ?{ (untyped) -> untyped } -> untyped
   def encode_with: (untyped coder) ?{ (untyped) -> untyped } -> untyped
   def eql?: (untyped other) ?{ (untyped) -> untyped } -> untyped
   def formatted_offset: (?untyped colon, ?untyped alternate_utc_string) ?{ (untyped) -> untyped } -> untyped
   def freeze: () ?{ (untyped) -> untyped } -> untyped
-  def future?: () ?{ (untyped) -> untyped } -> untyped
+  def future?: () -> bool
   private def get_period_and_ensure_valid_local_time: (untyped period) ?{ (untyped) -> untyped } -> untyped
   def getgm: () ?{ (untyped) -> untyped } -> untyped
   def getlocal: (?untyped utc_offset) ?{ (untyped) -> untyped } -> untyped
@@ -35,8 +35,8 @@ class ::ActiveSupport::TimeWithZone
   def gmtime: () ?{ (untyped) -> untyped } -> untyped
   def gmtoff: () ?{ (untyped) -> untyped } -> untyped
   def hash: () ?{ (untyped) -> untyped } -> untyped
-  def hour: () ?{ (untyped) -> untyped } -> untyped
-  def httpdate: () ?{ (untyped) -> untyped } -> untyped
+  def hour: () -> ::Integer
+  def httpdate: () -> ::String
   def in: (untyped other) ?{ (untyped) -> untyped } -> untyped
   def in_time_zone: (?untyped new_zone) ?{ (untyped) -> untyped } -> untyped
   private def incorporate_utc_offset: (untyped time, untyped offset) ?{ (untyped) -> untyped } -> untyped
@@ -45,56 +45,56 @@ class ::ActiveSupport::TimeWithZone
   def inspect: () ?{ (untyped) -> untyped } -> untyped
   def is_a?: (untyped klass) ?{ (untyped) -> untyped } -> untyped
   def isdst: () ?{ (untyped) -> untyped } -> untyped
-  def iso8601: (?untyped fraction_digits) ?{ (untyped) -> untyped } -> untyped
+  def iso8601: (?untyped) -> ::String
   def kind_of?: (untyped klass) ?{ (untyped) -> untyped } -> untyped
   def localtime: (?untyped utc_offset) ?{ (untyped) -> untyped } -> untyped
   def marshal_dump: () ?{ (untyped) -> untyped } -> untyped
   def marshal_load: (untyped variables) ?{ (untyped) -> untyped } -> untyped
-  def mday: () ?{ (untyped) -> untyped } -> untyped
+  def mday: () -> ::Integer
   def method_missing: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def min: () ?{ (untyped) -> untyped } -> untyped
-  def mon: () ?{ (untyped) -> untyped } -> untyped
-  def month: () ?{ (untyped) -> untyped } -> untyped
-  def next_day?: () ?{ (untyped) -> untyped } -> untyped
-  def nsec: () ?{ (untyped) -> untyped } -> untyped
-  def past?: () ?{ (untyped) -> untyped } -> untyped
+  def min: () -> ::Integer
+  def mon: () -> ::Integer
+  def month: () -> ::Integer
+  def next_day?: () -> bool
+  def nsec: () -> ::Integer
+  def past?: () -> bool
   def period: () ?{ (untyped) -> untyped } -> untyped
   def present?: () -> true
-  def prev_day?: () ?{ (untyped) -> untyped } -> untyped
+  def prev_day?: () -> bool
   def respond_to?: (untyped sym, ?untyped include_priv) ?{ (untyped) -> untyped } -> untyped
   private def respond_to_missing?: (untyped sym, untyped include_priv) ?{ (untyped) -> untyped } -> untyped
-  def rfc2822: () ?{ (untyped) -> untyped } -> untyped
-  def rfc3339: (?untyped fraction_digits) ?{ (untyped) -> untyped } -> untyped
-  def rfc822: () ?{ (untyped) -> untyped } -> untyped
-  def sec: () ?{ (untyped) -> untyped } -> untyped
+  def rfc2822: () -> ::String
+  def rfc3339: (?untyped) -> ::String
+  def rfc822: () -> ::String
+  def sec: () -> ::Integer
   def since: (untyped other) ?{ (untyped) -> untyped } -> untyped
-  def strftime: (untyped format) ?{ (untyped) -> untyped } -> untyped
+  def strftime: (untyped) -> ::String
   def time: () ?{ (untyped) -> untyped } -> untyped
   def time_zone: () ?{ (untyped) -> untyped } -> untyped
   def to_a: () ?{ (untyped) -> untyped } -> untyped
-  def to_date: () ?{ (untyped) -> untyped } -> untyped
+  def to_date: () -> ::Date
   def to_datetime: () ?{ (untyped) -> untyped } -> untyped
-  def to_f: () ?{ (untyped) -> untyped } -> untyped
-  def to_formatted_s: (?untyped format) ?{ (untyped) -> untyped } -> untyped
-  def to_fs: (?untyped format) ?{ (untyped) -> untyped } -> untyped
-  def to_i: () ?{ (untyped) -> untyped } -> untyped
+  def to_f: () -> ::Float
+  def to_formatted_s: (?untyped) -> ::String
+  def to_fs: (?untyped) -> ::String
+  def to_i: () -> ::Integer
   def to_r: () ?{ (untyped) -> untyped } -> untyped
-  def to_s: () ?{ (untyped) -> untyped } -> untyped
+  def to_s: () -> ::String
   def to_time: () ?{ (untyped) -> untyped } -> untyped
-  def today?: () ?{ (untyped) -> untyped } -> untyped
-  def tomorrow?: () ?{ (untyped) -> untyped } -> untyped
+  def today?: () -> bool
+  def tomorrow?: () -> bool
   private def transfer_time_values_to_utc_constructor: (untyped time) ?{ (untyped) -> untyped } -> untyped
-  def tv_sec: () ?{ (untyped) -> untyped } -> untyped
-  def usec: () ?{ (untyped) -> untyped } -> untyped
+  def tv_sec: () -> ::Integer
+  def usec: () -> ::Integer
   def utc: () ?{ (untyped) -> untyped } -> untyped
   def utc?: () ?{ (untyped) -> untyped } -> untyped
   def utc_offset: () ?{ (untyped) -> untyped } -> untyped
-  def wday: () ?{ (untyped) -> untyped } -> untyped
+  def wday: () -> ::Integer
   private def wrap_with_time_zone: (untyped time) ?{ (untyped) -> untyped } -> untyped
-  def xmlschema: (?untyped fraction_digits) ?{ (untyped) -> untyped } -> untyped
-  def yday: () ?{ (untyped) -> untyped } -> untyped
-  def year: () ?{ (untyped) -> untyped } -> untyped
-  def yesterday?: () ?{ (untyped) -> untyped } -> untyped
+  def xmlschema: (?untyped) -> ::String
+  def yday: () -> ::Integer
+  def year: () -> ::Integer
+  def yesterday?: () -> bool
   def zone: () ?{ (untyped) -> untyped } -> untyped
   def all_day: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped
   def all_month: (*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped

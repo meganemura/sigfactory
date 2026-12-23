@@ -58,6 +58,25 @@ class ReceiversTest < Minitest::Test
     tidy = hierarchy(parents:, modules: %w[Tidy], mixins: { "Note" => ["Tidy"], "Tidy" => ["Validations"] }, closed: %w[Parse Note])
     assert shared?(tidy, "Validations", "Parse")
   end
+  def test_every_object_runs_the_methods_of_the_roots
+    known = hierarchy(parents: { "Box" => nil, "Object" => nil }, closed: %w[Object Box], modules: %w[Labels], mixins: { "Object" => ["Labels"] })
+    %w[Object BasicObject].each do |root|
+      assert shared?(known, "Box", root)
+      assert shared?(known, "Unknown", root)
+      assert Sigfactory::Receivers.related?(known.parents, "Box", root)
+    end
+    assert shared?(known, "Box", "Labels")
+  end
+
+  # A reader of `Box::<<self` reads from the class itself.
+  def test_a_classs_own_object
+    known = hierarchy(parents: { "Box" => nil, "Tin" => "Box", "Jar" => nil, "Module" => nil }, closed: %w[Box Tin Jar Module])
+    %w[Module Class Object Box Tin].each { |writer| assert shared?(known, "Box::<<self", writer), writer }
+    refute shared?(known, "Box::<<self", "Jar")
+    refute shared?(known, "Box", "Module")
+    refute shared?(known, "Unknown::<<self", "Jar")
+  end
+
   # A helper that only the view classes mix in writes on a view, which is
   # no controller of the app's, even where the controller's ancestry above
   # the app is unknown. A module reader, and ActionView::Base where the app

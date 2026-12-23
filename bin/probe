@@ -28,7 +28,8 @@
 # defaults to "Q#get", as the gate's cases write it. The expression runs in
 # a fresh Ruby after the source is loaded, and its value is checked against
 # the type with RBS's own run-time type check, the one sigtap uses, so a
-# union, a generic, and nil count as RBS means them.
+# union, a generic, and nil count as RBS means them. A case of an attribute
+# writer hands it 1: its type says that the result is the argument.
 #
 # Verdicts: ok (the type holds the value), HOLE (it does not), typed (no
 # expression to check it with), untyped
@@ -42,6 +43,8 @@ require "json"
 require "etc"
 require "digest"
 require "fileutils"
+require "socket"
+require "stringio"
 
 module ProbeTool
   ROOT = File.expand_path("..", __dir__)
@@ -140,6 +143,9 @@ module ProbeTool
     KEYS_LOCK.synchronize { KEYS[key] }.synchronize do
       if File.exist?(path)
         row = Row.new(**JSON.parse(File.read(path)).transform_keys(&:to_sym))
+        # The time of the last read, so CI saves the rows a run read and
+        # drops the ones of other code.
+        FileUtils.touch(path)
         row.name = kase.name
         return row
       end
@@ -232,17 +238,164 @@ module ProbeTool
   end
 
   def sigfactory_run(root, sigfactory, env, command)
-    Open3.capture2e(env, RbConfig.ruby, "-I", File.join(sigfactory, "lib"), File.join(sigfactory, "exe/sigfactory"), command, chdir: root)
+    out, err, ended = Server.for("command", sigfactory, env).run([command], chdir: root)
+    [out + err, ended]
+  end
+
+  # A process that has loaded what a kind of child needs and forks one for
+  # each request. Loading Ruby, sigfactory, and the checker took 1.2 s of the
+  # 1.5 s of a command on a small project, and a case runs two commands and
+  # a check. Each child starts from the same loaded state and ends alone, so
+  # no case sees what another one did. The environment is the server's from
+  # its start, since a file may read it when it loads: another environment
+  # or another checkout has a server of its own.
+  class Server
+    # What a child gave: whether it ended with status 0. A child that a
+    # signal or exit! ended said nothing, which is a failure.
+    Ended = Data.define(:status) do
+      def success? = status == 0
+    end
+
+    STARTED = {}
+    STARTED_LOCK = Mutex.new
+
+    # A server for each kind, checkout, and environment, started when a
+    # case first asks. The sides start side by side, so a lock of its own
+    # guards each.
+    def self.for(kind, sigfactory, env)
+      slot = STARTED_LOCK.synchronize { STARTED[[kind, sigfactory, env]] ||= [Mutex.new, nil] }
+      slot[0].synchronize { slot[1] ||= new(kind, sigfactory, env) }
+    end
+
+    def self.stop = STARTED.each_value { |_, server| server&.stop }
+
+    def initialize(kind, sigfactory, env)
+      @dir = Dir.mktmpdir("probe-server")
+      @path = File.join(@dir, "socket")
+      paths = kind == "check" ? [] : ["-I", File.join(sigfactory, "lib")]
+      paths += ["-I", File.join(ROOT, "test")] if kind == "shop"
+      ready, ready_writer = IO.pipe
+      # The server ends when its input does, so none is left behind when
+      # this process is killed.
+      input, @lifeline = IO.pipe
+      @pid = spawn(env, RbConfig.ruby, *paths, SELF, "--serve", kind, @path, sigfactory, in: input, out: ready_writer)
+      input.close
+      ready_writer.close
+      abort "bin/probe: the #{kind} server of #{sigfactory} did not start" unless ready.gets
+      ready.close
+    end
+
+    # Runs one request in a child, and gives what the child wrote to its
+    # output and to its errors, and how it ended.
+    def run(arguments, chdir: Dir.pwd, input: "")
+      out, out_writer = IO.pipe
+      err, err_writer = IO.pipe
+      UNIXSocket.open(@path) do |socket|
+        socket.send_io(out_writer)
+        socket.send_io(err_writer)
+        [out_writer, err_writer].each(&:close)
+        socket.write(JSON.generate("arguments" => arguments, "chdir" => chdir, "input" => input))
+        socket.close_write
+        texts = [out, err].map { |io| Thread.new { io.read.tap { io.close } } }.map(&:value)
+        [*texts, Ended.new(status: Integer(socket.read, exception: false))]
+      end
+    end
+
+    def stop
+      @lifeline.close
+      Process.wait(@pid)
+      FileUtils.remove_entry(@dir)
+    end
+  end
+
+  # Server side: load what the kind needs, say so, and fork for each
+  # request until the input ends.
+  def serve(kind, path, sigfactory)
+    preload(kind, sigfactory)
+    listening = UNIXServer.new(path)
+    $stdout.puts "ready"
+    $stdout.reopen(File::NULL)
+    # Collected and compacted once here, so the children share the pages.
+    Process.warmup
+    loop do
+      readable, = IO.select([listening, $stdin])
+      break if readable.include?($stdin)
+
+      socket = listening.accept
+      fork { answer(kind, socket, sigfactory) }
+      socket.close
+      # Ended children are collected as the next one starts.
+      nil while Process.wait(-1, Process::WNOHANG)
+    rescue Errno::ECHILD
+      next
+    end
+  end
+
+  def preload(kind, sigfactory)
+    if kind == "check"
+      require "rbs"
+      require "rbs/test"
+      return
+    end
+    if kind == "shop"
+      require "minitest"
+      def Minitest.autorun = nil # rubocop:disable Lint/NestedMethodDefinition
+      require "test_helper"
+    end
+    require File.join(sigfactory, "lib/sigfactory")
+    # Both are kept for the life of a process. A checkout from before one of
+    # them, or a machine with no scarp, loads or asks in the child as before.
+    begin
+      Sigfactory::Contracts.shipped
+      %i[results_supported? with_fixes_supported? exact_joins_supported?].each { Sigfactory::ScarpProject.public_send(_1) } if Sigfactory::ScarpProject.available?
+      # The schema is loaded once for every copy: it boots the app.
+      Dir.mktmpdir { Shop.copy(_1, database: true) } if kind == "shop" && !Shop.missing
+    rescue StandardError, LoadError => e
+      warn "bin/probe: the #{kind} server loads less ahead: #{e.class}: #{e.message.lines.first}"
+    end
+  end
+
+  # Child side of a request. The status is written by the handler that is
+  # registered first here, so it runs after the ones the request registers
+  # and, with exit!, instead of the server's own.
+  def answer(kind, socket, sigfactory)
+    at_exit do
+      error = $!
+      $stderr.puts error.full_message(highlight: false) unless error.nil? || error.is_a?(SystemExit)
+      [$stdout, $stderr].each(&:flush)
+      socket.write((error.nil? ? 0 : error.is_a?(SystemExit) ? error.status : 1).to_s)
+      socket.close
+      exit!(0)
+    end
+    $stdout.reopen(socket.recv_io)
+    $stderr.reopen(socket.recv_io)
+    $stdin.reopen(File::NULL)
+    request = JSON.parse(socket.read)
+    Dir.chdir(request["chdir"])
+    ARGV.replace(request["arguments"])
+    if kind == "command"
+      $PROGRAM_NAME = File.join(sigfactory, "exe/sigfactory")
+      load $PROGRAM_NAME
+    else
+      $stdin = StringIO.new(request["input"])
+      { "--check-value" => :check_value, "--check-literal" => :check_literal, "--shop-run" => :shop_run }.fetch(ARGV.first).then { public_send(_1) }
+    end
   end
 
   # The check runs in a child, since the source defines classes that would
   # clash between cases, and may do anything at load.
   def verdict(kase, checker, root, paths)
     input = JSON.generate("root" => root, "paths" => paths, "expression" => kase.expression, "target" => kase.target)
-    out, err, = Open3.capture3(RbConfig.ruby, SELF, "--check-value", stdin_data: input, chdir: root)
+    out, err, = Server.for("check", ROOT, {}).run(["--check-value"], input: input, chdir: root)
     row = JSON.parse(out.lines.last.to_s) rescue { "verdict" => "error", "detail" => err.lines.last.to_s.strip }
     Row.new(name: kase.name, checker: checker, verdict: row["verdict"], type: row["type"], value: row["value"], detail: row["detail"])
   end
+
+  # An attribute writer's result is `Value`, the argument itself, which no
+  # check of a class can judge: a case of a writer hands it GIVEN.
+  GIVEN = 1
+
+  def given?(type) = type.to_s.delete_prefix("::") == "Value"
 
   # Child side: load the source, run the expression, and check its value
   # against the type the signatures give the target.
@@ -284,7 +437,7 @@ module ProbeTool
         return emit("raised", type: printed, detail: "#{e.class}: #{e.message[0, 80]}")
       end
     checker = RBS::Test::TypeCheck.new(self_class: Object, builder: builder, sample_size: 100, unchecked_classes: [])
-    holds = types.any? { checker.value(value, _1) }
+    holds = types.any? { given?(_1) ? value == GIVEN : checker.value(value, _1) }
     emit(holds ? "ok" : "HOLE", type: printed, value: value.inspect[0, 60])
   rescue StandardError, ScriptError => e
     emit("error", detail: "#{e.class}: #{e.message.lines.first.to_s.strip[0, 120]}")
@@ -315,7 +468,7 @@ module ProbeTool
     return Row.new(name: kase.name, checker: checker, verdict: "untyped", type: "untyped", detail: row["reason"]) if type.nil? || type == "untyped"
 
     input = JSON.generate("type" => type, "expression" => kase.expression, "root" => root)
-    out, err, = Open3.capture3(RbConfig.ruby, SELF, "--check-literal", stdin_data: input)
+    out, err, = Server.for("check", ROOT, {}).run(["--check-literal"], input: input)
     found = JSON.parse(out.lines.last.to_s) rescue { "verdict" => "error", "detail" => err.lines.last.to_s.strip }
     Row.new(name: kase.name, checker: checker, verdict: found["verdict"], type: type, value: found["value"], detail: found["detail"])
   end
@@ -332,11 +485,11 @@ module ProbeTool
         at_exit { FileUtils.remove_entry(root) if File.exist?(root) }
         input = JSON.generate("root" => root, "shop" => spec, "config" => config)
         child_env = env.merge("SIGFACTORY_CHECKER" => checker)
-        out, status = Open3.capture2e(child_env, RbConfig.ruby, "-I", File.join(sigfactory, "lib"), "-I", File.join(ROOT, "test"), SELF, "--shop-run", stdin_data: input)
-        if status.success?
+        out, err, ended = Server.for("shop", sigfactory, child_env).run(["--shop-run"], input: input)
+        if ended.success?
           [JSON.parse(File.read(File.join(root, ".sigfactory/results.json"))), nil, root]
         else
-          [nil, out.lines.last(3).join(" ").strip[0, 200], nil]
+          [nil, (out + err).lines.last(3).join(" ").strip[0, 200], nil]
         end
       end
     end
@@ -467,7 +620,7 @@ module ProbeTool
 
     members = type.is_a?(RBS::Types::Union) ? type.types : [type]
     holds = members.any? do |member|
-      checker.value(value, member)
+      given?(member) ? value == GIVEN : checker.value(value, member)
     rescue StandardError, NameError
       false
     end
@@ -481,16 +634,8 @@ module ProbeTool
   end
 end
 
-if ARGV.first == "--check-value"
-  ProbeTool.check_value
-  exit
-end
-if ARGV.first == "--check-literal"
-  ProbeTool.check_literal
-  exit
-end
-if ARGV.first == "--shop-run"
-  ProbeTool.shop_run
+if ARGV.first == "--serve"
+  ProbeTool.serve(*ARGV.drop(1))
   exit
 end
 
@@ -544,12 +689,15 @@ abort parser.banner if files.empty? && !(options[:source] && options[:expression
 
 cases = ProbeTool.cases_from(files, options[:source], options[:expression], options[:target], skipped: skipped)
 skipped.each { warn "bin/probe: skipped #{_1}" }
-# Cases are dealt round robin, so a file of slow cases is spread over
-# every machine rather than landing on one. The cases of one shop file go
-# together, since each machine that holds one of them boots the copy.
+# The cases of one shop file go together, since one copy of the shop, which
+# boots the app, serves them all.
+shops, plain = cases.chunk_while { |a, b| a.source.equal?(b.source) && ProbeTool.shop?(a) }.partition { ProbeTool.shop?(_1.first) }
+# Both kinds are dealt round robin, each by itself, so every machine gets
+# as many shops as any other: one costs as much as 20 plain cases.
 if (shard = options[:shard])
-  groups = cases.chunk_while { |a, b| a.source.equal?(b.source) && a.source.is_a?(Hash) && a.source.key?("shop") }.to_a
-  cases = groups.select.with_index { |_, index| index % shard[1] == shard[0] }.flatten
+  shops, plain = [shops, plain].map { |groups| groups.select.with_index { |_, index| index % shard[1] == shard[0] } }
+  kept = Set.new.compare_by_identity.merge((shops + plain).flatten)
+  cases = cases.select { kept.include?(_1) }
 end
 abort "bin/probe: no cases" if cases.empty?
 sides = { head: options[:sigfactory] }
@@ -559,7 +707,11 @@ work = Queue.new
 # Side by side, not case by case: where the two sides share their code
 # the rows share keys, and a thread that waits on the other side's run of
 # the same key would leave a processor idle.
-sides.each_key { |side| cases.each { |kase| options[:checkers].each { work << [kase, _1, side] } } }
+# The shops go first, so no processor ends a run alone with one, and a
+# shop's cases go to one thread, since the others would wait for its copy.
+[shops, plain].each do |groups|
+  sides.each_key { |side| groups.each { |group| options[:checkers].each { |checker| work << group.map { [_1, checker, side] } } } }
+end
 work.close
 rows = { head: [], base: [] }
 lock = Mutex.new
@@ -575,22 +727,24 @@ end
 # run on a terminal prints them again in case order at the end. Against a
 # base only the changed verdicts are printed, once both sides are in.
 $stdout.sync = true
-total = work.size
+total = cases.size * options[:checkers].size * sides.size
 done = 0
 Array.new([options[:jobs], 1].max) do
   Thread.new do
-    while (item = work.pop)
-      kase, checker, side = item
-      row = ProbeTool.cached(kase, checker, sigfactory: sides[side], commit: commits[side], config: options[:config], env: options[:env])
-      lock.synchronize do
-        rows[side] << row
-        done += 1
-        show.call(row) unless $stdout.tty? || options[:base]
-        $stderr.print("\r#{done}/#{total}") if $stderr.tty?
+    while (group = work.pop)
+      group.each do |kase, checker, side|
+        row = ProbeTool.cached(kase, checker, sigfactory: sides[side], commit: commits[side], config: options[:config], env: options[:env])
+        lock.synchronize do
+          rows[side] << row
+          done += 1
+          show.call(row) unless $stdout.tty? || options[:base]
+          $stderr.print("\r#{done}/#{total}") if $stderr.tty?
+        end
       end
     end
   end
 end.each(&:join)
+ProbeTool::Server.stop
 $stderr.print("\r") if $stderr.tty?
 
 order = cases.map(&:name)
