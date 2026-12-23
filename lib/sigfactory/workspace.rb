@@ -33,6 +33,8 @@ require_relative "plain"
 require_relative "plain_shadows"
 require_relative "query_names"
 require_relative "raises"
+require_relative "element_choices"
+require_relative "shared_collections"
 require_relative "replaced_calls"
 require_relative "closed_world"
 require_relative "redefined"
@@ -3055,6 +3057,8 @@ module Sigfactory
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
                                     booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_set(&:name) } unless plain?))
+      shared = SharedCollections.new(texts, apart)
+      choices = ElementChoices.new(texts, ->(call, block) { project.choice_by_elements?(call, block) })
       # A def whose name the texts define again on its owner is not
       # evidence of what a call returns: Ruby keeps the last definition. A
       # file that the check leaves out may define it again after the boot.
@@ -3210,6 +3214,14 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         replaced_calls, on_lines = elsewhere.affected(observed)
         unless on_lines.empty?
           reasons = reasons.merge(replaced_calls) { |_, held, _| held }
+          unfollowed_lines.merge(on_lines)
+          other_lines.merge(on_lines)
+          results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
+        end
+        [choices.affected(observed), shared.affected(observed, project.local_writes(typed), assigned, results, grown.stores)].each do |chosen, on_lines|
+          next if on_lines.empty?
+
+          reasons = reasons.merge(chosen) { |_, held, _| held }
           unfollowed_lines.merge(on_lines)
           other_lines.merge(on_lines)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }

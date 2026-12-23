@@ -1,0 +1,99 @@
+# frozen_string_literal: true
+# rbs_inline: enabled
+
+require "prism"
+require "set"
+require_relative "held_lines"
+require_relative "parameters"
+
+module Sigfactory
+  # Holds the defs whose types may stand on an overload that the elements of
+  # an argument would choose. The checker takes the first overload whose
+  # parameters the arguments fit, and an untyped element fits any: of
+  # `(Array[Integer]) -> Integer | (Array[String]) -> Symbol` it takes the
+  # first for `[x]`, whatever x is. It marks such a choice only where the
+  # argument itself is untyped, so this asks about each argument whose type
+  # holds an untyped part (Project#choice_by_elements?), and about each block,
+  # since an overload may be chosen by what the block gives.
+  #
+  # A def is held whole, since the value of the call may go on in a local.
+  # It is pure: texts and what the checker said of their calls in, the defs
+  # and lines out. It knows Prism, and nothing of files, Rails, or overloads.
+  class ElementChoices
+    # @rbs @choice: ^(Parameters::Call, bool?) -> bool
+    # @rbs @held: HeldLines
+    # @rbs @blocks: Hash[[String, Integer, String], Array[bool]]
+    # @rbs @answers: Hash[untyped, bool]
+
+    # The word a type uses for a part that nothing is known of.
+    OPEN = /\buntyped\b/ #: Regexp
+
+    # choice says whether an argument's elements choose what a call returns,
+    # given whether the call passes a block, nil where the text does not say.
+    # @rbs texts: Hash[String, String]
+    # @rbs choice: ^(Parameters::Call, bool?) -> bool
+    #: (Hash[String, String], ^(Parameters::Call, bool?) -> bool) -> void
+    def initialize(texts, choice)
+      @choice = choice
+      @blocks = {}
+      @answers = {}
+      roots = texts.transform_values { Prism.parse(_1).value } #: Hash[String, Prism::Node]
+      @held = HeldLines.new(roots)
+      roots.each { |path, root| scan(path, root) }
+    end
+
+    # The defs that hold such a call, each with the reason, and the lines
+    # whose values may stand on one. Outside every def, the rest of the file
+    # is held.
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected(calls)
+      reasons = {} #: Hash[[String, Integer], String]
+      lines = Set.new #: Set[[String, Integer]]
+      calls.each do |call|
+        next unless call.kind == "typed" && open?(call) && chosen?(call)
+
+        @held.hold(call.path, call.line, lines).each do |from|
+          reasons[[call.path, from]] ||= "the elements of an argument choose what `#{call.name}` on line #{call.line} returns"
+        end
+      end
+      [reasons, lines]
+    end
+
+    private
+
+    # Whether an argument is typed with an untyped part, or is a hash in
+    # braces, whose type leaves an untyped value out, or the call passes a
+    # block, whose result the row does not hold.
+    #: (Parameters::Call) -> bool
+    def open?(call)
+      call.arguments.any? { |node, type| node == "hash" || part?(type) } || call.keywords.any? { |_, type| part?(type) } || !call.spread.nil? ||
+        @blocks.fetch([call.path, call.line, call.name], []).any?
+    end
+
+    #: (String) -> bool
+    def part?(type) = type != "untyped" && type.match?(OPEN)
+
+    #: (Parameters::Call) -> bool
+    def chosen?(call)
+      blocks = @blocks.fetch([call.path, call.line, call.name], []).uniq
+      block = blocks.size == 1 ? blocks.first : nil
+      key = [call.name, call.reached, call.arguments, call.keywords, call.spread, block]
+      return @answers.fetch(key) if @answers.key?(key)
+
+      @answers[key] = @choice.(call, block)
+    end
+
+    #: (String, Prism::Node) -> void
+    def scan(path, tree)
+      nodes = [tree] #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        case node
+        when Prism::CallNode then (@blocks[[path, node.location.start_line, node.name.to_s]] ||= []) << !node.block.nil?
+        when Prism::SuperNode, Prism::ForwardingSuperNode then (@blocks[[path, node.location.start_line, "super"]] ||= []) << !node.block.nil?
+        end
+      end
+    end
+  end
+end

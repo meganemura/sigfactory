@@ -1326,6 +1326,38 @@ module Sigfactory
       nil
     end
 
+    # Whether what a call returns may hang on the untyped part of an
+    # argument, as `pick([x])` does where one overload of pick takes a list
+    # of integers and another a list of strings. The checker takes the first
+    # overload that the arguments fit, and an untyped part fits anything.
+    # The choice is sure where that overload takes the arguments whatever
+    # the part is (read as top there), or where every overload they fit
+    # returns one type. block is nil where nobody knows whether the call
+    # passes one.
+    # @rbs call: Parameters::Call
+    # @rbs block: bool?
+    #: (Parameters::Call, bool?) -> bool
+    def choice_by_elements?(call, block)
+      load unless @loaded
+      subtyping = service.signature_services.values.first&.current_subtyping or return true
+      call.reached.any? do |name|
+        types = method_types_named(name) or next true
+        next false if types.size < 2
+
+        overloads = overload_values(types)
+        shapes = (block.nil? ? [true, false] : [block]).map do |given|
+          Overloads::Call.new(positionals: call.arguments.size, splat: !call.spread.nil?, keywords: call.keywords.keys, keyword_splat: !call.spread.nil?, block: given)
+        end
+        shapes.any? do |shape|
+          fitting = types.each_index.select { |i| Overloads.reachable?(overloads.fetch(i), shape) && takes?(types.fetch(i), call, subtyping, sure: false) }
+          first = fitting.first or next false
+          next false if fitting.map { overloads.fetch(_1).returns }.uniq.size < 2
+
+          !takes?(types.fetch(first), call, subtyping, sure: true, passes_block: shape.block)
+        end
+      end
+    end
+
     # Those of the names that a signature declares as a class or a module
     # with no type parameter, so the name alone is a type.
     # @rbs names: Array[String]
@@ -3404,6 +3436,110 @@ module Sigfactory
       definition&.methods&.[](name.method_name)&.defs&.map(&:type)
     rescue StandardError
       nil
+    end
+
+    # The overloads of a method as a call names it ("::Shop#price",
+    # "::Shop.new"), nil where the signatures do not say.
+    # @rbs name: String
+    #: (String) -> Array[untyped]?
+    def method_types_named(name)
+      owner, kind, method = name.match(/\A(.+?)([#.])([^#]+)\z/)&.captures
+      return unless owner && kind && method
+
+      builder = alias_builder or return
+      type_name = ::RBS::TypeName.parse(owner)
+      definition =
+        if type_name.interface? then builder.build_interface(type_name)
+        elsif kind == "#" then builder.build_instance(type_name)
+        else builder.build_singleton(type_name)
+        end
+      definition.methods[method.to_sym]&.defs&.map(&:type)
+    rescue StandardError
+      nil
+    end
+
+    # Whether an overload takes the arguments of a call. sure asks it for
+    # every value that their untyped parts may be, else for some value.
+    # @rbs method_type: untyped
+    # @rbs call: Parameters::Call
+    # @rbs subtyping: untyped
+    # @rbs sure: bool
+    # @rbs passes_block: bool
+    #: (untyped, Parameters::Call, untyped, sure: bool, ?passes_block: bool) -> bool
+    def takes?(method_type, call, subtyping, sure:, passes_block: false)
+      function = method_type.type
+      return true unless function.is_a?(::RBS::Types::Function)
+      return !sure if call.spread
+
+      any = ::RBS::Types::Bases::Any.new(location: nil, todo: false)
+      free = method_type.type_params.reject(&:upper_bound_type).map(&:name)
+      return false if sure && passes_block && !any_block?(method_type.block, free)
+
+      # A type parameter of the call itself becomes what it is given. One of
+      # the receiver's class, or with a bound, takes some values alone.
+      open = ->(type) do
+        names = type.free_variables.select { _1.is_a?(Symbol) }
+        type.sub(::RBS::Substitution.build(names, names.map { sure && !free.include?(_1) ? ::RBS::Types::Bases::Bottom.new(location: nil) : any }))
+      end #: ^(untyped) -> untyped
+      named = function.required_keywords.merge(function.optional_keywords)
+      takes_keywords = !named.empty? || function.rest_keywords
+      return !sure unless call.keywords.empty? || takes_keywords
+
+      firsts = function.required_positionals + function.optional_positionals
+      lasts = function.trailing_positionals
+      positional = call.arguments.each_with_index.all? do |(_, type), index|
+        from_end = call.arguments.size - index
+        parameter = from_end <= lasts.size ? lasts.fetch(-from_end) : (firsts[index] || function.rest_positionals)
+        parameter ? fits_parameter?(type, open.(parameter.type), subtyping, sure) : false
+      end
+      positional && call.keywords.all? do |key, type|
+        parameter = named[key.to_sym] || function.rest_keywords
+        parameter ? fits_parameter?(type, open.(parameter.type), subtyping, sure) : false
+      end
+    end
+
+    # Whether an overload takes a block whatever the block gives: a type
+    # parameter of its own, or a type that every value has. The call's row
+    # does not say what its block gives, which the checker may not know.
+    # @rbs block: untyped
+    # @rbs free: Array[Symbol]
+    #: (untyped, Array[Symbol]) -> bool
+    def any_block?(block, free)
+      return true unless block
+
+      gives = expanded_alias(block.type.return_type)
+      case gives
+      when ::RBS::Types::Bases::Any, ::RBS::Types::Bases::Void, ::RBS::Types::Bases::Top then true
+      when ::RBS::Types::Variable then free.include?(gives.name)
+      else false
+      end
+    end
+
+    # @rbs text: String
+    # @rbs expected: untyped
+    # @rbs subtyping: untyped
+    # @rbs sure: bool
+    #: (String, untyped, untyped, bool) -> bool
+    def fits_parameter?(text, expected, subtyping, sure)
+      return true if expected.is_a?(::RBS::Types::Bases::Any)
+
+      given = ::RBS::Parser.parse_type(text, require_eof: true) or return !sure
+      given = as_top(given) if sure
+      subtyping.check(
+        ::Steep::Subtyping::Relation.new(sub_type: subtyping.factory.type(given), super_type: subtyping.factory.type(expected)),
+        constraints: ::Steep::Subtyping::Constraints.empty, self_type: nil, instance_type: nil, class_type: nil
+      ).success?
+    rescue StandardError
+      !sure
+    end
+
+    # A type with top in place of each untyped part.
+    # @rbs type: untyped
+    #: (untyped) -> untyped
+    def as_top(type)
+      return ::RBS::Types::Bases::Top.new(location: nil) if type.is_a?(::RBS::Types::Bases::Any)
+
+      type.respond_to?(:map_type) ? type.map_type { as_top(_1) } : type
     end
 
     # @rbs overloads: Array[untyped]
