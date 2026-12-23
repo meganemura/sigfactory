@@ -15,6 +15,9 @@ class PartialSession < Minitest::Test
       key = {"literal" => ":session", "escaped" => ':"sess\x69on"', "composed" => '("sess" + "ion").to_sym'}.fetch(ENV.fetch("FORM","escaped"))
       option = ENV["SPLAT"] == "1" ? %Q{**Hash[("a" + "s").to_sym, #{key}]} : "as: #{key}"
       render = case ENV.fetch("VIA", "hash")
+               when "row", "options"
+                 variable = ENV.fetch("VIA")
+                 %Q{#{variable} = { partial: "orders/row", object: "ok" }; #{variable}[("a" + "s").to_sym] = #{key}; render(#{variable})}
                when "hash" then %Q{render "orders/row", { #{key} => "ok" }}
                when "object" then %Q{render partial: "orders/row", object: "ok", #{option}}
                when "collection" then %Q{render partial: "orders/row", collection: ["ok"], #{option}}
