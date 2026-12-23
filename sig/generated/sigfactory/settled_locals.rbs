@@ -159,6 +159,23 @@ module Sigfactory
     # : (Prism::CallNode, Symbol) -> bool
     def ran_once?: (Prism::CallNode, Symbol) -> bool
 
+    # Whether the body settles the local and every `rescue` does or leaves:
+    #
+    #     begin
+    #       Timeout.timeout(5) { answer = ask }
+    #     rescue Timeout::Error
+    #       return
+    #     end
+    #
+    # @rbs node: Prism::BeginNode
+    # @rbs name: Symbol
+    # : (Prism::BeginNode, Symbol) -> bool
+    def comes_through?: (Prism::BeginNode, Symbol) -> bool
+
+    # @rbs line: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def leaves?: (Prism::Node?) -> bool
+
     # Whether the loop goes on for as long as the local is nil:
     #
     #     code = draw until code

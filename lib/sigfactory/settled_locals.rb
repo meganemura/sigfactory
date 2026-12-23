@@ -57,7 +57,7 @@ module Sigfactory
 
     # The methods of Ruby and Rails that run their block once, before they
     # come back, or raise.
-    ONCE = %i[tap then yield_self transaction with_lock synchronize silence travel_to freeze_time perform_enqueued_jobs with_connection uncached].freeze #: Array[Symbol]
+    ONCE = %i[tap then yield_self transaction with_lock synchronize silence travel_to freeze_time timeout perform_enqueued_jobs with_connection uncached].freeze #: Array[Symbol]
 
     # What runs a process to its end and sets `$?`, or raises.
     RUNS = %i[system `].freeze #: Array[Symbol]
@@ -244,6 +244,8 @@ module Sigfactory
         return true if ran_once?(node, name)
       when Prism::WhileNode, Prism::UntilNode
         return true if ends?(node, name)
+      when Prism::BeginNode
+        return true if comes_through?(node, name)
       end
       written = false
       each(node) { written = true if writes?(_1, name) }
@@ -270,6 +272,39 @@ module Sigfactory
       each(body) { left = true if _1.is_a?(Prism::NextNode) || _1.is_a?(Prism::BreakNode) || (_1.is_a?(Prism::ConstantPathNode) && _1.name == :Rollback) }
       !left && body.body.reverse.lazy.map { |line| word(line) { said(_1, name) } }.find { !_1.nil? } == true
     end
+
+    # Whether the body settles the local and every `rescue` does or leaves:
+    #
+    #     begin
+    #       Timeout.timeout(5) { answer = ask }
+    #     rescue Timeout::Error
+    #       return
+    #     end
+    #
+    # @rbs node: Prism::BeginNode
+    # @rbs name: Symbol
+    #: (Prism::BeginNode, Symbol) -> bool
+    def comes_through?(node, name)
+      return false if node.else_clause || node.ensure_clause
+
+      bodies = [node.statements] #: Array[Prism::StatementsNode?]
+      # @type var clause: Prism::RescueNode?
+      clause = node.rescue_clause
+      while clause
+        bodies << clause.statements
+        clause = clause.subsequent
+      end
+      bodies.each_with_index.all? do |body, index|
+        lines = body&.body || [] #: Array[Prism::Node]
+        next true if index.positive? && leaves?(lines.last)
+
+        lines.reverse.lazy.map { |line| word(line) { said(_1, name) } }.find { !_1.nil? } == true
+      end
+    end
+
+    # @rbs line: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def leaves?(line) = LEAVES.include?(line.class) || (line.is_a?(Prism::CallNode) && line.name == :raise && line.receiver.nil?)
 
     # Whether the loop goes on for as long as the local is nil:
     #
