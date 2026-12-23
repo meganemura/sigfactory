@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "closed_world"
+require_relative "form_writes"
 require_relative "grouped_scopes"
 require_relative "literal"
 require_relative "outline"
@@ -78,6 +79,23 @@ module Sigfactory
       readonly references reordering reverse_order select skip_query_cache strict_loading unscope where with
     ].to_set.freeze #: Set[String]
 
+    # What a record keeps the values of its readers in: its columns and its
+    # associations. A write there passes the casts of the one and the checks
+    # of the other by, so the reader gives whatever was put in.
+    COLUMN_STATE = "@attributes" #: String
+    ASSOCIATION_STATE = %w[@association_cache @target].freeze #: Array[String]
+    # The calls that put a value there with no check. `target=` is a name an
+    # app gives a method too, so it counts on an association alone.
+    COLUMN_WRITERS = %i[write_cast_value init_with init_with_attributes].to_set.freeze #: Set[Symbol]
+    ASSOCIATION_WRITERS = %i[association_instance_set inversed_from inversed_from_queries add_to_target].to_set.freeze #: Set[Symbol]
+    # What gives the list itself that a has_many keeps its records in.
+    KEPT_LISTS = %i[target load_target records].to_set.freeze #: Set[Symbol]
+    LIST_WRITERS = %i[<< push append prepend unshift insert concat replace []= fill map! collect!].to_set.freeze #: Set[Symbol]
+    # The calls that run a block or a text with an object as self.
+    ON_OBJECTS = %i[instance_eval instance_exec].to_set.freeze #: Set[Symbol]
+    # The calls of Ruby's own whose block keeps the self around it.
+    SAME_SELF = %i[tap then each map each_with_index].to_set.freeze #: Set[Symbol]
+
     # Calls that give a constant another value or take it away.
     CONSTANT_CALLS = %i[const_set remove_const].freeze #: Array[Symbol]
     # Calls whose block has rows of a table to name, not a class.
@@ -92,7 +110,8 @@ module Sigfactory
     # none. of holds the same for self's class. nesting names the namespaces
     # around, and kind says what a def there makes a method of. tables are
     # the locals that hold a table's definition, and given the parameters of
-    # the method around that hold what its caller gave.
+    # the method around that hold what its caller gave. shifted says that a
+    # block around may run with another self.
     # @rbs on: Array[String]?
     # @rbs of: Array[String]?
     # @rbs concern: bool
@@ -100,7 +119,8 @@ module Sigfactory
     # @rbs kind: Symbol
     # @rbs tables: Array[Symbol]
     # @rbs given: Array[Symbol]
-    Frame = Data.define(:on, :of, :concern, :nesting, :kind, :tables, :given)
+    # @rbs shifted: bool
+    Frame = Data.define(:on, :of, :concern, :nesting, :kind, :tables, :given, :shifted)
     NO_CLASS = [] #: Array[String]
     private_constant :NO_CLASS
 
@@ -108,12 +128,15 @@ module Sigfactory
     # @rbs @names: Set[String]
     # @rbs @columns: Array[String]
     # @rbs @models: Hash[String, Array[String]]
+    # @rbs @holding: Hash[String, Array[String]]
     # @rbs @trees: Hash[String, Prism::Node]
     # @rbs @written: Set[String]
     # @rbs @passing: Set[Symbol]
     # @rbs @own: Set[Symbol]
     # @rbs @found: Array[Redefined::Definition]
     # @rbs @merging: bool
+    # @rbs @associations: Array[String]
+    # @rbs @reached_target: bool
     # @rbs @path: String
     # @rbs @at: Prism::Node? -- the call whose string is read as code
     # @rbs @spelled: Hash[String, Array[String]]
@@ -122,17 +145,22 @@ module Sigfactory
     # names are the ones that the models have a column, an association, or a
     # scope of, and columns those of columns. models gives, for each class or
     # module that a model inherits from or is, the models that a change made
-    # there reaches.
+    # there reaches. holding gives, for the name of an association to one
+    # record, the models whose records each association of that name takes.
     # @rbs texts: Hash[String, String]
     # @rbs names: Set[String]
     # @rbs columns: Array[String]
     # @rbs models: Hash[String, Array[String]]
-    #: (Hash[String, String], names: Set[String], columns: Array[String], models: Hash[String, Array[String]]) -> void
-    def initialize(texts, names:, columns:, models:)
+    # @rbs holding: Hash[String, Array[String]]
+    #: (Hash[String, String], names: Set[String], columns: Array[String], models: Hash[String, Array[String]], ?holding: Hash[String, Array[String]]) -> void
+    def initialize(texts, names:, columns:, models:, holding: {})
+      @holding = holding
       @names = names
       @columns = columns
       @models = models
       @trees = texts.filter_map { |path, text| (result = Prism.parse(text)).success? ? [path, result.value] : nil }.to_h
+      @associations = names.to_a - columns
+      @reached_target = @trees.any? { |path, tree| every([tree]).any? { association?(_1, factory: texts.fetch(path).include?("FactoryBot")) } }
       @merging = texts.each_value.any? { _1.include?("merge!") }
       @found = [] #: Array[Redefined::Definition]
       @path = ""
@@ -152,7 +180,7 @@ module Sigfactory
     def definitions
       @trees.each do |path, tree|
         @path = path
-        visit(tree, Frame.new(on: NO_CLASS, of: NO_CLASS, concern: false, nesting: [], kind: :main, tables: [], given: []))
+        visit(tree, Frame.new(on: NO_CLASS, of: NO_CLASS, concern: false, nesting: [], kind: :main, tables: [], given: [], shifted: false))
       end
       # The walk reads every text, and most apps merge nothing in place.
       merged = @merging ? GroupedScopes.merged(@trees) : [] #: Array[[String, Prism::CallNode]]
@@ -332,13 +360,20 @@ module Sigfactory
         on = node.expression.is_a?(Prism::SelfNode) ? frame.on : reached(node.expression, frame)
         return node.body&.then { visit(_1, frame.with(on: NO_CLASS, of: on, kind: :singleton)) }
       when Prism::DefNode then return visit_def(node, frame)
-      when Prism::LambdaNode then return visit_all(node, frame.with(on: loosened(frame)))
+      when Prism::LambdaNode then return visit_all(node, frame.with(on: loosened(frame), shifted: true))
       when Prism::CallNode then return visit_call(node, frame)
       when Prism::SymbolNode, Prism::StringNode
         name = Redefined.literal_name(node)
         projected(node) if name && PROJECTS.include?(name) && !@own.include?(name)
+        kept(node, name.to_s, nil)
+        put(node, name, nil, nil, frame) if name
+      when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode,
+           Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
+        kept(node, node.name.to_s, frame.of) unless node.name == :@target
+      when Prism::CallTargetNode then put(node, node.name, node.receiver, nil, frame)
       when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode
         projected(node) if PROJECTS.include?(node.write_name)
+        put(node, node.write_name, node.receiver, node.value, frame)
         note(node, reached(node.receiver, frame), @columns) if STATE_WRITERS.include?(node.write_name)
         note(node, reached(node.receiver, frame), [DEFAULT_SCOPE]) if SCOPE_WRITERS.include?(node.write_name)
       when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantTargetNode
@@ -362,7 +397,7 @@ module Sigfactory
       name = [*frame.nesting.last, node.constant_path.slice.delete_prefix("::")].join("::")
       on = node.is_a?(Prism::ClassNode) ? @models[name] || NO_CLASS : NO_CLASS
       concern = node.is_a?(Prism::ModuleNode) && node.name == :ClassMethods
-      node.body&.then { visit(_1, Frame.new(on:, of: NO_CLASS, concern:, nesting: [*frame.nesting, name], kind: node.is_a?(Prism::ClassNode) ? :class : :module, tables: [], given: [])) }
+      node.body&.then { visit(_1, Frame.new(on:, of: NO_CLASS, concern:, nesting: [*frame.nesting, name], kind: node.is_a?(Prism::ClassNode) ? :class : :module, tables: [], given: [], shifted: false)) }
     end
 
     # Self in a method is an object of the class around it, the class itself
@@ -428,7 +463,10 @@ module Sigfactory
       projected(node) if projects?(node)
       on = reached(node.receiver, frame)
       name, arguments = called(node)
+      put(node, name, node.receiver, arguments.first, frame) if name
+      computed(node, name, arguments.first, frame) if name
       own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+      frame = frame.with(of: nil) if !own && name && ON_OBJECTS.include?(name)
       table = node.receiver.is_a?(Prism::LocalVariableReadNode) && frame.tables.include?(node.receiver.name)
       change(node, on, name, arguments, frame, certain: !on.nil? || (own && frame.concern)) unless table
       run(node, arguments.first, frame.with(on: own ? frame.on : on, kind: :class)) if name && ClosedWorld::STRING_EVALS.include?(name)
@@ -551,7 +589,7 @@ module Sigfactory
     # @rbs frame: Frame
     #: (Prism::CallNode, Prism::Node, Array[String]?, Frame) -> void
     def visit_block(node, block, on, frame)
-      inner = frame.with(on: loosened(frame))
+      inner = frame.with(on: loosened(frame), shifted: frame.shifted || !SAME_SELF.include?(node.name))
       if ClosedWorld::BODIES.include?(node.name) then inner = frame.with(on:, kind: :class)
       elsif node.receiver.nil? && frame.kind == :module && CONCERN.include?(node.name) then inner = frame.with(on: nil, concern: true)
       elsif TABLES.include?(node.name) && block.is_a?(Prism::BlockNode) && (parameters = block.parameters).is_a?(Prism::BlockParametersNode)
@@ -580,6 +618,89 @@ module Sigfactory
       written = Outline.written(node) or return nil
       name = resolved(written, frame.nesting) { |each| @models.key?(each) || @written.include?(each) } or return nil
       @models[name] || NO_CLASS
+    end
+
+    # A variable that holds what a record's readers give, spelled by name or
+    # used on self, where self is an object of one of the models, or of any.
+    # A read counts as a write does, as the value it gives can be changed in
+    # place.
+    # @rbs node: Prism::Node
+    # @rbs variable: String
+    # @rbs on: Array[String]?
+    #: (Prism::Node, String, Array[String]?) -> void
+    def kept(node, variable, on)
+      note(node, on, @columns, settled: false) if variable == COLUMN_STATE
+      note(node, on, @associations, settled: false) if ASSOCIATION_STATE.include?(variable)
+    end
+
+    # A call that puts a value into a record with no check. The association
+    # is the one that the text names, else any.
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # @rbs receiver: Prism::Node?
+    # @rbs value: Prism::Node?
+    # @rbs frame: Frame
+    #: (Prism::Node, Symbol, Prism::Node?, Prism::Node?, Frame) -> void
+    def put(node, name, receiver, value, frame)
+      note(node, nil, @columns, settled: false) if COLUMN_WRITERS.include?(name)
+      if receiver.is_a?(Prism::CallNode) && KEPT_LISTS.include?(receiver.name) && LIST_WRITERS.include?(name) then receiver = receiver.receiver
+      elsif !ASSOCIATION_WRITERS.include?(name) && !(name == :target= && @reached_target) then return
+      end
+      named = Redefined.literal_name(receiver.arguments&.arguments&.first) if receiver.is_a?(Prism::CallNode) && receiver.name == :association
+      return if name == :target= && named && value.is_a?(Prism::SelfNode) && fits?(named.to_s, frame)
+
+      note(node, nil, named ? known([named.to_s]) : @associations, settled: false)
+    end
+
+    # Whether self is a record that every association of the name may hold, as
+    # in `story.association(:topic).target = self` in a method of Topic.
+    # @rbs association: String
+    # @rbs frame: Frame
+    #: (String, Frame) -> bool
+    def fits?(association, frame)
+      own = frame.nesting.last
+      !own.nil? && !frame.shifted && !!frame.of&.include?(own) && @holding.fetch(association, []).include?(own)
+    end
+
+    # The calls that reach a record's state with no name of it in the text: a
+    # variable whose name the text computes, and `becomes`, which gives a
+    # record of another class the values of the receiver. A class that shares
+    # its table with others is what `becomes` is for, and its columns are
+    # theirs, so it counts for one that stands alone.
+    # @rbs node: Prism::CallNode
+    # @rbs name: Symbol
+    # @rbs first: Prism::Node?
+    # @rbs frame: Frame
+    #: (Prism::CallNode, Symbol, Prism::Node?, Frame) -> void
+    def computed(node, name, first, frame)
+      return if first.nil?
+
+      if FormWrites::BY_NAME.include?(name)
+        return if literal?(first)
+
+        own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+        # Self in a module is an object of a class that holds it.
+        on = own ? frame.of || @models[frame.nesting.last.to_s] || NO_CLASS : nil
+        pattern = shape(first) || //
+        [COLUMN_STATE, *ASSOCIATION_STATE].each { kept(node, _1, on) if pattern.match?(_1) }
+      elsif %i[becomes becomes!].include?(name)
+        models = reached(first, frame)
+        note(node, models, @columns, settled: false) if models && models.size == 1
+      end
+    end
+
+    # Whether a node gives an object that holds the target of a record's
+    # association. FactoryBot has an `association` of its own, which it calls
+    # with no receiver.
+    # @rbs node: Prism::Node
+    # @rbs factory: bool
+    #: (Prism::Node, factory: bool) -> bool
+    def association?(node, factory:)
+      case node
+      when Prism::CallNode then node.name == :association && (!node.receiver.nil? || !factory)
+      when Prism::SymbolNode, Prism::StringNode then %w[association association_instance_get].include?(node.unescaped)
+      else false
+      end
     end
 
     # A relation outlives the boot, so the change counts where the boot ran
