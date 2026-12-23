@@ -314,6 +314,10 @@ end
     quiet = ["before_action :load, only: %i[new create]", "resources :crates, except: :new", "render :new, status: 422", "render action: \"new\"",
              "test(\"new\") { nil }", "state == \"new\"", "\"new\" != state"]
     quiet.each { |text| assert_equal({ "item" => "::Integer" }, decide(method("initialize"), calls, names(text)), text) }
+    ["alias render public_send", "alias_method :render, :public_send", "def_delegator :crate, :public_send, :render"].each do |text|
+      assert_match(/\Arender at .* may be another method under that name/, decide(method("initialize"), calls, names("#{text}\nrender :new, 1"))["item"], text)
+      assert_equal({ "item" => "::Integer" }, decide(method("initialize"), calls, names("#{text}\nrender :edit, 1")), text)
+    end
     ["Crate.method(:new)", "delegate :new, to: :crate", "values.map(&:new)", "pick([:new])", "state = \"new\"", "render pick(:new)", "crate.render(:new)"].each do |text|
       assert_match(/names it, and something may call it by that name/, decide(method("initialize"), calls, names(text))["item"], text)
     end

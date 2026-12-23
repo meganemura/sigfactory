@@ -86,7 +86,9 @@ module Sigfactory
     # whose self may be any object. A "run" name is a word of a string that
     # is run as code, nil where the text does not give the string. An
     # "again" name is a call of initialize written out, which runs it on an
-    # object that new has built already.
+    # object that new has built already. A "taker" is a call that takes
+    # `new` as the name of an action (ACTION_TAKERS), and a "given" name is
+    # one that an alias or a delegator makes a method of.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -519,6 +521,9 @@ module Sigfactory
 
     COMPARING: Array[String]
 
+    # The calls that make a method of a name they are given out of another.
+    GIVERS: Array[Symbol]
+
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]
     # @rbs path: String
@@ -538,6 +543,12 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> Array[Prism::Node]
     def self.unlike_new: (Prism::Node?) -> Array[Prism::Node]
+
+    # The names that the call may give a method it makes: each one it
+    # spells, whichever of them is the new name.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]
+    def self.given_names: (Prism::CallNode) -> Array[String]
 
     # The names of the methods that a write through a reader calls.
     # @rbs node: Prism::Node

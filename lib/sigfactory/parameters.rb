@@ -87,7 +87,9 @@ module Sigfactory
     # whose self may be any object. A "run" name is a word of a string that
     # is run as code, nil where the text does not give the string. An
     # "again" name is a call of initialize written out, which runs it on an
-    # object that new has built already.
+    # object that new has built already. A "taker" is a call that takes
+    # `new` as the name of an action (ACTION_TAKERS), and a "given" name is
+    # one that an alias or a delegator makes a method of.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -578,6 +580,10 @@ module Sigfactory
         again = names.find { _1.how == "again" }
         return "the call at #{again.path}:#{again.line} runs an initialize again, #{left}" if again
 
+        # `alias render public_send` makes `render :new, 1` a send.
+        taker = names.find { |name| name.how == "taker" && names.any? { _1.how == "given" && _1.name == name.name } }
+        return "#{taker.name} at #{taker.path}:#{taker.line} may be another method under that name and call new, #{left}" if taker
+
         built = calls.find { builds?(_1, callers) }
         return "#{built.name} at #{built.path}:#{built.line} may build an instance without a call of new sigfactory sees, #{left}" if built
       end
@@ -817,6 +823,10 @@ module Sigfactory
     ACTION_TAKERS = %w[render test describe context it].freeze #: Array[String]
     COMPARING = %w[== != ===].freeze #: Array[String]
 
+    # The calls that make a method of a name they are given out of another.
+    GIVERS = %i[alias_method define_method define_singleton_method delegate def_delegator def_delegators def_instance_delegator def_instance_delegators
+                instance_delegate def_single_delegator def_single_delegators single_delegate].freeze #: Array[Symbol]
+
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]
     # @rbs path: String
@@ -872,6 +882,10 @@ module Sigfactory
         own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
         note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil) }
         note.(node.name.to_s, blocked) if blocked && own
+        if node.receiver.nil? && ACTION_TAKERS.include?(node.name.to_s) && (node.arguments&.arguments || []).any? { unlike_new(_1) != [_1] }
+          note.(node.name.to_s, "taker")
+        end
+        given_names(node).each { note.(_1, "given") }
         # A super in an initialize is no such call: the class above gets
         # its values from it, and `through_super` reads it.
         note.("initialize", "again") if node.name == :initialize
@@ -886,6 +900,9 @@ module Sigfactory
           walk(part, nesting, path, found, hushed && part.equal?(node.arguments), block ? taken : blocked, block ? block_frame(node, frame) : frame)
         end
         return
+      when Prism::AliasMethodNode
+        copy = node.new_name
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: copy.is_a?(Prism::SymbolNode) ? copy.unescaped : nil, how: "given", passes: nil)
       when Prism::ArgumentsNode
         node.arguments.each { walk(_1, nesting, path, found, quiet, blocked, frame) }
         return
@@ -926,6 +943,22 @@ module Sigfactory
       when Prism::SymbolNode, Prism::StringNode then node.unescaped == "new" ? [] : [node]
       else [node]
       end
+    end
+
+    # The names that the call may give a method it makes: each one it
+    # spells, whichever of them is the new name.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String]
+    def self.given_names(node)
+      return [] unless GIVERS.include?(node.name)
+
+      names = [] #: Array[String]
+      left = (node.arguments&.arguments || []).dup #: Array[Prism::Node]
+      while (part = left.pop)
+        names << part.unescaped if part.is_a?(Prism::SymbolNode) || part.is_a?(Prism::StringNode)
+        left.concat(part.compact_child_nodes)
+      end
+      names
     end
 
     # The names of the methods that a write through a reader calls.

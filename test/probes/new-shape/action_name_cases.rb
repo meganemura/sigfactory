@@ -22,4 +22,6 @@ CASES = [
   f.("K13 with try", "class Object\n  def try(n, *a) = public_send(n, *a)\nend\ndef pick(only:) = A.try(only, \"s\")\ndef go = pick(only: :new)", "go.v"),
   f.("K14 define_method", "def pick(only:) = A.singleton_class.define_method(:made, &A.method(only))\ndef go = (pick(only: :new); A.made(\"s\"))", "go.v"),
   f.("K15 const send", "def pick(only:) = Object.const_get(:A).public_send(only, \"s\")\ndef go = pick(only: :new)", "go.v"),
+  f.("a render that is an alias of a send", "class A\n  class << self\n    alias render public_send\n    def odd = render(:new, \"s\")\n  end\nend", "A.odd.v"),
+  f.("a render that a delegator makes a send", "require \"forwardable\"\nclass D\n  extend Forwardable\n  def a = A\n  def_delegator :a, :public_send, :render\n  def odd = render(:new, \"s\")\nend", "D.new.odd.v"),
 ]
