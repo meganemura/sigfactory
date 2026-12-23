@@ -20,9 +20,10 @@ module Sigfactory
   # `@arguments`, and `job_data["arguments"]`.
   # What the methods that it calls on self do is not read.
   #
-  # A library may also keep a parameter in a variable of the job (`keeps`),
-  # as a gem that measures the size of a job's data does. That gives no more
-  # than the job gives itself: who holds the job can call `arguments` on it.
+  # A library may also read an entry under a constant (`keeps`), and keep the
+  # parameter in a variable of the job, as a gem that measures the size of a
+  # job's data does. That gives no more than the job gives itself: who holds
+  # the job can call `arguments` on it.
   #
   # Unlike FirstSuper, it lets code run ahead of `super`.
   #
@@ -63,19 +64,22 @@ module Sigfactory
       return false if parts.any? { |part| WRITES.any? { part.is_a?(_1) } && given.include?(part.name) }
 
       reads = parts.select { _1.is_a?(Prism::LocalVariableReadNode) && given.include?(_1.name) }
-      plain = parts.grep(Prism::CallNode).select { plain?(_1) }.map(&:receiver)
+      plain = parts.grep(Prism::CallNode).select { plain?(_1, keeps) }.map(&:receiver)
       plain += parts.grep(Prism::StatementsNode).flat_map(&:body).grep(Prism::InstanceVariableWriteNode).map(&:value) if keeps
       reads.all? { |read| plain.any? { read.equal?(_1) } } && parts.any?(Prism::ForwardingSuperNode)
     end
     private_class_method :hands_on?
 
     # @rbs call: Prism::CallNode
-    #: (Prism::CallNode) -> bool
-    def self.plain?(call)
+    # @rbs keeps: bool
+    #: (Prism::CallNode, bool) -> bool
+    def self.plain?(call, keeps)
       return true if ASKED.include?(call.name) && call.block.nil?
 
       key = call.arguments&.arguments&.first
-      KEYED.include?(call.name) && (key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode))
+      return true if KEYED.include?(call.name) && (key.is_a?(Prism::StringNode) || key.is_a?(Prism::SymbolNode))
+
+      keeps && %i[[] fetch key?].include?(call.name) && key.is_a?(Prism::ConstantReadNode)
     end
     private_class_method :plain?
 

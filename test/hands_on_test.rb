@@ -23,6 +23,8 @@ class HandsOnTest < Minitest::Test
     kept = "def deserialize(job_data)\n  super\n  @data = job_data\n  self.trace = job_data[\"trace\"]\nend"
     refute on?(kept)
     assert on?(kept, keeps: true)
+    assert on?("def deserialize(job_data)\n  super\n  self.trace = job_data[KEY]\nend", keeps: true)
+    refute on?("def deserialize(job_data)\n  job_data[KEY] = 1\n  super\nend", keeps: true)
     refute on?("def deserialize(job_data)\n  $data = job_data\n  super\nend", keeps: true)
     refute on?("def deserialize(job_data)\n  clean(@data = job_data)\n  super\nend", keeps: true)
     refute on?("def deserialize(job_data)\n  @data = job_data.clear\n  super\nend", keeps: true)

@@ -17,9 +17,10 @@ module Sigfactory
   # `@arguments`, and `job_data["arguments"]`.
   # What the methods that it calls on self do is not read.
   #
-  # A library may also keep a parameter in a variable of the job (`keeps`),
-  # as a gem that measures the size of a job's data does. That gives no more
-  # than the job gives itself: who holds the job can call `arguments` on it.
+  # A library may also read an entry under a constant (`keeps`), and keep the
+  # parameter in a variable of the job, as a gem that measures the size of a
+  # job's data does. That gives no more than the job gives itself: who holds
+  # the job can call `arguments` on it.
   #
   # Unlike FirstSuper, it lets code run ahead of `super`.
   #
@@ -48,8 +49,9 @@ module Sigfactory
     def self.hands_on?: (Prism::DefNode, bool) -> bool
 
     # @rbs call: Prism::CallNode
-    # : (Prism::CallNode) -> bool
-    def self.plain?: (Prism::CallNode) -> bool
+    # @rbs keeps: bool
+    # : (Prism::CallNode, bool) -> bool
+    def self.plain?: (Prism::CallNode, bool) -> bool
 
     WRITES: Array[singleton(Prism::Node)]
 
