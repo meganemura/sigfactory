@@ -29,3 +29,21 @@ The rest leave the call without a value: a safe call on nil, `throw` in `excepti
 `name ||= raise("no name")` has the same line today, with the setting that every app has. `or_raise.rb` has 11 forms, and both checkers refuse 8: a local, a parameter, a keyword, the value of the write ("Type `bot` does not have method"), and an instance variable, which keeps its nil. The checkers give a local after `||=` the type of the right side alone, so `name.upcase` is refused, whatever `name` was. `name = name || raise("no name")` is quiet.
 
 Conditions: a refusal of a call on a value of type `bot` is dropped, since no such call runs. And a local after `name ||= value` has the type it had, without nil and false, or that of the value.
+
+## The built rule
+
+534eda6ea writes `bot` (`SIGFACTORY_BOT_RESULTS=1`). The cases here are in the form of `bin/probe`:
+
+```bash
+bundle exec bin/probe --env SIGFACTORY_BOT_RESULTS=1 verification/bot_results/kernel_cases.rb verification/bot_results/order_cases.rb
+```
+
+- **What the text decides holds.** `order_cases.rb` has 27 texts where another def answers, the def goes on, or a method it ends in is not the one it seems: none is wrong.
+- **Whose `raise` it is does not.** `kernel_cases.rb` has 28 texts where `raise` or `fail` is not Kernel's: 7 are written `bot` and give a value. `Writer#kernels?` names four classes with a `raise` of their own and takes the methods of a superclass from the signatures, so it misses a class whose methods the signatures do not hold.
+  1. An object under a library's class that answers by a name it is given: `OpenStruct.new(fail: 5)` (its own class and one below it), `WeakRef`, `DelegateClass(Alarm)`.
+  2. A superclass that is computed: `Struct.new(*FIELDS)` and `Data.define(*FIELDS)`.
+  3. A module that the app mixes into a class of Ruby's own: `Thread.include(Stops)`.
+
+The rule for raising ends (e1d2b236f) asks the same question, and `Raises.free` with `Writer#raising_owners` keep all 28 texts and the ones of `verification/raising_ends/` untyped. Condition: `bot` takes that answer in place of `raise_ends?` and `kernels?`.
+
+That answer also gives more. `raise_ends?` holds every def of an app where one class has a `prepend` or a file is loaded by a computed name, since either may define any method. The fixture shop has both, so no method of it is `bot`, not even a plain class whose method is `raise("x")`.

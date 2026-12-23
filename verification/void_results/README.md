@@ -72,3 +72,11 @@ abc03c686 closes the seven causes: `built_reads.rb` keeps 72 of 73 and voids the
 3. **A computed name after all**: `public(*private_methods(false))` on the object's own class, and `binding.local_variable_set(:name, ...)` in the def.
 
 `hidden_reads.rb` asks what a computed name costs. 25 ways to read the value without a call the checker follows, on Steep and scarp: `send`, `public_send`, `method`, `instance_method`, `&name`, a text that is run, an untyped receiver. 23 are quiet with `void`, since each gives `untyped` by its own signature. The two that are refused write the name in a block of `instance_eval` and `instance_exec`, which the rule reads as a plain call. So a computed name makes neither a false type nor a false finding, now or when its receiver gets a type. What it makes untrue is the sentence "no code reads the value".
+
+## The built rule, third head
+
+534eda6ea lets a computed name say nothing, and only a private method is out of reach of a call with a receiver. `built_bounds.rb` now has a caller that uses what `go` gives, since the rule may say with right that nobody reads `go` where no text does.
+
+- Every text that spells the name keeps `untyped`: the three protected ones, and both with keywords into a last parameter.
+- What is void and read all the same computes the name: 17 texts of `built_reads.rb` and 30 of `built_bounds.rb`. No checker sees a value there (`hidden_reads.rb`).
+- `built_shop.rb`: 22 rows, no MISS.

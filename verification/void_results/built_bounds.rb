@@ -12,9 +12,9 @@ one = ->(body, params = "", mark = "") { "class Row\n  def shown#{params} = VALU
 drop = "def low\n  shown%s\n  1\nend\n"
 name = ->(body, call, params = "") { "class Row\n  def shown#{params} = VALUE\n  def low\n    shown#{"(1)" if params != "" && !params.include?("=")}\n    told(:size)\n    1\n  end\n  def size = 3\n#{body.gsub(/^(?=.)/, "  ")}\nend\ndef go = Row.new.then { |row| #{call} }\n" }
 BOUNDS = {
-  "protected, on another object" => [one.("def go = higher?(Row.new)\ndef higher?(other) = other.shown\n#{drop % ""}", "", "  protected :shown\n"), true],
-  "protected, by the keyword" => ["class Row\n  def go = higher?(Row.new)\n  def higher?(other) = other.shown\n  def low\n    shown\n    1\n  end\n  protected def shown = VALUE\nend\ndef go = Row.new.go\n", true],
-  "protected, a safe call" => [one.("def go = higher?(Row.new)\ndef higher?(other) = other&.shown\n#{drop % ""}", "", "  protected :shown\n"), true],
+  "protected, on another object" => [one.("def go = higher?(Row.new)\ndef higher?(other) = other.shown\n#{drop % ""}", "", "  protected :shown\n"), false],
+  "protected, by the keyword" => ["class Row\n  def go = higher?(Row.new)\n  def higher?(other) = other.shown\n  def low\n    shown\n    1\n  end\n  protected def shown = VALUE\nend\ndef go = Row.new.go\n", false],
+  "protected, a safe call" => [one.("def go = higher?(Row.new)\ndef higher?(other) = other&.shown\n#{drop % ""}", "", "  protected :shown\n"), false],
   "private, on self" => [one.("def go = self.shown\n#{drop % ""}", "", "  private :shown\n"), true],
   "private, send" => [one.("def go = Row.new.send(:shown)\n#{drop % ""}", "", "  private :shown\n"), true],
   "private, made public by a list" => [one.("def go = Row.new.shown\n#{drop % ""}", "", "  private :shown\n  public(*private_instance_methods(false))\n"), true],
@@ -56,7 +56,10 @@ BOUNDS = {
   "a String that is changed" => [name.("def told(name)\n  name.replace(\"nwohs\".reverse)\n  send(name)\nend", "row.told(+\"size\")"), false]
 }.freeze
 
+# A caller that uses what `go` gives: without one the rule may say that nobody reads `go` either.
+USED = "def seen(row) = [row.go, go].size\n"
 counts = BOUNDS.select { |key, _| ARGV.empty? || ARGV.include?(key) }.map do |key, (text, hidden)|
+  text += USED
   read = answer(text, "7") != answer(text, "nil")
   HIDDEN.replace(hidden ? ["shown"] : [])
   void = Sigfactory::VoidResults.new({ "a.rb" => text }, {}, [], ->(_, _) { false }).dropped(methods_of(text), ->(_, _) { true }).map(&:name)
