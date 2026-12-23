@@ -27,6 +27,12 @@ module Sigfactory
   # that surely has not the methods; any other takes the interface away
   # (refuted). A body that also calls a method on some ways only is such a
   # line, so plain Steep reads what is written as sigfactory does.
+  #
+  # A library may raise for a value that is no object of a class, as Active
+  # Record does for the target of a belongs_to (AssociationWrites). What
+  # such a body asks for is the class, by its name ("::User") among the
+  # methods of an interface. That is a claim about the callers too, and it
+  # holds of every value that a call comes back from.
   module Interfaces
     # The module that holds the interfaces in RBS alone.
     NAMESPACE = "Sigfactory" #: String
@@ -45,7 +51,8 @@ module Sigfactory
     )
 
     # What was decided for one parameter of a method ("self.x" for a class
-    # method). asks holds the names of the methods it needs, and passes the
+    # method). asks holds the names of the methods it needs, and of the
+    # class that a library raises without (taken), and passes the
     # values the body takes beside them ("nil", "false"). A parameter with
     # no interface has an empty asks and the reason. body says how the body
     # reads it (BODIES). given is empty, or says what the body asks where a
@@ -146,13 +153,88 @@ module Sigfactory
     #: (Array[Decision]) -> Hash[Array[String], String]
     def self.names(decisions)
       taken = {} #: Hash[String, Integer]
-      decisions.flat_map { |each| [each.asks, *each.given.map(&:asks)] }.reject(&:empty?).uniq.sort.to_h do |asks|
+      decisions.flat_map { |each| [each.asks, *each.given.map(&:asks)] }.map { _1 - taken(_1) }.reject(&:empty?).uniq.sort.to_h do |asks|
         words = asks.first(SPELLED).map { word(_1) }
         words << "#{asks.size - SPELLED}_more" if asks.size > SPELLED
         name = "#{PREFIX}#{words.join("_and_")}"
         count = taken[name] = taken.fetch(name, 0) + 1
         [asks, count == 1 ? name : "#{name}_#{count}"]
       end
+    end
+
+    # The types among what a parameter is asked for: the classes that a
+    # library raises without, and the types of the places it is handed on to
+    # (wanted?). Every other name is one of a method.
+    # @rbs asks: Array[String]
+    #: (Array[String]) -> Array[String]
+    def self.taken(asks) = asks.select { _1.start_with?("::") || wanted?(_1) }
+
+    # Whether an ask is the type of a place that the body hands the value on
+    # to (PassedOn). `==` and its like are names of methods.
+    # @rbs ask: String
+    #: (String) -> bool
+    def self.wanted?(ask) = Needs.wanted?(ask)
+
+    # What the bodies ask, as a signature may say it to the callers: a list,
+    # a hash, or a string of a caller's may be filled or changed before the
+    # value reaches the place, and it stays what it is. So the type of a
+    # place says what such a value holds only where nothing runs ahead of
+    # the place.
+    # @rbs value: Hash[String, bool]
+    #: (Hash[String, bool]) -> Hash[String, bool]
+    def self.standing(value)
+      value.to_h { |name, first| wanted?(name) ? [first ? name : "#{Needs::WANTED}#{opened(name.delete_prefix(Needs::WANTED))}", false] : [name, first] }
+    end
+
+    # A type with nothing said of what a value of it holds. A range never
+    # changes.
+    # @rbs type: String
+    #: (String) -> String
+    def self.opened(type)
+      arms = Results.arms(type).map do |arm|
+        case arm
+        when /\A"/ then "::String"
+        when /\A\[/ then "::Array[untyped]"
+        when /\A::Range\[/ then arm
+        else arm.gsub(Results::HELD) { |held| "[#{Results.arms_of_arguments(held).map { "untyped" }.join(", ")}]" }
+        end
+      end
+      arms.uniq.join(" | ")
+    end
+
+    # Such an ask as RBS writes it.
+    # @rbs ask: String
+    #: (String) -> String
+    def self.written(ask)
+      type = wanted?(ask) ? ask.delete_prefix(Needs::WANTED) : ask
+      type.match?(/ [|&] /) ? "(#{type})" : type
+    end
+
+    # Whether a library says the class of the parameter at every call. Such
+    # a parameter is counted with a class, one that has the type of the
+    # places it is handed on to on its own (handed_on?), and any other one
+    # that has asks with an interface alone.
+    # @rbs decision: Decision
+    #: (Decision) -> bool
+    def self.taken?(decision) = at_every_call?(decision) && ways(decision).all? { |asks| taken(asks).any? { !wanted?(_1) } }
+
+    # @rbs decision: Decision
+    #: (Decision) -> bool
+    def self.handed_on?(decision) = at_every_call?(decision) && !taken?(decision) && ways(decision).none? { taken(_1).empty? }
+
+    # @rbs decision: Decision
+    #: (Decision) -> Array[Array[String]]
+    def self.ways(decision) = decision.given.empty? ? [decision.asks] : decision.given.map(&:asks)
+
+    # What stands in the checker's words for the type of a parameter: the
+    # name of its interface, or of its class where it has no interface.
+    # @rbs asks: Array[String]
+    # @rbs names: Hash[Array[String], String]
+    #: (Array[String], Hash[Array[String], String]) -> Regexp
+    def self.mark(asks, names)
+      name = names.fetch(asks - taken(asks)) { taken(asks).fetch(0).delete_prefix(Needs::WANTED) }
+      name = "::#{name}" if name.start_with?(PREFIX)
+      /#{Regexp.escape(name)}(?!\w|::\w)/
     end
 
     # @rbs name: String
@@ -209,8 +291,10 @@ module Sigfactory
     def self.spelled(asks, passes, body, names)
       return nil if asks.empty?
 
-      name = "::#{NAMESPACE}::#{names.fetch(asks)}"
-      name = "(#{name} & ::Object)" if body == "object"
+      classes = taken(asks)
+      parts = classes.map { written(_1) } + (asks == classes ? [] : ["::#{NAMESPACE}::#{names.fetch(asks - classes)}"])
+      parts << "::Object" if body == "object" && classes.empty?
+      name = parts.one? ? parts.fetch(0) : "(#{parts.join(" & ")})"
       name = "(#{name} | false)" if passes.include?("false")
       passes.include?("nil") ? "#{name}?" : name
     end
@@ -291,23 +375,41 @@ module Sigfactory
     # checker names for a call of the name on the line, and those that may
     # answer in its place. Nothing where a call of the line is not resolved,
     # where the checker does not follow the values on it (doubted), or where
-    # the text does not settle what one of the methods runs.
+    # the text does not settle what one of the methods runs. A call that no
+    # value of the def decides (apart?) is as sure on a doubted line as on
+    # any other, unless the doubt is about the call itself (moved).
     # @rbs calls: Array[Parameters::Call]
     # @rbs doubted: Set[[String, Integer]]
+    # @rbs moved: Set[[String, Integer]] -- those of doubted where a call may reach another method, or its receiver be nil
     # @rbs known: Known
-    #: (Array[Parameters::Call], Set[[String, Integer]], Known) -> (^(String, Prism::CallNode) -> Array[String])
-    def self.targets(calls, doubted, known)
+    #: (Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Known) -> (^(String, Prism::CallNode) -> Array[String])
+    def self.targets(calls, doubted, moved, known)
       placed = calls.group_by { [_1.path, _1.line, _1.name] }
       none = [] #: Array[String]
       lambda do |path, call|
         line = call.location.start_line
         name = call.name.to_s
         rows = placed.fetch([path, line, name], nil) || (name == "new" ? placed[[path, line, "initialize"]] : nil)
-        next none if rows.nil? || rows.any? { _1.kind != "typed" || _1.reached.empty? } || doubted.include?([path, line])
+        next none if rows.nil? || rows.any? { _1.kind != "typed" || _1.reached.empty? }
+        next none if doubted.include?([path, line]) && (moved.include?([path, line]) || !apart?(call.receiver))
 
         reached = rows.flat_map(&:reached).uniq.map { built(_1, known.makes) }
         reached |= reached.flat_map { known.families.fetch(_1, none) }
         reached.any? { known.open.key?(_1) } ? none : reached
+      end
+    end
+
+    # Whether no value that a def holds decides what a call on the receiver
+    # reaches: it is self, a constant, or what a call on such a one gives
+    # with no argument and no block, which has the type the signatures say.
+    # @rbs receiver: Prism::node?
+    #: (Prism::node?) -> bool
+    def self.apart?(receiver)
+      case receiver
+      when nil, Prism::SelfNode, Prism::ConstantReadNode then true
+      when Prism::ConstantPathNode then apart?(receiver.parent)
+      when Prism::CallNode then receiver.arguments.nil? && receiver.block.nil? && apart?(receiver.receiver)
+      else false
       end
     end
 
@@ -487,8 +589,10 @@ module Sigfactory
     # @rbs needs: Needs
     # @rbs known: Known
     # @rbs any: AnyValue? -- the parameters that take any value
-    #: (Needs, Known, ?AnyValue?) -> [Array[Row], Array[Decision]]
-    def self.candidates(needs, known, any = nil)
+    # @rbs answers: ^(String, String) -> bool -- whether the signature of a class shows a method
+    # @rbs only: ^(String, Needs::place) -> bool -- whether the bodies of a method only hand the parameter on (PassedOn)
+    #: (Needs, Known, ?AnyValue?, ?answers: ^(String, String) -> bool, ?only: ^(String, Needs::place) -> bool) -> [Array[Row], Array[Decision]]
+    def self.candidates(needs, known, any = nil, answers: ->(_, _) { false }, only: ->(_, _) { false })
       rows = [] #: Array[Row]
       refused = [] #: Array[Decision]
       known.families.each do |key, family|
@@ -498,6 +602,16 @@ module Sigfactory
         location = definition.node.location
         here = [] #: Array[Row]
         silent = [] #: Array[Row]
+        # A default is a value that no caller passes and no checker reads,
+        # so one that the place does not take, or that the text does not
+        # show, keeps the place's type away.
+        read = lambda do |asked, place|
+          value, passes = asks(agreed(asked) { [key, *family].all? { only.call(_1, place) } }, known)
+          wanted = value.keys.find { wanted?(_1) }
+          next [standing(value), passes] if wanted.nil? || [key, *family].all? { |each| needs.methods.fetch(each, []).all? { fits?(Needs.default(_1.node, place), wanted, passes) } }
+
+          asks(agreed(asked) { false }, known)
+        end #: ^(Array[Hash[Symbol, Hash[String, bool]]?], Needs::place) -> [Hash[String, bool], Array[String]]
         Needs.places(definition.node).each do |place, parameter|
           next if known.typed.include?([owner, method, parameter.to_s])
 
@@ -510,9 +624,15 @@ module Sigfactory
             next refused << decision.with(reason: "#{other} may answer in its place, and takes no such parameter that the text shows")
           end
 
-          value, passes = asks(asked, known)
-          row = Row.new(decision: decision.with(asks: value.keys.sort, passes:), key:, last: location.end_line, first: value.select { |_, first| first }.keys,
-                        later: known.later.include?(key), place:, flag: nil, cases: {}, always: nil)
+          value, passes = read.call(asked, place)
+          made = lambda do |found, always|
+            Row.new(decision: decision.with(asks: found.keys.sort, passes:), key:, last: location.end_line, first: found.select { |_, first| first }.keys,
+                    later: known.later.include?(key), place:, flag: nil, cases: {}, always:)
+          end #: ^(Hash[String, bool], Row?) -> Row
+          # The class says more than the methods, so where a caller takes it
+          # away, the interface of the methods is asked about again.
+          methods = value.except(*taken(value.keys))
+          row = made.call(shown(value, answers), methods.empty? || methods == value ? nil : made.call(methods, nil))
           next here << row unless value.empty?
 
           free = !any.nil? && [key, *family].all? { any.takes?(_1, place) }
@@ -520,12 +640,63 @@ module Sigfactory
         end
         here, silent = InterfaceFlags.told(definition.node, here, silent) do |place, flag, truth|
           asked = [key, *family].map { needs.given(_1, place, flag, truth) }
-          asks(asked, known) unless asked.any?(&:nil?)
+          next if asked.any?(&:nil?)
+
+          value, passes = read.call(asked, place)
+          [shown(value, answers), passes]
         end
         rows.concat(here)
         refused.concat(silent.map(&:decision))
       end
       [rows, refused]
+    end
+
+    # What is asked beside a class: the methods that its signature shows are
+    # said by its name.
+    # @rbs value: Hash[String, bool]
+    # @rbs answers: ^(String, String) -> bool
+    #: (Hash[String, bool], ^(String, String) -> bool) -> Hash[String, bool]
+    def self.shown(value, answers)
+      classes = taken(value.keys)
+      value.reject { |name, _| !classes.include?(name) && classes.any? { |type| Results.arms(type.delete_prefix(Needs::WANTED)).all? { answers.call(_1, name) } } }
+    end
+
+    # Whether a default is a literal that the type of a place takes. There
+    # may be none.
+    # @rbs default: Prism::node?
+    # @rbs wanted: String
+    # @rbs passes: Array[String] -- what the place takes beside the type
+    #: (Prism::node?, String, Array[String]) -> bool
+    def self.fits?(default, wanted, passes)
+      takes = [*Results.arms(wanted.delete_prefix(Needs::WANTED)), *passes]
+      case default
+      when nil then true
+      when Prism::NilNode then takes.include?("nil")
+      when Prism::TrueNode then takes.intersect?(%w[bool true])
+      when Prism::FalseNode then takes.intersect?(%w[bool false])
+      when Prism::StringNode then takes.intersect?(["::String", default.unescaped.inspect])
+      when Prism::SymbolNode then takes.intersect?(["::Symbol", default.unescaped.to_sym.inspect])
+      when Prism::IntegerNode then takes.intersect?(["::Integer", default.value.to_s])
+      when Prism::FloatNode then takes.include?("::Float")
+      else false
+      end
+    end
+
+    # What the bodies ask, with one type at most of the places they hand the
+    # value on to: the one that all the others take. There is none where a
+    # body does another thing with the value, which the block says. Where a
+    # library raises without a class, the class says more, and a place of
+    # that class says beside it that it does not take false, or nil.
+    # @rbs asked: Array[Hash[Symbol, Hash[String, bool]]?]
+    # @rbs &only: () -> bool
+    #: (Array[Hash[Symbol, Hash[String, bool]]?]) { () -> bool } -> Array[Hash[Symbol, Hash[String, bool]]?]
+    def self.agreed(asked, &only)
+      names = common(asked, :value).keys
+      wanted, classes = taken(names).partition { wanted?(_1) }
+      parts = wanted.to_h { [_1, Results.arms(_1.delete_prefix(Needs::WANTED))] }
+      kept = wanted.find { |each| parts.each_value.all? { (parts.fetch(each) - _1).empty? } } if !wanted.empty? && only.call
+      kept = nil unless classes.empty? || parts[kept] == classes
+      asked.map { |each| each&.to_h { |reading, found| [reading, found.reject { |name, _| wanted?(name) && (name != kept || (reading == :value && !classes.empty?)) }] } }
     end
 
     # What all the bodies ask of a value, but what every object answers, and
@@ -644,7 +815,7 @@ module Sigfactory
       return [found, looser] if lines.empty?
 
       names = names(rows.map(&:decision))
-      asked = ->(row, text) { text.to_s.match?(/::#{names.fetch(row.decision.asks)}(?!\w)/) } #: ^(Row, String?) -> bool
+      asked = ->(row, text) { text.to_s.match?(mark(row.decision.asks, names)) } #: ^(Row, String?) -> bool
       definitions = Redefined.definitions(texts)
       # An iterator that the app writes too may do anything with its block.
       plain = Parameters::ITERATORS.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }
@@ -734,13 +905,15 @@ module Sigfactory
     # alone, where the body does not take nil. A caller that may pass nil
     # says nothing of the other callers, so the parameter takes nil then,
     # and a value of a class without the methods is refused as before. The
-    # body reads such a parameter untyped, since nil has none of them.
+    # body reads such a parameter untyped, since nil has none of them. The
+    # type of a place that a value is handed on to does not take nil so: the
+    # callee refuses that nil too.
     # @rbs row: Row
     # @rbs type: String -- as the checker prints it
     #: (Row, String) -> bool
     def self.let(row, type)
       arms = Results.arms(type)
-      row.flag.nil? && !row.decision.passes.include?("nil") && arms.include?("nil") && !arms.all? { VALUES.include?(_1) }
+      row.flag.nil? && row.decision.asks.none? { wanted?(_1) } && !row.decision.passes.include?("nil") && arms.include?("nil") && !arms.all? { VALUES.include?(_1) }
     end
 
     # The type of what a call passes to the parameter, nil where the text
@@ -769,7 +942,10 @@ module Sigfactory
     # they answer. For one class, the body has to ask for every method of
     # the interface first, so the missing one is among them, and the value
     # may have none of them by another way (may). In a union with a class,
-    # the checker may refuse for another arm.
+    # the checker may refuse for another arm. The type of a place that a
+    # value is handed on to says no more than the callee's own signature: a
+    # call stays refused where no part of the value is of that type, as the
+    # same value written at the place is, whether the body raises or not.
     # @rbs asks: Array[String]
     # @rbs first: Array[String] -- those that the body calls ahead of anything else
     # @rbs type: String -- as the checker prints it
@@ -777,6 +953,7 @@ module Sigfactory
     #: (Array[String], Array[String], String, ^(String, String) -> bool) -> bool
     def self.refuses?(asks, first, type, may)
       arms = Results.arms(type)
+      return arms.all? { |arm| asks.any? { |name| wanted?(name) && !may.call(arm, name) } } if asks.any? { wanted?(_1) }
       return arms.all? { |arm| first.any? { |name| !may.call(arm, name) } } if arms.all? { VALUES.include?(_1) }
 
       arms.one? && (asks - first).empty? && asks.none? { may.call(arms.first.to_s, _1) }

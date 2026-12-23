@@ -7,8 +7,9 @@ require_relative "interfaces"
 
 module Sigfactory
   # Says what a method needs of the value it is given, where the checker
-  # refuses a call against an interface of Interfaces: its own words name the
-  # interface, which no one wrote, or say that no overload fits. It is pure:
+  # refuses a call against what Interfaces wrote for a parameter: its own
+  # words name an interface, which no one wrote, or a class with no word of
+  # who takes it, or say that no overload fits. It is pure:
   # a diagnostic, the text of its file, and the decisions in, the diagnostic
   # in the words of the method out, or as it came where the text does not
   # show which method that is. It says what the method needs and never why
@@ -25,11 +26,13 @@ module Sigfactory
 
     # @rbs @decisions: Hash[String, Array[Interfaces::Decision]]
     # @rbs @names: Hash[Array[String], String]
+    # @rbs @taken: bool
 
     # @rbs decisions: Array[Interfaces::Decision]
     #: (Array[Interfaces::Decision]) -> void
     def initialize(decisions)
       @names = Interfaces.names(decisions)
+      @taken = decisions.any? { |each| [each.asks, *each.given.map(&:asks)].any? { Interfaces.taken(_1).any? } }
       @decisions = decisions.reject { _1.asks.empty? }.group_by { _1.method == "initialize" ? "new" : _1.method.delete_prefix("self.") }
     end
 
@@ -37,8 +40,8 @@ module Sigfactory
     # @rbs &text: () -> String?
     #: (Diagnostic) { () -> String? } -> Diagnostic
     def rewrite(diagnostic, &text)
-      if (refused = diagnostic.message.match(Interfaces::REFUSED)) && (interface = refused[2].to_s[INTERFACE, 1])
-        found = calls(diagnostic, text.call).flat_map { @decisions.fetch(_1, []) }.uniq.select { wants?(_1, interface) }
+      if (refused = diagnostic.message.match(Interfaces::REFUSED)) && (refused[2].to_s.match?(INTERFACE) || @taken)
+        found = calls(diagnostic, text.call).flat_map { @decisions.fetch(_1, []) }.uniq.select { wants?(_1, refused[2].to_s) }
         decision = found.first if found.one?
         return diagnostic unless decision
 
@@ -75,9 +78,11 @@ module Sigfactory
     end
 
     # @rbs decision: Interfaces::Decision
-    # @rbs interface: String
+    # @rbs type: String -- of the parameter, as the checker prints it
     #: (Interfaces::Decision, String) -> bool
-    def wants?(decision, interface) = [decision.asks, *decision.given.map(&:asks)].any? { @names[_1] == interface }
+    def wants?(decision, type)
+      [decision.asks, *decision.given.map(&:asks)].any? { !_1.empty? && type.match?(Interfaces.mark(_1, @names)) }
+    end
 
     # @rbs decision: Interfaces::Decision
     #: (Interfaces::Decision) -> String
@@ -92,12 +97,29 @@ module Sigfactory
     #: (Interfaces::Decision) -> String
     def needs(decision)
       every = decision.given.empty? ? decision.asks : decision.given.map(&:asks).reduce(:&) || []
-      more = decision.given.filter_map do |given|
-        asks = given.asks - every
-        "#{listed(asks)}#{" too" unless every.empty?} when `#{given.flag}` is #{given.truth == "true" ? "true" : "false or nil"}" unless asks.empty?
+      classes = Interfaces.taken(every)
+      methods = every - classes
+      parts = methods.empty? ? [] : ["answers #{listed(methods)}"] #: Array[String]
+      decision.given.each do |given|
+        more = given.asks - every
+        next if more.empty?
+
+        own = Interfaces.taken(more)
+        answers = more - own
+        said = own.empty? ? [] : ["is #{of(own)}"] #: Array[String]
+        # The first word of the list stands for the ones after it.
+        said << "#{"answers " if parts.empty? || parts.last.to_s.start_with?("is ") || own.any?}#{listed(answers)}#{" too" unless methods.empty?}" unless answers.empty?
+        parts << "#{said.join(" and ")} when `#{given.flag}` is #{given.truth == "true" ? "true" : "false or nil"}"
       end
-      parts = [(listed(every) unless every.empty?), *more].compact
-      "a value that answers #{parts.join(", and ")}"
+      ["a value", (of(classes) unless classes.empty?), ("that #{parts.join(", and ")}" unless parts.empty?)].compact.join(" ")
+    end
+
+    # @rbs classes: Array[String]
+    #: (Array[String]) -> String
+    def of(classes)
+      types, classes = classes.partition { Interfaces.wanted?(_1) }
+      [("of class #{listed(classes.map { _1.delete_prefix("::") })}" unless classes.empty?),
+       ("of type #{listed(types.map { Diagnosis.plain(_1.delete_prefix(Needs::WANTED)) })}" unless types.empty?)].compact.join(" and ")
     end
 
     # @rbs names: Array[String]

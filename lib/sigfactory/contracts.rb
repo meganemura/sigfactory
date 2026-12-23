@@ -333,6 +333,13 @@ end
     # bodies, and only there does a column writer of the app's models
     # count as a change of those readers alone.
     #
+    # raises names the methods of the library, as `Owner#name`, that raise
+    # for a value of another class than the one they ask for, as Active
+    # Record's association writers do: the contract stands where the app
+    # holds the reviewed bodies of every method between a call and the one
+    # that raises, and only there does the gem say the class of a parameter
+    # that is handed to such a writer.
+    #
     # helper_tests names the test classes of the library, such as
     # ActionView::TestCase, whose direct subclasses include the helper
     # module they test when Ruby makes their first instance: the contract
@@ -367,6 +374,7 @@ end
       :helper_tests, #: Array[String]
       :routed_tests, #: Array[String]
       :keeps_self, #: Array[String]
+      :raises, #: Array[String]
       :withdrawn #: String?
     )
 
@@ -387,9 +395,10 @@ end
       # @rbs helper_tests: Array[String]
       # @rbs routed_tests: Array[String]
       # @rbs keeps_self: Array[String]
+      # @rbs raises: Array[String]
       # @rbs withdrawn: String?
-      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?withdrawn: String?) -> void
-      def initialize(name:, premises:, typed:, guards:, assumed:, string_ids: false, forwards: [], spec_shared: [], spec_groups: {}, spec_folders: {}, renders: [], writes: [], answered: [], helper_tests: [], routed_tests: [], keeps_self: [], withdrawn: nil) = super
+      #: (name: String, premises: Array[Premise], typed: Array[Member], guards: Array[Guard], assumed: Array[String], ?string_ids: bool, ?forwards: Array[String], ?spec_shared: Array[String], ?spec_groups: Hash[String, String], ?spec_folders: Hash[String, String], ?renders: Array[String], ?writes: Array[String], ?answered: Array[Answered], ?helper_tests: Array[String], ?routed_tests: Array[String], ?keeps_self: Array[String], ?raises: Array[String], ?withdrawn: String?) -> void
+      def initialize(name:, premises:, typed:, guards:, assumed:, string_ids: false, forwards: [], spec_shared: [], spec_groups: {}, spec_folders: {}, renders: [], writes: [], answered: [], helper_tests: [], routed_tests: [], keeps_self: [], raises: [], withdrawn: nil) = super
     end
 
     # The methods of one file of a gem that the booted app is asked about.
@@ -730,6 +739,22 @@ end
       "sigfactory reads what #{method} changes only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
     end
 
+    # Why the gem does not know that that method (`Owner#name`) raises for
+    # a value of another class, as the contracts on it say, nil when one of
+    # them stands.
+    # @rbs contracts: Array[Contract]
+    # @rbs bodies: Array[Facts::Body]?
+    # @rbs method: String
+    #: (Array[Contract], Array[Facts::Body]?, String) -> String?
+    def self.unraised(contracts, bodies, method)
+      stood = standing(contracts.select { _1.raises.include?(method) }, bodies)
+      return "no contract sigfactory ships says what #{method} raises for" if stood.empty?
+      return nil if stood.any?(&:stands?)
+
+      broken = stood.first&.broken&.first or return nil
+      "sigfactory reads what #{method} raises for only while #{broken.method_name} of #{broken.premise.gem} is the method it checked, and here #{broken.here}"
+    end
+
     # Why the app does not render a partial in the view of the template
     # that calls that method (`Owner#name`) with `partial:`, as the
     # contracts that render through it say, nil when one of them stands.
@@ -856,7 +881,7 @@ end
       rows = contracts.sort_by(&:name).map do |contract|
         { name: contract.name, premises: contract.premises.map(&:to_h), typed: contract.typed.map(&:to_row), guards: contract.guards.map(&:to_h),
           answered: contract.answered.map(&:to_h), assumed: contract.assumed, string_ids: contract.string_ids, forwards: contract.forwards, renders: contract.renders,
-          writes: contract.writes, spec_shared: contract.spec_shared, spec_groups: contract.spec_groups, spec_folders: contract.spec_folders, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }.merge(contract.keeps_self.empty? ? {} : { keeps_self: contract.keeps_self })
+          writes: contract.writes, spec_shared: contract.spec_shared, spec_groups: contract.spec_groups, spec_folders: contract.spec_folders, helper_tests: contract.helper_tests, routed_tests: contract.routed_tests }.merge(contract.keeps_self.empty? ? {} : { keeps_self: contract.keeps_self }).merge(contract.raises.empty? ? {} : { raises: contract.raises })
       end
       "#{JSON.pretty_generate({ sigfactory_contracts: FORMAT, digests: TreeDigest.form_name, contracts: rows })}\n"
     end
@@ -966,6 +991,7 @@ end
           routed_tests: list(contract["routed_tests"], "#{at}.routed_tests").map { string(_1, "#{at}.routed_tests") },
           # Written only where a contract names one, so older rows read as none.
           keeps_self: list(contract.fetch("keeps_self", []), "#{at}.keeps_self").map { string(_1, "#{at}.keeps_self") },
+          raises: list(contract.fetch("raises", []), "#{at}.raises").map { string(_1, "#{at}.raises") },
           answered: list(contract["answered"], "#{at}.answered").each_with_index.map { |found, place| answered(found, "#{at}.answered[#{place}]") },
           # Only the app withdraws a contract, never the file.
           withdrawn: nil
