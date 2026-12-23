@@ -2953,8 +2953,9 @@ module Sigfactory
       # Prose spells the names of classes too.
       read = other_texts(silent.to_a).reject { |path, _| path.end_with?(".md") }.values + facts.templates.filter_map { |template| template.code || File.read(File.join(@root, template.path), encoding: "UTF-8").scrub }
       spelled = read.flat_map { _1.scan(/[A-Z]\w*/) }.to_set
-      outside = (facts.outside || []).map { _1.namespace.name }.reject { |name| spelled.include?(name.split("::").last.to_s) }
-      apart = outlines.map(&:name).reject { names.include?(_1) || facts.namespace(_1) }
+      named, outside = (facts.outside || []).map { _1.namespace.name }.partition { |name| spelled.include?(name.split("::").last.to_s) }
+      # A class of an initializer that the checked code names is there too.
+      apart = outlines.map(&:name).reject { names.include?(_1) || facts.namespace(_1) } - named
       beside = (apart | outside) - facts.patches.map(&:name)
       taken = (names.to_a + facts.namespaces.map(&:name) + facts.models.map(&:name) + facts.patches.map(&:name) + facts.untyped_constants).to_set { Signatures.path_of(_1) }
       places = beside.to_h { [_1, Signatures.path_of(_1)] }.reject { |_, path| taken.include?(path) } #: Hash[String, String]

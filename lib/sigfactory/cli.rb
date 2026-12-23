@@ -1119,6 +1119,10 @@ module Sigfactory
     # @rbs sources: Array[Outline::Namespace]
     #: (Project, Facts, Declarations, Array[Outline::Namespace]) -> Array[HelperSelf::Note]
     def mixed_code(project, facts, declared, sources)
+      # A group of a spec that only the rounds read holds the helper it tests,
+      # and no signature that a check reads names that class.
+      silent = project.only_read
+      sources = @workspace.outlines(facts, project.checked_files.reject { silent.include?(_1) }) unless silent.empty?
       modules, known = Signatures.mixed_helpers(facts, declared, sources, @workspace.contracts)
       checked = ruby_texts(project)
       tests = checked.select { |path, _| TestHelperSelf.test?(path) }

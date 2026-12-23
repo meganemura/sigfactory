@@ -129,7 +129,8 @@ class PublicCallersTest < Minitest::Test
       Shop.copy(dir, database: true)
       { "app/models/crate_packer.rb" => PACKER, "app/models/small_crate_packer.rb" => SMALL, "app/channels/crate_channel.rb" => CHANNEL, "app/controllers/crate_sizes_controller.rb" => SIZES,
         "app/models/crate_caller.rb" => CALLER, "lib/tasks/crates.rake" => TASK, "config/recurring.yml" => SCHEDULE, "config/crates.yml" => SETTING,
-        "test/crate_tasks.rb" => "task :weigh_crates\n", "app/views/crates/_packed.html.erb" => VIEW }.each { |path, text| Probe.write(dir, path, text) }
+        "test/crate_tasks.rb" => "task :weigh_crates\n", "config/initializers/crate_alarm.rb" => "module CrateAlarm\n  def self.ring(size) = size\nend\n",
+        "app/models/crate_bell.rb" => "class CrateBell\n  def self.ring = CrateAlarm.ring(1)\nend\n", "app/views/crates/_packed.html.erb" => VIEW }.each { |path, text| Probe.write(dir, path, text) }
       File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
       assert_equal ["untyped"], given(dir).values.uniq, "off without the switch"
 
@@ -148,6 +149,8 @@ class PublicCallersTest < Minitest::Test
                    given(dir).reject { |_, type| type == "untyped" })
       # A check reads the tasks in a `.rb` file as Rake does, so what Rake gives them stays.
       assert_path_exists File.join(dir, "sig/sigfactory/_rake.rbs")
+      # The checked code names a class that only an initializer defines.
+      assert_path_exists File.join(dir, "sig/sigfactory/crate_alarm.rbs")
     ensure
       ENV.delete("SIGFACTORY_CLOSED_WORLD")
     end
