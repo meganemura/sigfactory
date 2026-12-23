@@ -2775,8 +2775,9 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs iterators: Array[String] -- the ones no text of the app defines
-    #: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String]) -> Hash[[String, Integer, String], SelfArguments::Passed?]
-    def passed_selves(texts, defs, facts, declared, outlines, iterators)
+    # @rbs macros: Hash[String, bool] -- the callback macros no text of the app defines
+    #: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String], Hash[String, bool]) -> Hash[[String, Integer, String], SelfArguments::Passed?]
+    def passed_selves(texts, defs, facts, declared, outlines, iterators, macros)
       kinds = (facts.namespaces + outlines).group_by { _1.name.delete_prefix("::") }.transform_values { |rows| rows.map(&:kind).uniq }
       owners = {} #: Hash[[String, Integer], String]
       defs.each do |key, found|
@@ -2790,7 +2791,8 @@ module Sigfactory
                end
         found.each { owners[[_1.path, _1.node.location.start_offset]] = type } if type
       end
-      SelfArguments.of(texts, owners, iterators)
+      classes = kinds.filter_map { |name, found| name if found == ["class"] && declared.type_params(name).empty? }.to_set
+      SelfArguments.of(texts, owners, iterators, classes: classes, macros: macros)
     end
 
     # The signature files that stay when the rounds are over. A class of a
@@ -3671,8 +3673,9 @@ module Sigfactory
       before = written_signatures.to_h { [_1, held_text(_1)] } #: Hash[String, String?]
       rounds = 0
       definitions = Redefined.definitions(texts)
-      iterators = Parameters::ITERATORS.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }
-      selves = passed_selves(texts, defs, facts, declared, outlines, iterators)
+      iterators = (Parameters::ITERATORS + SelfArguments::YIELDERS).reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } }
+      macros = Signatures.callback_macros.reject { |name, _| definitions.any? { ClosedWorld.gives?(_1, name) } }
+      selves = passed_selves(texts, defs, facts, declared, outlines, iterators, macros)
       own_roots = (facts.namespaces + outlines).filter_map { _1.name.delete_prefix("::")[/\A\w+/] }.to_set
       placed_there = {} #: Hash[String, Hash[[Integer, String], PlacedArguments::Placed]]
       core_hypotheses = {} #: Hash[String, Array[String]]
@@ -3739,7 +3742,7 @@ module Sigfactory
           methods = methods.map { |method| (library = method.library) ? method.with(bounds: project.declared_bounds(library, method.name, method.singleton)) : method }
         end
         found_calls = project.calls(typed)
-        keeping = SelfArguments.kept(found_calls, iterators, own_roots)
+        keeping = SelfArguments.kept(found_calls, iterators + macros.keys, own_roots)
         observed = found_calls.map do |found|
           call = SelfArguments.named(found, SelfArguments.type(selves[[found.path, found.line, found.name]], found.path, keeping))
           # An if keeps the block one value, as below.

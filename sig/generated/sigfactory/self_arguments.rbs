@@ -8,9 +8,11 @@ module Sigfactory
   #
   # It is pure: the defs of the app's methods in, and for each file, line, and
   # method name the class that `self` is in every call of the name there, out,
-  # with the iterators whose blocks stand around it. In a module's def, in a
-  # def or a block that may run on another object, and outside of a def, it
-  # says nothing.
+  # with the iterators whose blocks stand around it. A lambda or a block that
+  # the body of a class hands to a callback macro of Rails, as
+  # `after_create -> { Ledger.note(self) }` does, runs on an object of the
+  # class too. In a module's def, in a def or a block that may run on another
+  # object, and elsewhere outside of a def, it says nothing.
   #
   # An iterator's name alone does not show that the block keeps its self: a
   # builder that answers any name runs `xml.count { ... }` on itself. So the
@@ -21,6 +23,13 @@ module Sigfactory
     # of an iterator's name run the block on the self it was written with.
     # What the app defines of such a name is not among the iterators.
     KEEPERS: Array[String]
+
+    # The methods of Active Record that yield to their block where it stands.
+    YIELDERS: Array[String]
+
+    # The keywords of a callback macro whose lambda decides whether it runs,
+    # on the same object.
+    CONDITIONS: Array[String]
 
     class Passed < Data
       attr_reader type(): String
@@ -38,8 +47,16 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # @rbs owners: Hash[[String, Integer], String] -- the type of self in a def of the app, by the def's file and where it starts
     # @rbs iterators: Array[String] -- the methods that run their block on the self around it
-    # : (Hash[String, String], Hash[[String, Integer], String], Array[String]) -> Hash[[String, Integer, String], Passed?]
-    def self.of: (Hash[String, String], Hash[[ String, Integer ], String], Array[String]) -> Hash[[ String, Integer, String ], Passed?]
+    # @rbs classes: Set[String] -- the classes of the app by name, the ones with type parameters aside
+    # @rbs macros: Hash[String, bool] -- the callback macros of Rails, each with whether it runs a lambda it is handed by place, and its block, on the object
+    # : (Hash[String, String], Hash[[String, Integer], String], Array[String], ?classes: Set[String], ?macros: Hash[String, bool]) -> Hash[[String, Integer, String], Passed?]
+    def self.of: (Hash[String, String], Hash[[ String, Integer ], String], Array[String], ?classes: Set[String], ?macros: Hash[String, bool]) -> Hash[[ String, Integer, String ], Passed?]
+
+    # The lambdas and the block that a callback macro runs on the object.
+    # @rbs call: Prism::CallNode
+    # @rbs handed: bool
+    # : (Prism::CallNode, bool) -> Array[Prism::Node]
+    def self.filters: (Prism::CallNode, bool) -> Array[Prism::Node]
 
     # What two calls of one name on a line both say.
     # @rbs one: Passed?

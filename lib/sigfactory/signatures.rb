@@ -654,6 +654,13 @@ module Sigfactory
     #: (Facts, Declarations, Array[Outline::Namespace], Array[Contracts::Contract]) -> TestHelperSelf::Known
     def self.test_helpers(facts, declared, outlines, contracts) = Writer.new(facts, declared, outlines, contracts, files: false).test_helpers
 
+    # The names of INSTANCE_MACROS, each with whether it runs a lambda that
+    # it is handed by place, and its block, on an object of the class.
+    #: () -> Hash[String, bool]
+    def self.callback_macros
+      INSTANCE_MACROS.flat_map { |_, _, names, filters, _, _| names.map { [_1, filters] } }.to_h
+    end
+
     # The interface a guard's reader is read through after the callback:
     # `authenticate_user!` gives `::Sigfactory::Guards::_AuthenticateUser`.
     # @rbs callback: String
