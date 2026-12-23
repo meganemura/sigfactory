@@ -60,6 +60,15 @@ module Sigfactory
     # (`!`, `==`, `===`, `=~`, `&`, `|`, `^`), or they store (`[]=`).
     PLAIN: Regexp
 
+    # The interfaces of Ruby's own signatures that ask for one operator, or
+    # for `<` and `>`, and where nil in place of such an object changes no
+    # result: no parameter of a core method has the type of an RBS::Ops one
+    # with an operator of PLAIN, Rational takes a Numeric beside
+    # _RationalDiv, the block of max, min, and sort gives a _CompareToZero
+    # and raises for nil, encode gives a String with any fallback, a
+    # Data class is no nil, and the last is only a result.
+    OPERATOR_INTERFACES: Array[String]
+
     MISSING: String
 
     PREPENDED: Regexp

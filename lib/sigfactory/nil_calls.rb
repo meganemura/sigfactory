@@ -51,6 +51,17 @@ module Sigfactory
     # left out, since nil has them or the checkers answer them themselves
     # (`!`, `==`, `===`, `=~`, `&`, `|`, `^`), or they store (`[]=`).
     PLAIN = %r{\A(?:[a-z_][A-Za-z0-9_]*[?!=]?|[<>]=?|<<|[-+*/%]|\*\*|\[\])\z} #: Regexp
+    # The interfaces of Ruby's own signatures that ask for one operator, or
+    # for `<` and `>`, and where nil in place of such an object changes no
+    # result: no parameter of a core method has the type of an RBS::Ops one
+    # with an operator of PLAIN, Rational takes a Numeric beside
+    # _RationalDiv, the block of max, min, and sort gives a _CompareToZero
+    # and raises for nil, encode gives a String with any fallback, a
+    # Data class is no nil, and the last is only a result.
+    OPERATOR_INTERFACES = [
+      *%w[Add Subtract Times Divide Modulo Power LessThan GreaterThan LessThanOrEqual GreaterThanOrEqual LeftShift].map { "RBS::Ops::_#{_1}" },
+      "Comparable::_CompareToZero", "_RationalDiv", "String::_EncodeFallbackAref", "_DataClass", "Time::_TimeoutNSecs"
+    ].freeze #: Array[String]
     MISSING = "method_missing" #: String
     PREPENDED = /\Aprepend of ([A-Z][\w:]*)\z/ #: Regexp
 

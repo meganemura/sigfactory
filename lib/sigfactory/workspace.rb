@@ -2520,7 +2520,7 @@ module Sigfactory
       # the checked files too.
       none = {} #: Hash[String, String]
       NilCalls.new(answers, above, later_definitions(none, every, facts), every, mixed, kinds:,
-                   declared: ->(name) { NIL_ANCESTORS.any? { declared.answers?(_1, :instance, name) } || declared.interface_method?(name) }) do |name|
+                   declared: ->(name) { NIL_ANCESTORS.any? { declared.answers?(_1, :instance, name) } || !(declared.interfaces_with(name) - NilCalls::OPERATOR_INTERFACES).empty? }) do |name|
         (declared.module?(name) ? "module" : "class") if declared.declared?(name) && !declared.alias?(name)
       end
     end
