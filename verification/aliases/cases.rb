@@ -1,0 +1,47 @@
+# frozen_string_literal: true
+
+# `alias b a` gives `b` the body of `a`. The type of `a` may stand on more
+# than its body: on who calls it, on what ran before it, on its name. Each
+# case reaches the body by `b` where one of those does not hold.
+CASES = [
+  ["control", "class Box\n  def a = 1\n  alias b a\nend\n", "Box.new.b", "Box#b"],
+  ["a class below gives the name a def, the receiver typed as the one above", "class Box\n  def a = 1\n  alias b a\nend\nclass Crate < Box\n  def b = :odd\nend\nclass Shelf\n  def go(box) = box.b\n  def all = [go(Box.new), go(Crate.new)]\nend\n", "Shelf.new.all.last", "Shelf#go"],
+  ["the class above has a def of the name", "class Top\n  def b = 1\nend\nclass Box < Top\n  def a = :odd\n  alias b a\nend\n", "Box.new.b", "Top#b"],
+  ["the class above has a def of the name, by alias_method", "class Top\n  def b = 1\nend\nclass Box < Top\n  def a = :odd\n  alias_method :b, :a\nend\n", "Box.new.b", "Top#b"],
+  ["the def is below the alias", "class Top\n  def a = :odd\nend\nclass Box < Top\n  alias b a\n  def a = 1\nend\n", "Box.new.b", "Box#b"],
+  ["the def is in a file read later", "class Top\n  def a = :odd\nend\nclass Box < Top\n  alias b a\nend\nclass Box\n  def a = 1\nend\n", "Box.new.b", "Box#b"],
+  ["the def is taken away before the alias", "class Top\n  def a = :odd\nend\nclass Box < Top\n  def a = 1\n  remove_method :a\n  alias b a\nend\n", "Box.new.b", "Box#b"],
+  ["the def stands under a condition", "class Top\n  def a = :odd\nend\nclass Box < Top\n  def a = 1 if ENV[\"NEVER_SET\"]\n  alias b a\nend\n", "Box.new.b", "Box#b"],
+  ["the alias stands under a condition", "class Top\n  def b = :odd\nend\nclass Box < Top\n  def a = 1\n  alias b a if ENV[\"NEVER_SET\"]\nend\n", "Box.new.b", "Box#b"],
+  ["the alias stands after a return of the file", "class Top\n  def b = :odd\nend\nclass Box < Top\n  def a = 1\nend\nreturn if ENV[\"NEVER_SET\"].nil?\nclass Box\n  alias b a\nend\n", "Box.new.b", "Box#b"],
+  ["the alias stands in a rescue", "class Top\n  def b = :odd\nend\nclass Box < Top\n  def a = 1\n  begin\n    Integer(\"x\")\n    alias b a\n  rescue ArgumentError\n    nil\n  end\nend\n", "Box.new.b", "Box#b"],
+  ["undef after the alias", "class Box\n  def a = 1\n  alias b a\n  undef b\n  def method_missing(name, *) = name == :b ? :odd : super\n  def respond_to_missing?(*) = true\nend\n", "Box.new.b", "Box#b"],
+  ["remove_method after the alias", "class Top\n  def b = :odd\nend\nclass Box < Top\n  def a = 1\n  alias b a\n  remove_method :b\nend\n", "Box.new.b", "Box#b"],
+  ["an instance variable that every caller of the def writes first", "class Box\n  def go\n    @held = 1\n    a\n  end\n  alias b a rescue nil\n\n  private\n\n  def a = @held\n  public\n  alias b a\nend\n", "Box.new.send(:b)", "Box#b"],
+  ["a private def whose callers write first", "class Box\n  def go\n    @held = 1\n    a\n  end\n\n  private\n\n  def a = @held\n\n  public\n\n  alias b a\nend\n", "Box.new.send(:b)", "Box#b"],
+  ["a parameter typed from the callers of the def", "class Box\n  def go = a(1)\n  def a(item) = item\n  alias b a\nend\nclass Shelf\n  def go = Box.new.b(:odd)\nend\n", "Box.new.b(:odd)", "Box#b"],
+  ["a parameter typed from the callers, read by the def", "class Box\n  def go = a(1)\n  def a(item) = item\n  alias b a\nend\nclass Shelf\n  def go = Box.new.b(:odd)\nend\n", "Box.new.b(:odd)", "Box#a"],
+  ["a private def with a parameter", "class Box\n  def go = a(1)\n\n  private\n\n  def a(item) = item\n\n  public\n\n  alias b a\nend\n", "Box.new.send(:b, :odd)", "Box#b"],
+  ["a block that every caller of the def gives", "class Box\n  def go = a { 1 }\n  def a = yield\n  alias b a\nend\n", "Box.new.b { :odd }", "Box#b"],
+  ["a block that no caller of the alias gives", "class Box\n  def go = a { |x| x }\n  def a\n    return to_enum(:a) unless block_given?\n    yield 1\n    1\n  end\n  alias b a\nend\nclass Shelf\n  def go = Box.new.b\nend\n", "Box.new.b", "Box#b"],
+  ["a super in the def", "class Top\n  def a = :odd\n  def b = 1\nend\nclass Box < Top\n  def a = super\n  alias b a\nend\n", "Box.new.b", "Box#b"],
+  ["the name of the def", "class Box\n  def a = __callee__ == :a ? 1 : :odd\n  alias b a\nend\n", "Box.new.b", "Box#b"],
+  ["a call by the name of the call", "class Box\n  def a = public_send(:\"\#{__callee__}_kind\")\n  alias b a\n  def a_kind = 1\n  def b_kind = :odd\nend\n", "Box.new.b", "Box#b"],
+  ["a refinement gives the name a body", "class Box\n  def a = 1\n  alias b a\nend\nmodule Finer\n  refine(Box) { def b = :odd }\nend\nusing Finer\ndef go = Box.new.b\n", "go", "Object#go"],
+  ["an alias in a refinement", "class Box\n  def a = 1\n  def b = :odd\nend\nmodule Finer\n  refine(Box) do\n    def a = 1\n    alias b a\n  end\nend\n", "Box.new.b", "Box#b"],
+  ["a module function", "module Box\n  def a = 1\n  alias b a\n  module_function :b\n  def b = 1\n  def self.a = :odd\nend\n", "Box.b", "Box.b"],
+  ["an alias in extend self", "module Top\n  def b = :odd\nend\nmodule Box\n  extend self\n  def a = 1\n  alias b a\n  singleton_class.prepend(Top)\nend\n", "Box.b", "Box#b"],
+  ["a method_added hook", "class Box\n  def self.method_added(name)\n    return if name != :b || @done\n    @done = true\n    define_method(name) { :odd }\n  end\n  def a = 1\n  alias b a\nend\n", "Box.new.b", "Box#b"],
+  ["a method_added hook of the class above", "class Top\n  def self.method_added(name)\n    return if name == :a || @done\n    @done = true\n    define_method(name) { :odd }\n  end\nend\nclass Box < Top\n  def a = 1\n  alias b a\nend\n", "Box.new.b", "Box#b"],
+  ["a void result that the alias's caller reads", "class Box\n  def a = @held = 1\n  alias b a\n  def go\n    a\n    nil\n  end\nend\nclass Shelf\n  def go = Box.new.b + 1\nend\n", "Box.new.b", "Box#b"],
+  ["a memo that another method clears", "class Box\n  def a = @held ||= 1\n  alias b a\n  def clear = @held = :odd\nend\n", "Box.new.tap(&:clear).b", "Box#b"],
+  ["an alias of a method that an included module gives", "module Extra\n  def a = :odd\nend\nclass Box\n  include Extra\n  alias b a\n  def a = 1\nend\n", "Box.new.b", "Box#b"],
+  ["an alias on the singleton, the def on instances", "class Box\n  def a = 1\n  def self.a = :odd\n  singleton_class.alias_method :b, :a\nend\n", "Box.b", "Box.b"],
+  ["an alias in a class opened under self", "class Box\n  def self.a = :odd\n  def a = 1\n  singleton_class.class_eval { alias b a }\nend\n", "Box.b", "Box.b"],
+  ["a class made from the class, by new", "class Box\n  def a = 1\n  alias b a\nend\nMade = Class.new(Box) { def b = :odd }\n", "Made.new.b", "Box#b"],
+  ["a class made from the class, by alias", "class Box\n  def a = 1\n  alias b a\n  def c = :odd\nend\nMade = Class.new(Box) { alias b c }\n", "Made.new.b", "Box#b"],
+  ["a delegator to another object", "require \"forwardable\"\nclass Box\n  extend Forwardable\n  def a = 1\n  alias b a\n  def held = [:odd]\n  def_delegator :held, :first, :b\nend\n", "Box.new.b", "Box#b"],
+  ["two aliases, one by a string", "class Box\n  def a = 1\n  alias_method \"b\", \"a\"\n  def c = :odd\n  alias_method \"b\", \"c\"\nend\n", "Box.new.b", "Box#b"],
+  ["a chain that turns", "class Box\n  def a = 1\n  def c = :odd\n  alias b a\n  alias a c\n  alias d a\nend\n", "Box.new.d", "Box#d"],
+  ["a chain that turns, the copy kept", "class Box\n  def a = 1\n  def c = :odd\n  alias b a\n  alias a c\nend\n", "Box.new.a", "Box#a"]
+].freeze

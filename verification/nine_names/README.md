@@ -18,3 +18,16 @@ Nine names (`!`, `!=`, `equal?`, `is_a?`, `kind_of?`, `instance_of?`, `nil?`, `p
 - `second_shop_cases.rb`: the forms of 7 to 10.
 - `texts.rb CHECKOUT SHOP`: the rule on the texts alone, a few seconds.
 - `values.rb`: what Ruby gives for each form, by `rails runner`. `FILE=second_shop_cases.rb` picks the other file.
+
+## Third round
+
+`third_shop_cases.rb` holds 12 forms, and a control, where a name in hand goes
+to a library's method that defines one by it (`scope(name, body)`,
+`Data.define(*names)`) while the texts look as if another method answered.
+
+11. A def answers first only on the class that has it. The last part of a name
+    is not enough: `Coupon::Crate.scope` says nothing of `Crate.scope`, and
+    `Coupon::Data.define` nothing of `Data.define`.
+12. Where self may be the class or one of its objects, as in a block, a def
+    shows that the library's method is out of reach only when both sides have
+    one.
