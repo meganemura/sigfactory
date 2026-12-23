@@ -154,7 +154,7 @@ end
 # sig/sigfactory/greeting.rbs
 class ::Greeting
   def heading: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> ::String
-  def opening: (::Sigfactory::_Needs_name? person) ?{ (?) -> untyped } -> ::String
+  def opening: ((::Sigfactory::_Needs_name & ::Object)? person) ?{ (?) -> untyped } -> ::String
 end
 
 # sig/sigfactory/_needs.rbs
@@ -171,7 +171,7 @@ The interface is a demand on the callers: a value that has no `name` makes `head
 - `nil` and `false` are followed on their own. Where the body takes `nil`, as `opening` does, the type takes it too.
 - A parameter that the body only hands on to another method of the app needs what that method needs.
 - A method that every object answers, such as `to_s`, is left out. A parameter that is left with no method stays `untyped`: `top` would hold for it and say nothing. Where the body calls such a method beside the ones it needs, the type is `(::Sigfactory::_Needs_name & ::Object)`.
-- The body has to be right with the type as it stands. Where it asks more of the value on some ways, as in `person.name` and then `person.email if detailed`, the interface would make the checker refuse `person.email`, so the parameter stays `untyped`. Plain `steep check`, which reads these signatures without sigfactory, gives no new line in a body either.
+- A body that asks for more on some ways, or on some values of another parameter, gets [overloads](#a-body-that-asks-for-more-on-some-ways).
 - The method must be one whose text settles what runs. Where something may define another method of its name, its parameters stay `untyped`, and where a method above or below it may answer, the interface holds only what all of them need.
 
 The callers have the last word. sigfactory checks the code without the interfaces and with them, and each line that is new has to be a call that surely raises when it runs. That takes all of these:
@@ -185,6 +185,35 @@ The callers have the last word. sigfactory checks the code without the interface
 Where one of these is missing, the interface goes and the parameter is `untyped` again. So a run of `sigfactory check` with the switch on reports such calls and nothing else that is new. The signatures are also checked by themselves, as plain `steep check` reads them, and a line that only this check gives takes the interface away.
 
 `.sigfactory/results.json` lists each parameter under `interfaces`, with the methods it needs or the reason it has none. `sigfactory untyped` still lists these parameters, since no class is known, and `sigfactory stats` counts the calls on them on a line of their own (`interface only`), not as typed.
+
+#### A body that asks for more on some ways
+
+```ruby
+def label(book)
+  book.special? ? "#{book.title} by #{book.author}" : "#{book.title}"
+end
+
+def line(book, full: false)
+  full ? "#{book.title} by #{book.author}" : "#{book.title}"
+end
+```
+
+```rbs
+def label: (::Sigfactory::_Needs_special_p_and_title book) ?{ (?) -> untyped } -> ::String
+         | (untyped book) { (?) -> ::Sigfactory::for_the_body_alone } -> ::String
+def line: (::Sigfactory::_Needs_title book, ?full: (false | nil)) ?{ (?) -> untyped } -> ::String
+        | (::Sigfactory::_Needs_author_and_title book, ?full: untyped) ?{ (?) -> untyped } -> ::String
+        | (untyped book, ?full: untyped) { (?) -> ::Sigfactory::for_the_body_alone } -> ::String
+```
+
+Every run of `label` asks for `special?` and `title`, so that is what a caller has to pass. Its body also calls `author`, which the interface does not hold, and a type cannot say on which way that is. The last overload is there for this reason. A type checker reads a body with the union of what all the overloads take, so `book` is untyped there, and it holds a caller to the first overload its arguments fit. `for_the_body_alone` is another name for `bot`, the type of what never returns: a call without a block never fits that overload, and a block that returns does not either. Steep and scarp read it alike.
+
+`line` needs the author only when `full` is true, and `full` is known at most calls. So `line(page)` takes a page with no author, and `line(page, full: true)` is refused. A parameter counts as such a flag when:
+
+- the body tests it by itself (`if full`, `full && ...`, `return unless full`), and its name never holds anything else in the method,
+- it has no interface of its own, and it is not an optional positional parameter behind another optional one.
+
+Where a call passes a flag that is neither `true` nor `false` to the checker, the value has to have what both ways need. If that refuses a call that may be right, the flag is left out and the parameter keeps what every way needs.
 
 ### Tests and other non-autoloaded code
 

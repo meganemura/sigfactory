@@ -21,10 +21,25 @@ Let `x` be a required, optional, or keyword parameter of a method that the appli
 4. **S says something.** Methods that every object answers are left out, and with none left there is no interface. Where the body calls them beside S, the type is the interface and `Object`.
 5. **All bodies that may answer.** A method above or below counts with its own needs, and a method that something may define again gets none.
 6. **A class wins,** and the interfaces are written after the last round of body inference.
-7. **The callers have the last word.** The code is checked without the interfaces and with them. A new line stays only where the value surely lacks a method, the body asks for it before anything else can end the run, and nothing around the call may take the exception. Any other new line takes the interface away. A line in the body of the method itself is such a line, so a body that calls more than S on some way gets no interface. The code is checked twice: as sigfactory reads it, and as plain Steep reads the signatures by themselves.
+7. **The callers have the last word.** The code is checked without the interfaces and with them. A new line stays only where the value surely lacks a method, the body asks for it before anything else can end the run, and nothing around the call may take the exception. Any other new line takes the interface away. A line in the body of the method itself says that the body calls more than S on some way, and gives the method the overload for its body (below). The code is checked twice: as sigfactory reads it, and as plain Steep reads the signatures by themselves.
 
 The first version of the rule asked for more: that each read of `x` be a call of S, and that no caller pass a nil or an empty literal. The seventh condition took their place, since it asks the checker about the callers that exist.
 A later one wrote each parameter over itself, untyped, at the head of its body, so a body could ask for more than its interface held. Only sigfactory's own check read the bodies so: plain Steep then refused 117 calls that were right in the bodies of three of the applications below, and the step went.
+
+## The overload for the body
+
+Steep and scarp type a parameter in the body as the union of what the method's overloads take, and a call by the first overload its arguments fit.
+So `(X x) -> T | (untyped x) { (?) -> bot } -> T` leaves the body as it was before X, and holds every call to X that has no block, or one that returns.
+The checker reports nothing where a call passes a value without the methods of X and a block that never returns, such as `{ raise }`. That is a report less, and never one that is false.
+A call that was refused for another reason, such as one argument too many, is refused in other words, since the checker names no argument when several overloads were tried. sigfactory cannot tell that from a new report, so it takes the interfaces of the methods of that name away.
+
+## A flag
+
+Let `d` be another parameter of the method whose name holds nothing else anywhere in the def.
+S is read again twice, with `d` true in each test of it and with `d` false: S(true) and S(false).
+Both hold S, and each is a claim of the same kind as S about the runs where `d` is so.
+The method gets the overloads `(S(false) x, false | nil d)`, `(S(true) x, true d)` and `(S(true) and S(false) x, untyped d)`, without those that say no more than the last one.
+The last one asks for more than some of its calls need, since a type cannot leave `true` out of `bool`. So it is no claim about those calls, and the seventh condition decides: a call that it refuses has to raise surely, with the flag written as a literal or left to a literal default, or the flag is left out and S stays.
 
 ## What a trial gave
 
