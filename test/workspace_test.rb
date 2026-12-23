@@ -214,7 +214,7 @@ class WorkspaceTest < Minitest::Test
   # A file the boot required is named by its path, so it is an input but
   # lies in no directory the app autoloads from.
   def test_a_required_file_is_an_input_and_not_autoloaded
-    inputs = Sigfactory::Inputs.new(digest: "0" * 64, patterns: [*Sigfactory::Inputs::FACTS, "app/models/**/*.rb", "lib/loud.rb"], files: {})
+    inputs = Sigfactory::Inputs.new(digest: "0" * 64, patterns: [*Sigfactory::Inputs::FACTS, "app/models/**/*.rb", "lib/loud.rb"], files: {}, rendering: nil)
     refute inputs.autoloaded?("lib/loud.rb")
     assert inputs.autoloaded?("app/models/order.rb")
   end

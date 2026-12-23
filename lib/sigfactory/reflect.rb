@@ -496,7 +496,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       roots = autoload_roots(root)
       views = view_roots(root)
       patterns = Inputs::FACTS + roots.map { "#{_1}/**/*.rb" } + views.map { "#{_1}/**/*" } + FactoryAttributes.patterns(root) + Inputs::SIGNATURES
-      inputs = Inputs.read(root, patterns + required(root, patterns))
+      inputs = Inputs.read(root, patterns + required(root, patterns), rendering: Sigfactory.check_templates)
       # Before any model is asked for its columns.
       SchemaFile.install
       ActiveRecord::Base.singleton_class.prepend(EnumRecorder)
@@ -576,7 +576,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 94,
+        sigfactory: 97,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -3780,7 +3780,9 @@ def self.graphql_type_arguments = @graphql_type_arguments
         owners = known
         by = calls.select(&:first).filter_map(&:last).uniq.sort
       end
-      locals = undeclared_locals(fact[:code], owners, contexts, handed, place) if fact[:code] && partial && fact[:locals].nil?
+      if fact[:code] && fact[:locals].nil?
+        locals = partial ? undeclared_locals(fact[:code], owners, contexts, handed, place) : page_locals(fact[:code], handed, place)
+      end
       [owners, by, locals]
     end
 
@@ -4157,6 +4159,19 @@ def self.graphql_type_arguments = @graphql_type_arguments
       rescue StandardError, ScriptError => e
         fact.merge(unread: "its handler (#{handler_name}) raised #{e.class}: #{e.message.lines.first.to_s.strip}")
       end
+    end
+
+    # The bare names a page with no strict locals reads that a render may hand
+    # it (HandedLocals), nil where there are none. Any other is a call, also
+    # one that no view answers: a page the app renders by its action gets no
+    # locals.
+    # @rbs code: String
+    # @rbs handed: HandedLocals
+    # @rbs place: untyped
+    #: (String, HandedLocals, untyped) -> Array[String]?
+    def self.page_locals(code, handed, place)
+      names = bare_names(template_tree(code)).uniq.select { handed.to_page?(place.name, place.prefix, _1) }.sort
+      names unless names.empty?
     end
 
     # The bare names a partial with no strict locals reads that its view

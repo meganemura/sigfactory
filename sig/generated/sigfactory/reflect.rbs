@@ -1726,6 +1726,16 @@ module Sigfactory
     # : (String, String, untyped, Symbol, Hash[String, String]) -> Hash[Symbol, untyped]
     def self.template_fact: (String, String, untyped, Symbol, Hash[String, String]) -> Hash[Symbol, untyped]
 
+    # The bare names a page with no strict locals reads that a render may hand
+    # it (HandedLocals), nil where there are none. Any other is a call, also
+    # one that no view answers: a page the app renders by its action gets no
+    # locals.
+    # @rbs code: String
+    # @rbs handed: HandedLocals
+    # @rbs place: untyped
+    # : (String, HandedLocals, untyped) -> Array[String]?
+    def self.page_locals: (String, HandedLocals, untyped) -> Array[String]?
+
     # The bare names a partial with no strict locals reads that its view
     # does not answer: Action View makes each local a render passes a
     # local variable of the compiled method, so such a name is a local and
