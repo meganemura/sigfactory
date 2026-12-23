@@ -319,7 +319,7 @@ module Sigfactory
           path: path, line: entry.dig("start", "line"), name: entry.fetch("method_name"), kind: kind,
           receiver: receiver && receiver["node"], receiver_type: receiver && entry["receiver_type"],
           reached: kind == "typed" ? Parameters.answered((entry["method_decls"] || []).uniq.sort, entry.fetch("method_name"), entry["receiver_type"]) : [],
-          arguments: arguments, keywords: (entry["keywords"] || {}).transform_values { _1 || "untyped" }, spread: spread
+          arguments: arguments, keywords: (entry["keywords"] || {}).transform_values { _1 || "untyped" }, spread: spread, placed: nil
         )
       end
     end

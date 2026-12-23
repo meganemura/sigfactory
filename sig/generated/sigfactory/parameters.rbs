@@ -47,12 +47,30 @@ module Sigfactory
 
       attr_reader spread(): String?
 
-      def self.new: (String path, Integer line, String name, String kind, String? receiver, String? receiver_type, Array[String] reached, Array[[ String, String ]] arguments, Hash[String, String] keywords, String? spread) -> instance
-                  | (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?) -> instance
+      attr_reader placed(): PlacedArguments::Placed?
 
-      def self.members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread ]
+      def self.new: (String path, Integer line, String name, String kind, String? receiver, String? receiver_type, Array[String] reached, Array[[ String, String ]] arguments, Hash[String, String] keywords, String? spread, PlacedArguments::Placed? placed) -> instance
+                  | (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, placed: PlacedArguments::Placed?) -> instance
 
-      def members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread ]
+      def self.members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed ]
+
+      def members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed ]
+    end
+
+    class Call
+      # @rbs path: String
+      # @rbs line: Integer
+      # @rbs name: String
+      # @rbs kind: String
+      # @rbs receiver: String?
+      # @rbs receiver_type: String?
+      # @rbs reached: Array[String]
+      # @rbs arguments: Array[[String, String]]
+      # @rbs keywords: Hash[String, String]
+      # @rbs spread: String?
+      # @rbs placed: PlacedArguments::Placed? -- what a splat leaves in its place, nil where that is not known
+      # : (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?) -> void
+      def initialize: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?) -> void
     end
 
     # The methods a typed call reached. The checkers write the places of a
@@ -555,6 +573,15 @@ module Sigfactory
     # @rbs public: bool
     # : (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[String, String, String], String], ?public: bool) -> Array[[String, [String?, String?]]]
     def self.types: (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[ String, String, String ], String], ?public: bool) -> Array[[ String, [ String?, String? ] ]]
+
+    # The types that a call with a splat surely passes, by the parameter:
+    # those in front of every splat, and the keywords behind the last one.
+    # Where only keywords are splatted into a method that takes keywords,
+    # each plain argument has its place.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    # : (Array[Facts::Parameter], Call) -> Hash[String, String?]
+    def self.in_place: (Array[Facts::Parameter], Call) -> Hash[String, String?]
 
     # The type each typed parameter gets from the call, nil for one the
     # call leaves to its default; nil for the whole when the arguments do

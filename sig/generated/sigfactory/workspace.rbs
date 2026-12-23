@@ -1165,6 +1165,15 @@ module Sigfactory
     # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> Array[String]
     def write_signatures: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> Array[String]
 
+    # The class that `self` is where a method of the app passes it on
+    # (SelfArguments).
+    # @rbs texts: Hash[String, String]
+    # @rbs defs: Hash[String, Array[Needs::Method]]
+    # @rbs facts: Facts
+    # @rbs outlines: Array[Outline::Namespace]
+    # : (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Array[Outline::Namespace]) -> Hash[[String, Integer, String], String?]
+    def passed_selves: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Array[Outline::Namespace]) -> Hash[[ String, Integer, String ], String?]
+
     # The signature files that stay when the rounds are over. A class of a
     # file that no check reads, or one of a library that only such files
     # name, stays where a signature of the app's names it (NeededFiles). A

@@ -49,7 +49,9 @@ require_relative "redefined"
 require_relative "renamed"
 require_relative "literal_constants"
 require_relative "literal_arguments"
+require_relative "placed_arguments"
 require_relative "library_calls"
+require_relative "self_arguments"
 require_relative "settled_sends"
 require_relative "library_files"
 require_relative "library_places"
@@ -2669,6 +2671,30 @@ module Sigfactory
       write_wanted(needed(Signatures.of(facts, declared, outlines, @contracts, decisions, written:, calls:, hypotheses: @hypotheses), facts, declared, outlines, decisions, written, project))
     end
 
+    # The class that `self` is where a method of the app passes it on
+    # (SelfArguments).
+    # @rbs texts: Hash[String, String]
+    # @rbs defs: Hash[String, Array[Needs::Method]]
+    # @rbs facts: Facts
+    # @rbs outlines: Array[Outline::Namespace]
+    #: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Array[Outline::Namespace]) -> Hash[[String, Integer, String], String?]
+    def passed_selves(texts, defs, facts, outlines)
+      kinds = (facts.namespaces + outlines).group_by { _1.name.delete_prefix("::") }.transform_values { |rows| rows.map(&:kind).uniq }
+      owners = {} #: Hash[[String, Integer], String]
+      defs.each do |key, found|
+        owner = key[/\A::([\w:]+)[#.]/, 1]
+        # Every object of the app is an Object, which says nothing.
+        next if owner.nil? || owner == "Object"
+
+        type = if key.delete_prefix("::#{owner}").start_with?(".") then "singleton(::#{owner})"
+               elsif kinds[owner] == ["class"] then "::#{owner}"
+               end
+        found.each { owners[[_1.path, _1.node.location.start_offset]] = type } if type
+      end
+      definitions = Redefined.definitions(texts)
+      SelfArguments.of(texts, owners, Parameters::ITERATORS.reject { |name| definitions.any? { ClosedWorld.gives?(_1, name) } })
+    end
+
     # The signature files that stay when the rounds are over. A class of a
     # file that no check reads, or one of a library that only such files
     # name, stays where a signature of the app's names it (NeededFiles). A
@@ -3305,7 +3331,8 @@ module Sigfactory
       takers = writer.own_parameters(templates: project.reads_templates?)
       # Rails takes what `tag.div(...)` passes, so it is no method to decide for.
       publics = @closed_world ? writer.own_publics(every: true, templates: project.reads_templates?).reject { _1.parameters.equal?(TAG_PARAMETERS) } : [] #: Array[Parameters::Method]
-      literals = @closed_world ? Parameters.defaults(Needs.new(sources, ->(_, _) { [] }).methods) : {} #: Hash[[String, String, String], String]
+      defs = Needs.new(sources, ->(_, _) { [] }).methods
+      literals = @closed_world ? Parameters.defaults(defs) : {} #: Hash[[String, String, String], String]
       # Research: the premise on a private method's callers (Parameters::SPELLED_CALLERS).
       fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] }.merge(unread_code(project, checked, facts))) : nil
       unseen = unread_code(project, checked, facts)
@@ -3537,6 +3564,8 @@ module Sigfactory
       moved = Set.new #: Set[[String, Integer]]
       before = written_signatures.to_h { [_1, held_text(_1)] } #: Hash[String, String?]
       rounds = 0
+      selves = passed_selves(texts, defs, facts, outlines)
+      placed_there = {} #: Hash[String, Hash[[Integer, String], PlacedArguments::Placed]]
       core_hypotheses = {} #: Hash[String, Array[String]]
       bounded = false
       # The defs that give a new list of one fixed length (TupleEnds), and
@@ -3599,7 +3628,15 @@ module Sigfactory
         if rounds.zero? && ENV["SIGFACTORY_OVERRIDES_ALIASES"] == "1"
           methods = methods.map { |method| (library = method.library) ? method.with(bounds: project.declared_bounds(library, method.name, method.singleton)) : method }
         end
-        observed = project.calls(typed)
+        observed = project.calls(typed).map do |found|
+          call = SelfArguments.named(found, selves[[found.path, found.line, found.name]])
+          # An if keeps the block one value, as below.
+          if call.spread
+            call.with(placed: (placed_there[call.path] ||= PlacedArguments.of(texts.fetch(call.path, "")))[[call.line, call.name]])
+          else
+            call
+          end
+        end
         # A name found in this round is declared in the next one, and one that
         # a call of this round takes away no more, for good: a round that
         # changes the names is not the last.

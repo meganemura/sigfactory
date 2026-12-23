@@ -69,8 +69,7 @@ module Sigfactory
       places, keys = literals
       call.with(
         arguments: call.arguments.each_with_index.map { |(node, _), at| [node, places.fetch(at, "untyped")] },
-        keywords: call.keywords.to_h { |key, _| [key, keys.fetch(key, "untyped")] },
-        spread: call.spread && "untyped"
+        keywords: call.keywords.to_h { |key, _| [key, keys.fetch(key, "untyped")] }
       )
     end
   end

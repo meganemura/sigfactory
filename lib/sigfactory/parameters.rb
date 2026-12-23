@@ -11,6 +11,7 @@ require_relative "elsewhere"
 require_relative "facts"
 require_relative "captured_self"
 require_relative "results"
+require_relative "placed_arguments"
 require_relative "ruby_calls"
 require_relative "settled_sends"
 
@@ -50,8 +51,25 @@ module Sigfactory
       :reached, #: Array[String]
       :arguments, #: Array[[String, String]]
       :keywords, #: Hash[String, String]
-      :spread #: String?
+      :spread, #: String?
+      :placed #: PlacedArguments::Placed?
     )
+
+    class Call
+      # @rbs path: String
+      # @rbs line: Integer
+      # @rbs name: String
+      # @rbs kind: String
+      # @rbs receiver: String?
+      # @rbs receiver_type: String?
+      # @rbs reached: Array[String]
+      # @rbs arguments: Array[[String, String]]
+      # @rbs keywords: Hash[String, String]
+      # @rbs spread: String?
+      # @rbs placed: PlacedArguments::Placed? -- what a splat leaves in its place, nil where that is not known
+      #: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?) -> void
+      def initialize(path:, line:, name:, kind:, receiver:, receiver_type:, reached:, arguments:, keywords:, spread:, placed: nil) = super
+    end
 
     # The methods a typed call reached. The checkers write the places of a
     # tuple and the keys of a record as methods of their own and name no
@@ -192,7 +210,8 @@ module Sigfactory
                    map map! collect flat_map filter_map select select! filter filter! reject reject! partition group_by index_by
                    find detect find_index index rindex any? all? none? one? count sum inject reduce min_by max_by minmax_by sort sort_by
                    sort_by! uniq zip to_h to_set transform_values transform_values! transform_keys delete_if keep_if take_while
-                   drop_while chunk_while slice_when times upto downto step loop tap then fetch].freeze #: Array[String]
+                   drop_while chunk_while slice_when times upto downto step loop tap then fetch
+                   find_each find_in_batches in_batches].freeze #: Array[String]
 
     # The classes whose methods every object runs, and the top of a file,
     # where a def is a method of Object.
@@ -846,12 +865,10 @@ module Sigfactory
       known = {} #: Hash[String, Array[String]]
       (calls.sort_by { [_1.path, _1.line] } + loose.sort_by { [_1.path, _1.line] }).each do |call|
         place = "#{call.path}:#{call.line}"
-        if call.spread
-          typed.each { refused[_1.name.to_s] ||= "the call at #{place} passes #{call.spread}, which sigfactory does not match to parameters, #{left}" }
-          next
-        end
-        matched = match(method.parameters, call)
-        unless matched
+        matched = call.spread ? in_place(method.parameters, call) : match(method.parameters, call)
+        if call.spread && matched
+          typed.each { |each| refused[each.name.to_s] ||= "the call at #{place} passes #{call.spread}, which sigfactory does not match to parameters, #{left}" unless matched.key?(each.name.to_s) }
+        elsif matched.nil?
           typed.each { refused[_1.name.to_s] ||= "the arguments of the call at #{place} do not match its parameters, #{left}" }
           next
         end
@@ -864,6 +881,8 @@ module Sigfactory
         held = call.arguments.filter_map { _2 if public && _1 == "ivar" && Results.arms(_2).include?("nil") }
         typed.each do |parameter|
           name = parameter.name.to_s
+          next unless matched.key?(name)
+
           type = matched[name] || defaults.fetch([method.owner, method.name, name], nil)
           if type.nil?
             refused[name] ||= "the call at #{place} leaves it to its default, #{left}"
@@ -896,6 +915,27 @@ module Sigfactory
 
         [name, Results.typed(Results.union(passed.fetch(name)), "its type", ", #{left}")]
       end
+    end
+
+    # The types that a call with a splat surely passes, by the parameter:
+    # those in front of every splat, and the keywords behind the last one.
+    # Where only keywords are splatted into a method that takes keywords,
+    # each plain argument has its place.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    #: (Array[Facts::Parameter], Call) -> Hash[String, String?]
+    def self.in_place(parameters, call)
+      placed = call.placed or return {}
+
+      keyed = parameters.any? { %w[key keyreq keyrest].include?(_1.kind) }
+      found = if placed.moving || !keyed
+                parameters.take_while { _1.kind == "req" }.first(placed.count).zip(call.arguments).to_h { |parameter, given| [parameter.name.to_s, given&.last] }
+              else
+                match(parameters.reject { %w[key keyreq].include?(_1.kind) }, call.with(keywords: {})) || {}
+              end #: Hash[String, String?]
+      named = parameters.select { %w[key keyreq].include?(_1.kind) }.map { _1.name.to_s }
+      (placed.keywords & named).each { found[_1] = call.keywords[_1] }
+      found
     end
 
     # The type each typed parameter gets from the call, nil for one the
