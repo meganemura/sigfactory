@@ -27,7 +27,6 @@ module Sigfactory
     # block of another call, which that call may ask for its binding.
     HIDING = [Prism::BlockNode, Prism::LambdaNode, Prism::DefNode, Prism::BlockArgumentNode, Prism::ImplicitNode].freeze #: Array[Class]
 
-
     # Whether the loaders of the app are Rails' own, as far as all of its
     # texts say.
     # @rbs texts: Hash[String, String]
