@@ -756,8 +756,7 @@ module Sigfactory
     # : (Hash[String, String], Hash[String, String], Facts) -> [Hash[String, String], Array[String]]
     def framed: (Hash[String, String], Hash[String, String], Facts) -> [ Hash[String, String], Array[String] ]
 
-    # Off by default until it is measured (SIGFACTORY_SEEN_CALLERS=1): the
-    # sends and the strings of code whose names every caller writes
+    # The sends and the strings of code whose names every caller writes
     # (SettledSends). A Binding that code apart takes could give a
     # parameter another value, so none stands beside one.
     # @rbs texts: Hash[String, String]
@@ -1893,9 +1892,9 @@ module Sigfactory
     # : (Facts) -> Set[String]
     def unrecorded: (Facts) -> Set[String]
 
-    # The names of the attachments the booted app declares, where
-    # SIGFACTORY_ATTACHMENT_SENDS=1 and a shipped contract that types
-    # attachment_reflections with them stands in the app; none otherwise.
+    # The names of the attachments the booted app declares, where a shipped
+    # contract that types attachment_reflections with them stands in the app;
+    # none otherwise.
     # @rbs facts: Facts
     # : (Facts) -> Array[String]
     def attachment_names: (Facts) -> Array[String]

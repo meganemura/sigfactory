@@ -517,19 +517,7 @@ module Sigfactory
     # : (Prism::Node) -> Array[Prism::LocalVariableWriteNode]
     def self.dropped_writes: (Prism::Node) -> Array[Prism::LocalVariableWriteNode]
 
-    # The names each send of a computed name may send, by path and line,
-    # where the name is a parameter of the method the send is written in
-    # and every call of that method passes a literal there, as the macro
-    # table reads them (Redefined.macro_calls): `def self.within(parent) =
-    # define_method(:up) { send(parent) }` with `within :book` sends only
-    # book. A line where any such send is not settled so is left out. The
-    # parameter must be one the method never writes, and no text may make
-    # a binding, which could give it another value.
-    # @rbs texts: Hash[String, String]
-    # : (Hash[String, String]) -> Hash[[String, Integer], Array[String]]
-    def self.macro_sends: (Hash[String, String]) -> Hash[[ String, Integer ], Array[String]]
-
-    # Research (SIGFACTORY_ATTACHMENT_SENDS=1): the names each send of a
+    # The names each send of a
     # computed name may send, by path and line, where the name is the key a
     # block takes from attachment_reflections
     # (`record.attachment_reflections.each { |name, _| record.send(name) }`):
@@ -612,20 +600,6 @@ module Sigfactory
     # : (Prism::CallNode) -> Symbol?
     def self.attachment_key: (Prism::CallNode) -> Symbol?
 
-    # @rbs node: Prism::Node
-    # @rbs path: String
-    # @rbs definition: Prism::DefNode?
-    # @rbs level: Integer
-    # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
-    # @rbs found: Hash[[String, Integer], Array[String]]
-    # @rbs open: Set[[String, Integer]]
-    # @rbs made: bool
-    # : (Prism::Node, String, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]], Hash[[String, Integer], Array[String]], Set[[String, Integer]], bool) -> void
-    def self.sends_in: (Prism::Node, String, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]], Hash[[ String, Integer ], Array[String]], Set[[ String, Integer ]], bool) -> void
-
-    # The definers whose block is the body of the method they make.
-    MADE_BY: Array[Symbol]
-
     # The calls that hand out a binding or set a local by name.
     BINDERS: Array[String]
 
@@ -641,15 +615,6 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def self.binds?: (Prism::Node) -> bool
-
-    # The literal names a parameter read may hold: every call of its method
-    # passes a symbol or a string there. nil where that is not so.
-    # @rbs read: Prism::Node
-    # @rbs definition: Prism::DefNode?
-    # @rbs level: Integer
-    # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
-    # : (Prism::Node, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[String]?
-    def self.sent_values: (Prism::Node, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[String]?
 
     # For each method a def of the texts makes, the positional arguments
     # of every call of its name, where the texts show every way to reach
