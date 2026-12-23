@@ -1784,6 +1784,12 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
+    # The methods whose type gives a collection that the code may change with
+    # no type of sigfactory's own in doubt: the ones a person's signature
+    # types, and the readers of columns that hold a list.
+    # : (Facts) -> [Hash[Symbol, bool], Set[String]]
+    def listed_readers: (Facts) -> [ Hash[Symbol, bool], Set[String] ]
+
     # The outlines of a plain project with what its concerns do to the
     # classes that include them. A booted app says that itself.
     # @rbs outlines: Array[Outline::Namespace]
