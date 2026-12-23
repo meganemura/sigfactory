@@ -9,7 +9,7 @@ module Sigfactory
   # class that may stand above one of them out. A def in the body of a class
   # runs on objects of that class and of the ones below it alone, so a call
   # there on its own self comes to a private method of the app only where the
-  # class stands above the app's (LibraryCalls).
+  # class stands above the app's, or below it (LibraryCalls).
   #
   # No nesting is resolved: a written name stands for each class whose whole
   # name ends with it, which can only add a class. A name that no text and
@@ -29,6 +29,38 @@ module Sigfactory
       :superclass, #: String?
       :computed #: bool
     )
+
+    # The classes of the libraries, by last name, whose objects may be one of
+    # the app's: a class that may stand above the app's own, or below it, as
+    # a gem's controller below ApplicationController does. One whose name a
+    # text gives a value, or whose superclass a text computes, may be any.
+    class Related
+      # @rbs @above: Set[String]
+      # @rbs @own: Set[String]
+      # @rbs @classes: ClassesAbove
+      # @rbs @found: Hash[String, bool]
+
+      # @rbs above: Set[String]
+      # @rbs own: Set[String]
+      # @rbs classes: ClassesAbove
+      #: (Set[String], Set[String], ClassesAbove) -> void
+      def initialize(above, own, classes)
+        @above = above
+        @own = own
+        @classes = classes
+        # Each class is an object of Class.
+        @found = own.intersect?(%w[Class Module]) ? Hash.new(true) : {}
+      end
+
+      # @rbs host: String
+      #: (String) -> bool
+      def include?(host)
+        found = @found[host]
+        return found unless found.nil?
+
+        @found[host] = @above.include?(host) || @classes.lasts([host], []).then { _1.nil? || _1.intersect?(@own) }
+      end
+    end
 
     # @rbs @texts: Enumerable[String]
     # @rbs @loaded: Hash[String, Array[String]]
@@ -72,6 +104,26 @@ module Sigfactory
         fresh = further.uniq - asked
       end
       found
+    end
+
+    # The same by the last name of each.
+    # @rbs names: Array[String]
+    # @rbs own: Array[String]
+    #: (Array[String], Array[String]) -> Set[String]?
+    def lasts(names, own) = of(names, own)&.to_set { last(_1) }
+
+    # What is related to classes of the app, each given as a line of names
+    # that ends with its own, with a `?` after one that no text of the app
+    # opens (GivenNames.asked). A line of one name says that any class may
+    # stand above, and then there is no answer.
+    # @rbs lines: Array[Array[String]]
+    #: (Array[Array[String]]) -> Related?
+    def related(lines)
+      return unless lines.all? { _1.size > 1 }
+
+      asked, own = lines.flatten.uniq.partition { _1.end_with?("?") }
+      above = lasts(asked.map { _1.delete_suffix("?") }, own)
+      Related.new(above, lines.to_set { last(_1.last.to_s) }, self) if above
     end
 
     # Whether a class may be what a text writes by a name.

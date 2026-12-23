@@ -35,8 +35,20 @@ class ClassesAboveTest < Minitest::Test
     assert_equal ["BaseTest?<ShelfTest#refused"], asked.(shelf)
     assert_equal ["::Object<ShelfTest#refused"], asked.(shelf.sub(" < BaseTest", ""))
     # Any class may stand above these.
-    ["class BaseTest < Struct.new(:a); end", "BaseTest = Kit::TestCase", "module ShelfTest; end", "Object.const_set(name, Visitor)", "BaseTest = pick"].each { assert_equal ["ShelfTest#refused"], asked.(shelf, "#{_1}\n"), _1 }
+    ["class BaseTest < Struct.new(:a); end", "BaseTest = Class.new(Kit::TestCase)", "eval \"class BaseTest < Visitor; end\"", "BaseTest = Kit::TestCase", "module ShelfTest; end", "Object.const_set(name, Visitor)", "BaseTest = pick"].each { assert_equal ["ShelfTest#refused"], asked.(shelf, "#{_1}\n"), _1 }
     assert_equal ["ShelfTest#refused"], asked.(shelf.sub("class ShelfTest < BaseTest", "module ShelfTest"))
+  end
+
+  # A class of a library reaches a private method of the app where it stands
+  # above the app's class, and where it stands below it.
+  def test_the_classes_that_are_related
+    related = ->(text, line = ["Kit::TestCase?", "ShelfTest"]) { Sigfactory::ClassesAbove.new([KIT, text], {}).related([line]) }
+    assert_nil related.("", ["ShelfTest"])
+    held = related.("class Visitor; end\nclass Low < ShelfTest; end\nclass Lower < Low; end\nclass Open < pick(Base); end\nWalker = Kit::TestCase\nclass Walker; end\n")
+    assert_equal({ "Visitor" => false, "TestCase" => true, "Base" => true, "Low" => true, "Lower" => true, "Open" => true, "Walker" => true, "Unseen" => true, "Object" => true },
+      %w[Visitor TestCase Base Low Lower Open Walker Unseen Object].to_h { [_1, held.include?(_1)] })
+    # Each class is an object of Class.
+    assert_includes related.("class Visitor; end", ["::Object", "Class"]), "Visitor"
   end
 
   def test_a_call_of_a_class_on_its_own_self
