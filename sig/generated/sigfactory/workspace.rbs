@@ -1185,6 +1185,19 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) -> Settled
     def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) -> Settled
 
+    # The decisions with `void` for each untyped method whose value nobody
+    # reads (VoidResults). It comes after the rounds, since it stands on no
+    # type and gives none to a caller.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
+    def with_void: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
+
     # The methods typed as an Array whose def gives a new list of one fixed
     # length and that were not asked about before, each with that length
     # and its type. A method with a family keeps its Array type: the family

@@ -23,6 +23,7 @@ module Sigfactory
     # @rbs @constants: Array[FalseSignatures::Claims::Constant]
     # @rbs @methods: Array[FalseSignatures::Claims::Method]
     # @rbs @written: Array[[String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool]]
+    # @rbs @interface_names: Set[String]?
     # @rbs @method_names: Set[String]?
     # @rbs @library: Set[String]
 
@@ -201,6 +202,7 @@ module Sigfactory
     #: (Hash[String, Hash[Symbol, untyped]]) -> self
     def absorb(others)
       @method_names = nil
+      @interface_names = nil
       @library.merge(others.keys)
       others.each do |name, other|
         params = [] #: Array[String]
@@ -224,6 +226,7 @@ module Sigfactory
     #: (Array[RBS::AST::Declarations::t], ?app: bool, ?directives: bool) -> self
     def add(decls, app: false, directives: false)
       @method_names = nil
+      @interface_names = nil
       decls.each { walk(_1, RBS::Namespace.root) }
       return self unless app
 
@@ -321,6 +324,20 @@ module Sigfactory
     def method_named?(method)
       names = @method_names ||= @entries.each_value.with_object(Set.new) do |entry, found|
         entry[:members].each { |kind, member| found << member if %i[instance singleton].include?(kind) }
+      end #: Set[String]
+      names.include?(method)
+    end
+
+    # Whether an interface declares a method of the name. A library calls
+    # such a method on an object it is handed and reads what it gives, as
+    # `IO.copy_stream` does with `write`.
+    # @rbs method: String
+    #: (String) -> bool
+    def interface_method?(method)
+      names = @interface_names ||= @entries.each.with_object(Set.new) do |(name, entry), found|
+        next unless name.split("::").last.to_s.start_with?("_")
+
+        entry[:members].each { |kind, member| found << member if kind == :instance }
       end #: Set[String]
       names.include?(method)
     end

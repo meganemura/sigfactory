@@ -51,6 +51,7 @@ require_relative "route_reach"
 require_relative "signatures"
 require_relative "tuple_ends"
 require_relative "view_variables"
+require_relative "void_results"
 require_relative "writer_calls"
 require_relative "accessor_callers"
 require_relative "mattr_writers"
@@ -2873,6 +2874,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       tuples = {} #: Hash[[String, String, bool], [Integer, String]]
       asked = Set.new #: Set[[String, String, bool]]
       last = ROUNDS
+      opened = [] #: Array[Results::Result]
       project.returning_nil(true)
       # A file whose target the switch did not reach answers nothing, so
       # its methods stay untyped rather than lose a nil.
@@ -2979,6 +2981,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           assignments += stored
         end
         results = as_tuples(results, tuples, ->(tuple) { TupleEnds.changed?(tuple, observed, assigned, passed) || TupleEnds.renamed?(tuple, observed, project.local_writes(typed), scopes) }) unless tuples.empty?
+        opened = results
         seen = [results, reached, assignments]
         unchecked = Parameters.words(project.failed.keys.select { checked.include?(_1) }.to_h { [_1, File.read(File.join(@root, _1), encoding: "UTF-8")] })
         rounds += 1
@@ -3079,6 +3082,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         end
         decisions = found
       end
+      decisions = with_void(decisions, methods, opened, texts, writer, facts, declared) if ENV["SIGFACTORY_VOID_RESULTS"] == "1" && !plain?
       marked = write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
@@ -3090,6 +3094,59 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       project.returning_nil(false)
       project.plain_inference(false) if plain?
       project.generic_tails(false)
+    end
+
+    # The decisions with `void` for each untyped method whose value nobody
+    # reads (VoidResults). It comes after the rounds, since it stands on no
+    # type and gives none to a caller.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts, Declarations) -> Results::Decisions
+    def with_void(decisions, methods, results, texts, writer, facts, declared)
+      untyped = decisions.methods.select { _1.type.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
+      places = results.group_by { [_1.owner.to_s, _1.name, _1.singleton] }.transform_values { |rows| rows.map { [_1.path, _1.line] } } #: Hash[[String, String, bool], Array[[String, Integer]]]
+      actions = {} #: Hash[[String, Integer], Array[String]]
+      routed = facts.routes.to_set { [_1.controller, _1.action] }
+      facts.controllers.each do |controller|
+        mailer = writer.holds?(controller.name.delete_prefix("::"), "ActionMailer::Base") || controller.name == "ActionMailer::Base"
+        controller.defined.each do |action, place|
+          next unless routed.include?([controller.name, action]) || (mailer && controller.actions.include?(action))
+
+          (actions[[place.path, place.line]] ||= []).concat(controller.arounds.select { _1.runs?(action) }.map { _1.method.to_s })
+        end
+      end
+      asked = methods.filter_map do |method|
+        key = [method.owner, method.name, method.singleton] #: [String, String, bool]
+        next unless untyped.include?(key) && !method.declared && method.replaced.nil? && method.taken.nil?
+        next unless method.family.all? { untyped.include?([_1, method.name, method.singleton]) }
+        next if declared.interface_method?(method.name)
+
+        name = method.owner.delete_prefix("::")
+        found = places.fetch(key, []) #: Array[[String, Integer]]
+        action = !method.singleton && !found.empty? && found.all? { actions.key?(_1) }
+        job = method.name == "perform" && writer.holds?(name, VoidResults::JOB)
+        next if !action && !job && (method.library || writer.library_above?(name, method.singleton, method.name))
+
+        VoidResults::Asked.new(owner: method.owner, name: method.name, singleton: method.singleton, places: found, action: action, arounds: found.flat_map { actions.fetch(_1, []) }.uniq)
+      end
+      others = other_texts(texts.keys + facts.templates.map(&:path))
+      ruby, words = others.partition { |path, text| path.end_with?(".rb", ".rake", ".ru") && Prism.parse(text).success? }
+      pages, unread = facts.templates.partition { |page| page.code && Prism.parse(page.code.to_s).success? }
+      raw = unread.filter_map { |page| (file = File.join(@root, page.path)) && File.file?(file) ? File.read(file, encoding: "UTF-8").scrub : nil }
+      reader = VoidResults.new(texts.merge(ruby.to_h), pages.to_h { [_1.path, _1.code.to_s] }, words.map(&:last) + raw, ->(owner, above) { writer.held_with?(owner.delete_prefix("::"), above) })
+      related = lambda do |one, other|
+        next true if one.nil?
+
+        near, far = [one, other].map { _1.delete_prefix("::") } #: [String, String]
+        %i[instance singleton].any? { |kind| writer.meet?(near, far, kind) }
+      end
+      dropped = reader.dropped(asked, related).to_set { [_1.owner, _1.name, _1.singleton] }
+      decisions.with(methods: decisions.methods.map { |row| dropped.include?([row.owner, row.name, row.singleton]) ? row.with(type: "void", reason: nil) : row })
     end
 
     # The methods typed as an Array whose def gives a new list of one fixed
@@ -3348,7 +3405,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_TUPLE_RESULTS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.

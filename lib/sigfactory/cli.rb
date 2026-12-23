@@ -235,11 +235,14 @@ module Sigfactory
       done = @workspace.settle(answering, facts, declared, sources, settled: settled)
       said = [] #: Array[String]
       unless done.rounds.zero?
-        methods = done.decisions.methods.count(&:type)
+        # `void` names no class, so it is counted apart.
+        unread = done.decisions.methods.count { _1.type == "void" }
+        methods = done.decisions.methods.count(&:type) - unread
         variables = done.decisions.variables.count(&:type)
         parameters = done.decisions.parameters.count(&:type)
         said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies, " \
                 "and #{count(parameters, "parameter")} from their calls, in #{count(done.rounds, "round")}"
+        said << "wrote void for #{count(unread, "method")} whose value no code reads" unless unread.zero?
         said << "the types still changed after #{Workspace::ROUNDS} rounds; the ones that changed in the last round stay untyped" if done.bounded
       end
       answering.failed.sort.each { |path, raised| said << unanswered(path, raised) }
