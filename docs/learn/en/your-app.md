@@ -25,6 +25,17 @@ bundle exec sigfactory init
 
 **Haru**: You need Ruby 3.4 or later. sigfactory is not at 1.0 yet, so try it on your own machine first.
 
+**Sora**: Will I see the same results as in this chat?
+
+**Haru**: Not with 0.3.0, the version that is released now. These chats are checked with the version on GitHub that we are working on.
+To try that one, change the `gem` line to this:
+
+```ruby
+gem "sigfactory",
+  github: "meganemura/sigfactory",
+  require: false
+```
+
 **Haru**: `init` also starts your app once.
 
 **Sora**: It starts my app? I thought it only reads code.
@@ -140,25 +151,26 @@ Order.where(customer: @customer, status: %w[paid shipped])
 
 **Sora**: What does `--frozen` change?
 
-**Haru**: It does not start the app. It reads only the files that you committed, so it needs no database.
+**Haru**: It never changes the RBS. It asks the app, as `check` does, and compares the RBS that you committed with what the app gives now.
 
-**Sora**: What if I forget to update those files?
+**Sora**: What if I forget to commit the new RBS?
 
-**Haru**: It tells you that they are old, and stops.
+**Haru**: It names a file that is old, and stops.
 
 ```
 $ bundle exec sigfactory check --frozen
-sigfactory: db/schema.rb changed since
-.sigfactory/facts.json was written;
-run sigfactory rbs
+sigfactory: sig/sigfactory/order.rbs is not
+what sigfactory rbs writes here
+(Ruby 4.0, RAILS_ENV development);
+run sigfactory rbs and commit sig/sigfactory/
 ```
 
 **Haru**: So commit `Steepfile`, `config/sigfactory.rb`, `.sigfactory/`, and `sig/sigfactory/`.
 
 **Sora**: All 568 files?
 
-**Haru**: Yes. In a large app they can add up to tens of megabytes.
-If you do not want to commit them, run `sigfactory rbs` first in CI, and make them each time.
+**Haru**: Yes. Then you can read the types without starting the app, and a diff shows how they change.
+The answers from the app, `facts.json`, stay out of git. sigfactory makes them again when they are missing.
 
 **Sora**: :ok:
 
@@ -169,7 +181,7 @@ If you do not want to commit them, run `sigfactory rbs` first in CI, and make th
 - `init` does everything from the settings to the first check.
 - Findings about old code go into the baseline. You see only new mistakes.
 - A wrong column or association never goes into the baseline.
-- CI runs `check --frozen`, with no app and no database.
+- CI runs `check --frozen`. It stops when the committed RBS is old.
 :::
 
 **Sora**: I wrote a new class, and it says it cannot check it.

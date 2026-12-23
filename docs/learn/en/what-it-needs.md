@@ -109,13 +109,23 @@ a value that answers `name`
 
 **Haru**: +👍
 
-## 4. When it goes away
+## 4. When it may be nil
 
-**Sora**: I changed it to pass `order.customer`, and `person` is `untyped` again!
+**Sora**: I added a line that passes the customer. I left the line with the order in, to see what happens.
 
 ```ruby
+# app/services/note_desk.rb,
+# lines 3 to 5
 order = Order.find(1)
 ThankYouNote.new.greeting(order.customer)
+ThankYouNote.new.greeting(order)
+```
+
+**Sora**: Only the order on line 5 is an error. But now the RBS has a `?`.
+
+```rbs
+def greeting:
+    (_Needs_name? person) -> ::String
 ```
 
 **Haru**: Think back to chat 5. What can `order.customer` be?
@@ -123,17 +133,37 @@ ThankYouNote.new.greeting(order.customer)
 **Sora**: It may be `nil`.
 
 **Haru**: With `nil` it fails, and with a `Customer` it works. A call that may work cannot be called a mistake.
-So sigfactory takes the `interface` back.
+So sigfactory adds the `?` and lets `nil` through.
+
+**Sora**: So the `?` does not mean that `nil` is fine here.
+
+**Haru**: Right. If the customer of the order is gone, line 4 fails, and `check` says nothing about it. That is a weak point.
 
 **Sora**: In chat 5, "may be `nil`" was enough for an error.
 
 **Haru**: That error came from a type that you wrote: `Order`.
 sigfactory added this `interface` by itself. So it may stop only calls that surely fail.
 
-**Sora**: Then it says nothing again when I pass an order.
+**Sora**: Can I write the type myself here too?
 
-**Haru**: Right. That is a weak point.
-Say in the code what happens with `nil`, and the `interface` comes back.
+```rbs
+# sig/thank_you_note.rbs
+class ThankYouNote
+  def greeting:
+    (Customer person) -> String
+end
+```
+
+**Haru**: Yes. Now it finds line 4 as well.
+
+```
+app/services/note_desk.rb:4:30: [error]
+Cannot pass a value of type
+`(::Customer | nil)` as an argument
+of type `::Customer`
+```
+
+**Haru**: Or say in the code what happens with `nil`.
 
 ```ruby
 def greeting(person)
@@ -142,18 +172,12 @@ def greeting(person)
 end
 ```
 
-```rbs
-def greeting: (_Needs_name? person) -> ::String
-```
-
-**Sora**: Now it has a `?`. "Please pass something that has `name`, or `nil`."
+**Sora**: Then `nil` does not fail any more.
 
 **Haru**: :nod:
 
-**Haru**: The `?` takes care of `nil`. Any other value always gets the call to `name`.
-
 ::: note
-It can also go away when a call passes a value of a class that is not your app's own, such as `"Ann"`. Other gems can add methods to `String`, so sigfactory cannot be sure that the call fails.
+The `interface` can also go away and leave `untyped`, for example when some call passes a string such as `"Ann"`. Other gems can add methods to `String`, so sigfactory cannot be sure that the call fails.
 :::
 
 ::: unpin
@@ -192,6 +216,10 @@ A call takes the first one that fits, from the top.
 
 **Sora**: The first says: "if `long` is `false` or `nil`, `person` can be anything."
 The second says: "if not, it must have `name`."
+
+::: note
+The RBS with the `?` has one more line with a `|` too. It is there only to check the inside of the method, and a call without a block never fits it.
+:::
 
 **Haru**: Let us pass an order.
 
@@ -236,6 +264,20 @@ not counted as typed
 
 **Haru**: Yes. "It is a `Customer`" says much more than "it must have `name`".
 
+**Sora**: What if I do not call `name`, and write `"Dear #{person},"`?
+
+**Haru**: To make a string, `to_s` is enough, and any normal object has it. So `person` stays `untyped`.
+
+**Haru**: But that is not "we do not know". It is "we know that anything will do". `sigfactory rbs` counts these apart too.
+
+```
+gave 5 parameters an interface
+of what the body needs;
+3 more take any value
+```
+
+**Sora**: Five have an `interface`, and three more can be anything.
+
 **Haru**: This part is still an experiment. We sometimes find code where it asks for too much, and fix that.
 It is off by default. It runs only with `infer_types` on, and with this in front of the command.
 
@@ -250,7 +292,7 @@ $ SIGFACTORY_INTERFACES=1 \
 - When any code can call a method, nobody can say which class its argument is.
 - So sigfactory can write what the value must have, as an RBS `interface`. It lists only the methods that are always called.
 - When a `true` or `false` argument changes what is needed, it writes one line for each way to call.
-- If the `interface` would stop a call that may work, sigfactory takes it back and leaves `untyped`.
+- It stops only calls that surely fail. A value that may be `nil` gets through. To find those too, write the type yourself.
 - It counts these apart from the types that name a class. This is still an experiment, and off by default.
 :::
 
