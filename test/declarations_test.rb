@@ -264,11 +264,11 @@ class DeclarationsClaimsTest < Minitest::Test
                  claims({ "sig/crate.rbs" => CRATE }).namespaces.map { [_1.name, _1.kind, _1.at] }
   end
 
-  # An interface is no module. An alias's name is not its class's, and a
+  # An interface is no module, an alias's name is not its class's, and a
   # name that resolves to nothing declared names nothing to hold against
-  # the app, so neither has a name.
+  # the app, so none of them has a name.
   def test_a_superclass_and_a_mixin_are_claimed_by_the_name_rbs_resolves
-    assert_equal [["Crate", "superclass", "Box"], ["Crate", "include", "Stackable"], ["Crate", "extend", "Ordering"],
+    assert_equal [["Crate", "superclass", "Box"], ["Crate", "include", "Stackable"], ["Crate", "include", nil], ["Crate", "extend", "Ordering"],
                   ["Crate::Lid", "superclass", "Box"], ["Pallet", "superclass", nil], ["Bin", "superclass", nil]],
                  claims({ "sig/crate.rbs" => CRATE }).relations.map { [_1.owner, _1.how, _1.name] }
   end
