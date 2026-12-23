@@ -3,7 +3,8 @@
 # A spec that the check reads mixes a module into a class of the app, or into
 # one below it. RSpec's matcher has the same name as Ruby's `include`, and is
 # a value there. One class per form, each with a module of its own, which
-# gives "x" where the class gives 1. Low00 and Low01 have the matcher alone.
+# gives "x" where the class gives 1. Low00 and Low01 have the matcher alone,
+# and keep their type.
 WAYS = {
   "Low00" => "RSpec.describe Low00 do\n  it { expect([1]).to include(one).and include(one) }\nend\n",
   "Low01" => "RSpec.describe Low01 do\n  it { expect([Loud01]).to include(Loud01).and include(Loud01) }\nend\n",

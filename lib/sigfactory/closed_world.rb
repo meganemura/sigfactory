@@ -580,17 +580,12 @@ module Sigfactory
     def self.calls(path, text, held: nil, boot: nil)
       spec = spec?(path)
       late = [] #: Array[[Prism::CallNode, bool, bool]]
-      # In a spec, an `include` with no receiver that stands for a value is
-      # RSpec's matcher, as in `expect(names).to include("a")` or
-      # `include(1).and include(2)`. As a statement of a class's body or of
-      # `Class.new { }` it mixes in, and the text of a spec may open a class
-      # of the app.
-      values = Set.new.compare_by_identity #: Set[Prism::Node]
-      pending = [[Prism.parse(text).value, !held.nil?, false]] #: Array[[Prism::Node, bool, bool]]
+      root = Prism.parse(text).value
+      values = matchers(path, root)
+      pending = [[root, !held.nil?, false]] #: Array[[Prism::Node, bool, bool]]
       until pending.empty?
         node, deferred, fresh = pending.pop || break
-        values.merge([node.receiver].compact + (node.arguments&.arguments || [])) if spec && node.is_a?(Prism::CallNode)
-        late << [node, (fresh || values.include?(node)) && node.receiver.nil?, deferred || (!boot.nil? && unsure?(node))] if node.is_a?(Prism::CallNode)
+        late << [node, values.include?(node) || (fresh && node.receiver.nil?), deferred || (!boot.nil? && unsure?(node))] if node.is_a?(Prism::CallNode)
         fresh = !held.include?(node.name.to_s) if held && node.is_a?(Prism::ClassNode)
         fresh &&= node.expression.is_a?(Prism::SelfNode) if node.is_a?(Prism::SingletonClassNode)
         block = (node.block if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode))
@@ -952,6 +947,25 @@ module Sigfactory
       end
     end
     private_class_method :written_path?
+
+    # The calls of RSpec's matcher `include` in a spec: the ones with no
+    # receiver that stand for a value, as in `expect(names).to include("a")`
+    # or `include(1).and include(2)`. As a statement, in a class's body or in
+    # `Class.new { }`, it mixes in, and a spec may open a class of the app.
+    # @rbs path: String
+    # @rbs root: Prism::Node
+    #: (String, Prism::Node) -> Set[Prism::Node]
+    def self.matchers(path, root)
+      found = Set.new.compare_by_identity #: Set[Prism::Node]
+      left = spec?(path) ? [root] : [] #: Array[Prism::Node]
+      while (node = left.pop)
+        left.concat(node.compact_child_nodes)
+        next unless node.is_a?(Prism::CallNode)
+
+        [node.receiver, *(node.arguments&.arguments || [])].each { |each| found << each if each.is_a?(Prism::CallNode) && each.name == :include && each.receiver.nil? }
+      end
+      found
+    end
 
     # RSpec's blocks, in a spec file: a group's block is the body of a new
     # example group class, and an example's or a hook's block runs on an
