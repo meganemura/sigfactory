@@ -27,7 +27,7 @@ bundle exec sigfactory init
 
 **Sora**: Will I see the same results as in this chat?
 
-**Haru**: Not quite with 0.3.0, the version that is released now. These chats are checked with the version on GitHub that we are working on.
+**Haru**: Not with 0.3.0, the version that is released now. These chats are checked with the version on GitHub that we are working on.
 To try that one, change the `gem` line to this:
 
 ```ruby
