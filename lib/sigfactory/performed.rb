@@ -198,7 +198,7 @@ module Sigfactory
       :held, #: Array[[String, String]] -- a constant, with a class that the text puts in it, "?" where it does not say which
       :mixed, #: Array[[Array[String], Array[String]?]] -- a module, with the class or module that a call after its body mixes it into, nil where the text does not say, each by the names it may have there, innermost first
       :added, #: Array[[String, Array[String], Integer]] -- "module" or "method", and which one, or "other", that later code puts on an object the text does not show
-      :module_defs, #: Array[[String, String]] -- a module, and a method it defines
+      :module_defs, #: Array[[String, String]] -- a module, and a method it defines, "?" where a call makes the module
       :loose, #: Array[Integer] -- the lines where the class of any job or mailer may be a value
       :aimed, #: Array[[String, Integer, String, String]] -- a name's kind, line, and word, with the last name of the class it is said to
       :lent, #: Array[[String, Integer]] -- a class or module whose own object goes to other code
@@ -582,7 +582,7 @@ module Sigfactory
     # @rbs mixed: Array[[String, String?]]
     #: (Hash[String, Text], Array[[String, String?]]) -> String?
     def added(every, mixed)
-      own = every.values.flat_map(&:module_defs).filter_map { |name, method| name if BETWEEN.include?(method) }.to_set
+      own = every.values.flat_map(&:module_defs).filter_map { |name, method| name if method == "?" || BETWEEN.include?(method) }.to_set
       between = own | mixed.filter_map { |name, host| host if host && (own.include?(name) || !name.start_with?("::")) }
       loop do
         more = mixed.filter_map { |name, host| host if host && between.include?(name) }.to_set - between
@@ -975,6 +975,8 @@ module Sigfactory
         named.each { |one| found.held << [to, opened_name(one, frame)] }
         made = node.value.is_a?(Prism::CallNode) && constant?(node.value.receiver) && %i[new define].include?(node.value.name)
         found.held << [to, "?"] if named.empty? && !made
+        # What a call makes the module of is not read.
+        found.module_defs << ["::#{[*frame.nesting, to].join("::")}", "?"] unless constant?(node.value)
       when Prism::ConstantTargetNode, Prism::ConstantPathTargetNode
         found.held << [last(node.slice), "?"]
       when Prism::ConstantReadNode, Prism::ConstantPathNode

@@ -129,6 +129,13 @@ class PerformedLateTest < Minitest::Test
     end
   end
 
+  # The text of a module that a call makes is not read for its methods.
+  def test_a_module_that_a_call_makes
+    texts = { "app/models/sender.rb" => format(SENDER, "any.extend(Low)"), "app/models/low.rb" => "Low = Module.new do\n  def deserialize_arguments(_) = 1\nend\n" }
+    assert_empty types(texts).compact
+    assert_equal TYPED, types(texts.merge("app/models/low.rb" => "module Low\n  def weigh = 1\nend\n"))
+  end
+
   # Later code changes a class through any constant that holds it.
   def test_a_class_that_the_boot_keeps_under_another_name
     sender = { "app/models/sender.rb" => format(SENDER, "HELD.define_singleton_method(:find) { |*| 1 }") }
