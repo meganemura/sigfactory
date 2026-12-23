@@ -406,6 +406,8 @@ def self.check_scripts = @check_scripts
       # skeletons, so RBS can spell the constant's name.
       resolved = declared ? named_in_templates.filter_map { reader.resolve(_1, []) }.uniq : [] #: Array[String]
       answering, typed = resolved.partition { answers_any?(_1) }
+      # That holds where a Ruby file names the class too, as an initializer
+      # does to mix a module into JbuilderTemplate.
       # So is a name that means another constant until a library drops it.
       untyped_constants = (answering | old_names).reject { declared&.include?(_1) || own.include?(_1) }.sort
       enclosing = untyped_constants.flat_map { |name| parts = name.split("::"); (1...parts.size).map { parts.take(_1).join("::") } }
@@ -433,7 +435,7 @@ def self.check_scripts = @check_scripts
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
         unloaded: unloaded(root, inputs),
-        outside: declared && reader.outside(namespaces, declared, (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } +
+        outside: declared && reader.outside(namespaces, declared, (referenced || []).filter_map { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) } - untyped_constants +
                                                                     patches.flat_map { [*_1[:includes], *_1[:extends]] } +
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
