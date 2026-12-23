@@ -388,7 +388,7 @@ def initialize: (::Sigfactory::_Needs_index env) -> void
 def receipt: (::Sigfactory::_Needs_email customer) -> untyped
 ```
 
-`SIGFACTORY_INTERFACES=1` に加えて `SIGFACTORY_STORED_PARAMETERS=1` を指定すると、変数を読むことを、引数を読むこととして数えます。
+変数を読むことを、引数を読むこととして数えます。
 次の3つの場合があります。
 
 - **値を入れた実行の中で、その値を使う場合**です。
@@ -409,7 +409,8 @@ def receipt: (::Sigfactory::_Needs_email customer) -> untyped
 
 どの場合も、変数に届く書き込みがその1つだけであることが条件です。
 クラス自身、上と下のクラス、取り込んだモジュール、属性の writer、コードが計算した名前による書き込みを調べます。
-`initialize` 以外のメソッドでは、終わる前に同じオブジェクトでもう一度実行されないことも、コード中の名前から確かめます。
+`initialize` 以外のメソッドが値を入れた場合は、ほかのコードが動く前の読み取りだけを数えます。
+そのコードが、同じオブジェクトで同じメソッドをもう一度実行するかもしれないからです。
 
 #### ある道でだけ多くを求める本体
 

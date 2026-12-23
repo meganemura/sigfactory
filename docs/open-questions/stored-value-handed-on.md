@@ -17,7 +17,7 @@ end
 
 ## Size
 
-Not measured for this form alone. With `SIGFACTORY_STORED_PARAMETERS=1`, at be002da8, 27 of CodeTriage's 39 stored parameters and 41 of Campfire's 54 are left for all reasons together. A count of the reads `call(@x)` whose place has a type, in classes that do nothing else with `@x`, would measure it.
+Not measured for this form alone. At be002da8, 27 of CodeTriage's 39 stored parameters and 41 of Campfire's 54 are left for all reasons together. A count of the reads `call(@x)` whose place has a type, in classes that do nothing else with `@x`, would measure it.
 
 ## What would settle it
 

@@ -322,10 +322,6 @@ class InterfacesShopTest < Minitest::Test
       Probe.write(dir, "app/models/stored_turned.rb", STORED[/^class StoredTurned.*?^end\n/m])
       Probe.write(dir, "app/mailers/stored_mailer.rb", STORED[/^class StoredMailer.*?^end\n/m])
       with_interfaces do
-        status, _out, err = Shop.sigfactory(dir, "rbs")
-        assert_equal 0, status, err
-        assert_equal ["untyped env, untyped label", "untyped env", "untyped env", "untyped person"], stored(dir)
-        ENV["SIGFACTORY_STORED_PARAMETERS"] = "1"
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
         assert_match(/an interface of what the body needs, 2 one of what the object needs/, out)
@@ -336,8 +332,6 @@ class InterfacesShopTest < Minitest::Test
         assert_empty after.lines.grep(/stored_/)
       end
     end
-  ensure
-    ENV.delete("SIGFACTORY_STORED_PARAMETERS")
   end
 
   def stored(dir)

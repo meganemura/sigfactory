@@ -1,6 +1,6 @@
 # Parameters kept in an instance variable
 
-`lib/sigfactory/stored.rb` builds the three rules below behind `SIGFACTORY_STORED_PARAMETERS=1`, off by default. `test/stored_test.rb` holds each case to what Ruby does.
+`lib/sigfactory/stored.rb` builds the three rules below for every run that writes interfaces (`SIGFACTORY_INTERFACES=1`). `test/stored_test.rb` holds each case to what Ruby does.
 
 `@user = user` ends the reading of a parameter today: what the class does with `@user` afterwards is not counted as something done with `user`.
 Three rules read on. The first two need no new kind of statement. The third does, and [the goals](../../docs/goals.md#where-types-come-from) name it apart.
@@ -10,9 +10,9 @@ Three rules read on. The first two need no new kind of statement. The third does
 Open parameters that a body stores, or hands to a method that stores it, at de92b0507 with interfaces and the types of places on: CodeTriage 39, Campfire 54, Writebook 6, and Lobsters 13.
 The numbers for each rule below are from a prototype that ran on the arguments of `Workspace#interfaces`, before any caller is asked, so they are ceilings.
 
-Measured on whole apps at be002da8 (Writebook at a581537d), with the switch on and off beside `SIGFACTORY_INTERFACES=1` and `SIGFACTORY_HANDED_ON=1`:
+Measured on whole apps at be002da8 (Writebook at a581537d), with these rules and without them, beside `SIGFACTORY_INTERFACES=1` and `SIGFACTORY_HANDED_ON=1`:
 
-| | A, what the body needs | B, any value | C, what the object needs | Lines of `check`, off and on |
+| | A, what the body needs | B, any value | C, what the object needs | Lines of `check`, without and with |
 | --- | ---: | ---: | ---: | ---: |
 | Writebook | 0 | 0 | 0 | 40, 40 |
 | CodeTriage | 7 | 3 | 2 | 73, 73 |

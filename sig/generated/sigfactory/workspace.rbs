@@ -1480,8 +1480,8 @@ module Sigfactory
       def members: () -> [ :assignments, :readers, :decide ]
     end
 
-    # The variables that keep a parameter (Stored), nil where the switch is
-    # off.
+    # The variables that keep a parameter (Stored), nil where the checker
+    # failed on a file, whose writes it did not give.
     # @rbs keeping: Keeping?
     # @rbs methods: Hash[String, Array[Needs::Method]]
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]

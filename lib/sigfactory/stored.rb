@@ -134,7 +134,7 @@ module Sigfactory
       end
     end
 
-    # No store at all, as where the switch is off.
+    # No store at all.
     #: () -> Stored
     def self.none = new([], [], {}, {}, ->(_, _) { [] }, ->(_) { nil })
 

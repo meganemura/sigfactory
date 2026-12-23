@@ -262,13 +262,13 @@ def initialize: (::Sigfactory::_Needs_index env) -> void
 def receipt: (::Sigfactory::_Needs_email customer) -> untyped
 ```
 
-With `SIGFACTORY_STORED_PARAMETERS=1` beside `SIGFACTORY_INTERFACES=1`, a read of the variable counts as a read of the parameter. There are three cases:
+A read of the variable counts as a read of the parameter. There are three cases:
 
 - **The run that keeps the value also asks it**, as `receipt` does. It may ask through an `attr_reader`, through a method that it calls on itself, or through an object that it makes for one call, as in `Import::Avatar.new(user).attach`. This is the same statement as every other interface: a call with a value that lacks the method never comes back.
 - **No method of the class asks the variable for anything.** Then the parameter takes any value and gets the type of such a parameter: `top`, or the interface of the methods that every object answers, where a method calls one.
 - **Only another method of the object asks**, as `from_address` does. `EmailSettings.new(nil)` raises nothing, so this says less: an object made with such a value has a public method that never comes back. The interface holds what every run of each public method calls. `sigfactory check` never reports a call for it: a caller that may pass another value takes the interface away. `sigfactory rbs` prints how many there are, and `.sigfactory/results.json` marks them with `kept`.
 
-All of them need the write to be the only one that can reach the variable: in the class, in the classes above and below it, in the modules they mix in, by an attribute writer, and by a name that the code computes. A method other than `initialize` must also never run again on the same object before it ends, as far as the names in the code show.
+All of them need the write to be the only one that can reach the variable: in the class, in the classes above and below it, in the modules they mix in, by an attribute writer, and by a name that the code computes. Where a method other than `initialize` keeps the value, a read counts only until some other code has run, since that code may run the method again on the same object.
 
 #### A body that asks for more on some ways
 

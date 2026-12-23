@@ -102,7 +102,7 @@ module Sigfactory
     # : (Prism::node node) { (Prism::node) -> void } -> void
     def self.each_node_of: (Prism::node node) { (Prism::node) -> void } -> void
 
-    # No store at all, as where the switch is off.
+    # No store at all.
     # : () -> Stored
     def self.none: () -> Stored
 
