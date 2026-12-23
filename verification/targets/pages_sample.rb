@@ -32,12 +32,12 @@ module PagesSample
     slots = inventory.measure(signatures)
     raise "no usable RBS" unless slots[:total]
 
-    stats = JSON.parse(read(app, "stats", "--frozen", "--json"))
+    stats = JSON.parse(read(app, "stats", "--frozen", "--json", *DeclarationCoverage.folders(app)))
     if (dir = ENV["SIGFACTORY_SAMPLE_DIR"])
       slots[:stats_cost] = resources(File.join(dir, "stats.time"))
     end
     returns = stats.fetch("type_coverage")
-    raise "different return inventory" unless %i[typed total].all? { slots[:results][_1] == returns.fetch(_1.to_s) }
+    raise "different return inventory: #{slots[:results]} here, #{returns.slice("typed", "total")} in stats" unless %i[typed total].all? { slots[:results][_1] == returns.fetch(_1.to_s) }
 
     calls = stats.fetch("call_coverage")
     rows = read(app, "check", "--json", "--no-baseline", "--frozen", statuses: [0, 1])
