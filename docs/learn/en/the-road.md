@@ -15,7 +15,7 @@ What is missing on the way to the goal, and in what order do we work on it? We a
 **Sora**: Like `thing.label` in chat 13.
 
 **Haru**: Another big reason used to be that sigfactory did not read views and tests.
-Now it can, if you turn on a switch.
+Now it reads views from the start, and tests if you turn on a switch.
 
 **Sora**: So what is left is types.
 
