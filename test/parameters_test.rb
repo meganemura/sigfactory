@@ -770,4 +770,25 @@ end
     assert_equal({ "item" => "::Integer" }, decide(method, [call], [dynamic]))
     assert_match(/names the method it calls at run time/, decide(method, [call], [dynamic.with(passes: nil)]).fetch("item"))
   end
+
+  # Each runs a private method of any object, from the class of another.
+  def test_a_call_of_a_library_that_sends_a_name_opens_the_method
+    typed = ->(line) { decide(method, [call], P.names_in(PATH, "class Other\n  def go(held, name, memo) = #{line}\nend\n")).fetch("item") }
+    ["held.enum_for(name, memo)", "send_action(name, memo)", "assert_operator(held, name, memo)", "RubyVM::InstructionSequence.compile(name).eval", "def_delegator(:@held, name, :other)"].each do |line|
+      assert_equal "a call at #{PATH}:2 names the method it calls at run time, so sigfactory leaves its parameters untyped", typed.(line), line
+    end
+    ["held.enum_for(name)", "held.enum_for(:each, memo)", "send_action(name)", "assert_operator(held, :<, memo)"].each { assert_equal "::Integer", typed.(_1), _1 }
+  end
+
+  # A library joins these names itself, so no text of the app spells them.
+  def test_a_name_that_a_library_joins_opens_the_method
+    typed = ->(name, names = [], parameters = [parameter("req", "item")]) { decide(method(name, parameters), [call(name, reached: ["::Crate##{name}"])], names).fetch("item") }
+    assert_equal "a library may join the name carrier= and hand it a value, so sigfactory leaves its parameters untyped", typed.("carrier=")
+    %w[after_paint before paint_around].each { assert_match(/\ARails may run #{_1} on an object given as a callback/, typed.(_1)) }
+    assert_equal "::Integer", typed.("hereafter_paint")
+    assert_equal "::Integer", typed.("held_attribute")
+    affix = P.names_in("config/initializers/held.rb", "class Crate\n  attribute_method_prefix \"held_\"\nend\n")
+    assert_equal "the prefix or suffix of attribute methods at config/initializers/held.rb:2 may make the name held_attribute, so sigfactory leaves its parameters untyped", typed.("held_attribute", affix)
+    assert_equal "::Integer", typed.("stow", affix)
+  end
 end

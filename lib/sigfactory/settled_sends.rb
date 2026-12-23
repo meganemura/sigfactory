@@ -131,7 +131,8 @@ module Sigfactory
     #: (Array[[String, Prism::Node]], Array[[String, Prism::CallNode]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]]) -> [Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]]?
     def self.settle(trees, strings, uses, words, callers, given)
       procs = Redefined.proc_constants(trees.map(&:last))
-      left = uses.reject { |use| words.include?(use.method.name.to_s) || use.owner.empty? || !callers[use.key]&.none? { fits?(use.method, _1) } }
+      affixed = trees.any? { |_, tree| Elsewhere::AFFIXES.any? { |name| spells?(tree, name.to_sym) || called?(tree, name.to_sym) } }
+      left = uses.reject { |use| joined?(use, affixed) || words.include?(use.method.name.to_s) || use.owner.empty? || !callers[use.key]&.none? { fits?(use.method, _1) } }
       # What the calls that the texts show pass, with no send read yet. The
       # code that a string holds calls too, and may give a string more to
       # hold, so the texts are read again until they say the same.
@@ -256,6 +257,25 @@ module Sigfactory
       Found.new(names:, code: code.compact, reads:, ends: ends.slice(*names.keys))
     end
     private_class_method :found
+
+    # Whether a library may run the method by a name that it joins.
+    # @rbs use: Use
+    # @rbs affixed: bool -- whether a text calls one of Elsewhere::AFFIXES
+    #: (Use, bool) -> bool
+    def self.joined?(use, affixed)
+      how = Elsewhere.joined(use.method.name.to_s)
+      how == :affix ? affixed : !how.nil?
+    end
+    private_class_method :joined?
+
+    # @rbs tree: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def self.called?(tree, name)
+      within(tree) { return true if _1.is_a?(Prism::CallNode) && _1.name == name }
+      false
+    end
+    private_class_method :called?
 
     # Adds what one call of a line can take. nil, for one that is not
     # settled, stays.

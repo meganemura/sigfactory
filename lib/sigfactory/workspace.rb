@@ -877,7 +877,7 @@ module Sigfactory
     #: () -> Array[String]
     def sent_by_parameter
       texts = other_texts([]).filter_map { |path, text| text if Project.ruby?(path) }
-      (GivenNames.asked(texts) | WrittenOut.asked(texts)) + (ENV["SIGFACTORY_SEEN_CALLERS"] == "1" ? SettledSends.asked(texts) : [])
+      GivenNames.asked(texts) | WrittenOut.asked(texts) | SettledSends.asked(texts)
     end
 
     # The public methods of the checked files that take an argument, as
@@ -1925,8 +1925,7 @@ module Sigfactory
       [rendered.merge(apart, texts), unread]
     end
 
-    # Off by default until it is measured (SIGFACTORY_SEEN_CALLERS=1): the
-    # sends and the strings of code whose names every caller writes
+    # The sends and the strings of code whose names every caller writes
     # (SettledSends). A Binding that code apart takes could give a
     # parameter another value, so none stands beside one.
     # @rbs texts: Hash[String, String]
@@ -1934,7 +1933,7 @@ module Sigfactory
     # @rbs outside: Assigned::Library
     #: (Hash[String, String], String?, Assigned::Library) -> SettledSends::Found
     def sends_seen(texts, by_name, outside)
-      return SettledSends::NONE unless ENV["SIGFACTORY_SEEN_CALLERS"] == "1" && by_name.nil?
+      return SettledSends::NONE if by_name
 
       SettledSends.of(by_own_names(texts), outside.callers)
     end
@@ -3662,17 +3661,16 @@ module Sigfactory
       fitted = ENV["SIGFACTORY_SPELLED_CALLERS"] == "1" ? Parameters.fitted(checked.to_h { [_1, code_text(_1)] }.merge(unread_code(project, checked, facts))) : nil
       unseen = unread_code(project, checked, facts)
       unread_words = @closed_world ? spoken(checked + facts.templates.map(&:path)).merge(Parameters.words(unseen)) : {} #: Hash[String, String]
-      plainly = ENV["SIGFACTORY_SEEN_CALLERS"] == "1"
-      names = checked.flat_map { |path| Parameters.names_in(path, code_text(path), data: plainly) }
+      names = checked.flat_map { |path| Parameters.names_in(path, code_text(path), data: true) } + unseen.flat_map { |path, text| Parameters.affixes(path, text) }
       # A send by a computed name in a template may run a method of the view,
       # which mixes in each helper, so it counts for every method.
-      page_names = read_pages.flat_map { |page| Parameters.names_in(page.path, page.text, data: plainly) }.map { %w[dynamic public].include?(_1.how) ? _1.with(owner: nil) : _1 }
-      lost = plainly ? DataNames.lost(names + page_names, sources.merge(unseen)) : nil
+      page_names = read_pages.flat_map { |page| Parameters.names_in(page.path, page.text, data: true) }.map { %w[dynamic public].include?(_1.how) ? _1.with(owner: nil) : _1 }
+      lost = DataNames.lost(names + page_names, sources.merge(unseen))
       if lost
         names = DataNames.settled(names, lost)
         page_names = DataNames.settled(page_names, lost)
       end
-      kept = plainly && @closed_world && ENV["SIGFACTORY_KEPT_OBJECTS"] == "1" ? kept_objects(writer, names + page_names, unseen) : {} #: Hash[[String, bool], KeptObjects::Kept]
+      kept = @closed_world && ENV["SIGFACTORY_KEPT_OBJECTS"] == "1" ? kept_objects(writer, names + page_names, unseen) : {} #: Hash[[String, bool], KeptObjects::Kept]
       publics = writer.own_publics(every: true, templates: project.reads_templates?, kept: kept.keys.to_set { |owner, own| [owner.delete_prefix("::"), own] }).reject { _1.parameters.equal?(TAG_PARAMETERS) } unless kept.empty?
       modules = writer.own_modules
       related = writer.related_classes(overrides.loose, overrides.unread)
@@ -3756,15 +3754,11 @@ module Sigfactory
                          AccessorCallers.sites(texts, attributes, facts, closed_world_unread(checked))
                        end
       hierarchy = receivers(texts.values, facts)
-      # Research (SIGFACTORY_MACRO_SENDS=1): a send whose name is a
-      # parameter every call of its method passes a literal for sends only
-      # those names, so it names them as those literals would.
-      macro_sends = ENV["SIGFACTORY_MACRO_SENDS"] == "1" ? Redefined.macro_sends(texts) : {} #: Hash[[String, Integer], Array[String]]
-      # Research (SIGFACTORY_ATTACHMENT_SENDS=1): a send whose name is a key
+      # A send whose name is a key
       # of attachment_reflections sends only the names of the app's
       # attachments, where the contract that types that reader stands.
       attachments = attachment_names(facts)
-      macro_sends = macro_sends.merge(Redefined.attachment_sends(texts, attachments, unrecorded(facts))) { |_, one, other| one | other } unless attachments.empty?
+      macro_sends = attachments.empty? ? {} : Redefined.attachment_sends(texts, attachments, unrecorded(facts)) #: Hash[[String, Integer], Array[String]]
       unless macro_sends.empty?
         names = names.flat_map do |name|
           sent = %w[dynamic public].include?(name.how) ? macro_sends.fetch([name.path, name.line], nil) : nil
@@ -5346,11 +5340,11 @@ module Sigfactory
     
     KEYED_SWITCHES = %w[
       SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS
-      SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER SIGFACTORY_MACRO_SENDS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LEDGER SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_ACCESSOR_CALLERS
-      SIGFACTORY_UNSAVED_BODIES SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_KEPT_OBJECTS SIGFACTORY_SEEN_CALLERS SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_WIDENED_COLLECTIONS SIGFACTORY_LITERAL_RESULTS
+      SIGFACTORY_UNSAVED_BODIES SIGFACTORY_WRITER_READS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_KEPT_OBJECTS SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_WIDENED_COLLECTIONS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.
@@ -5448,14 +5442,12 @@ module Sigfactory
       by_name.keys.to_set - reached
     end
 
-    # The names of the attachments the booted app declares, where
-    # SIGFACTORY_ATTACHMENT_SENDS=1 and a shipped contract that types
-    # attachment_reflections with them stands in the app; none otherwise.
+    # The names of the attachments the booted app declares, where a shipped
+    # contract that types attachment_reflections with them stands in the app;
+    # none otherwise.
     # @rbs facts: Facts
     #: (Facts) -> Array[String]
     def attachment_names(facts)
-      return [] unless ENV["SIGFACTORY_ATTACHMENT_SENDS"] == "1" || ENV["SIGFACTORY_SEEN_CALLERS"] == "1"
-
       typing = @contracts.select { |contract| contract.typed.any? { [_1.owner, _1.name] == ATTACHMENT_MEMBER } }
       return [] unless Contracts.standing(typing, facts.bodies).any?(&:stands?)
 

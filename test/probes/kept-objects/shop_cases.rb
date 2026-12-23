@@ -4,7 +4,7 @@
 # the texts of the app keep to themselves (KeptObjects). Each class gives its
 # `call` an Integer, and one more way brings its object, or the class, to code
 # that calls it with a Symbol. KO1 to KO3 are the controls, which keep their
-# type with SIGFACTORY_CLOSED_WORLD=1, SIGFACTORY_SEEN_CALLERS=1, and
+# type with SIGFACTORY_CLOSED_WORLD=1 and
 # SIGFACTORY_KEPT_OBJECTS=1. A form
 # that asks for every constant would open each class of the copy and hide the
 # rest: computed_shop_cases.rb and

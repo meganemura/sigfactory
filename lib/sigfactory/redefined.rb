@@ -984,34 +984,7 @@ module Sigfactory
       found
     end
 
-    # The names each send of a computed name may send, by path and line,
-    # where the name is a parameter of the method the send is written in
-    # and every call of that method passes a literal there, as the macro
-    # table reads them (Redefined.macro_calls): `def self.within(parent) =
-    # define_method(:up) { send(parent) }` with `within :book` sends only
-    # book. A line where any such send is not settled so is left out. The
-    # parameter must be one the method never writes, and no text may make
-    # a binding, which could give it another value.
-    # @rbs texts: Hash[String, String]
-    #: (Hash[String, String]) -> Hash[[String, Integer], Array[String]]
-    def self.macro_sends(texts)
-      trees = [] #: Array[[String, Prism::Node]]
-      texts.each do |path, text|
-        result = Prism.parse(text)
-        trees << [path, result.value] if result.success?
-      end
-      return {} if trees.any? { |_, tree| binds?(tree) }
-
-      macros = macro_calls(trees)
-      return {} if macros.empty?
-
-      found = {} #: Hash[[String, Integer], Array[String]]
-      open = Set.new #: Set[[String, Integer]]
-      trees.each { |path, tree| sends_in(tree, path, nil, 0, macros, found, open, false) }
-      found.reject { |key, _| open.include?(key) }.transform_values(&:uniq)
-    end
-
-    # Research (SIGFACTORY_ATTACHMENT_SENDS=1): the names each send of a
+    # The names each send of a
     # computed name may send, by path and line, where the name is the key a
     # block takes from attachment_reflections
     # (`record.attachment_reflections.each { |name, _| record.send(name) }`):
@@ -1202,43 +1175,6 @@ module Sigfactory
       param.name
     end
 
-    # @rbs node: Prism::Node
-    # @rbs path: String
-    # @rbs definition: Prism::DefNode?
-    # @rbs level: Integer
-    # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
-    # @rbs found: Hash[[String, Integer], Array[String]]
-    # @rbs open: Set[[String, Integer]]
-    # @rbs made: bool
-    #: (Prism::Node, String, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]], Hash[[String, Integer], Array[String]], Set[[String, Integer]], bool) -> void
-    def self.sends_in(node, path, definition, level, macros, found, open, made)
-      case node
-      when Prism::DefNode
-        definition = node
-        level = 0
-        made = false
-      when Prism::BlockNode, Prism::LambdaNode
-        level += 1
-      when Prism::CallNode
-        first = node.arguments&.arguments&.first
-        if SENDS.include?(node.name) && !first.nil? && !first.is_a?(Prism::SymbolNode) && !first.is_a?(Prism::StringNode)
-          key = [path, node.location.start_line] #: [String, Integer]
-          # Only in the body of a method the macro makes: a send in the
-          # macro's own body runs on whatever its caller passes.
-          names = made ? sent_values(first, definition, level, macros) : nil
-          names ? (found[key] ||= []).concat(names) : open << key
-        end
-        if MADE_BY.include?(node.name) && node.block.is_a?(Prism::BlockNode)
-          node.compact_child_nodes.each { sends_in(_1, path, definition, level, macros, found, open, made || _1.equal?(node.block)) }
-          return
-        end
-      end
-      node.compact_child_nodes.each { sends_in(_1, path, definition, level, macros, found, open, made) }
-    end
-
-    # The definers whose block is the body of the method they make.
-    MADE_BY = %i[define_method define_singleton_method].freeze #: Array[Symbol]
-
     # The calls that hand out a binding or set a local by name.
     BINDERS = %w[binding local_variable_set].freeze #: Array[String]
 
@@ -1268,33 +1204,6 @@ module Sigfactory
       node.compact_child_nodes.any? { binds?(_1) }
     end
 
-    # The literal names a parameter read may hold: every call of its method
-    # passes a symbol or a string there. nil where that is not so.
-    # @rbs read: Prism::Node
-    # @rbs definition: Prism::DefNode?
-    # @rbs level: Integer
-    # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
-    #: (Prism::Node, Prism::DefNode?, Integer, Hash[Symbol, Array[Array[Prism::Node]]]) -> Array[String]?
-    def self.sent_values(read, definition, level, macros)
-      return unless definition && read.is_a?(Prism::LocalVariableReadNode) && read.depth == level
-
-      parameters = definition.parameters
-      requireds = parameters&.requireds || []
-      index = requireds.index { _1.is_a?(Prism::RequiredParameterNode) && _1.name == read.name }
-      keyword = (parameters&.keywords || []).any? { _1.is_a?(Prism::RequiredKeywordParameterNode) && _1.name == read.name }
-      calls = macros[definition.name]
-      return unless (index || keyword) && calls && !calls.empty? && !writes?(definition, read.name) && !runs_first?(definition)
-
-      values = calls.map { |arguments| index ? arguments[index] : keyword_value(arguments, read.name) }
-      return unless values.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
-
-      values.filter_map do |value|
-        case value
-        when Prism::SymbolNode, Prism::StringNode then value.unescaped
-        end
-      end
-    end
-
     # For each method a def of the texts makes, the positional arguments
     # of every call of its name, where the texts show every way to reach
     # it: one def of the name, every call passes plain positional
@@ -1321,7 +1230,7 @@ module Sigfactory
       named = Set.new #: Set[String]
       open = Set.new #: Set[Symbol]
       trees.each do |_, tree|
-        return {} if computed_proc?(tree, nil, 0, procs)
+        return {} if computed_proc?(tree, nil, 0, procs) || ComputedNames.runs(tree).any?
 
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
@@ -1363,7 +1272,7 @@ module Sigfactory
             # An alias of such a name is another way to call it.
             return {} if called == :alias_method && given.size == 2 && Outline.spelled(given.fetch(1)).nil?
 
-            passed << (first.is_a?(Prism::SplatNode) ? nil : counts(given.drop(1), node.block)) if computed && (ClosedWorld::SENDS + LIBRARY_SENDS).include?(called)
+            passed << (first.is_a?(Prism::SplatNode) ? nil : sent_counts(given, node.block)) if computed && (ClosedWorld::SENDS + LIBRARY_SENDS).include?(called)
             # [Pic, :x].inject(name) calls the method on Pic with :x.
             passed << (1..1) if Folds::NAMES.include?(called) && Folds.names(given, node.block).any? { Outline.spelled(_1).nil? }
             # A super in a method of such a name comes to the method above.
@@ -1536,6 +1445,30 @@ module Sigfactory
 
       size = arguments.size
       hash ? (size - 1)..size : size..size
+    end
+
+    # The counts of arguments that a send of a name the text does not give
+    # passes to the method. The name may be a send or `method`, which takes its
+    # own from the next argument and lets the text say nothing more, unless
+    # what the text gives of the name fits none of those (Elsewhere.ends), or
+    # the next argument is no name.
+    # @rbs given: Array[Prism::Node]
+    # @rbs block: Prism::Node?
+    #: (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
+    def self.sent_counts(given, block)
+      name, following = given
+      return counts([], block) if name.nil? || following.nil?
+      return nil unless nameless?(following) || Elsewhere.ends(name)
+
+      counts(given.drop(1), block)
+    end
+
+    # Whether a literal shows that a value is no name and no code.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.nameless?(node)
+      [Prism::IntegerNode, Prism::FloatNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::SelfNode, Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode,
+       Prism::LambdaNode, Prism::RangeNode, Prism::RegularExpressionNode, Prism::InterpolatedRegularExpressionNode].any? { node.is_a?(_1) }
     end
 
     # Whether a def writes the local anywhere, the defaults of its
@@ -3947,6 +3880,9 @@ end
   end
 end
 
+# Both read this file's module, so they come after it.
+require_relative "computed_names"
+require_relative "elsewhere"
 # PlainShadows reads DEFINERS at load, so it comes after it, whichever of
 # these files is asked for first.
 require_relative "given_names"

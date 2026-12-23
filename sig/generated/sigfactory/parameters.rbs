@@ -107,7 +107,7 @@ module Sigfactory
     # is run as code, or of one given to ERB, nil where the text does not
     # give the string. A "partly" name
     # is one of which the text gives the start and the end, with a null
-    # character where the rest stands.
+    # character where the rest stands. An "affix" is a word of Elsewhere::AFFIXES.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -444,6 +444,13 @@ module Sigfactory
     # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
     def self.public_opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
 
+    # Why a library may run the method by a name that it joins, so that no
+    # text holds the name (Elsewhere.joined).
+    # @rbs method: Method
+    # @rbs names: Array[Name]
+    # : (Method, Array[Name]) -> String?
+    def self.joined: (Method, Array[Name]) -> String?
+
     # Why a call by a name that the text gives in part may run the method.
     # Such a name is never `send`, so the method takes just what is passed.
     # @rbs method: Method
@@ -669,6 +676,13 @@ module Sigfactory
     # @rbs data: bool
     # : (String, String, ?data: bool) -> Array[Name]
     def self.names_in: (String, String, ?data: bool) -> Array[Name]
+
+    # The words of Elsewhere::AFFIXES that a text holds. They count in a file that the
+    # check does not read too.
+    # @rbs path: String
+    # @rbs text: String
+    # : (String, String) -> Array[Name]
+    def self.affixes: (String, String) -> Array[Name]
 
     # A literal chain ending at an ordinary selector already contributes
     # its name through walk. A computed first selector uses the existing

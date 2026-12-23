@@ -37,6 +37,13 @@ class ElsewhereTest < Minitest::Test
     end
   end
 
+  def test_a_call_of_a_library_that_sends_a_name
+    ["a.enum_for(name, 1)", "send_action(name, 1)", "assert_operator(a, name, 1)", "assert_send([a, name, 1])", "def_delegator(:@a, name, :made)", "RubyVM::InstructionSequence.compile(code).eval"].each do |code|
+      assert_equal "a.rb:1 takes the name of what it calls from a value, and the check does not read that file", by_value(code), code
+    end
+    ["a.enum_for(:each, 1)", "send_action(:index)", "assert_operator(1, :<, count)", "def_delegator(:@a, :size, :made)"].each { assert_nil by_value(_1), _1 }
+  end
+
   # The name the text spells is the one of a call that takes another name.
   def test_a_call_by_a_name_that_is_handed_on_opens_every_method
     ["a.public_send(:send, name, 1)", "a.public_send(\"send\", name)", "a.try(:send, name)", "a.method(:send).call(name)", "a.public_send(way, name)", "a.public_method(way)",

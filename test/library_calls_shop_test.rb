@@ -21,7 +21,8 @@ class LibraryCallsShopTest < Minitest::Test
           assert_equal 0, status, err
           File.read(File.join(dir, "sig/sigfactory/named_crate.rbs"))[/def weight: .* -> (.*)$/, 1]
         end
-        asked = -> { JSON.parse(File.read(File.join(dir, ".sigfactory/facts.json"))).fetch("library_calls") }
+        # The other kind of answer is for a method of an object (SettledSends).
+        asked = -> { JSON.parse(File.read(File.join(dir, ".sigfactory/facts.json"))).fetch("library_calls").reject { |method, _| method.include?("*") } }
         Probe.write(dir, "app/models/named_crate.rb", CRATE)
         assert_equal ["::Integer", {}], [written.(), asked.()]
 
@@ -46,13 +47,8 @@ class LibraryCallsShopTest < Minitest::Test
         # name that the text gives in part stands on no caller.
         # Each takes two arguments, since the gems' sends of any name pass one.
         Probe.write(dir, "app/models/named_relay.rb", "class NamedRelay\n  def relay(row, target) = row.send(target)\n  def go = relay(NamedCrate.new, :weight)\n  def self.mark(word, kept) = class_eval(\"def \#{word}_mark = 1\")\n  mark :red, 1\n  def part(word) = NamedCrate.new.send(\"\#{word}ght\")\nend\n")
-        begin
-          ENV["SIGFACTORY_SEEN_CALLERS"] = "1"
-          _, out, = Shop.sigfactory(dir, "assumed")
-          assert_equal %w[named_packer.rb:2 named_relay.rb:2 named_relay.rb:4], out.lines.grep(/library names/).map { _1[/\w+\.rb:\d+/] }
-        ensure
-          ENV.delete("SIGFACTORY_SEEN_CALLERS")
-        end
+        _, out, = Shop.sigfactory(dir, "assumed")
+        assert_equal %w[named_packer.rb:2 named_relay.rb:2 named_relay.rb:4], out.lines.grep(/library names/).map { _1[/\w+\.rb:\d+/] }
         FileUtils.rm_f(File.join(dir, "app/models/named_relay.rb"))
         config = File.join(dir, "config/sigfactory.rb")
         kept = File.read(config)

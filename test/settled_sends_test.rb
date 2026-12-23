@@ -33,7 +33,25 @@ class SettledSendsTest < Minitest::Test
       "a symbol of the method" => "[:relay].each { |name| p name }", "a string of code with the method" => "p \"box.relay(x)\"", "a send handed on" => "p(box.method(:puts), :public_send)", "a send of another name" => "class Box\n  alias s send\nend",
       "a computed block" => "[box].each(&name)", "a computed string of code" => "box.instance_eval(code)", "a string of code with a computed send" => "box.instance_eval(\"send(a, b)\")",
       "a binding" => "code.binding", "a second def" => "class Low < Box\n  def relay(target) = super(name)\nend", "a def of send" => "class Box\n  def send(name, value) = super\nend",
+      "an enumerator" => "box.enum_for(name, value).first", "an enumerator of a send" => "box.to_enum(:send, name, value).first", "a send of a send" => "box.public_send(kind, name, value)", "a send of a written name after one" => "box.public_send(kind, :size, value)",
+      "a delegator with another name" => "def_delegator(:@box, name, :other)", "a delegate with a prefix" => "delegate(*names, to: :box, prefix: :other)", "a compiled string" => "RubyVM::InstructionSequence.compile(code).eval",
+      "a compiler by its name" => "RubyVM.const_get(:InstructionSequence).compile(code).eval", "an assertion" => "assert_operator(box, name, value)", "an assertion of a list" => "assert_send([box, name, value])", "a controller's send" => "send_action(name, value)",
       "a fold by a computed name" => "[box, :x].inject(name)" }.each { |why, text| assert_empty of({ "more.rb" => text }).names, why }
+  end
+
+  def test_a_call_that_names_no_relay_settles_the_rest
+    ["box.enum_for(:each, 1)", "box.to_enum", "delegate :size, :count, to: :box, prefix: true", "assert_operator 1, :<, count", "assert_send [box, :size]", "send_action :index", "box.public_send(name)", "box.public_send(name, 1, 2)", "box.public_send(\"\#{name}=\", value, 2)"].each do |text|
+      assert_equal %w[size], of({ "more.rb" => text }).names[["box.rb", 2]], text
+    end
+  end
+
+  # Rails joins the name of such a method itself.
+  def test_a_relay_whose_name_a_library_may_join
+    of = ->(name, more = "") { of({ "box.rb" => "class Box\n  def #{name}(target) = send(target, 1)\nend\n", "user.rb" => "box.#{name}(:size)\n", "more.rb" => more }).names }
+    %w[before_ship ship_after].each { assert_empty of.(_1), _1 }
+    assert_equal({ ["box.rb", 2] => %w[size] }, of.("clear_attribute"))
+    assert_empty of.("clear_attribute", "attribute_method_prefix \"clear_\"")
+    assert_empty of.("clear_attribute", "send(:attribute_method_affix, prefix: \"clear_\")")
   end
 
   def test_the_text_of_a_button_named_send
