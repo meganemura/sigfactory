@@ -16,12 +16,22 @@ module Sigfactory
   # until a read says no.
   class AnyValue
     # Methods whose answer needs nothing of the value but to be an object,
-    # and does not hold it. `try` asks first whether the value has the method.
+    # and does not hold it, each called with what every object takes there
+    # (fits?): `to_s(16)` asks for a number.
     ANSWERS: Set[Symbol]
 
     # Methods that give the value back, so what is done with their answer is
-    # done with the value.
+    # done with the value. `try` asks first whether the value has the method,
+    # and what it answers is what a method of the value gives.
     KEEPS: Set[Symbol]
+
+    # Tests of the value's class.
+    KINDS: Set[Symbol]
+
+    # Calls that end the run. A body with one may refuse a value itself, as
+    # `raise ArgumentError unless x.is_a?(String)` does, and then a type
+    # could be written there.
+    ENDS: Set[Symbol]
 
     # Comparisons, which take any object on the right where the receiver's
     # are Ruby's or Active Record's.
@@ -61,6 +71,8 @@ module Sigfactory
 
     @path: String
 
+    @ending: Set[String]
+
     # @rbs methods: Hash[String, Array[Needs::Method]]
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs everyone: ^(String) -> bool -- whether every object answers a name in public
@@ -75,6 +87,14 @@ module Sigfactory
     def takes?: (String key, Needs::place place) -> bool
 
     private
+
+    # The methods that may end the run themselves, by a call of ENDS in them
+    # or in a method of the app that they surely call.
+    # : () -> Set[String]
+    def ending: () -> Set[String]
+
+    # : (Prism::DefNode node) -> Array[Prism::CallNode]
+    def calls_in: (Prism::DefNode node) -> Array[Prism::CallNode]
 
     # The parameters of other methods that a def hands one of its own to, nil
     # where a read asks something of it.
@@ -130,6 +150,11 @@ module Sigfactory
 
     # : (Prism::CallNode node, bool free) -> bool
     def call?: (Prism::CallNode node, bool free) -> bool
+
+    # Whether every object takes the arguments of a method of ANSWERS or
+    # KEEPS.
+    # : (Symbol name, Array[Prism::node] arguments) -> bool
+    def fits?: (Symbol name, Array[Prism::node] arguments) -> bool
 
     # Whether a node is nothing but a read of the value.
     # : (Prism::node node) -> bool
