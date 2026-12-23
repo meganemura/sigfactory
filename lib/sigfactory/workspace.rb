@@ -3165,16 +3165,18 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         known.open[key] ||= why if why
       end
       whole = apart.merge(texts)
-      known.makes.merge(writer.makers(Redefined.definitions(whole)))
-      needs = Needs.new(texts, Interfaces.targets(calls, doubted, known), once: Interfaces.once(calls, whole))
+      definitions = Redefined.definitions(whole)
+      known.makes.merge(writer.makers(definitions))
+      held = facts.namespaces.flat_map { [*_1.defined_methods, *_1.generated_methods] }.to_set(&:name)
+      needs = Needs.new(texts, Interfaces.targets(calls, doubted, known), once: Interfaces.once(calls, whole), replaced: Interfaces.replaced(definitions, whole, held))
       rows, refused = Interfaces.candidates(needs, known)
       return refused if rows.empty?
 
       # Read only where a caller is refused, since it reads all of the code.
-      loose = nil #: [^(String, Array[String]) -> bool, Array[String]]?
+      loose = nil #: [^(String, Array[String]) -> bool, Array[String], Set[String]]?
       may = lambda do |arm, name|
-        given, queried = loose ||= [Interfaces.loose(whole), QueryNames.of(whole.values, facts).to_a]
-        plain? || given.call(name, writer.lineage_of(arm)) || queried.any? { _1 == name || (_1.include?(QueryNames::ANY) && File.fnmatch?(_1, name)) } || writer.may_answer?(arm, name)
+        given, queried, blocks = loose ||= [Interfaces.loose(whole), QueryNames.of(whole.values, facts).to_a, writer.taking_blocks(written_blocks)]
+        plain? || (blocks.include?(name) && !Interfaces::VALUES.include?(arm)) || given.call(name, writer.lineage_of(arm)) || queried.any? { _1 == name || (_1.include?(QueryNames::ANY) && File.fnmatch?(_1, name)) } || writer.may_answer?(arm, name)
       end #: ^(String, String) -> bool
       without = check.call(decisions).map { said(_1) }
       until rows.empty?
@@ -3186,13 +3188,23 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         # Where sigfactory's check says nothing, it knows more of the code.
         places = lines.to_a.to_set { [_1.path, _1.line, _1.column] }
         lines = lines.to_a + plain.to_a.reject { places.include?([_1.path, _1.line, _1.column]) }.map { _1.with(plain: true) }
-        gone = Interfaces.refuted(rows, lines, calls:, doubted:, texts:, makes: known.makes, may:, own: ->(name) { writer.own?(name) })
-        break if gone.empty?
+        gone, looser = Interfaces.refuted(rows, lines, calls:, doubted:, texts:, makes: known.makes, everyone: known.everyone, may:, own: ->(name) { writer.own?(name) })
+        break if gone.empty? && looser.empty?
 
-        rows, taken = Interfaces.settle(rows, gone)
+        rows, taken = Interfaces.settle(rows, gone, looser)
         refused.concat(taken)
       end
       rows.map(&:decision) + refused
+    end
+
+    # What the signatures that sigfactory wrote declare, in the files that
+    # may give a method a block it cannot do without.
+    #: () -> Declarations
+    def written_blocks
+      written_signatures.each_with_object(Declarations.new) do |path, read|
+        text = held_text(path).to_s
+        read.add(Declarations.parse(RBS::Buffer.new(name: Pathname(path), content: text)).last) if text.match?(/[^?] \{ /)
+      end
     end
 
     # What a check says, line by line. The checkers number the type
@@ -3353,7 +3365,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         end,
         interfaces: found.fetch("interfaces", []).map do
           Interfaces::Decision.new(owner: _1.fetch("owner"), method: _1.fetch("method"), parameter: _1.fetch("parameter"), asks: _1.fetch("asks"), passes: _1.fetch("passes"),
-                                   object: _1.fetch("object"), path: _1.fetch("path"), line: _1.fetch("line"), reason: _1["reason"])
+                                   body: _1.fetch("body"), given: _1.fetch("given").map { |each| Interfaces::Given.new(flag: each.fetch("flag"), truth: each.fetch("truth"), omitted: each.fetch("omitted"), asks: each.fetch("asks"), passes: each.fetch("passes")) }, block: _1.fetch("block"), path: _1.fetch("path"), line: _1.fetch("line"), reason: _1["reason"])
         end
       )
     rescue JSON::ParserError, KeyError, NoMethodError, TypeError
@@ -3621,7 +3633,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       path = File.join(@root, RESULTS)
       FileUtils.mkdir_p(File.dirname(path))
       names = Interfaces.names(decisions.interfaces)
-      needed = decisions.interfaces.filter_map { |each| (type = Interfaces.type(each, names)) && [[each.owner, each.method, each.parameter], type] }.to_h #: Hash[[String, String, String], String?]
+      needed = decisions.interfaces.select { Interfaces.at_every_call?(_1) }.filter_map { |each| (type = Interfaces.type(each, names)) && [[each.owner, each.method, each.parameter], type] }.to_h #: Hash[[String, String, String], String?]
       # A row that the calls gave no type keeps its reason beside the
       # interface: no call decided it.
       parameters = decisions.parameters.map do |each|
@@ -3630,7 +3642,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       end
       written = { key: key, methods: decisions.methods.map { |decision| decision.pure ? decision.to_h : decision.to_h.except(:pure) }, variables: decisions.variables.map(&:to_h),
                   parameters: parameters, hypotheses: @hypotheses } #: Hash[Symbol, untyped]
-      written[:interfaces] = decisions.interfaces.map(&:to_h) unless decisions.interfaces.empty?
+      written[:interfaces] = decisions.interfaces.map { |each| each.to_h.merge(given: each.given.map(&:to_h)) } unless decisions.interfaces.empty?
       text = JSON.pretty_generate(written)
       File.write(path, "#{text}\n")
     end

@@ -36,7 +36,8 @@ module Sigfactory
     # A member is a method of each kind, a constant, a type alias, or a
     # module or an interface the declaration includes or extends, by the
     # name written. A pure one is a reader that the checker takes to give the
-    # same value twice: an attribute, or a method annotated so.
+    # same value twice: an attribute, or a method annotated so. One that takes
+    # a block has no overload without one.
     KINDS: Hash[String, Symbol]
 
     # The app's own signature files under the app root, in path order.
@@ -207,6 +208,13 @@ module Sigfactory
     # their aliases.
     # : () -> Set[String]
     def pure: () -> Set[String]
+
+    # The names that some class, module, or interface declares with a block in
+    # every overload, as `transaction`, with their aliases. A checker takes no
+    # such method where an interface asks for one that may be called without a
+    # block, though Ruby runs it with the block that the code gives.
+    # : () -> Set[String]
+    def taking_blocks: () -> Set[String]
 
     # Whether any class, module, or interface declares a method of the
     # name. A library may call a method of a name it declares on any

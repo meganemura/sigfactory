@@ -747,9 +747,11 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @ahead: Hash[String, Array[[ Regexp, String ]]]
+      @resting: Array[[ String, Contracts::Contract ]]
 
       @written: Hash[String, String]
+
+      @overloads: Hash[[ String, String ], Array[Interfaces::Overload]]
 
       @needs: Hash[Array[String], String]
 
@@ -806,8 +808,6 @@ module Sigfactory
       @graphql_names: Array[String]?
 
       @relation_names: Array[String]?
-
-      @resting: Array[[ String, Contracts::Contract ]]
 
       @shipped_contract_names: Set[[ String, String ]]?
 
@@ -866,6 +866,8 @@ module Sigfactory
       @ahead_answers: Hash[[ Array[String], String ], String?]
 
       @routed: Set[String]
+
+      @ahead: Hash[String, Array[[ Regexp, String ]]]
 
       attr_reader files: Hash[String, String]
 
@@ -971,6 +973,12 @@ module Sigfactory
       # @rbs name: String
       # : (String, String) -> bool
       def added?: (String, String) -> bool
+
+      # The names of the methods that a signature gives a block in every
+      # overload: those declared, and those of the signatures written.
+      # @rbs written: Declarations
+      # : (Declarations) -> Set[String]
+      def taking_blocks: (Declarations) -> Set[String]
 
       # Whether a value of the type may answer the name in a way that the
       # checker does not know. Of nil, true, and false it is known what they
@@ -1447,6 +1455,15 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> Hash[String, String]
       def parameter_types: (String, Facts::Method) -> Hash[String, String]
+
+      # The overloads of a method that one signature does not describe, as
+      # its parameters are written and the block each takes. A parameter
+      # that has a class by its callers has it in each.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # @rbs block: String
+      # : (String, Facts::Method, String) -> Array[String]
+      def overloads: (String, Facts::Method, String) -> Array[String]
 
       # Notes a method of a class or module of the app's own whose parameters
       # the calls may type: a private instance method, or an initialize.

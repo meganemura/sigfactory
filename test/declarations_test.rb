@@ -90,6 +90,23 @@ class DeclarationsTest < Minitest::Test
   # A type alias is a member of the class or module it is written in, so
   # sigfactory names it only where a signature has it. The cache keeps it
   # as it keeps a method. An alias at the top level belongs to none.
+  def test_the_methods_that_take_a_block_in_every_overload
+    text = <<~RBS
+      class Lantern
+        def burn: [A] (?Integer hours) { (Lantern) -> A } -> A
+        def dim: () { () -> void } -> void | (Integer) { () -> void } -> void
+        def each: () { () -> void } -> void | () -> Enumerator[Integer, void]
+        def self.lit: () { () -> void } -> void
+        def wait: () ?{ () -> void } -> void
+        def wick: () -> String
+        alias glow burn
+        alias cord wick
+      end
+    RBS
+    read = Sigfactory::Declarations.new.add(Sigfactory::Declarations.parse(RBS::Buffer.new(name: "a.rbs", content: text)).last)
+    assert_equal Set["burn", "dim", "lit", "glow"], read.taking_blocks
+  end
+
   def test_the_pure_readers_are_the_attributes_and_the_marked_methods
     text = <<~RBS
       class Lantern::Post

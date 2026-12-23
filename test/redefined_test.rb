@@ -178,6 +178,8 @@ class RedefinedTest < Minitest::Test
     "delegate with a computed prefix" => "class Box\n  def any_x = 1\n  delegate :x, to: :other, prefix: name\nend\n",
     "class_attribute" => "class Box\n  def x? = 1\n  class_attribute :x\nend\n",
     "class_attribute on the class" => "class Box\n  def self.x = 1\n  class_attribute :x\nend\n",
+    "config_accessor" => "class Box\n  def x = 1\n  config_accessor :x\nend\n",
+    "config_accessor on the class" => "class Box\n  def self.x = 1\n  config_accessor :x\nend\n",
     "cattr_accessor" => "class Box\n  def x = 1\n  cattr_accessor :x\nend\n",
     "mattr_writer" => "module Box\n  def self.x=(value)\n    1\n  end\n  mattr_writer :x\nend\n",
     "alias_attribute" => "class Box\n  def x_changed? = 1\n  alias_attribute :x, :y\nend\n",

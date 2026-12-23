@@ -78,7 +78,7 @@ A method of a model that Rails does not run before the row is written is checked
 ### Flags
 
 - `--no-baseline` prints every diagnostic and leaves out untyped calls (an app typically starts with hundreds).
-- `--json` prints one JSON object per diagnostic it would print as text: `path`, `line`, `column`, `severity`, `id`, and `message`. Rewritten diagnostics also include `model`, `kind` (`missing_column`, `missing_association`, `wrong_type`, or `unsaved_read`), `name`, and `suggestion`. Code Steep did not check has `kind` `"not_checked"`.
+- `--json` prints one JSON object per diagnostic it would print as text: `path`, `line`, `column`, `severity`, `id`, and `message`. Rewritten diagnostics also include `model`, `kind` (`missing_column`, `missing_association`, `wrong_type`, `unsaved_read`, or `needs`, which has no `model`), `name`, and `suggestion`. Code Steep did not check has `kind` `"not_checked"`.
 - `--frozen` is for CI. It never boots the app: it reads the committed `.sigfactory/facts.json` and `sig/sigfactory/`, and exits 2 with the file name when either is stale (including the name of an input that changed, such as one of the app's own signature files). It also exits 2 when one of the app's own signature files names a class, method, or constant the committed facts were not asked about, showing where (`sigfactory: sig/order.rbs:3 names Order#total, which .sigfactory/facts.json does not answer; run sigfactory rbs`), and when the baseline holds a diagnostic that no longer occurs, so a baseline only shrinks. Commit `.sigfactory/facts.json`, `sig/sigfactory/`, and `.sigfactory/baseline.json`.
 
 ## `sigfactory baseline`
