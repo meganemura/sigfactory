@@ -659,7 +659,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, association_targets: {}, stand_ins: empty, core_places: nil, nil_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
+        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, association_targets: {}, stand_ins: empty, core_places: nil, nil_answers: nil, class_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
         untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
@@ -3154,12 +3154,12 @@ module Sigfactory
     # @rbs writer: Signatures::Writer
     # @rbs names: Array[Parameters::Name] -- what the checked files and the pages spell
     # @rbs unseen: Hash[String, String]
-    #: (Signatures::Writer, Array[Parameters::Name], Hash[String, String]) -> Hash[[String, bool], UnsharedObjects::Kept]
-    def unshared_objects(writer, names, unseen)
+    #: (Signatures::Writer, Facts, Array[Parameters::Name], Hash[String, String]) -> Hash[[String, bool], UnsharedObjects::Kept]
+    def unshared_objects(writer, facts, names, unseen)
       ruby, templates, rest = code_files
       other = unseen.flat_map { |path, text| Parameters.names_in(path, text) }
       spelled = (names + other).filter_map { _1.name if %w[symbol string run made].include?(_1.how) }.to_set
-      kept, = UnsharedObjects.new(ruby.merge(templates).merge(rest), spelled, writer.hidden_methods, writer.stood_on).of(writer.kept_families)
+      kept, = UnsharedObjects.new(ruby.merge(templates).merge(rest), spelled, writer.hidden_methods, writer.stood_on, answered: facts.class_answers&.to_set).of(writer.kept_families)
       kept.flat_map do |family, found|
         family.names.flat_map { |name| (found.objects ? [true, false] : [true]).map { |own| [["::#{name}", own], found] } }
       end.to_h
@@ -4058,7 +4058,7 @@ module Sigfactory
         names = DataNames.settled(names, lost)
         page_names = DataNames.settled(page_names, lost)
       end
-      unshared = @closed_world && ENV["SIGFACTORY_UNSHARED_OBJECTS"] == "1" ? unshared_objects(writer, names + page_names, unseen) : {} #: Hash[[String, bool], UnsharedObjects::Kept]
+      unshared = @closed_world && ENV["SIGFACTORY_UNSHARED_OBJECTS"] == "1" ? unshared_objects(writer, facts, names + page_names, unseen) : {} #: Hash[[String, bool], UnsharedObjects::Kept]
       publics = writer.own_publics(every: true, templates: project.reads_templates?, kept: unshared.keys.to_set { |owner, own| [owner.delete_prefix("::"), own] }).reject { _1.parameters.equal?(TAG_PARAMETERS) } unless unshared.empty?
       modules = writer.own_modules
       related = writer.related_classes(overrides.loose, overrides.unread)

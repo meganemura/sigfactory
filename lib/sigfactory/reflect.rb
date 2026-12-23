@@ -449,6 +449,7 @@ def self.check_scripts = @check_scripts
       facts[:core_places] = asked["core_places"] && { asked: asked["core_places"].fetch("asked"), replaced: replaced_core(asked["core_places"].fetch("methods")) }
       # After all of the library code: a part of it may add a method to nil.
       facts[:nil_answers] = nil_answers
+      facts[:class_answers] = class_answers
       facts[:every_answers] = answers = (_ = every_answers(root, models)) #: Hash[String, Hash[Symbol, untyped]]
       facts[:name_definers] = name_definers(root, answers.keys | answers.each_value.flat_map { _1.fetch(:leans) })
       File.write(path, JSON.generate(facts))
@@ -3510,6 +3511,17 @@ def self.check_scripts = @check_scripts
     def self.nil_answers
       names = ask(NilClass, :public_instance_methods) #: Array[Symbol]
       missing = ask(NilClass, :instance_method, :method_missing) #: untyped
+      names |= [:method_missing] unless missing.owner.equal?(BasicObject) && missing.source_location.nil?
+      names.map(&:to_s).sort
+    end
+
+    # The name of every public method that any class answers, and
+    # method_missing where a library gives classes one. A class of the app
+    # answers its own beside them, and any other name raises.
+    #: () -> Array[String]
+    def self.class_answers
+      names = ask(Class, :public_instance_methods) #: Array[Symbol]
+      missing = ask(Class, :instance_method, :method_missing) #: untyped
       names |= [:method_missing] unless missing.owner.equal?(BasicObject) && missing.source_location.nil?
       names.map(&:to_s).sort
     end
