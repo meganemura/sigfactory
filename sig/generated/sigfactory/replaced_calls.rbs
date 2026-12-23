@@ -42,6 +42,8 @@ module Sigfactory
 
     @modules: Hash[String, Array[[ Integer, Integer ]]]
 
+    @passed: Array[[ String, Integer, String ]]
+
     @bare: bool
 
     @confined: Hash[String, ConfinedCalls]
@@ -103,12 +105,14 @@ module Sigfactory
     # Where the value goes nowhere (ConfinedCalls), the statement alone is.
     # below gives the calls that a class below their receiver's answers, each
     # with the place (OverriddenCalls), and wrong the calls whose signature is
-    # not what Ruby gives, each with the reason (RubySignatures).
+    # not what Ruby gives, each with the reason (RubySignatures). kept gives the
+    # names passed to a call that gives its receiver back (OverriddenCalls).
     # @rbs calls: Array[Parameters::Call]
     # @rbs below: Array[[String, Integer, String, String]]
     # @rbs wrong: Array[[String, Integer, String]]
-    # : (Array[Parameters::Call], ?below: Array[[String, Integer, String, String]], ?wrong: Array[[String, Integer, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
-    def affected: (Array[Parameters::Call], ?below: Array[[ String, Integer, String, String ]], ?wrong: Array[[ String, Integer, String ]]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
+    # @rbs kept: Set[[String, Integer, String]]
+    # : (Array[Parameters::Call], ?below: Array[[String, Integer, String, String]], ?wrong: Array[[String, Integer, String]], ?kept: Set[[String, Integer, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected: (Array[Parameters::Call], ?below: Array[[ String, Integer, String, String ]], ?wrong: Array[[ String, Integer, String ]], ?kept: Set[[ String, Integer, String ]]) -> [ Hash[[ String, Integer ], String], Set[[ String, Integer ]] ]
 
     private
 

@@ -39,6 +39,7 @@ module Sigfactory
     # @rbs @made: Array[Redefined::Definition]
     # @rbs @around: Set[String]?
     # @rbs @modules: Hash[String, Array[[Integer, Integer]]]
+    # @rbs @passed: Array[[String, Integer, String]]
     # @rbs @bare: bool
     # @rbs @confined: Hash[String, ConfinedCalls]
     # @rbs @stops: Set[Symbol]
@@ -88,6 +89,7 @@ module Sigfactory
       @spans = {} #: Hash[String, Array[[Integer, Integer]]]
       @lengths = {} #: Hash[String, Integer]
       @unwritten = [] #: Array[[String, Integer, String]]
+      @passed = [] #: Array[[String, Integer, String]]
       apart = made_classes(texts)
       @modules = {} #: Hash[String, Array[[Integer, Integer]]]
       @made, @definitions = Redefined.definitions(texts).partition { apart.include?([_1.path, _1.offset]) }
@@ -128,12 +130,14 @@ module Sigfactory
     # Where the value goes nowhere (ConfinedCalls), the statement alone is.
     # below gives the calls that a class below their receiver's answers, each
     # with the place (OverriddenCalls), and wrong the calls whose signature is
-    # not what Ruby gives, each with the reason (RubySignatures).
+    # not what Ruby gives, each with the reason (RubySignatures). kept gives the
+    # names passed to a call that gives its receiver back (OverriddenCalls).
     # @rbs calls: Array[Parameters::Call]
     # @rbs below: Array[[String, Integer, String, String]]
     # @rbs wrong: Array[[String, Integer, String]]
-    #: (Array[Parameters::Call], ?below: Array[[String, Integer, String, String]], ?wrong: Array[[String, Integer, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
-    def affected(calls, below: [], wrong: [])
+    # @rbs kept: Set[[String, Integer, String]]
+    #: (Array[Parameters::Call], ?below: Array[[String, Integer, String, String]], ?wrong: Array[[String, Integer, String]], ?kept: Set[[String, Integer, String]]) -> [Hash[[String, Integer], String], Set[[String, Integer]]]
+    def affected(calls, below: [], wrong: [], kept: Set.new)
       reasons = {} #: Hash[[String, Integer], String]
       lines = Set.new #: Set[[String, Integer]]
       return [reasons, lines] if @lengths.empty? && below.empty? && wrong.empty?
@@ -143,7 +147,7 @@ module Sigfactory
       written = calls.filter_map { [_1.path, _1.line, _1.name, _1.reached] if _1.kind == "typed" || (@by_name && BY_NAME.include?(_1.name)) } #: Array[[String, Integer, String, Array[String]]]
 
       written.concat(written.uniq.flat_map { |path, line, name, reached| asked(name, reached).map { [path, line, _1, reached] } })
-      unwritten = @unwritten.map { |path, line, name| [path, line, name, UNNAMED] } #: Array[[String, Integer, String, Array[String]]]
+      unwritten = (@unwritten + (@passed - kept.to_a)).map { |path, line, name| [path, line, name, UNNAMED] } #: Array[[String, Integer, String, Array[String]]]
       found = below.dup
       (written.uniq + unwritten).each { |path, line, name, reached| (why = place(name, reached)) && found << [path, line, name, why] } unless @giving.empty? && @mixed.empty? && !@by_name
       @made.empty? || written.uniq.each { |path, line, name, _| (made = held(path, line, name)) && found << [path, line, name, made] }
@@ -472,7 +476,7 @@ module Sigfactory
           @unwritten << [path, line, "==="]
         when Prism::BlockArgumentNode
           symbol = node.expression
-          @unwritten << [path, line, symbol.is_a?(Prism::SymbolNode) ? Literal.symbol(symbol.unescaped).to_s : "to_proc"]
+          @passed << [path, symbol&.location&.start_line || line, symbol.is_a?(Prism::SymbolNode) ? Literal.symbol(symbol.unescaped).to_s : "to_proc"]
         when Prism::LocalVariableOperatorWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::ClassVariableOperatorWriteNode,
              Prism::GlobalVariableOperatorWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantPathOperatorWriteNode,
              Prism::IndexOperatorWriteNode, Prism::CallOperatorWriteNode

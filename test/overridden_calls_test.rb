@@ -100,6 +100,19 @@ class OverriddenCallsTest < Minitest::Test
     end
   end
 
+  # ReplacedCalls asks for the names whose every call on the line keeps its
+  # receiver, since it sees where the name is written and not who takes it.
+  def test_a_name_is_kept_where_every_call_that_takes_it_gives_its_receiver_back
+    first = ->(*) {}
+    each = call("each", 2, ["::Array#each"], receiver: "lvar", type: "::Array[::Till]")
+    map = call("map", 2, ["::Array#map"], receiver: "lvar", type: "::Array[::Till]")
+    { "rows.each(&:save)" => [[each], 1], "rows.each(&:save); more.map(&:save)" => [[each, map], 0], "rows.each(&:save); more.each(&:save)" => [[each], 0],
+      "rows.each(&:save); more.map(&:name)" => [[each, map], 1], "rows.each(\n&:save)" => [[each], 1] }.each do |body, (calls, count)|
+      kept = Sigfactory::OverriddenCalls.new({ "box.rb" => "def all(rows, more)\n  #{body}\nend\n" }, Set.new, first).kept(calls)
+      assert_equal count, kept.size, body
+    end
+  end
+
   # sigfactory writes the `tap` of a record that may not be saved, and the
   # app may have written one of its own.
   def test_the_tap_of_an_unsaved_record_is_rubys_where_no_text_defines_one

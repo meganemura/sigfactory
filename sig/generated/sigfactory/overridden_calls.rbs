@@ -47,6 +47,8 @@ module Sigfactory
     # The object whose code makes the call, as a checker prints its type.
     SELF: Regexp
 
+    @names: Hash[[ String, Integer, String ], Array[[ String, Integer, String ]]]
+
     @taps: bool
 
     @passed: Hash[[ String, Integer, String ], Array[String]]
@@ -78,6 +80,12 @@ module Sigfactory
     # @rbs calls: Array[Parameters::Call]
     # : (Array[Results::Result], Array[Parameters::Call]) -> Array[[String, Integer, String, String]]
     def found: (Array[Results::Result], Array[Parameters::Call]) -> Array[[ String, Integer, String, String ]]
+
+    # The names passed as a block, by where they are written, whose every call
+    # on the line gives its receiver back.
+    # @rbs calls: Array[Parameters::Call]
+    # : (Array[Parameters::Call]) -> Set[[String, Integer, String]]
+    def kept: (Array[Parameters::Call]) -> Set[[ String, Integer, String ]]
 
     private
 

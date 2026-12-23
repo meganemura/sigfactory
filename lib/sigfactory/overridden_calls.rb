@@ -60,6 +60,7 @@ module Sigfactory
     # @rbs @bodies: Hash[String, Array[[Integer, Integer, String?, Integer?]]]
     # @rbs @passed: Hash[[String, Integer, String], Array[String]]
     # @rbs @taps: bool
+    # @rbs @names: Hash[[String, Integer, String], Array[[String, Integer, String]]]
 
     # first gives the place of a body that may answer a method first on an
     # object of a class or module, of its instances or of itself
@@ -79,6 +80,7 @@ module Sigfactory
       @decided = decided
       @bodies = {}
       @passed = {}
+      @names = {}
       @taps = texts.each_value.none? { _1.match?(TAPS) }
       texts.each do |path, text|
         @bodies[path] = []
@@ -117,6 +119,15 @@ module Sigfactory
         end
         here
       end
+    end
+
+    # The names passed as a block, by where they are written, whose every call
+    # on the line gives its receiver back.
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> Set[[String, Integer, String]]
+    def kept(calls)
+      listed = calls.uniq.group_by { [_1.path, _1.line, _1.name] } #: Hash[[String, Integer, String], Array[Parameters::Call]]
+      @names.select { |_, passing| passing.tally.all? { |key, count| (here = listed.fetch(key, [])).size >= count && here.all? { keeps?(_1) } } }.keys.to_set
     end
 
     private
@@ -203,6 +214,7 @@ module Sigfactory
         symbol = block.expression if block.is_a?(Prism::BlockArgumentNode)
         if symbol.is_a?(Prism::SymbolNode)
           [first, node.message_loc&.start_line].compact.uniq.each { |line| (@passed[[path, line, node.name.to_s]] ||= []) << Literal.symbol(symbol.unescaped).to_s }
+          (@names[[path, symbol.location.start_line, Literal.symbol(symbol.unescaped).to_s]] ||= []) << [path, node.message_loc&.start_line || first, node.name.to_s]
         end
       end
       node.compact_child_nodes.each { walk(path, _1, owner) }
