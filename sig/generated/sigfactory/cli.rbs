@@ -569,7 +569,7 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps). The checker reads the files that hold one again, with the
+    # LibraryGaps, MatchValues). The checker reads the files that hold one again, with the
     # nil ruled out of each such receiver, so a misspelled call stays.
     # @rbs project: Project
     # @rbs facts: Facts

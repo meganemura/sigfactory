@@ -34,6 +34,7 @@ require_relative "settled_locals"
 require_relative "factory_names"
 require_relative "test_blocks"
 require_relative "library_gaps"
+require_relative "match_values"
 require_relative "test_nils"
 require_relative "required_constants"
 require_relative "scarp_project"
@@ -1470,7 +1471,7 @@ module Sigfactory
 
     # The diagnostics without the calls that are refused for a nil alone, in
     # a test (TestNils) or behind lines that rule the nil out (SettledLocals,
-    # LibraryGaps). The checker reads the files that hold one again, with the
+    # LibraryGaps, MatchValues). The checker reads the files that hold one again, with the
     # nil ruled out of each such receiver, so a misspelled call stays.
     # @rbs project: Project
     # @rbs facts: Facts
@@ -1480,7 +1481,9 @@ module Sigfactory
       rows = checked.map(&:first).group_by(&:path)
       settled = SettledLocals.new(writers(facts)) { text_of(_1) }
       gaps = LibraryGaps.new { text_of(_1) }
-      refused = checked.map(&:first).select { TestNils.may?(_1) || (TestNils.nil?(_1) && (settled.settled?(_1) || gaps.known?(_1))) }.group_by(&:path)
+      defines = writers(facts)
+      matched = MatchValues.new(-> { defines.call("=~", nil) }) { text_of(_1) }
+      refused = checked.map(&:first).select { TestNils.may?(_1) || (TestNils.nil?(_1) && (settled.settled?(_1) || gaps.known?(_1) || matched.given?(_1))) }.group_by(&:path)
       return checked if refused.empty?
 
       first = ruby_texts(project).slice(*refused.keys)

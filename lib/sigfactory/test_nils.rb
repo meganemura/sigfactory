@@ -25,7 +25,8 @@ module Sigfactory
   # as an argument may be taken without a word, so that finding stays.
   #
   # The caller hands other refusals of a nil over in the same way where the
-  # lines above the call rule it out (SettledLocals, LibraryGaps).
+  # lines above the call rule it out (SettledLocals, LibraryGaps,
+  # MatchValues).
   #
   # It is pure: a text and the diagnostics in. It knows Prism and nothing of
   # Steep, files, or Rails.
