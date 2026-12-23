@@ -137,14 +137,16 @@ module Sigfactory
 
       attr_reader taken(): String?
 
+      attr_reader over(): String?
+
       attr_reader ahead(): Array[String]
 
-      def self.new: (String owner, String name, bool singleton, bool overloaded, bool declared, Array[String] family, String? library, String? replaced, String? taken, Array[String] ahead) -> instance
-                  | (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, replaced: String?, taken: String?, ahead: Array[String]) -> instance
+      def self.new: (String owner, String name, bool singleton, bool overloaded, bool declared, Array[String] family, String? library, String? replaced, String? taken, String? over, Array[String] ahead) -> instance
+                  | (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, replaced: String?, taken: String?, over: String?, ahead: Array[String]) -> instance
 
-      def self.members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :replaced, :taken, :ahead ]
+      def self.members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :replaced, :taken, :over, :ahead ]
 
-      def members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :replaced, :taken, :ahead ]
+      def members: () -> [ :owner, :name, :singleton, :overloaded, :declared, :family, :library, :replaced, :taken, :over, :ahead ]
     end
 
     class Method
@@ -157,9 +159,10 @@ module Sigfactory
       # @rbs library: String?
       # @rbs replaced: String?
       # @rbs taken: String?
+      # @rbs over: String?
       # @rbs ahead: Array[String]
-      # : (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?replaced: String?, ?taken: String?, ?ahead: Array[String]) -> void
-      def initialize: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?replaced: String?, ?taken: String?, ?ahead: Array[String]) -> void
+      # : (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?replaced: String?, ?taken: String?, ?over: String?, ?ahead: Array[String]) -> void
+      def initialize: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?replaced: String?, ?taken: String?, ?over: String?, ?ahead: Array[String]) -> void
     end
 
     # A method that Active Support's delegate makes: on owner, name calls
@@ -359,8 +362,10 @@ module Sigfactory
     # ends in Kernel's raise.
     # @rbs raising: Array[String]
     # @rbs supers: Array[String]
-    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?selfs: bool, ?raising: Array[String], ?supers: Array[String]) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[ String, String ], [ String, String ]], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?class_forwards: Hash[[ String, String ], [ String, String ]], ?class_unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[ String, String ], String], ?aliases: Hash[[ String, String, bool ], String], ?writers: Set[[ String, String, bool ]], ?away: Array[String], ?selfs: bool, ?raising: Array[String], ?supers: Array[String]) -> Array[Decision]
+    # @rbs under: Array[String]
+    # @rbs early: Array[String]
+    # : (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?selfs: bool, ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String]) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[ String, String ], [ String, String ]], ?readers: Hash[[ String, String ], String], ?variables: Array[Variable], ?forwards: Hash[[ String, String ], [ String, String ]], ?unforwarded: Hash[[ String, String ], String], ?class_forwards: Hash[[ String, String ], [ String, String ]], ?class_unforwarded: Hash[[ String, String ], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[ String, String ], String], ?aliases: Hash[[ String, String, bool ], String], ?writers: Set[[ String, String, bool ]], ?away: Array[String], ?selfs: bool, ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String]) -> Array[Decision]
 
     # @rbs decisions: Array[Decision]
     # : (Array[Decision]) -> Hash[[String, String, bool], String?]
@@ -372,7 +377,8 @@ module Sigfactory
     # method from the type of the receiver, and Ruby finds that one or one
     # ahead of it from the object. A method behind it answers through
     # `super` alone, where the checker finds that one itself. A body that
-    # always raises gives no value, so it adds none (stops).
+    # always raises gives no value, so it adds none (stops), unless a body
+    # that no namespace lists may answer in its place.
     # @rbs decision: Decision
     # @rbs types: Hash[[String, String, bool], String?]
     # @rbs methods: Hash[[String, String, bool], Method]
@@ -424,8 +430,10 @@ module Sigfactory
     # @rbs away: Set[String]
     # @rbs selfs: bool
     # @rbs supers: Set[String]
-    # : (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?writers: Set[[String, String, bool]], ?away: Set[String], ?selfs: bool, ?supers: Set[String]) -> [String?, String?]
-    def self.verdict: (Method, Array[Result], Set[String], ?readers: Hash[[ String, String ], String], ?variables: Hash[[ String, String ], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[ String, String ], [ String, String ]], ?writers: Set[[ String, String, bool ]], ?away: Set[String], ?selfs: bool, ?supers: Set[String]) -> [ String?, String? ]
+    # @rbs under: Set[String]
+    # @rbs early: Set[String]
+    # : (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?writers: Set[[String, String, bool]], ?away: Set[String], ?selfs: bool, ?supers: Set[String], ?under: Set[String], ?early: Set[String]) -> [String?, String?]
+    def self.verdict: (Method, Array[Result], Set[String], ?readers: Hash[[ String, String ], String], ?variables: Hash[[ String, String ], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[ String, String ], [ String, String ]], ?writers: Set[[ String, String, bool ]], ?away: Set[String], ?selfs: bool, ?supers: Set[String], ?under: Set[String], ?early: Set[String]) -> [ String?, String? ]
 
     # The type of `@x ||= value` from the variable's decided type and the
     # type of the value: the variable's arms that are truthy, with the

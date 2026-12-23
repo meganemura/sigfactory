@@ -219,6 +219,10 @@ module Sigfactory
     # What every object is: a module mixed into one of these is an
     # ancestor of Object.
     OBJECT_ANCESTORS = %w[Object Kernel BasicObject].freeze #: Array[String]
+    # The methods of Ruby that give back, unchanged, what another method of an
+    # object gives, whatever their signature says: Exception#message calls
+    # to_s, and Array#<=> the <=> of the elements.
+    BACK = { "message" => "to_s", "<=>" => "<=>" }.freeze #: Hash[String, String]
     # Where Ruby looks for a class method after the class's own.
     CLASS_ANCESTORS = %w[Class Module Object Kernel BasicObject].freeze #: Array[String]
     # Why the booted app gave no class to fill a type with, by the name of
@@ -1247,6 +1251,7 @@ module Sigfactory
       # @rbs @results: Hash[[String, bool, String], Results::Decision]
       # @rbs @variables: Hash[String, Array[Results::Variable]]
       # @rbs @from_body: Hash[[String, bool, String], Facts::Method]?
+      # @rbs @late_mixins: Hash[String, Array[Overrides::Mixin]]?
       # @rbs @holders: Hash[[String, Symbol], Set[[String, Symbol]]]?
       # @rbs @prepended: Set[String]?
       # @rbs @from_calls: Hash[[String, String], Facts::Method]?
@@ -2767,7 +2772,9 @@ module Sigfactory
         found = @from_body || {} #: Hash[[String, bool, String], Facts::Method]
         named = found.keys.group_by { |_, singleton, name| [singleton, name] }
         add_holders(overrides.unread) if overrides
-        fronts = add_prepends(overrides&.prepends || [])
+        fronts = add_mixins(overrides&.mixins || [])
+        mixing = overrides.mixins.group_by { last_name(_1.host) }.then { |by| mixing.merge(@facts.namespaces.to_h { |each| [each.name, (mixing[each.name] || Set.new) | (by[last_name(each.name)] || []).map(&:mixed)] }) } if overrides
+        overrides&.unread&.each { |space| mixing = mixing.merge(space.name => (mixing[space.name] || Set.new) | space.mixins) }
         # What stands in one ancestry with a loose class is loose too.
         given = overrides&.loose || Set.new #: Set[String]
         shared = held_by(given)
@@ -2787,6 +2794,8 @@ module Sigfactory
           # A class that extends the module may answer with a class method.
           extender = named.fetch([true, name], []).find { |other, _, _| holders.fetch([owner, :instance], Set.new).intersect?(holders.fetch([other, :singleton], Set.new)) } if !singleton && modules.include?(owner)
           replaced ||= "#{extender.first}.#{name}" if extender
+          mixed = library_ahead(owner, singleton, name)
+          replaced ||= "#{mixed}#{singleton ? "." : "#"}#{name}" if mixed
           library, how = above.find { |ancestor, how| !found.key?([ancestor, how == :singleton, name]) && answers?(ancestor, how, name) }
           # Where no signature declares the method this one overrides and no
           # contract types it, only the untyped skeleton sigfactory writes
@@ -2795,9 +2804,12 @@ module Sigfactory
           # contracted result would have to be checked against the body's,
           # which this does not do, so that one stays untyped.
           library = nil if library && how && !@declared.answers?(library, how, name) && !@contracted.key?([how == :singleton ? "#{library}#{SINGLETON}" : library, name])
+          # Each class of a library that has a body of its own answers first.
+          replaced ||= "a class of a library" if library && !singleton && OBJECT_ANCESTORS.any? { |each| each == owner || holders.fetch([owner, :instance], Set.new).include?([each, :instance]) }
           Results::Method.new(owner: "::#{owner}", name: name, singleton: singleton, overloaded: false, declared: false,
                               family: family.sort.map { "::#{_1}" }, library: library, replaced: replaced,
                               taken: (overrides&.taken(name) if !singleton && modules.include?(owner)),
+                              over: (super_unseen(owner, singleton, name, overrides, given) if overrides),
                               ahead: family.sort.reject { |other| !loose.include?(other) && !loose.include?(owner) && (behind?(owner, other, singleton, mixing) || (!singleton && fronts.include?([owner, other]))) }.map { "::#{_1}" })
         end
       end
@@ -2932,32 +2944,110 @@ module Sigfactory
         end
       end
 
-      # Counts what the texts prepend among the holders, by the last part of the
-      # names, since no outline holds a prepend. The pairs in the answer are each
-      # a module and a class whose own body stands behind the module's on every
-      # object that has both: a statement of the class's body prepends it, and
-      # nothing else mixes it in.
-      # @rbs prepends: Array[Overrides::Prepend]
-      #: (Array[Overrides::Prepend]) -> Set[[String, String]]
-      def add_prepends(prepends)
+      # Counts what the texts mix in where no outline holds it among the holders,
+      # by the last part of the names. The pairs in the answer are each a module
+      # and a class whose own body stands behind the module's on every object that
+      # has both: a statement of the class's body prepends it, and nothing else
+      # mixes it in.
+      # @rbs mixins: Array[Overrides::Mixin]
+      #: (Array[Overrides::Mixin]) -> Set[[String, String]]
+      def add_mixins(mixins)
         listed = @facts.namespaces.map(&:name).group_by { last_name(_1) }
-        pairs = prepends.flat_map { |each| (listed[last_name(each.host)] || []).product(listed[each.mixed] || []).map { [_1, _2, each.direct] } } #: Array[[String, String, bool]]
+        pairs = mixins.flat_map { |each| (listed[last_name(each.host)] || []).product(listed[each.mixed] || []).map { [_1, _2, each.how, each.direct] } } #: Array[[String, String, Symbol, bool]]
         alone = pairs.map { _2 }.uniq.select { |mixed| holders.fetch([mixed, :instance], Set.new) == Set[[mixed, :instance]] }
-        @prepended = pairs.to_set { _2 }
+        @prepended = pairs.select { _3 == :prepend }.to_set { _2 }
+        @late_mixins = mixins.group_by { last_name(_1.host) }
         grown = true
-        # A module that is itself prepended to brings what it gained.
+        # A module that itself takes one brings what it gained.
         while grown
           grown = false
-          pairs.each do |host, mixed, _|
+          pairs.each do |host, mixed, how, _|
+            gained = holders.fetch([host, how == :extend ? :singleton : :instance], Set.new)
+            # A concern's class methods come with it.
             chain = [[mixed, :instance], *ancestors_of(mixed, false)] #: Array[[String, Symbol]]
             chain.each do |held|
+              next if OBJECT_ANCESTORS.include?(held[0])
+
               kept = (holders[held] ||= Set.new) #: Set[[String, Symbol]]
-              grown = true unless holders.fetch([host, :instance], Set.new).subset?(kept)
-              kept.merge(holders.fetch([host, :instance], Set.new))
+              grown = true unless gained.subset?(kept)
+              kept.merge(gained)
             end
           end
         end
-        pairs.select { |_, mixed, direct| direct && alone.include?(mixed) && pairs.count { _2 == mixed } == 1 }.to_set { |host, mixed, _| [mixed, host] }
+        pairs.select { |_, mixed, _, direct| direct && alone.include?(mixed) && pairs.count { _2 == mixed } == 1 }.to_set { |host, mixed, _, _| [mixed, host] }
+      end
+
+      # A module of a library that may answer the method ahead of the owner's on
+      # an object of a class that has the owner's: one that a class below mixes
+      # in, as `include Comparable` does with ==, or one that stands beside a
+      # module in the same class, where the order of the two says which is first.
+      # What a class above the owner's place mixes in stands behind it.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      #: (String, bool, String) -> String?
+      def library_ahead(owner, singleton, name)
+        side = singleton ? :singleton : :instance #: Symbol
+        behind = [owner, *ancestors_of(owner, singleton).map(&:first)].to_set
+        holders.fetch([owner, side], Set.new).each do |held, kind|
+          next if held == owner
+
+          [held, *superclasses(held)].each do |level|
+            break if level == owner
+
+            space = namespace_named(level)
+            mixed = kind == :singleton ? space&.extends || [] : (space&.prepends || []) + (space&.includes || [])
+            written = late_mixins(level).select { (_1.how == :extend) == (kind == :singleton) }.map(&:mixed)
+            beside = lineage(mixed)
+            found = (beside + written).uniq.find { |each| !behind.include?(each) && library_module?(each) && (@declared.answers?(each, :instance, name) || answers?(each, :instance, name)) }
+            return found if found
+            break if beside.include?(owner)
+          end
+        end
+        nil
+      end
+
+      # What the texts mix into the class or module where no outline holds it.
+      # @rbs name: String
+      #: (String) -> Array[Overrides::Mixin]
+      def late_mixins(name) = @late_mixins&.fetch(last_name(name), nil) || []
+
+      # Whether the name is of no class or module of the app's own.
+      # @rbs name: String
+      #: (String) -> bool
+      def library_module?(name) = namespace_named(name).nil? || outside?(name)
+
+      # What stands above a method of a class, where its `super` looks, that the
+      # checker does not see: a body that no namespace lists, a module that no
+      # outline holds, or an ancestry that no text settles.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs name: String
+      # @rbs overrides: Overrides
+      # @rbs loose: Set[String]
+      #: (String, bool, String, Overrides, Set[String]) -> String?
+      def super_unseen(owner, singleton, name, overrides, loose)
+        own = [owner, singleton ? :singleton : :instance] #: [String, Symbol]
+        line = holders.filter_map { |held, by| held if by.include?(own) }.to_set | [own] | OBJECT_ANCESTORS.map { [_1, :instance] }
+        open = line.find { |held, _| loose.include?(held) }
+        return "what #{open[0]} mixes in or inherits" if open
+
+        late = line.find { |held, kind| late_mixins(held).any? { (_1.how == :extend) == (kind == :singleton) } }
+        return "what #{late[0]} mixes in" if late
+
+          back = BACK[name]
+        return "#{name}, which gives back what #{back} of the project's own gives" if back && (@from_body || {}).any? { |(other, side, called), _| called == back && !side && (other != owner || back != name) }
+        return "#{name} of a class with no name, which is nil" if singleton && name == "name"
+
+        %i[instance singleton].each do |kind|
+          hosts = line.filter_map { |held, each| held if each == kind }.to_set
+          listed = ->(other) { namespace_named(other)&.defined_methods&.any? { _1.name == name && _1.singleton == (kind == :singleton) } || false }
+          found = overrides.place(name, kind == :singleton, listed, ->(other) { hosts.include?(other) }) || overrides.member_of(owner, name)
+          return found if found
+        end
+        # RBS declares on Object what Ruby defines on Kernel.
+        root = OBJECT_ANCESTORS.find { |each| namespace_named(each)&.defined_methods&.any? { !_1.singleton && _1.name == name } }
+        root && "#{root}##{name}"
       end
 
       # @rbs name: String

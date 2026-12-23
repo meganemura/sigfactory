@@ -29,6 +29,9 @@ module Sigfactory
     # A text without one of these words mixes nothing in.
     MIXES = /\b(?:include|extend|prepend)\b/ #: Regexp
 
+    # A text without one of these words opens no class in a block.
+    OPENS = /\bclass\b[^\n]*\n/ #: Regexp
+
     # The label of a prepend that names its module. Where a text defines the
     # module, its methods are definitions too.
     PREPENDED = /\Aprepend of (?:::)?[A-Z]/ #: Regexp
@@ -64,14 +67,17 @@ module Sigfactory
       :place #: String
     )
 
-    # A prepend that a text writes of one module to one class or module, which
-    # an outline leaves out. host is the full name where the statement stands
-    # in the body, else the last name it is written with, and mixed the last
-    # name of the module. direct says whether it is a statement of a class body
-    # itself, so that no object of the class runs without it.
-    Prepend = Data.define(
+    # A module that a text mixes into a class or module where the outline does
+    # not hold it: a prepend, and an include or extend that is no statement of
+    # the body itself (`include M if big`, `x = include(M)`). host is the full
+    # name where the call stands in the body, else the last name it is written
+    # with, and mixed the last name of the module. how is the call. direct says
+    # whether it is a prepend that is a statement of a class body itself, so
+    # that no object of the class runs without it.
+    Mixin = Data.define(
       :host, #: String
       :mixed, #: String
+      :how, #: Symbol
       :direct #: bool
     )
 
@@ -93,6 +99,7 @@ module Sigfactory
 
     # @rbs @definitions: Array[Redefined::Definition]
     # @rbs @unspelled: Hash[String, String]
+    # @rbs @structs: Hash[String, String]
     # @rbs @named: Hash[String, Array[Redefined::Definition]]
     # @rbs @open: Array[Redefined::Definition]
     # @rbs @made: Array[Made]
@@ -102,9 +109,9 @@ module Sigfactory
     # The classes and modules of the unread texts.
     attr_reader :unread #: Array[Space]
 
-    # The prepends that the texts write with constants, but for those to a
+    # What the texts mix in where no outline holds it, but for what goes into a
     # class or module whose ancestry the booted app gave.
-    attr_reader :prepends #: Array[Prepend]
+    attr_reader :mixins #: Array[Mixin]
 
     # The variables that an unread text writes, each with the place: by the
     # class and the name where the write is on self in a class statement, and
@@ -133,11 +140,18 @@ module Sigfactory
       @loose = outlines.reject { settled.include?(_1.name) }.select { loose?(_1, written, held, any) }.to_set(&:name)
       texts.each_value { |text| @loose.merge(unnamed_mixins(Prism.parse(text).value, []) - settled.to_a) if text.match?(MIXES) }
       known = settled.to_set { last(_1) }
-      @prepends = texts.each_value.flat_map { |text| text.include?("prepend") ? prepends_in(Prism.parse(text).value, [], false) : [] }.reject { settled.include?(_1.host) || (!_1.host.include?("::") && !held.include?(_1.host) && known.include?(_1.host)) }
+      told = outlines.group_by(&:name).transform_values { |parts| { include: parts.flat_map(&:includes), extend: parts.flat_map(&:extends) }.transform_values { |each| each.to_set { |one| last(one.path) } } }
+      trees = texts.select { |_, text| text.match?(MIXES) || text.match?(OPENS) }.transform_values { Prism.parse(_1).value }
+      @mixins = trees.each_value.flat_map { mixins_in(_1, [], false) }.uniq.reject do |each|
+        settled.include?(each.host) || (!each.host.include?("::") && !held.include?(each.host) && known.include?(each.host)) || told.dig(each.host, each.how)&.include?(each.mixed)
+      end
       # The constant may hold any module.
-      aliased = @prepends.select { written.include?(_1.mixed) }.to_set { last(_1.host) } #: Set[String]
+      aliased = @mixins.select { written.include?(_1.mixed) }.to_set { last(_1.host) } #: Set[String]
       @loose.merge(outlines.map(&:name).select { aliased.include?(last(_1)) && !settled.include?(_1) })
-      @unread = stated.map { |path, outline| space(path, outline) }
+      # A class that a block opens stands in no outline.
+      names = outlines.to_set(&:name) | settled
+      hidden = trees.flat_map { |path, tree| opened_in(path, tree, []) }.reject { names.include?(_1.name) }
+      @unread = stated.map { |path, outline| space(path, outline) } + hidden
       # A module that the text does not name may be any.
       @loose.merge(@unread.select { |each| each.mixins.any? { written.include?(_1) } }.map(&:name))
       @written_on = {}
@@ -147,6 +161,7 @@ module Sigfactory
       # The classes whose superclass is a struct with members that the call
       # does not spell, each with that call.
       @unspelled = outlines.filter_map { |each| (parent = each.superclass) && each.kind == "class" && !settled.include?(each.name) && UNSPELLED.match?(parent.path) ? [each.name, parent.path] : nil }.to_h
+      @structs = trees.each_value.flat_map { structs_in(_1, []) }.to_h
       @made = []
       @taken = {}
       @taken_any = nil
@@ -232,6 +247,16 @@ module Sigfactory
 
       space = @unread.find { |each| each.defined.include?([name, singleton]) && below.(each.name) }
       space && "#{space.name}#{singleton ? "." : "#"}#{name} in #{space.path}"
+    end
+
+    # The struct whose member the class inherits under the name, where the
+    # superclass spells it, as `class Tag < Struct.new(:title)` does.
+    # @rbs owner: String
+    # @rbs name: String
+    #: (String, String) -> String?
+    def member_of(owner, name)
+      parent = @structs[owner]
+      parent && parent.match?(/:"?#{Regexp.escape(name)}(?!\w)/) ? parent : nil
     end
 
     private
@@ -367,28 +392,82 @@ module Sigfactory
       found + node.compact_child_nodes.flat_map { unnamed_mixins(_1, nesting) }
     end
 
-    # The prepends that a class or module body, or a call on a constant, writes.
-    # body says whether the node is the body of a class, with its statements.
+    # The full name of a class or module statement in the nesting.
+    # @rbs node: Prism::ClassNode | Prism::ModuleNode
+    # @rbs nesting: Array[String]
+    #: (Prism::ClassNode | Prism::ModuleNode, Array[String]) -> Array[String]
+    def within(node, nesting)
+      name = node.constant_path.slice
+      top = name.delete_prefix("::").delete_prefix("Object::")
+      top == name ? [*nesting, name] : [top]
+    end
+
+    # What the calls of include, extend, and prepend with constants mix in, at
+    # any depth of a body or on a constant. body says whether the node is a
+    # statement of a class body itself.
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]
     # @rbs body: bool
-    #: (Prism::Node, Array[String], bool) -> Array[Prepend]
-    def prepends_in(node, nesting, body)
-      found = [] #: Array[Prepend]
+    #: (Prism::Node, Array[String], bool) -> Array[Mixin]
+    def mixins_in(node, nesting, body)
+      found = [] #: Array[Mixin]
       case node
       when Prism::ClassNode, Prism::ModuleNode
-        name = node.constant_path.slice
-        nesting = name.start_with?("::") ? [name.delete_prefix("::")] : [*nesting, name]
-        return (node.body&.compact_child_nodes || []).flat_map { prepends_in(_1, nesting, node.is_a?(Prism::ClassNode)) }
+        inner = within(node, nesting)
+        statements = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body].compact
+        return statements.flat_map { mixins_in(_1, inner, node.is_a?(Prism::ClassNode)) }
+      when Prism::SingletonClassNode
+        return node.compact_child_nodes.flat_map { mixins_in(_1, nesting, false) }.map { nesting.join("::") == _1.host ? _1.with(how: :extend, direct: false) : _1 }
       when Prism::CallNode
         receiver = node.receiver
         own = receiver.nil? || receiver.is_a?(Prism::SelfNode)
-        if node.name == :prepend && (own ? !nesting.empty? : CONSTANT.match?(receiver&.slice.to_s))
+        if Outline::MIXERS.include?(node.name) && (own ? !nesting.empty? : CONSTANT.match?(receiver&.slice.to_s))
           host = own ? nesting.join("::") : last(receiver&.slice.to_s)
-          found = (node.arguments&.arguments || []).filter_map { Prepend.new(host:, mixed: last(_1.slice), direct: own && body) if CONSTANT.match?(_1.slice) }
+          found = (node.arguments&.arguments || []).filter_map { Mixin.new(host:, mixed: last(_1.slice), how: node.name, direct: own && body && node.name == :prepend) if CONSTANT.match?(_1.slice) }
         end
       end
-      found + node.compact_child_nodes.flat_map { prepends_in(_1, nesting, false) }
+      found + node.compact_child_nodes.flat_map { mixins_in(_1, nesting, false) }
+    end
+
+    # The classes whose superclass is a struct made where they are opened, each
+    # with that call as written.
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    #: (Prism::Node, Array[String]) -> Array[[String, String]]
+    def structs_in(node, nesting)
+      found = [] #: Array[[String, String]]
+      nesting = within(node, nesting) if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+      if node.is_a?(Prism::ClassNode) && (parent = node.superclass&.slice) && parent.match?(/\b(?:Struct\.new|Data\.define)\b/)
+        found << [nesting.join("::"), parent]
+      end
+      found + node.compact_child_nodes.flat_map { structs_in(_1, nesting) }
+    end
+
+    # The classes and modules that the text opens, at any depth.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs nesting: Array[String]
+    #: (String, Prism::Node, Array[String]) -> Array[Space]
+    def opened_in(path, node, nesting)
+      found = [] #: Array[Space]
+      if node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)
+        nesting = within(node, nesting)
+        parent = node.superclass if node.is_a?(Prism::ClassNode)
+        name = nesting.join("::")
+        defined = Set.new #: Set[[String, bool]]
+        queue = [[node.body, false]] #: Array[[Prism::Node?, bool]]
+        while (entry = queue.pop)
+          each, singleton = entry
+          case each
+          when nil, Prism::ClassNode, Prism::ModuleNode then next
+          when Prism::SingletonClassNode then singleton = true
+          when Prism::DefNode then defined << [each.name.to_s, singleton || !each.receiver.nil?]
+          end
+          each.compact_child_nodes.each { queue << [_1, singleton] }
+        end
+        found << Space.new(name:, path:, parents: parent ? [last(parent.slice)] : [], mixins: mixins_in(node, nesting[0...-1] || [], false).select { _1.host == name }.map(&:mixed), defined:)
+      end
+      found + node.compact_child_nodes.flat_map { opened_in(path, _1, nesting) }
     end
 
     # Whether a call that mixes modules in takes one that no constant names.

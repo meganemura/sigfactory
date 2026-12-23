@@ -104,6 +104,9 @@ module Sigfactory
       # Where a text takes the method as an object, which it can then run on
       # an object without the module.
       :taken, #: String?
+      # What stands above the method, where its `super` looks, and the checker
+      # does not see.
+      :over, #: String?
       # The members of family that may answer ahead of this method on an
       # object that has it, in place of it: a class below, or a module mixed
       # in ahead. The others stand behind it wherever both are.
@@ -120,9 +123,10 @@ module Sigfactory
       # @rbs library: String?
       # @rbs replaced: String?
       # @rbs taken: String?
+      # @rbs over: String?
       # @rbs ahead: Array[String]
-      #: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?replaced: String?, ?taken: String?, ?ahead: Array[String]) -> void
-      def initialize(owner:, name:, singleton:, overloaded:, declared:, family:, library:, replaced: nil, taken: nil, ahead: family) = super
+      #: (owner: String, name: String, singleton: bool, overloaded: bool, declared: bool, family: Array[String], library: String?, ?replaced: String?, ?taken: String?, ?over: String?, ?ahead: Array[String]) -> void
+      def initialize(owner:, name:, singleton:, overloaded:, declared:, family:, library:, replaced: nil, taken: nil, over: nil, ahead: family) = super
     end
 
     # A method that Active Support's delegate makes: on owner, name calls
@@ -279,8 +283,10 @@ module Sigfactory
     # ends in Kernel's raise.
     # @rbs raising: Array[String]
     # @rbs supers: Array[String]
-    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?selfs: bool, ?raising: Array[String], ?supers: Array[String]) -> Array[Decision]
-    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, writers: Set.new, away: [], selfs: false, raising: [], supers: [])
+    # @rbs under: Array[String]
+    # @rbs early: Array[String]
+    #: (Array[Method], Array[Result], ?in_blocks: Array[String], ?unfollowed: Array[String], ?loose: Array[String], ?memos: Hash[[String, String], [String, String]], ?readers: Hash[[String, String], String], ?variables: Array[Variable], ?forwards: Hash[[String, String], [String, String]], ?unforwarded: Hash[[String, String], String], ?class_forwards: Hash[[String, String], [String, String]], ?class_unforwarded: Hash[[String, String], String], ?delegations: Array[Delegation], ?undelegated: String?, ?nil_answers: Set[String], ?written: Hash[[String, String], String], ?aliases: Hash[[String, String, bool], String], ?writers: Set[[String, String, bool]], ?away: Array[String], ?selfs: bool, ?raising: Array[String], ?supers: Array[String], ?under: Array[String], ?early: Array[String]) -> Array[Decision]
+    def self.decide(methods, results, in_blocks: [], unfollowed: [], loose: [], memos: {}, readers: {}, variables: [], forwards: {}, unforwarded: {}, class_forwards: {}, class_unforwarded: {}, delegations: [], undelegated: nil, nil_answers: Set.new, written: {}, aliases: {}, writers: Set.new, away: [], selfs: false, raising: [], supers: [], under: [], early: [])
       read = results.group_by { [_1.owner, _1.name, _1.singleton] }
       held = variables.to_h { [[_1.owner, _1.name], _1] } #: Hash[[String, String], Variable]
       blocks = in_blocks.to_set
@@ -288,16 +294,19 @@ module Sigfactory
       partial = loose.to_set
       turned = away.to_set
       above = supers.to_set
+      below = under.to_set
+      soon = early.to_set
       decided = methods.filter_map do |method|
         next if method.declared || method.overloaded || (method.name == "initialize" && !method.singleton)
 
-        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, loose: partial, memos:, writers:, away: turned, selfs:, supers: above)
+        type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, loose: partial, memos:, writers:, away: turned, selfs:, supers: above, under: below, early: soon)
         [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false)]
       end #: Array[[Method, Decision]]
       own = decided.map(&:last)
       asked = methods.to_h { [[_1.owner, _1.name, _1.singleton], _1] } #: Hash[[String, String, bool], Method]
       endless = raising.to_set
-      stops = results.select { endless.include?("#{_1.path}:#{_1.line}") && _1.body == "bot" && _1.returns.empty? }.to_set { [_1.owner.to_s, _1.name, _1.singleton] } #: Set[[String, String, bool]]
+      stopping = asked.each_value.select { _1.replaced.nil? && _1.taken.nil? }.to_set { [_1.owner, _1.name, _1.singleton] } #: Set[[String, String, bool]]
+      stops = results.select { endless.include?("#{_1.path}:#{_1.line}") && _1.body == "bot" && _1.returns.empty? }.to_set { [_1.owner.to_s, _1.name, _1.singleton] } & stopping #: Set[[String, String, bool]]
       given = own_types(own)
       kept = own.map { answered(_1, given, asked, stops) }
       return kept if forwards.empty? && unforwarded.empty? && class_forwards.empty? && class_unforwarded.empty? && delegations.empty? && aliases.empty?
@@ -384,7 +393,8 @@ module Sigfactory
     # method from the type of the receiver, and Ruby finds that one or one
     # ahead of it from the object. A method behind it answers through
     # `super` alone, where the checker finds that one itself. A body that
-    # always raises gives no value, so it adds none (stops).
+    # always raises gives no value, so it adds none (stops), unless a body
+    # that no namespace lists may answer in its place.
     # @rbs decision: Decision
     # @rbs types: Hash[[String, String, bool], String?]
     # @rbs methods: Hash[[String, String, bool], Method]
@@ -521,8 +531,10 @@ module Sigfactory
     # @rbs away: Set[String]
     # @rbs selfs: bool
     # @rbs supers: Set[String]
-    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?writers: Set[[String, String, bool]], ?away: Set[String], ?selfs: bool, ?supers: Set[String]) -> [String?, String?]
-    def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, memos: {}, writers: Set.new, away: Set.new, selfs: false, supers: Set.new)
+    # @rbs under: Set[String]
+    # @rbs early: Set[String]
+    #: (Method, Array[Result], Set[String], ?readers: Hash[[String, String], String], ?variables: Hash[[String, String], Variable], ?unfollowed: Set[String], ?loose: Set[String], ?memos: Hash[[String, String], [String, String]], ?writers: Set[[String, String, bool]], ?away: Set[String], ?selfs: bool, ?supers: Set[String], ?under: Set[String], ?early: Set[String]) -> [String?, String?]
+    def self.verdict(method, defs, blocks, readers: {}, variables: {}, unfollowed: Set.new, loose: Set.new, memos: {}, writers: Set.new, away: Set.new, selfs: false, supers: Set.new, under: Set.new, early: Set.new)
       left = "so sigfactory leaves its result untyped"
       return [nil, "#{method.replaced} may answer it in a class below, #{left}"] if method.replaced
       return [nil, "#{method.taken} takes it as an object and may run it on an object without the module, #{left}"] if method.taken
@@ -536,6 +548,12 @@ module Sigfactory
       return [nil, "it is defined in a block at #{place}, which Ruby may run more than once or never, #{left}"] if blocks.include?(place)
       if method.library && supers.include?(place)
         return [nil, "its `super` at #{place} runs the method of the class that includes the module, which the checker reads as #{method.library}#{method.singleton ? "." : "#"}#{method.name}, #{left}"]
+      end
+      if early.include?(place) && (method.library || !method.family.empty?)
+        return [nil, "a statement above the def at #{place} may call it before Ruby reads the def, #{left}"]
+      end
+      if method.over && under.include?(place)
+        return [nil, "its `super` at #{place} may run a body the checker does not read (#{method.over}), #{left}"]
       end
       # The checker keeps a local at the type of its first write past a
       # write in a block, a loop, a rescue, or an ensure, without a word, so

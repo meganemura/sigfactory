@@ -146,12 +146,39 @@ module Sigfactory
     # : (String) -> Array[[Integer, Array[String]]]
     def self.opened_in_blocks: (String) -> Array[[ Integer, Array[String] ]]
 
+    # The lines of the defs in the body of a class that call `super`.
+    # @rbs text: String
+    # : (String) -> Array[Integer]
+    def self.class_supers: (String) -> Array[Integer]
+
+    # The lines of the defs that stand below a `return` at the top of the
+    # text, which may keep Ruby from reading them.
+    # @rbs text: String
+    # : (String) -> Array[Integer]
+    def self.after_return: (String) -> Array[Integer]
+
+    # The lines of the defs that stand below a statement of the same body
+    # that already makes an object of the class, as `EMPTY = new` does, or
+    # that calls the method on self. Until Ruby reads the def, the method of
+    # the name above it answers.
+    # @rbs text: String
+    # : (String) -> Array[Integer]
+    def self.called_early: (String) -> Array[Integer]
+
+    # The calls on a class that give an object of it.
+    MAKING: Set[Symbol]
+
     # The lines of the defs in the body of a module that call `super`. The
     # checker looks for the next method above Object, as it knows no class
     # that includes the module, while Ruby runs the one of that class.
     # @rbs text: String
     # : (String) -> Array[Integer]
     def self.module_supers: (String) -> Array[Integer]
+
+    # @rbs text: String
+    # @rbs kind: Class
+    # : (String, Class) -> Array[Integer]
+    def self.supers_in: (String, Class) -> Array[Integer]
 
     # The names a constant may have as written in the classes and modules
     # of nesting, innermost first.

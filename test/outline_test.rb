@@ -1028,4 +1028,18 @@ end
       assert_empty Sigfactory::Outline.calls("class Depot\n#{body}\nend", names), body
     end
   end
+
+  def test_the_defs_that_ruby_may_read_late_or_never
+    assert_equal [3], Sigfactory::Outline.after_return("def one = 1\nreturn if big\ndef two = 2\n")
+    assert_empty Sigfactory::Outline.after_return("def one\n  return 1\nend\ndef two = 2\n")
+    early = ->(body) { Sigfactory::Outline.called_early("class Box\n#{body}\ndef title = 1\nend") }
+    ["EMPTY = new", "EMPTY = Box.new(1)", "EMPTY = title", "ALL = [1].map { self.new(_1) }"].each { assert_equal [3], early.(_1), _1 }
+    ["EMPTY = Tag.new", "EMPTY = 1", "def self.make = new"].each { assert_empty early.(_1), _1 }
+  end
+
+  def test_the_defs_of_a_class_that_call_super
+    text = "class Box\n  def a = super\n  def b = 1\n  def self.c = super()\nend\nmodule Loud\n  def d = super\nend\n"
+    assert_equal [2, 4], Sigfactory::Outline.class_supers(text)
+    assert_equal [7], Sigfactory::Outline.module_supers(text)
+  end
 end

@@ -218,12 +218,85 @@ module Sigfactory
       found.sort_by(&:first)
     end
 
+    # The lines of the defs in the body of a class that call `super`.
+    # @rbs text: String
+    #: (String) -> Array[Integer]
+    def self.class_supers(text) = supers_in(text, Prism::ClassNode)
+
+    # The lines of the defs that stand below a `return` at the top of the
+    # text, which may keep Ruby from reading them.
+    # @rbs text: String
+    #: (String) -> Array[Integer]
+    def self.after_return(text)
+      return [] unless text.match?(/^\s*return\b/)
+
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      lines = [] #: Array[Integer]
+      ended = false
+      result.value.statements.body.each do |statement|
+        queue = [statement] #: Array[Prism::Node]
+        while (node = queue.pop)
+          lines << node.location.start_line if ended && node.is_a?(Prism::DefNode)
+          ends = true if node.is_a?(Prism::ReturnNode)
+          queue.concat(node.compact_child_nodes) unless !ended && (node.is_a?(Prism::DefNode) || node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode))
+        end
+        ended ||= ends || false
+      end
+      lines.sort
+    end
+
+    # The lines of the defs that stand below a statement of the same body
+    # that already makes an object of the class, as `EMPTY = new` does, or
+    # that calls the method on self. Until Ruby reads the def, the method of
+    # the name above it answers.
+    # @rbs text: String
+    #: (String) -> Array[Integer]
+    def self.called_early(text)
+      result = Prism.parse(text)
+      return [] unless result.success?
+
+      lines = [] #: Array[Integer]
+      queue = [result.value] #: Array[Prism::Node]
+      while (node = queue.pop)
+        queue.concat(node.compact_child_nodes)
+        next unless (node.is_a?(Prism::ClassNode) || node.is_a?(Prism::ModuleNode)) && (body = node.body).is_a?(Prism::StatementsNode)
+
+        name = node.constant_path.slice.split("::").last
+        called = Set.new #: Set[Symbol]
+        body.body.each do |statement|
+          inner = [statement] #: Array[Prism::Node]
+          while (each = inner.pop)
+            case each
+            when Prism::DefNode
+              lines << each.location.start_line if called.include?(each.name) || called.intersect?(MAKING)
+              next
+            when Prism::CallNode
+              on = each.receiver
+              called << each.name if on.nil? || on.is_a?(Prism::SelfNode) || on.slice.split("::").last == name
+            end
+            inner.concat(each.compact_child_nodes)
+          end
+        end
+      end
+      lines.sort
+    end
+
+    # The calls on a class that give an object of it.
+    MAKING = %i[new allocate instance].to_set.freeze #: Set[Symbol]
+
     # The lines of the defs in the body of a module that call `super`. The
     # checker looks for the next method above Object, as it knows no class
     # that includes the module, while Ruby runs the one of that class.
     # @rbs text: String
     #: (String) -> Array[Integer]
-    def self.module_supers(text)
+    def self.module_supers(text) = supers_in(text, Prism::ModuleNode)
+
+    # @rbs text: String
+    # @rbs kind: Class
+    #: (String, Class) -> Array[Integer]
+    def self.supers_in(text, kind)
       return [] unless text.match?(/\bsuper\b/)
 
       result = Prism.parse(text)
@@ -234,8 +307,7 @@ module Sigfactory
       while (entry = queue.pop)
         node, in_module, line = entry
         case node
-        when Prism::ModuleNode then in_module = true
-        when Prism::ClassNode then in_module = false
+        when Prism::ModuleNode, Prism::ClassNode then in_module = node.is_a?(kind)
         when Prism::DefNode then line = in_module ? node.location.start_line : nil
         when Prism::SuperNode, Prism::ForwardingSuperNode then found << line if line
         end

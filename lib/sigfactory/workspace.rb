@@ -3159,7 +3159,11 @@ module Sigfactory
       in_blocks = checked.flat_map { |path| Outline.block_defs(File.read(File.join(@root, path), encoding: "UTF-8"), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
       raising = raising_defs(checked, facts, writer)
       supers = checked.flat_map { |path| Outline.module_supers(File.read(File.join(@root, path), encoding: "UTF-8")).map { "#{path}:#{_1}" } }
-      in_blocks -= made_in_blocks(checked, facts, declared) unless in_blocks.empty?
+      under = checked.flat_map { |path| Outline.class_supers(File.read(File.join(@root, path), encoding: "UTF-8")).map { "#{path}:#{_1}" } }
+      called_early = checked.flat_map { |path| Outline.called_early(File.read(File.join(@root, path), encoding: "UTF-8")).map { "#{path}:#{_1}" } }
+      # In a plain project no boot says which classes Ruby or a gem holds.
+      in_blocks -= made_in_blocks(checked, facts, declared) unless in_blocks.empty? || plain?
+      in_blocks |= checked.flat_map { |path| Outline.after_return(File.read(File.join(@root, path), encoding: "UTF-8")).map { "#{path}:#{_1}" } }
       # The checker keeps a local at the type of its first write past a
       # write it does not follow (Reassigned): the defs that read one stay
       # untyped, and so does a value written or passed on a line that reads
@@ -3471,7 +3475,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         variables = Workspace.set_writes(variables, unshown, related, by: "the writer that a call makes")
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules)
         found = Results::Decisions.new(
-          methods: Results.decide(methods, results, away: away, selfs: ENV["SIGFACTORY_SELF_RESULTS"] == "1", in_blocks: in_blocks, raising: raising, supers: supers, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
+          methods: Results.decide(methods, results, away: away, selfs: ENV["SIGFACTORY_SELF_RESULTS"] == "1", in_blocks: in_blocks, raising: raising, supers: supers, under: under, early: called_early, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
                                    writers: kept_arguments) +
