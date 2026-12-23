@@ -111,7 +111,7 @@ RBS
       assert_equal 0, status, err
       # initialize's base settles in the first round, @base in the second,
       # and scaled's value in the third; the fourth changes nothing.
-      assert_includes out, "and 7 parameters from their calls, in 4 rounds"
+      assert_includes out, "and 10 parameters from their calls, in 4 rounds"
 
       tally = File.read(File.join(dir, "sig/sigfactory/tally.rbs"))
       assert_equal "def initialize: (::Integer base, ?::Integer step) ?{ (?) -> untyped } -> void", line_of(tally, "initialize")
@@ -119,7 +119,8 @@ RBS
       assert_equal "private def counted_by: (::Integer count) ?{ (?) -> untyped } -> ::Integer", line_of(tally, "counted_by")
       assert_equal "private def padded: [Value] (Value value) ?{ (?) -> untyped } -> Value", line_of(tally, "padded")
       assert_equal "private def unused: [Value] (Value value) ?{ (?) -> untyped } -> Value", line_of(tally, "unused")
-      assert_match(/\(\?untyped \w+\)/, line_of(tally, "defaulted"))
+      # A default that is a literal is a value like the ones the calls pass.
+      assert_match(/\(\?::Integer width\)/, line_of(tally, "defaulted"))
       assert_includes tally, "  @base: ::Integer\n"
       hopper = File.read(File.join(dir, "sig/sigfactory/hopper.rbs"))
       # `send(name)` passes nothing, so it raises on hop before its body.
@@ -132,11 +133,7 @@ RBS
 
       status, out, err = Shop.sigfactory(dir, "untyped", "--all")
       assert_equal 0, status, err
-      left = "so sigfactory leaves its parameters untyped"
-      [
-        "Fault parameter detail of method initialize: Fault inherits from StandardError, whose code may build it, #{left}",
-        "Tally parameter width of method defaulted: the call at app/models/tally.rb:15 leaves it to its default, so sigfactory leaves it untyped"
-      ].each { assert_includes out, _1 }
+      assert_includes out, "Fault parameter detail of method initialize: Fault inherits from StandardError, whose code may build it, so sigfactory leaves its parameters untyped"
       # `[Value] (Value) -> Value` says what these take, whoever calls them.
       %w[hooked hop padded unused].each { refute_includes out, "parameter value of method #{_1}:" }
     end
