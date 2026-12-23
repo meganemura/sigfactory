@@ -90,7 +90,7 @@ module Sigfactory
     # is run as code, or of one given to ERB, nil where the text does not
     # give the string. A "partly" name
     # is one of which the text gives the start and the end, with a null
-    # character where the rest stands. An "affix" is a word of AFFIXES.
+    # character where the rest stands. An "affix" is a word of Elsewhere::AFFIXES.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -469,32 +469,20 @@ module Sigfactory
       "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty? && loose(method, by_name).empty?
     end
 
-    # The names that Rails joins for a method of a callback object: the kind
-    # and the name of the callback, in the order that its `scope:` gives.
-    CALLBACK = /(?:\A|_)(?:before|after|around)(?:_|\z)/ #: Regexp
-
-    # The macros of Active Model that say what stands around `attribute` in
-    # the name of the method that answers for each attribute.
-    AFFIXES = %w[attribute_method_prefix attribute_method_suffix attribute_method_affix].freeze #: Array[String]
-
     # Why a library may run the method by a name that it joins, so that no
-    # text holds the name: a writer (`send("#{name}=", value)`, as Rails does
-    # for the parts of a date and for a token), a method of a callback object,
-    # or one that a prefix or a suffix makes of `attribute`. The first two
-    # pass one value.
+    # text holds the name (Elsewhere.joined).
     # @rbs method: Method
     # @rbs names: Array[Name]
     #: (Method, Array[Name]) -> String?
     def self.joined(method, names)
       bare = called_as(method)
-      if binds?(method, 1, [])
-        return "a library may join the name #{bare} and hand it a value" if bare.match?(/\A\w+=\z/)
-        return "Rails may run #{bare} on an object given as a callback" if bare.match?(CALLBACK)
+      case Elsewhere.joined(bare)
+      when :writer then "a library may join the name #{bare} and hand it a value" if binds?(method, 1, [])
+      when :callback then "Rails may run #{bare} on an object given as a callback" if binds?(method, 1, [])
+      when :affix
+        affix = names.find { _1.how == "affix" }
+        affix && "the prefix or suffix of attribute methods at #{affix.path}:#{affix.line} may make the name #{bare}"
       end
-      return unless bare.include?("attribute")
-
-      affix = names.find { _1.how == "affix" }
-      affix && "the prefix or suffix of attribute methods at #{affix.path}:#{affix.line} may make the name #{bare}"
     end
     private_class_method :joined
 
@@ -990,10 +978,11 @@ module Sigfactory
       # The macro that takes the name may stand in any class, since a hash or
       # a call can hand it on.
       found + Elsewhere.handlers(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) } +
+        ComputedNames.runs(tree).map { |node, passes| Name.new(path: path, line: node.location.start_line, owner: nil, name: nil, how: "loose", passes: passes, around: []) } +
         affixes(path, text)
     end
 
-    # The words of AFFIXES that a text holds. They count in a file that the
+    # The words of Elsewhere::AFFIXES that a text holds. They count in a file that the
     # check does not read too.
     # @rbs path: String
     # @rbs text: String
@@ -1002,7 +991,7 @@ module Sigfactory
       return [] unless text.include?("attribute_method_")
 
       text.scrub.each_line.with_index(1).flat_map do |line, at|
-        AFFIXES.select { line.include?(_1) }.map { Name.new(path: path, line: at, owner: nil, name: _1, how: "affix", passes: nil, around: []) }
+        Elsewhere::AFFIXES.select { line.include?(_1) }.map { Name.new(path: path, line: at, owner: nil, name: _1, how: "affix", passes: nil, around: []) }
       end
     end
 
@@ -1087,8 +1076,8 @@ module Sigfactory
           end
         end
         own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-        # An enumerator and a second name run the method that a
-        # later argument names, with what the text does not say.
+        # A second name runs the method that a later argument names, with
+        # what the text does not say.
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "dynamic", passes: nil, around: []) if own && names_later?(node)
         note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil, around: []) }
         found << in_blocks(path, node.location.start_line, owner, node.name.to_s, blocked) if blocked && own
@@ -1224,8 +1213,6 @@ module Sigfactory
     def self.names_later?(node)
       given = node.arguments&.arguments || [] #: Array[Prism::Node]
       plain = ->(part) { part.is_a?(Prism::SymbolNode) || part.is_a?(Prism::StringNode) } #: ^(Prism::Node?) -> bool
-      return given.any? && !plain.(given.first) if ComputedNames::ENUMERATORS.include?(node.name)
-
       node.name == :alias_method && given.any? && !plain.(given[1])
     end
 

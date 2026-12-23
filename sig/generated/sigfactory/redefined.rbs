@@ -728,6 +728,21 @@ module Sigfactory
     # : (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
     def self.counts: (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
 
+    # The counts of arguments that a send of a name the text does not give
+    # passes to the method. The name may be a send or `method`, which takes its
+    # own from the next argument and lets the text say nothing more, unless
+    # what the text gives of the name fits none of those (Elsewhere.ends), or
+    # the next argument is no name.
+    # @rbs given: Array[Prism::Node]
+    # @rbs block: Prism::Node?
+    # : (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
+    def self.sent_counts: (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
+
+    # Whether a literal shows that a value is no name and no code.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.nameless?: (Prism::Node) -> bool
+
     # Whether a def writes the local anywhere, the defaults of its
     # parameters included, which run before its first statement.
     # @rbs definition: Prism::DefNode

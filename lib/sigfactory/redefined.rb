@@ -1297,7 +1297,7 @@ module Sigfactory
       named = Set.new #: Set[String]
       open = Set.new #: Set[Symbol]
       trees.each do |_, tree|
-        return {} if computed_proc?(tree, nil, 0, procs)
+        return {} if computed_proc?(tree, nil, 0, procs) || ComputedNames.runs(tree).any?
 
         nodes = [tree] #: Array[Prism::Node]
         nodes.each do |node|
@@ -1339,7 +1339,7 @@ module Sigfactory
             # An alias of such a name is another way to call it.
             return {} if called == :alias_method && given.size == 2 && Outline.spelled(given.fetch(1)).nil?
 
-            passed << (first.is_a?(Prism::SplatNode) ? nil : counts(given.drop(1), node.block)) if computed && (ClosedWorld::SENDS + LIBRARY_SENDS).include?(called)
+            passed << (first.is_a?(Prism::SplatNode) ? nil : sent_counts(given, node.block)) if computed && (ClosedWorld::SENDS + LIBRARY_SENDS).include?(called)
             # [Pic, :x].inject(name) calls the method on Pic with :x.
             passed << (1..1) if Folds::NAMES.include?(called) && Folds.names(given, node.block).any? { Outline.spelled(_1).nil? }
             # A super in a method of such a name comes to the method above.
@@ -1512,6 +1512,30 @@ module Sigfactory
 
       size = arguments.size
       hash ? (size - 1)..size : size..size
+    end
+
+    # The counts of arguments that a send of a name the text does not give
+    # passes to the method. The name may be a send or `method`, which takes its
+    # own from the next argument and lets the text say nothing more, unless
+    # what the text gives of the name fits none of those (Elsewhere.ends), or
+    # the next argument is no name.
+    # @rbs given: Array[Prism::Node]
+    # @rbs block: Prism::Node?
+    #: (Array[Prism::Node], Prism::Node?) -> Range[Integer]?
+    def self.sent_counts(given, block)
+      name, following = given
+      return counts([], block) if name.nil? || following.nil?
+      return nil unless nameless?(following) || Elsewhere.ends(name)
+
+      counts(given.drop(1), block)
+    end
+
+    # Whether a literal shows that a value is no name and no code.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.nameless?(node)
+      [Prism::IntegerNode, Prism::FloatNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode, Prism::SelfNode, Prism::ArrayNode, Prism::HashNode, Prism::KeywordHashNode,
+       Prism::LambdaNode, Prism::RangeNode, Prism::RegularExpressionNode, Prism::InterpolatedRegularExpressionNode].any? { node.is_a?(_1) }
     end
 
     # Whether a def writes the local anywhere, the defaults of its
@@ -3850,3 +3874,7 @@ end
     end
   end
 end
+
+# Both read this file's module, so they come after it.
+require_relative "computed_names"
+require_relative "elsewhere"

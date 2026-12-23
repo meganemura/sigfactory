@@ -140,6 +140,28 @@ module Sigfactory
       [head, tail] unless TAKES.any? { |name| ends?([head, tail], name.to_s) }
     end
 
+    # The names that Rails joins for a method of a callback object: the kind
+    # and the name of the callback, in the order that its `scope:` gives.
+    CALLBACK = /(?:\A|_)(?:before|after|around)(?:_|\z)/ #: Regexp
+
+    # The macros of Active Model that say what stands around `attribute` in
+    # the name of the method that answers for each attribute.
+    AFFIXES = %w[attribute_method_prefix attribute_method_suffix attribute_method_affix].freeze #: Array[String]
+
+    # How a library may join a name, so that no text holds it: a writer
+    # (`send("#{name}=", value)`, as Rails does for the parts of a date and for
+    # a token), a method of a callback object, or, where a text calls one of
+    # AFFIXES, one that a prefix or a suffix makes of `attribute`. The first
+    # two pass one value.
+    # @rbs name: String
+    #: (String) -> Symbol?
+    def self.joined(name)
+      return :writer if name.match?(/\A\w+=\z/)
+      return :callback if name.match?(CALLBACK)
+
+      :affix if name.include?("attribute")
+    end
+
     # The keys under which a macro of Rails takes the name of a method that it
     # calls with an argument: `rescue_from Lost, with: name`,
     # `validates :title, with: name`, `has_many :rows, before_add: name`,
@@ -376,6 +398,7 @@ module Sigfactory
       # by a name the text does not give.
       by_value = ComputedNames.new(Set.new, Set.new).places(root).first
       @private_calls[nil] ||= "#{path}:#{by_value.first.location.start_line}" if by_value
+      ComputedNames.runs(root).each { |node, count| @private_calls[count] ||= "#{path}:#{node.location.start_line}" }
       handler = Elsewhere.handlers(root).first
       @private_calls[nil] ||= "#{path}:#{handler.location.start_line}" if handler
       left = [root] #: Array[Prism::Node]
