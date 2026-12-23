@@ -858,4 +858,22 @@ end
     [["build_keeper", secret], ["authenticate_pin", nested], ["pack", nested]].each { |name, names| assert_nil typed.(name, names), name }
     ["crate_path", "build_keeper"].each { assert_equal({ "item" => "::Integer" }, decide(method(_1), [call(_1, reached: ["::Crate##{_1}"])], nested)) }
   end
+
+  # RSpec joins `heavy?` from be_heavy, so no text holds the name.
+  def test_a_matcher_of_rspec_opens_the_predicate_it_calls
+    why = lambda do |name, text, required: true|
+      method = method(name, [parameter(required ? "req" : "opt", "item")])
+      P.public_opening(method, { name => [call(name, reached: ["::Crate##{name}"])] }, [], P.names_in("spec/crate_spec.rb", text))
+    end
+    ["be_heavy(\"x\")", "be_heavy \"x\"", "be_a_heavy(1)", "be_an_heavy(1)", "to(be_heavy(\n1))", "be_heavy(*all)", "define_negated_matcher(:be_light, :be_heavy)", "send(\"be_heavy\", 1)"].each do |text|
+      assert_match(%r{\Aa matcher at spec/crate_spec.rb:1 may run heavy\?}, why.("heavy?", text).to_s, text)
+    end
+    assert_match(/may run weighs\?/, why.("weighs?", "be_weigh(1)").to_s)
+    assert_match(/may run has_lid\?/, why.("has_lid?", "have_lid(1)").to_s)
+    ["to be_heavy", "to(be_heavy)", "be_heavy.and(be_light)"].each do |text|
+      assert_nil why.("heavy?", text), text
+      assert_match(/may run heavy\?/, why.("heavy?", text, required: false).to_s, text)
+    end
+    assert_nil why.("lid?", "have_lid(1)")
+  end
 end

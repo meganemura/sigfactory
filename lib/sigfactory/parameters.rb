@@ -15,6 +15,7 @@ require_relative "results"
 require_relative "placed_arguments"
 require_relative "ruby_calls"
 require_relative "settled_sends"
+require_relative "specs"
 
 module Sigfactory
   # The parameter types of the app's own private methods and of each
@@ -111,6 +112,8 @@ module Sigfactory
     # give the string. A "partly" name
     # is one of which the text gives the start and the end, with a null
     # character where the rest stands. An "affix" is a word of Elsewhere::JOINERS.
+    # A "matcher" name is a predicate that a matcher of RSpec calls on the
+    # value it is given, with what the matcher takes.
     # A "builds" name is the string "new" where the call may run it as a
     # method: the word is a value of many a hash and comparison, so no other
     # string of it counts. An "again" name is a call of initialize written
@@ -586,6 +589,9 @@ module Sigfactory
       bare = called_as(method)
       takes = binds?(method, 1, [])
       word = ->(words) { names.find { _1.how == "affix" && words.include?(_1.name) } }
+      matcher = names.find { _1.how == "matcher" && _1.name == bare && accepts?(method, _1.passes) }
+      return "a matcher at #{matcher.path}:#{matcher.line} may run #{bare}" if matcher && open
+
       Elsewhere.joined(bare).each do |how|
         case how
         when :writer then return "a library may join the name #{bare} and hand it a value" if takes
@@ -1210,16 +1216,27 @@ module Sigfactory
         affixes(path, text)
     end
 
-    # The words of Elsewhere::JOINERS that a text holds. They count in a file that the
-    # check does not read too.
+    # The names that a library joins from what a text holds, which count in a
+    # file that the check does not read too: the words of Elsewhere::JOINERS,
+    # and the predicate of each matcher of RSpec, as `heavy?` of `be_heavy(1)`
+    # and `has_lid?` of `have_lid(1)`. The word is enough, since an alias or a
+    # string may name the matcher as well; it passes nothing only where the
+    # text goes on with no argument.
     # @rbs path: String
     # @rbs text: String
     #: (String, String) -> Array[Name]
     def self.affixes(path, text)
-      return [] unless text.match?(/attribute_method_|#{Elsewhere::NESTED}|#{Elsewhere::SECRET}/o)
+      return [] unless text.match?(/attribute_method_|#{Elsewhere::NESTED}|#{Elsewhere::SECRET}|\b(?:be|have)_/o)
 
       text.scrub.each_line.with_index(1).flat_map do |line, at|
-        Elsewhere::JOINERS.select { line.include?(_1) }.map { Name.new(path: path, line: at, owner: nil, name: _1, how: "affix", passes: nil, around: []) }
+        words = Elsewhere::JOINERS.select { line.include?(_1) }.map { [_1, "affix", nil] } #: Array[[String, String, Integer?]]
+        line.scan(/[:"']?\b(?:be|have)_\w+/) do |word|
+          ended = Regexp.last_match&.post_match.to_s.match?(/\A\s*(?:[).,;}]|\z)/)
+          name = word.to_s.delete("^a-zA-Z0-9_")
+          passes = 0 if ended && name == word
+          Specs.predicates(name)&.each { words << [_1, "matcher", passes] }
+        end
+        words.map { |name, how, passes| Name.new(path: path, line: at, owner: nil, name:, how:, passes:, around: []) }
       end
     end
 
