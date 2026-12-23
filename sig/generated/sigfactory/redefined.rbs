@@ -180,7 +180,7 @@ module Sigfactory
     def self.modules_in: (Prism::Node, ?String?, ?[ Set[String], Set[String] ]) -> [ Set[String], Set[String] ]
 
     # The full names of the classes that the texts open and whose objects are
-    # neither classes nor modules.
+    # neither classes nor modules, as the texts or the booted app show.
     # @rbs trees: Array[Prism::Node]
     # : (Array[Prism::Node]) -> Set[String]
     def self.plain_classes: (Array[Prism::Node]) -> Set[String]
@@ -255,6 +255,9 @@ module Sigfactory
     # @rbs instance: bool
     # @rbs own: Array[String]?
     # @rbs space: String
+    # held says that the namespace around may have another name than the
+    # one its header gives (HeldConstants).
+    # @rbs held: bool
     class Scope < Data
       attr_reader nesting(): untyped
 
@@ -270,12 +273,14 @@ module Sigfactory
 
       attr_reader space(): untyped
 
-      def self.new: (untyped nesting, untyped singleton, untyped settled, untyped bound, untyped instance, untyped own, untyped space) -> instance
-                  | (nesting: untyped, singleton: untyped, settled: untyped, bound: untyped, instance: untyped, own: untyped, space: untyped) -> instance
+      attr_reader held(): untyped
 
-      def self.members: () -> [ :nesting, :singleton, :settled, :bound, :instance, :own, :space ]
+      def self.new: (untyped nesting, untyped singleton, untyped settled, untyped bound, untyped instance, untyped own, untyped space, untyped held) -> instance
+                  | (nesting: untyped, singleton: untyped, settled: untyped, bound: untyped, instance: untyped, own: untyped, space: untyped, held: untyped) -> instance
 
-      def members: () -> [ :nesting, :singleton, :settled, :bound, :instance, :own, :space ]
+      def self.members: () -> [ :nesting, :singleton, :settled, :bound, :instance, :own, :space, :held ]
+
+      def members: () -> [ :nesting, :singleton, :settled, :bound, :instance, :own, :space, :held ]
     end
 
     # What may set a local of a def or a block before a read of it: the
@@ -949,6 +954,10 @@ module Sigfactory
       # The calls that run their block on the class they are called on.
       CLASS_BODIES: Array[Symbol]
 
+      @busy: Set[String]
+
+      @mixing_any: bool
+
       @unknown_into: Set[String]
 
       @mixed_into: Hash[String, Array[Array[String]]]
@@ -973,10 +982,6 @@ module Sigfactory
 
       @below: Hash[String, Array[String]]
 
-      @mixing_any: bool
-
-      @busy: Set[String]
-
       @assigned_any: bool
 
       @strays: Array[Array[String]]
@@ -996,6 +1001,17 @@ module Sigfactory
       @bodies: Hash[Prism::Node, String]
 
       @listed: Hash[Prism::Node, Array[String]]
+
+      @classes: Set[String]
+
+      @supers: Hash[String, Array[String]]
+
+      @held: HeldConstants
+
+      @renamed: bool
+
+      # The constants that may stand for a class or module of another name.
+      attr_reader held: HeldConstants
 
       # @rbs trees: Array[Prism::Node]
       # @rbs handed: Hash[Prism::Node, Array[String]]
@@ -1062,6 +1078,17 @@ module Sigfactory
       # : (String) -> bool
       def module_like?: (String) -> bool
 
+      # Classes of Ruby's own whose objects are no modules.
+      OBJECTS: Set[String]
+
+      # Whether each class above this one is known: Ruby's own, one that the
+      # booted app holds, or one of the texts under its own name. A class of a
+      # library that no one names may be below Module.
+      # @rbs name: String
+      # @rbs seen: Set[String]
+      # : (String, ?Set[String]) -> bool
+      def shown?: (String, ?Set[String]) -> bool
+
       # Whether an instance of one of the owners may answer a missing name.
       # @rbs owners: Array[String]?
       # : (Array[String]?) -> bool
@@ -1095,6 +1122,18 @@ module Sigfactory
       # @rbs nesting: Array[String]
       # : (Prism::CallNode, Array[String]) -> void
       def mix: (Prism::CallNode, Array[String]) -> void
+
+      # The constant that a node writes, nil where it is none or may stand
+      # for a class or module of another name.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> String?
+      def module_name: (Prism::Node) -> String?
+
+      # Whether a class or module body may open one of another name.
+      # @rbs name: String
+      # @rbs nesting: Array[String]
+      # : (String, Array[String]) -> bool
+      def renamed?: (String, Array[String]) -> bool
 
       # The calls of a module's body that give it no method the walk does not
       # read.
@@ -1132,6 +1171,13 @@ module Sigfactory
       # @rbs mixing: Hash[String, Array[String]]
       # : (Prism::Node, Array[String], Hash[String, Array[String]], Set[String], Hash[String, Array[String]]) -> void
       def read: (Prism::Node, Array[String], Hash[String, Array[String]], Set[String], Hash[String, Array[String]]) -> void
+
+      # The classes that a superclass may be. One the text does not name may
+      # be any, Module among them.
+      # @rbs superclass: Prism::Node
+      # @rbs nesting: Array[String]
+      # : (Prism::Node, Array[String]) -> Array[String]
+      def above: (Prism::Node, Array[String]) -> Array[String]
 
       # Notes what the receiver of a call that stands right in a block
       # holds: self in `Box.class_eval do include(Lid) end`, and the

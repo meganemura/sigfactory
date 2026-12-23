@@ -5,6 +5,7 @@ require_relative "literal"
 require "prism"
 require_relative "closed_world"
 require_relative "folds"
+require_relative "held_constants"
 require_relative "outline"
 require_relative "ruby_calls"
 require "set"
@@ -336,7 +337,7 @@ module Sigfactory
     end
 
     # The full names of the classes that the texts open and whose objects are
-    # neither classes nor modules.
+    # neither classes nor modules, as the texts or the booted app show.
     # @rbs trees: Array[Prism::Node]
     #: (Array[Prism::Node]) -> Set[String]
     def self.plain_classes(trees)
@@ -351,7 +352,7 @@ module Sigfactory
         node.compact_child_nodes.each { pending << [_1, nesting] }
       end
       hierarchy = Hierarchy.new(trees)
-      found.reject { hierarchy.module_like?(_1) }.to_set
+      found.select { !hierarchy.module_like?(_1) && hierarchy.shown?(_1) }.to_set
     end
 
     # The byte ranges of a text whose code a call may run on another self
@@ -406,7 +407,10 @@ module Sigfactory
     # @rbs instance: bool
     # @rbs own: Array[String]?
     # @rbs space: String
-    Scope = Data.define(:nesting, :singleton, :settled, :bound, :instance, :own, :space)
+    # held says that the namespace around may have another name than the
+    # one its header gives (HeldConstants).
+    # @rbs held: bool
+    Scope = Data.define(:nesting, :singleton, :settled, :bound, :instance, :own, :space, :held)
 
     # What may set a local of a def or a block before a read of it: the
     # nodes that run code there (exposures), the places of its statements,
@@ -513,7 +517,7 @@ module Sigfactory
         found = runners(trees, templates, aliases:, procs:)
         pairs = [] #: Array[[Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String]]
         prepends = []
-        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, interpolated, handed).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object")) }
+        trees.each { |path, tree| Walk.new(path, tables, found, hierarchy, nil, aliases, pairs, prepends, assigned, code, macros, interpolated, handed).visit(tree, Scope.new(nesting: [], singleton: false, settled: true, bound: {}, instance: false, own: nil, space: "object", held: false)) }
         seen = alias_map(pairs, procs, code)
         # A walk that takes every call for a runner reads no alias, so the
         # places come from the walk before it.
@@ -1983,18 +1987,30 @@ end
       # @rbs @bodies: Hash[Prism::Node, String]
       # The constants that the receiver of a call in a block holds.
       # @rbs @listed: Hash[Prism::Node, Array[String]]
+      # The classes the texts open, and what each may inherit from.
+      # @rbs @classes: Set[String]
+      # @rbs @supers: Hash[String, Array[String]]
+      # @rbs @held: HeldConstants
+      # Whether the read is in a body that may have another name.
+      # @rbs @renamed: bool
+
+      # The constants that may stand for a class or module of another name.
+      attr_reader :held #: HeldConstants
 
       # @rbs trees: Array[Prism::Node]
       # @rbs handed: Hash[Prism::Node, Array[String]]
       #: (Array[Prism::Node], ?Hash[Prism::Node, Array[String]]) -> void
       def initialize(trees, handed = {})
         @handed = handed
+        @held = HeldConstants.new(trees)
+        @renamed = false
         @strays = []
         @made = []
         @plain_new = true
         @given = []
         @below = {}
-        supers = {} #: Hash[String, Array[String]]
+        @supers = supers = {} #: Hash[String, Array[String]]
+        @classes = Set.new
         answering = Set.new #: Set[String]
         mixing = {} #: Hash[String, Array[String]]
         @extended = {}
@@ -2187,6 +2203,25 @@ end
         name == Redefined::ANY || %w[Object Kernel BasicObject].include?(name) || @modules.include?(name) || @defined.include?(name)
       end
 
+      # Classes of Ruby's own whose objects are no modules.
+      OBJECTS = %w[Object BasicObject Array Hash String Struct Data Numeric Range Set Enumerator Thread Delegator SimpleDelegator
+                   Exception StandardError RuntimeError ArgumentError TypeError NameError NoMethodError IndexError KeyError RangeError IOError ScriptError NotImplementedError].to_set.freeze #: Set[String]
+
+      # Whether each class above this one is known: Ruby's own, one that the
+      # booted app holds, or one of the texts under its own name. A class of a
+      # library that no one names may be below Module.
+      # @rbs name: String
+      # @rbs seen: Set[String]
+      #: (String, ?Set[String]) -> bool
+      def shown?(name, seen = Set.new)
+        return true if OBJECTS.include?(name) || GivenNames.known.plain.include?(name) || !seen.add?(name)
+        return false if GivenNames.library?(name) || !@classes.include?(name)
+
+        candidates = @supers.fetch(name, []) #: Array[String]
+        there = candidates.select { @classes.include?(_1) || OBJECTS.include?(_1) || GivenNames.known.plain.include?(_1) }
+        candidates.empty? || (!candidates.include?("Module") && !there.empty? && there.all? { shown?(_1, seen) })
+      end
+
       # Whether an instance of one of the owners may answer a missing name.
       # @rbs owners: Array[String]?
       #: (Array[String]?) -> bool
@@ -2250,27 +2285,27 @@ end
         return if !arguments.empty? && arguments.all? { |each| Walk::LITERALS.any? { each.is_a?(_1) } }
 
         receiver = node.receiver
-        here = Redefined.here(nesting)
+        here = @renamed ? nil : Redefined.here(nesting)
         unless (receiver.nil? || receiver.is_a?(Prism::SelfNode)) && @depth.zero? && @singleton.zero? && here && !arguments.empty?
           @lent = true
           # A mixin on a constant mixes into that one; any other receiver,
           # or self where the text does not settle it, may be any module.
-          written = receiver && Outline.written(receiver)
+          written = receiver && module_name(receiver)
           # `Box.singleton_class.prepend(M)` mixes into a singleton class,
           # which no module of the texts is.
           singleton_of = receiver.is_a?(Prism::CallNode) && receiver.name == :singleton_class && receiver.receiver && Outline.written(receiver.receiver)
           # Inside a class the name may be another class's.
           factory = Outline.written(receiver.receiver) if receiver.is_a?(Prism::CallNode) && receiver.name == :new && receiver.receiver
           made = factory == "::Class" || (factory == "Class" && nesting.empty?)
-          rooted = !arguments.empty? && arguments.all? { (each = Outline.written(_1)) && (nesting.empty? || each.start_with?("::")) }
+          rooted = !arguments.empty? && arguments.all? { (each = module_name(_1)) && (nesting.empty? || each.start_with?("::")) }
           # What the call gives a method to on its own side: `M.extend_object(Box)`
           # names it as the argument.
           into, lent = if singleton_of then [[singleton_of.to_s], arguments]
-                       elsif name == :extend_object then [arguments.map { Outline.written(_1) }, [receiver].compact]
+                       elsif name == :extend_object then [arguments.map { module_name(_1) }, [receiver].compact]
                        elsif name == :extend then [[written], arguments]
                        end
           if into && lent
-            lent.each { @given << candidates(Outline.written(_1) || Redefined::NONE, nesting) } if into.any? { _1.nil? || FACTORY.include?(_1.delete_prefix("::")) }
+            lent.each { @given << candidates(module_name(_1) || Redefined::NONE, nesting) } if into.any? { _1.nil? || FACTORY.include?(_1.delete_prefix("::")) }
           elsif made && MIXES.include?(name)
             rooted ? arguments.each { @made << candidates(Outline.written(_1).to_s, nesting) } : @made << nil
           elsif !written && MIXES.include?(name) && GivenNames.whole? && rooted
@@ -2287,7 +2322,7 @@ end
           elsif %i[append_features prepend_features].include?(name)
             # `N.append_features(M)` mixes N into M.
             arguments.each do |argument|
-              target = Outline.written(argument)
+              target = module_name(argument)
               target ? candidates(target, nesting).each { (@mixed_into[_1] ||= []) << candidates(written, nesting) } : @mixing_any = true
             end
           elsif name != :extend
@@ -2295,8 +2330,8 @@ end
             arguments.each do |argument|
               next if Walk::LITERALS.any? { argument.is_a?(_1) }
 
-              module_name = Outline.written(argument)
-              module_name ? targets.each { (@mixed_into[_1] ||= []) << candidates(module_name, nesting) } : @unknown_into.merge(targets)
+              gained = module_name(argument)
+              gained ? targets.each { (@mixed_into[_1] ||= []) << candidates(gained, nesting) } : @unknown_into.merge(targets)
             end
           end
           return
@@ -2305,7 +2340,7 @@ end
           # A literal is no module (String#prepend takes one).
           next if Walk::LITERALS.any? { argument.is_a?(_1) }
 
-          written = Outline.written(argument)
+          written = module_name(argument)
           unless written
             @lent = true
             @unknown_into.merge(here) unless name == :extend
@@ -2319,6 +2354,21 @@ end
           @pending << [name, here, candidates(written, nesting)]
         end
       end
+
+      # The constant that a node writes, nil where it is none or may stand
+      # for a class or module of another name.
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> String?
+      def module_name(node)
+        written = Outline.written(node) or return
+        written unless @held.held?(written) || (@renamed && !written.start_with?("::"))
+      end
+
+      # Whether a class or module body may open one of another name.
+      # @rbs name: String
+      # @rbs nesting: Array[String]
+      #: (String, Array[String]) -> bool
+      def renamed?(name, nesting) = (@renamed && !name.start_with?("::")) || @held.opened?(name, nesting)
 
       # The calls of a module's body that give it no method the walk does not
       # read.
@@ -2371,11 +2421,14 @@ end
             found << full
             @busy << full if Hierarchy.busy?(node.body)
           end
+          before = @renamed
+          @renamed = renamed?(name, nesting)
           node.compact_child_nodes.each { defined_modules(_1, nesting + [full], found) }
+          @renamed = before
           return
         end
         if node.is_a?(Prism::CallNode) && node.name == :class_methods
-          own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
+          own = !@renamed && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
           (@class_blocks[(nesting.last if own) || Redefined::ANY] ||= []) << (Redefined.names_of_block(node.block) if own)
           # Active Support makes the module that holds them, and a text may
           # mix another into it by that name.
@@ -2407,16 +2460,8 @@ end
           full = if name.start_with?("::") then name.delete_prefix("::")
                  else nesting.empty? ? name : "#{nesting.last}::#{name}"
                  end
-          if node.is_a?(Prism::ClassNode) && (above = node.superclass)
-            written = Outline.written(above)
-            # A superclass the text does not name may be any class, Module
-            # among them.
-            candidates = if written.nil? then ["Module"]
-                         elsif written.start_with?("::") then [written.delete_prefix("::")]
-                         else ([""] + nesting).map { _1.empty? ? written : "#{_1}::#{written}" }
-                         end
-            supers[full] = (supers[full] || []) | candidates
-          end
+          @classes << full if node.is_a?(Prism::ClassNode)
+          supers[full] = (supers[full] || []) | above(node.superclass, nesting) if node.is_a?(Prism::ClassNode) && node.superclass
           statements = node.body
           body = statements.is_a?(Prism::StatementsNode) ? statements.body : [] #: Array[Prism::Node]
           body.each do |statement|
@@ -2424,7 +2469,7 @@ end
             next unless statement.is_a?(Prism::CallNode) && statement.name == :include && !statement.receiver
 
             (statement.arguments&.arguments || []).each do |argument|
-              written = Outline.written(argument)
+              written = module_name(argument)
               # A module the text does not name may answer a missing name.
               if written.nil?
                 answering << full
@@ -2437,11 +2482,20 @@ end
             end
           end
           # A class or module body sets self again, even in a block.
-          depth, singleton = @depth, @singleton
+          depth, singleton, before = @depth, @singleton, @renamed
           @depth = @singleton = 0
+          @renamed = renamed?(name, nesting)
           node.compact_child_nodes.each { read(_1, nesting + [full], supers, answering, mixing) }
-          @depth, @singleton = depth, singleton
+          @depth, @singleton, @renamed = depth, singleton, before
           return
+        when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode
+          # `Kit = Class.new(Module)` gives the class its superclass.
+          made = node.value
+          if made.is_a?(Prism::CallNode) && made.name == :new && made.receiver&.slice&.delete_prefix("::") == "Class" && (given = made.arguments&.arguments&.first)
+            full = [*nesting.last, node.name.to_s].join("::")
+            @classes << full
+            supers[full] = (supers[full] || []) | above(given, nesting)
+          end
         when Prism::SingletonClassNode
           # In `class << self` an include lends its module to the class.
           @singleton += 1
@@ -2457,11 +2511,23 @@ end
         end
         if node.is_a?(Prism::CallNode)
           own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-          (node.arguments&.arguments || []).each { @bodies[_1] = nesting.last.to_s } if own && @depth.zero? && @singleton.zero? && !nesting.empty?
+          (node.arguments&.arguments || []).each { @bodies[_1] = nesting.last.to_s } if own && @depth.zero? && @singleton.zero? && !nesting.empty? && !@renamed
           list(node)
           mix(node, nesting)
         end
         node.compact_child_nodes.each { read(_1, nesting, supers, answering, mixing) }
+      end
+
+      # The classes that a superclass may be. One the text does not name may
+      # be any, Module among them.
+      # @rbs superclass: Prism::Node
+      # @rbs nesting: Array[String]
+      #: (Prism::Node, Array[String]) -> Array[String]
+      def above(superclass, nesting)
+        written = module_name(superclass) or return ["Module"]
+        return [written.delete_prefix("::")] if written.start_with?("::")
+
+        ([""] + nesting).map { _1.empty? ? written : "#{_1}::#{written}" }
       end
 
       # Notes what the receiver of a call that stands right in a block
@@ -2475,14 +2541,14 @@ end
         array, block = node.receiver, node.block
         return unless block.is_a?(Prism::BlockNode)
 
-        if CLASS_BODIES.include?(node.name) && array && (name = Outline.written(array))
+        if CLASS_BODIES.include?(node.name) && array && (name = module_name(array))
           body = block.body
           statements = body.is_a?(Prism::StatementsNode) ? body.body : [] #: Array[Prism::Node]
           statements.each { @listed[_1] = [name] if _1.is_a?(Prism::CallNode) && (_1.receiver.nil? || _1.receiver.is_a?(Prism::SelfNode)) }
         end
         return unless node.name == :each && array.is_a?(Prism::ArrayNode)
 
-        names = array.elements.filter_map { Outline.written(_1) }
+        names = array.elements.filter_map { module_name(_1) }
         parameters = block.parameters
         inner = parameters.parameters if parameters.is_a?(Prism::BlockParametersNode)
         only = inner&.requireds&.first
@@ -2623,6 +2689,9 @@ end
                   elsif name.start_with?("::") then [name.delete_prefix("::")]
                   else nesting + [nesting.empty? ? name : "#{nesting.last}::#{name}"]
                   end
+          # What a body under another name defines may be on any class.
+          held = !name.nil? && ((scope.held && !name.start_with?("::")) || @hierarchy.held.opened?(name, nesting))
+          inner += [Redefined::ANY] if held
           classes = Redefined.here(inner)
           space = if node.is_a?(Prism::ModuleNode) then "extended"
                   elsif @hierarchy.modules?(classes) || @hierarchy.missing?(classes) then "module"
@@ -2638,7 +2707,7 @@ end
           @scopes += 1
           body = @body
           @body = true
-          node.compact_child_nodes.each { visit(_1, scope.with(nesting: inner, singleton: false, instance: false, own: nil, space:)) }
+          node.compact_child_nodes.each { visit(_1, scope.with(nesting: inner, singleton: false, instance: false, own: nil, space:, held:)) }
           @body = body
           @pathed -= 1 if pathed
           @scopes -= 1
@@ -3155,9 +3224,9 @@ end
         # A constant some text assigns may hold another class or module, a
         # path through Object names the constant under another name, and a
         # header written as a path hides the lexical scopes.
-        hidden = ->(each) { each.match?(/\A(::)?Object::/) || @hierarchy.assigned?(each.split("::").last.to_s) }
+        hidden = ->(each) { each.match?(/\A(::)?Object::/) || @hierarchy.assigned?(each.split("::").last.to_s) || @hierarchy.held.held?(each) }
         named = [receiver && Outline.written(receiver), *given.map { Outline.written(_1) }, *nesting].compact
-        if named.any?(&hidden)
+        if scope.held || named.any?(&hidden)
           on_self = on_constant = false
         end
         # Under a header written as a path, self is still the class the
@@ -3218,6 +3287,7 @@ end
         owners = given.empty? ? nil : owners_of(given.fetch(0), scope)
         nesting = scope.nesting
         written = receiver.nil? || receiver.is_a?(Prism::SelfNode) ? Redefined.here(nesting)&.first : Outline.written(receiver)
+        written = nil if written && (scope.held || @hierarchy.held.held?(written))
         modules = written && (written.start_with?("::") ? [written.delete_prefix("::")] : ([""] + nesting.reject { Redefined::MARKS.include?(_1) || _1.include?("|") }).map { _1.empty? ? written : "#{_1}::#{written}" })
         place = @at || node
         definition = Definition.new(path: @path, offset: place.location.start_offset, line: place.location.start_line, owners:,
@@ -3733,8 +3803,10 @@ end
         name = Outline.written(receiver) or return nil
         # A constant some text writes with `=` may hold any class, as
         # `Target = flag ? Box : Crate` does.
-        return nil if @assigned.include?(name.split("::").last.to_s.to_sym)
+        return nil if @assigned.include?(name.split("::").last.to_s.to_sym) || @hierarchy.held.held?(name)
         return [name.delete_prefix("::")] if name.start_with?("::")
+        # The scopes around it may have other names than the text gives.
+        return nil if scope.held
 
         ([""] + nesting.reject { Redefined::MARKS.include?(_1) || _1.include?("|") }).map { _1.empty? ? name : "#{_1}::#{name}" }
       end

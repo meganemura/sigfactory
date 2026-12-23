@@ -1675,7 +1675,7 @@ module Sigfactory
       opened = trees.flatten.flat_map { Redefined.modules_in(_1).first.to_a }
       libraries |= opened.select { declared.library?("::#{_1}") } if declared
       every = others.merge(texts)
-      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") })
+      known = GivenNames::Known.new(sent: names.sent(every), libraries: libraries.to_set { _1.delete_prefix("::") }, plain: plain_names(facts))
       certain = names.sent(every, blocks: false)
       return known if known.sent == certain
 
@@ -1684,6 +1684,23 @@ module Sigfactory
       codes = facts.templates.filter_map { |template| (code = template.code) && [template.path, code] }.to_h
       unread = broken + outside.others.except(*others.keys).values
       GivenNames.knowing(known) { binding_writer(codes.merge(every), unread, facts) } ? known.with(sent: certain) : known
+    end
+
+    # The classes whose objects are no modules, as the booted app shows each
+    # class above them.
+    # @rbs facts: Facts
+    #: (Facts) -> Set[String]
+    def plain_names(facts)
+      named, settled = known_classes(facts)
+      (named.keys | settled.keys).select do |name|
+        above = name #: String?
+        seen = Set.new #: Set[String]
+        while above && !Redefined::Hierarchy::OBJECTS.include?(above) && !settled.key?(above) && seen.add?(above)
+          held = named[above]
+          above = held && held.kind == "class" ? (held.superclass || "Object").delete_prefix("::") : nil
+        end
+        above && (!settled.key?(above) || (settled.fetch(above).include?("Object") && !settled.fetch(above).include?("Module")))
+      end.to_set
     end
 
     # The first place where some text of the app, or a library, may write

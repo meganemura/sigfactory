@@ -73,7 +73,7 @@ class GivenNamesTest < Minitest::Test
     trees = [Prism.parse(SHELF).value]
     assert_empty Sigfactory::GivenNames.new(trees, [], [], { "ShelfTest#refused" => [] }).sent(texts, blocks: false)
     # Calls that run no private method, or pass too little to this one.
-    ["rows.public_send(name, 1, 2)", "rows.try(name, 1)", "rows.send(name)", "rows.map(&name)", "class Kit; private attr_reader(*names); end", "Kit.send(:public, :call, :fill)", "assert header[:private]", "Kit.send(:private, *names)", "[1].inject(0) { |sum, each| sum + each }", "test(\"refuses all\") { }", "assert_match \"private\", header", "erb.result(binding)"].each do |line|
+    ["rows.public_send(name, 1, 2)", "rows.try(name, 1)", "rows.send(name)", "rows.map(&:size)", "def all(&block) = rows.each(&block)", "rows.map(&method(:label))", "row.public_send(\"#{name}=\", value)", "row.try(name)", "instance_delegate(%i[size] => :shelf)", "class Kit; private attr_reader(*names); end", "Kit.send(:public, :call, :fill)", "assert header[:private]", "Kit.send(:private, *names)", "[1].inject(0) { |sum, each| sum + each }", "test(\"refuses all\") { }", "assert_match \"private\", header", "erb.result(binding)"].each do |line|
       assert_equal ["shelf_test.rb"], held(texts.merge("more.rb" => line)).keys, line
     end
     assert_empty held(texts, callers: { "ShelfTest#refused" => [nil] })
@@ -88,14 +88,31 @@ class GivenNamesTest < Minitest::Test
      "shelf.method(name)", "ShelfTest.instance_method(name)", "class ShelfTest; public :refused; end", "class ShelfTest; public(*names); end", "class ShelfTest; alias shown refused; end",
      "class ShelfTest; alias_method :shown, name; end", "ShelfTest.send(:public, *names)", "ShelfTest.__send__(\"public\", names)", "Kit.send(:define_method, :private) { }", "class ShelfTest; alias_method :shown, \"\#{name}\"; end", "class Other < ShelfTest; def refused(side, name) = super(:take, name); end", "shelf.to_enum(name, 1)", "delegate(*names, to: :shelf)",
      "class Module; def private(*) = nil; end", "Module.define_method(:private) { |*| }; define_method(:private) { }", "class Module; alias private public; end", "Module.send(:define_method, \"private\") { |*| }", "class Module; attr_reader \"private\"; end", "class Module; macro :private; end", "block.binding.local_variable_set(:side, 1)",
-     "block.public_send(:binding)", "shelf.send(\"ref\#{name}\", 1, 2)"].each do |line|
+     "block.public_send(:binding)", "shelf.send(\"ref\#{name}\", 1, 2)",
+     # The name goes to another call by a name.
+     "shelf.send(:send, \"ref\#{name}\", 1, 2)", "shelf.public_send(:send, name, 1, 2)", "shelf.public_send(:send, \"ref\" \"used\", 1, 2)", "shelf.try(:send, name, 1)", "shelf.send(:method, \"ref\#{name}\")", "shelf.public_send(:method, name)",
+     "shelf.method(:send)", "shelf.public_send(way, name)", "shelf.send(:enum_for, name, 1)", "ShelfTest.send(:send, :public, name)", "ShelfTest.method(:public)", ":send.to_proc.call(shelf, name, 1)",
+     "hand(shelf, name, &:send)", "hand(shelf, name, &way)", "hand(shelf, name, &way.to_sym)", "hand(name, &shelf.method(:send))", "hand(shelf, &:\"ref\#{name}\")",
+     "class Other < ShelfTest; define_method(name) { |*all| super(*all) }; end", "instance_delegate(%i[size] + names => :shelf)"].each do |line|
       assert_empty held({ "shelf_test.rb" => SHELF, "more.rb" => line }), line
       assert_empty held({ "shelf_test.rb" => SHELF }, { "more.rb" => line }), "apart: #{line}"
     end
   end
 
+  # Each send runs only what the callers of its method name, so none of the
+  # two reaches the other method, and one that no caller settles reaches both.
+  def test_sends_that_stand_on_each_other
+    more = "class RackTest\n  def go = pushed(:shift, rows)\n\n  private\n\n  def pushed(side, all)\n    Kit::Rows.public_send(side, all)\n  end\nend\n"
+    callers = { "ShelfTest#refused" => [], "RackTest#pushed" => [] }
+    assert_equal %w[rack_test.rb shelf_test.rb], held({ "shelf_test.rb" => SHELF, "rack_test.rb" => more }, callers:).keys.sort
+    [more.sub(":shift", "side"), more.sub(":shift", ":send"), more.sub(":shift", ":method")].each do |text|
+      assert_empty held({ "shelf_test.rb" => SHELF, "rack_test.rb" => text }, callers:), text
+    end
+  end
+
   def test_a_method_that_is_not_private_or_may_write_the_parameter
-    [["  private\n", "  private\n  public\n"], ["  private\n", ""], ["  private\n", "  private\n  public if Kit.open?\n"], ["  private\n", "  private\n  module_function\n"], ["  private\n", "  protected\n"],
+    [["  private\n", "  private\n  public\n"], ["  private\n", ""], ["  private\n", "  private\n  public if Kit.open?\n"], ["  private\n", "  private\n  module_function\n"], ["  private\n", "  protected\n"], ["  private\n", "  private\n  send(:public)\n"], ["  private\n", "  private\n  __send__(\"public\")\n"], ["  private\n", "  private\n  method(:public).call\n"],
+     ["  private\n", "  private\n  send(LEVEL)\n"], ["  private\n", "  private\n  %w[public].each { send(_1) }\n"], ["  private\n", "  private\n  eval(LEVEL)\n"],
      ["{ |dir| ", "{ |dir| side = dir; "], ["{ |dir| ", "{ |side| "], ["{ |dir| ", "{ |dir| binding.local_variable_set(:side, dir); "], ["{ |dir| ", "{ |dir| eval(dir); "], ["(side, name)\n", "(side, name = (side = 1))\n"]].each do |from, to|
       text = SHELF.sub(from, to)
       refute_equal SHELF, text
