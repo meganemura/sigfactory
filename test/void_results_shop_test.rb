@@ -68,21 +68,17 @@ class VoidResultsShopTest < Minitest::Test
     "crates_controller" => %w[create destroy kept load_crate refuse show timed], "crate" => %w[right tell], "pallets_controller" => []
   }.freeze
 
-  def test_the_methods_whose_value_nobody_reads_are_void_where_the_switch_is_on
+  def test_the_methods_whose_value_nobody_reads_are_void
     Dir.mktmpdir do |root|
       Shop.copy(root, database: true)
       File.write(File.join(root, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
       config = File.join(root, "config/application.rb")
       File.write(config, File.read(config).sub('require "rails"', "require \"rails\"\nrequire \"action_controller/railtie\""))
       FILES.each { |path, text| Probe.write(root, path, text) }
-      assert_equal VOID.transform_values { [] }, voids(root)
-      ENV["SIGFACTORY_VOID_RESULTS"] = "1"
       out = +""
       assert_equal VOID, voids(root, out)
       assert_match(/^wrote void for \d+ methods whose value no call by name reads$/, out)
     end
-  ensure
-    ENV.delete("SIGFACTORY_VOID_RESULTS")
   end
 
   def voids(root, said = +"")

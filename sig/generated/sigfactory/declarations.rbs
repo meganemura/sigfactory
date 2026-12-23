@@ -102,6 +102,21 @@ module Sigfactory
     # : (String, String, Hash[String, Hash[Symbol, untyped]]) -> void
     def self.store: (String, String, Hash[String, Hash[Symbol, untyped]]) -> void
 
+    # A text with a type that gives a block another self, as `[self: Other]`.
+    OTHER_SELF: Regexp
+
+    # The methods that some text declares with a block, or a proc, that runs
+    # on another self, by name: the caller knows no more of a call than its
+    # name. An alias of one counts, in whatever text it stands.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Set[Symbol]
+    def self.other_selves: (Array[String]) -> Set[Symbol]
+
+    # Whether a type, or one in it, has a self of its own.
+    # @rbs type: untyped -- a method type, or a type
+    # : (untyped) -> bool
+    def self.other_self?: (untyped) -> bool
+
     # The file's directives, such as `use`, and its declarations.
     # @rbs buffer: RBS::Buffer
     # : (RBS::Buffer) -> [Array[RBS::AST::Directives::t], Array[RBS::AST::Declarations::t]]
