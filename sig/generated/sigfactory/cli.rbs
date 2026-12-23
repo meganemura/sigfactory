@@ -325,10 +325,11 @@ module Sigfactory
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
     # lines of the code that runs before a model's row is written, which
-    # the project then reads as such, with what the rounds decided. The facts are the committed ones when frozen,
-    # which must match what they were written from, and otherwise the
-    # app's, with the signatures brought up to date. nil when frozen and
-    # the committed files are stale.
+    # the project then reads as such, with what the rounds decided. The
+    # facts are a cache: the ones on disk where they are fresh, and
+    # otherwise the app's, read again. The signatures are brought up to
+    # date, or, when frozen, only held to what the run would write. nil when
+    # frozen and they differ.
     # @rbs frozen: bool
     # : (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace], Results::Decisions]?
     def prepare: (frozen: bool) -> [ Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace], Results::Decisions ]?
@@ -607,13 +608,17 @@ module Sigfactory
     # : (Integer, String) -> String
     def count: (Integer, String) -> String
 
-    # The facts as committed, for CI: a missing or stale file is a failure,
-    # never a reason to boot the app. Facts that do not answer a name the
-    # app's own signature files claim are stale, and the claim says where
-    # it is written.
-    # @rbs claims: FalseSignatures::Claims
-    # : (FalseSignatures::Claims) -> Facts?
-    def frozen_facts: (FalseSignatures::Claims) -> Facts?
+    # The decisions of the run, and the first signature file that is not as
+    # the run would write it, nil when each is. The rounds write each
+    # step's signatures for the checker to read, so where the kept
+    # decisions do not hold for this code, they run on the app's own files,
+    # which are put back when they come out otherwise.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    # : (Project, Facts, Declarations, Array[Outline::Namespace]) -> [Results::Decisions, String?]
+    def held_signatures: (Project, Facts, Declarations, Array[Outline::Namespace]) -> [ Results::Decisions, String? ]
 
     # Only this report needs the origins of non-query calls.
     # @rbs json: bool
