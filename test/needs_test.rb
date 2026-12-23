@@ -212,6 +212,22 @@ class NeedsTest < Minitest::Test
     assert_equal ["size"], needs.of("::Q#m", 0).fetch(:value).keys
   end
 
+  # The type of a place says what a list holds only where the list is as the
+  # caller gave it, on every way there.
+  def test_whether_something_runs_ahead_of_a_place_with_a_type
+    reached = ->(_, call) { { where: ["::R.where"], named: ["::Q#named"] }.fetch(call.name, []) }
+    wants = ->(_, call, _) { call.name == :where ? [["::Array[::String]", false]] : [] }
+    first = lambda do |body, head|
+      text = "class Q\n  def named(names) = where(names)\n  def m(#{head})\n#{body}\n  end\nend\n"
+      Needs.new({ "q.rb" => text }, reached, wants:).of("::Q#m", 0).fetch(:value)["=::Array[::String]"]
+    end
+    ["where(x)", "R.where(x)", "@rows.where(x)", "where(x, 1)", "named(x)", "@seen = 1\nwhere(x)"].each { |body| assert_equal true, first.call(body, "x"), body }
+    ["go\nwhere(x)", "tidy!(x)\nwhere(x)", "rows.where(x)", "where(go, x)", "where(x, go)", "where(x, k: go)", "go\nnamed(x)", "named(x.itself && x)\nwhere(x)", "[go, where(x)]", "yield\nwhere(x)"].each { |body| assert_equal false, first.call(body, "x"), body }
+    assert_equal false, first.call("where(x)", "x, log = tidy!(x)")
+    # A block may leave the call before the place takes anything.
+    assert_nil first.call("where(x) { go }", "x")
+  end
+
   def test_a_parameter_that_gathers_or_is_taken_apart_has_no_place
     text = "class Q\n  def m((a, b), c = 1, *d, e:, f: 2, **g, &h) = a.title\n  def n(a = 1, b) = a.title\nend\n"
     needs = Needs.new({ "q.rb" => text }, ->(_, _) { [] })
