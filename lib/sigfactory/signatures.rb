@@ -1186,6 +1186,7 @@ module Sigfactory
       # @rbs @answered_names: Hash[String, Array[[String, String]]]
       # @rbs @guard_types: Hash[String, String]
       # @rbs @needs: Hash[Array[String], String]
+      # @rbs @overloads: Hash[[String, String], Array[Interfaces::Overload]]
       # @rbs @written: Hash[String, String]
       # @rbs @ahead: Hash[String, Array[[Regexp, String]]]
       # @rbs @routed: Set[String]
@@ -1461,6 +1462,7 @@ module Sigfactory
       #: (Array[Interfaces::Decision]) -> void
       def needing(decisions)
         @needs = Interfaces.names(decisions) #: Hash[Array[String], String]
+        @overloads = decisions.group_by { [_1.owner, _1.method] }.transform_values { Interfaces.overloads(_1, @needs) } #: Hash[[String, String], Array[Interfaces::Overload]]
         decisions.each do |decision|
           type = Interfaces.type(decision, @needs) or next
           (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] ||= type
@@ -1547,6 +1549,12 @@ module Sigfactory
         (patch.defined_methods + patch.library_methods).any? { !_1.singleton && _1.name == name } ||
           (patch.includes + patch.prepends).any? { answers?(_1, :instance, name) || added?(_1, name) }
       end
+
+      # The names of the methods that a signature gives a block in every
+      # overload: those declared, and those of the signatures written.
+      # @rbs written: Declarations
+      #: (Declarations) -> Set[String]
+      def taking_blocks(written) = @declared.taking_blocks | written.taking_blocks
 
       # Whether a value of the type may answer the name in a way that the
       # checker does not know. Of nil, true, and false it is known what they
@@ -2391,6 +2399,23 @@ module Sigfactory
         decided.merge(graphql_types.fetch([owner.delete_prefix("::"), "resolve"], none))
       end
 
+      # The overloads of a method that one signature does not describe, as
+      # its parameters are written and the block each takes. A parameter
+      # that has a class by its callers has it in each.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # @rbs block: String
+      #: (String, Facts::Method, String) -> Array[String]
+      def overloads(owner, method, block)
+        none = [] #: Array[Interfaces::Overload]
+        all = @overloads.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none)
+        asked = all.flat_map { _1.types.keys }.uniq
+        all.map do |overload|
+          parameters = method.parameters.map { _1.name == overload.passed ? _1.with(kind: { "opt" => "req", "key" => "keyreq" }.fetch(_1.kind, _1.kind)) : _1 }
+          "#{Signatures.parameters(parameters, types: parameter_types(owner, method).except(*asked).merge(overload.types))} #{overload.alone ? Interfaces::OPEN : block}"
+        end
+      end
+
       # Notes a method of a class or module of the app's own whose parameters
       # the calls may type: a private instance method, or an initialize.
       # @rbs owner: String
@@ -2696,6 +2721,35 @@ module Sigfactory
       #: (String, String, Symbol) -> bool
       def meet?(owner, other, kind)
         holders.fetch([owner, kind], Set.new).intersect?(holders.fetch([other, kind], Set.new))
+      end
+
+      # Whether a class or module above the owner answers the method, the
+      # app's own aside: then a library may call it on the owner's objects.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      #: (String, bool, String) -> bool
+      def library_above?(owner, singleton, method)
+        ancestors_of(owner, singleton).any? { |name, kind| outside?(name) && answers?(name, kind, method) }
+      end
+
+      # Whether the class or module named holds a library's module.
+      # @rbs owner: String
+      # @rbs above: String
+      #: (String, String) -> bool
+      def holds?(owner, above) = ancestors_of(owner, false).any? { |name, _| name == above }
+
+      # The same of a module of the app: whether each class that holds it
+      # holds the other, since the module's own text runs on those alone.
+      # @rbs owner: String
+      # @rbs above: String
+      #: (String, String) -> bool
+      def held_with?(owner, above)
+        return true if holds?(owner, above)
+        return false unless namespace_named(owner)&.kind == "module"
+
+        classes = holders.fetch([owner, :instance], Set.new).filter_map { |name, side| name if side == :instance && namespace_named(name)&.kind == "class" }
+        classes.any? && classes.all? { holds?(_1, above) }
       end
 
       # The modules of the app's own, as the pure step names owners.
@@ -4322,7 +4376,7 @@ module Sigfactory
         (options = config_options) && (texts[Signatures.path_of(CONFIGURATION)] ||= []) << options
         (views = view_classes) && texts[VIEWS_PATH] = [views]
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
-        (needs = Interfaces.declarations(@needs || {})) && texts[NEEDS_PATH] = [needs]
+        (needs = Interfaces.declarations(@needs || {}, opened: @overloads.any? { |_, each| each.any?(&:alone) })) && texts[NEEDS_PATH] = [needs]
         (object = application_object) && texts[APPLICATION_OBJECT_PATH] = [object]
         (endpoints = endpoint_classes) && texts[ENDPOINTS_PATH] = [endpoints]
         (definition = graphql_definition) && texts[GRAPHQL_PATH] = [definition]
@@ -4372,9 +4426,9 @@ module Sigfactory
         ["module ::Sigfactory\nend\n", "module ::#{CONCERNS}\nend\n", *modules].join("\n")
       end
 
-      # A class that answers any call through method_missing, written as an
-      # untyped constant, since a skeleton would refuse the calls that
-      # work. Nothing is written where a signature declares the name, or
+      # A class that answers any call through method_missing, or the old name
+      # of a constant that has a new one, written as an untyped constant,
+      # since a skeleton would refuse the calls that work. Nothing is written where a signature declares the name, or
       # where RBS cannot spell it because nothing declares the namespace
       # around it.
       # @rbs name: String
@@ -4382,10 +4436,13 @@ module Sigfactory
       def untyped_constant(name)
         return nil if known?(name) || !name.match?(CONSTANT_PATH)
 
-        around = name.rpartition("::").first
+        around, _, last = name.rpartition("::")
         return nil unless around.empty? || known?(around)
+        # Written among the app's own constants, or in the skeleton of the
+        # class or module around it.
+        return nil if around.empty? ? @facts.constants.include?(name) : @facts.namespace(around)&.constants&.include?(last)
 
-        leave(name, "constant #{name}", "#{name} answers any call through method_missing, so sigfactory writes the constant untyped")
+        leave(name, "constant #{name}", "#{name} answers any call through method_missing, or is an old name of another constant, so sigfactory writes it untyped")
         "::#{name}: untyped\n"
       end
 
@@ -5243,7 +5300,9 @@ module Sigfactory
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own
           result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
-          written = "#{head}#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block} -> #{result}"
+          shapes = @writer.overloads(@name, method, block)
+          shapes = ["#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block}"] if shapes.empty?
+          written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"
           written = Signatures.pure(written) if visibility.empty? && @writer.pure_result?(@name, method)
           own ? "#{@writer.delegate_link(@name, method)}#{@writer.hypotheses_of(@name, method)}#{written}" : written
         end

@@ -23,12 +23,37 @@ module Sigfactory
 
     PREFIX: String
 
+    # What a body asks of a parameter where another one, the flag, is known to
+    # be true ("true") or to be false or nil ("false"), as in `person.title if
+    # detail`. omitted says that a call without the flag is such a one. An
+    # empty asks says nothing of the value.
+    class Given < Data
+      attr_reader flag(): String
+
+      attr_reader truth(): String
+
+      attr_reader omitted(): bool
+
+      attr_reader asks(): Array[String]
+
+      attr_reader passes(): Array[String]
+
+      def self.new: (String flag, String truth, bool omitted, Array[String] asks, Array[String] passes) -> instance
+                  | (flag: String, truth: String, omitted: bool, asks: Array[String], passes: Array[String]) -> instance
+
+      def self.members: () -> [ :flag, :truth, :omitted, :asks, :passes ]
+
+      def members: () -> [ :flag, :truth, :omitted, :asks, :passes ]
+    end
+
     # What was decided for one parameter of a method ("self.x" for a class
     # method). asks holds the names of the methods it needs, and passes the
     # values the body takes beside them ("nil", "false"). A parameter with
-    # no interface has an empty asks and the reason. object says that
-    # the body also calls what every object answers, such as nil?, so the
-    # type is Object as well. path and line say where the def is.
+    # no interface has an empty asks and the reason. body says how the body
+    # reads it (BODIES). given is empty, or says what the body asks where a
+    # flag is true and where it is not; asks then holds both, for a flag
+    # that a call does not settle. block says that the method takes a block.
+    # path and line say where the def is.
     class Decision < Data
       attr_reader owner(): String
 
@@ -40,7 +65,11 @@ module Sigfactory
 
       attr_reader passes(): Array[String]
 
-      attr_reader object(): bool
+      attr_reader body(): String
+
+      attr_reader given(): Array[Given]
+
+      attr_reader block(): bool
 
       attr_reader path(): String
 
@@ -48,19 +77,36 @@ module Sigfactory
 
       attr_reader reason(): String?
 
-      def self.new: (String owner, String method, String parameter, Array[String] asks, Array[String] passes, bool object, String path, Integer line, String? reason) -> instance
-                  | (owner: String, method: String, parameter: String, asks: Array[String], passes: Array[String], object: bool, path: String, line: Integer, reason: String?) -> instance
+      def self.new: (String owner, String method, String parameter, Array[String] asks, Array[String] passes, String body, Array[Given] given, bool block, String path, Integer line, String? reason) -> instance
+                  | (owner: String, method: String, parameter: String, asks: Array[String], passes: Array[String], body: String, given: Array[Given], block: bool, path: String, line: Integer, reason: String?) -> instance
 
-      def self.members: () -> [ :owner, :method, :parameter, :asks, :passes, :object, :path, :line, :reason ]
+      def self.members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :given, :block, :path, :line, :reason ]
 
-      def members: () -> [ :owner, :method, :parameter, :asks, :passes, :object, :path, :line, :reason ]
+      def members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :given, :block, :path, :line, :reason ]
     end
+
+    # How a body reads its parameter: by the interface; by that and Object,
+    # where it also calls what every object answers; or untyped, where it asks
+    # for more on some ways. A type cannot say on which way a body asks, so
+    # such a method gets an overload that takes anything (OPEN).
+    BODIES: Array[String]
+
+    # The block of that overload. The checkers give a body the union of what
+    # the overloads take, and a caller the first overload that its arguments
+    # fit. No block that returns is of this type, so a caller is held to the
+    # interface. The alias of bot says so where the signature is read.
+    ALONE: String
+
+    OPEN: String
 
     # A decision with an interface, while the callers are asked. key names
     # its method as the checker names what a call reaches, and last is the
     # line its def ends on. first holds the methods of asks that the body
     # calls before any call on something else, so nothing else ends the run
     # ahead of them. later says that the body does not run at the call.
+    # place is the parameter's, as Needs has it. flag is the place of the
+    # flag of its given, cases what is first by the flag's truth, and always
+    # the row without a flag, nil where not every way asks for something.
     class Row < Data
       attr_reader decision(): Decision
 
@@ -72,12 +118,20 @@ module Sigfactory
 
       attr_reader later(): bool
 
-      def self.new: (Decision decision, String key, Integer last, Array[String] first, bool later) -> instance
-                  | (decision: Decision, key: String, last: Integer, first: Array[String], later: bool) -> instance
+      attr_reader place(): Needs::place
 
-      def self.members: () -> [ :decision, :key, :last, :first, :later ]
+      attr_reader flag(): Needs::place?
 
-      def members: () -> [ :decision, :key, :last, :first, :later ]
+      attr_reader cases(): Hash[String, Array[String]]
+
+      attr_reader always(): Row?
+
+      def self.new: (Decision decision, String key, Integer last, Array[String] first, bool later, Needs::place place, Needs::place? flag, Hash[String, Array[String]] cases, Row? always) -> instance
+                  | (decision: Decision, key: String, last: Integer, first: Array[String], later: bool, place: Needs::place, flag: Needs::place?, cases: Hash[String, Array[String]], always: Row?) -> instance
+
+      def self.members: () -> [ :decision, :key, :last, :first, :later, :place, :flag, :cases, :always ]
+
+      def members: () -> [ :decision, :key, :last, :first, :later, :place, :flag, :cases, :always ]
     end
 
     # What the candidates are read from. open gives, by a method's key, why
@@ -124,6 +178,12 @@ module Sigfactory
     # The checker's words for an argument that a parameter does not take.
     REFUSED: Regexp
 
+    # Its words for a method that a value has not.
+    MISSING: Regexp
+
+    # Its words for a call that no overload takes, which name no argument.
+    UNFIT: Regexp
+
     # The interface that each set of methods gets. Two sets that would be
     # spelled alike are told apart by a number.
     # @rbs decisions: Array[Decision]
@@ -140,11 +200,64 @@ module Sigfactory
     # : (Decision, Hash[Array[String], String]) -> String?
     def self.type: (Decision, Hash[Array[String], String]) -> String?
 
+    # Whether a checker holds every call to an interface. A parameter that
+    # is asked for something only where a flag is true takes any value at the
+    # other calls. And the overload for the body takes any value beside a
+    # block that gives an untyped value, which means something where the
+    # method takes a block. Such a parameter has its interface, and is
+    # counted with those that have no type.
+    # @rbs decision: Decision
+    # : (Decision) -> bool
+    def self.at_every_call?: (Decision) -> bool
+
+    # Whether the text of a def takes a block, or hands its own on.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.takes_block?: (Prism::DefNode) -> bool
+
+    # @rbs asks: Array[String]
+    # @rbs passes: Array[String]
+    # @rbs body: String
+    # @rbs names: Hash[Array[String], String]
+    # : (Array[String], Array[String], String, Hash[Array[String], String]) -> String?
+    def self.spelled: (Array[String], Array[String], String, Hash[Array[String], String]) -> String?
+
+    # One overload of a method: the types of its parameters by name, those of
+    # no interface left out, the flag that a call has to pass for it, if any,
+    # and whether it is there for the body alone.
+    class Overload < Data
+      attr_reader types(): Hash[String, String]
+
+      attr_reader passed(): String?
+
+      attr_reader alone(): bool
+
+      def self.new: (Hash[String, String] types, String? passed, bool alone) -> instance
+                  | (types: Hash[String, String], passed: String?, alone: bool) -> instance
+
+      def self.members: () -> [ :types, :passed, :alone ]
+
+      def members: () -> [ :types, :passed, :alone ]
+    end
+
+    # The types a flag has in the overloads that say what it asks. A value of
+    # any other class is true in a test, and the overload for any flag takes
+    # it.
+    FLAGS: Hash[String, String]
+
+    # The overloads of a method whose decisions need more than one, in the
+    # order a checker tries them; none where one signature says it all.
+    # @rbs decisions: Array[Decision] -- those of one method
+    # @rbs names: Hash[Array[String], String]
+    # : (Array[Decision], Hash[Array[String], String]) -> Array[Overload]
+    def self.overloads: (Array[Decision], Hash[Array[String], String]) -> Array[Overload]
+
     # The RBS file of the interfaces, nil where there is none. `(?)` takes
     # any arguments and any block: what the body passes is not claimed.
     # @rbs names: Hash[Array[String], String]
-    # : (Hash[Array[String], String]) -> String?
-    def self.declarations: (Hash[Array[String], String]) -> String?
+    # @rbs opened: bool -- whether some method has the overload for its body
+    # : (Hash[Array[String], String], opened: bool) -> String?
+    def self.declarations: (Hash[Array[String], String], opened: bool) -> String?
 
     # @rbs name: String
     # : (String) -> String
@@ -181,6 +294,31 @@ module Sigfactory
     # : (Array[Parameters::Call], Hash[String, String]) -> (^(String, Prism::CallNode) -> bool)
     def self.once: (Array[Parameters::Call], Hash[String, String]) -> ^(String, Prism::CallNode) -> bool
 
+    # Whether the app may give a name of Ruby's or Rails' a method of its
+    # own on any class: Needs reads what a `raise`, a `nil?`, or a `!` does
+    # only where nothing does. That is a definition of the texts, a method
+    # that the booted app holds on a class of its own, and a text that spells
+    # the name where a call may take it, since a macro of any library may
+    # make a method of it, as `config_accessor :raise` does.
+    # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
+    # @rbs texts: Hash[String, String] -- all of the app's code
+    # @rbs held: Set[String] -- the names of the methods on the classes of the booted app
+    # : (Array[Redefined::Definition], Hash[String, String], Set[String]) -> (^(Symbol) -> bool)
+    def self.replaced: (Array[Redefined::Definition], Hash[String, String], Set[String]) -> ^(Symbol) -> bool
+
+    # The calls that a symbol or a string names a method for, which run it
+    # and make none.
+    RUNS: Array[Symbol]
+
+    # The names that a text spells, as a symbol or a string, where a macro
+    # may take one for a method to make. `&:name`, an argument of RUNS, the
+    # value of a setting (`config.on_error = :raise`), and the key of an
+    # option that is true or false (`skip_before_action :a, raise: false`)
+    # make none.
+    # @rbs text: String
+    # : (String) -> Array[String]
+    def self.handed_on: (String) -> Array[String]
+
     # Whether each Rollback that the texts name is raised in the block of a
     # transaction itself, where Needs reads it. Raised by a method that the
     # block calls, or in a lambda or another block there, it would leave the
@@ -206,6 +344,13 @@ module Sigfactory
     # @rbs known: Known
     # : (Needs, Known) -> [Array[Row], Array[Decision]]
     def self.candidates: (Needs, Known) -> [ Array[Row], Array[Decision] ]
+
+    # What all the bodies ask of a value, but what every object answers, and
+    # which of nil and false they take beside it.
+    # @rbs asked: Array[Hash[Symbol, Hash[String, bool]]?]
+    # @rbs known: Known
+    # : (Array[Hash[Symbol, Hash[String, bool]]?], Known) -> [Hash[String, bool], Array[String]]
+    def self.asks: (Array[Hash[Symbol, Hash[String, bool]]?], Known) -> [ Hash[String, bool], Array[String] ]
 
     # What the bodies all ask for in one reading.
     # @rbs asked: Array[Hash[Symbol, Hash[String, bool]]?]
@@ -258,27 +403,32 @@ module Sigfactory
       def members: () -> [ :path, :line, :column, :message, :gone, :plain ]
     end
 
-    # The rows that the lines take away, each with the reason, and nil for a
-    # row whose body may be read well once its type is Object too (settle). A line stays,
-    # and its rows with it, only where it says that a call passes a value
-    # that surely has not a method which the body calls on it first.
+    BODY_ALONE: String
+
+    # The rows that the lines take away, each with the reason, and the ones
+    # whose body reads the parameter in another way, each with that way
+    # (BODIES). A line stays, and its rows with it, only where it says that a
+    # call passes a value that surely has not a method which the body calls
+    # on it first.
     # @rbs rows: Array[Row]
     # @rbs lines: Array[Line]
     # @rbs calls: Array[Parameters::Call]
     # @rbs doubted: Set[[String, Integer]]
     # @rbs texts: Hash[String, String]
     # @rbs makes: Set[String]
+    # @rbs everyone: ^(String) -> bool -- whether every object answers the name
     # @rbs may: ^(String arm, String name) -> bool -- whether a value of the arm may answer the name in a way that no signature shows
     # @rbs own: ^(String) -> bool -- whether the app defines the class or module
-    # : (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], makes: Set[String], may: ^(String, String) -> bool, own: ^(String) -> bool) -> Hash[Row, String?]
-    def self.refuted: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[ String, Integer ]], texts: Hash[String, String], makes: Set[String], may: ^(String, String) -> bool, own: ^(String) -> bool) -> Hash[Row, String?]
+    # : (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool) -> [Hash[Row, String], Hash[Row, String]]
+    def self.refuted: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[ String, Integer ]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool) -> [ Hash[Row, String], Hash[Row, String] ]
 
     # The rows to ask the checker about next, and the decisions on those that
     # it took away.
     # @rbs rows: Array[Row]
-    # @rbs gone: Hash[Row, String?] -- what refuted gives
-    # : (Array[Row], Hash[Row, String?]) -> [Array[Row], Array[Decision]]
-    def self.settle: (Array[Row], Hash[Row, String?]) -> [ Array[Row], Array[Decision] ]
+    # @rbs gone: Hash[Row, String] -- what refuted gives
+    # @rbs looser: Hash[Row, String]
+    # : (Array[Row], Hash[Row, String], Hash[Row, String]) -> [Array[Row], Array[Decision]]
+    def self.settle: (Array[Row], Hash[Row, String], Hash[Row, String]) -> [ Array[Row], Array[Decision] ]
 
     # Ruby's own new, as the checker names it for a class with no other.
     NEW: String
@@ -295,11 +445,23 @@ module Sigfactory
     # the interface first, so the missing one is among them, and the value
     # may have none of them by another way (may). In a union with a class,
     # the checker may refuse for another arm.
-    # @rbs row: Row
+    # @rbs asks: Array[String]
+    # @rbs first: Array[String] -- those that the body calls ahead of anything else
     # @rbs type: String -- as the checker prints it
     # @rbs may: ^(String arm, String name) -> bool
-    # : (Row, String, ^(String, String) -> bool) -> bool
-    def self.refuses?: (Row, String, ^(String, String) -> bool) -> bool
+    # : (Array[String], Array[String], String, ^(String, String) -> bool) -> bool
+    def self.refuses?: (Array[String], Array[String], String, ^(String, String) -> bool) -> bool
+
+    # Whether a call that no overload takes surely makes the body raise for
+    # this parameter, if the parameter is why. The block says whether an
+    # argument is what the checker says.
+    # @rbs row: Row
+    # @rbs node: Prism::CallNode
+    # @rbs call: Parameters::Call -- the same call, as the checker read it with no interface
+    # @rbs may: ^(String arm, String name) -> bool
+    # @rbs &settled: (Prism::node) -> bool
+    # : (Row, Prism::CallNode, Parameters::Call, ^(String, String) -> bool) { (Prism::node) -> bool } -> bool
+    def self.raises?: (Row, Prism::CallNode, Parameters::Call, ^(String, String) -> bool) { (Prism::node) -> bool } -> bool
 
     # What stands around a place that the checker refuses.
     class Around
@@ -314,9 +476,13 @@ module Sigfactory
       # block of anything but Ruby's own iterators.
       attr_reader guarded: bool
 
-      @value: Prism::node?
+      @calls: Array[Prism::CallNode]
+
+      @place: [ Integer, Integer ]
 
       @scope: Prism::node
+
+      @value: Prism::node?
 
       # The checker counts a column in characters. The block says whether a
       # call with a block is one of Ruby's own iterators.
@@ -343,7 +509,23 @@ module Sigfactory
       # : () { (Prism::CallNode) -> bool } -> bool
       def settled?: () { (Prism::CallNode) -> bool } -> bool
 
+      # The one call of the name that starts at the place.
+      # @rbs name: String
+      # : (String) -> Prism::CallNode?
+      def called: (String) -> Prism::CallNode?
+
+      # Whether a value is what the checker says, where the block says it of
+      # a call: see settled?.
+      # @rbs node: Prism::node
+      # @rbs &own: (Prism::CallNode) -> bool
+      # : (Prism::node) { (Prism::CallNode) -> bool } -> bool
+      def value?: (Prism::node) { (Prism::CallNode) -> bool } -> bool
+
       private
+
+      # @rbs location: Prism::Location
+      # : (Prism::Location) -> bool
+      def within?: (Prism::Location) -> bool
 
       # @rbs node: Prism::ArgumentsNode
       # @rbs place: [Integer, Integer]
@@ -359,7 +541,7 @@ module Sigfactory
       # @rbs seen: Array[Symbol] -- the locals on the way
       # @rbs &own: (Prism::CallNode) -> bool
       # : (Prism::node, Array[Symbol]) { (Prism::CallNode) -> bool } -> bool
-      def value?: (Prism::node, Array[Symbol]) { (Prism::CallNode) -> bool } -> bool
+      def holds?: (Prism::node, Array[Symbol]) { (Prism::CallNode) -> bool } -> bool
 
       # The values that the def writes to a local, nil for one that the text
       # does not show, as a block's parameter. Its own parameters have the
