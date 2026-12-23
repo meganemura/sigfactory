@@ -97,8 +97,9 @@ module Sigfactory
 
     # A send of a name that a call on a constant, a global, or a class
     # variable gives, first in its arguments, also past a parenthesis, a
-    # splat, or a line's end, or behind a condition, and such a value as a
-    # block.
+    # splat, or a line's end, or behind a condition. Such a value handed on
+    # as a block (`each(&Owner.pick)`) is a callable in nearly every library,
+    # Rails among them, and counting it as a name takes every type away.
     HELD: String
 
     ANSWERS: String

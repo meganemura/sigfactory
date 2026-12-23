@@ -316,8 +316,7 @@ module Sigfactory
         next unless text.match?(/\b(?:#{MIXERS.join("|")})\b/)
 
         calls(path, text, held: (held unless ran.include?(path)), boot:).each do |node, own, later|
-          # `include` with no receiver in a spec is RSpec's matcher.
-          next if own || (node.receiver.nil? && spec?(path))
+          next if own
 
           (handed_modules(node) || []).each do |each|
             constant = each.is_a?(Prism::ConstantReadNode) || each.is_a?(Prism::ConstantPathNode)
@@ -581,10 +580,17 @@ module Sigfactory
     def self.calls(path, text, held: nil, boot: nil)
       spec = spec?(path)
       late = [] #: Array[[Prism::CallNode, bool, bool]]
+      # In a spec, an `include` with no receiver that stands for a value is
+      # RSpec's matcher, as in `expect(names).to include("a")` or
+      # `include(1).and include(2)`. As a statement of a class's body or of
+      # `Class.new { }` it mixes in, and the text of a spec may open a class
+      # of the app.
+      values = Set.new.compare_by_identity #: Set[Prism::Node]
       pending = [[Prism.parse(text).value, !held.nil?, false]] #: Array[[Prism::Node, bool, bool]]
       until pending.empty?
         node, deferred, fresh = pending.pop || break
-        late << [node, fresh && node.receiver.nil?, deferred || (!boot.nil? && unsure?(node))] if node.is_a?(Prism::CallNode)
+        values.merge([node.receiver, *node.arguments&.arguments].compact) if spec && node.is_a?(Prism::CallNode)
+        late << [node, (fresh || values.include?(node)) && node.receiver.nil?, deferred || (!boot.nil? && unsure?(node))] if node.is_a?(Prism::CallNode)
         fresh = !held.include?(node.name.to_s) if held && node.is_a?(Prism::ClassNode)
         fresh &&= node.expression.is_a?(Prism::SelfNode) if node.is_a?(Prism::SingletonClassNode)
         block = (node.block if node.is_a?(Prism::CallNode) && node.block.is_a?(Prism::BlockNode))
