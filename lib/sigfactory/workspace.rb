@@ -16,6 +16,7 @@ require_relative "declarations"
 require_relative "facts"
 require_relative "false_signatures"
 require_relative "init"
+require_relative "late_changes"
 require_relative "ledger"
 require_relative "loaded_files"
 require_relative "inputs"
@@ -43,6 +44,7 @@ require_relative "spec_loads"
 require_relative "core_ivar"
 require_relative "core_results"
 require_relative "results"
+require_relative "route_reach"
 require_relative "signatures"
 require_relative "view_variables"
 require_relative "writer_calls"
@@ -1154,9 +1156,11 @@ module Sigfactory
 
       others, compiled, uncompiled = other_code(texts.keys, facts)
       every = texts.merge(others, compiled)
-      definitions = Redefined.definitions(every)
-      boot = ClosedWorld.boot(every, facts.load_hooks.to_set(&:name), definitions)
-      mixed = ClosedWorld.mixed_later(every, ran: ran(facts), held: booted_names(facts), boot:)
+      # A template with no compiled Ruby can redefine and mix in too.
+      whole = every.merge(uncompiled_code(uncompiled))
+      definitions = Redefined.definitions(whole)
+      boot = ClosedWorld.boot(whole, facts.load_hooks.to_set(&:name), definitions)
+      mixed = ClosedWorld.mixed_later(whole, ran: ran(facts), held: booted_names(facts), boot:)
       # Each member's own modules decide which classes are aside from it,
       # so one member's modules take no class away from another's.
       found = {} #: Hash[String, String]
@@ -1176,7 +1180,7 @@ module Sigfactory
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
         answered_ahead(texts, names, aside(facts, lines, held), inventory, late, instance:).each { |name, place| found[name] ||= place }
       end
-      found.merge!(replaced_readers(typed, every, facts, definitions, boot, mixed)) unless typed.empty?
+      found.merge!(replaced_readers(typed, whole, facts, definitions, boot, mixed)) unless typed.empty?
       typed.reject { _1.makes.empty? }.each do |member|
         { member.method_name => member.name, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
           place = ClosedWorld.spelled(every.merge(uncompiled), name)
@@ -1234,6 +1238,15 @@ module Sigfactory
         end
       end
       [others, compiled, uncompiled]
+    end
+
+    # The Ruby in the tags of each ERB template that the facts hold no code
+    # of, as where the app loads no Action View. It stands in a method of a
+    # class with no name, so it defines nothing on a class of the app.
+    # @rbs templates: Hash[String, String]
+    #: (Hash[String, String]) -> Hash[String, String]
+    def uncompiled_code(templates)
+      templates.select { |path, _| path.end_with?(".erb") }.transform_values { |text| "Class.new do\n#{RouteReach.erb_code(text)}\nend" }
     end
 
     # The variables a template writes, each with the template's path. A write
@@ -1309,9 +1322,9 @@ module Sigfactory
     def replaced_readers(typed, texts, facts, definitions, boot, mixed)
       booted = ran(facts)
       skipped = {} #: Hash[String, Array[Range[Integer]]]
-      at_boot = lambda do |definition|
+      at_boot = lambda do |definition, files = booted|
         path = definition.path
-        definition.settled && booted.include?(path) && (skipped[path] ||= ClosedWorld.skipped(texts.fetch(path), boot)).none? { _1.cover?(definition.offset) }
+        definition.settled && files.include?(path) && (skipped[path] ||= ClosedWorld.skipped(texts.fetch(path), boot)).none? { _1.cover?(definition.offset) }
       end
       named, settled = known_classes(facts)
       chains = { "Object" => Set["Object"], "Kernel" => Set["Kernel"], "BasicObject" => Set["BasicObject"] } #: Hash[String, Set[String]?]
@@ -1353,15 +1366,14 @@ module Sigfactory
       # What the boot ran is in the facts, and so is what it ran where it
       # mixed a concern in. No model is the application.
       hosted = ClosedWorld.hosted(texts, definitions)
-      late = definitions.reject do |definition|
-        next !any.include?(definition) if definition.names.nil?
-
+      held = lambda do |definition, files = booted|
         place = [definition.path, definition.offset] #: [String, Integer]
-        next at_boot.(definition) unless hosted.key?(place)
+        next at_boot.(definition, files) unless hosted.key?(place)
 
         concern, offset = hosted[place]
-        concern.nil? || offset.nil? || (mixed && !mixed.include?(concern) && at_boot.(definition.with(settled: true, offset:)))
+        concern.nil? || offset.nil? || (mixed && !mixed.include?(concern) && at_boot.(definition.with(settled: true, offset:), files))
       end
+      late = definitions.reject { _1.names.nil? ? !any.include?(_1) : held.(_1) }
       made.each do |owner|
         late.each do |definition|
           next unless anywhere.include?(definition) || replaces?(definition, owner, chains, kinds, parents, boot: false, ran: booted.include?(definition.path))
@@ -1369,7 +1381,57 @@ module Sigfactory
           (definition.names || [//]).each { |name| found[Signatures.late_key(owner, name)] ||= "#{definition.path}:#{definition.line}" }
         end
       end
+      # The boot ran the file that a model's class comes from, whoever
+      # loaded it.
+      files = booted | facts.models.map(&:path)
+      found.merge!(changed_models(late_changes(texts, facts, chains).reject { held.(_1, files) }, facts)) { |_, place, _| place }
+    end
+
+    # What the changes take away of each model: the methods that Rails makes
+    # for each column, association, and scope, and the types that a query
+    # takes and gives for it.
+    # @rbs changes: Array[Redefined::Definition]
+    # @rbs facts: Facts
+    #: (Array[Redefined::Definition], Facts) -> Hash[String, String]
+    def changed_models(changes, facts)
+      found = {} #: Hash[String, String]
+      methods = Signatures.generated_names(facts.models)
+      changes.each do |change|
+        place = "#{change.path}:#{change.line}"
+        names = change.names&.grep(String)
+        pattern = names ? /\A(?:#{Regexp.union(names.flat_map { methods.fetch(_1) }).source})\z/ : //
+        (change.owners || facts.models.map(&:name)).each do |model|
+          Signatures.made_classes(model).each { |owner| found[Signatures.late_key(owner, pattern)] ||= place }
+          (names || methods.keys).each { |name| found[Signatures.changed_key(model, name)] ||= place }
+        end
+      end
       found
+    end
+
+    # The calls that may change what a column or an association of a model
+    # gives (LateChanges), with the ones that the boot ran among them.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs chains: Hash[String, Set[String]?]
+    #: (Hash[String, String], Facts, Hash[String, Set[String]?]) -> Array[Redefined::Definition]
+    def late_changes(texts, facts, chains)
+      return [] if facts.models.empty?
+
+      parents = facts.models.to_h { [_1.name, _1.superclass.delete_prefix("::")] } #: Hash[String, String]
+      above = facts.models.to_h do |model|
+        line = [model.name] #: Array[String]
+        while (name = parents[line.last.to_s]) && !line.include?(name)
+          line << name
+        end
+        [model.name, ((chains[model.name] || Set.new) | line) - ROOTS]
+      end
+      reached = {} #: Hash[String, Set[String]]
+      # A variable of a class holds the objects of its subclasses too.
+      above.each do |model, line|
+        line.each { |name| (reached[name] ||= Set.new) << model }
+        (reached[model] ||= Set.new).merge(line.select { above.key?(_1) })
+      end
+      LateChanges.new(texts, names: Signatures.generated_names(facts.models).keys.to_set, columns: Signatures.column_names(facts.models), models: reached.transform_values(&:to_a)).definitions
     end
 
     # Whether a definition of `new` may answer in place of Ruby's own on a
