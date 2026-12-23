@@ -299,6 +299,12 @@ end
     end
   end
 
+  def test_a_call_of_initialize_opens_it
+    calls = [call("new", reached: ["::Crate.new"], receiver: "const"), call("initialize", line: 9, reached: ["::Crate#initialize"])]
+    assert_equal({ "item" => "the call at app/models/crate.rb:9 runs an initialize again, so sigfactory leaves its parameters untyped" },
+                 decide(method("initialize"), calls))
+  end
+
   def test_an_unresolved_new_on_a_constant_of_another_class_leaves_initialize_closed
     found = method("initialize", callers: ["::Crate", "::Tin"])
     calls = [call("new", reached: ["::Crate.new"], receiver: "const")]

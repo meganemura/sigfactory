@@ -571,6 +571,11 @@ module Sigfactory
         return "the checker could not resolve the call at #{call.path}:#{call.line} (#{call.kind}), which may reach it, #{left}"
       end
       if initialize
+        # `def reset = initialize(0)` runs it again on the same object, and
+        # the calls that count for it are those of new.
+        again = by_name.fetch("initialize", []).first
+        return "the call at #{again.path}:#{again.line} runs an initialize again, #{left}" if again
+
         built = calls.find { builds?(_1, callers) }
         return "#{built.name} at #{built.path}:#{built.line} may build an instance without a call of new sigfactory sees, #{left}" if built
       end
