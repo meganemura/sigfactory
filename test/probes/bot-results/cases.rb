@@ -16,7 +16,7 @@ CASES = [
   ["a Struct with a member named fail", "Row = Struct.new(:fail) do\n  def stop! = fail\nend\n", "Row.new(5).stop!", "Row#stop!"],
   ["a Data with a member named fail", "Row = Data.define(:fail) do\n  def stop! = fail\nend\n", "Row.new(fail: 5).stop!", "Row#stop!"],
   ["a local with the name", "class Desk\n  def stop!(fail = 5) = fail\nend\n", "Desk.new.stop!", "Desk#stop!"],
-  ["a keyword with the name", "class Desk\n  def stop!(fail:) = (fail)\nend\n", "Desk.new.stop!(fail: 5)", "Desk#stop!"],
+  ["a keyword with the name", "class Desk\n  def stop!(fail:) = (fail)\nend\n", "Desk.new.stop!(fail: 1)", "Desk#stop!"],
   ["a subclass that answers", "class Desk\n  def stop! = raise(\"no\")\nend\nclass Till < Desk\n  def stop! = 5\nend\n", "Till.new.stop!", "Desk#stop!"],
   ["a subclass that answers by method_missing", "class Desk\n  def stop! = raise(\"no\")\nend\nclass Till < Desk\n  undef stop!\n  def method_missing(*) = 5\nend\n", "Till.new.stop!", "Desk#stop!"],
   ["one object", "class Desk\n  def stop! = raise(\"no\")\nend\nclass Till\n  def go\n    desk = Desk.new\n    def desk.stop! = 5\n    desk.stop!\n  end\nend\n", "Till.new.go", "Desk#stop!"],

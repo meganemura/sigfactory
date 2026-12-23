@@ -26,7 +26,7 @@ CASES = [
         copy = label
         take(copy)
       end
-      def take(value) = value
+      def take(value) = value || nil
     end
   RUBY
   ["keyword rebinding through ivar", <<~RUBY, "q = Q.new; q.get; q.read", "Q#read"],
@@ -41,7 +41,7 @@ CASES = [
   RUBY
   ["ordinary default preserves input", <<~RUBY, "Q.new.get", "Q#pack"],
     class Q
-      def get = pack(label: "s")
+      def get = pack(label: 1)
       private
       def pack(label:, other: 1) = label
     end
