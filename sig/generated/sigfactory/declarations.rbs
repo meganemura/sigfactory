@@ -112,6 +112,20 @@ module Sigfactory
     # : (Array[String]) -> Set[Symbol]
     def self.other_selves: (Array[String]) -> Set[Symbol]
 
+    # The names with those that some text declares as an alias of one.
+    # @rbs names: Set[Symbol]
+    # @rbs texts: Array[String]
+    # : (Set[Symbol], Array[String]) -> Set[Symbol]
+    def self.with_aliases: (Set[Symbol], Array[String]) -> Set[Symbol]
+
+    # A text with a method that never returns.
+    STOPPING: Regexp
+
+    # The methods that some text declares never to return, by name.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Set[Symbol]
+    def self.stopping: (Array[String]) -> Set[Symbol]
+
     # A text with a block that may be handed an Array or something else.
     MIXED_BLOCK: Regexp
 

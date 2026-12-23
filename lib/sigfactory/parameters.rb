@@ -85,7 +85,11 @@ module Sigfactory
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
     # whose self may be any object. A "run" name is a word of a string that
-    # is run as code, nil where the text does not give the string.
+    # is run as code, nil where the text does not give the string. An
+    # "again" name is a call of initialize written out, which runs it on an
+    # object that new has built already. A "taker" is a call that takes
+    # `new` as the name of an action (ACTION_TAKERS), and a "given" name is
+    # one that an alias or a delegator makes a method of.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -209,10 +213,9 @@ module Sigfactory
     # @rbs elsewhere: Elsewhere?
     # @rbs unchecked: Hash[String, String]
     # @rbs arity: bool
-    # @rbs new_shape: bool
     # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
-    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?new_shape: bool, ?fitted: Array[[Regexp, String]]?) -> Array[Decision]
-    def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, arity: false, new_shape: false, fitted: nil)
+    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?fitted: Array[[Regexp, String]]?) -> Array[Decision]
+    def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, arity: false, fitted: nil)
       by_name = calls.group_by(&:name)
       written = fitted ? spelled(names) : names
       # A call that takes its name from a value names nothing itself.
@@ -227,7 +230,7 @@ module Sigfactory
         # The premise is about private methods: a new reaches initialize by
         # another way than its name.
         premised = !fitted.nil? && method.name != "initialize"
-        reason = method.open || opening(method, by_name, premised ? named_calls : calls, premised ? written : names, arity:, new_shape:) ||
+        reason = method.open || opening(method, by_name, premised ? named_calls : calls, premised ? written : names, arity:) ||
                  (premised ? assembled(method, fitted || []) : nil) || outside(method, elsewhere, spelled: premised) || unread(method, unchecked)
         if reason
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
@@ -552,9 +555,8 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs any_receiver: bool
     # @rbs arity: bool
-    # @rbs new_shape: bool
-    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool, ?new_shape: bool) -> String?
-    def self.opening(method, by_name, calls, names, any_receiver: false, arity: false, new_shape: false)
+    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool) -> String?
+    def self.opening(method, by_name, calls, names, any_receiver: false, arity: false)
       left = "so sigfactory leaves its parameters untyped"
       relay = names.find { _1.how == "relay" }
       return "a dispatch at #{relay.path}:#{relay.line} can forward another method name, #{left}" if relay
@@ -564,9 +566,12 @@ module Sigfactory
       end
 
       callers = method.callers.to_set
-      named = names.find { %w[symbol string].include?(_1.how) && _1.name == method.name }
+      # `C.method(:new)`, `alias make new`, and `public_send(:new, 1)` reach
+      # an initialize with no call of new for the checker to report.
+      asked = [method.name, called_as(method)]
+      named = names.find { %w[symbol string].include?(_1.how) && asked.include?(_1.name) }
       if named
-        spelled = named.how == "symbol" ? ":#{method.name}" : "\"#{method.name}\""
+        spelled = named.how == "symbol" ? ":#{named.name}" : "\"#{named.name}\""
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
       end
 
@@ -601,16 +606,18 @@ module Sigfactory
         # call of the name is not this method.
         next unless initialize || any_receiver || on_self
         next if initialize && builds_another?(call, callers)
-        # Research (SIGFACTORY_NEW_SHAPE): a new the checker did not resolve
-        # runs an initialize only if its arguments bind to its parameters.
-        # Signatures#built has already kept open every initialize that a
-        # new of its own, of a class below, or of an extended module may
-        # call with other arguments.
-        next if initialize && new_shape && !takes?(method, call)
-
         return "the checker could not resolve the call at #{call.path}:#{call.line} (#{call.kind}), which may reach it, #{left}"
       end
       if initialize
+        # `def reset = initialize(0)` runs it again on the same object, and
+        # the calls that count for it are those of new.
+        again = names.find { _1.how == "again" }
+        return "the call at #{again.path}:#{again.line} runs an initialize again, #{left}" if again
+
+        # `alias render public_send` makes `render :new, 1` a send.
+        taker = names.find { |name| name.how == "taker" && names.any? { _1.how == "given" && _1.name == name.name } }
+        return "#{taker.name} at #{taker.path}:#{taker.line} may be another method under that name and call new, #{left}" if taker
+
         built = calls.find { builds?(_1, callers) }
         return "#{built.name} at #{built.path}:#{built.line} may build an instance without a call of new sigfactory sees, #{left}" if built
       end
@@ -709,12 +716,15 @@ module Sigfactory
     # Whether the call may make an instance of one of the callers other
     # than through their new: `Class.new(C)` makes a class that inherits
     # C's initialize, and `C.allocate` an instance with no initialize run
-    # at all. An untyped class may be any of them.
+    # at all, and `values.to_set(C)` calls C.new in Ruby's own code. An
+    # untyped class may be any of them.
     # @rbs call: Call
     # @rbs callers: Set[String]
     #: (Call, Set[String]) -> bool
     def self.builds?(call, callers)
       type = if call.name == "new" && call.reached.include?("::Class.new")
+               call.arguments.first&.last or return false
+             elsif call.name == "to_set"
                call.arguments.first&.last or return false
              elsif call.name == "allocate"
                call.kind == "typed" ? call.receiver_type.to_s : "untyped"
@@ -841,6 +851,16 @@ module Sigfactory
       false
     end
 
+    # The keys and the calls of a controller, a route, or a test that take
+    # the name of an action or of a test, and the calls that compare.
+    ACTION_KEYS = %w[only except action].freeze #: Array[String]
+    ACTION_TAKERS = %w[render test describe context it].freeze #: Array[String]
+    COMPARING = %w[== != ===].freeze #: Array[String]
+
+    # The calls that make a method of a name they are given out of another.
+    GIVERS = %i[alias_method define_method define_singleton_method delegate def_delegator def_delegators def_instance_delegator def_instance_delegators
+                instance_delegate def_single_delegator def_single_delegators single_delegate].freeze #: Array[Symbol]
+
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]
     # @rbs path: String
@@ -864,7 +884,8 @@ module Sigfactory
         return
       when Prism::AssocNode
         # `price: 1` keys a hash or a keyword; the value may still name one.
-        walk(node.value, nesting, path, found, false, blocked, frame) if node.value
+        given = node.key.is_a?(Prism::SymbolNode) && ACTION_KEYS.include?(node.key.unescaped) ? unlike_new(node.value) : [node.value]
+        given.each { walk(_1, nesting, path, found, false, blocked, frame) if _1 }
         walk(node.key, nesting, path, found, false, blocked, frame) unless node.key.is_a?(Prism::SymbolNode)
         return
       when Prism::SymbolNode
@@ -895,15 +916,27 @@ module Sigfactory
         own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
         note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil) }
         note.(node.name.to_s, blocked) if blocked && own
+        if node.receiver.nil? && ACTION_TAKERS.include?(node.name.to_s) && (node.arguments&.arguments || []).any? { unlike_new(_1) != [_1] }
+          note.(node.name.to_s, "taker")
+        end
+        given_names(node).each { note.(_1, "given") }
+        # A super in an initialize is no such call: the class above gets
+        # its values from it, and `through_super` reads it.
+        note.("initialize", "again") if node.name == :initialize
         publishes(node).each { note.(_1, "published") }
         run_words(node).each { note.(_1, "run") }
         taken = blocked == "block" || !ITERATORS.include?(node.name.to_s) ? "block" : "iterated"
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
-        node.compact_child_nodes.each do |part|
+        action = COMPARING.include?(node.name.to_s) || (node.receiver.nil? && ACTION_TAKERS.include?(node.name.to_s))
+        parts = action ? [*unlike_new(node.receiver), *(node.arguments&.arguments || []).flat_map { |part| unlike_new(part) }, node.block].compact : node.compact_child_nodes
+        parts.each do |part|
           block = part.is_a?(Prism::BlockNode)
           walk(part, nesting, path, found, hushed && part.equal?(node.arguments), block ? taken : blocked, block ? block_frame(node, frame) : frame)
         end
         return
+      when Prism::AliasMethodNode
+        copy = node.new_name
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: copy.is_a?(Prism::SymbolNode) ? copy.unescaped : nil, how: "given", passes: nil)
       when Prism::ArgumentsNode
         node.arguments.each { walk(_1, nesting, path, found, quiet, blocked, frame) }
         return
@@ -927,6 +960,39 @@ module Sigfactory
       # super hands its block to a method the text does not name.
       blocked = "block" if node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
       node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame) }
+    end
+
+    # The node, or the parts of it, that may give the name of `new` to
+    # something that calls it, for a node in a place that takes the name of
+    # an action or compares a value. `only: %i[new create]` stands in almost
+    # every controller, and there it names the action. Where the app's own
+    # method takes the value and calls a method by it, that call's name is
+    # computed, and each such call counts by itself.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> Array[Prism::Node]
+    def self.unlike_new(node)
+      case node
+      when nil then []
+      when Prism::ArrayNode then node.elements.flat_map { unlike_new(_1) }
+      when Prism::SymbolNode, Prism::StringNode then node.unescaped == "new" ? [] : [node]
+      else [node]
+      end
+    end
+
+    # The names that the call may give a method it makes: each one it
+    # spells, whichever of them is the new name.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String]
+    def self.given_names(node)
+      return [] unless GIVERS.include?(node.name)
+
+      names = [] #: Array[String]
+      left = (node.arguments&.arguments || []).dup #: Array[Prism::Node]
+      while (part = left.pop)
+        names << part.unescaped if part.is_a?(Prism::SymbolNode) || part.is_a?(Prism::StringNode)
+        left.concat(part.compact_child_nodes)
+      end
+      names
     end
 
     # The names of the methods that a write through a reader calls.

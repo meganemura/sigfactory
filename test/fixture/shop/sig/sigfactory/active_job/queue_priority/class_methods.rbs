@@ -2,7 +2,7 @@
 module ::ActiveJob::QueuePriority::ClassMethods
   def default_priority: () ?{ (untyped) -> untyped } -> untyped
   def default_priority=: (untyped val) ?{ (untyped) -> untyped } -> untyped
-  def queue_with_priority: (?untyped priority) ?{ (untyped) -> untyped } -> untyped
+  def queue_with_priority: (?untyped priority) ?{ (?) [self: instance] -> untyped } -> untyped
   def self.default_priority: () ?{ (untyped) -> untyped } -> untyped
   def self.default_priority=: (untyped val) ?{ (untyped) -> untyped } -> untyped
 end
