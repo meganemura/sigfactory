@@ -25,6 +25,10 @@ module Sigfactory
   # `(1..).each { |number| number * 2 }`: the signatures take the missing end
   # for a nil that the elements may be. They start at the number.
   #
+  # `digest[0, 8].upcase` and `note[..20].strip`: a slice from the start of a
+  # string or a list is there, an empty one at the least. One from any other
+  # place is nil where the value is shorter.
+  #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
   class LibraryGaps
@@ -33,6 +37,8 @@ module Sigfactory
     PART: Regexp
 
     MAYBE: Regexp
+
+    SLICE: Regexp
 
     # Array's methods that give an element, and nil only where there is none.
     PICKS: Array[Symbol]
@@ -122,6 +128,11 @@ module Sigfactory
     # @rbs program: Prism::Node
     # : (Array[Prism::Node], Prism::Node) -> bool
     def picked?: (Array[Prism::Node], Prism::Node) -> bool
+
+    # Whether the call is on a slice that starts where the value does.
+    # @rbs way: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def sliced?: (Array[Prism::Node]) -> bool
 
     # Whether the call is on a number that an endless range hands a block.
     # @rbs way: Array[Prism::Node]
