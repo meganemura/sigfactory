@@ -47,6 +47,12 @@ module Sigfactory
     # one with untyped elements hands it untyped values.
     CORE = /\A(?:untyped|\(?::(?::(?:Array|Hash|Set|Enumerator|Enumerator::Lazy)\[untyped(?:, untyped)*\])(?: \| nil\))?)\z/ #: Regexp
 
+    # The classes that have no elements, or write each one in their type.
+    PLAIN = %w[
+      ::Array ::Hash ::Set ::Enumerator ::Enumerator::Lazy ::Range ::String ::Symbol ::Integer ::Float ::Rational ::Complex
+      ::BigDecimal ::NilClass ::TrueClass ::FalseClass ::Time ::Date ::DateTime ::Regexp ::Proc ::Method
+    ].freeze #: Array[String]
+
     # How often the notes of a def may change. A type that a note gives may
     # make another note, and one that never settles would hold up the rounds
     # of every other def, so its def is held whole from then on.
@@ -96,6 +102,16 @@ module Sigfactory
     # Whether a type says nothing of what a collection holds.
     #: (String?) -> bool
     def wide?(text) = text.nil? || text == "untyped" || type(text) == text
+
+    # Whether a value of a type gives no typed element, also where it is
+    # handed on: a type that names a class of the project says nothing of a
+    # collection above that class.
+    #: (String?) -> bool
+    def bare?(text)
+      return false unless text && wide?(text)
+
+      text.gsub(/singleton\([\w:]+\)/, "").scan(/::[A-Z][\w:]*/).all? { PLAIN.include?(_1) }
+    end
 
     # Decides, from what the checker said with the notes of the last call in
     # place, which defs stand and which notes the next check reads. The
@@ -459,10 +475,11 @@ module Sigfactory
 
         found = rows.fetch([call.location.start_line, call.name.to_s], [])
         place = outer.arguments.index { _1.equal?(node) } || 0
-        !found.empty? && found.all? { |row| (type = row.arguments.fetch(place, nil)&.last) && row.spread.nil? && wide?(type) } ? :none : :typed
+        !found.empty? && found.all? { |row| (type = row.arguments.fetch(place, nil)&.last) && row.spread.nil? && bare?(type) } ? :none : :typed
       when Prism::LocalVariableWriteNode
         found = writes.fetch([outer.location.start_line, outer.location.start_character_column], [])
-        return :none if !found.empty? && found.all? { wide?(_1.type) }
+        return :none if !found.empty? && found.all? { bare?(_1.type) }
+        return :typed unless found.none? { wide?(_1.type) }
 
         above.fetch(outer, nil).is_a?(Prism::StatementsNode) ? :named : :typed
       when Prism::InstanceVariableWriteNode then above.fetch(outer, nil).is_a?(Prism::StatementsNode) ? :named : :typed

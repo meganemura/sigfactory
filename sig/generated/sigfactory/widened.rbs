@@ -50,6 +50,9 @@ module Sigfactory
     # one with untyped elements hands it untyped values.
     CORE: Regexp
 
+    # The classes that have no elements, or write each one in their type.
+    PLAIN: Array[String]
+
     # How often the notes of a def may change. A type that a note gives may
     # make another note, and one that never settles would hold up the rounds
     # of every other def, so its def is held whole from then on.
@@ -89,6 +92,12 @@ module Sigfactory
     # Whether a type says nothing of what a collection holds.
     # : (String?) -> bool
     def wide?: (String?) -> bool
+
+    # Whether a value of a type gives no typed element, also where it is
+    # handed on: a type that names a class of the project says nothing of a
+    # collection above that class.
+    # : (String?) -> bool
+    def bare?: (String?) -> bool
 
     # Decides, from what the checker said with the notes of the last call in
     # place, which defs stand and which notes the next check reads. The
