@@ -19,6 +19,7 @@ SHOP = {
           def self.names_inside = SSL_IVNAMES
         end
         def self.names = Net::HTTP.names_inside
+        def self.full = Net::HTTP.opened_names
       end
     SRC
     # A class below the library's in a module of the app: the module around
@@ -41,10 +42,10 @@ SHOP = {
       require "net/http"
       module Handed
         module Kept
-          STATUS_CODES = 5
+          IDEMPOTENT_METHODS_ = 5
         end
         class Low < Net::HTTP
-          def self.codes = self::STATUS_CODES
+          def self.codes = self::IDEMPOTENT_METHODS_
         end
         def self.codes = Low.codes
         def self.later = Net::HTTP.include(Kept)
@@ -58,8 +59,8 @@ SHOP = {
   }
 }.freeze
 CASES = [
-  ["opened by its full name", nil, "[:@ca_file]", "Net::HTTP.opened_names"],
+  ["opened by its full name", nil, "[:@ca_file]", "Opened.full"],
   ["opened in the module", nil, "[:@ca_file]", "Opened.names"],
   ["below", nil, "[:ca_file]", "Lowered.attributes"],
-  ["handed", nil, "{ 100 => \"Continue\" }", "Handed.codes"]
+  ["handed", nil, "%w[GET]", "Handed.codes"]
 ].freeze

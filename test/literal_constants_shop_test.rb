@@ -42,6 +42,36 @@ class LiteralConstantsShopTest < Minitest::Test
     end
   end
 
+  # Net::HTTP holds SSL_IVNAMES, SSL_ATTRIBUTES, IDEMPOTENT_METHODS_, and VERSION.
+  BESIDE = {
+    # The module around the library's class is not in the class's name.
+    "Opened" => "module Opened\n  SSL_IVNAMES = 5\n  class Net::HTTP\n    def self.names_inside = SSL_IVNAMES\n  end\nend\n",
+    # A module of the app that code gives the library's class.
+    "Handed" => "module Handed\n  IDEMPOTENT_METHODS_ = 5\n  def self.now = Net::HTTP.include(Handed)\nend\n",
+    # A class of the app below the library's.
+    "Lowered" => "class Lowered < Net::HTTP\n  SSL_ATTRIBUTES = 5\nend\n",
+    # No read finds both.
+    "Alone" => "class Alone\n  VERSION = 5\n  def self.own = VERSION\nend\n"
+  }.freeze
+
+  def test_a_name_that_a_library_holds_too
+    Dir.mktmpdir do |root|
+      Shop.copy(root, database: true)
+      File.unlink(File.join(root, Sigfactory::Workspace::FACTS))
+      BESIDE.each { |name, text| Probe.write(root, "app/models/#{name.downcase}.rb", "require \"net/http\"\n#{text}") }
+      assert_equal({ "Alone" => "::Integer", "Handed" => "untyped", "Lowered" => "untyped", "Opened" => "untyped" }, beside(root))
+      # A template reads through every helper of its view.
+      Probe.write(root, "app/views/orders/_version.html.erb", "<%= VERSION %>\n")
+      assert_equal "untyped", beside(root)["Alone"]
+    end
+  end
+
+  def beside(root)
+    status, out, err = Shop.sigfactory(root, "rbs")
+    assert_equal 0, status, out + err
+    BESIDE.to_h { |name, _| [name, File.read(File.join(root, "sig/sigfactory/#{name.downcase}.rbs"))[/^\s+(?:SSL_IVNAMES|IDEMPOTENT_METHODS_|SSL_ATTRIBUTES|VERSION): (.*)$/, 1]] }.sort.to_h
+  end
+
   # Files that may write the name, each alone beside one class. None is in a
   # folder that Rails loads.
   WRITES = {
