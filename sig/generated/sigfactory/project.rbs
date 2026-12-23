@@ -153,6 +153,8 @@ module Sigfactory
 
     @guarded_at: Hash[String, Hash[Integer, String]]
 
+    @locals_at: Hash[String, Hash[Integer, [ String, String ]]]
+
     @told_at: Hash[String, Array[ReaderTests::Place]]
 
     @in_place: Hash[String, String]
@@ -351,6 +353,14 @@ module Sigfactory
     # @rbs notes: Hash[String, Hash[Integer, String]]
     # : (Hash[String, Hash[Integer, String]]) -> void
     def guarded_at: (Hash[String, Hash[Integer, String]]) -> void
+
+    # Names the lines of defs that say the type of a local the checker reads
+    # wrong, by path, each with the local's name and that type (LocalNotes).
+    # Body inference alone reads them: a check says what the checker says of
+    # the code as written.
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
+    # : (Hash[String, Hash[Integer, [String, String]]]) -> void
+    def locals_at: (Hash[String, Hash[Integer, [ String, String ]]]) -> void
 
     # Has the checker read each named file as the text given, which says the
     # same as the file does in a form the checker follows, with every line and
@@ -720,6 +730,9 @@ module Sigfactory
 
     # : () -> Hash[String, Hash[Integer, String]]
     def guarded_notes: () -> Hash[String, Hash[Integer, String]]
+
+    # : () -> Hash[String, Hash[Integer, [String, String]]]
+    def locals_notes: () -> Hash[String, Hash[Integer, [ String, String ]]]
 
     # : () -> Hash[String, Hash[Integer, String]]
     def mixed_notes: () -> Hash[String, Hash[Integer, String]]

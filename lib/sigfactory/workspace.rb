@@ -42,6 +42,7 @@ require_relative "controller_tests"
 require_relative "redefined"
 require_relative "renamed"
 require_relative "literal_constants"
+require_relative "local_notes"
 require_relative "library_calls"
 require_relative "library_files"
 require_relative "rake_files"
@@ -3285,6 +3286,12 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # its methods stay untyped rather than lose a nil.
       template_stores = [] #: Array[Results::Assignment]
       typed = checked - project.without_nil(checked)
+      # The locals that no type can settle have their note from the first
+      # round on.
+      local_notes = LocalNotes::Rounds.new(texts)
+      open = reassigned.slice(*typed).to_h { |path, each| [path, each.checks.select { _1.first.nil? }] } #: Hash[String, Array[Reassigned::Check]]
+      local_notes.take(Workspace.noted_locals(open, {}))
+      project.locals_at(local_notes.notes)
       loop do
         # A pure reader keeps what a test of it said past a change that the
         # checker does not follow, and no result may stand on that: in the
@@ -3316,7 +3323,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         results = results.map do |row|
           collections.defs.include?([row.path, row.line]) ? row.with(body: "untyped", input: "mutable array") : row
         end
-        unfollowed, unfollowed_lines, loose = unfollowed_locals(project, reassigned, typed, literal_exits)
+        had_notes = local_notes.notes
+        unfollowed, unfollowed_lines, loose = unfollowed_locals(project, reassigned, typed, literal_exits, local_notes)
         captured, captured_lines = captured_selves(project, capturing)
         # The holds of every rule but the collections': a write that stands
         # apart from its def's collections still answers to them
@@ -3448,7 +3456,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
             why ? row.with(type: nil, reason: why, pure: false) : row
           end)
         end
-        if Results.settled?(decisions, found)
+        if Results.settled?(decisions, found) && had_notes == local_notes.notes
           # The types of a list's elements are asked for once the types
           # they read have settled, and the rounds go on from the tuples,
           # since a caller of one may gain a type or lose one.
@@ -3509,7 +3517,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           break
         end
         decisions = found
+        project.locals_at(local_notes.notes)
       end
+      project.locals_at({})
       decisions = decisions.with(
         methods: decisions.methods.map { (type = _1.type) ? _1.with(type: RecordEnds.as_rbs(type)) : _1 }
       ) unless records.empty?
@@ -3545,6 +3555,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       project.returning_nil(false)
       project.plain_inference(false) if plain?
       project.generic_tails(false)
+      project.locals_at({})
       project.exact_joins(false)
     end
 
@@ -4051,13 +4062,15 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # the first one, in a def it reports nothing in. The diagnostics are
     # asked for only in the files that hold such a local. The third value
     # holds those defs whose only such local is a loose one
-    # (Reassigned.loose), for their own reason.
+    # (Reassigned.loose), for their own reason. A def whose text told the
+    # checker that each such local is untyped (LocalNotes) is none of them.
     # @rbs project: Project | ScarpProject
     # @rbs reassigned: Hash[String, Reassigned::Found]
     # @rbs typed: Array[String]
     # @rbs literal_exits: Set[String]
-    #: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [Array[String], Set[[String, Integer]], Array[String]]
-    def unfollowed_locals(project, reassigned, typed, literal_exits)
+    # @rbs local_notes: LocalNotes::Rounds
+    #: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String], LocalNotes::Rounds) -> [Array[String], Set[[String, Integer]], Array[String]]
+    def unfollowed_locals(project, reassigned, typed, literal_exits, local_notes)
       found = reassigned.select { |path, each| typed.include?(path) && !each.checks.empty? }
       none = {} #: Hash[[Integer, Integer], Reassigned::LocalWrite]
       by_path = {} #: Hash[String, Hash[[Integer, Integer], Reassigned::LocalWrite]]
@@ -4066,27 +4079,30 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       reported = {} #: Hash[String, Set[Integer]]
       project.diagnostics(candidates.keys).each { |diagnostic, _| (reported[diagnostic.path] ||= Set.new) << diagnostic.line } unless candidates.empty?
       kept = candidates.to_h { |path, checks| [path, Reassigned.followed(checks, by_path.fetch(path, none), reported.fetch(path, Set.new)).to_set] }
+      places = {} #: Hash[String, Set[[Integer, Integer]]]
+      project.local_writes(typed).each { (places[_1.path] ||= Set.new) << [_1.line, _1.column] if _1.loose }
+      open = found.to_h { |path, each| [path, each.checks.reject { kept.fetch(path, Set.new).include?(_1) }] } #: Hash[String, Array[Reassigned::Check]]
+      partly = places.to_h { |path, at| [path, Reassigned.loose(File.read(File.join(@root, path), encoding: "UTF-8"), at).checks] } #: Hash[String, Array[Reassigned::Check]]
+      told = local_notes.take(Workspace.noted_locals(open, partly))
       defs = [] #: Array[String]
       lines = Set.new #: Set[[String, Integer]]
       reassigned.each do |path, each|
-        open = each.checks.reject { kept.fetch(path, Set.new).include?(_1) }
-        defs.concat(open.map { "#{path}:#{_1.line}" }.uniq)
-        open.each { |check| check.lines.each { lines << [path, _1] } }
+        held = each.checks.reject { kept.fetch(path, Set.new).include?(_1) || told.include?([path, _1.line]) }
+        defs.concat(held.map { "#{path}:#{_1.line}" }.uniq)
+        held.each { |check| check.lines.each { lines << [path, _1] } }
       end
       # A local whose write the checker typed while a part of the value is
       # untyped carries the smaller type to every read (Reassigned.loose).
       checked = defs.to_set
       loose = [] #: Array[String]
-      places = {} #: Hash[String, Set[[Integer, Integer]]]
-      project.local_writes(typed).each { (places[_1.path] ||= Set.new) << [_1.line, _1.column] if _1.loose }
-      places.each do |path, at|
-        held = Reassigned.loose(File.read(File.join(@root, path), encoding: "UTF-8"), at)
+      partly.each do |path, checks|
+        held = checks.reject { told.include?([path, _1.line]) }
         # A proven terminal literal does not take its type from the loose
         # local. Keep every call and ivar hold, and every earlier hold.
-        loosened = held.defs.map { "#{path}:#{_1}" }.reject { literal_exits.include?(_1) }
+        loosened = held.map { "#{path}:#{_1.line}" }.uniq.reject { literal_exits.include?(_1) }
         loose.concat(loosened)
         defs.concat(loosened)
-        held.lines.each { lines << [path, _1] }
+        held.each { |check| check.lines.each { lines << [path, _1] } }
       end
       # Research: a def whose every exit leaves the unsettled local unread
       # keeps the type the checker gave those exits.
@@ -4094,6 +4110,19 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         defs = defs.reject { |place| clear_exit?(place, reassigned, kept, places) }
       end
       [defs.uniq, lines, (loose - checked.to_a).uniq & defs]
+    end
+
+    # The locals to declare untyped, by path and the first line of the def:
+    # the ones the checker does not follow, and the ones it types while a part
+    # of the value is untyped.
+    # @rbs unfollowed: Hash[String, Array[Reassigned::Check]]
+    # @rbs loose: Hash[String, Array[Reassigned::Check]]
+    #: (Hash[String, Array[Reassigned::Check]], Hash[String, Array[Reassigned::Check]]) -> Hash[[String, Integer], LocalNotes::Wanted]
+    def self.noted_locals(unfollowed, loose)
+      names = ->(found) { found.flat_map { |path, checks| checks.map { [[path, _1.line], _1.name.to_sym] } }.group_by(&:first).transform_values { |rows| rows.map(&:last).to_set } } #: ^(Hash[String, Array[Reassigned::Check]]) -> Hash[[String, Integer], Set[Symbol]]
+      first = names.(unfollowed)
+      second = names.(loose)
+      (first.keys | second.keys).to_h { [_1, LocalNotes::Wanted.new(unfollowed: first.fetch(_1, Set.new), loose: second.fetch(_1, Set.new))] }
     end
 
     # The defs with a local whose type says self, read in a block that runs

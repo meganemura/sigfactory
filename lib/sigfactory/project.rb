@@ -229,6 +229,7 @@ module Sigfactory
     # @rbs @unsaved_at: Hash[String, Hash[Integer, String]]
     # @rbs @held_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @guarded_at: Hash[String, Hash[Integer, String]]
+    # @rbs @locals_at: Hash[String, Hash[Integer, [String, String]]]
     # @rbs @told_at: Hash[String, Array[ReaderTests::Place]]
     # @rbs @in_place: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
@@ -345,6 +346,7 @@ module Sigfactory
       @unsaved_at = {}
       @held_at = {}
       @guarded_at = {}
+      @locals_at = {}
       @told_at = {}
       @in_place = {}
       @said_anew = {}
@@ -534,6 +536,20 @@ module Sigfactory
     #: (Hash[String, Hash[Integer, String]]) -> void
     def guarded_at(notes)
       @guarded_at = notes
+    end
+
+    # Names the lines of defs that say the type of a local the checker reads
+    # wrong, by path, each with the local's name and that type (LocalNotes).
+    # Body inference alone reads them: a check says what the checker says of
+    # the code as written.
+    # @rbs notes: Hash[String, Hash[Integer, [String, String]]]
+    #: (Hash[String, Hash[Integer, [String, String]]]) -> void
+    def locals_at(notes)
+      return if @locals_at == notes
+
+      @locals_at = notes
+      @service = nil
+      reread
     end
 
     # Has the checker read each named file as the text given, which says the
@@ -1137,6 +1153,7 @@ module Sigfactory
       @unsaved_at = other.unsaved_notes
       @held_at = other.held_notes
       @guarded_at = other.guarded_notes
+      @locals_at = other.locals_notes
       @mixed_at = other.mixed_notes
       @templates = other.templates
       @service = nil
@@ -1211,6 +1228,9 @@ module Sigfactory
     #: () -> Hash[String, Hash[Integer, String]]
     def guarded_notes = @guarded_at
 
+    #: () -> Hash[String, Hash[Integer, [String, String]]]
+    def locals_notes = @locals_at
+
     #: () -> Hash[String, Hash[Integer, String]]
     def mixed_notes = @mixed_at
 
@@ -1234,6 +1254,8 @@ module Sigfactory
       # sigfactory's own notes go in after, so they stay.
       text = Asserted.blank(text) if @plain_inference
       text = GenericTails.rewrite(text).text if @generic_tails
+      given = @locals_at[path]
+      text = Implements.given(text, given) if given
       notes = @unsaved_at[path]
       text = Implements.noted(text, notes) if notes
       guarded = @guarded_at[path]

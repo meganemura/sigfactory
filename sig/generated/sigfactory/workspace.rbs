@@ -1541,13 +1541,23 @@ module Sigfactory
     # the first one, in a def it reports nothing in. The diagnostics are
     # asked for only in the files that hold such a local. The third value
     # holds those defs whose only such local is a loose one
-    # (Reassigned.loose), for their own reason.
+    # (Reassigned.loose), for their own reason. A def whose text told the
+    # checker that each such local is untyped (LocalNotes) is none of them.
     # @rbs project: Project | ScarpProject
     # @rbs reassigned: Hash[String, Reassigned::Found]
     # @rbs typed: Array[String]
     # @rbs literal_exits: Set[String]
-    # : (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [Array[String], Set[[String, Integer]], Array[String]]
-    def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String]) -> [ Array[String], Set[[ String, Integer ]], Array[String] ]
+    # @rbs local_notes: LocalNotes::Rounds
+    # : (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String], LocalNotes::Rounds) -> [Array[String], Set[[String, Integer]], Array[String]]
+    def unfollowed_locals: (Project | ScarpProject, Hash[String, Reassigned::Found], Array[String], Set[String], LocalNotes::Rounds) -> [ Array[String], Set[[ String, Integer ]], Array[String] ]
+
+    # The locals to declare untyped, by path and the first line of the def:
+    # the ones the checker does not follow, and the ones it types while a part
+    # of the value is untyped.
+    # @rbs unfollowed: Hash[String, Array[Reassigned::Check]]
+    # @rbs loose: Hash[String, Array[Reassigned::Check]]
+    # : (Hash[String, Array[Reassigned::Check]], Hash[String, Array[Reassigned::Check]]) -> Hash[[String, Integer], LocalNotes::Wanted]
+    def self.noted_locals: (Hash[String, Array[Reassigned::Check]], Hash[String, Array[Reassigned::Check]]) -> Hash[[ String, Integer ], LocalNotes::Wanted]
 
     # The defs with a local whose type says self, read in a block that runs
     # on another self (CapturedSelf), each with why, and the lines of the

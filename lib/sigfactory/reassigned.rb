@@ -272,7 +272,9 @@ module Sigfactory
 # places, and the first lines of the calls and the writes of instance
 # variables around each read. The checker carries the type it gave
 # the write, which leaves out what the untyped part can be, to every
-# read, so a value built from one is as wrong as the local.
+# read, so a value built from one is as wrong as the local. checks holds
+# the loose locals themselves, without their copies: with such a local
+# untyped, the checker takes a copy as untyped by itself.
 # @rbs text: String
 # @rbs places: Set[[Integer, Integer]]
 #: (String, Set[[Integer, Integer]]) -> Found
@@ -285,6 +287,7 @@ def self.loose(text, places)
 
   defs = [] #: Array[Integer]
   lines = Set.new #: Set[Integer]
+  checks = [] #: Array[Check]
   queue = [result.value] #: Array[Prism::Node]
   while (node = queue.pop)
     queue.concat(node.compact_child_nodes)
@@ -292,14 +295,17 @@ def self.loose(text, places)
 
     locals = Locals.new
     walk(node.body, BODY, retried?(node), locals, [])
-    names = copied(node.body, locals.writes.filter_map { |local, writes| local.name if writes.any? { places.include?([_1.line, _1.column]) } }.uniq)
+    held = locals.writes.filter_map { |local, writes| local.name if writes.any? { places.include?([_1.line, _1.column]) } }.uniq
+    names = copied(node.body, held)
     reads = locals.reads.select { |local, _| names.include?(local.name) }.values.flatten(1)
     next if reads.empty?
 
     defs << node.location.start_line
-    reads.each { lines.merge(_1) }
+    around = reads.reduce(Set.new) { |all, each| all.merge(each) } #: Set[Integer]
+    lines.merge(around)
+    checks.concat(held.map { Check.new(line: node.location.start_line, last: node.location.end_line, name: _1.to_s, first: nil, again: [], same: [], lines: around) })
   end
-  Found.new(defs: defs.sort, lines: lines, checks: [])
+  Found.new(defs: defs.sort, lines: lines, checks: checks)
 end
 
     # The locals of a body that may hold what a loose local holds: the loose
