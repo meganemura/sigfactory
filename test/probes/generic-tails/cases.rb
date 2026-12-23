@@ -1,7 +1,7 @@
 # [name, source, run-time expression, target]: the type written for the target must hold the value.
 # A generic call whose type parameter only its block binds, at the end of a def, is solved from the
-# skeleton's `-> untyped` unless the rounds read it without that expected type; the cases also run
-# with SIGFACTORY_GENERIC_TAIL=1.
+# skeleton's `-> untyped` unless the rounds read it without that expected type, as they do by default;
+# the cases also run with SIGFACTORY_GENERIC_TAIL=0.
 SRC = {
   "sig/box.rbs" => "class Box\n  def self.within: [A] () { () -> A } -> A?\nend\n",
   "lib/probe.rb" => <<~R

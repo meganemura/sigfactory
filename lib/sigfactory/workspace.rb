@@ -2904,7 +2904,7 @@ module Sigfactory
       # (Asserted), so a body gives only the type its code gives.
       project.plain_inference(true) if plain?
       project.exact_joins(true)
-      project.generic_tails(true) if ENV["SIGFACTORY_GENERIC_TAIL"] == "1"
+      project.generic_tails(true) if ENV["SIGFACTORY_GENERIC_TAIL"] != "0"
       checked = project.checked_files.select { _1.end_with?(".rb") }
       key = decisions_key(project, facts)
       writes = written_variables(project.checked_files, facts, declared)
@@ -4100,14 +4100,14 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
 
     # The defs of the checked files whose one exit is a call shape, keyed by
     # path and line, where the direct shapes (on unless SIGFACTORY_CALL_SHAPES=0)
-    # or the local ones (SIGFACTORY_BARE_ENDS=1) are on and a shipped contract
+    # or the local ones (on unless SIGFACTORY_BARE_ENDS=0) are on and a shipped contract
     # that types permit stands in the app.
     # @rbs texts: Hash[String, String]
     # @rbs facts: Facts
     #: (Hash[String, String], Facts) -> Hash[[String, Integer], CallShapes::Found]
     def call_shapes(texts, facts)
       direct = ENV["SIGFACTORY_CALL_SHAPES"] != "0"
-      bare = ENV["SIGFACTORY_BARE_ENDS"] == "1"
+      bare = ENV["SIGFACTORY_BARE_ENDS"] != "0"
       return {} unless direct || bare
 
       typing = @contracts.select { |contract| contract.typed.any? { [_1.owner, _1.name] == SHAPED_MEMBER } }

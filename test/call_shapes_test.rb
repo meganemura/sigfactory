@@ -135,7 +135,7 @@ class CallShapesTest < Minitest::Test
         end
       APP
       arms = ["0", nil, "0"].each_with_index.map do |mode, index|
-        ENV["SIGFACTORY_BARE_ENDS"] = index == 2 ? "1" : "0"
+        ENV["SIGFACTORY_BARE_ENDS"] = index == 2 ? nil : "0"
         ENV["SIGFACTORY_CALL_SHAPES"] = mode
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, out + err
