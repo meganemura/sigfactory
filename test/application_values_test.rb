@@ -15,6 +15,7 @@ class ApplicationValuesTest < Minitest::Test
   ROOT = "Rails::<<self#root"
   ENVIRONMENT = "Rails::<<self#env"
   QUESTION = "ActiveSupport::EnvironmentInquirer#test?"
+  LOCAL = "ActiveSupport::EnvironmentInquirer#local?"
   MESSAGES = "ActiveModel::Errors#full_messages"
 
   # The keys under which the check finds a place that takes the member's
@@ -71,15 +72,19 @@ class ApplicationValuesTest < Minitest::Test
   end
 
   def test_the_environment
-    assert_kept(ENVIRONMENT, "Rails.env = \"preview\"", "def label = Rails.env.staging?", "class Late\n  attr_reader :env\n  def initialize(env) = @env = env\nend")
+    assert_kept(ENVIRONMENT, "Rails.env = \"preview\"", "def label = Rails.env.staging?", "def options = { env: \"test\", keys: [:env] }", "class Late\n  def self.new(_) = 7\nend", "class Late\n  attr_reader :env\n  def initialize(env) = @env = env\nend")
     assert_withheld(ENVIRONMENT,
                     "def swap = Rails.instance_variable_set(:@_env, 7)", "def swap = Rails.instance_eval { @_env = 7 }", "Rails.method(:instance_variable_set).call(:@_env, 7)",
                     "def Rails.env = 7", "Rails.define_singleton_method(:env) { 7 }", "class << Rails\n  def env = 7\nend",
-                    "def (ActiveSupport::EnvironmentInquirer).new(_) = 7", "ActiveSupport.send(:remove_const, :EnvironmentInquirer)")
+                    "def (ActiveSupport::EnvironmentInquirer).new(_) = 7", "Rails.env.class.define_singleton_method(:new) { |_| 7 }", "def swap(made)\n  def made.new(_) = 7\nend",
+                    "ActiveSupport.send(:remove_const, :EnvironmentInquirer)")
   end
 
   def test_a_question_about_the_environment
-    assert_kept(QUESTION, "def label = Rails.env.test?", "Rails.env = \"preview\"")
+    assert_withheld(QUESTION, "class String\n  def ==(other) = 7\nend")
+    assert_withheld(LOCAL, "class String\n  def in?(other) = 7\nend", "class ActiveSupport::StringInquirer\n  def in?(other) = 7\nend", "class Array\n  def include?(other) = 7\nend", "class String\n  def ==(other) = 7\nend")
+    assert_kept(LOCAL, "class Order\n  def in?(other) = 7\n  def include?(other) = 7\n  def ==(other) = 7\nend")
+    assert_kept(QUESTION, "class Order\n  def ==(other) = 7\nend", "def label = Rails.env.test?", "Rails.env = \"preview\"")
     assert_withheld(QUESTION,
                     "def swap = Rails.env.instance_variable_set(:@test, 7)", "def swap(env) = env.instance_eval { @test = 7 }",
                     "def swap(env)\n  def env.test? = 7\nend", "Rails.env.define_singleton_method(:test?) { 7 }",

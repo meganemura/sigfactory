@@ -40,15 +40,17 @@ module Contracts
       "lib/active_support/core_ext/object/inclusion.rb" => ["Object#in?: another_object.include?(self)"]
     at_run_time "@_env", guarded: "both methods that write it make an #{INQUIRER}, and a write of the app takes the type away"
     at_run_time "the class of the environment the app booted with", guarded: "the gem types Rails.env where that object has no method of its own and no module stands between its classes and String"
+    at_run_time "== of a String and include? of an Array", guarded: "the booted app says that Ruby answers each (core:), and the texts of the app are read on each run"
     observed_by "environment_reader_conformance"
 
     gives "Rails::<<self#env", "() -> ::#{INQUIRER}", by: ["Rails::<<self#env", "Rails::<<self#env="],
-      keeps: "@_env", expands: "rails_environment"
+      keeps: "@_env", makes: INQUIRER, expands: "rails_environment"
     # The questions that one loop of the library defines.
     %w[development test production].each do |name|
-      gives "#{INQUIRER}##{name}?", "() -> bool", by: ["#{INQUIRER}#initialize"], defined_by: LOOP, shape: "()", variables: ["@#{name}"], library_value: true
+      gives "#{INQUIRER}##{name}?", "() -> bool", by: ["#{INQUIRER}#initialize"], defined_by: LOOP, shape: "()", variables: ["@#{name}"], core: ["String#=="], closed: true, library_value: true
     end
-    gives "#{INQUIRER}#local?", "() -> bool", by: ["#{INQUIRER}#local?", "#{INQUIRER}#initialize", "Object#in?"], keeps: "@local"
+    gives "#{INQUIRER}#local?", "() -> bool", by: ["#{INQUIRER}#local?", "#{INQUIRER}#initialize", "Object#in?"], keeps: "@local",
+      core: ["Array#include?", "String#==", "String#in?"], closed: true
     # A question about any other environment, which method_missing answers.
     answers "#{INQUIRER}#%{accessor}", "(*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped", by: [MISSING], answered_by: MISSING, expands: "environment_questions"
 

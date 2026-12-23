@@ -7,6 +7,7 @@ A question about an environment of the application's own, such as `Rails.env.sta
 
 - `Rails.env` and `Rails.env=` are the only methods that write `@_env`, and both make the inquirer.
 - `initialize` keeps the answer to each of the four questions, each a comparison.
+- The booted application answers `String#==`, `String#in?`, and `Array#include?`, which those comparisons call, with Ruby's own methods and the `in?` of Active Support.
 - The booted application's environment is an object of that class, with no method of its own and no module between its classes and `String` (`rails_environment` of `Reflect::EXPANSIONS`).
 
 ## Why it is right
@@ -17,6 +18,9 @@ A question about an environment of the application's own, such as `Rails.env.sta
 
 - A file of the app writes `@_env`, or a variable that a question reads, on such an object.
 - A file puts another `env` on `Rails`, or another question on the class or on one object.
-- A file names `EnvironmentInquirer`, since it may put another class or another `new` there.
+- A file names `EnvironmentInquirer`, since it may put another class there, or a file puts another `new` on a class.
+- A file defines `==`, `in?`, or `include?` on `String`, `Array`, or a class or module that may stand above them.
+
+A file that only spells `:env`, as an option does, keeps the type.
 
 `Rails.env = "preview"` keeps the type: that writer makes an inquirer of whatever it is given.

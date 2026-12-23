@@ -38,7 +38,10 @@
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": false,
+          "closed": true,
+          "core": [
+            "String#=="
+          ],
           "variables": [
             "@development"
           ]
@@ -117,7 +120,12 @@
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": false
+          "closed": true,
+          "core": [
+            "Array#include?",
+            "String#==",
+            "String#in?"
+          ]
         }
       ],
       "guards": [],
@@ -171,7 +179,10 @@
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": false,
+          "closed": true,
+          "core": [
+            "String#=="
+          ],
           "variables": [
             "@production"
           ]
@@ -228,7 +239,10 @@
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": false,
+          "closed": true,
+          "core": [
+            "String#=="
+          ],
           "variables": [
             "@test"
           ]
@@ -296,7 +310,10 @@
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": false
+          "closed": false,
+          "makes": [
+            "ActiveSupport::EnvironmentInquirer"
+          ]
         }
       ],
       "guards": [],

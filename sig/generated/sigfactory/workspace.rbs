@@ -862,6 +862,10 @@ module Sigfactory
     # : (String) -> bool
     def self.configures?: (String) -> bool
 
+    # The methods whose name is a word of many an option, as `env: "test"`,
+    # so spelling it says nothing. replaced_readers asks who takes the name.
+    COMMON_WORDS: Array[String]
+
     # The readers of a request's cookie jar, which lies in the request and
     # not in a variable that their own defs read (JarWrites).
     JAR_READERS: Array[String]

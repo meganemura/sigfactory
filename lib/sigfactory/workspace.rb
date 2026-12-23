@@ -1328,7 +1328,8 @@ module Sigfactory
       found.merge!(ahead_of_routes(whole, facts), controller_tests(whole, facts))
       graphql_uses(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       typed.reject { _1.makes.empty? }.each do |member|
-        { member.method_name => member.name, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
+        own = COMMON_WORDS.include?(member.method_name) ? {} : { member.method_name => member.name } #: Hash[String, String]
+        { **own, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
           place = ClosedWorld.spelled(every.merge(uncompiled), name)
           found[key] ||= place if place
         end
@@ -2020,6 +2021,10 @@ module Sigfactory
 
       text.match?(/\bclass\s+Configuration\b/) || !Prism.parse_success?(text) || Outline.references(text).any? { _1.path == "Configuration" }
     end
+
+    # The methods whose name is a word of many an option, as `env: "test"`,
+    # so spelling it says nothing. replaced_readers asks who takes the name.
+    COMMON_WORDS = ["Rails::<<self#env"].freeze #: Array[String]
 
     # The readers of a request's cookie jar, which lies in the request and
     # not in a variable that their own defs read (JarWrites).
