@@ -95,6 +95,7 @@ abort out.lines.last(12).join if errors.empty?
 gave = picked.keys.to_h { |name| [name, errors.fetch(name, "no error")[/method 'nowhere' for (.*)/, 1] || errors.fetch(name, "no error")[0, 90]] }
 File.write(File.join(folder, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
 said = %w[rbs check].map { |command| Open3.capture2e({ "BUNDLE_GEMFILE" => "#{tree}/Gemfile", "BUNDLER_VERSION" => nil }, "bundle", "exec", "ruby", "-W0", "-I#{tree}/lib", "#{tree}/exe/sigfactory", command, *(["--no-baseline"] if command == "check"), chdir: folder).first }
+abort said.first.lines.last(5).join unless said.first.match?(/^wrote /)
 file = Dir[File.join(folder, "sig/sigfactory/**/*.rbs")].map { File.read(_1) }.join
 declared = file[/^module ::Sigfactory::RouteTestedHelpers\n.*?^end/m].to_s.scan(/def (\w+)_path:/).flatten
 puts said.last.lines.last(3) if declared.empty?
