@@ -1562,6 +1562,34 @@ module Sigfactory
     # : (Array[Results::Result], Hash[[String, String, bool], Array[Symbol]], Set[String], ^(String) -> bool) -> Array[Results::Result]
     def as_records: (Array[Results::Result], Hash[[ String, String, bool ], Array[Symbol]], Set[String], ^(String) -> bool) -> Array[Results::Result]
 
+    # What the variables that keep a parameter are found from: the writes of
+    # the last round, the variable that each reader Ruby makes returns, and
+    # what is decided of the variables where some writes have another type.
+    class Keeping < Data
+      attr_reader assignments(): Array[Results::Assignment]
+
+      attr_reader readers(): Hash[[ String, String ], String]
+
+      attr_reader decide(): ^(Array[Results::Assignment]) -> Array[Results::Variable]
+
+      def self.new: (Array[Results::Assignment] assignments, Hash[[ String, String ], String] readers, ^(Array[Results::Assignment]) -> Array[Results::Variable] decide) -> instance
+                  | (assignments: Array[Results::Assignment], readers: Hash[[ String, String ], String], decide: ^(Array[Results::Assignment]) -> Array[Results::Variable]) -> instance
+
+      def self.members: () -> [ :assignments, :readers, :decide ]
+
+      def members: () -> [ :assignments, :readers, :decide ]
+    end
+
+    # The variables that keep a parameter (Stored), nil where the checker
+    # failed on a file, whose writes it did not give.
+    # @rbs keeping: Keeping?
+    # @rbs methods: Hash[String, Array[Needs::Method]]
+    # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
+    # @rbs writer: Signatures::Writer
+    # @rbs texts: Hash[String, String] -- every text of the app
+    # : (Keeping?, Hash[String, Array[Needs::Method]], ^(String, Prism::CallNode) -> Array[String], Signatures::Writer, Hash[String, String]) -> Stored?
+    def stored: (Keeping?, Hash[String, Array[Needs::Method]], ^(String, Prism::CallNode) -> Array[String], Signatures::Writer, Hash[String, String]) -> Stored?
+
     # The decisions with the union of its literals for each method whose
     # every exit is one (LiteralEnds). It comes last, so no other type stands
     # on a union, and only those stay that no line of a check speaks against
@@ -1600,9 +1628,10 @@ module Sigfactory
     # @rbs doubted: Set[[String, Integer]]
     # @rbs moved: Set[[String, Integer]] -- see Interfaces.targets
     # @rbs replaceable: Hash[[String, Integer], String]
+    # @rbs keeping: Keeping?
     # @rbs &check: (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]]
-    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
-    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Set[[ String, Integer ]], Hash[[ String, Integer ], String]) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
+    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String], Keeping?) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
+    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Set[[ String, Integer ]], Hash[[ String, Integer ], String], Keeping?) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
 
     # The overloads of each method in signatures, by its name as the checker
     # spells it.

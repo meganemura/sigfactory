@@ -149,7 +149,7 @@ class InterfacesShopTest < Minitest::Test
       with_interfaces do
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
-        assert_match(/^gave \d+ parameters? an interface of what the body needs, 4 the class that Active Record takes; \d+ more take any value$/, out)
+        assert_match(/^gave \d+ parameters? an interface of what the body needs, 1 one of what the object needs, 4 the class that a library takes; \d+ more take any value$/, out)
         # The writer takes nil and false too, and a value that answers the
         # methods on every way is neither. A polymorphic writer takes any
         # record, a query takes keys and lists, and what tried takes comes
@@ -246,7 +246,7 @@ class InterfacesShopTest < Minitest::Test
         ENV["SIGFACTORY_HANDED_ON"] = "1"
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
-        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 the class that Active Record takes, 14 the type of the place it is handed on to; \d+ more take any value$/, out)
+        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 one of what the object needs, 1 the class that a library takes, 14 the type of the place it is handed on to; \d+ more take any value$/, out)
         # A code has a type of the app's own, so its place says nothing. One
         # caller may pass nil, which the text may rule out, and one is
         # rescued: the type goes, and they get no line. blank! hands its
@@ -275,6 +275,71 @@ class InterfacesShopTest < Minitest::Test
     end
   ensure
     ENV.delete("SIGFACTORY_HANDED_ON")
+  end
+
+  # The classes of the parameters that an instance variable keeps.
+  STORED = <<~RUBY
+    class StoredEnvironment
+      def initialize(env, label)
+        @env, @label = env, label
+      end
+
+      def self.from(env) = new(env, "x").address
+
+      def self.nothing = new(nil, JSON.parse("1"))
+
+      def address = @env.address
+
+      def heading = "\#{@label}"
+    end
+
+    class StoredTurned
+      attr_accessor :env
+
+      def initialize(env) = @env = env
+
+      def address = @env.address
+    end
+
+    class StoredMailer < ActionMailer::Base
+      def receipt(person)
+        keep(person)
+        mail(to: @person.email)
+      end
+
+      private
+
+      def keep(person)
+        @person = person
+        @person.name
+      end
+    end
+  RUBY
+
+  def test_a_parameter_is_read_on_through_the_variable_that_keeps_it
+    shop do |dir|
+      Probe.write(dir, "app/models/stored_environment.rb", STORED[/\Aclass StoredEnvironment.*?^end\n/m])
+      Probe.write(dir, "app/models/stored_turned.rb", STORED[/^class StoredTurned.*?^end\n/m])
+      Probe.write(dir, "app/mailers/stored_mailer.rb", STORED[/^class StoredMailer.*?^end\n/m])
+      with_interfaces do
+        status, out, err = Shop.sigfactory(dir, "rbs")
+        assert_equal 0, status, err
+        assert_match(/an interface of what the body needs, 2 one of what the object needs/, out)
+        # `new(nil, ...)` raises nothing, so it lets nil through and gets no
+        # line. An attribute writer may store another value.
+        assert_equal ["::Sigfactory::_Needs_address? env, ::Sigfactory::_Needs_to_s label", "::Sigfactory::_Needs_address env", "untyped env", "::Sigfactory::_Needs_name person"], stored(dir)
+        _status, after, = Shop.sigfactory(dir, "check", "--no-baseline")
+        assert_empty after.lines.grep(/stored_/)
+      end
+    end
+  end
+
+  def stored(dir)
+    texts = %w[stored_environment stored_turned stored_mailer].to_h { [_1, File.read(File.join(dir, "sig/sigfactory/#{_1}.rbs"))] }
+    # The overload that callers use, and not the one for the body.
+    [["stored_environment", "initialize"], ["stored_environment", "self.from"], ["stored_turned", "initialize"], ["stored_mailer", "keep"]].map do |file, name|
+      texts.fetch(file)[/def #{Regexp.escape(name)}: .*(?:\n +\| .*)*/].lines.find { !_1.include?("for_the_body_alone") }.to_s[/\((.*?)\) (?:\?\{|->)/, 1]
+    end
   end
 
   # Each model hands its parameter to a belongs_to, and something else than
@@ -338,7 +403,12 @@ class InterfacesShopTest < Minitest::Test
     ENV["SIGFACTORY_INTERFACES"] = kept
   end
 
-  def greeting(dir) = File.read(File.join(dir, "sig/sigfactory/greeting.rbs")).scan(/def (\w+): \((.*?)\) \?\{/).to_h
+  # What each method takes in its first overload for the callers.
+  def greeting(dir)
+    File.read(File.join(dir, "sig/sigfactory/greeting.rbs")).scan(/def (\w+): (.*(?:\n +\| .*)*)/).to_h do |name, overloads|
+      [name, overloads.split(/\n +\| /).filter_map { _1[/\A\((.*?)\) \?\{/, 1] }.first]
+    end
+  end
 
   def lines(out) = out.lines.grep(/greeting/).map(&:chomp)
 
@@ -355,7 +425,7 @@ class InterfacesShopTest < Minitest::Test
       with_interfaces do
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
-        assert_match(/^gave \d+ parameters an interface of what the body needs; \d+ more take any value$/, out)
+        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 one of what the object needs; \d+ more take any value$/, out)
         # A value that has no name surely ends heading and closing, nil goes
         # through opening, and guess takes nil since a caller may pass it, though
         # its body does not. Nothing is said of some, which asks only on one way,
@@ -363,25 +433,30 @@ class InterfacesShopTest < Minitest::Test
         # takes the exception, and of kept: no signature of an interface takes a
         # transaction, which needs a block, so the checker refuses a call that
         # is right. note hands its value to an initialize, and
-        # card to a new that never runs one. signed asks in a block that runs
+        # card to a new that never runs one, so card takes any value, as plain
+        # does. signed asks in a block that runs
         # once. titled asks for a title on one way, so an overload that no caller
         # fits lets its body.
-        assert_equal({ "card" => "untyped person", "closing" => "::Sigfactory::_Needs_name person", "guess" => "::Sigfactory::_Needs_name? person", "heading" => "::Sigfactory::_Needs_name person", "kept" => "untyped person",
-                       "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "plain" => "untyped person", "saved" => "untyped person", "shown" => "::Sigfactory::_Needs_name person, ?full: (false | nil)", "signed" => "::Sigfactory::_Needs_name person", "some" => "untyped person, true short", "strict" => "untyped person, true short", "titled" => "::Sigfactory::_Needs_name person",
+        assert_equal({ "card" => "top person", "closing" => "::Sigfactory::_Needs_name person", "guess" => "::Sigfactory::_Needs_name? person", "heading" => "::Sigfactory::_Needs_name person", "kept" => "untyped person",
+                       "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "plain" => "::Sigfactory::_Needs_nil_p_and_to_s person", "saved" => "untyped person", "shown" => "::Sigfactory::_Needs_name person, ?full: (false | nil)", "signed" => "::Sigfactory::_Needs_name person", "some" => "top person, true short", "strict" => "untyped person, true short", "titled" => "::Sigfactory::_Needs_name person",
                        "words" => "::Sigfactory::_Needs_strip_and_upcase text" }, greeting(dir))
         needs = File.read(File.join(dir, "sig/sigfactory/_needs.rbs"))
         assert_includes File.read(File.join(dir, "sig/sigfactory/greeting.rbs")), <<~RBS.gsub(/^/, "  ")
           def titled: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> untyped
                     | (untyped person) { (?) -> ::Sigfactory::for_the_body_alone } -> untyped
         RBS
+        # Any value may go to plain, and its body calls nil? and to_s, which
+        # every object answers.
+        assert_includes needs, "  interface _Needs_nil_p_and_to_s\n    def nil?: (?) -> untyped\n    def to_s: (?) -> untyped\n  end\n"
         # What a flag says is an overload of its own.
         assert_includes File.read(File.join(dir, "sig/sigfactory/greeting.rbs")), <<~RBS.gsub(/^/, "  ")
-          def shown: (::Sigfactory::_Needs_name person, ?full: (false | nil)) ?{ (?) -> untyped } -> untyped
-                   | (::Sigfactory::_Needs_name_and_shoe_size person, ?full: untyped) ?{ (?) -> untyped } -> untyped
-                   | (untyped person, ?full: untyped) { (?) -> ::Sigfactory::for_the_body_alone } -> untyped
+          def shown: (untyped person, ?full: top) { (?) -> ::Sigfactory::for_the_body_alone } -> untyped
+                   | (::Sigfactory::_Needs_name person, ?full: (false | nil)) ?{ (?) -> untyped } -> untyped
+                   | (::Sigfactory::_Needs_name_and_shoe_size person, ?full: top) ?{ (?) -> untyped } -> untyped
           def signed: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> untyped
-          def some: (untyped person, true short) ?{ (?) -> untyped } -> untyped
-                  | (::Sigfactory::_Needs_name person, untyped short) ?{ (?) -> untyped } -> untyped
+          def some: (untyped person, top short) { (?) -> ::Sigfactory::for_the_body_alone } -> untyped
+                  | (top person, true short) ?{ (?) -> untyped } -> untyped
+                  | (::Sigfactory::_Needs_name person, top short) ?{ (?) -> untyped } -> untyped
         RBS
         assert_includes needs, "  type for_the_body_alone = bot\n"
         assert_includes needs, "  interface _Needs_strip_and_upcase\n    def strip: (?) -> untyped\n    def upcase: (?) -> untyped\n  end\n"
@@ -407,7 +482,8 @@ class InterfacesShopTest < Minitest::Test
         assert_equal "no method is called on it on every way through the body", rows.fetch("saved").fetch("reason")
         assert_equal %w[interface object untyped], %w[heading opening titled].map { rows.fetch(_1).fetch("body") }
         # Any object goes through plain, so its parameter is no gap.
-        assert_equal [true, Sigfactory::Interfaces::ANY], rows.fetch("plain").values_at("any", "reason")
+        assert_equal [true, "::Sigfactory::_Needs_nil_p_and_to_s", nil], rows.fetch("plain").values_at("any", "takes", "reason")
+        assert_equal [true, "top", nil], rows.fetch("card").values_at("any", "takes", "reason")
         refute rows.fetch("saved").key?("any")
       end
 
