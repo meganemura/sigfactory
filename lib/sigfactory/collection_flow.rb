@@ -386,6 +386,33 @@ module Sigfactory
       found
     end
 
+    # The defs that Assigned::Code does not list, by the class or module their
+    # text stands in and whether they are methods of its own object: a def with
+    # a receiver or in `class << self`, one in a block or under a condition, one
+    # that a later def of the name replaces, and one at the top of a text.
+    # @rbs texts: Hash[String, String]
+    # @rbs listed: Array[Assigned::Def]
+    #: (Hash[String, String], Array[Assigned::Def]) -> Hash[[String, bool], Array[Assigned::Def]]
+    def self.unlisted(texts, listed)
+      known = listed.to_set { [_1.path, _1.node.location.start_offset] } #: Set[[String, Integer]]
+      found = {} #: Hash[[String, bool], Array[Assigned::Def]]
+      texts.each do |path, text|
+        pending = [[Prism.parse(text).value, "", false]] #: Array[[Prism::Node, String, bool]]
+        pending.each do |node, owner, own_object|
+          case node
+          when Prism::ClassNode, Prism::ModuleNode then owner, own_object = "#{owner}::#{node.constant_path.slice}", false
+          when Prism::SingletonClassNode then own_object = true
+          when Prism::DefNode
+            unless known.include?([path, node.location.start_offset])
+              (found[[owner, own_object || !node.receiver.nil?]] ||= []) << Assigned::Def.new(node:, path:, visibility: :public)
+            end
+          end
+          node.compact_child_nodes.each { pending << [_1, owner, own_object] }
+        end
+      end
+      found
+    end
+
     attr_reader :defs #: Set[[String, Integer]]
     attr_reader :lines #: Set[[String, Integer]]
     # Each def that reads a changed collection, by its first line, which a

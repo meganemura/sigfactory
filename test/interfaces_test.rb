@@ -279,6 +279,10 @@ class InterfacesTest < Minitest::Test
     sized = row.with(key: "::Q#n", decision: decision(["size"], line: 30).with(method: "n"))
     gone, = Interfaces.refuted([row, sized], block, calls: [], doubted: Set.new, texts: { "c.rb" => CALLER }, makes: Set.new, everyone: nil, may: nil, own: nil)
     assert_equal [row], gone.keys
+    # A line in the file of a row speaks of that file first.
+    away = row.with(key: "::R#m", decision: row.decision.with(path: "r.rb"))
+    apart = ->(path) { Interfaces.refuted([row, away], [Interfaces::Line.new(path:, line: 1, column: 4, message: other, gone: false, plain: false)], calls: [], doubted: Set.new, texts: { "q.rb" => "", "r.rb" => "", "s.rb" => "" }, makes: Set.new, everyone: nil, may: nil, own: nil).first.keys }
+    assert_equal [[row], [away], [row, away]], %w[q.rb r.rb s.rb].map(&apart)
     # A line that no row is near takes them all.
     assert_equal "the checker reads q.rb:1 in another way with it", refuted(path: "q.rb", line: 1, message: other)
   end

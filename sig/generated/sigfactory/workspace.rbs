@@ -683,6 +683,17 @@ module Sigfactory
     # : (Facts) -> Set[String]
     def ran: (Facts) -> Set[String]
 
+    # The statements of the `included` blocks that ran on the classes of the
+    # booted app and run on none later: those of each concern that a class or
+    # module there holds and that no code mixes in after the boot (mixed, nil
+    # where that may be any module), by the path and the offset.
+    # @rbs texts: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs mixed: Set[String]?
+    # : (Hash[String, String], Facts, Array[Redefined::Definition], Set[String]?) -> Set[[String, Integer]]
+    def hosted_at_boot: (Hash[String, String], Facts, Array[Redefined::Definition], Set[String]?) -> Set[[ String, Integer ]]
+
     # The last names of the classes and modules the booted app holds.
     # @rbs facts: Facts
     # : (Facts) -> Set[String]
@@ -711,7 +722,8 @@ module Sigfactory
     # of Ruby's own that it calls (#core), by that key. resting names the methods whose
     # type takes it for granted that no code hides what it replaces: a
     # definition of a computed name that its text does not spell counts for
-    # every other.
+    # every other. alone names the classes of the texts with nothing between
+    # them and Object (plain_classes), so a definition in one is its own.
     # @rbs typed: Array[Contracts::Member]
     # @rbs resting: Set[String]
     # @rbs texts: Hash[String, String]
@@ -719,8 +731,9 @@ module Sigfactory
     # @rbs definitions: Array[Redefined::Definition]
     # @rbs boot: ClosedWorld::Boot
     # @rbs mixed: Set[String]?
-    # : (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
-    def replaced_readers: (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?) -> Hash[String, String]
+    # @rbs alone: Array[String]
+    # : (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String]) -> Hash[String, String]
+    def replaced_readers: (Array[Contracts::Member], Set[String], Hash[String, String], Facts, Array[Redefined::Definition], ClosedWorld::Boot, Set[String]?, Array[String]) -> Hash[String, String]
 
     # Whether the boot ran a definition of the texts for sure, asked of the
     # files that it ran unless the call names others.
@@ -1076,10 +1089,23 @@ module Sigfactory
     # The ancestors of each class that may be aside from a closed member
     # (aside), read once for all of the members: they differ only in the
     # modules they hold. Empty where a checked file mixes one of those in.
+    # plain holds more of them (plain_classes).
     # @rbs facts: Facts
     # @rbs texts: Hash[String, String]
-    # : (Facts, Hash[String, String]) -> Hash[String, Set[String]]
-    def ancestries: (Facts, Hash[String, String]) -> Hash[String, Set[String]]
+    # @rbs plain: Array[String]
+    # : (Facts, Hash[String, String], ?Array[String]) -> Hash[String, Set[String]]
+    def ancestries: (Facts, Hash[String, String], ?Array[String]) -> Hash[String, Set[String]]
+
+    # The classes with nothing between them and Object that the texts show
+    # whole and the booted app does not name with its line, as one that a
+    # required file of the app makes: a text gives each no superclass, and
+    # none mixes a module into it. A name that a text gives another way, by an
+    # assignment or a const_set, may be a second name of a class that the app
+    # holds, so none of those is one.
+    # @rbs shown: Receivers::Hierarchy
+    # @rbs texts: Array[String]
+    # : (Receivers::Hierarchy, Array[String]) -> Array[String]
+    def plain_classes: (Receivers::Hierarchy, Array[String]) -> Array[String]
 
     # What the facts say of each class and module: itself, and its
     # ancestors where Ruby's own listed them.
