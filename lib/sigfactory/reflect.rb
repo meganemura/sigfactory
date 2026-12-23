@@ -580,7 +580,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       graphql = graphql()
       helpers_of_routes = route_helpers
       facts = {
-        sigfactory: 102,
+        sigfactory: 104,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -614,6 +614,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
         load_hooks: load_hooks,
         binding_writer: binding_writer(root),
         association_targets: association_targets(models),
+        nil_answers: nil_answers,
         views: view_classes,
         controllers: controllers(root),
         templates: compiled,
@@ -3149,6 +3150,18 @@ def self.graphql_type_arguments = @graphql_type_arguments
         name = Namespaces::MODULE_NAME.bind_call(klass)
         name unless name&.start_with?("Sigfactory::")
       end.uniq.sort
+    end
+
+    # The name of each public method that nil answers in the booted app,
+    # with `method_missing` where something other than Ruby's own answers
+    # it. Every name is listed, Ruby's too: a library may define one on nil
+    # in C, where nothing tells it from Ruby's.
+    #: () -> Array[String]
+    def self.nil_answers
+      names = ask(NilClass, :public_instance_methods) #: Array[Symbol]
+      missing = ask(NilClass, :instance_method, :method_missing) #: untyped
+      names |= [:method_missing] unless missing.owner.equal?(BasicObject) && missing.source_location.nil?
+      names.map(&:to_s).sort
     end
 
     # The first place in the library files the app has loaded that takes the

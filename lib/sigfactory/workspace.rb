@@ -29,6 +29,7 @@ require_relative "next_values"
 require_relative "rest_keys"
 require_relative "repeated_reads"
 require_relative "overrides"
+require_relative "nil_calls"
 require_relative "parameters"
 require_relative "passed_on"
 require_relative "plain"
@@ -581,7 +582,7 @@ module Sigfactory
         read_from: "text", ruby: Inputs::RUBY, rails: "", inputs: Inputs.read(@root, [*Inputs::PLAIN, *Inputs::SIGNATURES]),
         routes: empty, route_extensions: empty, route_helpers: empty, route_overrides: {}, namespaces: empty, models: empty, tableless: empty, unloaded: empty,
         outside: (empty if declared), referenced: referenced, indexed: {}, installations: {}, delegate_links: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
-        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, association_targets: {}, stand_ins: empty, answers: empty,
+        patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, association_targets: {}, stand_ins: empty, nil_answers: nil, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_tasks: switches.fetch("check_tasks"), check_scripts: switches.fetch("check_scripts"), check_config: switches.fetch("check_config"), spec_constants: switches.fetch("spec_constants"),
         untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}
       )
@@ -2438,6 +2439,32 @@ module Sigfactory
       false
     end
 
+    # The file of the rounds alone that declares what raises on nil.
+    NIL_SIGNATURE = "_nil.rbs" #: String
+
+    # What says which calls raise on nil, nil where nothing does: only the
+    # booted app says every method that nil has.
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String]
+    # @rbs mixed: Set[String]?
+    #: (Facts, Declarations, Hash[String, String], Hash[String, String], Set[String]?) -> NilCalls?
+    def nil_calls(facts, declared, texts, apart, mixed)
+      answers = facts.nil_answers or return
+      every = apart.merge(texts)
+      spaces = facts.namespaces + (facts.outside || []).map(&:namespace) + every.each_value.flat_map { Outline.of(_1, hooks: HOOKS) }
+      kinds = (spaces + facts.patches).to_h { [_1.name.delete_prefix("::"), _1.kind] }
+      above = facts.patches.find { _1.name.delete_prefix("::") == "NilClass" }&.ancestors || []
+      # The booted app says what every def that the boot ran gave nil, one of
+      # the checked files too.
+      none = {} #: Hash[String, String]
+      NilCalls.new(answers, above, later_definitions(none, every, facts), every, mixed, kinds:,
+                   declared: ->(name) { NIL_ANCESTORS.any? { declared.answers?(_1, :instance, name) } || declared.interface_method?(name) }) do |name|
+        (declared.module?(name) ? "module" : "class") if declared.declared?(name) && !declared.alias?(name)
+      end
+    end
+
     # The library method that writes the defs of a delegate line.
     DELEGATE = "Module#delegate" #: String
     # The classes and modules where Ruby looks for a method of nil.
@@ -3285,12 +3312,20 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       # its methods stay untyped rather than lose a nil.
       template_stores = [] #: Array[Results::Assignment]
       typed = checked - project.without_nil(checked)
+      # The names that raise on nil (NilCalls), which the rounds alone
+      # declare so: the files written at the end hold no such line.
+      nil_calls = nil_calls(facts, declared, texts, apart, elsewhere.mixed)
+      raising = Set.new #: Set[String]
+      taken = Set.new #: Set[String]
+      read = lambda do |found|
+        files = found.transform_values { Signatures.unmarked(_1) }
+        raising.empty? ? files : files.merge(NIL_SIGNATURE => Signatures::HEADER + NilCalls.signature(raising))
+      end
       loop do
         # A pure reader keeps what a test of it said past a change that the
         # checker does not follow, and no result may stand on that: in the
         # rounds a column that can be nil can be nil at each read.
-        files = (rounds.zero? ? writer.files : writer.files_for(decisions, hypotheses: @hypotheses)).transform_values { Signatures.unmarked(_1) }
-        project.reread_signatures(write_wanted(files))
+        project.reread_signatures(write_wanted(read.call(rounds.zero? ? writer.files : writer.files_for(decisions, hypotheses: @hypotheses))))
         literal_exits = Set.new #: Set[String]
         results = project.is_a?(ScarpProject) ? project.results(typed, literal_exits: literal_exits) : project.results(typed)
         # The same switch: an override of a method a signature declares
@@ -3302,6 +3337,15 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           methods = methods.map { |method| (library = method.library) ? method.with(bounds: project.declared_bounds(library, method.name, method.singleton)) : method }
         end
         observed = project.calls(typed)
+        # A name found in this round is declared in the next one, and one that
+        # a call of this round takes away no more, for good: a round that
+        # changes the names is not the last.
+        raising_next = raising
+        if nil_calls
+          taken.merge(nil_calls.taken(observed))
+          raising_next = (raising | NilCalls.refused(observed).select { nil_calls.raises?(_1) }) - taken
+        end
+        observed = NilCalls.told(observed, raising) unless raising.empty?
         repeats = repeated.add(RepeatedReads.of(texts, observed, pure))
         repeat_lines = repeats.flat_map { |(path, _), found| found.lines.map { [path, _1] } }.to_set #: Set[[String, Integer]]
         # Which names hold a collection is the checker's to say, and each
@@ -3448,7 +3492,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
             why ? row.with(type: nil, reason: why, pure: false) : row
           end)
         end
-        if Results.settled?(decisions, found)
+        named_same = raising_next == raising
+        raising = raising_next
+        if named_same && Results.settled?(decisions, found)
           # The types of a list's elements are asked for once the types
           # they read have settled, and the rounds go on from the tuples,
           # since a caller of one may gain a type or lose one.
@@ -3464,7 +3510,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
               keys = hashes.fetch(asker, nil)
               keys ? row.with(type: RecordEnds.asked(keys), reason: nil) : row
             end)
-            project.reread_signatures(write_wanted(writer.files_for(questions, hypotheses: @hypotheses).transform_values { Signatures.unmarked(_1) }))
+            project.reread_signatures(write_wanted(read.call(writer.files_for(questions, hypotheses: @hypotheses))))
             answers = project.results(typed)
             given = tuples_given(answers, wanted)
             tuples.merge!(wanted.slice(*given.keys))
