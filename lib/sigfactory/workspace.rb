@@ -63,6 +63,7 @@ require_relative "library_calls"
 require_relative "data_names"
 require_relative "default_values"
 require_relative "self_arguments"
+require_relative "same_named"
 require_relative "settled_sends"
 require_relative "local_notes"
 require_relative "written_out"
@@ -661,7 +662,7 @@ module Sigfactory
         outside: (empty if declared), referenced: referenced, indexed: {}, lineages: {}, installations: {}, libraries: libraries, bodies: nil, typed_methods: nil, expansions: nil,
         patches: empty, views: empty, controllers: empty, templates: empty, config_options: empty, load_hooks: empty, binding_writer: nil, other_raises: empty, association_targets: {}, stand_ins: empty, core_places: nil, nil_answers: nil, every_answers: nil, name_definers: empty, answers: empty,
         infer_types: switches.fetch("infer_types"), check_templates: switches.fetch("check_templates"), check_tests: switches.fetch("check_tests"), check_db: switches.fetch("check_db"), check_scripts: switches.fetch("check_scripts"),
-        untyped_constants: empty, constants: empty, held_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
+        untyped_constants: empty, constants: empty, held_constants: {}, beside_constants: {}, anonymous_concerns: empty, application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, library_calls: {}, library_runs: nil
       )
       write_facts(facts)
       facts
@@ -770,7 +771,7 @@ module Sigfactory
     #: (Facts, Array[String], Declarations) -> Facts
     def with_checked(facts, checked, declared)
       before = facts
-      facts = facts.with(held_constants: knowing(checked, facts, declared) { literal_constants(facts.held_constants) })
+      facts = facts.with(held_constants: knowing(checked, facts, declared) { without_same_named(literal_constants(facts.held_constants), facts) })
       local = SpecConstants.new if facts.reads_tests?
       names = [] #: Array[String]
       rows = {} #: Hash[String, Array[Hash[String, String]]]
@@ -827,6 +828,29 @@ module Sigfactory
       texts, templates, others = code_files
       types = LiteralConstants.types(texts, templates.values, others.values, skipped: NOT_CODE, linked: @linked)
       held.filter_map { |path, name| (type = types[path]) && (type == "bool" ? name.match?(/\A(?:True|False)Class\z/) : type.match?(/\A::#{name}\b/)) ? [path, type] : nil }.to_h
+    end
+
+    # The same constants, less each that shares its name with one of a library
+    # where a read may give that one: a text reads the name in a place that
+    # the booted app did not show (SameNamed), or mixes in after the boot a
+    # module that brings one of the two.
+    # @rbs found: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Hash[String, String]
+    def without_same_named(found, facts)
+      beside = facts.beside_constants.slice(*found.keys)
+      return found if beside.empty?
+
+      texts, templates, others = code_files
+      every = texts.merge(templates, others).transform_values(&:scrub)
+      unplaced = SameNamed.unplaced(every.except(*templates.keys).values, every.slice(*templates.keys).values,
+        names: beside.keys.to_set { _1.split("::").last.to_s }, held: facts.namespaces.to_set(&:name))
+      boot = ClosedWorld.boot(every, facts.load_hooks.to_h { [_1.name, _1.base] }, Redefined.definitions(every))
+      mixed = ClosedWorld.mixed_later(every, ran: ran(facts), held: booted_names(facts), boot:)
+      found.reject do |path, _|
+        names = beside[path] or next false
+        mixed.nil? || names.any? { mixed.include?(_1) } || unplaced.include?(path.split("::").last.to_s)
+      end
     end
 
     # Every file of the app that can hold code, each with its text: the Ruby

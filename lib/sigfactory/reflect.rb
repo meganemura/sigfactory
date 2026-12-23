@@ -360,7 +360,7 @@ def self.check_scripts = @check_scripts
       forms = forms(root)
       graphql = graphql()
       facts = {
-        sigfactory: 122,
+        sigfactory: 123,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -372,6 +372,7 @@ def self.check_scripts = @check_scripts
         namespaces: namespaces,
         constants: reader.values,
         held_constants: reader.held_constants,
+        beside_constants: reader.beside_constants,
         models: read.map(&:last),
         tableless: tableless.map { { name: _1.name, table: _1.table_name } },
         unloaded: unloaded(root, inputs),
@@ -6287,6 +6288,7 @@ def self.check_scripts = @check_scripts
       # @rbs @partial: Set[String]
       # @rbs @dirs: Array[String]
       # @rbs @read: Hash[String, untyped]
+      # @rbs @beside_constants: Hash[String, Array[String]]?
       # @rbs @root: String
       # @rbs @real: Hash[String, String?]
       # @rbs @classes: Array[untyped]
@@ -6377,12 +6379,12 @@ def self.check_scripts = @check_scripts
 
       # The constants the app's files set in the classes and modules read,
       # by path, with the class of the value, where it is one of PLAIN with
-      # no method of its own. A name that any module holds from outside the
-      # app's files is left out, wherever that module is: a read before the
-      # app's assignment runs, or after a later mixin, could find that one.
-      # So is one that holds a value of another class anywhere, and every
-      # name where a class read, or one around it, answers
-      # const_missing itself.
+      # no method of its own. One is left out where a read that can find it
+      # can find a constant of the name from outside the app's files too: a
+      # read before the app's assignment runs, or after a later mixin, could
+      # give that one. So is a name that holds a value of another class in
+      # the app's own files, wherever that is, and every name where a class
+      # read, or one around it, answers const_missing itself.
       #: () -> Hash[String, String]
       def held_constants
         none = {} #: Hash[String, String]
@@ -6403,15 +6405,101 @@ def self.check_scripts = @check_scripts
         end
         kinds = found.values.group_by(&:first).transform_values { |all| all.map(&:last).uniq }
         defined = Module.instance_method(:const_defined?)
-        elsewhere = Set.new #: Set[Symbol]
-        Reflect.modules.each do |mod|
+        mixed = Set.new #: Set[Symbol]
+        holders = {} #: Hash[Symbol, Array[untyped]]
+        every = Reflect.modules
+        every.each do |mod|
           kinds.each_key do |name|
-            next if elsewhere.include?(name) || !defined.bind_call(mod, name, false)
+            next unless defined.bind_call(mod, name, false)
 
-            elsewhere << name unless app_constant?(mod, name) && kinds[name] == [kind_of(mod, name)]
+            if !app_constant?(mod, name) then (holders[name] ||= []) << mod
+            elsif kinds[name] != [kind_of(mod, name)] then mixed << name
+            end
           end
         end
-        found.reject { |_, (name, _)| elsewhere.include?(name) }.transform_values(&:last).sort.to_h
+        kept = found.reject { |_, (name, _)| mixed.include?(name) }
+        found_with = reached_with(kept.transform_values(&:first), holders, every)
+        kept = kept.reject { |path, _| found_with.include?(path) }.sort.to_h
+        @beside_constants = kept.filter_map { |path, (name, _)| (all = holders[name]) && [path, mixable([*all, @read.fetch(path.rpartition("::").first)], every)] }.to_h
+        kept.transform_values(&:last)
+      end
+
+      # For each of the held constants whose name a module outside the app's
+      # files holds too, by path, the last names of the modules that bring
+      # one of the two to what mixes them in. No read in a class of the
+      # booted app finds both now, and a mixin that runs after the boot may
+      # change that.
+      #: () -> Hash[String, Array[String]]
+      def beside_constants
+        held_constants unless @beside_constants
+        @beside_constants || {}
+      end
+
+      # The paths, of these with the name each ends with, whose constant some
+      # read finds from a place where it finds a holder of the name too. Ruby
+      # looks for a name in the classes and modules around the read, in the
+      # ancestors of the innermost, which `class << self` makes its singleton
+      # class, and in Object; a read of `Shop::LIMIT` in the ancestors of
+      # Shop. The order does not count, since the app's assignment may not
+      # have run.
+      # @rbs paths: Hash[String, Symbol]
+      # @rbs holders: Hash[Symbol, Array[untyped]]
+      # @rbs every: Array[untyped]
+      #: (Hash[String, Symbol], Hash[Symbol, Array[untyped]], Array[untyped]) -> Set[String]
+      def reached_with(paths, holders, every)
+        both = Set.new #: Set[String]
+        owners = {} #: Hash[untyped, Array[[String, Symbol]]]
+        owners.compare_by_identity
+        paths.each do |path, name|
+          (owners[@read.fetch(path.rpartition("::").first)] ||= []) << [path, name] if holders.key?(name)
+        end
+        return both if owners.empty?
+
+        beside = {} #: Hash[untyped, Array[Symbol]]
+        beside.compare_by_identity
+        owners.each_value { |held| held.each { |_, name| holders.fetch(name).each { |mod| (beside[mod] ||= []) << name } } }
+        top = Object.ancestors
+        above = Module.instance_method(:ancestors)
+        single = Kernel.instance_method(:singleton_class)
+        own = {} #: Hash[untyped, bool]
+        own.compare_by_identity
+        @read.each_value { own[_1] = true }
+        every.each do |mod|
+          found = [*above.bind_call(mod), *above.bind_call(single.bind_call(mod))]
+          # Only a class of the app's own stands in the name of another.
+          next unless own.key?(mod) || found.any? { owners.key?(_1) }
+
+          found.concat(around(mod), top)
+          held = found.flat_map { owners.fetch(_1, []) }
+          next if held.empty?
+
+          names = found.flat_map { beside.fetch(_1, []) }
+          held.each { |path, name| both << path if names.include?(name) }
+        end
+        both
+      end
+
+      # The classes and modules that the name of this one stands in, itself
+      # among them.
+      # @rbs mod: untyped
+      #: (untyped) -> Array[untyped]
+      def around(mod)
+        parts = MODULE_NAME.bind_call(mod).to_s.split("::")
+        [mod, *(1...parts.size).filter_map { lookup(parts.take(_1).join("::")) }]
+      end
+
+      # The last names of these that a class can mix in, and of the
+      # modules that have one of them among their ancestors.
+      # @rbs holders: Array[untyped]
+      # @rbs every: Array[untyped]
+      #: (Array[untyped], Array[untyped]) -> Array[String]
+      def mixable(holders, every)
+        modules = holders.reject { Class === _1 }
+        return [] if modules.empty?
+
+        above = Module.instance_method(:ancestors)
+        bring = every.select { |mod| !(Class === mod) && above.bind_call(mod).any? { |one| modules.any? { _1.equal?(one) } } }
+        bring.map { MODULE_NAME.bind_call(_1).to_s.split("::").last.to_s }.uniq.sort
       end
 
       # The class of the value the module's own constant holds, "" for one

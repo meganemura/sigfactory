@@ -395,6 +395,15 @@ module Sigfactory
     # : (Hash[String, String]) -> Hash[String, String]
     def literal_constants: (Hash[String, String]) -> Hash[String, String]
 
+    # The same constants, less each that shares its name with one of a library
+    # where a read may give that one: a text reads the name in a place that
+    # the booted app did not show (SameNamed), or mixes in after the boot a
+    # module that brings one of the two.
+    # @rbs found: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Hash[String, String]
+    def without_same_named: (Hash[String, String], Facts) -> Hash[String, String]
+
     # Every file of the app that can hold code, each with its text: the Ruby
     # ones, the templates, and the rest. The rest counts too: a file no list
     # names, such as `config/limits.rules`, may be loaded all the same, so a
