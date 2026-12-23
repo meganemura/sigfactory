@@ -102,6 +102,7 @@ class StoredTest < Minitest::Test
       "def m(x)\n  @x = x\n  read\nend\ndef read\n  @x.title\nrescue NoMethodError\n  1\nend" => nil,
       "def m(x)\n  @x = x\n  read\nend\ndef read = catch(:a) { throw :a; @x.title }" => nil,
       "def m(x)\n  @x = x\n  read { return 1 }\nend\ndef read\n  yield\n  @x.title\nend" => nil,
+      "def m(x)\n  other\n  @x = x\n  unless @done\n    @done = true\n  end\n  @x.title\nend\ndef other = 1" => ["title"],
       # Code that runs may store another value ahead of the read.
       "def m(x)\n  @x = x\n  [1].each { break }\n  @x.title\nend" => nil,
       "def m(x)\n  @x = x\n  other\n  @x.title\nend\ndef other = 1" => nil,

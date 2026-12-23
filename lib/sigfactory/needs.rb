@@ -360,9 +360,10 @@ module Sigfactory
       def become(way, other)
         way.asked = other.asked
         way.names = other.names
-        way.stale = other.stale
         way.quiet = other.quiet
         way.ended = other.ended
+        # Set after quiet, which makes more of them stale.
+        way.stale = other.stale
       end
 
       #: (Prism::node predicate, Prism::node? yes, Prism::node? no, Way way) -> void
