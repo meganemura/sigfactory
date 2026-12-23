@@ -575,7 +575,7 @@ module Sigfactory
     else
       libraries = if declared
                     asked = Signatures::STANDARD_LIBRARIES.sort
-                    texts = checked.select { _1.end_with?(".rb") }.sort.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
+                    texts = checked.select { Project.ruby?(_1) }.sort.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
                     lock = File.join(@root, "Gemfile.lock")
                     loaded = Plain.libraries(texts, File.file?(lock) ? File.read(lock, encoding: "UTF-8") : nil, asked)
                     Facts::Libraries.new(asked: asked, loaded: loaded, read: loaded & read)
@@ -680,10 +680,10 @@ module Sigfactory
       names = [] #: Array[String]
       rows = {} #: Hash[String, Array[Hash[String, String]]]
       checked.sort.each do |path|
-        next unless local || path.end_with?(".rb")
+        next unless local || Project.ruby?(path)
         text = File.read(File.join(@root, path), encoding: "UTF-8")
         local&.read(path, text)
-        next unless path.end_with?(".rb")
+        next unless Project.ruby?(path)
 
         names.concat(Outline.matchers(text))
         Outline.custom_matchers(text).each do |source, name, line|
@@ -791,7 +791,7 @@ module Sigfactory
     # @rbs checked: Array[String]
     #: (Array[String]) -> Array[String]
     def own_requires(checked)
-      checked.select { _1.end_with?(".rb") }.flat_map { RequiredConstants.requires(File.read(File.join(@root, _1), encoding: "UTF-8")).keys }.uniq.sort
+      checked.select { Project.ruby?(_1) }.flat_map { RequiredConstants.requires(File.read(File.join(@root, _1), encoding: "UTF-8")).keys }.uniq.sort
     end
 
     # The class methods of the checked files that call by a name a parameter
@@ -799,7 +799,7 @@ module Sigfactory
     # @rbs checked: Array[String]
     #: (Array[String]) -> Array[String]
     def sent_by_parameter(checked)
-      GivenNames.asked(checked.select { _1.end_with?(".rb") && File.file?(File.join(@root, _1)) }.map { File.read(File.join(@root, _1), encoding: "UTF-8") })
+      GivenNames.asked(checked.select { Project.ruby?(_1) && File.file?(File.join(@root, _1)) }.map { File.read(File.join(@root, _1), encoding: "UTF-8") })
     end
 
     # The public methods of the checked files that take an argument, as
@@ -808,7 +808,7 @@ module Sigfactory
     # @rbs checked: Array[String]
     #: (Array[String]) -> Array[Facts::LibraryRun]
     def taking(checked)
-      found = checked.select { _1.end_with?(".rb") && File.file?(File.join(@root, _1)) }.flat_map { Outline.of(File.read(File.join(@root, _1), encoding: "UTF-8"), hooks: HOOKS, path: _1) }
+      found = checked.select { Project.ruby?(_1) && File.file?(File.join(@root, _1)) }.flat_map { Outline.of(File.read(File.join(@root, _1), encoding: "UTF-8"), hooks: HOOKS, path: _1) }
       methods = found.flat_map(&:defined_methods).select { _1.visibility == "public" && !_1.parameters.empty? }
       methods.map { Facts::LibraryRun.new(name: _1.name, parameters: _1.parameters, place: nil) }.uniq
     end
@@ -914,7 +914,7 @@ module Sigfactory
     #: (Array[String], Declarations) -> Array[Facts::Reference]
     def unknown_references(checked, declared)
       # A Rake file names the classes of Rake, which the boot does not load.
-      sources = checked.select { _1.end_with?(".rb") || RakeFiles.file?(_1) }.sort.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
+      sources = checked.select { Project.ruby?(_1) }.sort.map { File.read(File.join(@root, _1), encoding: "UTF-8") }
       outlines = sources.flat_map { Outline.of(_1, hooks: HOOKS) }
       outlined = outlines.map(&:name).uniq
       defined = Set.new(outlined)
@@ -2228,7 +2228,7 @@ module Sigfactory
     #: (Array[String]) -> Hash[String, Array[String]?]
     def module_calls(checked)
       found = {} #: Hash[String, Array[String]?]
-      checked.select { _1.end_with?(".rb") }.sort.each do |path|
+      checked.select { Project.ruby?(_1) }.sort.each do |path|
         Outline.module_calls(File.read(File.join(@root, path), encoding: "UTF-8")).each do |name, names|
           before = found.fetch(name, [])
           found[name] = before && names && (before + names).uniq
@@ -3062,7 +3062,7 @@ module Sigfactory
       project.plain_inference(true) if plain?
       project.exact_joins(true)
       project.generic_tails(true) if ENV["SIGFACTORY_GENERIC_TAIL"] == "1"
-      checked = project.checked_files.select { _1.end_with?(".rb") }
+      checked = project.checked_files.select { Project.ruby?(_1) }
       key = decisions_key(project, facts)
       writes = written_variables(project.checked_files, facts, declared)
       calls = module_calls(project.checked_files)
@@ -4291,7 +4291,7 @@ module Sigfactory
     # @rbs project: Project
     # @rbs facts: Facts
     #: (Project, Facts) -> String
-    def decisions_key(project, facts) = results_key(facts, project.checked_files.select { _1.end_with?(".rb") } + project.dependency_signatures)
+    def decisions_key(project, facts) = results_key(facts, project.checked_files.select { Project.ruby?(_1) } + project.dependency_signatures)
 
     # The decisions RESULTS holds for the key, nil when it holds none or
     # holds them for other inputs.
@@ -4492,7 +4492,7 @@ module Sigfactory
 
       found = {} #: Hash[[String, Integer], CallShapes::Found]
       texts.each do |path, text|
-        next unless path.end_with?(".rb")
+        next unless Project.ruby?(path)
 
         CallShapes.scan(text).each { found[[path, _1.line]] = _1 }
       end

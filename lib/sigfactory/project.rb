@@ -742,6 +742,12 @@ module Sigfactory
       end
     end
 
+    # Whether a file that a target checks is Ruby by its name: a Rake file,
+    # a rackup file, and a script with no extension count as `.rb` does.
+    # @rbs path: String
+    #: (String) -> bool
+    def self.ruby?(path) = path.end_with?(".rb", ".rake", ".ru") || File.extname(path).empty?
+
     # The target that checks test/ and spec/ where the test helpers' requires
     # mixed something in, and the signatures of what they mixed in, which
     # only that target reads.

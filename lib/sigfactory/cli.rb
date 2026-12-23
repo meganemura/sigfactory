@@ -469,7 +469,7 @@ module Sigfactory
       end
       wanted = scope(paths, project, facts) or return 2
       silent = wanted.empty? ? project.only_read : Set.new #: Set[String]
-      checked = checked(project, facts, wanted, untyped: !shelf.nil?).reject { |diagnostic,| silent.include?(diagnostic.path) }
+      checked = checked(project, facts, wanted, untyped: !shelf.nil?)
       reads = NilReads.new(explained(checked, facts, denied + changed_reads(project, facts, wanted).reject { silent.include?(_1.path) }, unsaved, wanted, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts)))
       found = reads.firsts
       result = shelf&.apply(found, paths: wanted.empty? ? nil : wanted) || Baseline::Result.new(printed: found, hidden: 0, stale: 0)
@@ -650,7 +650,7 @@ module Sigfactory
     def unsettled(project, facts)
       return [] unless facts.read_from == "text"
 
-      project.checked_files.select { _1.end_with?(".rb") }.sort.flat_map do |path|
+      project.checked_files.select { Project.ruby?(_1) }.sort.flat_map do |path|
         Outline.unsettled(text_of(path) || "", hooks: Workspace::HOOKS).map do |line, owner, subject, reason|
           [owner || path, Facts::Untyped.new(subject: "#{subject} (#{path}:#{line})", reason: reason, fix: nil, library: nil)]
         end
@@ -758,7 +758,7 @@ module Sigfactory
       project, facts, = prepared
       files = scope(paths, project, facts) or return 2
       wanted = paths.map { @workspace.relative(_1) }
-      checked = project.checked_files.select { _1.end_with?(".rb") }
+      checked = project.checked_files.select { Project.ruby?(_1) }
       checked &= files unless files.empty?
       ruby_files = checked.to_h { [_1, text_of(_1) || ""] }
       rbs_texts = Dir.glob("sig/**/*.rbs", base: @workspace.root).sort.filter_map { text_of(_1) }
@@ -897,7 +897,7 @@ module Sigfactory
     #: (Project) -> Hash[String, [String, String]]
     def noted_texts(project)
       noted = {} #: Hash[String, [String, String]]
-      project.checked_files.select { _1.end_with?(".rb") }.each do |path|
+      project.checked_files.select { Project.ruby?(_1) }.each do |path|
         original = File.read(File.join(@workspace.root, path), encoding: "UTF-8")
         text = project.source(path)
         noted[path] = [original, text] unless text == original
@@ -1154,7 +1154,7 @@ module Sigfactory
     # The app's checked Ruby files by path, each with its text.
     # @rbs project: Project
     #: (Project) -> Hash[String, String]
-    def ruby_texts(project) = @workspace.by_own_names(project.checked_files.select { _1.end_with?(".rb") }.to_h { [_1, text_of(_1) || ""] })
+    def ruby_texts(project) = @workspace.by_own_names(project.checked_files.select { Project.ruby?(_1) }.to_h { [_1, text_of(_1) || ""] })
 
     # What the project takes of the notes: by path, each line with the type
     # of its model's record when that may not be saved.
@@ -1216,7 +1216,7 @@ module Sigfactory
     #: (Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], untyped: bool) -> Array[Diagnostic]
     def diagnose(project, facts, denied, unsaved, paths, untyped:)
       silent = paths.empty? ? project.only_read : Set.new #: Set[String]
-      checked = checked(project, facts, paths, untyped: untyped).reject { |diagnostic,| silent.include?(diagnostic.path) }
+      checked = checked(project, facts, paths, untyped: untyped)
       explained(checked, facts, denied + changed_reads(project, facts, paths).reject { silent.include?(_1.path) }, unsaved, paths, PastColumns.new(ruby_texts(project), facts) { @workspace.other_texts([]) }, answering_classes(project, facts))
     end
 
@@ -1311,7 +1311,7 @@ module Sigfactory
     #: (Project, Array[Diagnostic], Array[String]) -> Hash[String, String]
     def other_forms(project, rows, paths)
       silent = paths.empty? ? project.only_read : Set.new #: Set[String]
-      read = project.checked_files.select { _1.end_with?(".rb") && !silent.include?(_1) && (paths.empty? || paths.include?(_1)) }.to_h { [_1, text_of(_1) || ""] }
+      read = project.checked_files.select { Project.ruby?(_1) && !silent.include?(_1) && (paths.empty? || paths.include?(_1)) }.to_h { [_1, text_of(_1) || ""] }
       raising = read.slice(*rows.select { OrRaise.refused?(_1) }.map(&:path)).select { |_, text| OrRaise.may?(text) }
       pairs = read.select { |_, text| text.valid_encoding? && text.match?(YieldedValues::MAY) }
       return {} if raising.empty? && pairs.empty?
@@ -1602,7 +1602,7 @@ module Sigfactory
       open, closed = declared.claims.methods.partition { |claim| claim.shapes.any? { _1.text.match?(/\buntyped\b|\(\?\)/) } }
       written = open.to_set { claimed(_1) }
       closed.each { |claim| methods[claimed(claim)]&.parameters&.each { settled << "#{claimed(claim)} #{_1.name}" } }
-      advice = LineAdvice.new(texts, calls: project.calls(project.checked_files.select { _1.end_with?(".rb") }), methods:, results:, written:, settled:)
+      advice = LineAdvice.new(texts, calls: project.calls(project.checked_files.select { Project.ruby?(_1) }), methods:, results:, written:, settled:)
       fitting = project.classes_answering(advice.asks.values.uniq)
       rows = advice.rows(fitting, passed: values, plain: project.plain_classes(fitting.values.flatten | values.names))
       rows.each { |row| @out.puts(json ? JSON.generate(row.to_h) : row.to_s) }
