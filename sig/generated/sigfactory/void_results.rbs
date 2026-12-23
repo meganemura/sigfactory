@@ -12,10 +12,18 @@ module Sigfactory
   # a condition, an argument, a variable, the end of a block, a string or a
   # symbol of the name, a template.
   #
+  # A block or a lambda written in such a macro runs the same way, so the
+  # end of its body drops the value too, and so does that of `with:` in
+  # `rate_limit` and `rescue_from`. What a block of `respond_to` ends with is
+  # what `respond_to` gives.
+  #
   # It says nothing of a call that computes the name, as `send(name)` does:
   # no checker follows one, so its value is untyped there, and `void`, which
   # holds every value, refuses nothing. A name that is spelled counts on a
-  # receiver with no type too, since the receiver may gain one.
+  # receiver with no type too, since the receiver may gain one. For an action
+  # it does not: the value is untyped at that call either way, `show`,
+  # `destroy`, and `save` are names that most objects answer, and a run where
+  # the receiver has a type reads the call again.
   #
   # Rails drops what an action gives, so an action needs no caller, and only
   # the places that can reach it on the controller itself count, since
@@ -30,7 +38,7 @@ module Sigfactory
     # what the def at line gives), or "symbol" (written, with no call that
     # takes it for a method). owner is the class self is
     # of there, or the one the checker gave the receiver, NONE for a value
-    # that is no object of the app's, and ANY where nothing shows it. counts
+    # that is no object of the app's, UNKNOWN for one with no type, and ANY where nothing shows it. counts
     # is how many positional arguments the call may pass, nil where that is
     # not shown, keys says that it writes a keyword, and open that it
     # reaches no private method.
@@ -116,6 +124,13 @@ module Sigfactory
     ANY: String
 
     NONE: String
+
+    UNKNOWN: String
+
+    # The modules of Rails that hold `rate_limit` and `respond_to`.
+    LIMITS: String
+
+    RESPONDS: String
 
     # What Active Record runs of a migration, each time as a statement.
     MIGRATES: Array[String]
@@ -420,10 +435,42 @@ module Sigfactory
     # : (Prism::Node, Frame) -> void
     def registered: (Prism::Node, Frame) -> void
 
-    # Whether the pair names actions to a macro.
+    # Whether the pair has one of the keys.
     # @rbs node: Prism::Node
-    # : (Prism::Node) -> bool
-    def quiet?: (Prism::Node) -> bool
+    # @rbs keys: Array[String]
+    # : (Prism::Node, Array[String]) -> bool
+    def option?: (Prism::Node, Array[String]) -> bool
+
+    # Whether the node is what a controller's `params` gives.
+    # @rbs node: Prism::Node?
+    # @rbs frame: Frame
+    # : (Prism::Node?, Frame) -> bool
+    def parameters?: (Prism::Node?, Frame) -> bool
+
+    # A block or a lambda that Rails runs on an object of the class and
+    # whose value it drops.
+    # @rbs node: Prism::BlockNode | Prism::LambdaNode
+    # @rbs frame: Frame
+    # : (Prism::BlockNode | Prism::LambdaNode, Frame) -> void
+    def ran: (Prism::BlockNode | Prism::LambdaNode, Frame) -> void
+
+    # The calls that make up the block of a `respond_to`, where each is one on
+    # its parameter with a block of no parameter: Rails gives what the block
+    # of the format it answers gives. Nil for any other block.
+    # @rbs block: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::CallNode]?
+    def formats: (Prism::Node?) -> Array[Prism::CallNode]?
+
+    # Whether the call names a format on the parameter, with a block of no
+    # parameter or none.
+    # @rbs node: Prism::CallNode
+    # @rbs name: Symbol?
+    # : (Prism::CallNode, Symbol?) -> bool
+    def asks?: (Prism::CallNode, Symbol?) -> bool
+
+    # @rbs block: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def plain?: (Prism::Node?) -> bool
 
     # Whether a body calls super.
     # @rbs node: Prism::Node?

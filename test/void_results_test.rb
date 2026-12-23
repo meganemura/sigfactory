@@ -9,7 +9,7 @@ class VoidResultsTest < Minitest::Test
   include Hegel::Syntax::Methods
   V = Sigfactory::VoidResults
   HOLDS = {
-    "::Shop" => [V::RECORD], "::ShopsController" => [V::ACTION], "::Found" => [V::ACTION], "::ShopJob" => [V::JOB], "::AddShops" => []
+    "::Shop" => [V::RECORD], "::ShopsController" => [V::ACTION, V::LIMITS, V::RESPONDS], "::Found" => [V::ACTION], "::ShopJob" => [V::JOB], "::AddShops" => []
   }.freeze
 
   # The names of the methods of the owner that are void, of those asked.
@@ -123,22 +123,67 @@ class VoidResultsTest < Minitest::Test
     assert_equal ["run"], dropped(text.sub("included do", "prepended do"), "run", owner: "::Found")
   end
 
+  def callback(body, **options) = dropped("class ShopsController\n  def halt = tick\n#{body}\nend\n", "halt", owner: "::ShopsController", hidden: true, **options) == ["halt"]
+
+  def test_a_block_that_rails_runs_and_whose_value_it_drops
+    [
+      "before_action { halt }", "before_action do\n 1\n halt\nend", "before_action -> { halt }, only: :show", "after_action(only: :show) { halt }", "before_action { halt if ready }",
+      "rescue_from(Missing) { halt }", "rescue_from Missing, with: -> { halt }", "rescue_from Missing, with: ->(error) { halt }", "rate_limit to: 1, within: 2, with: -> { halt }",
+      "rate_limit to: 1, with: :halt, only: :show"
+    ].each { assert callback(_1), _1 }
+    [
+      "before_action { say(halt) }", "before_action(halt) { 1 }", "before_action { |at = halt| 1 }", "before_action -> { 1 }, if: -> { halt }", "rate_limit to: 1, by: -> { halt }", "rate_limit to: 1, by: :halt",
+      "rate_limit to: 1, with: -> { 1 }, if: -> { halt }", "rate_limit to: 1, if: :halt", "rate_limit(-> { halt })", "def self.rate_limit(with:) = keep(with.call)\n rate_limit with: -> { halt }", "keep -> { halt }",
+      "other.before_action { halt }", "before_action(&keep { halt })", "before_action { list.map { halt } }"
+    ].each { refute callback(_1), _1 }
+    assert record("before_save { run }")
+    refute record("rate_limit with: -> { run }"), "a model holds no rate_limit of Rails'"
+  end
+
+  # MimeResponds#respond_to gives what the block of the format gives.
+  def test_the_blocks_of_respond_to_give_its_value
+    go = ->(body, rest = "\n 1") { "def go\n #{body}#{rest}\nend" }
+    assert callback(go.("respond_to do |format|\n format.html { halt }\n format.json { halt if ready }\n end"))
+    assert callback(go.("respond_to { |format| format.any(:js, :xml) { halt } }"))
+    assert callback(go.("respond_to do |format|\n format.html\n format.json { 1\n halt }\n end"))
+    refute callback(go.("respond_to { |format| format.html { halt } }", "")), "go gives it, and nobody says who reads go"
+    [
+      "a = respond_to { |format| format.html { halt } }", "respond_to { |format| format.html { say(halt) } }", "respond_to { |format| format.html(halt) { 1 } }", "respond_to { |format| other.html { halt } }",
+      "respond_to { |format| format.html { |variant| halt } }", "respond_to { |format| format = keep\n format.html { halt } }", "respond_to { |format| format.html.phone { halt } }", "respond_to(:js) { |format| format.html { halt } }",
+      "respond_to { |format| list.each { |format| format.html { halt } } }", "respond_to { |format| format.send(name) { halt } }", "respond_to { |format = keep| format.html { halt } }", "page.respond_to { |format| format.html { halt } }"
+    ].each { refute callback(go.(_1)), _1 }
+    refute callback("#{go.("respond_to { |format| format.html { halt } }")}\ndef respond_to = keep(yield)")
+    show = "class ShopsController\n  def halt = tick\n  def show\n    respond_to { |format| format.html { halt } }\n  end\nend\n"
+    found = [["halt", 2, false], ["show", 3, true]].map { |name, line, action| V::Asked.new(owner: "::ShopsController", name: name, singleton: false, places: [["a.rb", line]], hidden: !action, action: action, through: V::RUNS_ACTION, arounds: []) }
+    reader = V.new({ "a.rb" => show }, {}, [], ->(name, above) { HOLDS.fetch(name, []).include?(above) })
+    assert_equal %w[halt show], reader.dropped(found, ->(one, other) { one == other }).map(&:name)
+  end
+
+  def test_a_key_of_the_request_names_no_method
+    go = "def go\n halt\n 1\nend\n"
+    assert callback("#{go}def ask = params[:halt]")
+    ["def ask = options[:halt]", "def ask = params.dig(:halt)", "def ask = page.params[:halt]", "def ask = params[:halt]\ndef params = keep"].each { refute callback("#{go}#{_1}"), _1 }
+    refute record("def go\n run\n 1\nend\ndef ask = params[:run]")
+  end
+
   def test_an_action_needs_no_caller_and_is_read_on_the_controller_alone
     assert controller("")
     assert controller("before_action :go, only: :show\n rate_limit to: 1, only: %i[show]\n after_action(only: [:show]) { 1 }\ndef go = tick")
     assert controller("def go\n render :show\n 1\nend\ndef gone\n redirect_to action: :show\nend")
     other = "def go\n other.show.to_s\n 1\nend"
-    refute controller(other), "it may be the controller"
+    assert controller(other), "its value is untyped there, whatever it is"
+    refute controller("def go\n show.to_s\n 1\nend")
     assert controller(other.sub("other.show", "Order.show")), "a class, and an action is no method of one"
-    refute controller("#{other.sub("other.show", "Page.show")}", texts: { "b.rb" => "Page = ShopsController.new\n" })
     assert controller(other.sub("show", "show(1)")), "an action takes no argument"
-    { ["::Order"] => true, ["(::Order | nil)", "singleton(::ShopsController)"] => true, ["::Array[untyped]"] => true, ["untyped"] => false, ["::ShopsController"] => false,
+    { ["::Order"] => true, ["(::Order | nil)", "singleton(::ShopsController)"] => true, ["::Array[untyped]"] => true, ["untyped"] => true, ["untyped", "::ShopsController"] => false, ["::ShopsController"] => false,
       ["::Object"] => false, ["::_Shown"] => false, ["(::Order & ::Shown)"] => false }.each do |types, kept|
       assert_equal kept, controller(other, types: { ["a.rb", 4, "show"] => types }), types.inspect
     end
     refute controller("def go\n a = show\n 1\nend")
     refute controller("def go = show")
-    refute controller("", texts: { "b.rb" => "module Help\n  def go = controller.show\nend\n" })
+    help = { "b.rb" => "module Help\n  def go = controller.show\nend\n" }
+    assert controller("", texts: help)
+    refute controller("", texts: help, types: { ["b.rb", 2, "show"] => ["::ShopsController"] })
     refute controller("", texts: { "b.rb" => "class Below < ShopsController\n  def show\n    a = super\n  end\nend\n" })
     assert controller("", texts: { "b.rb" => "class Below < ShopsController\n  def show\n    super\n    1\n  end\nend\n" })
     assert controller("", texts: { "b.rb" => "class Other\n  def go\n    a = show\n  end\nend\n" })
