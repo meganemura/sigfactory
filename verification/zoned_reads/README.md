@@ -11,7 +11,7 @@ Both need a bundle with `activesupport` and `tzinfo`.
 
 ## Another way to one that holds a DateTime
 
-`ways.rb` calls every public method of 19 objects (zoned times made in eight ways, a zone, `Time`, `DateTime`, `Date`, a duration, a text) with 32 lists of arguments, DateTimes with and without an offset among them. In Tokyo, UTC, and New York 24,666, 24,674, and 24,657 calls gave a value. None gave or left a zoned time that holds anything but a `Time`, and none of the 40 methods in the table gave another type.
+`ways.rb` calls every public method of 19 objects (zoned times made in eight ways, a zone, `Time`, `DateTime`, `Date`, a duration, a text) with 32 lists of arguments, DateTimes with and without an offset among them. In Tokyo, UTC, and New York 24,666, 24,674, and 24,657 calls gave a value. None gave or left a zoned time that holds anything but a `Time`, and none of the 42 methods in the table gave another type.
 
 `forms.rb` has the four ways that are left. Each names something:
 
