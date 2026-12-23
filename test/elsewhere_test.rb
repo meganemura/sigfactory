@@ -20,6 +20,8 @@ class ElsewhereTest < Minitest::Test
     assert_equal "config/a.rb names Badge, and the check does not read that file", found.reason("initialize", ["::Shop::Badge"], built: true)
     assert_equal "config/a.rb names Badge, and the check does not read that file", found.reason("initialize", ["::Star", "::Shop::Badge"], built: true)
     assert_nil found.reason("plain", ["::Badge"], built: false)
+    # The name of a writer is no word of the text that calls it.
+    assert_equal "a.rb names it, and the check does not read that file", Sigfactory::Elsewhere.new({ "a.rb" => "badge.instance_eval { self.scale = 1 }" }).reason("scale=", ["::Badge"], built: false)
     assert_nil found.reason("initialize", ["::Star"], built: true)
   end
 
