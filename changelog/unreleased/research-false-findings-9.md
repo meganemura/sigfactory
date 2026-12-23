@@ -1,0 +1,1 @@
+- `sigfactory check` follows a test for nil in other words: `return if note.to_s.strip.empty?`, `note.to_s == ""`, `[note, city].any?(&:nil?)`, and `[note, city].all?`.

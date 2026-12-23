@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "prism"
+require_relative "asked_nils"
 require_relative "diagnosis"
 require_relative "filtered_lists"
 require_relative "filtered_readers"
@@ -35,7 +36,8 @@ module Sigfactory
   # The tests of a block that picks elements say more too (FilteredLists),
   # and so does what it asked of their readers (FilteredReaders). A call that
   # saves a record says that its columns are filled (SavedRecords), and the
-  # first lines of a body what a `rescue` finds (RescuedLocals).
+  # first lines of a body what a `rescue` finds (RescuedLocals). So do the
+  # tests that ask for a nil in other words (AskedNils).
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
@@ -48,7 +50,7 @@ module Sigfactory
     # What the checker says of a value whose class is another one.
     REFUSALS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::BlockTypeMismatch Ruby::UnresolvedOverloading].freeze #: Array[String]
 
-    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|not|unpack1|rescue|ensure|#{FilteredLists::NAMES.join("|")})\b/ #: Regexp
+    CALLED = /\b(?:scan|each_cons|each_slice|combination|permutation|step|CSV|not|unpack1|rescue|ensure|#{FilteredLists::NAMES.join("|")})\b|#{AskedNils::CALLED}/ #: Regexp
 
     # Ruby's own methods, as the checker names them.
     OWN = {
@@ -180,6 +182,7 @@ module Sigfactory
         waiting.concat(node.compact_child_nodes)
         SavedRecords.edits(node, @saved) { reached_by(_1, reached) }.each { found << placed(_1) } unless @saved.empty?
         RescuedLocals.edits(node, scope_of(@program, node.location.start_line)).each { found << placed(_1) } if node.is_a?(Prism::BeginNode)
+        AskedNils.edits(node).each { found << placed(_1) } if node.is_a?(Prism::CallNode)
         next unless node.is_a?(Prism::CallNode) && node.receiver && (selector = node.message_loc)
 
         names = reached_by(node, reached)

@@ -25,7 +25,8 @@ module Sigfactory
   # The tests of a block that picks elements say more too (FilteredLists),
   # and so does what it asked of their readers (FilteredReaders). A call that
   # saves a record says that its columns are filled (SavedRecords), and the
-  # first lines of a body what a `rescue` finds (RescuedLocals).
+  # first lines of a body what a `rescue` finds (RescuedLocals). So do the
+  # tests that ask for a nil in other words (AskedNils).
   #
   # `written` gives the text with another chain of Ruby's own methods in
   # place of each such call, one that the checker gives the exact type:
