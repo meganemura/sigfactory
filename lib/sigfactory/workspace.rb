@@ -72,6 +72,7 @@ require_relative "bot_results"
 require_relative "void_results"
 require_relative "writer_calls"
 require_relative "written_values"
+require_relative "jar_writes"
 require_relative "url_helper_uses"
 require_relative "accessor_callers"
 require_relative "kept_arguments"
@@ -1336,6 +1337,10 @@ module Sigfactory
         place = sources.find { |_, text| text.match?(words) }&.first
         found[member.method_name] ||= place if place
       end
+      typed.select { JAR_READERS.include?(_1.method_name) }.each do |member|
+        place = JarWrites.place(every.merge(uncompiled))
+        found[member.method_name] ||= place if place
+      end
       # The module that the application's url_helpers gives has no name, so
       # no contract's own keys find a text that changes it.
       typed.select { _1.type.include?("::#{Signatures::APPLICATION_ROUTES}") }.each do |member|
@@ -1944,20 +1949,14 @@ module Sigfactory
     # library makes, and a text that names the class may make one. Both
     # its keys and the application's generators lie in a table that a
     # variable holds, so a text that names the variable may fill it.
-    #
-    # A controller's cookies are the jar that the request's header holds,
-    # which its cookie_jar reads. A text that spells the header, calls the
-    # request's writer of it, defines a cookie_jar, or hands that name on
-    # may put any object there. Neither is a variable or a method that the
-    # type's own def reads by a name, so the words say it.
-    JAR_WRITES = /action_dispatch\.cookies\b|\bcookie_jar\s*=(?![=~])|["':]cookie_jar\b|\bdef\s+(?:\w+\.)?cookie_jar\b/ #: Regexp
     SPELLED = {
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
-      "Rails::Application#key_generator" => /@key_generators\b/,
-      "ActionController::Cookies#cookies" => JAR_WRITES,
-      "ActionView::Helpers::ControllerHelper#cookies" => JAR_WRITES,
-      "ActionController::Base::HelperMethods#cookies" => JAR_WRITES
+      "Rails::Application#key_generator" => /@key_generators\b/
     }.freeze #: Hash[String, Regexp]
+
+    # The readers of a request's cookie jar, which lies in the request and
+    # not in a variable that their own defs read (JarWrites).
+    JAR_READERS = ["ActionController::Cookies#cookies", "ActionView::Helpers::ControllerHelper#cookies", "ActionController::Base::HelperMethods#cookies"].freeze #: Array[String]
 
     # The writers that Ruby cannot run without an argument, as a mailer's
     # `process(method_name, *args)`: the def of each type's owner, as the
