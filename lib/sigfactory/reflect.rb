@@ -580,7 +580,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       graphql = graphql()
       helpers_of_routes = route_helpers
       facts = {
-        sigfactory: 107,
+        sigfactory: 110,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
