@@ -57,6 +57,24 @@ One place settles both, and the next reader too: `Project#calls` and `Project#qu
 
 **A way that raises** loses what it asked before. `return x&.a if x.b; raise "no"` marks `a` as asked first, though the run without `b` raises on purpose. `verification/needs_runs` finds it.
 
+## The second head
+
+On 6eb8280ec the six causes above are closed, but for the class with `delegate_missing_to` (`HeldByOwnMissing`), and 94,000 random bodies break no claim. 61 more cases ask three things of it: which classes have Ruby's own `new` (`made`), when a class surely misses a name (`late`), and which blocks are plain (`plain`). Two more families ask for methods of a certain shape (`shapes`) and for values that the checker takes for nil and that are none (`nils`).
+
+`made` and `shapes` hold: no false finding in 19 cases. 18 cases give one, by five causes. The first three and most of the fourth are gone in a copy with the condition below, and the seven planted mistakes stay reported there, three of them inside `each`, `each_pair`, and a relation's `each`.
+
+1. **A definition whose owner the text settles, and that the boot did not run** (`LateReader`, `LateDefine`, `LateClassEval`, `LateField`, `LateAttribute`). `Row.define_method(:planned) { 3 }` in a method gives the name after the app was asked, so no signature shows it. `loose` keeps only the definitions with no settled owner. Condition: a definition counts for a value where its owner is the class or an ancestor, or is not settled. It then costs nothing where the signature shows the name, since the checker refuses nothing there.
+2. **A `method_missing` given to an object** (`MissingOnObject`, `MissingIncludedLate`). It answers every name, and the search looks for the asked name alone. Condition: a definition of `method_missing` counts as one whose names are not shown.
+3. **An iterator by its name** (`OwnStepByAlias`, `OwnStepByDefine`, `ThenOfPromise`, `MapOfLibrary`, `FetchOfCache`). `alias step attempt` and `define_singleton_method(:upto)` are no `def step`, and a `then` of concurrent-ruby keeps what its block raises. Condition: the checker says that the call with the block reaches a method of Ruby's collections and numbers, of `Kernel`, or of a relation. A list of names is then only the first test.
+4. **A `method_missing` that the class has from the boot** (`HeldByOwnMissing`, `HeldByAttributes`). `delegate_missing_to` writes it from Active Support's file. `ActiveModel::AttributeMethods` answers every key of the object's own `attributes`, and `may_answer?` leaves all modules of Active Model out, which is right only for a model. Condition: ask the booted app who owns `method_missing` of the class, and count every owner but `BasicObject`, and Active Model's for a model.
+5. **A nil that is an element** (`PlaceInHash`, `PlaceInList`, `LastOfFold`). `state = { row: nil }; state.update(row: order)` keeps `nil` as the type of `state[:row]`. Condition: nil, true, and false are sure where the argument is the literal, a local, or a method's result, and not an element or a parameter of a block. `LazyNeverRun` is left: its block never runs.
+
+A direct call is refused today in all of these where the value's class is asked (`late`, `answers`, `nils` in the family `direct`), so the checker's gap is older than the interfaces. The new line is one more, at a call that had none.
+
+What only loses: `row.transaction { }` and `row.with_lock { }` in a body, and a block that calls the parameter again, give no interface, since "the checker reads the line in another way with it".
+
+**One case can hide another.** An `extend` of a module on an object, or any definition with a name that no text shows, leaves no name sure in the whole app, and `binding.local_variable_set(:row, …)` takes the interface of every parameter called `row`. In one app with all cases nearly nothing is reported, true or false. So run the groups apart: `ExtendedObject`, `ExtendDirect`, `MadeFromText`, `ReaderOfModule`, `ReaderOfModuleKept`, `DefOfModuleNew`, `ExtendedByLibrary`, `SingleForwarded`, `NameInConstant`, `MissingInExtended`, `BindingAssigned`, and `SelectAlias` each alone, the family `made` one by one, and in each group a planted mistake that must be reported.
+
 ## Run
 
 ```bash

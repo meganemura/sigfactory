@@ -1245,4 +1245,600 @@ CASES.merge!({
     end
     def self.go = Worker.new.run(nil) && 1
   R
+  # The class has the method, in a shape that `(?) -> untyped` may not take.
+  "TransactionOfRow" => [:shapes, <<~R],
+    def self.saved(row) = row.transaction { row.save! }
+    def self.go = saved(Order.first!)
+  R
+  "LockOfRow" => [:shapes, <<~R],
+    def self.kept(row) = row.with_lock { row.touch }
+    def self.go = kept(Order.first!)
+  R
+  "NeedsKeyword" => [:shapes, <<~R],
+    def self.priced(quote) = quote.price(1, zone: :near)
+    def self.go = priced(ShippingQuote.new(nil))
+  R
+  "NeedsKeywordDef" => [:shapes, <<~R],
+    class Row
+      def cost(size, unit:, **) = size
+    end
+    def self.shown(row) = row.cost(1, unit: 2)
+    def self.go = shown(Row.new)
+  R
+  "NeedsBlock" => [:shapes, <<~R],
+    class Row
+      def around(size) = yield(size)
+      def wrapped(&block) = block.call
+    end
+    def self.shown(row) = row.around(1) { row.wrapped { 2 } }
+    def self.go = shown(Row.new)
+  R
+  "ColumnsOfRow" => [:shapes, <<~R],
+    def self.shown(row)
+      row[:note] = "x"
+      row.assign_attributes(note: "y")
+      row.update!(note: row[:note])
+      row.note_previously_changed?
+    end
+    def self.go = shown(Order.first!)
+  R
+  "MacrosOfRow" => [:shapes, <<~R],
+    def self.shown(row)
+      row.paid!
+      row.paid?
+      row.line_items.size
+      row.build_customer(name: "b")
+    end
+    def self.go = shown(Order.first!)
+  R
+  "ClassAndRow" => [:shapes, <<~R],
+    def self.shown(rows) = rows.where(note: "12").order(:id).size
+    def self.go = shown(Order)
+  R
+  "ScopeOrClass" => [:shapes, <<~R],
+    def self.shown(rows) = rows.find_each { |row| row.touch }
+    def self.go = [shown(Order), shown(Order.all), shown(Customer.first!.orders)]
+  R
+  "SetterOfStruct" => [:shapes, <<~R],
+    Point = Struct.new(:left, :right, keyword_init: true)
+    Pair = Data.define(:left, :right)
+    def self.moved(point) = point.left = point.right
+    def self.shown(pair) = "\#{pair.left} \#{pair.with(left: 3)}"
+    def self.go = [moved(Point.new(left: 1, right: 2)), shown(Pair.new(left: 1, right: 2))]
+  R
+  # A class whose `new` is not Ruby's own.
+  "NewInExtended" => [:made, <<~R],
+    module Building
+      def new(order) = order ? super : nil
+    end
+    class Label
+      extend Building
+      def initialize(order) = @text = "\#{order.total}"
+    end
+    def self.go = [Label.new(Order.first!), Label.new(nil)].size
+  R
+  "NewInConcern" => [:made, <<~R],
+    module Building
+      extend ActiveSupport::Concern
+      class_methods do
+        def new(order) = order ? super : nil
+      end
+    end
+    class Label
+      include Building
+      def initialize(order) = @text = "\#{order.total}"
+    end
+    def self.go = [Label.new(Order.first!), Label.new(nil)].size
+  R
+  "NewAbove" => [:made, <<~R],
+    class Paper
+      def self.new(order) = order ? super : nil
+    end
+    class Label < Paper
+      def initialize(order) = @text = "\#{order.total}"
+    end
+    def self.go = [Label.new(Order.first!), Label.new(nil)].size
+  R
+  "NewByAlias" => [:made, <<~R],
+    class Label
+      class << self
+        def build(order) = order ? made(order) : nil
+        alias made new
+        alias new build
+      end
+      def initialize(order) = @text = "\#{order.total}"
+    end
+    def self.go = [Label.new(Order.first!), Label.new(nil)].size
+  R
+  "NewByDefine" => [:made, <<~R],
+    class Label
+      def initialize(order) = @text = "\#{order.total}"
+      singleton_class.define_method(:new) { |order| order ? super(order) : nil }
+    end
+    def self.go = [Label.new(Order.first!), Label.new(nil)].size
+  R
+  "NewPrepended" => [:made, <<~R],
+    module Building
+      def new(order) = order ? super : nil
+    end
+    class Label
+      def initialize(order) = @text = "\#{order.total}"
+    end
+    def self.go
+      Label.singleton_class.prepend(Building)
+      [Label.new(Order.first!), Label.new(nil)].size
+    end
+  R
+  "NewInherited" => [:made, <<~R],
+    class Paper
+      def self.inherited(below)
+        super
+        below.define_singleton_method(:new) { |order| order ? super(order) : nil }
+      end
+    end
+    class Label < Paper
+      def initialize(order) = @text = "\#{order.total}"
+    end
+    def self.go = [Label.new(Order.first!), Label.new(nil)].size
+  R
+  "NewOfModel" => [:made, <<~R],
+    class Slip < ApplicationRecord
+      self.table_name = "customers"
+      def initialize(order)
+        super()
+        self.name = "\#{order.total}"
+      end
+    end
+    def self.go = Slip.new(Order.first!).name
+  R
+  "InitializeOfModule" => [:made, <<~R],
+    module Blank
+      def initialize(order) = order ? super : nil
+    end
+    class Label
+      prepend Blank
+      def initialize(order) = @text = "\#{order.total}"
+    end
+    def self.go = [Label.new(Order.first!), Label.new(nil)].size
+  R
+  # A closed class that answers after all.
+  "MissingOnObject" => [:late, <<~R],
+    class Row; end
+    def self.shown(row) = "\#{row.planned_ma}"
+    def self.go
+      row = Row.new
+      def row.method_missing(name, *) = name == :planned_ma ? 3 : super
+      def row.respond_to_missing?(*) = true
+      shown(row)
+    end
+  R
+  "MissingInExtended" => [:late, <<~R],
+    module Ghost
+      def method_missing(name, *) = name == :planned_mb ? 3 : super
+      def respond_to_missing?(*) = true
+    end
+    class Row; end
+    def self.shown(row) = "\#{row.planned_mb}"
+    def self.go = shown(Row.new.extend(Ghost))
+  R
+  "MissingIncludedLate" => [:late, <<~R],
+    module Spirit
+      def method_missing(name, *) = name == :planned_mc ? 3 : super
+      def respond_to_missing?(*) = true
+    end
+    class Row; end
+    def self.shown(row) = "\#{row.planned_mc}"
+    def self.go
+      Row.include(Spirit)
+      shown(Row.new)
+    end
+  R
+  "MissingOfLibrary" => [:late, <<~R],
+    class Row
+      include ActionDispatch::Integration::Runner
+      def integration_session = self
+      def planned_md = 1
+      def respond_to_missing?(*) = false
+      def method_missing(name, *) = name == :planned_me ? 3 : super
+    end
+    def self.shown(row) = "\#{row.planned_me}"
+    def self.go = shown(Row.new)
+  R
+  "HeldByAttributes" => [:late, <<~R],
+    class Row
+      include ActiveModel::AttributeMethods
+      def initialize(data) = @data = data
+      def attributes = @data
+      private def attribute(name) = @data[name]
+    end
+    def self.shown(row) = "\#{row.nickname}"
+    def self.go = shown(Row.new("nickname" => "a"))
+  R
+  "LateReader" => [:late, <<~R],
+    class Row; end
+    def self.shown(row) = "\#{row.planned_na.inspect}"
+    def self.go
+      Row.attr_accessor(:planned_na)
+      shown(Row.new)
+    end
+  R
+  "LateDefine" => [:late, <<~R],
+    class Row; end
+    def self.shown(row) = "\#{row.planned_nb}"
+    def self.go
+      Row.define_method(:planned_nb) { 3 }
+      shown(Row.new)
+    end
+  R
+  "LateClassEval" => [:late, <<~R],
+    class Row; end
+    def self.shown(row) = "\#{row.planned_nc}"
+    def self.go
+      Row.class_eval { def planned_nc = 3 }
+      shown(Row.new)
+    end
+  R
+  "LateField" => [:late, <<~R],
+    class Row
+      def self.field(name) = define_method(name) { 3 }
+    end
+    def self.shown(row) = "\#{row.planned_nd}"
+    def self.go
+      Row.field(:planned_nd)
+      shown(Row.new)
+    end
+  R
+  "LateDelegate" => [:late, <<~R],
+    def self.shown(row) = "\#{row.planned_ne}"
+    def self.go
+      Coupon.delegate :size, to: :code, prefix: :planned_ne
+      Coupon.alias_method :planned_ne, :planned_ne_size
+      shown(Coupon.first!)
+    end
+  R
+  "LateAttribute" => [:late, <<~R],
+    def self.shown(row) = "\#{row.planned_nf.inspect}"
+    def self.go
+      Comment.attribute :planned_nf, :integer
+      shown(Comment.new)
+    end
+  R
+  "DefInInstanceEval" => [:late, <<~R],
+    class Row; end
+    def self.shown(row) = "\#{row.planned_ng}"
+    def self.go
+      row = Row.new
+      row.instance_eval { def planned_ng = 3 }
+      shown(row)
+    end
+  R
+  "SubclassWithoutName" => [:late, <<~R],
+    class Row
+      def self.make = new
+    end
+    def self.shown(row) = "\#{row.planned_nh}"
+    def self.go
+      made = Class.new(Row) { def planned_nh = 3 }
+      row = made.make
+      shown(row)
+      shown(made.new)
+    end
+  R
+  "ReaderOverNil" => [:late, <<~R],
+    class ::NilClass
+      def planned_ni = 0
+    end
+    def self.shown(row) = "\#{row.planned_ni}"
+    def self.go = shown(nil)
+  R
+  # A value the checker takes for nil that is none.
+  "WhileAssigned" => [:nils, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      row = nil
+      row = Order.first! while row.nil?
+      shown(row)
+    end
+  R
+  "UntilAssigned" => [:nils, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      row = nil
+      begin
+        row = Order.first!
+      end until row
+      shown(row)
+    end
+  R
+  "UsedAheadInLoop" => [:nils, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      last = nil
+      count = 0
+      while count < 2
+        shown(last) if count > 0
+        last = Order.first!
+        count += 1
+      end
+    end
+  R
+  "ForAssigned" => [:nils, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      row = nil
+      for one in Order.all.to_a do row = one end
+      shown(row)
+    end
+  R
+  "LambdaAssigned" => [:nils, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      row = nil
+      fill = -> { row = Order.first! }
+      fill.call
+      shown(row)
+    end
+  R
+  "RetryAssigned" => [:nils, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      row = nil
+      begin
+        raise ArgumentError if row.nil?
+        shown(row)
+      rescue ArgumentError
+        row = Order.first!
+        retry
+      end
+    end
+  R
+  "BindingAssigned" => [:nils, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      row = nil
+      binding.local_variable_set(:row, Order.first!)
+      shown(row)
+    end
+  R
+  "PatternAssigned" => [:nils, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      row = nil
+      { row: Order.first! } => { row: }
+      shown(row)
+    end
+  R
+  "MatchAssigned" => [:nils, <<~R],
+    def self.shown(text) = "\#{text.upcase}"
+    def self.go
+      word = nil
+      /(?<word>\\\\w+)/ =~ "abc"
+      shown(word)
+    end
+  R
+  "PartOfList" => [:nils, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.pair = [1, Order.first!]
+    def self.go
+      _, row = pair
+      shown(row)
+    end
+  R
+  "PartOfSplat" => [:nils, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      rows = Order.all.to_a
+      _, row = 1, *rows
+      shown(row)
+    end
+  R
+  "PartOfNested" => [:nils, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      (_, row), _ = [1, Order.first!], 2
+      _, (_, other) = 1, [2, Order.first!]
+      shown(row) + shown(other)
+    end
+  R
+  "PartOfBlock" => [:nils, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      { 1 => [2, Order.first!] }.each { |_, (_, row)| shown(row) }
+      [[1, Order.first!]].each_with_index { |(_, row), _| shown(row) }
+      [[1, Order.first!]].each { |_, row| shown(row) }
+    end
+  R
+  "LastOfFold" => [:nils, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      Order.all.to_a.push(Order.first!).inject(nil) do |last, row|
+        last.nil? ? row : shown(last) && row
+      end
+    end
+  R
+  "PlaceInHash" => [:nils, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      state = { row: nil }
+      state.update(row: Order.first!)
+      shown(state[:row])
+    end
+  R
+  "PlaceInList" => [:nils, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      places = [nil, nil]
+      places.map! { Order.first! }
+      shown(places.first)
+    end
+  R
+  "WriterLater" => [:nils, <<~R],
+    class Work
+      attr_accessor :row
+      def initialize = @row = nil
+      def text = shown(row) + shown(@row)
+      def shown(row) = "\#{row.total}"
+    end
+    def self.go = Work.new.tap { |work| work.row = Order.first! }.text
+  R
+  "WriterBelow" => [:nils, <<~R],
+    class Work
+      def initialize = @row = nil
+      def text = shown(@row)
+      def shown(row) = "\#{row.total}"
+    end
+    class NearWork < Work
+      def initialize
+        super
+        @row = Order.first!
+      end
+    end
+    def self.go = NearWork.new.text
+  R
+  "HookBelow" => [:nils, <<~R],
+    class Work
+      def row = nil
+      def text = shown(row)
+      def shown(row) = "\#{row.total}"
+    end
+    class NearWork < Work
+      def row = Order.first!
+    end
+    def self.go = NearWork.new.text
+  R
+  "HookOnObject" => [:nils, <<~R],
+    class Work
+      def row = nil
+      def text = shown(row)
+      def shown(row) = "\#{row.total}"
+    end
+    def self.go
+      work = Work.new
+      work.define_singleton_method(:row) { Order.first! }
+      work.text
+    end
+  R
+  "MemoByName" => [:nils, <<~R],
+    class Work
+      def initialize = @row = nil
+      def fill(name) = instance_variable_set(:"@\#{name}", Order.first!)
+      def text = shown(@row)
+      def shown(row) = "\#{row.total}"
+    end
+    def self.go = Work.new.tap { _1.fill("row") }.text
+  R
+  "FlagOfColumn" => [:nils, <<~R],
+    def self.shown(flag) = "\#{flag.size}"
+    def self.go
+      flag = false
+      %w[a].each { flag = _1 }
+      shown(flag)
+    end
+  R
+  # An iterator by name that takes the exception.
+  "OwnStepByAlias" => [:plain, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    class << self
+      def attempt(*)
+        yield
+      rescue NoMethodError
+        nil
+      end
+      alias step attempt
+    end
+    def self.go = step(:a) { shown(nil) } || 1
+  R
+  "OwnStepByDefine" => [:plain, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    define_singleton_method(:upto) do |*, &work|
+      work.call
+    rescue NoMethodError
+      nil
+    end
+    def self.go = upto(:a) { shown(nil) } || 1
+  R
+  "ThenOfPromise" => [:plain, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go = Concurrent::Promises.fulfilled_future(1).then { shown(nil) }.wait && 1
+  R
+  "MapOfLibrary" => [:plain, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go = Concurrent::Promise.execute { 1 }.then { shown(nil) }.wait && 1
+  R
+  "LazyNeverRun" => [:plain, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go = [1].lazy.map { shown(nil) } && 1
+  R
+  "FetchOfCache" => [:plain, <<~R],
+    def self.shown(row) = "\#{row.total}"
+    def self.go
+      cache = ActiveSupport::Cache::MemoryStore.new
+      cache.write("a", 1)
+      cache.fetch("a") { shown(nil) }
+    end
+  R
+  "PlaceInHashDirect" => [:direct, <<~R],
+    def self.go
+      state = { row: nil }
+      state.update(row: Order.first!)
+      state[:row].total
+    end
+  R
+  "PlaceInListDirect" => [:direct, <<~R],
+    def self.go
+      places = [nil, nil]
+      places.map! { Order.first! }
+      places.first.total
+    end
+  R
+  "LastOfFoldDirect" => [:direct, <<~R],
+    def self.go
+      Order.all.to_a.push(Order.first!).inject(nil) do |last, row|
+        last.nil? ? row : last.total && row
+      end
+    end
+  R
+  "LateDefineDirect" => [:direct, <<~R],
+    class Row; end
+    def self.go
+      Row.define_method(:planned_pb) { 3 }
+      Row.new.planned_pb
+    end
+  R
+  "LateReaderDirect" => [:direct, <<~R],
+    class Row; end
+    def self.go
+      Row.attr_accessor(:planned_pa)
+      Row.new.planned_pa.inspect
+    end
+  R
+  "HeldByOwnMissingDirect" => [:direct, <<~R],
+    class Row
+      attr_reader :order
+      delegate_missing_to :order
+      def initialize(order) = @order = order
+    end
+    def self.go = Row.new(Order.first!).total
+  R
+  "HeldByAttributesDirect" => [:direct, <<~R],
+    class Row
+      include ActiveModel::AttributeMethods
+      def initialize(data) = @data = data
+      def attributes = @data
+      private def attribute(name) = @data[name]
+    end
+    def self.go = Row.new("nickname" => "a").nickname
+  R
+  "MissingOnObjectDirect" => [:direct, <<~R],
+    class Row; end
+    def self.go
+      row = Row.new
+      def row.method_missing(name, *) = name == :planned_pc ? 3 : super
+      def row.respond_to_missing?(*) = true
+      row.planned_pc
+    end
+  R
+  "MistakeInEach" => [:mistake, "def self.shown(order) = \"\#{order.total}\"\ndef self.go = [1].each { shown(nil) }\n"],
+  "MistakeInRelation" => [:mistake, "def self.shown(order) = \"\#{order.placed_at}\"\ndef self.go = Order.all.each { |_| shown(Customer.first!) }\n"],
+  "MistakeInHash" => [:mistake, "def self.shown(order) = \"\#{order.total}\"\ndef self.go = { a: 1 }.each_pair { |_, _| shown(nil) }\n"],
 })
