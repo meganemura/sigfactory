@@ -22,6 +22,18 @@ It ends with the files to commit and the two commands that matter from there. It
 
 Boots the app, reads its models, and writes `.sigfactory/facts.json`. With `--json` it also prints the facts to stdout. When the app does not boot, it prints the app's own error and one line explaining the failure, and exits 1.
 
+### Facts in git
+
+The facts are a cache: sigfactory makes them again when they are missing or out of date. The first run in an app writes `.sigfactory/.gitignore`, which leaves out the facts, `.sigfactory/results.json` (the types from the method bodies), and `.sigfactory/cache/`. The file is yours from then on: remove a line to commit what it names. Committed facts spare CI the boot, and a committed `results.json` spares it the rounds, but both change with most changes of the code, so two branches often conflict there.
+
+An app that committed its facts with an older sigfactory gets no `.gitignore`, and nothing changes for it. To stop committing them, run:
+
+```sh
+git rm -r --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes
+bundle exec sigfactory rbs
+git add .sigfactory/.gitignore
+```
+
 ## `sigfactory rbs`
 
 Writes `sig/sigfactory/` from the facts and the app's own signature files.
@@ -79,7 +91,7 @@ A method of a model that Rails does not run before the row is written is checked
 
 - `--no-baseline` prints every diagnostic and leaves out untyped calls (an app typically starts with hundreds).
 - `--json` prints one JSON object per diagnostic it would print as text: `path`, `line`, `column`, `severity`, `id`, and `message`. Rewritten diagnostics also include `model`, `kind` (`missing_column`, `missing_association`, `wrong_type`, `unsaved_read`, or `needs`, which has no `model`), `name`, and `suggestion`. Code Steep did not check has `kind` `"not_checked"`.
-- `--frozen` is for CI. It never boots the app: it reads the committed `.sigfactory/facts.json` and `sig/sigfactory/`, and exits 2 with the file name when either is stale (including the name of an input that changed, such as one of the app's own signature files). It also exits 2 when one of the app's own signature files names a class, method, or constant the committed facts were not asked about, showing where (`sigfactory: sig/order.rbs:3 names Order#total, which .sigfactory/facts.json does not answer; run sigfactory rbs`), and when the baseline holds a diagnostic that no longer occurs, so a baseline only shrinks. Commit `.sigfactory/facts.json`, `sig/sigfactory/`, and `.sigfactory/baseline.json`.
+- `--frozen` is for CI. It holds the committed `sig/sigfactory/` to what `sigfactory rbs` would write, and changes no signature file. It exits 2 with the first file that differs, the Ruby, and the `RAILS_ENV` it ran in: `sigfactory: sig/sigfactory/order.rbs is not what sigfactory rbs writes here (Ruby 4.0, RAILS_ENV development); run sigfactory rbs and commit sig/sigfactory/`. It also exits 2 when the baseline holds a diagnostic that no longer occurs, so a baseline only shrinks. It reads the app again when the facts are missing or out of date, so CI needs what a boot of the app needs. Boot it in CI on the same minor version of Ruby and with the same `RAILS_ENV` as where you run `sigfactory rbs`: with `RAILS_ENV=test` an app has other routes and gems, and so other signatures. Commit `sig/sigfactory/` and `.sigfactory/baseline.json`.
 
 ## `sigfactory baseline`
 
@@ -165,7 +177,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
 - **Call coverage.** Sums `typed`, `untyped`, and `error` calls across all checked files and divides `typed / all`, matching Steep 2.1 `steep stats --format=csv`. File percentages are never averaged. If any checked file could not be typed, the output flags an incomplete run.
 - **Verified coverage.** Reads a `verified-methods.json` report (format 1, default `.sigfactory/verified-methods.json`, or `--evidence PATH`) and reports `verified / generated` across all generated methods including skeletons. Evidence must match the current app name and git revision; missing, incomplete, or stale evidence prints `N/A` with a reason (and `null` in `--json`). Verification is never inferred from RBS, and the first two metrics work without Lean.
 - **Zero vs. unavailable.** A measured zero prints `0.00%` (`0.0` in `--json`). An empty denominator or unavailable measurement prints `N/A` (`null` in `--json`) with a `reason`.
-- **Flags.** `--json` prints a single JSON object for CI. `--frozen` uses committed facts and signatures without booting the app. Passing `PATH` arguments scopes type and call coverage to those files.
+- **Flags.** `--json` prints a single JSON object for CI. `--frozen` holds the committed signatures to the app and changes none, as `check --frozen` does. Passing `PATH` arguments scopes type and call coverage to those files.
 
 ## `sigfactory templates DIR` and `sigfactory checked DIR`
 

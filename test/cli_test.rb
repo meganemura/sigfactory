@@ -2,8 +2,9 @@
 
 require "test_helper"
 
-# exe/sigfactory in a copy of the shop whose committed facts are fresh, so no
-# command here boots the app.
+# exe/sigfactory in a copy of the shop whose committed facts are fresh, so a
+# command here boots the app only where the test takes them away or changes
+# what they were read from.
 class CLITest < Minitest::Test
   def in_copy
     Dir.mktmpdir { yield Shop.copy(_1) }
@@ -27,37 +28,81 @@ class CLITest < Minitest::Test
     end
   end
 
-  def test_check_frozen_fails_when_a_model_changed_since_the_facts
+  # What git holds of the signatures, which a frozen check never changes.
+  def signatures(dir) = Dir.glob("sig/sigfactory/**/*.rbs", base: dir).to_h { [_1, File.binread(File.join(dir, _1))] }
+
+  # What a run makes again, and git leaves out of a new app.
+  def without_facts(dir)
+    FileUtils.rm_r(Dir.glob("{facts.json,facts,results.json,.gitattributes}", File::FNM_DOTMATCH, base: File.join(dir, ".sigfactory")).map { File.join(dir, ".sigfactory", _1) })
+  end
+
+  def refused(path) = "sigfactory: #{path} is not what sigfactory rbs writes here (Ruby #{Sigfactory::Inputs::RUBY}, RAILS_ENV development); run sigfactory rbs and commit sig/sigfactory/\n"
+
+  # A fresh clone holds no facts, and says the same as one that has them.
+  def test_check_frozen_reads_the_app_again_where_there_are_no_facts
+    Shop.require!(self)
+    Shop.ruby!(self)
     in_copy do |dir|
-      File.write(File.join(dir, "app/models/order.rb"), "# a change\n", mode: "a")
-      assert_equal [2, "", "sigfactory: app/models/order.rb changed since .sigfactory/facts.json was written; run sigfactory rbs\n"],
-                   Shop.sigfactory(dir, "check", "--frozen")
+      with = Shop.sigfactory(dir, "check", "--frozen", "--no-baseline")
+      without_facts(dir)
+      before = signatures(dir)
+      assert_equal with, Shop.sigfactory(dir, "check", "--frozen", "--no-baseline")
+      assert_equal before, signatures(dir)
+      assert_equal Sigfactory::Workspace::IGNORED, File.read(File.join(dir, ".sigfactory/.gitignore"))
+      assert File.exist?(File.join(dir, ".sigfactory/facts.json"))
+    end
+  end
+
+  # The rounds write their steps into sig/sigfactory/ for the checker to
+  # read. A frozen check leaves the files as they were, also where the
+  # rounds come out otherwise.
+  def test_check_frozen_runs_the_rounds_and_changes_no_signature
+    Shop.require!(self)
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
+      File.write(File.join(dir, "config/sigfactory.rb"), "\nSigfactory.infer_types = true\n", mode: "a")
+      before = signatures(dir)
+      status, out, err = Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [2, ""], [status, out], err
+      assert_match(/\Asigfactory: sig\/sigfactory\/\S+\.rbs is not what sigfactory rbs writes here /, err)
+      assert_equal before, signatures(dir)
+
+      assert_equal 0, Shop.sigfactory(dir, "rbs").first
+      with = Shop.sigfactory(dir, "check", "--frozen", "--no-baseline")
+      before = signatures(dir)
+      FileUtils.rm(File.join(dir, ".sigfactory/results.json"))
+      assert_equal with, Shop.sigfactory(dir, "check", "--frozen", "--no-baseline")
+      assert_equal before, signatures(dir)
+    end
+  end
+
+  def test_check_frozen_fails_when_a_model_gained_a_method
+    Shop.require!(self)
+    Dir.mktmpdir do |tmp|
+      dir = Shop.copy(tmp, database: true)
+      File.write(File.join(dir, "app/models/refund_note.rb"), "class RefundNote\n  def text = 1\nend\n")
+      before = signatures(dir)
+      status, out, err = Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [2, ""], [status, out], err
+      assert_match(/ is not what sigfactory rbs writes here /, err)
+      assert_equal before, signatures(dir)
     end
   end
 
   def test_check_frozen_fails_when_a_signature_was_edited_by_hand
     in_copy do |dir|
       File.write(File.join(dir, "sig/sigfactory/order.rbs"), "\n", mode: "a")
-      assert_equal [2, "", "sigfactory: sig/sigfactory/order.rbs does not match .sigfactory/facts.json; run sigfactory rbs\n"],
-                   Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal [2, "", refused("sig/sigfactory/order.rbs")], Shop.sigfactory(dir, "check", "--frozen")
     end
   end
 
-  def test_check_frozen_fails_when_one_of_the_apps_signature_files_changed
+  # A comment in one of the app's own signature files changes nothing that
+  # sigfactory writes, so there is nothing to commit.
+  def test_check_frozen_passes_a_change_that_leaves_the_signatures_as_they_are
     in_copy do |dir|
+      with = Shop.sigfactory(dir, "check", "--frozen", "--no-baseline")
       File.write(File.join(dir, "sig/order.rbs"), "\n", mode: "a")
-      assert_equal [2, "", "sigfactory: sig/order.rbs changed since .sigfactory/facts.json was written; run sigfactory rbs\n"],
-                   Shop.sigfactory(dir, "check", "--frozen")
-    end
-  end
-
-  # Whether the app has what the signature names is something only a boot
-  # can answer, and --frozen never boots.
-  def test_check_frozen_fails_when_a_signature_names_what_the_facts_do_not_answer
-    in_copy do |dir|
-      File.write(File.join(dir, "sig/order.rbs"), "class Order\n  def summary: () -> String\n  def total: () -> Integer\nend\n")
-      assert_equal [2, "", "sigfactory: sig/order.rbs:3 names Order#total, which .sigfactory/facts.json does not answer; run sigfactory rbs\n"],
-                   Shop.sigfactory(dir, "check", "--frozen")
+      assert_equal with, Shop.sigfactory(dir, "check", "--frozen", "--no-baseline")
     end
   end
 
@@ -120,32 +165,6 @@ class CLITest < Minitest::Test
       assert_equal [1, ""], [status, out]
       assert_match(%r{\Asigfactory: sig/order\.rbs does not parse: sig/order\.rbs:3:0\.\.\.3:3: Syntax error: }, err)
       refute File.exist?(File.join(dir, "sig/sigfactory/order.rbs"))
-    end
-  end
-
-  def test_check_frozen_fails_without_facts
-    in_copy do |dir|
-      FileUtils.rm(File.join(dir, ".sigfactory/facts.json"))
-      assert_equal [2, "", "sigfactory: .sigfactory/facts.json is missing; run sigfactory rbs\n"], Shop.sigfactory(dir, "check", "--frozen")
-    end
-  end
-
-  def test_check_frozen_fails_on_facts_it_cannot_read
-    in_copy do |dir|
-      File.write(File.join(dir, ".sigfactory/facts.json"), %({"sigfactory": 0}))
-      assert_equal [2, "", "sigfactory: .sigfactory/facts.json cannot be read (facts.sigfactory: format 0, but this sigfactory reads format 98); run sigfactory rbs\n"],
-                   Shop.sigfactory(dir, "check", "--frozen")
-    end
-  end
-
-  # The facts hold what Ruby itself defines where a library adds to it, so
-  # facts of another Ruby are stale, and no input file says so.
-  def test_check_frozen_fails_on_facts_that_another_ruby_wrote
-    in_copy do |dir|
-      path = File.join(dir, ".sigfactory/facts.json")
-      File.write(path, File.read(path).sub(%("ruby": "#{Sigfactory::Inputs::RUBY}"), %("ruby": "3.3")))
-      assert_equal [2, "", "sigfactory: .sigfactory/facts.json was written on Ruby 3.3, and this is Ruby #{Sigfactory::Inputs::RUBY}; run sigfactory rbs\n"],
-                   Shop.sigfactory(dir, "check", "--frozen")
     end
   end
 

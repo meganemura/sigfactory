@@ -244,6 +244,18 @@ class InitTest < Minitest::Test
       assert_equal Sigfactory::Init.steepfile(%w[app], libraries.loaded), File.read(File.join(dir, "Steepfile"))
       assert_equal [0, "", "0 diagnostics (#{NO_COLLECTION_BASELINE} in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
 
+      # Git holds no facts, and a fresh clone checks as the app does.
+      git = ->(*args) { Open3.capture2e("git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args, chdir: dir).first }
+      git.("init", "-q")
+      git.("add", "-A")
+      assert_equal %w[.sigfactory/.gitignore .sigfactory/baseline.json], git.("ls-files", ".sigfactory").lines(chomp: true)
+      git.("commit", "-q", "-m", "init")
+      Dir.mktmpdir do |clone|
+        git.("clone", "-q", dir, clone)
+        assert_equal [0, "", "0 diagnostics (#{NO_COLLECTION_BASELINE} in the baseline)\n"], Shop.sigfactory(clone, "check", "--frozen")
+      end
+      FileUtils.rm_rf(File.join(dir, ".git"))
+
       before = tree(dir)
       status, out, err = Shop.sigfactory(dir, "init")
       assert_equal [0, <<~TEXT + NEXT, "0 diagnostics (#{NO_COLLECTION_BASELINE} in the baseline)\n"], [status, out, err]
