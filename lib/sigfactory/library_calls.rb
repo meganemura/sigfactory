@@ -210,8 +210,9 @@ module Sigfactory
     # @rbs values: LibraryValues
     # @rbs about: Array[Regexp] -- the texts to read, which many calls share
     # @rbs tables: Set[Symbol] -- the constants that hold a list or a hash (tables)
-    #: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol]) -> Hash[String, Array[passed]]
-    def self.in(text, names, selves, sends = SENDS, values = LibraryValues.none(names.keys), about = about(values), tables = Set.new)
+    # @rbs injectors: Set[[String, Symbol]] -- the modules with a fold's name of their own (injectors)
+    #: (String, Hash[String, Array[String]], Set[String], ?Array[Symbol], ?LibraryValues, ?Array[Regexp], ?Set[Symbol], ?Set[[String, Symbol]]) -> Hash[String, Array[passed]]
+    def self.in(text, names, selves, sends = SENDS, values = LibraryValues.none(names.keys), about = about(values), tables = Set.new, injectors = Set.new)
       found = {} #: Hash[String, Array[passed]]
       raw = text.b
       return found if names.empty? || about.none? { raw.match?(_1) }
@@ -286,6 +287,7 @@ module Sigfactory
           codes.merge(names.keys.select { whole.fetch(_1).match?(node.unescaped.b) }.map { [_1, node.unescaped.strip == _1 ? [] : nil] }) if node.is_a?(Prism::StringNode)
 
         when Prism::CallNode
+          folds << node if (_ = node.receiver) && constant?(node.receiver) && injectors.include?([node.receiver&.slice.to_s.delete_prefix("::"), node.name])
           settled.merge(relayed(node, sends))
           settled.merge(node.arguments&.arguments || []) if INERT.include?(node.name)
           settled << node.block if node.block && %i[define_method define_singleton_method].include?(node.name) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
@@ -580,6 +582,62 @@ module Sigfactory
       nodes.select { _1.is_a?(Prism::ConstantReadNode) && own.key?(_1.name) }
     end
     private_class_method :own_tables
+
+    # A fold's name called on a constant, as `Rails::Injector.inject(entry)`.
+    INJECTED = /((?:[A-Z]\w*::)*[A-Z]\w*)[ \n]*&?\.(?:#{Regexp.union(Folds::NAMES.map(&:to_s)).source})\b/n #: Regexp
+
+    # The modules and classes, by the paths that calls write, that define an
+    # `inject` or a `reduce` of their own for themselves. A call on one is no
+    # fold. Each module of the texts that a path can name has to define it,
+    # and no text may give the constant another value.
+    # @rbs texts: Enumerable[String]
+    #: (Enumerable[String]) -> Set[[String, Symbol]]
+    def self.injectors(texts)
+      asked = Set.new #: Set[String]
+      texts.each { |text| text.b.scan(INJECTED) { asked << Regexp.last_match(1).to_s } }
+      return Set.new if asked.empty?
+
+      about = Regexp.new("\\b(?:#{asked.map { _1.split("::").last.to_s }.uniq.join("|")})\\b", Regexp::NOENCODING)
+      own = Hash.new { |all, name| all[name] = Set.new } #: Hash[String, Set[Symbol]]
+      written = Set.new #: Set[String]
+      texts.each do |text|
+        next unless text.b.match?(about)
+
+        nodes = [[Prism.parse(text).value, ""]] #: Array[[Prism::Node, String]]
+        nodes.each do |node, inside|
+          case node
+          when Prism::ClassNode, Prism::ModuleNode
+            inside = "#{inside}::#{node.constant_path.slice.delete_prefix("::")}"
+            own[inside].merge(own_singletons(node.body))
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantTargetNode, Prism::ConstantPathTargetNode then written << node.name.to_s
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode then written << node.target.name.to_s
+          end
+          node.compact_child_nodes.each { nodes << [_1, inside] }
+        end
+      end
+      asked.reject { written.include?(_1.split("::").last.to_s) }.flat_map do |path|
+        named = own.select { |name, _| name.end_with?("::#{path}") }.values
+        Folds::NAMES.select { |name| named.any? && named.all? { _1.include?(name) } }.map { [path, _1] } #: Array[[String, Symbol]]
+      end.to_set
+    end
+
+    # The defs of the body of a class or a module that are its own object's.
+    # @rbs body: Prism::Node?
+    #: (Prism::Node?) -> Array[Symbol]
+    def self.own_singletons(body)
+      return [] unless body.is_a?(Prism::StatementsNode)
+
+      body.body.flat_map do |node|
+        case node
+        when Prism::DefNode then node.receiver.is_a?(Prism::SelfNode) ? [node.name] : []
+        when Prism::SingletonClassNode
+          inner = node.body
+          node.expression.is_a?(Prism::SelfNode) && inner.is_a?(Prism::StatementsNode) ? inner.body.filter_map { _1.name if _1.is_a?(Prism::DefNode) && _1.receiver.nil? } : []
+        else []
+        end
+      end
+    end
+    private_class_method :own_singletons
 
     # The calls of an `inject` or a `reduce` that the class defines itself,
     # on an object that a method of the class made there with its own `new`,

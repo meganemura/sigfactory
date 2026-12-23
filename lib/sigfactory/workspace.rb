@@ -1776,15 +1776,58 @@ module Sigfactory
       GivenNames.knowing(kept[3], &)
     end
 
-    # The place of each send that counts for the names of the app's own
-    # callers alone (GivenNames::PREMISE).
+    # The place of each send, and of each string of code, that counts for the
+    # names of the app's own callers alone (GivenNames::PREMISE).
+    # @rbs project: Project
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs declared: Declarations
-    #: (Array[String], Facts, Declarations) -> Array[[String, Integer]]
-    def named_sends(checked, facts, declared)
-      sent = knowing(checked, facts, declared) { GivenNames.known.sent }
-      sent.flat_map { |path, (text, names)| names.keys.map { |offset| [path, text.byteslice(0, offset).to_s.count("\n") + 1] } }.uniq.sort #: Array[[String, Integer]]
+    #: (Project, Array[String], Facts, Declarations) -> Array[[String, Integer]]
+    def named_sends(project, checked, facts, declared)
+      sent, seen = knowing(checked, facts, declared) { [GivenNames.known.sent, seen_sends(project, checked, facts)] }
+      # A name that the text gives in part stands on no caller.
+      found = seen.names.reject { |_, names| names.empty? }.keys + seen.code.keys
+      (found + sent.flat_map { |path, (text, names)| names.keys.map { |offset| [path, text.byteslice(0, offset).to_s.count("\n") + 1] } }).uniq.sort #: Array[[String, Integer]]
+    end
+
+    # What SettledSends finds in the app, by itself: the rounds hold the
+    # texts already (settle).
+    # @rbs project: Project
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    #: (Project, Array[String], Facts) -> SettledSends::Found
+    def seen_sends(project, checked, facts)
+      texts = by_own_names(checked.to_h { |path| [path, File.read(File.join(@root, path), encoding: "UTF-8")] })
+      apart = Assigned.run(left_out(texts.keys + facts.templates.map(&:path)))
+      every, unread = framed(texts, apart, facts)
+      sends_seen(every.merge(unread_code(project, checked, facts)), binding_writer(every, unread, facts), library(facts, texts.keys))
+    end
+
+    # The texts that may write a frame's locals by name (FrameWrites), and
+    # the ones among the app's other files that no one reads.
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Hash[String, String], Facts) -> [Hash[String, String], Array[String]]
+    def framed(texts, apart, facts)
+      outside = library(facts, texts.keys)
+      rendered = facts.templates.filter_map { |template| (source = template.code) && [template.path, source] }.to_h
+      unread = outside.unread + (outside.others.keys - apart.keys).reject { _1.start_with?("test/", "spec/") }.map { outside.others.fetch(_1) }
+      [rendered.merge(apart, texts), unread]
+    end
+
+    # Off by default until it is measured (SIGFACTORY_SEEN_CALLERS=1): the
+    # sends and the strings of code whose names every caller writes
+    # (SettledSends). A Binding that code apart takes could give a
+    # parameter another value, so none stands beside one.
+    # @rbs texts: Hash[String, String]
+    # @rbs by_name: String?
+    # @rbs outside: Assigned::Library
+    #: (Hash[String, String], String?, Assigned::Library) -> SettledSends::Found
+    def sends_seen(texts, by_name, outside)
+      return SettledSends::NONE unless ENV["SIGFACTORY_SEEN_CALLERS"] == "1" && by_name.nil?
+
+      SettledSends.of(by_own_names(texts), outside.callers)
     end
 
     # A text that does not parse, or a template of which no one reads the
@@ -3515,19 +3558,13 @@ module Sigfactory
       sets = Workspace.with_every(sets, everywhere)
       # A Binding writes a local by its name, from any file (FrameWrites).
       outside = library(facts, texts.keys)
-      rendered = facts.templates.filter_map { |template| (source = template.code) && [template.path, source] }.to_h
-      every = rendered.merge(apart, texts)
-      unread = outside.unread + (outside.others.keys - apart.keys).reject { _1.start_with?("test/", "spec/") }.map { outside.others.fetch(_1) }
+      every, unread = framed(texts, apart, facts)
       by_name = binding_writer(every, unread, facts)
-      # Off by default until it is measured (SIGFACTORY_SEEN_CALLERS=1): the
-      # sends and the strings of code whose names every caller writes
-      # (SettledSends). A Binding that code apart takes could give a
-      # parameter another value, so none stands beside one.
-      seen_sends = ENV["SIGFACTORY_SEEN_CALLERS"] == "1" && by_name.nil? ? SettledSends.of(by_own_names(rendered.merge(apart, texts, unseen)), facts.library_calls) : SettledSends::NONE
+      seen_sends = sends_seen(every.merge(unseen), by_name, outside)
       names = Parameters.settled(names, seen_sends)
       page_names = page_names.flat_map { |name| seen_sends.names.key?([name.path, name.line]) && %w[dynamic public].include?(name.how) ? page_names.take(0) : [name] }
       unless plain? && unseen.empty?
-        all = rendered.merge(apart, texts, unseen)
+        all = every.merge(unseen)
         unread_calls = Elsewhere.new(unseen, settled: seen_sends.reads, own_new: all.any? { |path, text| Elsewhere.own_new?(path, text) }, renamed: Elsewhere.renamed(all))
       end
       macro_sends = macro_sends.merge(seen_sends.names) { |_, one, other| one | other }

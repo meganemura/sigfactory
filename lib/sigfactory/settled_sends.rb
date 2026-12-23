@@ -111,11 +111,20 @@ module Sigfactory
       # A name that takes the next one, or that makes an object, says less
       # than what it runs.
       given.reject! { |_, names| takes?(names) }
+      own = own_names(trees)
+      trees.each do |_, tree|
+        within(tree) do |node|
+          first = node.arguments&.arguments&.first if node.is_a?(Prism::CallNode) && SENDS.include?(node.name)
+          names = given[first] if first
+          given.delete(_ = first) if names && Elsewhere.hands_name?(_ = node, names, own)
+        end
+      end
       uses = trees.flat_map { uses(_1) }
-      whole &&= !uses.empty? && trees.none? { |_, tree| Redefined.binds?(tree) || handed_on?(tree) }
+      finders = FINDERS.reject { |name| words.include?(name.to_s) || trees.any? { |_, tree| spells?(tree, name) } }
+      whole &&= !uses.empty? && trees.none? { |path, tree| Redefined.binds?(tree) || handed_on?(tree, path.start_with?("test/", "spec/") ? finders : []) }
       strings = trees.flat_map { |path, tree| evals(tree).map { [path, _1] } } #: Array[[String, Prism::CallNode]]
       none = {} #: Hash[Prism::Node, Array[String]]
-      known, filled = (settle(trees, strings, uses, words, callers, given) if whole) || [given, none]
+      known, filled = (settle(trees, strings, uses, words, callers, given, own) if whole) || [given, none]
       found(trees, strings, known, filled)
     end
 
@@ -127,8 +136,9 @@ module Sigfactory
     # @rbs words: Set[String]
     # @rbs callers: Hash[String, Array[Array[String?]?]]
     # @rbs given: Hash[Prism::Node, Array[String]]
-    #: (Array[[String, Prism::Node]], Array[[String, Prism::CallNode]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]]) -> [Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]]?
-    def self.settle(trees, strings, uses, words, callers, given)
+    # @rbs own: Set[String]
+    #: (Array[[String, Prism::Node]], Array[[String, Prism::CallNode]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]], Set[String]) -> [Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]]?
+    def self.settle(trees, strings, uses, words, callers, given, own)
       procs = Redefined.proc_constants(trees.map(&:last))
       left = uses.reject { |use| words.include?(use.method.name.to_s) || use.owner.empty? || !callers[use.key]&.none? { fits?(use.method, _1) } }
       # What the calls that the texts show pass, with no send read yet. The
@@ -146,7 +156,7 @@ module Sigfactory
             filled[use.call] = rows.map { fill(_1, use) }.uniq
           else
             names = rows.map { _1.values.fetch(0) }.uniq
-            next false if takes?(names)
+            next false if takes?(names) || Elsewhere.hands_name?(use.call, names, own)
 
             known[use.reads.fetch(0)] = names
           end
@@ -186,6 +196,26 @@ module Sigfactory
     # The nodes that write a local.
     WRITES = [Prism::LocalVariableWriteNode, Prism::LocalVariableTargetNode, Prism::LocalVariableOrWriteNode,
               Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode].freeze #: Array[Class]
+
+    # The names of the methods that the app writes a def for, or an accessor.
+    # @rbs trees: Array[[String, Prism::Node]]
+    #: (Array[[String, Prism::Node]]) -> Set[String]
+    def self.own_names(trees)
+      found = Set.new #: Set[String]
+      trees.each do |_, tree|
+        within(tree) do |node|
+          case node
+          when Prism::DefNode then found << node.name.to_s
+          when Prism::CallNode
+            next unless %i[attr_reader attr_accessor define_method].include?(node.name)
+
+            (node.arguments&.arguments || []).each { found << _1.unescaped if _1.is_a?(Prism::SymbolNode) }
+          end
+        end
+      end
+      found
+    end
+    private_class_method :own_names
 
     # What each call of a name passes.
     # @rbs trees: Array[[String, Prism::Node]]
@@ -243,6 +273,7 @@ module Sigfactory
           # A read is a local, so a name with ends has no names of its own.
           place = [path, node.location.start_line] #: [String, Integer]
           part = Elsewhere.ends(first)
+          part = nil if part && Elsewhere.hands_name?(node, [part.fetch(1)], Set.new)
           (ends[place] ||= []) << [part.fetch(0), part.fetch(1), Elsewhere.passes(node)] if part
           join(names, place, part ? sent.to_a : sent)
         end
@@ -327,6 +358,25 @@ module Sigfactory
     # The calls that compare a name or ask for it, and run nothing by it.
     ASKS = %i[== != === respond_to?].freeze #: Array[Symbol]
 
+    # What a system test calls to press what a page shows (Capybara). Its one
+    # argument is the text of a button or a link, as in `click_on "send"`.
+    # A send needs a name after its own, and nothing here gives it one.
+    FINDERS = %i[click_on click_button click_link click_link_or_button].freeze #: Array[Symbol]
+
+    # Whether a text names a method other than by a call, so that the app may
+    # have one of its own.
+    # @rbs tree: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def self.spells?(tree, name)
+      within(tree) do |node|
+        return true if node.is_a?(Prism::DefNode) && node.name == name
+        return true if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && Literal.symbol(node.unescaped) == name
+      end
+      false
+    end
+    private_class_method :spells?
+
     # @rbs node: Prism::Node
     #: (Prism::Node) -> bool
     def self.literal?(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)
@@ -336,9 +386,11 @@ module Sigfactory
     # by a name or runs code: what is called through it then shows nowhere.
     # The first name that a call by a name takes is read as that call
     # (Redefined.sent), and a key names nothing.
+    # finders holds the names of FINDERS that the app has no method of.
     # @rbs tree: Prism::Node
-    #: (Prism::Node) -> bool
-    def self.handed_on?(tree)
+    # @rbs finders: Array[Symbol]
+    #: (Prism::Node, ?Array[Symbol]) -> bool
+    def self.handed_on?(tree, finders = [])
       nodes = [tree] #: Array[Prism::Node]
       nodes.each do |node|
         case node
@@ -349,6 +401,10 @@ module Sigfactory
         when Prism::SymbolNode, Prism::StringNode
           return true if HANDED.include?(Literal.symbol(node.unescaped))
         when Prism::CallNode
+          if finders.include?(node.name) && node.block.nil? && node.arguments&.arguments&.then { _1.size == 1 && _1.first.is_a?(Prism::StringNode) }
+            nodes << (_ = node.receiver) if node.receiver
+            next
+          end
           if ASKS.include?(node.name)
             given = node.arguments&.arguments || [] #: Array[Prism::Node]
             nodes.concat([node.receiver, node.block].compact, given.reject { literal?(_1) })

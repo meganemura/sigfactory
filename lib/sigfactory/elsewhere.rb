@@ -140,6 +140,37 @@ module Sigfactory
       [head, tail] unless TAKES.any? { |name| ends?([head, tail], name.to_s) }
     end
 
+    # The methods of Ruby's plain values. None takes the name of a method of
+    # the object it runs on, but for the ones in TAKES.
+    PLAIN = ([Array, Hash, String, Symbol, Integer, Float, Range, Time].flat_map(&:instance_methods).to_set - TAKES).freeze #: Set[Symbol]
+
+    # Whether a send that names a method of a library may give it the name of
+    # another: a macro takes one, as `send(macro, Error, with: handler)`
+    # does with rescue_from. A literal says what it names. names holds what
+    # the send can call, nil for one whose text gives a part (ends); a
+    # question, a bang, and a writer declare nothing.
+    # @rbs node: Prism::CallNode
+    # @rbs names: Array[String]
+    # @rbs own: Set[String] -- the methods that the app defines
+    #: (Prism::CallNode, Array[String], Set[String]) -> bool
+    def self.hands_name?(node, names, own)
+      return false if names.all? { |name| own.include?(name) || PLAIN.include?(Literal.symbol(name)) || name.end_with?("?", "!", "=") }
+
+      (node.arguments&.arguments || []).drop(1).any? { !written?(_1) }
+    end
+
+    # Whether an argument is all literals.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.written?(node)
+      case node
+      when Prism::SymbolNode, Prism::StringNode, Prism::IntegerNode, Prism::FloatNode, Prism::NilNode, Prism::TrueNode, Prism::FalseNode then true
+      when Prism::ArrayNode, Prism::KeywordHashNode, Prism::HashNode, Prism::AssocNode then node.compact_child_nodes.all? { written?(_1) }
+      else false
+      end
+    end
+    private_class_method :written?
+
     # How many arguments a send hands the method it names, nil where the
     # text does not say.
     # @rbs node: Prism::CallNode
@@ -345,6 +376,7 @@ module Sigfactory
           next
         end
         ends = first && ClosedWorld::SENDS.include?(node.name) ? Elsewhere.ends(first) : nil
+        ends = nil if ends && Elsewhere.hands_name?(node, [ends.fetch(1)], Set.new)
         if ends
           count = Elsewhere.passes(node)
           @ends << [ends, count && Built.new(count: count, keywords: []), place]

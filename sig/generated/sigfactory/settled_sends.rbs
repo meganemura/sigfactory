@@ -105,14 +105,20 @@ module Sigfactory
     # @rbs words: Set[String]
     # @rbs callers: Hash[String, Array[Array[String?]?]]
     # @rbs given: Hash[Prism::Node, Array[String]]
-    # : (Array[[String, Prism::Node]], Array[[String, Prism::CallNode]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]]) -> [Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]]?
-    def self.settle: (Array[[ String, Prism::Node ]], Array[[ String, Prism::CallNode ]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]]) -> [ Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]] ]?
+    # @rbs own: Set[String]
+    # : (Array[[String, Prism::Node]], Array[[String, Prism::CallNode]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]], Set[String]) -> [Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]]]?
+    def self.settle: (Array[[ String, Prism::Node ]], Array[[ String, Prism::CallNode ]], Array[Use], Set[String], Hash[String, Array[Array[String?]?]], Hash[Prism::Node, Array[String]], Set[String]) -> [ Hash[Prism::Node, Array[String]], Hash[Prism::Node, Array[String]] ]?
 
     # How often the texts are read again before nothing counts as settled.
     ROUNDS: Integer
 
     # The nodes that write a local.
     WRITES: Array[Class]
+
+    # The names of the methods that the app writes a def for, or an accessor.
+    # @rbs trees: Array[[String, Prism::Node]]
+    # : (Array[[String, Prism::Node]]) -> Set[String]
+    def self.own_names: (Array[[ String, Prism::Node ]]) -> Set[String]
 
     # What each call of a name passes.
     # @rbs trees: Array[[String, Prism::Node]]
@@ -176,6 +182,18 @@ module Sigfactory
     # The calls that compare a name or ask for it, and run nothing by it.
     ASKS: Array[Symbol]
 
+    # What a system test calls to press what a page shows (Capybara). Its one
+    # argument is the text of a button or a link, as in `click_on "send"`.
+    # A send needs a name after its own, and nothing here gives it one.
+    FINDERS: Array[Symbol]
+
+    # Whether a text names a method other than by a call, so that the app may
+    # have one of its own.
+    # @rbs tree: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.spells?: (Prism::Node, Symbol) -> bool
+
     # @rbs node: Prism::Node
     # : (Prism::Node) -> bool
     def self.literal?: (Prism::Node) -> bool
@@ -184,9 +202,11 @@ module Sigfactory
     # by a name or runs code: what is called through it then shows nowhere.
     # The first name that a call by a name takes is read as that call
     # (Redefined.sent), and a key names nothing.
+    # finders holds the names of FINDERS that the app has no method of.
     # @rbs tree: Prism::Node
-    # : (Prism::Node) -> bool
-    def self.handed_on?: (Prism::Node) -> bool
+    # @rbs finders: Array[Symbol]
+    # : (Prism::Node, ?Array[Symbol]) -> bool
+    def self.handed_on?: (Prism::Node, ?Array[Symbol]) -> bool
 
     # The calls by a name, and of code in a string, that take required
     # parameters of the def around them and nothing else that is computed.
