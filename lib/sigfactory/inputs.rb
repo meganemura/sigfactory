@@ -11,7 +11,12 @@ module Sigfactory
   Inputs = Data.define(
     :digest, #: String
     :patterns, #: Array[String]
-    :files #: Hash[String, String]
+    :files, #: Hash[String, String]
+    # The app's other Ruby files, which may name what a render hands a
+    # template (HandedLocals). They are kept apart, because the app loads
+    # none of them by itself and only the names in them count. Nil where the
+    # checker reads no template.
+    :rendering #: Hash[String, String]?
   )
 
   class Inputs
@@ -44,6 +49,9 @@ module Sigfactory
     APP_SIGNATURES = "sig/**/*.rbs" #: String
     SIGNATURES = [APP_SIGNATURES, "Steepfile", "rbs_collection.lock.yaml"].freeze #: Array[String]
 
+    # Folders at the top that hold no code that renders a page.
+    ASIDE = %w[test spec features db vendor node_modules tmp log public storage coverage].freeze #: Array[String]
+
     # The Ruby a process runs on, as far as it decides what the facts say:
     # with no signature of a library to go by, the facts hold what Ruby's
     # own classes define where a gem adds to them, and a new minor Ruby
@@ -57,12 +65,28 @@ module Sigfactory
 
     # @rbs root: String
     # @rbs patterns: Array[String]
-    #: (String, Array[String]) -> Inputs
-    def self.read(root, patterns)
+    # @rbs rendering: bool
+    #: (String, Array[String], ?rendering: bool) -> Inputs
+    def self.read(root, patterns, rendering: false)
       paths = patterns.flat_map { Dir.glob(_1, base: root) }.uniq.reject { _1.start_with?(OUTPUT) }.sort
       paths = paths.select { File.file?(File.join(root, _1)) }
-      files = paths.to_h { [_1, Digest::SHA256.file(File.join(root, _1)).hexdigest] }
-      new(digest: digest_of(files), patterns: patterns, files: files)
+      files = digests(root, paths)
+      new(digest: digest_of(files), patterns: patterns, files: files, rendering: rendering ? digests(root, code(root) - paths) : nil)
+    end
+
+    # @rbs root: String
+    # @rbs paths: Array[String]
+    #: (String, Array[String]) -> Hash[String, String]
+    def self.digests(root, paths) = paths.to_h { [_1, Digest::SHA256.file(File.join(root, _1)).hexdigest] }
+
+    # Every Ruby file that may render a page: the ones at the top of the app
+    # and the ones below its folders, less the folders that hold none.
+    # @rbs root: String
+    #: (String) -> Array[String]
+    def self.code(root)
+      folders = Dir.children(root).reject { ASIDE.include?(_1) || _1.start_with?(".") }
+      paths = Dir.glob("*.rb", base: root) + folders.flat_map { |folder| Dir.glob("#{folder}/**/*.rb", base: root) }
+      paths.uniq.select { File.file?(File.join(root, _1)) }.sort
     end
 
     # @rbs files: Hash[String, String]
@@ -89,17 +113,19 @@ module Sigfactory
     # The same patterns, read again from the app root.
     # @rbs root: String
     #: (String) -> Inputs
-    def reread(root) = Inputs.read(root, patterns)
+    def reread(root) = Inputs.read(root, patterns, rendering: !rendering.nil?)
 
     # Every file, in path order, that the two disagree on: changed, added,
     # or removed.
     # @rbs other: Inputs
     #: (Inputs) -> Array[String]
     def changes_since(other)
-      (files.keys | other.files.keys).sort.select { files[_1] != other.files[_1] }
+      mine = files.merge(rendering || {})
+      others = other.files.merge(other.rendering || {})
+      (mine.keys | others.keys).sort.select { mine[_1] != others[_1] }
     end
 
     #: () -> Hash[Symbol, untyped]
-    def to_h = { digest: digest, patterns: patterns, files: files }
+    def to_h = { digest: digest, patterns: patterns, files: files, rendering: rendering }
   end
 end
