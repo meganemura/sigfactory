@@ -586,6 +586,14 @@ module Sigfactory
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_literal_shapes: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The models whose `save` is that of Active Record, where one that raises
+    # nothing has written the row, with every column that holds no nil read
+    # back (SavedRecords), and whose `first!` has the type of its record.
+    # @rbs files: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Facts) -> Set[String]
+    def saved_models: (Hash[String, String], Facts) -> Set[String]
+
     # The diagnostics without the refusals that hold a local to the value
     # it was first given (FirstValues). The checker reads the files that may
     # hold one again, with a note on each such local.

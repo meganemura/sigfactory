@@ -47,6 +47,7 @@ require_relative "test_nils"
 require_relative "built_values"
 require_relative "tested_values"
 require_relative "required_constants"
+require_relative "saved_records"
 require_relative "scarp_project"
 require_relative "stats"
 require_relative "unsaved"
@@ -1519,12 +1520,14 @@ module Sigfactory
     #: (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_literal_shapes(project, facts, checked)
       refused = checked.map(&:first).select { LiteralShapes.may?(_1) }.group_by(&:path)
-      files = ruby_texts(project).slice(*refused.keys).select { |_, text| LiteralShapes::CALLED.match?(text) }
+      all = ruby_texts(project)
+      files = all.slice(*refused.keys).select { |_, text| LiteralShapes::CALLED.match?(text) || SavedRecords::CALLED.match?(text) }
       return checked if files.empty?
 
+      saved = files.any? { |_, text| SavedRecords::CALLED.match?(text) } ? saved_models(all, facts) : Set.new #: Set[String]
       calls = project.calls(files.keys).group_by(&:path)
       associations = facts.models.flat_map { |model| model.associations.map(&:name) }.to_set
-      read = files.to_h { |path, text| [path, LiteralShapes.new(text, calls.fetch(path, []), associations)] }
+      read = files.to_h { |path, text| [path, LiteralShapes.new(text, calls.fetch(path, []), associations, saved)] }
       texts = read.filter_map { |path, one| (text = one.written) && [path, text] }.to_h
       return checked if texts.empty?
 
@@ -1536,6 +1539,21 @@ module Sigfactory
       end
       gone = texts.keys.flat_map { |path| read.fetch(path).gone(checked.map(&:first).select { _1.path == path }, after.select { _1.path == path }) }.to_set
       checked.reject { |row, _| gone.include?(row) }
+    end
+
+    # The models whose `save` is that of Active Record, where one that raises
+    # nothing has written the row, with every column that holds no nil read
+    # back (SavedRecords), and whose `first!` has the type of its record.
+    # @rbs files: Hash[String, String]
+    # @rbs facts: Facts
+    #: (Hash[String, String], Facts) -> Set[String]
+    def saved_models(files, facts)
+      schemas = Dir.glob("db/{,*_}{schema.rb,structure.sql}", base: @workspace.root).filter_map { text_of(_1) }
+      return Set.new if schemas.empty? || schemas.any? { SavedRecords.computed?(_1) } || [*files.values, *@workspace.other_texts(files.keys).values].any? { SavedRecords.undone?(_1) }
+
+      own = facts.namespaces.select { |one| one.defined_methods.any? { SavedRecords.name?(_1.name.to_sym) } }.to_set { "::#{_1.name}" }
+      written = Dir.glob(File.join(@workspace.root, Workspace::SIGNATURES, "**/*.rbs"))
+      written.flat_map { File.read(_1, encoding: "UTF-8").scan(SavedRecords::FIRST).flatten }.to_set - own
     end
 
     # The diagnostics without the refusals that hold a local to the value
