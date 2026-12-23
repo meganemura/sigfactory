@@ -174,6 +174,19 @@ With `SIGFACTORY_HANDED_ON=1` too, 51 more have the type of the place that they 
 
 A caller that passes a value of which no part is of that type is refused, as it is where it writes the value at the place, and the type stays. No caller of the three applications does. Any other caller whose value the checker refuses takes the type away, which it did for 4 parameters: `GithubFetcher::CommitSha#initialize` of CodeTriage (2), `Leaf::Searchable#unique_matching_terms` of Writebook, and `InboxMailbox#forcibly_convert_to_utf8` of Lobsters.
 
+With `SIGFACTORY_CLOSED_WORLD=1` too, the parameters of public methods are counted, and the tests, scripts, and settings are read for their calls. These are the four applications, none of them altered:
+
+| application | parameters | with a class | with an interface | takes any value | the rest |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Writebook | 368 | 66 | 66 | 38 | 198 |
+| Campfire | 782 | 128 | 130 | 22 | 502 |
+| CodeTriage | 220 | 29 | 49 | 10 | 132 |
+| Lobsters | 543 | 35 | 200 | 42 | 266 |
+| all | 1,913 | 258 | 445 | 112 | 1,098 |
+
+`sigfactory check` prints the lines that it prints with no switch, and four more: `app/models/github_url_from_base_path_line.rb:13` of CodeTriage, `app/helpers/rooms_helper.rb:56` of Campfire, and `app/models/domain.rb:102` and `app/models/origin.rb:77` of Lobsters. Each is a value that may be nil there.
+About half of the parameters that stay open get a value that is untyped itself: a request's `params[:name]`, an instance variable of a controller, or a method with no type.
+
 ## One loaded class
 
 The last column counts the parameters for which one class that the booted application holds, with its subclasses, has every method of S.
