@@ -70,7 +70,7 @@ sigfactory says nothing where the app cannot say for sure:
 - a method the app has that no signature declares: sigfactory's skeleton writes it;
 - what `sig/sigfactory/` declares.
 
-The facts keep the answers under `answers`, by the names asked. A signature file that names something the facts were not asked about makes sigfactory read the app again, and `check --frozen` exits 2 and says where instead.
+The facts keep the answers under `answers`, by the names asked. A signature file that names something the facts were not asked about makes sigfactory read the app again.
 
 ---
 

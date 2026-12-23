@@ -91,7 +91,8 @@ class InitTest < Minitest::Test
 
   def test_the_directories_an_app_autoloads_from_beside_the_checked_ones
     patterns = ["config/routes/**/*.rb", "app/models/**/*.rb", "lib/**/*.rb", "extras/**/*.rb", "extras/concerns/**/*.rb", "packs/orders/app/models/**/*.rb",
-                "test/mailers/previews/**/*.rb", "spec/factories/**/*.rb", "factories/**/*.rb", "app/views/**/*", "config/boot.rb"]
+                "test/mailers/previews/**/*.rb", "spec/factories/**/*.rb", "factories/**/*.rb", "app/views/**/*", "config/boot.rb",
+                "../ruby/gems/bundler/**/*.rb", "./engines/box/**/*.rb"]
     assert_equal %w[extras packs/orders/app/models], Sigfactory::Init.autoloaded(patterns)
   end
 
@@ -243,6 +244,18 @@ class InitTest < Minitest::Test
       COLLECTION.each { refute File.exist?(File.join(dir, _1)), _1 }
       assert_equal Sigfactory::Init.steepfile(%w[app], libraries.loaded), File.read(File.join(dir, "Steepfile"))
       assert_equal [0, "", "0 diagnostics (#{NO_COLLECTION_BASELINE} in the baseline)\n"], Shop.sigfactory(dir, "check", "--frozen")
+
+      # Git holds no facts, and a fresh clone checks as the app does.
+      git = ->(*args) { Open3.capture2e("git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args, chdir: dir).first }
+      git.("init", "-q")
+      git.("add", "-A")
+      assert_equal %w[.sigfactory/.gitignore .sigfactory/baseline.json], git.("ls-files", ".sigfactory").lines(chomp: true)
+      git.("commit", "-q", "-m", "init")
+      Dir.mktmpdir do |clone|
+        git.("clone", "-q", dir, clone)
+        assert_equal [0, "", "0 diagnostics (#{NO_COLLECTION_BASELINE} in the baseline)\n"], Shop.sigfactory(clone, "check", "--frozen")
+      end
+      FileUtils.rm_rf(File.join(dir, ".git"))
 
       before = tree(dir)
       status, out, err = Shop.sigfactory(dir, "init")
