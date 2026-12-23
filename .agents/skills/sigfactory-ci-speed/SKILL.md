@@ -24,11 +24,17 @@ Start from a number, not from a guess.
     --jq '.jobs[] | [.name, .started_at, .completed_at] | @tsv'
   ~~~
 
-  `.github/workflows/ci.yml` has the jobs: `changes`, `test` (two shards for each Ruby), `collection`, `types`, `scarp`, `probes` (four shards), and `CI passed`, which waits for all of them. The longest job sets the wait.
+  `.github/workflows/ci.yml` has the jobs: `changes`, `test` (four shards for each Ruby), `collection`, `types`, `scarp`, `probes` (four shards), and `CI passed`, which waits for all of them. The longest job sets the wait.
 - The test suite: `bundle exec bin/test` keeps each test's time in `tmp/test-times.json`. Sort it to see the slowest tests.
 
   ~~~sh
   ruby -rjson -e 'JSON.parse(File.read("tmp/test-times.json")).sort_by { -_2 }.first(20).each { puts "%7.2f  %s" % [_2, _1] }'
+  ~~~
+
+  CI has no earlier run on its machines and deals by `test/times.json`, the tests of a second or more. When its shards end far apart, write that file again from a whole run on one machine:
+
+  ~~~sh
+  ruby -rjson -e 'File.write("test/times.json", JSON.pretty_generate(JSON.parse(File.read("tmp/test-times.json")).select { _2 >= 1 }.transform_values { _1.round(1) }) + "\n")'
   ~~~
 
   Most of the time goes to booting the shop fixture and to the type checker. A test that boots a copy of the shop costs seconds; a pure test costs milliseconds.
