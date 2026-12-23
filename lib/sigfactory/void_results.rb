@@ -176,8 +176,9 @@ module Sigfactory
     # @rbs types: Hash[[String, Integer, String], Array[String]] -- by the path, line, and name of a call, what the checker gave its receivers
     # @rbs definitions: Array[Redefined::Definition] -- every definition the texts make
     # @rbs relations: Set[String] -- the names of the models' associations
-    #: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String]) -> void
-    def initialize(texts, pages, words, holds, types = {}, definitions: Redefined.definitions(texts), relations: Set.new)
+    # @rbs code: Array[String] -- the parts of words that are code and no data
+    #: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String], ?code: Array[String]) -> void
+    def initialize(texts, pages, words, holds, types = {}, definitions: Redefined.definitions(texts), relations: Set.new, code: words)
       @texts = texts
       @holds = holds
       @types = types
@@ -196,7 +197,7 @@ module Sigfactory
       @yields = {}
       @above = {}
       @page = false
-      @reach = ControllerReach.new(texts.merge(pages), words, relations: relations)
+      @reach = ControllerReach.new(texts.merge(pages), code, relations: relations)
       trees = texts.transform_values { Prism.parse(_1).value }
       @defined = Set.new
       @definitions = definitions.reject { _1.def || _1.label.start_with?("prepend") }

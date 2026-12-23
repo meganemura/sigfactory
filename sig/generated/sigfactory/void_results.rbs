@@ -249,8 +249,9 @@ module Sigfactory
     # @rbs types: Hash[[String, Integer, String], Array[String]] -- by the path, line, and name of a call, what the checker gave its receivers
     # @rbs definitions: Array[Redefined::Definition] -- every definition the texts make
     # @rbs relations: Set[String] -- the names of the models' associations
-    # : (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String]) -> void
-    def initialize: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[ String, Integer, String ], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String]) -> void
+    # @rbs code: Array[String] -- the parts of words that are code and no data
+    # : (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[String, Integer, String], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String], ?code: Array[String]) -> void
+    def initialize: (Hash[String, String], Hash[String, String], Array[String], ^(String, String) -> bool, ?Hash[[ String, Integer, String ], Array[String]], ?definitions: Array[Redefined::Definition], ?relations: Set[String], ?code: Array[String]) -> void
 
     # The methods whose value nobody reads: the largest set in which each
     # one is only read by another of the set, since a ring of methods that

@@ -4256,7 +4256,8 @@ module Sigfactory
       pages, unread = facts.templates.partition { |page| page.code && Prism.parse(page.code.to_s).success? }
       raw = unread.filter_map { |page| (file = File.join(@root, page.path)) && File.file?(file) ? File.read(file, encoding: "UTF-8").scrub : nil }
       reader = VoidResults.new(texts.merge(ruby.to_h), pages.to_h { [_1.path, _1.code.to_s] }, words.map(&:last) + raw, ->(owner, above) { writer.held_with?(owner.delete_prefix("::"), above) }, types,
-                               relations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set)
+                               relations: facts.models.flat_map { |model| model.associations.map(&:name) }.to_set,
+                               code: words.map { |path, text| path.end_with?(".yml", ".yaml", ".json", ".md") ? text.scan(/<%.*?%>/m).join("\n") : text } + raw)
       related = lambda do |one, other|
         next true if one.nil?
 
