@@ -228,7 +228,8 @@ module Sigfactory
     # : (Symbol, Prism::Node) -> void
     def written_by: (Symbol, Prism::Node) -> void
 
-    # The locals a body writes, in its blocks too.
+    # The locals a body, or a default of a def's parameters, writes, in its
+    # blocks too.
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> Set[String]
     def writes: (Prism::Node?) -> Set[String]

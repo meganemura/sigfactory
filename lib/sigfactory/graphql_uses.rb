@@ -273,7 +273,7 @@ module Sigfactory
 
       owner = @names.join("::")
       take("#{DEFINED} #{owner}", node) unless node.receiver
-      written = writes(node.body)
+      written = writes(node.body) | writes(node.parameters)
       (node.parameters&.keywords || []).each do |keyword|
         said = keyword.name.to_s
         take("#{WRITTEN} #{owner}##{said}", node) if written.include?(said)
@@ -307,7 +307,8 @@ module Sigfactory
       take(ENUMS, node) if name == :value=
     end
 
-    # The locals a body writes, in its blocks too.
+    # The locals a body, or a default of a def's parameters, writes, in its
+    # blocks too.
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> Set[String]
     def writes(node)
@@ -338,7 +339,7 @@ module Sigfactory
 
       definition = @defs.last or return take("#{RESOLVE} #{ANY}", node)
       parameters = definition.parameters or return
-      written = writes(definition.body)
+      written = writes(definition.body) | writes(parameters)
       parameters.keywords.each do |keyword|
         changed = written.include?(keyword.name.to_s) || (keyword.is_a?(Prism::OptionalKeywordParameterNode) && !keyword.value.is_a?(Prism::NilNode))
         take("#{RESOLVE} #{keyword.name}", node) if changed
@@ -347,7 +348,7 @@ module Sigfactory
       take(CALLED, node) if rest.nil?
       return unless rest.is_a?(Prism::KeywordRestParameterNode) && (name = rest.name&.to_s)
 
-      take("#{RESOLVE} #{ANY}", node) if written.include?(name) || reads?(definition.body, name)
+      take("#{RESOLVE} #{ANY}", node) if written.include?(name) || reads?(definition.body, name) || reads?(parameters, name)
     end
 
     # What a call of resolve hands on. With no keyword it hands on nothing,
