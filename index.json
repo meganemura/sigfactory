@@ -937,6 +937,277 @@
             "withdrawn": 0
           }
         }
+      },
+      "writebook": {
+        "target_commit": "45422f2d243e364d9ec69baae28eafca5f330164",
+        "status": 0,
+        "stage": "with_candidates",
+        "errors": 1342,
+        "untyped_calls": 2861,
+        "gem": {
+          "status": 1
+        },
+        "renamable": {
+          "status": 1
+        },
+        "kpi": {
+          "version": 1,
+          "rename": {
+            "methods": null,
+            "fixed_names": null,
+            "renamable": null,
+            "free_renamable": null,
+            "share_of_all": null,
+            "share_of_free": null,
+            "reasons": {
+              "methods": "renamable.rb failed on the copy",
+              "fixed_names": "renamable.rb failed on the copy",
+              "renamable": "renamable.rb failed on the copy",
+              "free_renamable": "renamable.rb failed on the copy",
+              "share_of_all": "renamable.rb failed on the copy",
+              "share_of_free": "renamable.rb failed on the copy"
+            },
+            "goal_share_of_free": 0.9
+          },
+          "check": {
+            "lines": null,
+            "places": null,
+            "real": null,
+            "false": null,
+            "unsure": null,
+            "asks": null,
+            "ungraded": null,
+            "reasons": {
+              "lines": "the run did not check the target with both infer_types and check_templates on",
+              "places": "the run did not check the target with both infer_types and check_templates on",
+              "real": "the run did not check the target with both infer_types and check_templates on",
+              "false": "the run did not check the target with both infer_types and check_templates on",
+              "unsure": "the run did not check the target with both infer_types and check_templates on",
+              "asks": "the run did not check the target with both infer_types and check_templates on",
+              "ungraded": "the run did not check the target with both infer_types and check_templates on",
+              "switches_off": "the gem's run on the copy failed",
+              "types_from_bodies": "the gem's run on the copy failed"
+            },
+            "switches_off": null,
+            "types_from_bodies": null
+          },
+          "check_tests": {
+            "lines": null,
+            "places": null,
+            "real": null,
+            "false": null,
+            "unsure": null,
+            "asks": null,
+            "ungraded": null,
+            "reasons": {
+              "lines": "the run did not check the target's tests with check_tests on",
+              "places": "the run did not check the target's tests with check_tests on",
+              "real": "the run did not check the target's tests with check_tests on",
+              "false": "the run did not check the target's tests with check_tests on",
+              "unsure": "the run did not check the target's tests with check_tests on",
+              "asks": "the run did not check the target's tests with check_tests on",
+              "ungraded": "the run did not check the target's tests with check_tests on"
+            }
+          },
+          "everything_on": {
+            "methods": null,
+            "fixed_names": null,
+            "renamable": null,
+            "free_renamable": null,
+            "share_of_all": null,
+            "share_of_free": null,
+            "goal_share_of_free": 0.9,
+            "switches": [
+              "infer_types",
+              "check_templates",
+              "check_tests",
+              "check_db"
+            ],
+            "check_real": null,
+            "check_false": null,
+            "check_unsure": null,
+            "check_asks": null,
+            "check_lines": null,
+            "check_places": null,
+            "check_ungraded": null,
+            "seconds": null,
+            "reasons": {
+              "methods": "the run did not rename again after the check with check_tests on",
+              "fixed_names": "the run did not rename again after the check with check_tests on",
+              "renamable": "the run did not rename again after the check with check_tests on",
+              "free_renamable": "the run did not rename again after the check with check_tests on",
+              "share_of_all": "the run did not rename again after the check with check_tests on",
+              "share_of_free": "the run did not rename again after the check with check_tests on",
+              "check_real": "the run did not check the target with both infer_types and check_templates on",
+              "check_false": "the run did not check the target with both infer_types and check_templates on",
+              "check_unsure": "the run did not check the target with both infer_types and check_templates on",
+              "check_asks": "the run did not check the target with both infer_types and check_templates on",
+              "check_lines": "the run did not check the target with both infer_types and check_templates on",
+              "check_places": "the run did not check the target with both infer_types and check_templates on",
+              "check_ungraded": "the run did not check the target with both infer_types and check_templates on",
+              "seconds": "the run did not time the rename after the check with check_tests on"
+            }
+          },
+          "hand_written": {
+            "signature_lines": 0,
+            "methods_typed": null,
+            "reasons": {
+              "methods_typed": "the gem's run on the copy failed"
+            }
+          },
+          "types": {
+            "methods": null,
+            "methods_typed": null,
+            "ivars": null,
+            "ivars_typed": null,
+            "untyped_calls": null,
+            "reasons": {
+              "methods": "the gem's run on the copy failed",
+              "methods_typed": "the gem's run on the copy failed",
+              "ivars": "the gem's run on the copy failed",
+              "ivars_typed": "the gem's run on the copy failed",
+              "untyped_calls": "the gem's run on the copy failed"
+            }
+          },
+          "gamma": {
+            "methods_typed": null,
+            "unconditional": null,
+            "conditional": null,
+            "hypotheses": null,
+            "typed_only_withdrawn": null,
+            "reasons": {
+              "methods_typed": "the gem's run on the copy failed",
+              "unconditional": "the gem's run on the copy failed",
+              "conditional": "the gem's run on the copy failed",
+              "hypotheses": "the gem's run on the copy failed",
+              "typed_only_withdrawn": "the gem's run on the copy failed"
+            }
+          },
+          "slots": {
+            "total": null,
+            "typed": null,
+            "by_kind": null,
+            "gamma": null,
+            "causes": null,
+            "reasons": {
+              "total": "the gem's run on the copy failed",
+              "typed": "the gem's run on the copy failed",
+              "by_kind": "the gem's run on the copy failed",
+              "gamma": "the gem's run on the copy failed",
+              "causes": "the gem's run on the copy failed"
+            }
+          },
+          "refusals": {
+            "refused": null,
+            "by_group": null,
+            "by_reason": null,
+            "freed_if_one_kind_went_away": null,
+            "reasons": {
+              "refused": "renamable.rb failed on the copy",
+              "by_group": "renamable.rb failed on the copy",
+              "by_reason": "renamable.rb failed on the copy",
+              "freed_if_one_kind_went_away": "renamable.rb failed on the copy"
+            }
+          },
+          "read": {
+            "ruby_files": 248,
+            "templates": null,
+            "templates_compiled": null,
+            "routes_compiled": null,
+            "reasons": {
+              "templates": "only the templates mode of a compare run compiles the templates",
+              "templates_compiled": "only the templates mode of a compare run compiles the templates",
+              "routes_compiled": "the checker does not read routes compiled yet",
+              "ruby_files_read": "renamable.rb failed on the copy"
+            },
+            "ruby_files_read": null
+          },
+          "trust": {
+            "shipped_contracts": 316,
+            "shipped_contracts_by_gem": {
+              "actionmailbox": 2,
+              "actionmailer": 6,
+              "actionpack": 30,
+              "actionview": 17,
+              "activemodel": 3,
+              "activerecord": 179,
+              "activerecord-typedstore": 4,
+              "activestorage": 2,
+              "activesupport": 24,
+              "devise": 3,
+              "factory_bot": 29,
+              "graphql": 1,
+              "mocha": 1,
+              "parslet": 1,
+              "railties": 4,
+              "rspec-core": 1,
+              "rspec-expectations": 4,
+              "rspec-rails": 4,
+              "turbo-rails": 1
+            },
+            "contracts": 127,
+            "lean_models": 277,
+            "lean_theorems": 1093,
+            "lean_theorems_by_part": {
+              "contracts/gems/actioncable": 4,
+              "contracts/gems/actionmailbox": 5,
+              "contracts/gems/actionmailer": 17,
+              "contracts/gems/actionpack": 121,
+              "contracts/gems/actionpack-page_caching": 1,
+              "contracts/gems/actionview": 20,
+              "contracts/gems/activejob": 3,
+              "contracts/gems/activemodel": 23,
+              "contracts/gems/activerecord": 175,
+              "contracts/gems/activerecord-typedstore": 3,
+              "contracts/gems/activestorage": 16,
+              "contracts/gems/activesupport": 43,
+              "contracts/gems/capybara": 10,
+              "contracts/gems/devise": 9,
+              "contracts/gems/factory_bot": 7,
+              "contracts/gems/globalid": 8,
+              "contracts/gems/graphql": 4,
+              "contracts/gems/minitest": 2,
+              "contracts/gems/mocha": 3,
+              "contracts/gems/parslet": 4,
+              "contracts/gems/railties": 9,
+              "contracts/gems/rspec-core": 5,
+              "contracts/gems/rspec-expectations": 9,
+              "contracts/gems/rspec-rails": 4,
+              "contracts/gems/rubocop": 1,
+              "contracts/gems/securerandom": 6,
+              "contracts/gems/solid_queue": 1,
+              "contracts/gems/turbo-rails": 8,
+              "contracts/shapes": 14,
+              "contracts/shared": 12,
+              "lean": 546
+            },
+            "lean_sorry": 2,
+            "lean_axioms": 0,
+            "premises": {
+              "marker": 69,
+              "unclaimed": 0,
+              "undeclared": 0,
+              "unobserved": 0
+            }
+          },
+          "speed": {
+            "rbs_cold_seconds": null,
+            "rbs_warm_seconds": null,
+            "check_seconds": null,
+            "stage_seconds": 1730.5,
+            "job_seconds": 645,
+            "reasons": {
+              "rbs_cold_seconds": "the run does not time sigfactory's own commands yet",
+              "rbs_warm_seconds": "the run does not time sigfactory's own commands yet",
+              "check_seconds": "the run does not time sigfactory's own commands yet"
+            }
+          },
+          "health": {
+            "run": 0,
+            "gem": 1,
+            "renamable": 1
+          }
+        }
       }
     }
   },
