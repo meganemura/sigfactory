@@ -235,7 +235,7 @@ module Sigfactory
     # @rbs @file_owners: Hash[String, String]
     # @rbs @templates: Hash[String, Templates::Read]
     # @rbs @loaded: bool
-    # @rbs @checked: Set[Pathname]
+    # @rbs @checked: Hash[Pathname, untyped]
     # @rbs @failed: Hash[String, String]
     # The Steepfile's text as the app wrote it while the rounds read it
     # with implicitly_returns_nil! on; nil when they do not.
@@ -351,7 +351,7 @@ module Sigfactory
       @file_owners = {}
       @templates = {}
       @loaded = false
-      @checked = Set.new
+      @checked = {}
       @failed = {}
       @unmarked = nil
     end
@@ -834,7 +834,7 @@ module Sigfactory
         path = Pathname(name)
         target = @steep.target_for_source_path(path) or next
         diagnostics = typecheck(path, target) || []
-        file = service.source_files.fetch(path)
+        file = checked_file(path)
         next unless file.typing
 
         others = other_overloads(path, target, file, parents_of(file.node)) or next
@@ -988,7 +988,7 @@ module Sigfactory
     #: (Array[String], Array[String]) -> Array[Results::Result]
     def block_results(paths, names)
       checked_sources(paths).flat_map do |path|
-        file = service.source_files.fetch(path)
+        file = checked_file(path)
         typing = file.typing
         root = file.node
         next [] unless typing && root
@@ -1063,7 +1063,7 @@ module Sigfactory
     #: (Array[String]) -> Set[[String, Integer, Integer, String]]
     def true_calls(paths)
       found = checked_sources(paths).flat_map do |path|
-        typing = service.source_files.fetch(path).typing
+        typing = checked_file(path).typing
         next [] unless typing
 
         typing.method_calls.filter_map do |node, call|
@@ -1094,7 +1094,7 @@ module Sigfactory
         next { "path" => name, "kind" => "ruby", "status" => "unread" } unless target
 
         typecheck(path, target) unless @checked.include?(path)
-        typing = service.source_files.fetch(path).typing
+        typing = checked_file(path).typing
         next { "path" => name, "kind" => "ruby", "status" => "error", "diagnostics" => [] } unless typing
 
         calls = typing.method_calls.map { |node, call| call_entry(node, call) }
@@ -1471,7 +1471,7 @@ module Sigfactory
     def source_queries(path, roots:)
       target = @steep.target_for_source_path(path) or return []
       typecheck(path, target)
-      file = service.source_files.fetch(path)
+      file = checked_file(path)
       typing = file.typing
       root = file.node
       return [] unless typing && root
@@ -2008,7 +2008,7 @@ module Sigfactory
     # @rbs path: Pathname
     #: (Pathname) -> Array[Results::Result]
     def source_results(path)
-      file = service.source_files.fetch(path)
+      file = checked_file(path)
       typing = file.typing
       root = file.node
       return [] unless typing && root
@@ -2091,7 +2091,7 @@ module Sigfactory
     # @rbs path: Pathname
     #: (Pathname) -> Array[Parameters::Call]
     def source_calls(path)
-      file = service.source_files.fetch(path)
+      file = checked_file(path)
       typing = file.typing
       root = file.node
       return [] unless typing && root
@@ -2279,7 +2279,7 @@ module Sigfactory
     # @rbs path: Pathname
     #: (Pathname) -> Array[Results::Assignment]
     def source_assignments(path)
-      file = service.source_files.fetch(path)
+      file = checked_file(path)
       typing = file.typing
       root = file.node
       return [] unless typing && root
@@ -2392,7 +2392,7 @@ module Sigfactory
     # @rbs path: Pathname
     #: (Pathname) -> Array[Reassigned::LocalWrite]
     def source_local_writes(path)
-      file = service.source_files.fetch(path)
+      file = checked_file(path)
       typing = file.typing
       root = file.node
       return [] unless typing && root
@@ -2453,7 +2453,7 @@ module Sigfactory
     def source_diagnostics(path, untyped:, every:)
       target = @steep.target_for_source_path(path) or return []
       diagnostics = typecheck(path, target) || []
-      file = service.source_files.fetch(path)
+      file = checked_file(path)
       typing = file.typing
       return [[not_checked_file(path, diagnostics), nil]] unless typing
     
@@ -2505,21 +2505,28 @@ module Sigfactory
       not_checked(path, 1, 0, "Steep stopped on this file, so none of it is checked")
     end
 
-    # Checks the file, and keeps what Steep raised on it, if anything.
+    # Checks the file, and keeps what Steep raised on it, if anything, and
+    # what it typed: Steep itself keeps no typing of a file.
     # @rbs path: Pathname
     # @rbs target: untyped
     #: (Pathname, untyped) -> untyped
     def typecheck(path, target)
       errors = [] #: Array[Exception]
-      diagnostics = SteepJoins.exact(@exact_joins) { SteepErrors.collect(errors) { service.typecheck_source(path: path, target: target) } }
-      @checked << path
+      file = SteepJoins.exact(@exact_joins) { SteepErrors.collect(errors) { service.typecheck_source(path: path, target: target) } }
+      @checked[path] = file || service.source_files.fetch(path)
       if errors.empty?
         @failed.delete(path.to_s)
       else
         @failed[path.to_s] = Project.raised(errors.fetch(0))
       end
-      diagnostics
+      file&.diagnostics
     end
+
+    # The file as the last check read it, with its typing, or with its text
+    # alone where none has.
+    # @rbs path: Pathname
+    #: (Pathname) -> untyped
+    def checked_file(path) = @checked[path] || service.source_files.fetch(path)
 
     # What Steep raised and the method it raised in, as a clause.
     # @rbs error: Exception
