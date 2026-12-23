@@ -33,7 +33,7 @@ class ClassesAboveTest < Minitest::Test
     asked = ->(*texts) { Sigfactory::GivenNames.asked(texts) }
     assert_equal ["BaseTest<Kit::TestCase?<ShelfTest#refused"], asked.(shelf, "class BaseTest < Kit::TestCase; end\n")
     assert_equal ["BaseTest?<ShelfTest#refused"], asked.(shelf)
-    assert_equal ["Object<ShelfTest#refused"], asked.(shelf.sub(" < BaseTest", ""))
+    assert_equal ["::Object<ShelfTest#refused"], asked.(shelf.sub(" < BaseTest", ""))
     # Any class may stand above these.
     ["class BaseTest < Struct.new(:a); end", "BaseTest = Kit::TestCase", "module ShelfTest; end", "Object.const_set(name, Visitor)", "BaseTest = pick"].each { assert_equal ["ShelfTest#refused"], asked.(shelf, "#{_1}\n"), _1 }
     assert_equal ["ShelfTest#refused"], asked.(shelf.sub("class ShelfTest < BaseTest", "module ShelfTest"))

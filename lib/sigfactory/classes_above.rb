@@ -50,9 +50,11 @@ module Sigfactory
     # @rbs own: Array[String]
     #: (Array[String], Array[String]) -> Set[String]?
     def of(names, own)
-      found = Set.new(own + TOP) #: Set[String]
+      found = Set.new(own.map { _1.delete_prefix("::") } + TOP) #: Set[String]
       asked = [] #: Array[String]
-      fresh = (names + own).uniq
+      # Ruby's own, which a class with no superclass written has. A library
+      # may give `Object` alone to a class of its own.
+      fresh = (names + own).uniq - TOP.map { "::#{_1}" }
       until fresh.empty?
         asked.concat(fresh)
         statements = statements(fresh.map { last(_1) }.uniq, fresh.flat_map { _1.split("::") }.uniq - [""]) or return

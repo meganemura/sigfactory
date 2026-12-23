@@ -130,7 +130,7 @@ module Sigfactory
         next [owner, []] unless found.all? { |name| name.match?(/\A(?:::)?[A-Z]/) && name.split("::").none? { held.last.include?(_1) } }
 
         names = found.drop(1).map { |name| above.key?(name.split("::").last) ? name : "#{name}?" }
-        [owner, names.empty? ? ["Object"] : names]
+        [owner, names.empty? ? ["::Object"] : names]
       end
     end
     private_class_method :lines
