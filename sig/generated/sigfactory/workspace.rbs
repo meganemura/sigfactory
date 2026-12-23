@@ -1283,7 +1283,7 @@ module Sigfactory
     # Action Controller's respond_to (Contracts#keeps_self).
     RESPOND_TO: ::String
 
-    # Research, behind SIGFACTORY_RESPONSE_BLOCKS: the controllers whose
+    # The controllers whose
     # `respond_to` blocks write on the controller, as Action Controller
     # runs them with `call`. Only where the shipped contract that says so
     # stands, and no text defines `respond_to` or the collector's `custom`
@@ -1296,20 +1296,11 @@ module Sigfactory
 
     # Whether a definition of the texts may answer the name in place of a
     # library's own method. A prepend counts for the names its module defines
-    # alone where SIGFACTORY_WRITE_REACH=1.
+    # alone.
     # @rbs texts: Hash[String, String]
     # @rbs name: String
     # : (Hash[String, String], String) -> bool
     def self.replaces?: (Hash[String, String], String) -> bool
-
-    # Off by default until it is measured: SIGFACTORY_WRITE_REACH=1 counts a
-    # write of an instance variable on the objects it can reach, where the
-    # rules without it count it on every class: a block that Ruby's own
-    # method runs with the self around it (BlockSelf), a class statement in
-    # a block, and a call of instance_variable_set on self by a computed name
-    # or in a module.
-    # : () -> bool
-    def self.write_reach?: () -> bool
 
     # The mixers of each text that the booted app ran and shows the hosts of,
     # by path (Outline.boot_mixers). One in a file the boot did not load, or

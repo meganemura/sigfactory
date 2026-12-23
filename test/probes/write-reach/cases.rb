@@ -1,5 +1,5 @@
 # [name, source, run-time expression, target]: the type written for the target must hold the value.
-# A block that writes a variable, with SIGFACTORY_WRITE_REACH=1: which self it runs with. The controls, first, must keep a type.
+# A block that writes a variable: which self it runs with. The controls, first, must keep a type.
 CR = "class Crate\n  def initialize = @x = 1\n  def v = @x\n"
 EX = "c = Crate.new; c.poke; c.v"
 # A class with a method that writes a String to @x from a block of `on`.

@@ -2275,7 +2275,7 @@ module Sigfactory
         name = "#{Templates::VIEWS}#{view.owner}".delete_prefix("::")
         mixins[name] = view.helpers.map { _1.delete_prefix("::") }
       end
-      Receivers.hierarchy(parents:, modules:, mixins:, closed:, views:, lineages: Workspace.write_reach? ? facts.lineages : {})
+      Receivers.hierarchy(parents:, modules:, mixins:, closed:, views:, lineages: facts.lineages)
     end
 
     # The hierarchy for the writes of a library's variables, without the
@@ -2889,7 +2889,7 @@ module Sigfactory
     # Action Controller's respond_to (Contracts#keeps_self).
     RESPOND_TO = "ActionController::MimeResponds#respond_to"
 
-    # Research, behind SIGFACTORY_RESPONSE_BLOCKS: the controllers whose
+    # The controllers whose
     # `respond_to` blocks write on the controller, as Action Controller
     # runs them with `call`. Only where the shipped contract that says so
     # stands, and no text defines `respond_to` or the collector's `custom`
@@ -2900,7 +2900,6 @@ module Sigfactory
     #: (Hash[String, String], Facts) -> Set[String]
     def responders(texts, facts)
       none = Set.new #: Set[String]
-      return none unless ENV["SIGFACTORY_RESPONSE_BLOCKS"] == "1"
       return none if Contracts.unkept(@contracts, facts.bodies, RESPOND_TO)
       return none if %w[respond_to custom response].any? { Workspace.replaces?(texts, _1) }
 
@@ -2909,20 +2908,11 @@ module Sigfactory
 
     # Whether a definition of the texts may answer the name in place of a
     # library's own method. A prepend counts for the names its module defines
-    # alone where SIGFACTORY_WRITE_REACH=1.
+    # alone.
     # @rbs texts: Hash[String, String]
     # @rbs name: String
     #: (Hash[String, String], String) -> bool
-    def self.replaces?(texts, name) = write_reach? ? ClosedWorld.may_replace?(texts, name) : ClosedWorld.may_define?(texts, name)
-
-    # Off by default until it is measured: SIGFACTORY_WRITE_REACH=1 counts a
-    # write of an instance variable on the objects it can reach, where the
-    # rules without it count it on every class: a block that Ruby's own
-    # method runs with the self around it (BlockSelf), a class statement in
-    # a block, and a call of instance_variable_set on self by a computed name
-    # or in a module.
-    #: () -> bool
-    def self.write_reach? = ENV["SIGFACTORY_WRITE_REACH"] == "1"
+    def self.replaces?(texts, name) = ClosedWorld.may_replace?(texts, name)
 
     # The mixers of each text that the booted app ran and shows the hosts of,
     # by path (Outline.boot_mixers). One in a file the boot did not load, or
@@ -2971,7 +2961,6 @@ module Sigfactory
     # @rbs ran: Set[String]
     #: (Hash[String, String], ?responders: Set[String], ?kept: Hash[String, Set[Integer]], ?shown: Hash[String, Set[Integer]], ?held: Set[[String, String]], ?ran: Set[String]) -> [Hash[String, String], String?, Hash[[String, String?], String]]
     def self.variable_sets(texts, responders: Set.new, kept: {}, shown: {}, held: Set.new, ran: Set.new)
-      reach = write_reach?
       # A format method a text defines by any way may run its block with
       # another self.
       formats = responders.empty? ? Set.new : Outline::RESPONSE_FORMATS.reject { replaces?(texts, _1) }.to_set #: Set[String]
@@ -2986,13 +2975,13 @@ module Sigfactory
       unsure = Set.new #: Set[[String, String?]]
       owned = texts.values.map { Loaders.owned(Prism.parse(_1).value) }.reduce(Set.new, :|) #: Set[String?]
       texts.sort.each do |path, text|
-        Outline.own_variable_sets(text, reach:).each do |owner, name, line, _, method|
+        Outline.own_variable_sets(text).each do |owner, name, line, _, method|
           own[[owner, name]] ||= "#{path}:#{line}"
           unsure << [owner, name] unless ran.include?(path) && held.include?([owner, method])
         end
         tag = text.lines.index { _1.match?(Loaders::TAG) } if path.end_with?(".yml", ".yaml")
         all ||= "#{path}:#{tag + 1}" if tag
-        Outline.variable_sets(text, iterators:, responders:, formats:, owned:, kept: kept.fetch(path, none_kept), reach:).each do |name, line|
+        Outline.variable_sets(text, iterators:, responders:, formats:, owned:, kept: kept.fetch(path, none_kept)).each do |name, line|
           place = "#{path}:#{line}"
           name ? names[name] ||= place : all ||= place
         end
@@ -3005,10 +2994,10 @@ module Sigfactory
       redefined = replaces?(texts, "instance_variable_set")
       # A module that code mixes in where no static mixin says so may have
       # any host.
-      mixed = reach ? texts.flat_map { |path, text| Outline.dynamic_mixins(text, known: shown.fetch(path, none_kept)).map(&:first) }.map { _1 && _1.split("::").last }.to_set : Set.new #: Set[String?]
+      mixed = texts.flat_map { |path, text| Outline.dynamic_mixins(text, known: shown.fetch(path, none_kept)).map(&:first) }.map { _1 && _1.split("::").last }.to_set #: Set[String?]
       own.reject! do |(owner, name), place|
         parts = owner.delete_prefix("::").split("::")
-        next false unless redefined || (written.include?(nil) && unsure.include?([owner, name])) || parts.any? { written.include?(_1) } || (reach && (mixed.include?(nil) || mixed.include?(parts.last)))
+        next false unless redefined || (written.include?(nil) && unsure.include?([owner, name])) || parts.any? { written.include?(_1) } || mixed.include?(nil) || mixed.include?(parts.last)
 
         name ? names[name] ||= place : all ||= place
         true
@@ -3326,7 +3315,7 @@ module Sigfactory
         redefined = static
       end
       responding = responders(texts, facts)
-      shown = Workspace.write_reach? ? shown_mixers(apart.merge(texts), facts) : {} #: Hash[String, Set[Integer]]
+      shown = shown_mixers(apart.merge(texts), facts)
       held = Workspace.held_defs(facts)
       booted = ran(facts)
       # The blocks that run with the self around them change what a write
@@ -3341,10 +3330,10 @@ module Sigfactory
       written_apart = overrides.written_on.keys.to_set { |owner, name| ["::#{owner}", name] } #: Set[[String, String]]
       kept = {} #: Hash[String, Set[Integer]]
       sets = sets_of.call(kept)
-      block_sites = Workspace.write_reach? ? texts.transform_values { BlockSelf.sites(_1) }.reject { _2.empty? } : {} #: Hash[String, Array[BlockSelf::Site]]
+      block_sites = texts.transform_values { BlockSelf.sites(_1) }.reject { _2.empty? }
       core_held = block_sites.empty? ? Set.new : Workspace.core_held(facts) #: Set[String]
       yielding = block_sites.empty? ? Set.new : BlockSelf.yielders(texts, Redefined.definitions(apart.merge(texts))) #: Set[String]
-      reached_hosts = Workspace.write_reach? ? Workspace.patched(hierarchy, facts) : nil
+      reached_hosts = Workspace.patched(hierarchy, facts)
       unshown = Workspace.made_writers(every_text, shown_writers, facts, at_boot)
       # A Binding writes a local by its name, from any file (FrameWrites).
       outside = library(facts, texts.keys)
@@ -3553,7 +3542,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           kept = still
         end
         variables = Results.variables(assignments, declared: known, modules: modules, settled: settled, related: related, attributes: attributes, reads: reads, before: decisions.variables, unchecked: unchecked,
-                                      ancestors: ancestors, hosted: (Workspace.patched(hierarchy, facts) if ENV["SIGFACTORY_MODULE_VARIABLES"] == "1"), mixins: hierarchy, counted: counted)
+                                      ancestors: ancestors, hosted: reached_hosts, mixins: hierarchy, counted: counted)
         variables = Results.with_concerns(variables, assignments, concerns, hierarchy, known, attributes:, unchecked:, ancestors:, reads:, before: decisions.variables, counted: counted)
         # A view's variable takes its controllers' types, so the writes the
         # checker does not see withhold the controllers' rows first.
@@ -4432,9 +4421,9 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     end
     
     KEYED_SWITCHES = %w[
-      SIGFACTORY_WRITE_REACH SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
-      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_MODULE_VARIABLES SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
-      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
+      SIGFACTORY_BARE_ENDS SIGFACTORY_BRANCH_ENDS SIGFACTORY_CALL_SHAPES SIGFACTORY_CLASS_METHODS SIGFACTORY_CLOSED_WORLD SIGFACTORY_CONTROLLER_RENDERS SIGFACTORY_CORE_CHECKER SIGFACTORY_CORE_HYPOTHESES SIGFACTORY_CORE_ITERATOR_BLOCKS SIGFACTORY_CORE_IVAR SIGFACTORY_CORE_RESULTS SIGFACTORY_CURRENT_ATTRIBUTES SIGFACTORY_EARLY_EXIT_RENDERS SIGFACTORY_FILLED_COLLECTIONS SIGFACTORY_FOREIGN_IVARS SIGFACTORY_GENERIC_TAIL
+      SIGFACTORY_CLEAR_EXITS SIGFACTORY_HANDED_ON SIGFACTORY_HELPER_RENDERS SIGFACTORY_HELPER_WRITE_CALLS SIGFACTORY_INDEX_WRITE_VALUE SIGFACTORY_INITIALIZE_ARGUMENTS SIGFACTORY_INTERFACES SIGFACTORY_INTERPOLATED_EVAL SIGFACTORY_IVAR_MEMO SIGFACTORY_LAST_STATEMENT SIGFACTORY_LEDGER SIGFACTORY_LITERAL_EXIT SIGFACTORY_MACRO_SENDS SIGFACTORY_MAILER_PARAMETERS SIGFACTORY_NEW_SHAPE SIGFACTORY_OVERRIDES_ALIASES
+      SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
       SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_LITERAL_RESULTS SIGFACTORY_SELF_RESULTS

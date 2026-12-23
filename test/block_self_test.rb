@@ -89,16 +89,15 @@ class BlockSelfTest < Minitest::Test
 
   def test_a_write_by_a_computed_name_belongs_to_the_class_that_holds_it
     text = "module Yard\n  class Box\n    def store(name, value) = instance_variable_set(\"@\#{name}\", value)\n  end\nend\n"
-    assert_equal [["::Yard::Box", nil, 3, "store"]], Outline.own_variable_sets(text, reach: true).map { |owner, name, line, _, method| [owner, name, line, method] }
-    assert_empty Outline.variable_sets(text, reach: true)
-    assert_equal [[nil, 3]], Outline.variable_sets(text)
+    assert_equal [["::Yard::Box", nil, 3, "store"]], Outline.own_variable_sets(text).map { |owner, name, line, _, method| [owner, name, line, method] }
+    assert_empty Outline.variable_sets(text)
   end
 
   def test_a_write_on_another_object_or_outside_a_class_reaches_every_class
     ["def store(name, value) = instance_variable_set(name, value)\n", "class Box\n  def store(other, name) = other.instance_variable_set(name, 1)\nend\n",
      "class Box\n  def self.store(name) = instance_variable_set(name, 1)\nend\n", "class Yard::Box\n  def store(name) = instance_variable_set(name, 1)\nend\n",
      "Box.class_eval do\n  def store(name) = instance_variable_set(name, 1)\nend\n", "class Box\n  def store(name) = tap { instance_variable_set(name, 1) }\nend\n"].each do |text|
-      assert_equal [nil], Outline.variable_sets(text, reach: true).map(&:first).uniq, text
+      assert_equal [nil], Outline.variable_sets(text).map(&:first).uniq, text
     end
   end
 

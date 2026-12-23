@@ -31,7 +31,7 @@ CodeTriage uses `:hybrid`. The two cases should end with one answer.
 Measured on Lobsters, on 2026-12-23, by a run without the one line that loads (`YAML.load_stream` in `lib/tasks/migrate.rake`), in variables outside view classes, of 231:
 
 - with that line: 0 have a type.
-- without it: 49 have a type, and 73 with `SIGFACTORY_WRITE_REACH=1`, `SIGFACTORY_RESPONSE_BLOCKS=1`, and `SIGFACTORY_MODULE_VARIABLES=1`.
+- without it: 73 have a type (49 before the rule of [which objects a write can land on](../research/2026-12/23-variable-writes.md)).
 
 Campfire, Writebook, and CodeTriage have no such line.
 

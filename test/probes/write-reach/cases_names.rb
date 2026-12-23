@@ -1,5 +1,5 @@
 # [name, source, run-time expression, target]: the type written for the target must hold the value.
-# instance_variable_set on self by a computed name, in a class or a module, with SIGFACTORY_WRITE_REACH=1. The controls, first, must keep a type.
+# instance_variable_set on self by a computed name, in a class or a module. The controls, first, must keep a type.
 CR = "class Crate\n  def initialize = @x = 1\n  def v = @x\nend\n"
 SET = "  def store(n, v) = instance_variable_set(\"@\#{n}\", v)\n"
 MO = "module Keeps\n#{SET}end\n"

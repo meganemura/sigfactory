@@ -644,7 +644,7 @@ module Sigfactory
     # @rbs unchecked: Hash[String, String]
     # @rbs ancestors: Hash[String, Array[String]]?
     # hosted, where the caller gives it, is what is known of the classes
-    # and modules (a research switch, `SIGFACTORY_MODULE_VARIABLES=1`). A
+    # and modules. A
     # module's variable lives on the objects of the classes that mix the
     # module in, so its writes are every write that can land on such an
     # object (Receivers.shared?), the module's own and its hosts' alike,

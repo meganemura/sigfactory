@@ -865,18 +865,17 @@ module Sigfactory
     # @rbs formats: Set[String]
     # @rbs owned: Set[String?]
     # kept holds where the blocks start that the caller found to run with
-    # self as it is (BlockSelf). With reach, a class or module statement in a
+    # self as it is (BlockSelf). A class or module statement in a
     # block has its own self, and a call on self by a computed name, or in a
     # module's def, is left to own_variable_sets.
     # @rbs kept: Set[Integer]
-    # @rbs reach: bool
-    #: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?], ?kept: Set[Integer], ?reach: bool) -> Array[[String?, Integer]]
-    def self.variable_sets(text, iterators: [], responders: Set.new, formats: Set.new, owned: Set[nil], kept: Set.new, reach: false)
+    #: (String, ?iterators: Array[String], ?responders: Set[String], ?formats: Set[String], ?owned: Set[String?], ?kept: Set[Integer]) -> Array[[String?, Integer]]
+    def self.variable_sets(text, iterators: [], responders: Set.new, formats: Set.new, owned: Set[nil], kept: Set.new)
       result = Prism.parse(text)
       return [] unless result.success?
 
-      own = own_variable_sets_in(result.value, reach:).to_set { _1[3] }
-      variable_sets_in(result.value, own, iterators, responded_blocks(result.value, responders, formats), owned, kept:, reach:)
+      own = own_sets_below(result.value, []).to_set { _1[3] }
+      variable_sets_in(result.value, own, iterators, responded_blocks(result.value, responders, formats), owned, kept:)
     end
 
     # The iterators that the class of a literal defines itself and that
@@ -1034,50 +1033,24 @@ module Sigfactory
       blocks
     end
 
-    # The calls of instance_variable_set with a literal name on self (or
-    # no receiver), and the variables a rescue or a for writes, written in an instance method of a class, outside any
-    # block, each with the class, the variable, the line, and the call's
-    # offset. Such a call writes on an object of the class or a subclass,
-    # so it reaches the class's family alone; a block may run with another
-    # self, and a module's def with any class's.
+    # The calls of instance_variable_set on self (or no receiver), and the
+    # variables a rescue or a for writes, written in an instance method of a
+    # class or a module, outside any block: each with the class or module,
+    # the variable (nil where the text does not give its name), the line, the
+    # offset, and the method. Such a call writes on an object of the class,
+    # of a subclass, or of what mixes the module in; a block may run with
+    # another self.
+    # Only a plain name in a statement at the top of the text, or in another
+    # such statement, is sure to name what it opens: it opens the constant of
+    # the statement around it, and never one from further out, where a path
+    # may resolve elsewhere. The caller drops a class a constant write names.
     # @rbs text: String
-    #
-    # With reach, also a call whose name the text does not give (nil), and
-    # one in a module's def, which writes on an object of what mixes the
-    # module in.
-    # @rbs reach: bool
-    #: (String, ?reach: bool) -> Array[[String, String?, Integer, Integer, String]]
-    def self.own_variable_sets(text, reach: false)
+    #: (String) -> Array[[String, String?, Integer, Integer, String]]
+    def self.own_variable_sets(text)
       result = Prism.parse(text)
       return [] unless result.success?
 
-      own_variable_sets_in(result.value, reach:)
-    end
-
-    # Only a class statement at the top of the text with a plain name is
-    # sure to name the class it opens: a name in a module, or a path, may
-    # resolve elsewhere. The caller drops a class a constant write names.
-    # With reach, a plain name in a class or module statement that is itself
-    # sure is sure too: such a statement opens the constant of the one around
-    # it, and never one from further out.
-    # @rbs tree: Prism::Node
-    # @rbs reach: bool
-    #: (Prism::Node, ?reach: bool) -> Array[[String, String?, Integer, Integer, String]]
-    def self.own_variable_sets_in(tree, reach: false)
-      return own_sets_below(tree, []) if reach
-
-      statements = tree.is_a?(Prism::ProgramNode) ? tree.statements.body : [] #: Array[Prism::Node]
-      statements.flat_map do |node|
-        path = node.is_a?(Prism::ClassNode) ? node.constant_path : nil
-        body = node.is_a?(Prism::ClassNode) ? node.body : nil
-        next [] unless path.is_a?(Prism::ConstantReadNode) && body
-
-        body.compact_child_nodes.flat_map do |child|
-          next [] unless child.is_a?(Prism::DefNode) && child.receiver.nil?
-
-          own_calls(child).map { |call, variable| ["::#{path.name}", variable, call.location.start_line, call.location.start_offset, child.name.to_s] }
-        end
-      end
+      own_sets_below(result.value, [])
     end
 
     # @rbs tree: Prism::Node
@@ -1095,7 +1068,7 @@ module Sigfactory
         when Prism::DefNode
           next [] unless node.receiver.nil? && !nesting.empty?
 
-          own_calls(node, computed: true).map { |call, variable| ["::#{nesting.join("::")}", variable, call.location.start_line, call.location.start_offset, node.name.to_s] }
+          own_calls(node).map { |call, variable| ["::#{nesting.join("::")}", variable, call.location.start_line, call.location.start_offset, node.name.to_s] }
         else []
         end
       end
@@ -1200,9 +1173,8 @@ module Sigfactory
     end
 
     # @rbs definition: Prism::DefNode
-    # @rbs computed: bool
-    #: (Prism::DefNode, ?computed: bool) -> Array[[Prism::Node, String?]]
-    def self.own_calls(definition, computed: false)
+    #: (Prism::DefNode) -> Array[[Prism::Node, String?]]
+    def self.own_calls(definition)
       found = [] #: Array[[Prism::Node, String?]]
       nodes = [definition.parameters, definition.body].compact #: Array[Prism::Node]
       nodes.each do |node|
@@ -1211,11 +1183,7 @@ module Sigfactory
 
         if node.is_a?(Prism::CallNode) && node.name == :instance_variable_set && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
           first = node.arguments&.arguments&.first
-          if first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)
-            found << [node, first.unescaped]
-          elsif computed
-            found << [node, nil]
-          end
+          found << [node, literal_name(first)]
         end
         ivar_targets(node).each { found << [_1, _1.name.to_s] }
         nodes.concat(node.compact_child_nodes)
@@ -1231,9 +1199,8 @@ module Sigfactory
     # @rbs responded: Set[Prism::Node]
     # @rbs owned: Set[String?]
     # @rbs kept: Set[Integer]
-    # @rbs reach: bool
-    #: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?], ?kept: Set[Integer], ?reach: bool) -> Array[[String?, Integer]]
-    def self.variable_sets_in(tree, own = Set.new, iterators = [], responded = Set.new, owned = Set[nil], kept: Set.new, reach: false)
+    #: (Prism::Node, ?Set[Integer], ?Array[String], ?Set[Prism::Node], ?Set[String?], ?kept: Set[Integer]) -> Array[[String?, Integer]]
+    def self.variable_sets_in(tree, own = Set.new, iterators = [], responded = Set.new, owned = Set[nil], kept: Set.new)
       followed = responded.dup #: Set[Prism::Node]
       literal = ->(node) { node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped : nil } #: ^(Prism::Node?) -> String?
       found = [] #: Array[[String?, Integer]]
@@ -1255,7 +1222,7 @@ module Sigfactory
         end
         # Any block or lambda may run with another self: define_method,
         # instance_exec, or a callee that hands it to either.
-        found.concat(ivar_writes(node, bodies: !reach)) if (node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && !followed.include?(node)
+        found.concat(ivar_writes(node, bodies: false)) if (node.is_a?(Prism::BlockNode) || node.is_a?(Prism::LambdaNode)) && !followed.include?(node)
         ivar_targets(node).each { found << [_1.name.to_s, _1.location.start_line] unless own.include?(_1.location.start_offset) }
         next unless node.is_a?(Prism::CallNode)
 

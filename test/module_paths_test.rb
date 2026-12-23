@@ -9,7 +9,7 @@ require "sigfactory/facts"
 require "sigfactory/workspace"
 
 # Results.one_path? decides where a module's variable can be declared on
-# the module (SIGFACTORY_MODULE_VARIABLES=1). RBS refuses the declaration
+# the module. RBS refuses the declaration
 # where a class reaches the module along two paths, so the property test
 # builds the hierarchy as RBS and asks RBS itself.
 class ModulePathsTest < Minitest::Test

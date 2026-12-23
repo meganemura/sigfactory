@@ -1,7 +1,7 @@
 # Which objects can a write of an instance variable land on?
 
 An instance variable has a type only where every write of it is known. Some writes do not say which object they write on, and until now one of them held back every variable of an application.
-This page gives the rule that says where such a write can land. It is behind `SIGFACTORY_WRITE_REACH=1`.
+This page gives the rule that says where such a write can land.
 
 ## The writes that hold variables back
 
