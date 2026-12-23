@@ -1,5 +1,5 @@
 # [name, source, run-time expression, target]: the type written for the target must hold the value.
-# A module's variable, with SIGFACTORY_MODULE_VARIABLES=1, on modules mixed in along one or several paths.
+# A module's variable, on modules mixed in along one or several paths.
 CASES = [
   ["MV1 two hosts, one writes another type", "module Signed\n  def seal = @seal = 1\n  def sealed = @seal\nend\nclass Parcel\n  include Signed\n  def relabel = @seal = \"s\"\nend\nclass Crate\n  include Signed\nend\n", "pa = Parcel.new; pa.seal; pa.relabel; Crate.new.seal; pa.sealed", "Signed#sealed"],
   ["MV2 subclass mixes it in again", "module Signed\n  def seal = @seal = 1\n  def sealed = @seal\nend\nclass Parcel\n  include Signed\nend\nclass Letter < Parcel\n  include Signed\n  def relabel = @seal = \"s\"\nend\n", "l = Letter.new; l.seal; l.relabel; l.sealed", "Signed#sealed"],

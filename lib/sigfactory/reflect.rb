@@ -381,6 +381,7 @@ def self.check_scripts = @check_scripts
                                                                     value_classes([{ attributes: (forms || []).flat_map { _1.fetch(:attributes) }, virtual_attributes: [] }]) + graphql_values(graphql) + graphql_definitions),
         referenced: referenced,
         indexed: indexed(reader, referenced || []),
+        lineages: lineages(namespaces),
         installations: installations(root, inputs),
         libraries: libraries,
         bodies: nil,
@@ -2910,6 +2911,21 @@ def self.check_scripts = @check_scripts
         found["#{base}#{written[:index]}"] = given
       end
       found
+    end
+
+    # The superclasses, nearest first, of each library class that a class
+    # of the app inherits from, so a reader of two families of the app's
+    # classes knows that no class of the app stands above that class. A
+    # superclass never changes, so what the boot shows holds on. A class
+    # with no name is left out: no text names it.
+    # @rbs namespaces: Array[Hash[Symbol, untyped]]
+    #: (Array[Hash[Symbol, untyped]]) -> Hash[String, Array[String]]
+    def self.lineages(namespaces)
+      own = namespaces.to_set { _1.fetch(:name).to_s.delete_prefix("::") } #: Set[String]
+      above = namespaces.filter_map { _1[:superclass]&.to_s&.delete_prefix("::") }.uniq - own.to_a - %w[Object BasicObject] #: Array[String]
+      above.sort.to_h do |name|
+        [name, ancestors_of(Object.const_get(name)).grep(Class).drop(1).filter_map { Namespaces::MODULE_NAME.bind_call(_1) }]
+      end
     end
 
     # The name Signatures gives the singleton class of Rails.application
