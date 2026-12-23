@@ -197,6 +197,10 @@ module Sigfactory
           rows << [(_ = to).name || :"", arguments] if PUTS.include?(node.name) && [*WIDE, *NEAR].any? { to.is_a?(_1) }
           rows
         when Prism::ForNode then targets(node.index).map { [_1, [node.collection]] }
+        # A pattern binds parts of the value: `NAMES => [name]`.
+        when Prism::MatchRequiredNode, Prism::MatchPredicateNode then bound(node.pattern).map { [_1, [node.value]] }
+        when Prism::CaseMatchNode then node.conditions.flat_map { bound(_1) }.map { [_1, [node.predicate].compact] }
+        when Prism::AliasGlobalVariableNode then [[(_ = node.new_name).name, [node.old_name]]]
         when Prism::MultiWriteNode then [*node.lefts, *node.rest, *node.rights].flat_map { targets(_1) }.map { [_1, [node.value]] }
         else
           return [] unless node.respond_to?(:value) && (value = (_ = node).value).is_a?(Prism::Node)
@@ -205,6 +209,14 @@ module Sigfactory
           name = to.respond_to?(:name) ? (_ = to).name : nil #: untyped
           name.is_a?(Symbol) ? [[name, [value]]] : []
         end
+      end
+
+      # The locals that a pattern, or a branch of a `case`, binds.
+      # @rbs node: Prism::Node
+      #: (Prism::Node) -> Array[Symbol]
+      def bound(node)
+        own = node.is_a?(Prism::LocalVariableTargetNode) ? [node.name] : [] #: Array[Symbol]
+        own + node.compact_child_nodes.flat_map { bound(_1) }
       end
 
       # The names that a list of targets or of parameters binds.

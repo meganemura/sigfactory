@@ -163,6 +163,43 @@ module Sigfactory
       CacheFile.write(path, { key: key, entries: entries.transform_values { |entry| entry.merge(members: entry[:members].to_a) } })
     end
 
+    # A text with a type that gives a block another self, as `[self: Other]`.
+    OTHER_SELF = /\[\s*self\s*:/ #: Regexp
+
+    # The methods that some text declares with a block, or a proc, that runs
+    # on another self, by name: the caller knows no more of a call than its
+    # name. An alias of one counts, in whatever text it stands.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Set[Symbol]
+    def self.other_selves(texts)
+      names = Set.new #: Set[Symbol]
+      texts.each do |text|
+        next unless text.match?(OTHER_SELF)
+
+        queue = parse(RBS::Buffer.new(name: Pathname("signatures"), content: text)).last #: Array[untyped]
+        while (row = queue.shift)
+          queue.concat(row.members) if row.respond_to?(:members)
+          names << row.name if row.is_a?(RBS::AST::Members::MethodDefinition) && row.overloads.any? { other_self?(_1.method_type) }
+        end
+      end
+      return names if names.empty?
+
+      pairs = texts.flat_map { _1.scan(/^\s*alias\s+(?:self\.)?`?([^\s`]+)`?\s+(?:self\.)?`?([^\s`]+)`?/) }.map { |pair| Array(pair).map { _1.to_s.to_sym } }
+      nil while pairs.reject! { |pair| names.include?(pair.last) && names.add(pair.first) }
+      names
+    end
+
+    # Whether a type, or one in it, has a self of its own.
+    # @rbs type: untyped -- a method type, or a type
+    #: (untyped) -> bool
+    def self.other_self?(type)
+      return true if type.is_a?(RBS::Types::Proc) && type.self_type
+      return true if (type.is_a?(RBS::Types::Proc) || type.is_a?(RBS::MethodType)) && type.block&.self_type
+
+      type.each_type.any? { other_self?(_1) }
+    end
+    private_class_method :other_self?
+
     # The file's directives, such as `use`, and its declarations.
     # @rbs buffer: RBS::Buffer
     #: (RBS::Buffer) -> [Array[RBS::AST::Directives::t], Array[RBS::AST::Declarations::t]]
