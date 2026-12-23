@@ -149,6 +149,11 @@ module ActiveRecord
 end
 
 module ActiveSupport
+  class Deprecation
+    class DeprecatedConstantProxy < Module
+    end
+  end
+
   class CurrentAttributes
   end
 

@@ -4173,9 +4173,9 @@ module Sigfactory
         ["module ::Sigfactory\nend\n", "module ::#{CONCERNS}\nend\n", *modules].join("\n")
       end
 
-      # A class that answers any call through method_missing, written as an
-      # untyped constant, since a skeleton would refuse the calls that
-      # work. Nothing is written where a signature declares the name, or
+      # A class that answers any call through method_missing, or the old name
+      # of a constant that has a new one, written as an untyped constant,
+      # since a skeleton would refuse the calls that work. Nothing is written where a signature declares the name, or
       # where RBS cannot spell it because nothing declares the namespace
       # around it.
       # @rbs name: String
@@ -4183,10 +4183,13 @@ module Sigfactory
       def untyped_constant(name)
         return nil if known?(name) || !name.match?(CONSTANT_PATH)
 
-        around = name.rpartition("::").first
+        around, _, last = name.rpartition("::")
         return nil unless around.empty? || known?(around)
+        # Written among the app's own constants, or in the skeleton of the
+        # class or module around it.
+        return nil if around.empty? ? @facts.constants.include?(name) : @facts.namespace(around)&.constants&.include?(last)
 
-        leave(name, "constant #{name}", "#{name} answers any call through method_missing, so sigfactory writes the constant untyped")
+        leave(name, "constant #{name}", "#{name} answers any call through method_missing, or is an old name of another constant, so sigfactory writes it untyped")
         "::#{name}: untyped\n"
       end
 

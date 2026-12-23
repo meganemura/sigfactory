@@ -304,6 +304,38 @@ module Sigfactory
     # list of the facts names them, and no signature an app gets does.
     RECORDERS: Array[Module]
 
+    # Every class and module the process holds, less the ones that stand in
+    # for another (stands_in?).
+    # : () -> Array[untyped]
+    def self.modules: () -> Array[untyped]
+
+    # Whether the value is what Active Support puts in the place of a
+    # constant with a new name: a Module that hands each question, also one
+    # Reflect means for the module itself, to the new one, and warns, or
+    # raises in an app that sets its deprecations to. It is no class or
+    # module of its own, so Reflect reads none of it.
+    # @rbs value: untyped
+    # : (untyped) -> bool
+    def self.stands_in?: (untyped) -> bool
+
+    # What Ruby itself says of a class or module of the process, whatever
+    # method of the same name it defines: a tree may have
+    # `def self.ancestors(node)`, and settings a `def self.constants(group)`.
+    # @rbs mod: untyped
+    # @rbs question: Symbol
+    # @rbs *given: untyped
+    # : (untyped, Symbol, *untyped) -> untyped
+    def self.ask: (untyped, Symbol, *untyped) -> untyped
+
+    # @rbs mod: untyped
+    # : (untyped) -> Array[untyped]
+    def self.ancestors_of: (untyped) -> Array[untyped]
+
+    # Whether the value is a class or a module, by what Ruby says of it.
+    # @rbs value: untyped
+    # : (untyped) -> bool
+    def self.module?: (untyped) -> bool
+
     # Reflects the app and writes the facts as JSON to the given path. The
     # request is a JSON file of the names to answer about, which sigfactory
     # reads from the app's own signature files, and of the classes and
@@ -2350,10 +2382,13 @@ module Sigfactory
       # the class it names gives for that number: the class statement makes
       # the same call when its file loads, and only the booted app knows
       # its answer (Active Record's is a class of Migration::Compatibility).
+      # With old, only a name that Active Support keeps for a constant with
+      # a new one (Reflect.stands_in?), which means no class or module.
       # @rbs path: String
       # @rbs nesting: Array[String]
-      # : (String, Array[String]) -> String?
-      def resolve: (String, Array[String]) -> String?
+      # @rbs old: bool
+      # : (String, Array[String], ?old: bool) -> String?
+      def resolve: (String, Array[String], ?old: bool) -> String?
 
       # What the views of each of the app's controllers and mailers answer,
       # by the owner whose view it is:
@@ -2602,7 +2637,8 @@ module Sigfactory
 
       @request: Hash[String, Hash[String, untyped]]
 
-      # What a lookup gives when loading the constant raised.
+      # What a lookup gives when loading the constant raised, or when it is
+      # an old name of another, which answers for none of its own.
       UNLOADABLE: Object
 
       # The names of the classes and modules a name of the app's is looked
