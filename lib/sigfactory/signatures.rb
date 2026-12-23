@@ -5590,7 +5590,8 @@ module Sigfactory
         end
         # What a contract types on the class of an ancestor's def says more
         # than the ancestor, whose own signature holds for every other class.
-        written += (answers ? answered(patch.name) : {}).filter_map do |name, type|
+        typed_here = answers ? answered(patch.name) : [] #: Array[[String, String]]
+        written += typed_here.filter_map do |name, type|
           next if @declared.member?(patch.name, :instance, name) || [*patch.library_methods, *patch.defined_methods].any? { _1.name == name && !_1.singleton }
 
           typed += 1
