@@ -348,6 +348,12 @@ module Sigfactory
     # : (Hash[Symbol, untyped], untyped, RBS::Namespace, ?Symbol) -> void
     def member: (Hash[Symbol, untyped], untyped, RBS::Namespace, ?Symbol) -> void
 
+    # Whether a block's type says more than that there is one, as
+    # `(untyped) -> untyped` does.
+    # @rbs block: untyped
+    # : (untyped) -> bool
+    def typed_block?: (untyped) -> bool
+
     # Whether an instance method can hand its receiver on, as `tap` and
     # Active Record's `reload` say with `self`: :returns_self where every
     # overload returns exactly the receiver, :mentions_self where some

@@ -62,6 +62,7 @@ require_relative "record_ends"
 require_relative "tuple_ends"
 require_relative "literal_ends"
 require_relative "new_lines"
+require_relative "block_selves"
 require_relative "captured_self"
 require_relative "view_variables"
 require_relative "bot_results"
@@ -3173,6 +3174,8 @@ module Sigfactory
       turned = texts.transform_values { CapturedSelf.scan(_1, changers) }
       away = turned.flat_map { |path, found| found.returns.map { "#{path}:#{_1}" } }
       capturing = turned.reject { |_, found| found.captures.empty? }
+      with_types = nil #: Set[String]?
+      blocks = BlockSelves.new(texts, apart, ->(method) { (with_types ||= typed_blocks(writer, declared)).include?(method) }, changers)
       shadows = ClosedWorld.shadowed_calls(texts, hierarchy) if plain?
       elsewhere = ReplacedCalls.new(apart.merge(texts), texts, hierarchy, ->(name) { declared.library?(name) },
                                     booted: ({ ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_set(&:name) } unless plain?))
@@ -3338,6 +3341,13 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           reasons = reasons.merge(shadowed)
           unfollowed_lines.merge(affected)
           other_lines.merge(affected)
+          results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
+        end
+        turned_calls, turned_lines = blocks.affected(observed)
+        unless turned_lines.empty? && turned_calls.empty?
+          reasons = reasons.merge(turned_calls) { |_, held, _| held }
+          unfollowed_lines.merge(turned_lines)
+          other_lines.merge(turned_lines)
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
         replaced_calls, on_lines = elsewhere.affected(observed, below: overridden.found(results, observed))
@@ -4095,6 +4105,27 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       own = Declarations.app_files(@root).map { File.read(File.join(@root, _1), encoding: "UTF-8") }
       libraries = Declarations.library_files(project.libraries(File.join(SIGNATURES, "x.rbs"))).map(&:last)
       [*own, *writer.files.values, *libraries].select { _1.include?("[self:") }.reduce(Set.new) { |names, text| names | CapturedSelf.changers(text) } #: Set[Symbol]
+    end
+
+    # The methods, as the checkers name them, whose block a signature says
+    # something of: one that a person wrote, or one sigfactory writes from a
+    # contract. The skeleton of a library's method says only that it takes a
+    # block, and not on which object it runs.
+    # @rbs writer: Signatures::Writer
+    # @rbs declared: Declarations
+    #: (Signatures::Writer, Declarations) -> Set[String]
+    def typed_blocks(writer, declared)
+      found = Set.new #: Set[String]
+      marks = { instance: "#", singleton: "." }.freeze #: Hash[Symbol, String]
+      declared.entries.each do |name, entry|
+        entry[:members].each { |kind, member| found << "::#{name}#{marks.fetch(kind)}#{member}" if marks.key?(kind) }
+      end
+      written = Declarations.new
+      writer.files.each { |path, text| written.add(Declarations.parse(RBS::Buffer.new(name: Pathname(path), content: text)).last) if text.match?(/\{ \(/) }
+      written.entries.each do |name, entry|
+        entry[:members].each { |kind, member| found << "::#{name}#{member}" if kind == :typed_block }
+      end
+      found
     end
 
     # Whether every exit of the def at place leaves unread each local this

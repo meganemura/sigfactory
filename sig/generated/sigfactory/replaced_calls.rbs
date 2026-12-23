@@ -41,6 +41,10 @@ module Sigfactory
     # of its own is on.
     BY_NAME: Array[String]
 
+    # RBS says `self` for these, and a class copied by one is another class:
+    # `Shop.dup.new` is no Shop.
+    COPIES: Array[String]
+
     # texts are all the texts that may run, checked those whose calls the
     # checker answers. library says of the name of a class or module
     # whether the signatures of a library declare it. booted is what the
@@ -57,6 +61,7 @@ module Sigfactory
     # The defs that hold such a call, each with the reason, and the lines
     # whose values stand on one. A def is held whole, since the value of the
     # call may go on in a local. Outside every def, the rest of the file is.
+    # A call that copies a class is such a call too (COPIES).
     # below gives the calls that a class below their receiver's answers, each
     # with the place (OverriddenCalls).
     # @rbs calls: Array[Parameters::Call]

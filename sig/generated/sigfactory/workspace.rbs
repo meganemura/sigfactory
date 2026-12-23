@@ -1563,6 +1563,15 @@ module Sigfactory
     # : (Project | ScarpProject, Signatures::Writer) -> Set[Symbol]
     def self_changers: (Project | ScarpProject, Signatures::Writer) -> Set[Symbol]
 
+    # The methods, as the checkers name them, whose block a signature says
+    # something of: one that a person wrote, or one sigfactory writes from a
+    # contract. The skeleton of a library's method says only that it takes a
+    # block, and not on which object it runs.
+    # @rbs writer: Signatures::Writer
+    # @rbs declared: Declarations
+    # : (Signatures::Writer, Declarations) -> Set[String]
+    def typed_blocks: (Signatures::Writer, Declarations) -> Set[String]
+
     # Whether every exit of the def at place leaves unread each local this
     # cause would otherwise refuse the def for.
     # @rbs place: String

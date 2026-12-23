@@ -654,6 +654,7 @@ module Sigfactory
         # RBS::Test asks that Ruby's parameter list can take each overload.
         members << [:overloads, "#{member.name} #{member.overloads.map(&:method_type).join("\n | ")}"] if selfish && !member.overloading? && member.kind == :instance
         members << [:takes_block, member.name.to_s] if !member.overloading? && !member.overloads.empty? && member.overloads.all? { _1.method_type.block&.required }
+        kinds.each { members << [:typed_block, "#{_1 == :singleton ? "." : "#"}#{member.name}"] } if member.overloads.any? { typed_block?(_1.method_type.block) }
         visibility = member.visibility || (member.kind == :singleton ? :public : section)
         members << [:private, member.name.to_s] if visibility == :private && member.kind != :singleton
         kinds.each { members << [:pure, "#{_1 == :singleton ? "." : "#"}#{member.name}"] } if [member, *member.overloads].any? { |each| each.annotations.any? { _1.string == "pure" } }
@@ -681,6 +682,16 @@ module Sigfactory
       when RBS::AST::Declarations::Base
         walk(member, namespace)
       end
+    end
+
+    # Whether a block's type says more than that there is one, as
+    # `(untyped) -> untyped` does.
+    # @rbs block: untyped
+    #: (untyped) -> bool
+    def typed_block?(block)
+      return false unless block
+
+      !block.self_type.nil? || [*block.type.each_type].any? { !_1.is_a?(RBS::Types::Bases::Any) }
     end
 
     # Whether an instance method can hand its receiver on, as `tap` and
