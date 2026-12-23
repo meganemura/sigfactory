@@ -2,3 +2,4 @@
 - `sigfactory check` no longer refuses what a match gave where the code runs only behind the match, as in `return unless line =~ /(\w+): /` and `$1.upcase`. A group that a match may leave out is still refused.
 - With `Sigfactory.check_tests = true`, `fixtures :all` and the other settings that `rails/test_help` gives the class of the tests are known.
 - `sigfactory check` no longer refuses a list whose length nothing gives, as in `fetch(url, *rest)`, where the method has a place left for its elements. A method that takes nothing there still refuses it.
+- `sigfactory check` reads the condition a controller hands to a macro of a library, as in `caches_page :index, if: -> { params[:page].blank? }`, on the controller. A name that no controller answers is still refused.

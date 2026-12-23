@@ -59,7 +59,7 @@ module Sigfactory
       @text = text
       rows = refused.to_h { |row| [[row.line, row.column, name(row)], row] }
       @calls = []
-      find(Prism.parse(text).value, nil) do |call, receiver, scope|
+      find(Prism.parse(text).value, nil, nil) do |call, receiver, scope|
         place = call.message_loc or next
         row = rows[[place.start_line, place.start_character_column, call.name.to_s]] or next
         @calls << [row, receiver, scope]
@@ -84,8 +84,8 @@ module Sigfactory
     end
 
     # The refusals that the checker takes back once it reads that text. One
-    # stays where the text brings another refusal into the block or def around
-    # it: the checker gives a refused call no type, so in
+    # stays where the text brings another refusal into what its value reaches,
+    # the block or def around it at the most: the checker gives a refused call no type, so in
     # `orders.first.customer.nmae` the nil is all it speaks of. The caller
     # writes the text again for each nil it brings, and gives what is left in
     # the end.
@@ -110,18 +110,33 @@ module Sigfactory
     #: (Diagnostic) -> String
     def name(diagnostic) = diagnostic.message[/does not have method `([^`]+)`/, 1] || diagnostic.message
 
-    # Each call on a value, with the innermost block or def, or else the file,
-    # around it.
+    # Each call on a value, with the code that its value reaches: the
+    # statement or the condition it is in where that keeps it (`kept?`), else
+    # the innermost block or def, or else the file, around it.
     # @rbs node: Prism::Node
     # @rbs scope: Prism::Node?
+    # @rbs held: Prism::Node?
     # @rbs &block: (Prism::CallNode, Prism::Node, Prism::Node) -> void
-    #: (Prism::Node, Prism::Node?) { (Prism::CallNode, Prism::Node, Prism::Node) -> void } -> void
-    def find(node, scope, &block)
-      scope = node if scope.nil? || node.is_a?(Prism::BlockNode) || node.is_a?(Prism::DefNode)
+    #: (Prism::Node, Prism::Node?, Prism::Node?) { (Prism::CallNode, Prism::Node, Prism::Node) -> void } -> void
+    def find(node, scope, held, &block)
+      scope, held = node, nil if scope.nil? || node.is_a?(Prism::BlockNode) || node.is_a?(Prism::DefNode)
       if node.is_a?(Prism::CallNode) && (receiver = node.receiver) && !node.safe_navigation?
-        yield node, receiver, scope
+        yield node, receiver, held || scope
       end
-      node.compact_child_nodes.each { find(_1, scope, &block) }
+      condition = node.predicate if node.is_a?(Prism::IfNode) || node.is_a?(Prism::UnlessNode)
+      node.compact_child_nodes.each do |child|
+        alone = condition.equal?(child) || (node.is_a?(Prism::StatementsNode) && !node.body.last.equal?(child))
+        find(child, scope, alone && kept?(child) ? child : held, &block)
+      end
+    end
+
+    # Whether the code writes nothing that other code reads, so a value in it
+    # goes nowhere else. The last statement of a body gives its value on, and
+    # is not asked about.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def kept?(node)
+      node.compact_child_nodes.all? { kept?(_1) } && !node.class.name.to_s.match?(/(?:Write|Target|Return|Break|Next|Yield)Node\z/)
     end
   end
 end

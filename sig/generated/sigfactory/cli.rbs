@@ -574,6 +574,15 @@ module Sigfactory
     # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
     def without_nil_given: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
 
+    # The diagnostics without the calls of a condition that a controller
+    # hands to a macro, which runs it on the controller and not on the class
+    # (ConditionSelf). The checker reads those files again so.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
+    # : (Project, Facts, Array[[Diagnostic, (Call | Read)?]]) -> Array[[Diagnostic, (Call | Read)?]]
+    def without_condition_self: (Project, Facts, Array[[ Diagnostic, (Call | Read)? ]]) -> Array[[ Diagnostic, (Call | Read)? ]]
+
     # How often the tests are read again for a nil that shows only once the
     # one in front of it is ruled out, as in `Order.first.customer.name`. A
     # nil that is left keeps its finding.

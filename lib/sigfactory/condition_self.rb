@@ -29,22 +29,21 @@ module Sigfactory
     REFUSED = /\AType `singleton\((::[^`()]+)\)` does not have method `([^`]+)`/ #: Regexp
     CONDITIONS = %w[if unless].freeze #: Array[String]
 
-    # A lambda: where its body starts and ends, and its lines.
+    # A lambda: where its body starts and ends.
     Condition = Data.define(
       :from, #: Integer
-      :to, #: Integer
-      :lines #: Range[Integer]
+      :to #: Integer
     )
 
     # @rbs @text: String
     # @rbs @found: Array[[Condition, String, Array[Diagnostic]]]
 
     # @rbs diagnostic: Diagnostic
-    # @rbs controllers: Set[String]
+    # @rbs controllers: Set[String] -- each with `::` in front
     #: (Diagnostic, Set[String]) -> bool
     def self.may?(diagnostic, controllers)
       owner = REFUSED.match(diagnostic.message)&.[](1) or return false
-      controllers.include?(owner.delete_prefix("::"))
+      controllers.include?(owner)
     end
 
     # refused holds the diagnostics that may stand on it, all of this text.
@@ -127,7 +126,7 @@ module Sigfactory
       held = node.is_a?(Prism::CallNode) && node.receiver.nil? && %i[proc lambda].include?(node.name) ? node.block : node
       return unless (held.is_a?(Prism::LambdaNode) || held.is_a?(Prism::BlockNode)) && held.parameters.nil? && held.body
 
-      Condition.new(from: held.opening_loc.end_offset, to: held.closing_loc.start_offset, lines: held.location.start_line..held.location.end_line)
+      Condition.new(from: held.opening_loc.end_offset, to: held.closing_loc.start_offset)
     end
   end
 end

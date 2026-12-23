@@ -21,6 +21,30 @@ class TestNilsTest < Minitest::Test
     assert_nil written("orders.first.total", [1, 13, "size"])
   end
 
+  # The checker's second reading brings a refusal on the line `now`. The first
+  # call's own stays where its value may reach that line.
+  def gone?(text, now:)
+    row = ->(line, name) do
+      Sigfactory::Diagnostic.new(path: "test/a.rb", line:, column: text.lines[line - 1].index(".#{name}") + 1, severity: "error", id: "Ruby::NoMethod",
+                                 message: "Type `(::Order | nil)` does not have method `#{name}`", model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil)
+    end
+    first = row.call(text.lines.index { _1.include?(".first") } + 1, "first")
+    Sigfactory::TestNils.new(text, [first]).gone([first], [row.call(now, "now")]) == [first]
+  end
+
+  def test_a_new_refusal_keeps_the_ones_whose_value_may_reach_it
+    assert gone?("if a.first\n  1\nend\nb.now\n", now: 4)
+    assert gone?("a.first\nb.now\n", now: 2)
+    assert gone?("def x\n  b.now\n  put(a.first)\n  3\nend\n", now: 2)
+    refute gone?("b = a.first\nb.now\n", now: 2)
+    refute gone?("if (b = a.first)\n  b.now\nend\n", now: 2)
+    refute gone?("a.first.now\nc\n", now: 1)
+    refute gone?("c = if d\n  a.first\nend\nc.now\n", now: 4)
+    refute gone?("d do\n  b.now\n  a.first\nend\n", now: 2)
+    refute gone?("a.first => b\nb.now\n", now: 2)
+    refute gone?("[a.first, (b = 1)]\nb.now\n", now: 2)
+  end
+
   def test_which_refusals_a_test_answers_for
     may = lambda do |message, path = "test/models/order_test.rb"|
       Sigfactory::TestNils.may?(Sigfactory::Diagnostic.new(path:, line: 1, column: 0, severity: "error", id: "Ruby::NoMethod", message:, model: nil, kind: nil, name: nil, nil_read: nil, suggestion: nil))

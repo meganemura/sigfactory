@@ -59,8 +59,8 @@ module Sigfactory
     def written: () -> String?
 
     # The refusals that the checker takes back once it reads that text. One
-    # stays where the text brings another refusal into the block or def around
-    # it: the checker gives a refused call no type, so in
+    # stays where the text brings another refusal into what its value reaches,
+    # the block or def around it at the most: the checker gives a refused call no type, so in
     # `orders.first.customer.nmae` the nil is all it speaks of. The caller
     # writes the text again for each nil it brings, and gives what is left in
     # the end.
@@ -76,12 +76,21 @@ module Sigfactory
     # : (Diagnostic) -> String
     def name: (Diagnostic) -> String
 
-    # Each call on a value, with the innermost block or def, or else the file,
-    # around it.
+    # Each call on a value, with the code that its value reaches: the
+    # statement or the condition it is in where that keeps it (`kept?`), else
+    # the innermost block or def, or else the file, around it.
     # @rbs node: Prism::Node
     # @rbs scope: Prism::Node?
+    # @rbs held: Prism::Node?
     # @rbs &block: (Prism::CallNode, Prism::Node, Prism::Node) -> void
-    # : (Prism::Node, Prism::Node?) { (Prism::CallNode, Prism::Node, Prism::Node) -> void } -> void
-    def find: (Prism::Node, Prism::Node?) { (Prism::CallNode, Prism::Node, Prism::Node) -> void } -> void
+    # : (Prism::Node, Prism::Node?, Prism::Node?) { (Prism::CallNode, Prism::Node, Prism::Node) -> void } -> void
+    def find: (Prism::Node, Prism::Node?, Prism::Node?) { (Prism::CallNode, Prism::Node, Prism::Node) -> void } -> void
+
+    # Whether the code writes nothing that other code reads, so a value in it
+    # goes nowhere else. The last statement of a body gives its value on, and
+    # is not asked about.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def kept?: (Prism::Node) -> bool
   end
 end
