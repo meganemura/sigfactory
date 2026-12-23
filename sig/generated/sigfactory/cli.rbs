@@ -95,6 +95,18 @@ module Sigfactory
     # : (Project, Facts?) -> bool
     def read_as: (Project, Facts?) -> bool
 
+    # The project as the checker reads it with nothing of sigfactory's but
+    # the signatures: the Steepfile's own files, with no note in them, and
+    # the standard libraries that `sigfactory init` says to name there.
+    # @rbs facts: Facts
+    # : (Facts) -> Project
+    def by_itself: (Facts) -> Project
+
+    # The standard libraries the app can call that the signatures need.
+    # @rbs facts: Facts?
+    # : (Facts?) -> Array[String]
+    def loaded_libraries: (Facts?) -> Array[String]
+
     # @rbs project: Project
     # @rbs declared: Declarations
     # : (Project, Declarations) -> Facts

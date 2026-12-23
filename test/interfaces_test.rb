@@ -175,6 +175,29 @@ class InterfacesTest < Minitest::Test
                   handed.with(arguments: [%w[lvar untyped], ["int", "::Integer"]], keywords: { "to" => "untyped", "of" => "::String" }), call(8)], found
   end
 
+  # Whether a call with a block, reached by this method, surely runs it once.
+  def once?(name, reached, text = "")
+    found = Interfaces.once([call(1, name, reached)], { "c.rb" => "row.#{name} { 1 }\n", "a.rb" => text })
+    found.call("c.rb", Prism.parse("row.#{name} { 1 }\n").value.statements.body.fetch(0))
+  end
+
+  def test_a_block_runs_once_where_the_checker_names_ruby_or_rails
+    { "tap" => "::Kernel#tap", "then" => "::Kernel#then", "synchronize" => "::Monitor#synchronize", "transaction" => "::ActiveRecord::Transactions::ClassMethods#transaction" }.each do |name, reached|
+      assert once?(name, reached), name
+      refute once?(name, "::Gem##{name}"), name
+      refute once?(name, reached, "class A\n  def #{name} = 1\nend\n"), name
+    end
+    refute once?("each", "::Array#each")
+  end
+
+  # A transaction takes a Rollback from its block without a word, so each
+  # one has to be raised where Needs reads it.
+  def test_a_rollback_that_is_out_of_sight_takes_the_transaction_away
+    transaction = ->(text) { once?("transaction", "::ActiveRecord::Transactions#transaction", text) }
+    assert transaction.call("def a = Order.transaction { raise ActiveRecord::Rollback if b }\n")
+    ["def b = raise(ActiveRecord::Rollback)\n", "def a\n  Order.transaction { b(ActiveRecord::Rollback) }\nend\n", "STOP = ActiveRecord::Rollback\n", "x = \"ActiveRecord::Rollback\"\n"].each { refute transaction.call(_1), _1 }
+  end
+
   def loose(text, names, lineage = []) = Interfaces.loose({ "a.rb" => text }).then { |given| names.select { given.call(_1, lineage) } }
 
   def test_a_name_that_an_object_may_answer_on_its_own_is_loose

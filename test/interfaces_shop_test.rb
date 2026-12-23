@@ -35,6 +35,10 @@ class InterfacesShopTest < Minitest::Test
 
       def note(person) = GreetingNote.new(person)
 
+      def signed(person) = Customer.transaction { person.name }
+
+      def titled(person, long) = long ? person.name + person.title : person.name
+
       def words(text)
         text.upcase + text.strip
       end
@@ -113,9 +117,11 @@ class InterfacesShopTest < Minitest::Test
         # through opening, and nothing is said of guess, whose caller may
         # pass nil, of some, which asks only on one way, and of saved, which
         # takes the exception. note hands its value to an initialize, and
-        # card to a new that never runs one.
+        # card to a new that never runs one. signed asks in a block that runs
+        # once. titled asks for a title on one way, which plain Steep refuses
+        # on an interface without it.
         assert_equal({ "card" => "untyped person", "closing" => "::Sigfactory::_Needs_name person", "guess" => "untyped person", "heading" => "::Sigfactory::_Needs_name person",
-                       "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "saved" => "untyped person", "some" => "untyped person, untyped short",
+                       "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "saved" => "untyped person", "signed" => "::Sigfactory::_Needs_name person", "some" => "untyped person, untyped short", "titled" => "untyped person, untyped long",
                        "words" => "::Sigfactory::_Needs_strip_and_upcase text" }, greeting(dir))
         needs = File.read(File.join(dir, "sig/sigfactory/_needs.rbs"))
         assert_includes needs, "  interface _Needs_strip_and_upcase\n    def strip: (?) -> untyped\n    def upcase: (?) -> untyped\n  end\n"
@@ -124,11 +130,19 @@ class InterfacesShopTest < Minitest::Test
         assert_equal ["app/models/greeting_start.rb:4:40: [error] Cannot pass a value of type `(::Order & ::Order::_Unsaved)` as an argument of type `::Sigfactory::_Needs_name`"], lines(after)
         assert_equal before.lines.sort, (after.lines - lines(after).map { "#{_1}\n" }).sort
 
+        # The checker by itself reads what is written in the same way.
+        itself = Sigfactory::Project.open(dir)
+        itself.reading(Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).libraries.loaded.select { Sigfactory::Signatures::STANDARD_LIBRARIES.include?(_1) })
+        said = itself.diagnostics(every: true).map(&:first)
+        assert_empty said.map(&:message).grep(/stopped/)
+        assert_equal [["app/models/greeting_start.rb", 4]], said.select { _1.message.include?("_Needs_") }.map { [_1.path, _1.line] }
+
         rows = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::RESULTS))).fetch("interfaces").select { _1.fetch("owner") == "::Greeting" }.to_h { [_1.fetch("method"), _1] }
         assert_equal ["name"], rows.fetch("heading").fetch("asks")
         assert_equal ["nil"], rows.fetch("opening").fetch("passes")
         assert_equal "the value passed at app/models/greeting_start.rb:10 may have what the body asks for, though its type does not show it", rows.fetch("guess").fetch("reason")
         assert_equal "no method is called on it on every way through the body", rows.fetch("saved").fetch("reason")
+        assert_match(%r{\Athe body also uses it, at app/models/greeting.rb:\d+, in a way}, rows.fetch("titled").fetch("reason"))
       end
 
       # The switch is part of the key of what is kept, so turning it off

@@ -165,24 +165,26 @@ module Sigfactory
 end
 ```
 
-The interface is a demand on the callers: a value that has no `name` makes `heading` raise. `Greeting.new.heading(Order.new)` is refused with ``Cannot pass a value of type `(::Order & ::Order::_Unsaved)` as an argument of type `::Sigfactory::_Needs_name` ``. It names no class and says nothing of what `person` is, so no other value gains a type from it: its methods take any arguments and return `untyped`, and the body reads the parameter as untyped, as before.
+The interface is a demand on the callers: a value that has no `name` makes `heading` raise. `Greeting.new.heading(Order.new)` is refused with ``Cannot pass a value of type `(::Order & ::Order::_Unsaved)` as an argument of type `::Sigfactory::_Needs_name` ``. It names no class and says nothing of what `person` is, and its methods take any arguments and return `untyped`, so no other value gains a type from it.
 
-- A method counts only where every run of the body that ends without an exception calls it on the value that was passed. A call in one branch, in a block, in the right side of `||=`, or under a `rescue` does not count, and nothing does after the parameter may hold another value.
+- A method counts only where every run of the body that ends without an exception calls it on the value that was passed. A call in one branch, in the right side of `||=`, or under a `rescue` does not count, and nothing does after the parameter may hold another value. A call in a block counts only where Ruby or Rails runs the block one time before it returns: `tap`, `then`, `yield_self`, `Mutex#synchronize`, and Active Record's `transaction`.
 - `nil` and `false` are followed on their own. Where the body takes `nil`, as `opening` does, the type takes it too.
 - A parameter that the body only hands on to another method of the app needs what that method needs.
-- A method that every object answers, such as `to_s`, is left out. A parameter that is left with no method stays `untyped`: `top` would hold for it and say nothing.
+- A method that every object answers, such as `to_s`, is left out. A parameter that is left with no method stays `untyped`: `top` would hold for it and say nothing. Where the body calls such a method beside the ones it needs, the type is `(::Sigfactory::_Needs_name & ::Object)`.
+- The body has to be right with the type as it stands. Where it asks more of the value on some ways, as in `person.name` and then `person.email if detailed`, the interface would make the checker refuse `person.email`, so the parameter stays `untyped`. Plain `steep check`, which reads these signatures without sigfactory, gives no new line in a body either.
 - The method must be one whose text settles what runs. Where something may define another method of its name, its parameters stay `untyped`, and where a method above or below it may answer, the interface holds only what all of them need.
 
 The callers have the last word. sigfactory checks the code without the interfaces and with them, and each line that is new has to be a call that surely raises when it runs. That takes all of these:
 
 - The value is `nil`, `true`, or `false`, or its class is the app's own, with no class below it and none of a library above it but `ActiveRecord::Base`. One that may be `nil` and may be an object is not sure.
+- The value is written at the call as a literal, `self`, an instance variable, `Order.new`, a call of the app's own method, or a local that holds only these. An element of a list or a hash is not sure, since the checker keeps the type it was written with.
 - Nothing in the code may give the value a method that the body asks for in a way the signatures do not show, such as `def row.name`, an `extend` while the code runs, or a `method_missing`.
 - The body calls the method before anything else, so nothing ends the run ahead of it.
-- The call is not in a test, under a `rescue` or an `ensure` that calls something, in a block of anything but Ruby's own iterators, or of a mail or a job, which run later.
+- The call is not in a test, under a `rescue` or an `ensure` that calls something, in a block of anything but the iterators of Ruby's own collections and of a relation, or of a mail or a job, which run later.
 
-Where one of these is missing, the interface goes and the parameter is `untyped` again. So a run of `sigfactory check` with the switch on reports such calls and nothing else that is new.
+Where one of these is missing, the interface goes and the parameter is `untyped` again. So a run of `sigfactory check` with the switch on reports such calls and nothing else that is new. The signatures are also checked by themselves, as plain `steep check` reads them, and a line that only this check gives takes the interface away.
 
-`.sigfactory/results.json` lists each parameter under `interfaces`, with the methods it needs or the reason it has none. `sigfactory untyped` and `sigfactory stats` still count these parameters with no class.
+`.sigfactory/results.json` lists each parameter under `interfaces`, with the methods it needs or the reason it has none. `sigfactory untyped` still lists these parameters, since no class is known, and `sigfactory stats` counts the calls on them on a line of their own (`interface only`), not as typed.
 
 ### Tests and other non-autoloaded code
 

@@ -235,7 +235,7 @@ module Sigfactory
       templates = facts.check_templates ? Templates.read(facts, @workspace.contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
       done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain|
         # What the checker says when it reads the signatures by itself.
-        next Project.open(@workspace.root).diagnostics(every: true).map(&:first) if plain
+        next by_itself(facts).diagnostics(every: true).map(&:first) if plain
 
         project.templating(templates) if facts.check_templates
         note_code(project, facts, declared, sources, tried)
@@ -309,7 +309,7 @@ module Sigfactory
     #: (Project, Facts?) -> bool
     def read_as(project, facts)
       added = project.added_libraries
-      project.reading((facts&.libraries&.loaded || []).select { Signatures::STANDARD_LIBRARIES.include?(_1) })
+      project.reading(loaded_libraries(facts))
       tests = project.checking_tests(facts&.check_tests || false, apart: facts&.test_patches&.any? || false)
       db = project.checking_db(facts&.check_db || false)
       scripts = project.checking_scripts(facts&.check_scripts || false, tasks: facts&.check_tasks || false, config: facts&.check_config || false)
@@ -319,6 +319,18 @@ module Sigfactory
       project.running(facts&.file_owners || {})
       project.added_libraries != added || tests || db || scripts
     end
+
+    # The project as the checker reads it with nothing of sigfactory's but
+    # the signatures: the Steepfile's own files, with no note in them, and
+    # the standard libraries that `sigfactory init` says to name there.
+    # @rbs facts: Facts
+    #: (Facts) -> Project
+    def by_itself(facts) = Project.open(@workspace.root).tap { _1.reading(loaded_libraries(facts)) }
+
+    # The standard libraries the app can call that the signatures need.
+    # @rbs facts: Facts?
+    #: (Facts?) -> Array[String]
+    def loaded_libraries(facts) = (facts&.libraries&.loaded || []).select { Signatures::STANDARD_LIBRARIES.include?(_1) }
 
     # @rbs project: Project
     # @rbs declared: Declarations

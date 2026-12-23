@@ -8,7 +8,7 @@ The rule as built, with an example, is in [the signatures](../../docs/signatures
 
 [The goals](../../docs/goals.md#where-types-come-from) say that how a body uses a value never gives a type: `x.downcase` does not make `x` a String.
 The interface does not say what a value is. It says that every run of the method which ends without an exception calls these methods on it, so a value that lacks one of them never comes back from the call.
-Every member returns `untyped` and the body reads the parameter as untyped, so no value gains a type from an interface.
+Every member returns `untyped`, so no value gains a type from an interface.
 Coverage therefore counts these parameters apart from the ones with a class.
 
 ## The rule
@@ -16,14 +16,15 @@ Coverage therefore counts these parameters apart from the ones with a class.
 Let `x` be a required, optional, or keyword parameter of a method that the application defines.
 
 1. **Sure calls.** S holds the methods that all the ways out of the body have called on `x`: the normal end, each `return`, and each `throw`. A way that ends with `raise` asks for nothing. The body is read once for a value, once for nil, and once for false.
-2. **The value that was passed.** A write that may put another value in the name ends the reading. Other uses of `x`, such as storing it, take nothing from S.
+2. **The value that was passed.** A write that may put another value in the name ends the reading. Other uses of `x`, such as storing it, take nothing from S. A block that runs one time before its call returns (`tap`, `then`, `synchronize`, `transaction`) is read as the statements around it, and a `Rollback` raised in a transaction leaves its block and not the method.
 3. **Handed on.** Where `x` is an argument of a call that surely reaches methods of the application, what they all need is needed too. `Klass.new(x)` reaches `initialize` only where the class has Ruby's own `new`.
-4. **S says something.** Methods that every object answers are left out, and with none left there is no interface.
+4. **S says something.** Methods that every object answers are left out, and with none left there is no interface. Where the body calls them beside S, the type is the interface and `Object`.
 5. **All bodies that may answer.** A method above or below counts with its own needs, and a method that something may define again gets none.
 6. **A class wins,** and the interfaces are written after the last round of body inference.
-7. **The callers have the last word.** The code is checked without the interfaces and with them. A new line stays only where the value surely lacks a method, the body asks for it before anything else can end the run, and nothing around the call may take the exception. Any other new line takes the interface away.
+7. **The callers have the last word.** The code is checked without the interfaces and with them. A new line stays only where the value surely lacks a method, the body asks for it before anything else can end the run, and nothing around the call may take the exception. Any other new line takes the interface away. A line in the body of the method itself is such a line, so a body that calls more than S on some way gets no interface. The code is checked twice: as sigfactory reads it, and as plain Steep reads the signatures by themselves.
 
 The first version of the rule asked for more: that each read of `x` be a call of S, and that no caller pass a nil or an empty literal. The seventh condition took their place, since it asks the checker about the callers that exist.
+A later one wrote each parameter over itself, untyped, at the head of its body, so a body could ask for more than its interface held. Only sigfactory's own check read the bodies so: plain Steep then refused 117 calls that were right in the bodies of three of the applications below, and the step went.
 
 ## What a trial gave
 

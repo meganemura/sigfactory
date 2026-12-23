@@ -25,11 +25,12 @@ class NeedsTest < Minitest::Test
     def ! = false
   end
 
-  # The needs of the parameter x of a def m with this body.
-  def needs(body, head: "x, other = nil", reading: :value, place: 0, targets: nil)
+  # The needs of the parameter x of a def m with this body. once names the
+  # calls that run their block one time before they return.
+  def needs(body, head: "x, other = nil", reading: :value, place: 0, targets: nil, once: [])
     text = "class Q\n  def m(#{head})\n#{body.gsub(/^/, "    ")}\n  end\nend\n"
     assert Prism.parse(text).success?, text
-    Needs.new({ "q.rb" => text }, targets || ->(_, _) { [] }).of("::Q#m", place)&.fetch(reading)
+    Needs.new({ "q.rb" => text }, targets || ->(_, _) { [] }, once: ->(_, call) { once.include?(call.name) }).of("::Q#m", place)&.fetch(reading)
   end
 
   # "title" is asked on every way, and first where nothing else ran ahead.
@@ -137,6 +138,27 @@ class NeedsTest < Minitest::Test
     ["finish", "log.close", "yield"].each { assert_equal({ "title" => false }, needs("x.title\nensure\n  #{_1}"), _1) }
     ["throw :done", "Kernel.throw :done, 1", "return 1"].each { assert_empty needs("x.title\nensure\n  #{_1}"), _1 }
     ["throw :done unless other\nx.title", "Kernel.throw :done unless other\nx.title", "-> { throw :done }.call\nx.title"].each { assert_empty needs(_1), _1 }
+  end
+
+  # The block runs as the statements around it do, and what leaves it goes on
+  # after the call.
+  def test_a_block_that_runs_once_is_read
+    { "other.tap { x.title }" => { "title" => false }, "x.tap { x.title }" => { "tap" => true, "title" => true }, "other.tap { |x| x.title }" => {}, "other.tap { next if other; x.title }" => {},
+      "other.tap { x = 7 }\nx.title" => {}, "other.tap { break x.title }" => { "title" => false }, "other.tap { raise ActiveRecord::Rollback if other; x.title }" => {},
+      "other.tap { raise ArgumentError if other; x.title }" => { "title" => false }, "other.tap { return 1 }\nx.title" => {}, "other.tap { [1].each { raise ActiveRecord::Rollback }; x.title }" => {},
+      "other.tap { next }\nx.title" => { "title" => false }, "other&.tap { x.title }" => {} }.each do |body, asked|
+      assert_equal asked, needs(body, once: %i[tap]), body
+    end
+    assert_empty needs("other.tap { x.title }")
+  end
+
+  # Ruby reads the arguments from the left, and the one of the block last.
+  def test_an_argument_that_is_written_over_is_not_handed_on
+    text = "class Q\n  def take(x, y = 1, k: 1) = x.title\n  def m(x, other = nil)\n    BODY\n  end\nend\n"
+    { "take(x)" => { "title" => true }, "take(other, &(other = x))" => {}, "take(x, &(x = nil))" => {}, "take(x, (x = 1))" => {}, "take(x, &other)" => { "title" => false }, "take(x, &:size)" => { "title" => true } }.each do |body, asked|
+      needs = Needs.new({ "q.rb" => text.sub("BODY", body) }, ->(_, call) { ["::Q##{call.name}"] })
+      assert_equal asked, needs.of("::Q#m", 0).fetch(:value), body
+    end
   end
 
   def test_a_method_reached_by_two_defs_asks_what_both_ask
