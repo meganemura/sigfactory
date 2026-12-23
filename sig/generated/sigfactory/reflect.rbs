@@ -2886,10 +2886,12 @@ module Sigfactory
       # The constants of the module with their values, sorted by name,
       # leaving out each one that cannot load: a gem's autoload under a
       # namespace the app opens can require a library the bundle does not
-      # hold, and such a constant is the gem's, not the app's.
+      # hold, and such a constant is the gem's, not the app's. hidden are the
+      # names of private constants to ask it for as well.
       # @rbs mod: untyped
-      # : (untyped) -> Array[[Symbol, untyped]]
-      def loadable: (untyped) -> Array[[ Symbol, untyped ]]
+      # @rbs hidden: Array[Symbol]
+      # : (untyped, ?Array[Symbol]) -> Array[[Symbol, untyped]]
+      def loadable: (untyped, ?Array[Symbol]) -> Array[[ Symbol, untyped ]]
 
       # The value when it is a class or module whose name is the path: not an
       # alias of one named elsewhere. A constant can hold any object, one

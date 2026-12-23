@@ -32,6 +32,8 @@ SHOP = { "write" => {
       MARK = "<b>".html_safe
       LOG = Rails.root.join("log", "a.log")
       LOCK = Mutex.new
+      STOCK = Mutex.new
+      private_constant :STOCK
       ONLY = new
       ODD = OddProbe.new
       SEEN = Set.new
@@ -42,6 +44,7 @@ SHOP = { "write" => {
       def self.mark = MARK
       def self.log = LOG
       def self.lock = LOCK
+      def self.stock = STOCK
       def self.only = ONLY
       def self.odd = ODD
       def self.seen = SEEN
@@ -78,6 +81,7 @@ CASES = [
   ["a safe text", nil, "module ActiveSupport; class SafeBuffer < String; end; end; ActiveSupport::SafeBuffer.new", "MadeProbe.mark"],
   ["a path", nil, "require 'pathname'; Pathname('a')", "MadeProbe.log"],
   ["a lock", nil, "Mutex.new", "MadeProbe.lock"],
+  ["a lock that is private", nil, "Mutex.new", "MadeProbe.stock"],
   ["an object of the class itself", nil, "class MadeProbe; end; MadeProbe.new", "MadeProbe.only"],
   ["a new of its own", nil, ":odd", "MadeProbe.odd"],
   ["a class with type parameters", nil, "Set.new", "MadeProbe.seen"],

@@ -6206,9 +6206,12 @@ def self.check_scripts = @check_scripts
         ask = Kernel.instance_method(:method)
         return none unless around.all? { |mod| (missing = ask.bind_call(mod, :const_missing)).owner.equal?(Module) && missing.source_location.nil? }
 
+        # A module tells no list of its private constants, so the texts give
+        # the names.
+        hidden = Subclasses.texts.flat_map { |text| text.b.scan(/\bprivate_constant\b.*/n).flat_map { |line| line.to_s.scan(/:([A-Z]\w*)/n).flatten.map(&:to_sym) } }.uniq
         found = {} #: Hash[String, [Symbol, String]]
         @read.each do |path, mod|
-          loadable(mod).each do |name, value|
+          loadable(mod, hidden).each do |name, value|
             kind = Kernel.instance_method(:class).bind_call(value)
             next unless PLAIN.include?(kind) || made_plainly?(kind)
             next unless Kernel.instance_method(:singleton_methods).bind_call(value).empty?
@@ -6870,11 +6873,13 @@ def self.check_scripts = @check_scripts
       # The constants of the module with their values, sorted by name,
       # leaving out each one that cannot load: a gem's autoload under a
       # namespace the app opens can require a library the bundle does not
-      # hold, and such a constant is the gem's, not the app's.
+      # hold, and such a constant is the gem's, not the app's. hidden are the
+      # names of private constants to ask it for as well.
       # @rbs mod: untyped
-      #: (untyped) -> Array[[Symbol, untyped]]
-      def loadable(mod)
-        Reflect.ask(mod, :constants, false).sort.filter_map do |name|
+      # @rbs hidden: Array[Symbol]
+      #: (untyped, ?Array[Symbol]) -> Array[[Symbol, untyped]]
+      def loadable(mod, hidden = [])
+        (Reflect.ask(mod, :constants, false) | hidden.select { Reflect.ask(mod, :const_defined?, _1, false) }).sort.filter_map do |name|
           [name, Reflect.ask(mod, :const_get, name, false)]
         rescue StandardError, ScriptError
           nil
