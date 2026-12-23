@@ -1556,8 +1556,9 @@ module Sigfactory
     # gives a wrong type.
     # @rbs unfollowed: Hash[String, Array[Reassigned::Check]]
     # @rbs loose: Hash[String, Array[Reassigned::Check]]
-    # : (Hash[String, Array[Reassigned::Check]], Hash[String, Array[Reassigned::Check]]) -> Hash[[String, Integer], LocalNotes::Wanted]
-    def self.noted_locals: (Hash[String, Array[Reassigned::Check]], Hash[String, Array[Reassigned::Check]]) -> Hash[[ String, Integer ], LocalNotes::Wanted]
+    # @rbs writes: Hash[String, Hash[[Integer, Integer], Reassigned::LocalWrite]]
+    # : (Hash[String, Array[Reassigned::Check]], Hash[String, Array[Reassigned::Check]], ?Hash[String, Hash[[Integer, Integer], Reassigned::LocalWrite]]) -> Hash[[String, Integer], LocalNotes::Wanted]
+    def self.noted_locals: (Hash[String, Array[Reassigned::Check]], Hash[String, Array[Reassigned::Check]], ?Hash[String, Hash[[ Integer, Integer ], Reassigned::LocalWrite]]) -> Hash[[ String, Integer ], LocalNotes::Wanted]
 
     # The defs with a local whose type says self, read in a block that runs
     # on another self (CapturedSelf), each with why, and the lines of the

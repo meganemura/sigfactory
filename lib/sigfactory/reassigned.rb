@@ -448,6 +448,30 @@ end
       end
     end
 
+    # All that a local can hold, as the union of the types of its writes, nil
+    # where the checker typed one not at all or in part, where the shape does
+    # not list each write (check), or where a type is not a class, nil, or
+    # bool: another name may change the members of a list.
+    # @rbs check: Check
+    # @rbs writes: Hash[[Integer, Integer], LocalWrite]
+    #: (Check, Hash[[Integer, Integer], LocalWrite]) -> String?
+    def self.held(check, writes)
+      first = check.first or return nil
+      arms = [first, *check.same, *check.again].flat_map do |place|
+        write = writes[[place.line, place.column]]
+        return nil unless write && write.name == check.name && !write.loose
+
+        members(write.type)
+      end
+      arms.uniq!
+      return nil unless arms.all? { _1.match?(PLAIN_ARM) }
+
+      arms.size == 1 ? arms.first : "(#{arms.sort.join(" | ")})"
+    end
+
+    # A type with no parameter: a class, nil, or bool.
+    PLAIN_ARM = /\A(?:::[A-Z]\w*(?:::[A-Z]\w*)*|nil|bool)\z/ #: Regexp
+
     # The members of a union as the checker prints it, split at the top
     # level only, inside the parentheses Steep puts around a union.
     # @rbs type: String

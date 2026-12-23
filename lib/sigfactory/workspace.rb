@@ -4083,7 +4083,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       project.local_writes(typed).each { (places[_1.path] ||= Set.new) << [_1.line, _1.column] if _1.loose }
       open = found.to_h { |path, each| [path, each.checks.reject { kept.fetch(path, Set.new).include?(_1) }] } #: Hash[String, Array[Reassigned::Check]]
       partly = places.to_h { |path, at| [path, Reassigned.loose(File.read(File.join(@root, path), encoding: "UTF-8"), at).checks] } #: Hash[String, Array[Reassigned::Check]]
-      told = local_notes.take(Workspace.noted_locals(open, partly), project.locals_read)
+      told = local_notes.take(Workspace.noted_locals(open, partly, by_path), project.locals_read)
       defs = [] #: Array[String]
       lines = Set.new #: Set[[String, Integer]]
       reassigned.each do |path, each|
@@ -4117,12 +4117,15 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
     # gives a wrong type.
     # @rbs unfollowed: Hash[String, Array[Reassigned::Check]]
     # @rbs loose: Hash[String, Array[Reassigned::Check]]
-    #: (Hash[String, Array[Reassigned::Check]], Hash[String, Array[Reassigned::Check]]) -> Hash[[String, Integer], LocalNotes::Wanted]
-    def self.noted_locals(unfollowed, loose)
+    # @rbs writes: Hash[String, Hash[[Integer, Integer], Reassigned::LocalWrite]]
+    #: (Hash[String, Array[Reassigned::Check]], Hash[String, Array[Reassigned::Check]], ?Hash[String, Hash[[Integer, Integer], Reassigned::LocalWrite]]) -> Hash[[String, Integer], LocalNotes::Wanted]
+    def self.noted_locals(unfollowed, loose, writes = {})
       rows = [unfollowed, loose].flat_map { |found| found.flat_map { |path, checks| checks.map { [[path, _1.line], _1] } } } #: Array[[[String, Integer], Reassigned::Check]]
-      rows.group_by(&:first).transform_values do |each|
+      rows.group_by(&:first).to_h do |place, each|
         late, other = each.map(&:last).partition(&:late)
-        LocalNotes::Wanted.new(unfollowed: late.to_set { _1.name.to_sym }, loose: other.to_set { _1.name.to_sym })
+        partly = other.to_set { _1.name.to_sym } #: Set[Symbol]
+        types = late.filter_map { |check| (type = Reassigned.held(check, writes.fetch(place[0]) { {} })) && [check.name.to_sym, type] }.to_h #: Hash[Symbol, String]
+        [place, LocalNotes::Wanted.new(unfollowed: late.to_set { _1.name.to_sym }, loose: partly, types: types.reject { |name, _| partly.include?(name) })]
       end
     end
 

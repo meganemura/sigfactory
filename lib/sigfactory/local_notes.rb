@@ -23,23 +23,26 @@ module Sigfactory
     # The locals of one def: the ones written where the checker does not
     # follow, and the ones it follows but types wrong: a target of a multiple
     # assignment, and a write it typed while a part of the value is untyped
-    # (Reassigned).
+    # (Reassigned). types holds, for a local whose every write the checker
+    # typed and that no condition reads, all it can hold.
     Wanted = Data.define(
       :unfollowed, #: Set[Symbol]
-      :loose #: Set[Symbol]
+      :loose, #: Set[Symbol]
+      :types #: Hash[Symbol, String]
     )
 
     # The calls that narrow a local, as the receiver or an argument, though
     # it is untyped.
     CLASS_TESTS = %i[is_a? kind_of? instance_of? nil? ===].freeze #: Array[Symbol]
 
-    # The line for the note of each local, by the first line of the def. A
-    # def that cannot say it for each of its locals is left out.
+    # The line for the note of each local, with the local's name and type, by
+    # the first line of the def. A def that cannot say it for each of its
+    # locals is left out.
     # @rbs text: String
     # @rbs wanted: Hash[Integer, Wanted]
-    #: (String, Hash[Integer, Wanted]) -> Hash[Integer, Hash[Integer, String]]
+    #: (String, Hash[Integer, Wanted]) -> Hash[Integer, Hash[Integer, [String, String]]]
     def self.places(text, wanted)
-      found = {} #: Hash[Integer, Hash[Integer, String]]
+      found = {} #: Hash[Integer, Hash[Integer, [String, String]]]
       return found if wanted.empty?
 
       result = Prism.parse(text)
@@ -60,11 +63,44 @@ module Sigfactory
         # A def is named by its first line, so two on one line are one here.
         next unless node && nodes.size == 1 && sayable?(node, locals)
 
-        names = (locals.unfollowed | locals.loose).map(&:to_s).sort
+        notes = (locals.unfollowed | locals.loose).sort.map do |name|
+          type = locals.types.fetch(name, nil)
+          [name.to_s, type && written_first?(node, name) ? type : "untyped"] #: [String, String]
+        end
         open = open_lines(node, lines)
-        found[line] = open.first(names.size).zip(names).to_h if open.size >= names.size
+        found[line] = open.first(notes.size).zip(notes).to_h if open.size >= notes.size
       end
       found
+    end
+
+    # Whether a write of the local that always runs comes before all else the
+    # def does with it, and the def has one local of the name. Else a read may
+    # find nil, or a block's own local of the name would get the type.
+    # @rbs node: Prism::DefNode
+    # @rbs name: Symbol
+    #: (Prism::DefNode, Symbol) -> bool
+    def self.written_first?(node, name)
+      body = node.body
+      return false unless body.is_a?(Prism::StatementsNode)
+
+      each_node(node.parameters) { |part| return false if parameter(part).include?(name) }
+      each_node(body) do |each|
+        next unless each.is_a?(Prism::BlockNode) || each.is_a?(Prism::LambdaNode)
+
+        each_node(each.parameters) { |part| return false if parameter(part).include?(name) }
+      end
+      first = body.body.find { |statement| names?(statement, name) }
+      first.is_a?(Prism::LocalVariableWriteNode) && first.name == name && !names?(first.value, name)
+    end
+
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool
+    def self.names?(node, name)
+      each_node(node) do |each|
+        return true if each.is_a?(Prism::LocalVariableReadNode) && each.name == name
+      end
+      written(node).any? { _1.name == name }
     end
 
     # The notes of the rounds: what the text the checker read last holds, and
@@ -103,8 +139,7 @@ module Sigfactory
         told = Set.new #: Set[[String, Integer]]
         wanted.group_by { |(path, _), _| path }.each do |path, defs|
           places = LocalNotes.places(@texts.fetch(path), defs.to_h { |(_, line), locals| [line, locals] })
-          places.each do |line, names|
-            notes = names.transform_values { [_1, "untyped"] } #: Hash[Integer, [String, String]]
+          places.each do |line, notes|
             (found[path] ||= {}).merge!(notes)
             told << [path, line] if notes.all? { |at, note| had.dig(path, at) == note }
           end
@@ -124,7 +159,7 @@ module Sigfactory
         @last = now
         wanted.each do |(path, line), locals|
           back = ->(names) { names.select { @gone.include?([path, line, _1]) }.to_set } #: ^(Set[Symbol]) -> Set[Symbol]
-          again = Wanted.new(unfollowed: back.(locals.unfollowed), loose: back.(locals.loose))
+          again = Wanted.new(unfollowed: back.(locals.unfollowed), loose: back.(locals.loose), types: {})
           @kept[[path, line]] = joined(@kept.fetch([path, line], again), again) unless again.unfollowed.empty? && again.loose.empty?
         end
         wanted.merge(@kept) { |_, one, other| joined(one, other) }
@@ -133,7 +168,7 @@ module Sigfactory
       # @rbs one: Wanted
       # @rbs other: Wanted
       #: (Wanted, Wanted) -> Wanted
-      def joined(one, other) = Wanted.new(unfollowed: one.unfollowed | other.unfollowed, loose: one.loose | other.loose)
+      def joined(one, other) = Wanted.new(unfollowed: one.unfollowed | other.unfollowed, loose: one.loose | other.loose, types: other.types.merge(one.types))
     end
 
     # Whether a note on each local makes every read of it untyped, or as

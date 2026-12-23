@@ -18,30 +18,47 @@ module Sigfactory
     # The locals of one def: the ones written where the checker does not
     # follow, and the ones it follows but types wrong: a target of a multiple
     # assignment, and a write it typed while a part of the value is untyped
-    # (Reassigned).
+    # (Reassigned). types holds, for a local whose every write the checker
+    # typed and that no condition reads, all it can hold.
     class Wanted < Data
       attr_reader unfollowed(): Set[Symbol]
 
       attr_reader loose(): Set[Symbol]
 
-      def self.new: (Set[Symbol] unfollowed, Set[Symbol] loose) -> instance
-                  | (unfollowed: Set[Symbol], loose: Set[Symbol]) -> instance
+      attr_reader types(): Hash[Symbol, String]
 
-      def self.members: () -> [ :unfollowed, :loose ]
+      def self.new: (Set[Symbol] unfollowed, Set[Symbol] loose, Hash[Symbol, String] types) -> instance
+                  | (unfollowed: Set[Symbol], loose: Set[Symbol], types: Hash[Symbol, String]) -> instance
 
-      def members: () -> [ :unfollowed, :loose ]
+      def self.members: () -> [ :unfollowed, :loose, :types ]
+
+      def members: () -> [ :unfollowed, :loose, :types ]
     end
 
     # The calls that narrow a local, as the receiver or an argument, though
     # it is untyped.
     CLASS_TESTS: Array[Symbol]
 
-    # The line for the note of each local, by the first line of the def. A
-    # def that cannot say it for each of its locals is left out.
+    # The line for the note of each local, with the local's name and type, by
+    # the first line of the def. A def that cannot say it for each of its
+    # locals is left out.
     # @rbs text: String
     # @rbs wanted: Hash[Integer, Wanted]
-    # : (String, Hash[Integer, Wanted]) -> Hash[Integer, Hash[Integer, String]]
-    def self.places: (String, Hash[Integer, Wanted]) -> Hash[Integer, Hash[Integer, String]]
+    # : (String, Hash[Integer, Wanted]) -> Hash[Integer, Hash[Integer, [String, String]]]
+    def self.places: (String, Hash[Integer, Wanted]) -> Hash[Integer, Hash[Integer, [ String, String ]]]
+
+    # Whether a write of the local that always runs comes before all else the
+    # def does with it, and the def has one local of the name. Else a read may
+    # find nil, or a block's own local of the name would get the type.
+    # @rbs node: Prism::DefNode
+    # @rbs name: Symbol
+    # : (Prism::DefNode, Symbol) -> bool
+    def self.written_first?: (Prism::DefNode, Symbol) -> bool
+
+    # @rbs node: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool
+    def self.names?: (Prism::Node, Symbol) -> bool
 
     # The notes of the rounds: what the text the checker read last holds, and
     # what the next one gets. A local may need its note no more once the rounds

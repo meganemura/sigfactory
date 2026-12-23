@@ -7,7 +7,7 @@ class LocalNotesTest < Minitest::Test
   N = Sigfactory::LocalNotes
 
   def test_the_note_ends_the_first_statement_that_nothing_follows
-    assert_equal({ 2 => { 3 => "x" } }, places(<<~RUBY, "x"))
+    assert_equal({ 2 => { 3 => %w[x untyped] } }, places(<<~RUBY, "x"))
       class A
         def one(items)
           x = nil
@@ -19,7 +19,7 @@ class LocalNotesTest < Minitest::Test
   end
 
   def test_a_line_with_a_comment_a_heredoc_or_an_open_block_takes_none
-    assert_equal({ 1 => { 9 => "x" } }, places(<<~RUBY, "x"))
+    assert_equal({ 1 => { 9 => %w[x untyped] } }, places(<<~RUBY, "x"))
       def one(items)
         x = nil # the last one
         text = <<~TEXT
@@ -35,7 +35,7 @@ class LocalNotesTest < Minitest::Test
   end
 
   def test_two_locals_take_two_lines
-    assert_equal({ 1 => { 2 => "x", 4 => "y" } }, places(<<~RUBY, "y", "x"))
+    assert_equal({ 1 => { 2 => %w[x untyped], 4 => %w[y untyped] } }, places(<<~RUBY, "y", "x"))
       def one(items)
         x = nil
 
@@ -44,29 +44,29 @@ class LocalNotesTest < Minitest::Test
         [x, y]
       end
     RUBY
-    assert_equal({ 1 => { 2 => "x", 1 => "y" } }, places("def one(items)\n  [1].each { |i| x, y = i }\nend\n", "x", "y"))
+    assert_equal({ 1 => { 2 => %w[x untyped], 1 => %w[y untyped] } }, places("def one(items)\n  [1].each { |i| x, y = i }\nend\n", "x", "y"))
     assert_equal({}, places("def one(items) # Reads.\n  [1].each { |i| x, y = i }\nend\n", "x", "y"))
   end
 
   def test_statements_on_one_line_take_one_note_at_its_end
-    assert_equal({ 1 => { 2 => "x" } }, places("def one\n  x = 1; y = 2\n  x\nend\n", "x"))
-    assert_equal({ 1 => { 4 => "x" } }, places("def one\n  x = 1; [1].each do\n    x = 2\n  end\n  x\nend\n", "x"))
+    assert_equal({ 1 => { 2 => %w[x untyped] } }, places("def one\n  x = 1; y = 2\n  x\nend\n", "x"))
+    assert_equal({ 1 => { 4 => %w[x untyped] } }, places("def one\n  x = 1; [1].each do\n    x = 2\n  end\n  x\nend\n", "x"))
   end
 
   def test_a_def_on_one_line_takes_none
     assert_equal({}, places("def one = [1].each { x = 1 }\n", "x"))
     assert_equal({}, places("def one; x = 1; x; end\n", "x"))
     assert_equal({}, places("def one\n  x = 1; x end\n", "x", "y"))
-    assert_equal({ 1 => { 1 => "x" } }, places("def one; x = 1\n  x end\n", "x"))
+    assert_equal({ 1 => { 1 => %w[x untyped] } }, places("def one; x = 1\n  x end\n", "x"))
     assert_equal({}, places("def one; end; def two\n  x = 1\n  x\nend\n", "x"))
   end
 
   # The checker reads the body of a def with an ensure as the ensure's.
   def test_a_rescue_takes_the_note_in_the_body_and_an_ensure_in_its_last_line
-    assert_equal({ 1 => { 2 => "x" } }, places("def one\n  x = 1\n  x\nrescue\n  x\nend\n", "x"))
-    assert_equal({ 1 => { 6 => "x" } }, places("def one\n  x = 1\n  x\nensure\n  puts 1\n  puts 2\nend\n", "x"))
-    assert_equal({ 1 => { 1 => "x" } }, places("def one\n  x = 1\n  x\nensure\nend\n", "x"))
-    assert_equal({ 1 => { 3 => "x" } }, places("def one(\n  a, b\n)\nrescue\n  x = 1\nend\n", "x"))
+    assert_equal({ 1 => { 2 => %w[x untyped] } }, places("def one\n  x = 1\n  x\nrescue\n  x\nend\n", "x"))
+    assert_equal({ 1 => { 6 => %w[x untyped] } }, places("def one\n  x = 1\n  x\nensure\n  puts 1\n  puts 2\nend\n", "x"))
+    assert_equal({ 1 => { 1 => %w[x untyped] } }, places("def one\n  x = 1\n  x\nensure\nend\n", "x"))
+    assert_equal({ 1 => { 3 => %w[x untyped] } }, places("def one(\n  a, b\n)\nrescue\n  x = 1\nend\n", "x"))
   end
 
   def test_a_block_s_parameter_and_the_def_s_block_keep_the_checker_s_type
@@ -75,7 +75,7 @@ class LocalNotesTest < Minitest::Test
       assert_equal({}, places("def one\n  #{code}\n  1\nend\n", loose: ["x"]), code)
     end
     assert_equal({}, places("def one(&x)\n  x = 1\n  x\nend\n", "x"))
-    assert_equal({ 1 => { 2 => "x" } }, places("def one(x, y = 1, *z, k:, **o, &)\n  x = 1\n  x\nend\n", "x"))
+    assert_equal({ 1 => { 2 => %w[x untyped] } }, places("def one(x, y = 1, *z, k:, **o, &)\n  x = 1\n  x\nend\n", "x"))
   end
 
   # Such a parameter is a local of its own, and holds what the checker says.
@@ -122,6 +122,21 @@ class LocalNotesTest < Minitest::Test
     assert_equal({}, places("def one(\n", "x"))
   end
 
+  def test_a_local_written_first_in_the_def_takes_the_type_of_its_writes
+    typed = ->(text) { N.places(text, { 1 => N::Wanted.new(unfollowed: Set[:x], loose: Set.new, types: { x: "(::Integer | nil)" }) }).fetch(1).values.first.last }
+    assert_equal "(::Integer | nil)", typed.("def one\n  y = 2\n  x = nil\n  [1].each { |i| x = i }\n  x\nend\n")
+    [
+      "def one\n  x = nil if two\n  [1].each { |i| x = i }\n  x\nend\n",
+      "def one\n  [1].each { x = 3 }\n  x = nil\n  [1].each { |i| x = i }\n  x\nend\n",
+      "def one\n  x = x\n  [1].each { |i| x = i }\n  x\nend\n",
+      "def one\n  y = (x = nil)\n  [1].each { |i| x = i }\n  x\nend\n",
+      "def one\n  x = nil\n  [1].each { |i| x = i }\n  [2].each { |x| x }\n  x\nend\n",
+      "def one\n  x = nil\n  [1].each { |i| x = i }\n  [2].each { |i; x| x }\n  x\nend\n",
+      "def one(x)\n  x = nil\n  [1].each { |i| x = i }\n  x\nend\n",
+      "def one\n  two\n  x = nil\n  [1].each { |i| x = i }\n  x\nrescue\n  x\nend\n"
+    ].each { |text| assert_equal "untyped", typed.(text), text }
+  end
+
   def test_a_note_holds_from_the_round_that_read_it
     rounds = N::Rounds.new({ "a.rb" => "def one\n  x = 1\n  y = 2\n  [x, y]\nend\n" })
     x = wanted("x")
@@ -153,7 +168,7 @@ class LocalNotesTest < Minitest::Test
 
   private
 
-  def wanted(*unfollowed, loose: []) = N::Wanted.new(unfollowed: unfollowed.to_set(&:to_sym), loose: loose.to_set(&:to_sym))
+  def wanted(*unfollowed, loose: []) = N::Wanted.new(unfollowed: unfollowed.to_set(&:to_sym), loose: loose.to_set(&:to_sym), types: {})
 
   def places(text, *unfollowed, loose: [])
     line = text.lines.index { _1.include?("def one") } + 1

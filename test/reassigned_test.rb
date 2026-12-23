@@ -227,6 +227,30 @@ def test_a_value_built_from_such_a_local_counts_too
     assert_empty followed.("::String", Set[3])
   end
 
+  # All that such a local can hold, where the checker typed each write whole.
+  def test_the_types_of_the_writes_together_are_what_a_local_holds
+    text = <<~RUBY
+      def last(items)
+        found = nil
+        items.each { |item| found = item }
+        found
+      end
+    RUBY
+    check = Sigfactory::Reassigned.scan(text).checks.fetch(0)
+    write = ->(line, column, type, loose = false) { [[line, column], Sigfactory::Reassigned::LocalWrite.new(path: "a.rb", line:, column:, name: "found", type:, loose:)] }
+    held = ->(*writes) { Sigfactory::Reassigned.held(check, writes.to_h) }
+    assert_equal "(::Shop::Item | nil)", held.(write.(2, 2, "nil"), write.(3, 22, "::Shop::Item"))
+    assert_equal "(::Integer | bool | nil)", held.(write.(2, 2, "(::Integer | nil)"), write.(3, 22, "(nil | bool)"))
+    assert_equal "nil", held.(write.(2, 2, "nil"), write.(3, 22, "nil"))
+    assert_nil held.(write.(2, 2, "nil"), write.(3, 22, "untyped"))
+    assert_nil held.(write.(2, 2, "nil"), write.(3, 22, "::Integer", true))
+    assert_nil held.(write.(2, 2, "nil"), write.(3, 22, "::Array[::Integer]"))
+    assert_nil held.(write.(2, 2, "nil"), write.(3, 22, "self"))
+    assert_nil held.(write.(2, 2, "nil"))
+    tested = Sigfactory::Reassigned.scan(text.sub("  found\nend", "  found if found\nend")).checks.fetch(0)
+    assert_nil Sigfactory::Reassigned.held(tested, [write.(2, 2, "nil"), write.(3, 22, "::Integer")].to_h)
+  end
+
   # A target among the writes, or a first write in a block, leaves no
   # first write to settle the local.
   def test_other_shapes_have_no_first_write
