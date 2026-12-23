@@ -669,7 +669,7 @@ module Contracts
                        "which does not say which variable it reads: name the variable with reads:, and the app answers which one its reader reads"
       end
       Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: row.fetch(:shape), type: row.fetch(:type),
-                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, reaches: nil, writers: [], generator: nil,
+                                        defined_by: Sigfactory::TreeDigest.of(node, encoding), statement: text, reads: nil, reaches: nil, writers: row.fetch(:writers), generator: nil,
                                         expands: row[:expands], answered_by: row[:answered_by], by: row.fetch(:by))
 
     end

@@ -297,7 +297,7 @@ def gives(method = nil, type = nil, by: nil, defined_by: nil, shape: nil, reads:
         raise ArgumentError, "gives #{method}: reads: names an instance variable, as \"@_request\"" unless reads.nil? || (reads.is_a?(String) && reads.match?(/\A@[a-z_]\w*\z/))
         raise ArgumentError, "gives #{method}: a reader has no statement of its own to name, so reads: goes without defined_by: and shape:" if reads && defined_by
         writers = Array(writers)
-        raise ArgumentError, "gives #{method}: writers: names the public methods in by: that write the variable, so it goes with reads:, keeps:, through:, or generator:" if writers.any? && reads.nil? && keeps.nil? && through.nil? && generator.nil?
+        raise ArgumentError, "gives #{method}: writers: names the public methods in by: that write the variable, so it goes with reads:, keeps:, through:, or generator:, or the writer that the statement of defined_by: makes beside the reader" if writers.any? && [reads, keeps, through, generator].none? && (defined_by.nil? || writers != ["#{method.split("#", 2).last}="])
         accessor = keeps && !keeps.include?("%{") ? "#{keeps.delete_prefix('@')}=" : nil
         # With through:, writers: keeps some of the reader's, which the builder
         # checks against the reader's row (Shipped.through).

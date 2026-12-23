@@ -155,6 +155,7 @@ gives "ActionController::Metal#headers", HEADERS, by: ["ActionDispatch::Response
 ```
 
 The builder finds the statement once in the files the contract stands on and keeps its digest. The type then stands in an application only while the line Ruby names as the method's source location holds a statement with that digest, and a type of a def only while that line is a def. `shape:` is what the untyped skeleton writes for the method, since no def gives it.
+Where the statement makes a writer beside the reader, as `mattr_accessor` does, name it in `writers:`, so a call of it in the app takes the type away.
 The digest holds what a `delegate` statement says, and `Module#delegate` with the `Delegation.generate` it calls makes the method from it, so the builder refuses a `delegate` statement whose `by:` leaves out either; the contract stands on `lib/active_support/core_ext/module/delegation.rb` and `lib/active_support/delegation.rb` with a marker in each body.
 
 A method that a library makes from text it evaluates in a batch has no def either, and Ruby names a line that is in none. Name what its compiled code may call on self, with a template for the names:
