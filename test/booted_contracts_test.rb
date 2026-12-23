@@ -202,7 +202,7 @@ class BootedContractsTest < Minitest::Test
       RUBY
       Probe.write(dir, "app/services/path_probe.rb", PROBE)
       contracts = [mailers(dir)]
-      # The copy holds the committed facts, which no file that sigfactory
+      # The copy holds the shop's facts, which no file that sigfactory
       # watches has changed since: read the app again.
       assert_equal 0, Shop.sigfactory(dir, "facts", contracts: contracts).first
       assert_equal 0, Shop.sigfactory(dir, "rbs", contracts: contracts).first
@@ -924,12 +924,14 @@ end
     assert_equal 105, forwarded.size
     assert_empty %w[monday? beginning_of_day all_day next_occurring round] - forwarded
     assert_empty %w[hour zone advance no_such_thing] & forwarded
-    assert_equal({ "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "default_time_zone" => [{}], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
+    assert_equal({ "attachment_names" => [], "configured_application" => [], "controller_renders" => [], "current_time" => [{}], "default_time_zone" => [{}], "delegated_types" => [], "devise_mappings" => [], "factory_attributes" => [], "factory_called_back" => [], "factory_called_back_traited" => [], "factory_saved" => [], "factory_saved_traited" => [],
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
-                   "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [], "whole_responses" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods"))
-    assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, Shop.facts.typed_methods.map { [_1.owner, _1.name] }.sort
-    assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop::DIR, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
+                   "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "unsettled_fixture_sets" => [], "whole_responses" => [{}], "zoned_times" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods"))
+    defined, ran = Shop.facts.typed_methods.partition { !Sigfactory::Facts::RUNS.include?(_1.defined_as) }.map { |rows| rows.map { [_1.owner, _1.name] }.sort }
+    assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, defined
+    assert_equal C.core(C.shipped), ran
+    assert_equal Sigfactory::Facts::FORMAT, JSON.parse(File.read(File.join(Shop.dir, Sigfactory::Workspace::FACTS))).fetch("sigfactory")
   end
 
   # The count of rows update_all and delete_all give is the adapter's, so
@@ -968,9 +970,11 @@ end
       assert_includes File.read(File.join(dir, "sig/sigfactory/active_support/time_zone.rbs")), "def now: () -> ::ActiveSupport::TimeWithZone" if File.exist?(File.join(dir, "sig/sigfactory/active_support/time_zone.rbs"))
       # The zoned time of a column is no value of Time.current, so what it
       # answers does not wait for the default zone.
-      assert_includes File.read(File.join(dir, ZONED)), "  def monday?: #{FORWARDED}\n"
+      zoned = File.read(File.join(dir, ZONED))
+      assert_includes zoned, "  def monday?: #{FORWARDED}\n"
+      assert_includes zoned, "  def hour: () -> ::Integer\n"
       _, out, = Shop.sigfactory(dir, "untyped", "--all")
-      assert_includes out, "Time method self.current: sigfactory types it by the default zone the app boots with, and here Time.zone_default holds no time zone, or a class inherits from Time or a text writes the zone past Time.zone=, so it stays untyped\n"
+      assert_includes out, "Time method self.current: sigfactory types it by the default zone the app boots with, and here Time.zone_default holds no time zone, or a class below Time answers current itself or a text writes the zone past Time.zone=, so it stays untyped\n"
     end
   end
 
@@ -978,7 +982,7 @@ end
   FORWARDED = "(*untyped, **untyped) ?{ (*untyped, **untyped) -> untyped } -> untyped"
   # The calls a zoned time answers: Active Support's calculations and
   # Ruby's own round through method_missing, a method the app adds to Time,
-  # and hour, which the class defines.
+  # and hour, which the class defines and a contract types.
   ZONED_CALLS = <<~RUBY
     class PickupTimes
       def slots

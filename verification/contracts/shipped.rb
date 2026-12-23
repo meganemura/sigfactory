@@ -56,6 +56,7 @@ module Contracts
 
       given = {}
       throughs = {}
+      values = Set.new
       contracts = Contracts.all(root).flat_map do |folder|
         rows = folder.implementation.gives
         next [] if rows.empty? && folder.implementation.guards.empty?
@@ -72,6 +73,7 @@ module Contracts
 
           given[label] = folder.name
           throughs[method] = [row[:through], row.fetch(:writers)] if row[:through]
+          values << method if row.fetch(:library_value, false)
           type(folder, row)
           # Ruby's own reader has no body to read. Its row says which variable it
           # reads, and the method that names it falls with it in an app.
@@ -82,12 +84,19 @@ module Contracts
           typed = members&.fetch(label) do
             raise Refused, "the committed file has no member of #{label}: run `#{COMMAND}`"
           end&.with(type: row.fetch(:type), by: row.fetch(:by))
+          unless members
+            row.fetch(:variables, []).each do |variable|
+              missing = assigning(folder, row.fetch(:method).split("#", 2).first, variable, lock, cache).keys - row.fetch(:by)
+              raise Refused, "#{folder.name} gives #{label}, which reads #{variable}, and by: leaves out #{missing.join(", ")}, which writes it" unless missing.empty?
+            end
+          end
           typed ||= if row[:generator]
                       generated(folder, row, reviewed, cache)
                     else
                       member(folder, row, sources ||= locked(folder, lock, cache, reviewed), lock, cache)
                     end
-          typed = typed.with(calls: row.fetch(:calls, []), closed: row.fetch(:closed, false), makes: row.fetch(:makes, []))
+          typed = typed.with(calls: row.fetch(:calls, []), closed: row.fetch(:closed, false), makes: row.fetch(:makes, []),
+                             core: row.fetch(:core, []), core_as: row.fetch(:core_as, {}), variables: row.fetch(:variables, []), alias_of: row[:alias_of])
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: #{label}", premises:, typed: [typed], guards: [], assumed: assumed(folder) + row.fetch(:assumes, []))
         end
       end
@@ -227,7 +236,7 @@ module Contracts
           Sigfactory::Contracts::Contract.new(name: "#{folder.gem}/#{folder.name}: answers #{method}", premises:, typed: [], guards: [], assumed: assumed(folder), answered: [answered])
         end
       end
-      Sigfactory::Contracts.dump(resting(through(contracts, throughs)))
+      Sigfactory::Contracts.dump(resting(through(contracts, throughs), values))
     end
 
     # A member that reads its variable through a reader gets the reader's
@@ -257,11 +266,12 @@ module Contracts
     # The contracts, each that rests on a value a library holds with the
     # premise such types share. One rests on it where it reads the variable,
     # where a class that a library's constant holds makes its value (makes),
+    # where its row says so (values, the methods with library_value:),
     # where its guard keeps the value in one, and where its type or its guard
     # reads through a method that does, however far.
-    def self.resting(contracts)
+    def self.resting(contracts, values = Set.new)
       members = contracts.flat_map(&:typed)
-      held = members.select { _1.reads || _1.reaches || _1.makes.any? }.to_set(&:method_name)
+      held = members.select { _1.reads || _1.reaches || _1.makes.any? || values.include?(_1.method_name) }.to_set(&:method_name)
       nil while members.any? { |member| member.by.any? { held.include?(_1) } && held.add?(member.method_name) }
       contracts.map do |contract|
         rests = contract.typed.any? { held.include?(_1.method_name) } || contract.guards.any? { _1.kept || held.include?("#{_1.owner}##{_1.reader}") }
@@ -472,6 +482,9 @@ module Contracts
         files.each do |path, markers|
           markers.each do |marker|
             paths = marker.is_a?(Array) && marker.first.is_a?(Array) ? marker.map { named.(_1) } : [named.(Array(marker))]
+            # A line of no method, such as a loop that makes the methods,
+            # stands for a lock that lacks the def.
+            paths << [] if Array(marker).any? { _1.is_a?(String) && named.([_1]).empty? }
             paths.reduce(:&).each { always << "#{path} #{_1}" }
             paths.flatten.each { some << "#{path} #{_1}" }
           end
@@ -556,7 +569,9 @@ module Contracts
       answered_by = row[:answered_by]
       written_in = answered_by || owner.delete_suffix("::<<self")
       singleton = !answered_by && written_in != owner
-      held = "#{answered_by ? "#{answered_by}##{name}" : method}@0"
+      # An alias runs the def it names, whose parameters it takes.
+      name = row[:alias_of] || name
+      held = "#{answered_by || owner}##{name}@0"
       # `def self.name` keys its body `Owner.name`, and a def in
       # `class << self` keys it `Owner::<<self#name`: both are the method.
       bodies = [held, *("#{written_in}.#{name}@0" if singleton)]
@@ -588,7 +603,7 @@ module Contracts
         made = sources.fetch([gem, path]).match?(/^\s*attr_(?:writer|accessor)\b[^\n]*:#{Regexp.escape(writer.delete_suffix('='))}\b/)
         raise Refused, "#{folder.name} gives #{method} with the writer #{writer}, and #{path} has no attr_writer or attr_accessor that makes it" unless made
       end
-      Sigfactory::Contracts::Member.new(owner:, name:, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
+      Sigfactory::Contracts::Member.new(owner:, name: method.split("#", 2).last, gem:, path:, shape: Sigfactory::Signatures.parameters(written.parameters), type: row.fetch(:type),
                                         defined_by: nil, statement: nil, reads: nil, reaches: keeps, writers: row.fetch(:writers), generator: nil, expands: row[:expands],
                                         answered_by:, by: row.fetch(:by), registry: row[:registry])
     end
@@ -694,15 +709,7 @@ module Contracts
     # reader gives. A write outside a def is refused, since no body of it
     # can be read.
     def self.writers(folder, reader, variable, lock, cache)
-      hierarchy = nil
-      found = defs_at(folder, lock, cache, variable, "writes #{variable}") do |tree|
-        written_lines(tree, variable) do |owner|
-          next true unless owner && owner != reader
-
-          hierarchy ||= writer_hierarchy(folder, lock, cache)
-          Sigfactory::Receivers.shared?(hierarchy, reader, owner)
-        end
-      end
+      found = assigning(folder, reader, variable, lock, cache)
       loop do
         reached = found.keys.flat_map do |key|
           owner, method = key.split("#", 2)
@@ -712,6 +719,19 @@ module Contracts
         break found.sort.to_h if added.empty?
 
         found.merge!(added)
+      end
+    end
+
+    # The defs whose own body writes the variable of an object of reader.
+    def self.assigning(folder, reader, variable, lock, cache)
+      hierarchy = nil
+      defs_at(folder, lock, cache, variable, "writes #{variable}") do |tree|
+        written_lines(tree, variable) do |owner|
+          next true unless owner && owner != reader
+
+          hierarchy ||= writer_hierarchy(folder, lock, cache)
+          Sigfactory::Receivers.shared?(hierarchy, reader, owner)
+        end
       end
     end
 

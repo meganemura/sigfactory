@@ -35,6 +35,18 @@ class ReplacedCallsTest < Minitest::Test
     assert_equal [2, 3, 4, 5], lines.map(&:last).sort
   end
 
+  # A body of a class below the type holds the def the same way, whatever
+  # the texts define on the library's own classes.
+  def test_a_call_that_a_class_below_answers_holds_its_def
+    texts = { "a.rb" => BOX }
+    calls = Sigfactory::ReplacedCalls.new(texts, texts, Sigfactory::Receivers.hierarchy(parents: {}, modules: Set.new, mixins: {}), ->(name) { LIBRARY.include?(name) })
+    reasons, lines = calls.affected([call(*COUNT)], below: [["a.rb", 3, "count", "Crate#count"]])
+
+    assert_equal({ ["a.rb", 2] => "Crate#count may answer `count` on line 3 in place of the method the checker reads" }, reasons)
+    assert_equal [2, 3, 4, 5], lines.map(&:last).sort
+    assert_equal [{}, Set.new], calls.affected([call(*COUNT)])
+  end
+
   def test_each_way_that_gives_a_library_object_the_name
     ["class Array\n  alias count size\nend", "Array.define_method(:count) { 7 }", "module M\n  refine(Array) { def count = 7 }\nend",
      "module Loud\n  def count = 7\nend\nArray.prepend(Loud)", "module Loud\n  def count = 7\nend\ndef f(x) = x.extend(Loud)",

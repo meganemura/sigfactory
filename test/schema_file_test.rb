@@ -145,15 +145,14 @@ class SchemaFileTest < Minitest::Test
 
   def in_shop(database: false)
     Dir.mktmpdir do |tmp|
-      dir = Shop.copy(tmp, database: database)
-      FileUtils.rm_f(File.join(dir, Sigfactory::Workspace::FACTS))
-      yield dir
+      yield Shop.copy(tmp, database: database)
     end
   end
 
   def read(dir)
     status, _, err = Shop.sigfactory(dir, "facts")
     assert_equal 0, status, err
+    assert_includes err, "wrote #{Sigfactory::Workspace::FACTS}"
     Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS))
   end
 

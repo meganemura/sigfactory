@@ -70,6 +70,36 @@ class RegistryShapeTest < Minitest::Test
     refute_includes error.message, "RecordEmission.checkOn"
   end
 
+  # The app may define the writer of a column itself, and it then takes what
+  # that method takes, so the keyword of an assignment stays open.
+  def test_a_writer_of_another_method_leaves_its_keyword_open
+    key = "Comment#update"
+    typed = definitions(Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped).files, [key]).fetch(key).fetch(0)
+    name = typed.first[/\?(\w+): ::String/, 1]
+    models = Shop.facts.models.map { |model| model.name == "Comment" ? model.with(replaced: { "#{name}=" => "app/models/comment.rb" }) : model }
+    writer = Observed.new(Shop.facts.with(models:), Shop.declarations, Shop.outlines, C.shipped)
+    files = writer.files
+    open = definitions(files, [key]).fetch(key).fetch(0)
+    assert_includes open.first, "?#{name}: untyped"
+    assert_includes compare(writer).fetch(:verified), key
+
+    altered = files.transform_values do |text|
+      text.match?(/^class ::Comment\b/) ? text.sub(/^(  def update: [^\n]*\?#{name}: )untyped/) { "#{$1}::String" } : text
+    end
+    assert_includes definitions(altered, [key]).fetch(key).fetch(0).first, "?#{name}: ::String"
+    writer.define_singleton_method(:files) { altered }
+    error = assert_raises(RuntimeError) { compare(writer) }
+    assert_includes error.message, "RegistryShape.checkAll"
+  end
+
+  def test_a_method_between_the_attributes_and_their_writers_leaves_the_shape_unclaimed
+    key = "Comment#update"
+    models = Shop.facts.models.map { |model| model.name == "Comment" ? model.with(takers: { "assign_attributes" => "app/models/comment.rb" }) : model }
+    report = compare(Observed.new(Shop.facts.with(models:), Shop.declarations, Shop.outlines, C.shipped))
+    refute_includes report.fetch(:verified), key
+    assert_includes report.fetch(:registry), key
+  end
+
   def test_shop_rejects_changed_registry_shape
     writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped)
     files = writer.files

@@ -1,5 +1,0 @@
-{
- "gem": "platform_agent",
- "version": null,
- "bodies": [{"path":"lib/platform_agent.rb","key":"PlatformAgent#match?@0","digest":null,"state":"missing","detail":"the bundle has no such gem"}]
-}

@@ -143,7 +143,15 @@ module VerifiedGeneration
     def option(value) = value.nil? ? "none" : "some #{value.to_json}"
 
     def candidate(member, premises, originals)
-      a = answers.find { _1.owner == member.owner && _1.name == member.name }
+      a = answers.find { _1.owner == member.owner && _1.name == member.name && !Sigfactory::Facts::RUNS.include?(_1.defined_as) }
+      defined_by = member.defined_by
+      # Outside the formal model: what an alias is another name of, and a
+      # def that this version of the gem writes out where another makes it
+      # in a loop. Lean reads each as a def of the member's own file.
+      if a && a.state == "defined" && (member.alias_of || (a.defined_as == "def" && defined_by && member.by.include?(member.method_name)))
+        a = a.with(gem: member.gem, path: member.path, defined_as: "def", defined_by: nil)
+        defined_by = nil
+      end
       answer = if a
                  "some ⟨#{a.state.to_json}, #{[a.gem, a.path, a.reads, a.defined_as, a.defined_by].map { option(_1) }.join(", ")}⟩"
                else
@@ -159,6 +167,7 @@ module VerifiedGeneration
       # Availability includes lookup checks outside the formal model.
       shape = nil if member.answered_by && a&.ahead&.any? { _1.kind == "class" }
       shape = nil if displaced_call(member, answers, originals)
+      shape = nil if replaced_core(member, answers, originals) || misnamed(member, answers)
       # Something may extend the relation, or it is of a class the type
       # does not name, so the file leaves the name untyped. That refusal is
       # outside the formal model, the same way a displaced lookup is: the
@@ -170,13 +179,15 @@ module VerifiedGeneration
       # And of a method another body answers on one object.
       shape = nil if @written.key?(member.method_name)
       if member.closed
-        names = [member.name, *member.calls.map { _1.split("#", 2).last }]
+        names = [member.name, *(member.calls + member.core).map { _1.split("#", 2).last }]
         shape = nil if names.any? { @written.key?("##{_1}") }
       end
+      # And of a variable that the bodies read beside the one Lean is given.
+      shape = nil if member.variables.any? { @written.key?(_1) }
       shape = nil if member.makes.any? { made_elsewhere(_1, answers) }
       fields = [member.method_name.to_json, member.type.to_json, "[#{premises.join(",")}]",
                 member.gem.to_json, member.path.to_json, option(member.reads), option(member.reaches),
-                member.writers.to_json, option(member.generator), option(member.defined_by),
+                member.writers.to_json, option(member.generator), option(defined_by),
                 member.shape.to_json, option(shape), C.names([member]).to_json, answer, member.partial.to_json]
       "⟨#{fields.join(", ")}⟩"
     end
@@ -295,7 +306,11 @@ module VerifiedGeneration
     # gives them: on unless SIGFACTORY_PERMITTED_PARAMS=0, where a signature
     # declares the class.
     permitted = ENV["SIGFACTORY_PERMITTED_PARAMS"] != "0" && writer.known?(Sigfactory::Signatures::PARAMETERS)
-    "⟨#{table(types)}, #{table(associations)}, #{setters.to_json}, #{permitted}⟩"
+    # A writer that the booted class answers with a method of another's than
+    # Rails, or that the app's own files define, takes what that method takes.
+    reopened = model.replaced.keys + writer.observed_namespace(model.name).defined_methods.reject(&:singleton).map(&:name)
+    reopened = reopened.filter_map { _1[/\A(\w+)=\z/, 1] }.uniq
+    "⟨#{table(types)}, #{table(associations)}, #{setters.to_json}, #{permitted}, #{reopened.to_json}⟩"
   end
 
   def registry_kind(writer, model, name)
@@ -311,6 +326,10 @@ module VerifiedGeneration
       return "updateColumns #{table(types)} #{touch}"
     end
     write = ASSIGNMENTS[name] or return
+    # Where another method than Rails' own hands the attributes on, the
+    # writer gives one open arm, which this rule does not describe.
+    return if %w[assign_attributes _assign_attributes _assign_attribute].any? { model.takers.key?(_1) }
+
     inputs = assignment_inputs(writer, model) or return
     "assignment .#{write} #{inputs}"
   end

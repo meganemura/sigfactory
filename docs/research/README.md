@@ -17,7 +17,7 @@ Start with the [Generate, Verify and Change rule catalog](verification-catalog.m
 - [December](2026-12/) · [20 — When does Ruby still call the reviewed definition?](2026-12/20.md#when-does-ruby-still-call-the-reviewed-definition)
 - [December](2026-12/) · [21 — Which initializer guarantees survive later calls?](2026-12/21.md)
 - [December](2026-12/) · [22 — When does a type have to go, instead of getting one more rule?](2026-12/22.md)
-- [December](2026-12/) · [23 — Which forms of RBS besides a class can close an untyped slot?](2026-12/23.md)
+- [December](2026-12/) · [23 — What can a signature say when the class is not known?](2026-12/23.md)
 
 ## How to add an entry
 

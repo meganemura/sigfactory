@@ -26,6 +26,7 @@ module Sigfactory
     :inputs, #: Inputs
     :route_extensions, #: Array[String]
     :route_helpers, #: Array[String]
+    :route_overrides, #: Hash[String, Array[String]]
     :routes, #: Array[Facts::Route]
     :namespaces, #: Array[Facts::Namespace]
     :constants, #: Array[String]
@@ -53,6 +54,7 @@ module Sigfactory
     :stand_ins, #: Array[String]
     :core_places, #: Facts::CorePlaces?
     :untyped_answers, #: Array[UntypedAnswers::Row]?
+    :nil_answers, #: Array[String]?
     :answers, #: Array[Facts::Answer]
     :infer_types, #: bool
     :check_templates, #: bool
@@ -77,7 +79,7 @@ module Sigfactory
 
   class Facts
     # The facts format. A change that an older sigfactory cannot read raises it.
-    FORMAT = 103 #: Integer
+    FORMAT = 105 #: Integer
 
     # A route either names a call at its source line or says why it cannot.
     Route = Data.define(
@@ -388,7 +390,12 @@ module Sigfactory
     # names such a line, with that def's key (as Bodies writes it) in
     # defined_by,
     # "unread" where the line cannot be read, and "none" where the owner
-    # does not define the name. reads is the instance variable the method
+    # does not define the name. Where a contract asks who answers a method of
+    # one of Ruby's own classes, or an alias (Contracts.core), defined_as is
+    # "ruby" for a method that Ruby itself defines under that name,
+    # "compiled" for another with no file, as a library's alias of `<`, and
+    # "library" for any other, and defined_by is the method that runs, as
+    # `Owner#name` with the name it was defined with. reads is the instance variable the method
     # reads when it is Ruby's own attribute reader, as attr_reader and
     # attr_internal make one, and nil for any other method. parameters
     # are the def's, as Method#parameters gives them, for a class the
@@ -434,7 +441,10 @@ module Sigfactory
 
     TYPED_STATES = %w[absent defined unloaded].freeze #: Array[String]
 
-    DEFINITIONS = %w[def statement generated unread none].freeze #: Array[String]
+    DEFINITIONS = %w[def statement generated unread none ruby compiled library].freeze #: Array[String]
+    # The answers to the question who answers a method, and not what a
+    # class defines (TypedMethod#defined_as).
+    RUNS = %w[ruby compiled library].freeze #: Array[String]
 
     # The keys a value the booted app gave for a template of a contract
     # (Reflect::EXPANSIONS) can fill, each with its form: a scope and a
@@ -966,7 +976,7 @@ end
 
     class Template
       #: () -> Hash[Symbol, untyped]
-      def to_h = super.merge(streamed: streamed&.to_h, unrendered: unrendered&.to_h)
+      def to_h = super().merge(streamed: streamed&.to_h, unrendered: unrendered&.to_h)
 
       # The template as it is where the stream actions render in the view
       # they are called from.
@@ -1028,7 +1038,9 @@ end
       :accessors, #: Array[String]
       :unsaved, #: Unsaved
       :untyped, #: Array[Untyped]
-      :supers #: Hash[String, String]
+      :supers, #: Hash[String, String]
+      :replaced, #: Hash[String, String]
+      :takers #: Hash[String, String]
     )
 
     class Model
@@ -1036,9 +1048,15 @@ end
       # generates for a column ("attribute") or an association
       # ("association"), by name, as the booted class's lookup says. A
       # model built without it, as a test's is, holds none.
-      #: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String]) -> void
+      # replaced: each method Rails makes for a column, an association, or
+      # an enum that the booted class answers with another one, which is not
+      # a def of the model itself, by name, with what defines that one.
+      # takers: each method between the attributes a caller gives and their
+      # writers that is not Rails' and may give the writers something else,
+      # by name (`self.` before a class method), with what defines it.
+      #: (name: String, superclass: String, table: String, primary_key: String | Array[String] | nil, path: String, attributes: Array[Attribute], virtual_attributes: Array[Attribute], aliases: Hash[String, String], associations: Array[Association], enums: Array[Enum], scopes: Array[String], scope_extensions: Array[ScopeExtension], relation_methods: Array[Method], proxy_methods: Array[Method], class_method_owners: Hash[String, MethodOwner], generated_methods: Array[Method], accessors: Array[String], unsaved: Unsaved, untyped: Array[Untyped], ?supers: Hash[String, String], ?replaced: Hash[String, String], ?takers: Hash[String, String]) -> void
       def initialize(name:, superclass:, table:, primary_key:, path:, attributes:, virtual_attributes:, aliases:, associations:, enums:, scopes:, scope_extensions:, relation_methods:, proxy_methods:,
-                     class_method_owners:, generated_methods:, accessors:, unsaved:, untyped:, supers: {})
+                     class_method_owners:, generated_methods:, accessors:, unsaved:, untyped:, supers: {}, replaced: {}, takers: {})
         super
       end
 
@@ -1137,6 +1155,7 @@ end
         inputs: inputs.to_h,
         route_extensions: route_extensions,
         route_helpers: route_helpers,
+        route_overrides: route_overrides,
         routes: routes.map(&:to_h),
         namespaces: namespaces.map { Facts.namespace_value(_1) },
         constants: constants,
@@ -1175,6 +1194,7 @@ end
         stand_ins: stand_ins,
         core_places: core_places&.to_h,
         untyped_answers: untyped_answers&.map(&:to_h),
+        nil_answers: nil_answers,
         views: views.map { { owner: _1.owner, helpers: _1.helpers, helper_methods: _1.helper_methods.map(&:to_json_value) } },
         controllers: controllers.map { _1.to_h.merge(callbacks: _1.callbacks.map(&:to_h), arounds: _1.arounds.map(&:to_h), defined: _1.defined.transform_values(&:to_h)) },
         templates: templates.map(&:to_h),
@@ -1272,6 +1292,7 @@ end
           ),
           route_extensions: each("route_extensions") { _1.as(String) },
           route_helpers: each("route_helpers") { _1.as(String) },
+          route_overrides: fetch("route_overrides", Hash).to_h { |name, held| [name, Reader.new(held, "facts.route_overrides[#{name.inspect}]").as(Array).map { |one| Reader.new(one, "facts.route_overrides[#{name.inspect}]").as(String) }] },
           routes: each("routes") { _1.route },
           namespaces: each("namespaces") { _1.namespace },
           constants: names("constants"),
@@ -1297,6 +1318,7 @@ end
           stand_ins: each("stand_ins") { _1.as(String) },
           core_places: self["core_places"].value.nil? ? nil : self["core_places"].then { |found| CorePlaces.new(asked: found.fetch("asked", String), replaced: found.fetch("replaced", Hash).to_h { |name, _| [name, found["replaced"].names(name)] }) },
           untyped_answers: self["untyped_answers"].value.nil? ? nil : each("untyped_answers") { |row| UntypedAnswers::Row.new(**%i[name owner gives place].to_h { [_1, row.fetch(_1.to_s, String)] }, tops: row.names("tops"), bare: row.names("bare")) },
+          nil_answers: self["nil_answers"].value.nil? ? nil : each("nil_answers") { _1.as(String) },
           views: each("views") { View.new(owner: _1.fetch("owner", String), helpers: _1.each("helpers") { |name| name.as(String) }, helper_methods: _1.each("helper_methods") { |method| method.defined_method }) },
           controllers: each("controllers") { _1.controller },
           templates: each("templates") { _1.template },
@@ -1537,7 +1559,9 @@ end
           accessors: each("accessors") { _1.as(String) },
           unsaved: self["unsaved"].unsaved,
           untyped: each("untyped") { Untyped.new(subject: _1.fetch("subject", String), reason: _1.fetch("reason", String), fix: _1.optional("fix", String), library: nil) },
-          supers: fetch("supers", Hash).to_h { |name, kind| [name, Reader.new(kind, "#{@at}.supers.#{name}").as(String)] }
+          supers: fetch("supers", Hash).to_h { |name, kind| [name, Reader.new(kind, "#{@at}.supers.#{name}").as(String)] },
+          replaced: fetch("replaced", Hash).to_h { |name, by| [name, Reader.new(by, "#{@at}.replaced.#{name}").as(String)] },
+          takers: fetch("takers", Hash).to_h { |name, by| [name, Reader.new(by, "#{@at}.takers.#{name}").as(String)] }
         )
       end
 

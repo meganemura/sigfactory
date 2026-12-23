@@ -28,7 +28,7 @@ It also writes a skeleton of every other class and module the app defines—exac
 
 ## Requirements
 
-Ruby 3.4 or later, and Steep 2.1. sigfactory is tested with Rails 8.1.4.1 and SQLite.
+Ruby 3.4 or later, and Steep 2.2. sigfactory is tested with Rails 8.1.4.1 and SQLite.
 
 sigfactory boots the app with `bin/rails runner` to read its models (`init`, `facts`, and `rbs`, and `check` when the facts are missing or out of date), and reads the tables from `db/schema.rb` or `db/structure.sql`, so with SQLite or PostgreSQL on Rails 8.1 or later the database can stay down. It asks the database only for a table that the file does not settle, such as a view or a column of a type that Active Record does not know. An app that uses another adapter, changes the adapter in a way that may change a column's type, or runs an older Rails needs a database that accepts connections.
 
@@ -53,7 +53,7 @@ sigfactory needs no RBS collection: it generates signatures for Rails and other 
 
 `init` ends with the files to commit: `Steepfile`, `config/sigfactory.rb`, `.sigfactory/`, and `sig/sigfactory/`. In `.sigfactory/`, only the baseline is for git: the facts it reads from the app (`.sigfactory/facts.json` and `.sigfactory/facts/`) can take tens of megabytes, sigfactory makes them again when they are missing, and the `.sigfactory/.gitignore` it writes leaves them out. The signatures in `sig/sigfactory/` are for git, so an editor, a coding agent, and plain Steep read the types with no boot, and a diff shows how a type changed.
 
-In CI, run `RAILS_ENV=development bundle exec sigfactory check --frozen`. It boots the app to read the facts, as the app's tests do, and changes no signature. Boot it in the environment where you run `sigfactory rbs`, which is `development` unless you set another: with `RAILS_ENV=test` an app has other routes and gems, and so other signatures. It exits 2 when the committed signatures are not the ones the app gives now, so a change that needs new signatures fails until someone runs `sigfactory rbs` and commits what it writes. To boot nothing in CI, commit the facts too: remove `/facts.json` and `/facts/` from `.sigfactory/.gitignore`. `check --frozen` then boots the app only when they are out of date. An app that committed its facts before keeps doing so; [the command reference](docs/commands/README.md#facts-in-git) says how to stop.
+In CI, run `RAILS_ENV=development bundle exec sigfactory check --frozen`. It boots the app to read the facts, as the app's tests do, and changes no signature. Boot it in the environment where you run `sigfactory rbs`, which is `development` unless you set another: with `RAILS_ENV=test` an app has other routes and gems, and so other signatures. It exits 2 when the committed signatures are not the ones the app gives now, so a change that needs new signatures fails until someone runs `sigfactory rbs` and commits what it writes. An app that committed its facts with an older sigfactory [takes them out of git once](docs/commands/README.md#facts-in-git).
 
 To set up by hand instead, add a `Steepfile` that reads `sig`, then run `sigfactory rbs` and `sigfactory check`:
 
@@ -227,7 +227,7 @@ Run each command from the app's root. See [Commands](docs/commands/README.md) fo
 
 ## Checking with scarp
 
-[scarp](https://rubygems.org/gems/scarp) is a type checker written in Rust that reports what Steep 2.1 reports. When the `scarp` gem is in the bundle and has a binary for the platform (Apple silicon macOS or glibc Linux), `sigfactory check`, `baseline`, `unchecked`, and `init` use it automatically. A check of the example app took 8.3 s with Steep and 1.2 s with scarp.
+[scarp](https://rubygems.org/gems/scarp) is a type checker written in Rust that reports what Steep 2.2 reports. When the `scarp` gem is in the bundle and has a binary for the platform (Apple silicon macOS or glibc Linux), `sigfactory check`, `baseline`, `unchecked`, and `init` use it automatically. A check of the example app took 8.3 s with Steep and 1.2 s with scarp.
 
 ```ruby
 group :development do
@@ -238,7 +238,7 @@ end
 
 On any other platform, or without the gem, sigfactory uses Steep. `SIGFACTORY_CHECKER=steep` forces Steep, and `SIGFACTORY_CHECKER=scarp` stops if scarp cannot run. Where the two differ, Steep is authoritative.
 
-The `scarp` gem pins one `rbs` version (4.2.0 today), so adding it to the Gemfile can change the app's `rbs` version in `Gemfile.lock`. When `rbs` changes, the next command refreshes `.sigfactory/facts.json` automatically (or run `sigfactory facts`). If `Steepfile` names a standard library that the pinned `rbs` ships no signatures for, sigfactory leaves it out and prints a note; plain Steep stops there, so to run it, remove only those names from the `library` line and keep the others. sigfactory finds scarp only through `require "scarp"` in the bundle, not a `scarp` binary installed outside it, so an app that must stay on another `rbs` version (such as 4.3.0) omits the `scarp` gem and checks with Steep.
+The `scarp` gem pins one `rbs` version (4.3.0 today), so adding it to the Gemfile can change the app's `rbs` version in `Gemfile.lock`. When `rbs` changes, the next command refreshes `.sigfactory/facts.json` automatically (or run `sigfactory facts`). If `Steepfile` names a standard library that the pinned `rbs` ships no signatures for, sigfactory leaves it out and prints a note; plain Steep stops there, so to run it, remove only those names from the `library` line and keep the others. sigfactory finds scarp only through `require "scarp"` in the bundle, not a `scarp` binary installed outside it, so an app that must stay on another `rbs` version (such as 4.3.0) omits the `scarp` gem and checks with Steep.
 
 ## How it works
 

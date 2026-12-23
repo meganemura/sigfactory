@@ -1,5 +1,0 @@
-{
- "gem": "rrrretry",
- "version": null,
- "bodies": [{"path":"lib/rrrretry.rb","key":"Enumerable#retry@0","digest":null,"state":"missing","detail":"the bundle has no such gem"}]
-}

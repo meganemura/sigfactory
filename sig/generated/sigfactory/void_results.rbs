@@ -5,10 +5,9 @@ module Sigfactory
   # reads, out. `-> void` says that much and no more: it names no class, and it
   # takes the place of an untyped result alone.
   #
-  # The rule is an allowlist (SIGFACTORY_VOID_RESULTS=1, off by default),
-  # over each place that names the method, on any receiver. The value is
-  # dropped where the call is a statement with another after it, where it is
-  # what a def gives whose own value is dropped, and where the method is a
+  # The rule is an allowlist over each place that names the method, on any
+  # receiver. The value is dropped where the call is a statement with another
+  # after it, where it is what a def gives whose own value is dropped, and where the method is a
   # plain symbol of a callback macro of Rails. Every other place reads it:
   # a condition, an argument, a variable, the end of a block, a string or a
   # symbol of the name, a template.
@@ -20,16 +19,21 @@ module Sigfactory
   #
   # Rails drops what an action gives, so an action needs no caller, and only
   # the places that can reach it on the controller itself count, since
-  # `create` and `update` are names that every app reads somewhere. It asks
-  # the caller for the methods and for which owners share an object, and
-  # knows Prism and nothing of Steep or files.
+  # `create` and `update` are names that every app reads somewhere. A symbol
+  # of its name is one of those places only where it names a method to a call
+  # (send, delegate, &:show, a macro of its class), or where code sends to
+  # self a name it computes, since `kind: :create` is data. What Active
+  # Record runs of a migration is dropped the same way. It asks the caller
+  # for the methods and for which owners share an object, and knows Prism and nothing of Steep or files.
   class VoidResults
     # A place that names a method. how is "dropped", "read", "given" (it is
-    # what the def at line gives), or "symbol". owner is the class self is
+    # what the def at line gives), or "symbol" (written, with no call that
+    # takes it for a method). owner is the class self is
     # of there, or the one the checker gave the receiver, NONE for a value
     # that is no object of the app's, and ANY where nothing shows it. counts
     # is how many positional arguments the call may pass, nil where that is
-    # not shown, and open says that it reaches no private method.
+    # not shown, keys says that it writes a keyword, and open that it
+    # reaches no private method.
     class Place < Data
       attr_reader name(): String
 
@@ -43,19 +47,22 @@ module Sigfactory
 
       attr_reader counts(): Array[Integer]?
 
+      attr_reader keys(): bool
+
       attr_reader open(): bool
 
-      def self.new: (String name, String how, String path, Integer? line, String? owner, Array[Integer]? counts, bool open) -> instance
-                  | (name: String, how: String, path: String, line: Integer?, owner: String?, counts: Array[Integer]?, open: bool) -> instance
+      def self.new: (String name, String how, String path, Integer? line, String? owner, Array[Integer]? counts, bool keys, bool open) -> instance
+                  | (name: String, how: String, path: String, line: Integer?, owner: String?, counts: Array[Integer]?, keys: bool, open: bool) -> instance
 
-      def self.members: () -> [ :name, :how, :path, :line, :owner, :counts, :open ]
+      def self.members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open ]
 
-      def members: () -> [ :name, :how, :path, :line, :owner, :counts, :open ]
+      def members: () -> [ :name, :how, :path, :line, :owner, :counts, :keys, :open ]
     end
 
     # A method the caller asks about: where its defs open, whether it may be
-    # void as far as its types and its family go, whether it is private, and whether Rails runs it as an action, and inside which
-    # around callbacks.
+    # void as far as its types and its family go, whether it is private, and
+    # whether Rails runs it itself, as an action or a migration, through
+    # which methods of its own, and inside which around callbacks.
     class Asked < Data
       attr_reader owner(): String
 
@@ -69,14 +76,16 @@ module Sigfactory
 
       attr_reader action(): bool
 
+      attr_reader through(): Array[String]
+
       attr_reader arounds(): Array[String]
 
-      def self.new: (String owner, String name, bool singleton, Array[[ String, Integer ]] places, bool hidden, bool action, Array[String] arounds) -> instance
-                  | (owner: String, name: String, singleton: bool, places: Array[[ String, Integer ]], hidden: bool, action: bool, arounds: Array[String]) -> instance
+      def self.new: (String owner, String name, bool singleton, Array[[ String, Integer ]] places, bool hidden, bool action, Array[String] through, Array[String] arounds) -> instance
+                  | (owner: String, name: String, singleton: bool, places: Array[[ String, Integer ]], hidden: bool, action: bool, through: Array[String], arounds: Array[String]) -> instance
 
-      def self.members: () -> [ :owner, :name, :singleton, :places, :hidden, :action, :arounds ]
+      def self.members: () -> [ :owner, :name, :singleton, :places, :hidden, :action, :through, :arounds ]
 
-      def members: () -> [ :owner, :name, :singleton, :places, :hidden, :action, :arounds ]
+      def members: () -> [ :owner, :name, :singleton, :places, :hidden, :action, :through, :arounds ]
     end
 
     # The macros of Rails that run each symbol they take and drop its value,
@@ -97,9 +106,33 @@ module Sigfactory
     # The calls whose first argument names a template or an action.
     RENDERS: Array[String]
 
+    # The macros of actionpack-page_caching and actionpack-action_caching,
+    # which take the names of actions and run none.
+    CACHES: Array[String]
+
+    # The options of a macro that name a method whose value it reads.
+    CONDITIONS: Array[String]
+
     ANY: String
 
     NONE: String
+
+    # What Active Record runs of a migration, each time as a statement.
+    MIGRATES: Array[String]
+
+    MIGRATION: String
+
+    # Rails' own methods that run an action, and a migration. An override in
+    # the app may read what they give.
+    RUNS_ACTION: Array[String]
+
+    RUNS_MIGRATION: Array[String]
+
+    # The calls that take the name of a method.
+    NAMED: Array[String]
+
+    # The calls that run a method by a name, for where the name is computed.
+    SENDS: Array[String]
 
     # More arguments than a call writes.
     MANY: Integer
@@ -139,29 +172,43 @@ module Sigfactory
 
     TOP: Frame
 
-    @above: Hash[String, String?]
-
-    @yields: Hash[String, Array[String]]
-
-    @named: Hash[String, Array[Place]]
-
-    @jobs: Array[String]
-
-    @opened: Hash[[ String, Integer ], Integer]
-
-    @shapes: Hash[[ String, Integer ], Range[Integer]]
-
-    @types: Hash[[ String, Integer, String ], Array[String]]
-
-    @holds: ^(String, String) -> bool
-
-    @texts: Hash[String, String]
-
-    @defined: Set[String]
+    @path: String
 
     @found: Array[Place]
 
-    @path: String
+    @defined: Set[String]
+
+    @texts: Hash[String, String]
+
+    @holds: ^(String, String) -> bool
+
+    @types: Hash[[ String, Integer, String ], Array[String]]
+
+    @shapes: Hash[[ String, Integer ], Range[Integer]]
+
+    @assigned: Set[String]
+
+    @keyed: Set[[ String, Integer ]]
+
+    @opened: Hash[[ String, Integer ], Integer]
+
+    @jobs: Array[String]
+
+    @overrides: Hash[String, Array[[ String?, bool ]]]
+
+    @computing: Hash[String, Array[String]]
+
+    @senders: Hash[String, Array[String]]
+
+    @forwards: bool
+
+    @caches: Set[String]
+
+    @named: Hash[String, Array[Place]]
+
+    @yields: Hash[String, Array[String]]
+
+    @above: Hash[String, String?]
 
     # texts are the app's Ruby, checked or not; pages the Ruby that its
     # templates compile to; words the texts that are not read as code; holds says whether a class of the app
@@ -196,6 +243,13 @@ module Sigfactory
     # @rbs place: Place
     # : (Asked, Place) -> bool
     def takes?: (Asked, Place) -> bool
+
+    # A def with no keywords takes the ones a call writes as one argument more.
+    # @rbs at: [String, Integer]
+    # @rbs counts: Array[Integer]
+    # @rbs keys: bool
+    # : ([String, Integer], Array[Integer], bool) -> bool
+    def fits?: ([ String, Integer ], Array[Integer], bool) -> bool
 
     # How many positional arguments a def takes.
     # @rbs node: Prism::DefNode
@@ -233,24 +287,41 @@ module Sigfactory
     # : (String) -> bool
     def handed?: (String) -> bool
 
-    # The same of an override of Rails' own method that runs an action.
+    # The same of the overrides of Rails' own method that runs an action or
+    # a migration: each has to hand on to Rails, since one that does not may
+    # run the method by any name.
     # @rbs name: String
-    # : (String) -> bool
-    def passed?: (String) -> bool
+    # @rbs method: Asked
+    # @rbs related: ^(String?, String) -> bool
+    # : (String, Asked, ^(String?, String) -> bool) -> bool
+    def passed?: (String, Asked, ^(String?, String) -> bool) -> bool
 
     # @rbs path: String
     # @rbs node: Prism::Node
     # : (String, Prism::Node) -> void
     def defined_in: (String, Prism::Node) -> void
 
+    # Where code runs a method by a name that the text does not spell there:
+    # on self, any symbol of the file may be the name, and in a def, any
+    # that a caller hands it. A send on self runs a method of that class. Also whether a class answers names it does not
+    # define, so that a call on a constant may end at an object.
+    # @rbs path: String
+    # @rbs node: Prism::Node
+    # @rbs name: String? -- of the def around the node
+    # @rbs single: bool -- whether self is a class or a module there, or may be
+    # @rbs owner: String? -- the class or module written around the node
+    # : (String, Prism::Node, String?, bool, String?) -> void
+    def computed_in: (String, Prism::Node, String?, bool, String?) -> void
+
     # @rbs name: String
     # @rbs how: String
     # @rbs line: Integer?
     # @rbs frame: Frame
     # @rbs counts: Array[Integer]?
+    # @rbs keys: bool
     # @rbs open: bool
-    # : (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?open: bool) -> void
-    def note: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?open: bool) -> void
+    # : (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool) -> void
+    def note: (String, String, Integer?, Frame, ?counts: Array[Integer]?, ?keys: bool, ?open: bool) -> void
 
     # Reads a node whose value has the fate that how says.
     # @rbs node: Prism::Node?
@@ -259,12 +330,24 @@ module Sigfactory
     # : (Prism::Node?, String, Frame) -> void
     def walk: (Prism::Node?, String, Frame) -> void
 
+    # The full name of a class or a module written in another.
+    # @rbs node: Prism::ClassNode | Prism::ModuleNode
+    # @rbs owner: String?
+    # : (Prism::ClassNode | Prism::ModuleNode, String?) -> String
+    def inside: (Prism::ClassNode | Prism::ModuleNode, String?) -> String
+
     # A name written as a symbol or a string, in a class or a def, may be
     # sent to an object of any class.
     # @rbs name: String
     # @rbs frame: Frame
     # : (String, Frame) -> void
     def literal: (String, Frame) -> void
+
+    # The same of each name in a node that a call takes for a method.
+    # @rbs node: Prism::Node
+    # @rbs frame: Frame
+    # : (Prism::Node, Frame) -> void
+    def handed: (Prism::Node, Frame) -> void
 
     # @rbs nodes: Array[Prism::Node]
     # @rbs how: String
@@ -293,6 +376,10 @@ module Sigfactory
     # @rbs frame: Frame
     # : (Prism::Node?, String, Integer, Frame) -> Array[Frame]
     def places_of: (Prism::Node?, String, Integer, Frame) -> Array[Frame]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def constant?: (Prism::Node) -> bool
 
     # The classes a type names, ANY for one that may be an object of any.
     # @rbs type: String
@@ -332,6 +419,16 @@ module Sigfactory
     # @rbs frame: Frame
     # : (Prism::Node, Frame) -> void
     def registered: (Prism::Node, Frame) -> void
+
+    # Whether the pair names actions to a macro.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def quiet?: (Prism::Node) -> bool
+
+    # Whether a body calls super.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def passes?: (Prism::Node?) -> bool
 
     # An option of a macro. A symbol of one that names an action or a
     # handler is no place that reads a value.

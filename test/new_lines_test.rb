@@ -1,0 +1,28 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "sigfactory/new_lines"
+
+# Which of the types written last a new line of the checker takes back, as
+# Workspace asks it.
+class NewLinesTest < Minitest::Test
+  N = Sigfactory::NewLines
+
+  def found(name, *values) = N::Written.new(owner: "::A", name: name, singleton: false, type: values.join(" | "), values: values)
+
+  def test_a_new_line_takes_back_the_methods_its_def_calls_that_it_names
+    way, side = found("way", ":asc", ":desc"), found("side", ":left", ":right")
+    scope = ->(*names) { N::Scope.new(lines: 1..2, names: names.to_set, silent: false) }
+    said = "Cannot pass a value of type `:other` as an argument of type `(:asc | :desc)`"
+    assert_equal [way], N.blamed(said, scope.("way", "side"), [way, side])
+    assert_equal [side], N.blamed("Type `bot` does not have method `x`", scope.("side"), [way, side])
+    assert_equal [way], N.blamed(said, nil, [way, side])
+    assert_equal [way, side], N.blamed("no", scope.("other"), [way, side])
+  end
+
+  def test_a_scope_with_a_for_or_an_ensure_is_silent
+    scopes = N.scopes("way\ndef a = way\ndef b\n  for x in [side] do end\nend\ndef c\n  side\nensure\n  1\nend\n")
+    assert_equal [[1, false], [2, false], [3, true], [6, true]], scopes.map { [_1.lines.begin, _1.silent] }.sort
+    assert_equal [%w[way], %w[way], %w[side], %w[side]], scopes.sort_by { _1.lines.begin }.zip([1, 2, 3, 6]).map { |each, _| each.names.to_a }
+  end
+end

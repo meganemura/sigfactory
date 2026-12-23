@@ -24,9 +24,9 @@ Boots the app, reads its models, and writes `.sigfactory/facts.json`. With `--js
 
 ### Facts in git
 
-The facts are a cache: sigfactory makes them again when they are missing or out of date. The first run in an app writes `.sigfactory/.gitignore`, which leaves out the facts, `.sigfactory/results.json` (the types from the method bodies), and `.sigfactory/cache/`. The file is yours from then on: remove a line to commit what it names. Committed facts spare CI the boot, and a committed `results.json` spares it the rounds, but both change with most changes of the code, so two branches often conflict there.
+The facts are a cache: sigfactory makes them again when they are missing or out of date. The first run in an app writes `.sigfactory/.gitignore`, which leaves out the facts, `.sigfactory/results.json` (the types from the method bodies), and `.sigfactory/cache/`. They change with most changes of the code, so in git two branches would often conflict there.
 
-An app that committed its facts with an older sigfactory gets no `.gitignore`, and nothing changes for it. To stop committing them, run:
+An app that committed its facts with an older sigfactory takes them out of git once:
 
 ```sh
 git rm -r --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes
@@ -174,7 +174,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
 ```
 
 - **Type coverage.** Counts distinct application methods defined in the checked files (`methods_typed / methods`, matching `docs/metrics.md`). A method counts as typed when its RBS signature has at least one overload with a non-`untyped` return type. Untyped skeletons and partial signatures whose return type is `untyped` stay in the denominator as untyped.
-- **Call coverage.** Sums `typed`, `untyped`, and `error` calls across all checked files and divides `typed / all`, matching Steep 2.1 `steep stats --format=csv`. File percentages are never averaged. If any checked file could not be typed, the output flags an incomplete run.
+- **Call coverage.** Sums `typed`, `untyped`, and `error` calls across all checked files and divides `typed / all`, matching Steep 2.2 `steep stats --format=csv`. File percentages are never averaged. If any checked file could not be typed, the output flags an incomplete run.
 - **Verified coverage.** Reads a `verified-methods.json` report (format 1, default `.sigfactory/verified-methods.json`, or `--evidence PATH`) and reports `verified / generated` across all generated methods including skeletons. Evidence must match the current app name and git revision; missing, incomplete, or stale evidence prints `N/A` with a reason (and `null` in `--json`). Verification is never inferred from RBS, and the first two metrics work without Lean.
 - **Zero vs. unavailable.** A measured zero prints `0.00%` (`0.0` in `--json`). An empty denominator or unavailable measurement prints `N/A` (`null` in `--json`) with a `reason`.
 - **Flags.** `--json` prints a single JSON object for CI. `--frozen` holds the committed signatures to the app and changes none, as `check --frozen` does. Passing `PATH` arguments scopes type and call coverage to those files.

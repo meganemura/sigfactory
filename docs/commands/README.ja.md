@@ -49,12 +49,9 @@
 facts はキャッシュです。
 なければ、または古ければ、sigfactory が作り直します。
 アプリでの最初の実行で `.sigfactory/.gitignore` を書き、facts、`.sigfactory/results.json`（メソッドの本体から求めた型）、`.sigfactory/cache/` を git の対象から外します。
-このファイルはその後はアプリのものなので、コミットしたいものがあればその行を消してください。
-facts をコミットすると CI でアプリを起動せずに済み、`results.json` をコミットすると型を求める繰り返しを省けます。
-ただし、どちらもコードを変えるたびに変わりやすく、ブランチどうしでよく衝突します。
+どれもコードを変えるたびに変わりやすく、git に入れるとブランチどうしでよく衝突するからです。
 
-以前の sigfactory で facts をコミットしたアプリには `.gitignore` を書かず、何も変わりません。
-コミットをやめるには、次を実行します。
+以前の sigfactory で facts をコミットしたアプリは、一度だけ次を実行して git から外します。
 
 ```sh
 git rm -r --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes
@@ -292,7 +289,7 @@ Verified coverage: N/A (no verification evidence at .sigfactory/verified-methods
   RBS シグネチャのオーバーロードに `untyped` 以外の戻り値型が 1 つ以上あるメソッドを型ありとして数えます。
   `untyped` のスケルトンや戻り値型が `untyped` のままの部分シグネチャは分母に含まれ、型なしとして扱われます。
 - **呼び出しカバレッジ（Call coverage）**
-  検査対象ファイル全体の `typed`、`untyped`、`error` 呼び出しを合算し、`typed / all` を算出します（Steep 2.1 の `steep stats --format=csv` と一致します）。
+  検査対象ファイル全体の `typed`、`untyped`、`error` 呼び出しを合算し、`typed / all` を算出します（Steep 2.2 の `steep stats --format=csv` と一致します）。
   ファイルごとの割合を平均することはありません。
   型検査できなかったファイルがある場合は、不完全な実行として表示します。
 - **検証カバレッジ（Verified coverage）**

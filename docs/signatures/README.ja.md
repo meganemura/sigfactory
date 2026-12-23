@@ -146,6 +146,15 @@ Railties はそのインスタンスを `@application` に持ちます。
 起動後に動くコードがコントローラーに別の `respond_to` を与えるときも同じです。
 `respond_to` の戻り値は `untyped` のままです。
 
+アプリのタイムゾーンの時刻が返す値にも型が付きます。
+`Time.current` でも、時刻のカラムでも同じです。
+`year`、`hour`、`to_i` などは `() -> ::Integer`、`to_date` は `() -> ::Date` です。
+`strftime`、`iso8601`、`to_fs` などの書式は `::String` を返し、`past?`、`today?`、`before?` などの問い合わせは `bool` を返します。
+これらの本体は Ruby 自身の `Time` と `Date` のメソッドを呼ぶので、それに誰が答えるかも起動したアプリに尋ねます。
+型の根拠になるメソッドにアプリや gem が別の本体を与えたときと、`ActiveSupport::TimeWithZone` を継承するクラスがあるときは、`untyped` のままです。
+`placed_at - other` は、時刻を引くと Float、期間を引くと時刻になるので、`untyped` のままです。
+この型は、`Time.current` と同じく次の前提に頼っています。
+
 #### ライブラリが持つ値についての前提
 
 上に挙げた `Rails.application`、`request`、`response`、`flash`、`session`、`errors` の型と、`Time.zone`、`Time.current`、メーラーの `message`、Devise の `current_user` の型は、ライブラリが変数に持っている値の型です。
@@ -232,6 +241,34 @@ end
 1 回の繰り返しは、検査対象の全ファイルの型検査 1 回で、scarp で検査するアプリでも Steep を使います。
 scarp はまだ `@x ||= value` の書き込みの型も、型のない引数がどのオーバーロードを選んだかも返さないためです。
 オープンソースの Rails アプリ 2 つでは、34 秒(3 回)と 171 秒(5 回)かかりました。
+
+#### ライブラリが呼ぶ名前についての前提
+
+ほかのコードがもう一度定義するかもしれないメソッドは、`untyped` のままです。
+コードが計算した名前でメソッドを呼ぶ行は、メソッドを定義するメソッドを呼ぶかもしれません。
+そういう行が 1 つあるだけで、アプリのメソッドはほとんどすべて `untyped` になります。
+そこで sigfactory は、その行が呼びうる名前を調べます。
+
+```ruby
+class Page
+  def self.load(rows, side) = rows.public_send(side)
+  def self.top(rows) = load(rows, :first)
+end
+```
+
+アプリの中で `load` を呼ぶコードは、どれも `:first` と書いています。
+だから、この `public_send` は `first` だけを呼ぶものとして数えます。
+ライブラリも、受け取ったオブジェクトのクラスを通して `load` を呼べます。
+sigfactory は bundle の Ruby ファイルを読み、そういう呼び出しを探します。
+見つけるのは、`load` と書いてある呼び出しと、名前を定数、グローバル変数、クラス変数から取る呼び出しです。
+一方で、`load` という名前を引数やオブジェクトで受け取る呼び出しや、実行中に組み立てる呼び出しは、どのファイルを読んでも分かりません。
+これらについて、メソッドの本体から書く型は 1 つの前提を共有します。
+名前は **library names** です。
+そういう呼び出しが `side` に渡す名前は、アプリ自身のコードが渡す名前のどれかである、という前提です。
+
+- **どこで使っているか。** `sigfactory assumed | grep "library names"` で、アプリの中のそういう行を 1 つずつ表示します。メソッドの本体から書いた型のうち、最大でいくつがこの前提に頼っているかも表示します。
+- **どれだけの呼び出しが頼っているか。** その文を `config/sigfactory.rb` に `Sigfactory.does_not_hold "library names: ..."` と書き写すと、その行はどの名前も呼びうるものとして数えます。その前後の `sigfactory stats` の差が、この前提を必要とする呼び出しの数です。
+- **前提が成り立たないアプリ。** その行をそのまま残してください。
 
 ### 本体が必要とするメソッドの interface を引数につける
 

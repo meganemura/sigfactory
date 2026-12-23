@@ -71,6 +71,8 @@ In a mailer, `message` is `() -> ::Mail::Message` and `mail` is `(?untyped heade
 
 In `respond_to do |format|`, `format` is an `ActionController::MimeResponds::Collector`, with a method for each format the booted app registers, so `format.jsno` is refused. Action Controller makes that object with `Collector.new` for each call. `format` stays untyped where a file of the app writes the name `Collector` as a symbol or a string, assigns that constant, or gives the class another `new`, or where code that runs after the boot gives a controller another `respond_to`. The result of `respond_to` stays untyped.
 
+What a time in the app's zone gives has a type too, on `Time.current` and on a column of a time alike. `year`, `hour`, `to_i`, and the other parts are `() -> ::Integer`, `to_date` is `() -> ::Date`, `strftime`, `iso8601`, `to_fs`, and the other formats give a `::String`, and `past?`, `today?`, `before?`, and the other questions give `bool`. Their bodies call methods of Ruby's own `Time` and `Date`, so the booted app also says who answers those. A type stays untyped where the app or a gem gave a method that it stands on another body, and where a class inherits from `ActiveSupport::TimeWithZone`. `placed_at - other` stays untyped, since it gives a Float for a time and a time for a duration. The types rest on the premise below, as `Time.current` does.
+
 #### The premise on values a library holds
 
 The types above of `Rails.application`, `request`, `response`, `flash`, `session`, and `errors`, those of `Time.zone` and `Time.current`, of a mailer's `message`, and of Devise's `current_user` are types of a value that a library keeps in a variable, and the type of `format` rests on the class that a library keeps in the constant `Collector`. Ruby lets any code put another value in either. Where the checked code does so in plain sight, the type stays untyped. Code can also hide the name of what it writes:
@@ -134,6 +136,23 @@ end
 - A rest, a keyword rest, and a block parameter stay untyped, and so do the parameters of public methods, unless [an interface](#parameters-with-an-interface-of-what-the-body-asks) says what they need.
 
 `sigfactory untyped` names each method and variable that stays untyped and why. The types are kept in `.sigfactory/results.json` with a key of what they depend on: the facts, the app's own signature files, the `Steepfile`, the collection's lock, each checked file, and sigfactory's own code. A run with none of them changed asks the checker nothing. The file is a cache that git leaves out, as [the facts are](../commands/README.md#facts-in-git): without it, `sigfactory check --frozen` runs the rounds again and holds the committed signatures to what they give. Each round is one type check of every checked file, with Steep, also where scarp checks the code: scarp does not yet give the type of the write in `@x ||= value`, or say which overload an untyped argument chose. On two open-source Rails apps the rounds took 34 seconds (3 rounds) and 171 seconds (5 rounds).
+
+#### The premise on names that a library sends
+
+A method that something else may define again stays untyped, and a call by a name that the code computes may run a definer. One such call would leave every method of the app untyped, so sigfactory looks for the names that it can run:
+
+```ruby
+class Page
+  def self.load(rows, side) = rows.public_send(side)
+  def self.top(rows) = load(rows, :first)
+end
+```
+
+Every caller of `load` in the app writes `:first`, so the `public_send` counts for that name alone. A library can call `load` too, on the class of an object that it was handed. sigfactory reads the Ruby files of the bundle for such a call: one that writes `load`, or takes the name from a constant, a global, or a class variable. A library may also be handed the name `load` as an argument or in an object, or put it together while it runs, and no file shows such a call. For these the types from method bodies share one premise, named **library names**: such a call passes no other names for `side` than the app's own callers do.
+
+- **Where it is used.** `sigfactory assumed | grep "library names"` prints the line of each such call in the app, and how many types from method bodies may stand on them.
+- **What it is worth.** Copy the sentence into `config/sigfactory.rb` as `Sigfactory.does_not_hold "library names: ..."`. Each of these calls then counts for any name, and `sigfactory stats` before and after gives the number of typed calls that needed it.
+- **Where it does not hold.** Keep that line.
 
 ### Parameters with an interface of what the body asks
 
@@ -315,7 +334,7 @@ RSpec runs the block of each example group (`describe`, `context`, and their `x`
 A module that `config.include` names alone in an `RSpec.configure` block at the top of a checked file, such as `config.include FactoryBot::Syntax::Methods`, is included in each outermost group, so every group answers its methods. A module that metadata chooses, such as `config.include Helpers, type: :feature`, is not, because it reaches only some groups.
 rspec-core also mixes `RSpec::Matchers` and `RSpec::Mocks::ExampleMethods` into every group, unless the app expects or mocks with another framework. A boot in development usually does not load them. So sigfactory reads, without running them, the files that `test/test_helper.rb`, `spec/spec_helper.rb`, and `spec/rails_helper.rb` name to `require` with a literal string, and the ones those name to `require_relative` under `test/` or `spec/`. After every other fact is read, Reflect requires each such file that is a lib file of a gem in the app's bundle, such as `rspec/rails`, and describes the two modules, once they answer, as it describes any class outside the app, untyped. It never requires a file of the app, and never a file of Rails: `rails/test_help` keeps the test database's schema when it is required. The facts keep each file in `test_libraries`, with the helper that names it, the gem, why it was not required, or the class of the error where the require raised or exited. Each outermost group includes the modules, except where a checked file sets `config.expect_with` or `config.mock_with` to something other than `:rspec`. A class or module that the checked code names and that answers only once such a file is required, such as `Capybara::DSL` where `test/test_helper.rb` requires `capybara/rails` and includes it in `ActionDispatch::IntegrationTest`, is described the same way, in a Minitest test as in a spec. A predicate matcher such as `be_placed`, which RSpec answers through `method_missing`, is still reported.
 
-**What stays noisy in tests.** Calls to undeclared helpers (such as `visit` or `assert_text` when the collection lacks signatures for the underlying library) produce missing-method diagnostics. Subclasses of `ActionDispatch::IntegrationTest` and `ActionDispatch::SystemTestCase` answer route helpers. A test class whose superclass no signature declares is written without it, so its blocks run with the class as self. `sigfactory baseline` holds these so checks report only new issues.
+**What stays noisy in tests.** Calls to undeclared helpers (such as `visit` or `assert_text` when the collection lacks signatures for the underlying library) produce missing-method diagnostics. Subclasses of `ActionDispatch::IntegrationTest`, `ActionDispatch::SystemTestCase`, and `ActionController::TestCase` answer route helpers. A test class whose superclass no signature declares is written without it, so its blocks run with the class as self. `sigfactory baseline` holds these so checks report only new issues.
 
 ### What the app declares wins
 

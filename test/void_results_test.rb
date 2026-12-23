@@ -9,13 +9,13 @@ class VoidResultsTest < Minitest::Test
   include Hegel::Syntax::Methods
   V = Sigfactory::VoidResults
   HOLDS = {
-    "::Shop" => [V::RECORD], "::ShopsController" => [V::ACTION], "::Found" => [V::ACTION], "::ShopJob" => [V::JOB]
+    "::Shop" => [V::RECORD], "::ShopsController" => [V::ACTION], "::Found" => [V::ACTION], "::ShopJob" => [V::JOB], "::AddShops" => []
   }.freeze
 
   # The names of the methods of the owner that are void, of those asked.
-  def dropped(text, *names, owner: "::Shop", action: false, arounds: [], related: nil, hidden: false, **others)
+  def dropped(text, *names, owner: "::Shop", action: false, arounds: [], related: nil, hidden: false, through: V::RUNS_ACTION, **others)
     line = 0
-    asked = names.map { |name| V::Asked.new(owner: owner, name: name, singleton: false, places: [["a.rb", text.lines.index { _1.match?(/def #{Regexp.escape(name)}(?!\w)/) }.to_i + 1]], hidden: hidden, action: action, arounds: arounds) }
+    asked = names.map { |name| V::Asked.new(owner: owner, name: name, singleton: false, places: [["a.rb", text.lines.index { _1.match?(/def #{Regexp.escape(name)}(?!\w)/) }.to_i + 1]], hidden: hidden, action: action, through: through, arounds: arounds) }
     reader = V.new({ "a.rb" => text }.merge(others.fetch(:texts, {})), others.fetch(:pages, {}), others.fetch(:words, []), ->(name, above) { HOLDS.fetch(name, []).include?(above) }, others.fetch(:types, {}))
     reader.dropped(asked, related || ->(one, other) { one == other && HOLDS.key?(one) }).map(&:name)
   end
@@ -66,7 +66,8 @@ class VoidResultsTest < Minitest::Test
     refute record("#{go}def ask = self.run.to_s", hidden: true)
     refute record("#{go}def ask(shop) = shop.send(:run).to_s", hidden: true)
     assert record("#{go}def ask(shop) = shop.run(1).to_s")
-    ["(*all)", "(**all)", "(a: 1)", "(...)"].each { refute record("#{go}def ask#{_1 == "(...)" ? _1 : ""}\n shop.run#{_1}.to_s\nend"), _1 }
+    assert record("#{go}def ask(shop) = shop.run(a: 1).to_s"), "the def takes no argument at all"
+    ["(*all)", "(**all)", "(...)"].each { refute record("#{go}def ask#{_1 == "(...)" ? _1 : ""}\n shop.run#{_1}.to_s\nend"), _1 }
 
     given = "class Shop\n  def run(more) = tick\n  def go\n    run(1)\n    1\n  end\n%s\nend\n"
     ["run(a: 1).to_s", "run(**all).to_s", "run(*all).to_s"].each { assert_empty dropped(format(given, "  def ask = #{_1}"), "run"), _1 }
@@ -128,6 +129,8 @@ class VoidResultsTest < Minitest::Test
     assert controller("def go\n render :show\n 1\nend\ndef gone\n redirect_to action: :show\nend")
     other = "def go\n other.show.to_s\n 1\nend"
     refute controller(other), "it may be the controller"
+    assert controller(other.sub("other.show", "Order.show")), "a class, and an action is no method of one"
+    refute controller("#{other.sub("other.show", "Page.show")}", texts: { "b.rb" => "Page = ShopsController.new\n" })
     assert controller(other.sub("show", "show(1)")), "an action takes no argument"
     { ["::Order"] => true, ["(::Order | nil)", "singleton(::ShopsController)"] => true, ["::Array[untyped]"] => true, ["untyped"] => false, ["::ShopsController"] => false,
       ["::Object"] => false, ["::_Shown"] => false, ["(::Order & ::Shown)"] => false }.each do |types, kept|
@@ -135,11 +138,46 @@ class VoidResultsTest < Minitest::Test
     end
     refute controller("def go\n a = show\n 1\nend")
     refute controller("def go = show")
-    refute controller("caches_page :show")
     refute controller("", texts: { "b.rb" => "module Help\n  def go = controller.show\nend\n" })
     refute controller("", texts: { "b.rb" => "class Below < ShopsController\n  def show\n    a = super\n  end\nend\n" })
     assert controller("", texts: { "b.rb" => "class Below < ShopsController\n  def show\n    super\n    1\n  end\nend\n" })
     assert controller("", texts: { "b.rb" => "class Other\n  def go\n    a = show\n  end\nend\n" })
+  end
+
+  def test_a_symbol_of_an_action_reads_it_only_where_a_call_takes_it_for_a_method
+    ["def go = log(kind: :show)", "KINDS = %i[show edit].freeze", "def go = kind == :show", "def go = \"show\"", "def go\n case kind when :show then 1 end\nend", "def go = visit([:show, 1])", "caches_page :show", "def self.caches_page(*) = super\n caches_page :show", "skip_before_action :go, only: :show", "private :show"]
+      .each { assert controller(_1), _1 }
+    [
+      "def go = send(:show)", "def go = page.public_send(\"show\", 1)", "def go = pages.map(&:show)", "def go = method(:show)", "alias other show", "alias_method :other, :show",
+      "helper_method :show", "delegate :show, to: :page", "before_action :go, if: :show", "keep :go, unless: [:show]", "layout :show",
+      "WHEN = { if: :show }.freeze", "def self.kept(base) = base.after_action(:go, unless: :show)", "rate_limit by: :show", "delegate_missing_to :show", "watch :show",
+      "def self.caches_page(*names) = names.each { after_action { send(_1) } }\n caches_page :show", "def go = :show.to_proc.call(self)", "def go = to_enum(:show)",
+      "NAMES = %i[show].freeze\n def go = NAMES.each { public_send(_1) }", "def go = keep(:show)\n def keep(name) = page.send(name)"
+    ].each { refute controller(_1), _1 }
+    assert controller("", texts: { "b.rb" => "class Client\n  KIND = :show\n  def go = ask(:show)\nend\nget :show\n" })
+    assert controller("", texts: { "b.rb" => "class Client\n  validates :name, if: :show\nend\n" }), "a condition of another class"
+    assert controller("", texts: { "b.rb" => "class Client\n  KIND = :show\n  def go = send(KIND)\n  def [](name) = page.send(name)\nend\nclass Other\n def go = {}[:show]\nend\n" }), "a send on another class's self"
+    refute controller("", texts: { "b.rb" => "ShopsController.after_action :go, if: :show\n" })
+    forwards = ->(body) { { "b.rb" => "class Held\n#{body}\nend\nclass Other\n  def go = Held.show.to_s\nend\n" } }
+    assert controller("", texts: forwards.call("def method_missing(name) = 1"))
+    ["def self.method_missing(name) = page.send(name)", "class << self\n  delegate_missing_to :page\nend"].each { |body| refute controller("", texts: forwards.call(body)), body }
+    refute controller("", texts: { "b.rb" => "class Client\n  def go(pages) = pages.each(&:show)\nend\n" })
+    refute record("def go\n run\n 1\nend\nKINDS = %i[run]"), "a method that is no action keeps the strict reading"
+  end
+
+  # Active Record runs these as statements (ActiveRecord::Migration#exec_migration).
+  def test_a_migration_needs_no_caller
+    moved = ->(body, **options) { dropped("class AddShops\n  def change = tick\n#{body}\nend\n", "change", owner: "::AddShops", action: true, through: V::RUNS_MIGRATION, **options) == ["change"] }
+    assert moved.call("")
+    assert moved.call("", texts: { "b_spec.rb" => "it { expect { go }.to change { Shop.count } }\n" })
+    refute moved.call("def go = change.to_s")
+    refute moved.call("def exec_migration(...)\n a = super\n a.to_s\nend")
+    refute moved.call("def go = send(:change)")
+    refute moved.call("def exec_migration(_, way) = keep(public_send(way))")
+    refute moved.call("def revert(*) = super { keep(yield) }.to_s")
+    refute moved.call("def revert(*) = keep(yield)")
+    assert moved.call("def exec_migration(...) = super")
+    assert moved.call("", texts: { "b.rb" => "class Shop\n  def revert = keep(1)\nend\n" })
   end
 
   def test_an_action_is_read_by_what_runs_around_it
