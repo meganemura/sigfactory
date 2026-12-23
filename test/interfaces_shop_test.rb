@@ -149,19 +149,24 @@ class InterfacesShopTest < Minitest::Test
       with_interfaces do
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
-        assert_match(/^gave \d+ parameters? an interface of what the body needs, 1 one of what the object needs, 4 the class that a library takes; \d+ more take any value$/, out)
+        assert_match(/^gave \d+ parameters? an interface of what the body needs, 1 one of what the object needs, 4 the class that a library takes, 5 the type of the place it is handed on to; \d+ more take any value$/, out)
         # The writer takes nil and false too, and a value that answers the
         # methods on every way is neither. A polymorphic writer takes any
         # record, a query takes keys and lists, and what tried takes comes
-        # back from it.
-        assert_equal({ "place" => "(::Customer | false)? customer", "drop" => "(::Coupon | false)? coupon", "swap" => "(::Customer | false)? customer",
-                       "measured" => "(::Customer & ::Sigfactory::_Needs_shoe_size) customer", "noted" => "untyped row", "listed" => "untyped customer",
+        # back from it. The two calls of place pass a customer or nil, and no
+        # false.
+        assert_equal({ "place" => "::Customer? customer", "drop" => "(::Coupon | false)? coupon", "swap" => "(::Customer | false)? customer",
+                       "measured" => "(::Customer & ::Sigfactory::_Needs_shoe_size) customer", "noted" => "untyped row", "listed" => LISTED_CUSTOMERS + " customer",
                        "tried" => "untyped customer" }, File.read(File.join(dir, "sig/sigfactory/basket.rbs")).scan(/def (\w+): \((.*?)\) \?\{/).to_h)
         _status, after, = Shop.sigfactory(dir, "check", "--no-baseline")
         assert_equal ["app/models/basket_start.rb:8:35: [error] Cannot pass `Coupon` as `customer`: `Basket#swap` needs a value of class `Customer`"], after.lines.grep(/basket/).map(&:chomp)
       end
     end
   end
+
+  # What a query takes for the customer of an order.
+  LISTED_CUSTOMERS = "(::Customer | ::Array[::Customer] | ::Customer::ActiveRecord_Relation | ::Customer::ActiveRecord_AssociationRelation | " \
+                     "::Customer::ActiveRecord_Associations_CollectionProxy | ::Hash[(::Symbol | ::String), untyped])?"
 
   # A body that only hands its parameter on keeps its callers to what the
   # place takes, as create! and find_by say it of their own calls.
@@ -241,15 +246,15 @@ class InterfacesShopTest < Minitest::Test
       with_interfaces do
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
-        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 one of what the object needs, 1 the class that a library takes, 14 the type of the place it is handed on to; \d+ more take any value$/, out)
-        # A code has a type of the app's own, so its place says nothing. One
-        # caller may pass nil, which the text may rule out, and one is
-        # rescued: the type goes, and they get no line. blank! hands its
-        # default on, and create! takes no nil for a name.
-        assert_equal({ "generate!" => "name: ::String, ?email: ::String?", "again!" => "::String name", "twice" => "::String name", "spare!" => "?::String name",
+        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 one of what the object needs, 1 the class that a library takes, 11 the type of the place it is handed on to; \d+ more take any value$/, out)
+        # A code has a type of the app's own, so its place says nothing.
+        # symbol!, nothing!, number!, and rescued! have calls that the checker
+        # reads, so they take what those pass, and their bodies are refused for
+        # it. blank! hands its default on, and create! takes no nil for a name.
+        assert_equal({ "generate!" => "name: ::String, ?email: nil", "again!" => "::String name", "twice" => "::String name", "spare!" => "?::String name",
                        "whose" => "::Customer? customer", "loud" => "::Sigfactory::_Needs_upcase name", "found" => "untyped code", "maybe" => "untyped name",
-                       "logged" => "untyped name", "blank!" => "?untyped name", "symbol!" => "::String name", "nothing!" => "untyped name",
-                       "number!" => "::String name", "rescued!" => "untyped name",
+                       "logged" => "untyped name", "blank!" => "?untyped name", "symbol!" => "::Symbol name", "nothing!" => "::String | nil name",
+                       "number!" => "::Integer name", "rescued!" => "::Integer name",
                        # A list may be changed ahead of the query, and then only
                        # its class is sure. What seen holds is not known, and
                        # create! is called on none of it.
@@ -261,10 +266,12 @@ class InterfacesShopTest < Minitest::Test
         Probe.write(dir, "app/models/signup_plain.rb", "class SignupPlain\n  def self.symbol = Customer.create!(name: :aki)\n\n  def self.number = Customer.create!(name: 7)\nend\n")
         _status, after, = Shop.sigfactory(dir, "check", "--no-baseline")
         assert_equal <<~TEXT, after.lines.grep(/signup/).join
+          app/models/signup.rb:21:45: [error] Customer.name takes String, not Symbol.
+          app/models/signup.rb:23:23: [error] Cannot find compatible overloading of method `create!` of type `singleton(::Customer)`
+          app/models/signup.rb:25:45: [error] Customer.name takes String, not Integer.
+          app/models/signup.rb:27:46: [error] Customer.name takes String, not Integer.
           app/models/signup_plain.rb:2:43: [error] Customer.name takes String, not Symbol.
           app/models/signup_plain.rb:4:43: [error] Customer.name takes String, not Integer.
-          app/models/signup_start.rb:4:39: [error] Cannot pass `Symbol` as `name`: `Signup#symbol!` needs a value of type `String`
-          app/models/signup_start.rb:8:39: [error] Cannot pass `Integer` as `name`: `Signup#number!` needs a value of type `String`
         TEXT
       end
     end
@@ -403,6 +410,8 @@ class InterfacesShopTest < Minitest::Test
     end
   end
 
+  TITLED = [[38, "name"], [52, "title"], [67, "name"]].map { |column, name| "app/models/greeting.rb:30:#{column}: [error] Type `(::Order & ::Order::_Unsaved)` does not have method `#{name}`" }.freeze
+
   def lines(out) = out.lines.grep(/greeting/).map(&:chomp)
 
   def test_a_parameter_gets_what_its_body_asks_and_the_callers_are_held_to_it
@@ -413,30 +422,29 @@ class InterfacesShopTest < Minitest::Test
       assert_equal "untyped person", plain.fetch("heading")
       refute_path_exists File.join(dir, "sig/sigfactory/_needs.rbs")
       _status, before, = Shop.sigfactory(dir, "check", "--no-baseline")
-      assert_empty lines(before)
+      # The one call of titled passes an order, so that is its class.
+      assert_equal TITLED, lines(before)
 
       with_interfaces do
         status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
-        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 one of what the object needs; \d+ more take any value$/, out)
+        assert_match(/^gave \d+ parameters an interface of what the body needs, 1 one of what the object needs, 4 the type of the place it is handed on to; \d+ more take any value$/, out)
         # A value that has no name surely ends heading and closing, nil goes
         # through opening, and guess takes nil since a caller may pass it, though
         # its body does not. Nothing is said of some, which asks only on one way,
         # of strict, where a class outside the check answers fail, of saved, which
-        # takes the exception, and of kept: no signature of an interface takes a
-        # transaction, which needs a block, so the checker refuses a call that
-        # is right. note hands its value to an initialize, and
+        # takes the exception. The calls of kept and titled say the class. note hands its value to an initialize, and
         # card to a new that never runs one, so card takes any value, as plain
         # does. signed asks in a block that runs
-        # once. titled asks for a title on one way, so an overload that no caller
-        # fits lets its body.
-        assert_equal({ "card" => "top person", "closing" => "::Sigfactory::_Needs_name person", "guess" => "::Sigfactory::_Needs_name? person", "heading" => "::Sigfactory::_Needs_name person", "kept" => "untyped person",
-                       "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "plain" => "::Sigfactory::_Needs_nil_p_and_to_s person", "saved" => "untyped person", "shown" => "::Sigfactory::_Needs_name person, ?full: (false | nil)", "signed" => "::Sigfactory::_Needs_name person", "some" => "top person, true short", "strict" => "untyped person, true short", "titled" => "::Sigfactory::_Needs_name person",
+        # once. guess's body may meet nil, so an overload that no
+        # caller fits lets it.
+        assert_equal({ "card" => "top person", "closing" => "::Sigfactory::_Needs_name person", "guess" => "::Sigfactory::_Needs_name? person", "heading" => "::Sigfactory::_Needs_name person", "kept" => "::Customer person",
+                       "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "plain" => "::Sigfactory::_Needs_nil_p_and_to_s person", "saved" => "untyped person", "shown" => "::Sigfactory::_Needs_name person, ?full: (false | nil)", "signed" => "::Sigfactory::_Needs_name person", "some" => "top person, true short", "strict" => "untyped person, true short", "titled" => "::Order & ::Order::_Unsaved person",
                        "words" => "::Sigfactory::_Needs_strip_and_upcase text" }, greeting(dir))
         needs = File.read(File.join(dir, "sig/sigfactory/_needs.rbs"))
         assert_includes File.read(File.join(dir, "sig/sigfactory/greeting.rbs")), <<~RBS.gsub(/^/, "  ")
-          def titled: (::Sigfactory::_Needs_name person) ?{ (?) -> untyped } -> untyped
-                    | (untyped person) { (?) -> ::Sigfactory::for_the_body_alone } -> untyped
+          def guess: (::Sigfactory::_Needs_name? person) ?{ (?) -> untyped } -> ::String
+                   | (untyped person) { (?) -> ::Sigfactory::for_the_body_alone } -> ::String
         RBS
         # Any value may go to plain, and its body calls nil? and to_s, which
         # every object answers.
@@ -455,25 +463,26 @@ class InterfacesShopTest < Minitest::Test
         assert_includes needs, "  interface _Needs_strip_and_upcase\n    def strip: (?) -> untyped\n    def upcase: (?) -> untyped\n  end\n"
 
         _status, after, = Shop.sigfactory(dir, "check", "--no-baseline")
-        assert_equal ["app/models/greeting_start.rb:4:40: [error] Cannot pass `Order` as `person`: `Greeting#heading` needs a value that answers `name`",
+        assert_equal [*TITLED,
+                      "app/models/greeting_start.rb:4:40: [error] Cannot pass `Order` as `person`: `Greeting#heading` needs a value that answers `name`",
                       "app/models/greeting_start.rb:18:18: [error] `Greeting#shown` takes no such call: `person` has to be a value that answers `name`, and `shoe_size` too when `full` is true",
-                      "app/models/greeting_start.rb:20:40: [error] Cannot pass `Order` as `person`: `Greeting#titled` needs a value that answers `name`",
                       "app/models/greeting_start.rb:24:39: [error] Cannot pass `Order` as `person`: `Greeting#guess` needs a value that answers `name`"], lines(after)
-        assert_equal before.lines.sort, (after.lines - lines(after).map { "#{_1}\n" }).sort
+        assert_equal before.lines.sort - TITLED.map { "#{_1}
+" }, (after.lines - lines(after).map { "#{_1}\n" }).sort
 
         # The checker by itself reads what is written in the same way.
         itself = Sigfactory::Project.open(dir)
         itself.reading(Sigfactory::Facts.load(File.join(dir, Sigfactory::Workspace::FACTS)).libraries.loaded.select { Sigfactory::Signatures::STANDARD_LIBRARIES.include?(_1) })
         said = itself.diagnostics(every: true).map(&:first)
         assert_empty said.map(&:message).grep(/stopped/)
-        assert_equal [4, 18, 20, 24], said.select { _1.path == "app/models/greeting_start.rb" && !before.include?(_1.message) }.map(&:line)
+        assert_equal [4, 18, 24], said.select { _1.path == "app/models/greeting_start.rb" && !before.include?(_1.message) }.map(&:line)
 
         rows = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::RESULTS))).fetch("interfaces").select { _1.fetch("owner") == "::Greeting" && !%w[full short].include?(_1.fetch("parameter")) }.to_h { [_1.fetch("method"), _1] }
         assert_equal ["name"], rows.fetch("heading").fetch("asks")
         assert_equal ["nil"], rows.fetch("opening").fetch("passes")
         assert_equal [["nil"], "untyped"], rows.fetch("guess").values_at("passes", "body")
         assert_equal "no method is called on it on every way through the body", rows.fetch("saved").fetch("reason")
-        assert_equal %w[interface object untyped], %w[heading opening titled].map { rows.fetch(_1).fetch("body") }
+        assert_equal %w[interface object untyped], %w[heading opening guess].map { rows.fetch(_1).fetch("body") }
         # Any object goes through plain, so its parameter is no gap.
         assert_equal [true, "::Sigfactory::_Needs_nil_p_and_to_s", nil], rows.fetch("plain").values_at("any", "takes", "reason")
         assert_equal [true, "top", nil], rows.fetch("card").values_at("any", "takes", "reason")

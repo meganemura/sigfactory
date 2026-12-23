@@ -181,7 +181,7 @@ module Sigfactory
     # @rbs others: Hash[String, Hash[Integer, [String, String]]]
     #: (Hash[String, Hash[Integer, [String, String]]], Hash[String, Hash[Integer, [String, String]]]) -> Hash[String, Hash[Integer, [String, String]]]
     def self.beside(lines, others)
-      lines.to_h { |path, notes| [path, notes.except(*others.fetch(path, nil)&.keys)] }
+      lines.to_h { |path, notes| [path, notes.reject { |line, _| others.dig(path, line) }] }
     end
 
     # Where a note of a local can go in a def: at the end of a statement of
