@@ -14110,6 +14110,13 @@
   },
   {
    "path": "lib/active_record/associations/association.rb",
+   "key": "ActiveRecord::Associations::Association#raise_on_type_mismatch!@0",
+   "digest": "1d0ba3ad55180d2e24ffb9da3f4ca9a227b87933e681c7905b15f30817a39da3",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/associations/association.rb",
    "key": "ActiveRecord::Associations::Association#scope@0",
    "digest": "ca86b03d7fd23091c03babd159b963b98638a80a824726f3d7f8db45e6cae97e",
    "state": "active",
@@ -14131,6 +14138,13 @@
   },
   {
    "path": "lib/active_record/associations/belongs_to_association.rb",
+   "key": "ActiveRecord::Associations::BelongsToAssociation#replace@0",
+   "digest": "7d6368d6f3f3467bf1eb300f1d35bd4df575333156bd441e30771e9d8f37c68a",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/associations/belongs_to_association.rb",
    "key": "ActiveRecord::Associations::BelongsToAssociation#stale_state@0",
    "digest": "b7352615db4449435e80e2af542096aa07b36185b5437d7597b039dd59c99dd5",
    "state": "active",
@@ -14145,8 +14159,22 @@
   },
   {
    "path": "lib/active_record/associations/builder/association.rb",
+   "key": "ActiveRecord::Associations::Builder::Association.define_accessors@0",
+   "digest": "b71b26307dec7149183a958132b5f6dcdb1be8e4d2a660f65fd996ecc4d74084",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/associations/builder/association.rb",
    "key": "ActiveRecord::Associations::Builder::Association.define_readers@0",
    "digest": "83e2fab14fbc108b06d23d0db739b883c1b94d26138076afe909dde14c9e5d38",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/associations/builder/association.rb",
+   "key": "ActiveRecord::Associations::Builder::Association.define_writers@0",
+   "digest": "91bebc6145c97e73c6e6e8bdcf1100dac2270befb0023b047aed1aeb8593e2b5",
    "state": "active",
    "detail": null
   },
@@ -14277,9 +14305,23 @@
    "detail": null
   },
   {
+   "path": "lib/active_record/associations/singular_association.rb",
+   "key": "ActiveRecord::Associations::SingularAssociation#writer@0",
+   "digest": "aced0b43eda9f5b7d0571a5d865b418805625781b14dd1309b7a53f50719d92c",
+   "state": "active",
+   "detail": null
+  },
+  {
    "path": "lib/active_record/associations/through_association.rb",
    "key": "ActiveRecord::Associations::ThroughAssociation#target_scope@0",
    "digest": "ad3b786d04156cecbc493f74b4643be687b3fff833291882fd29d0cb8e915d9a",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/attribute_assignment.rb",
+   "key": "ActiveRecord::AttributeAssignment#_assign_attributes@0",
+   "digest": "291c578caddd989048cfdaf5154d20bf4ee4dc4e8e1ea3aeda0a297ed324bb63",
    "state": "active",
    "detail": null
   },
@@ -14511,6 +14553,13 @@
    "path": "lib/active_record/core.rb",
    "key": "ActiveRecord::Core#freeze@0",
    "digest": "151be76717c9ff6a5bba7dd1d358b39ebb211d336193ebe7153e04a37f4f18d6",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/core.rb",
+   "key": "ActiveRecord::Core#initialize@0",
+   "digest": "a11cfbd20dfc2cc57a2b3d4bf98d683933f458cba788df683081b103a41604ac",
    "state": "active",
    "detail": null
   },
@@ -14861,6 +14910,20 @@
    "path": "lib/active_record/persistence.rb",
    "key": "ActiveRecord::Persistence#update_columns@0",
    "digest": "8d32b9da8649dae5a62831847284ffda7d607e42ffc486ebdf0e84cfb07d4d34",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/persistence.rb",
+   "key": "ActiveRecord::Persistence::ClassMethods#create!@0",
+   "digest": "7d9229a25f4d57a6b116bfe9495e752db713c45eeb0be5fe3fac91ce51e459df",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/persistence.rb",
+   "key": "ActiveRecord::Persistence::ClassMethods#create@0",
+   "digest": "c471173265c1f5a5040a92ba95c7ffca5c3a7804cced535a18d2d307061c49cd",
    "state": "active",
    "detail": null
   },
