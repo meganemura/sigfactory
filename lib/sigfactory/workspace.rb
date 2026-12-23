@@ -1951,10 +1951,12 @@ module Sigfactory
     # type's own def reads by a name, so the words say it.
     #
     # A configuration that code makes by itself holds the root it was
-    # given, or none. Rails.env is made with a class that a text which names
-    # it may replace, or give another `new`.
+    # given, or none. A text says the class with its namespace, or by its last
+    # name inside of Rails or of a class below Rails' own. Rails.env is made
+    # with a class that a text which names it may replace, or give another
+    # `new`.
     JAR_WRITES = /action_dispatch\.cookies\b|\bcookie_jar\s*=(?![=~])|["':]cookie_jar\b|\bdef\s+(?:\w+\.)?cookie_jar\b/ #: Regexp
-    CONFIGURATIONS = /\b(?:Engine|Application)::Configuration\b|\b(?:module|class)\s+(?:::)?Rails\b/ #: Regexp
+    CONFIGURATIONS = /\b(?:Engine|Application)::Configuration\b|\A(?=.*\b(?:module|class)\s+(?:::)?Rails\b|.*\bRails::(?:Application|Engine)\b)(?=.*(?<!::)\bConfiguration\b)/m #: Regexp
     SPELLED = {
       "ActiveSupport::CachingKeyGenerator#generate_key" => /\bCachingKeyGenerator\b|@(?:cache_keys|key_generator)\b/,
       "Rails::Application#key_generator" => /@key_generators\b/,
