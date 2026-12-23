@@ -1010,6 +1010,15 @@ module Sigfactory
       # : (String, ?but: Array[String], ?values: bool, ?texts: Regexp?) -> bool
       def self.none?: (String, ?but: Array[String], ?values: bool, ?texts: Regexp?) -> bool
 
+      # Whether no text of the app holds what the pattern matches.
+      # @rbs pattern: Regexp
+      # : (Regexp) -> bool
+      def self.unspelled?: (Regexp) -> bool
+
+      # The app's Ruby texts.
+      # : () -> Array[String]
+      def self.texts: () -> Array[String]
+
       # Whether a text may make a subclass of one of the classes: one is
       # named in what a class inherits from or in what Class.new is given,
       # or Class.new is given what names no constant.
@@ -1326,6 +1335,33 @@ module Sigfactory
     # : () -> Array[Hash[Symbol, String]]
     def self.load_hooks: () -> Array[Hash[Symbol, String]]
 
+    # The belongs_to associations of each model whose writer is Active
+    # Record's own on the model and on every model below it, each with the
+    # one class that all of them take: whatever the model is, that writer
+    # raises for another value (AssociationWrites). A model below may
+    # declare the name again, and a macro such as composed_of writes the
+    # writer itself, which only the booted class shows.
+    # @rbs models: Array[untyped]
+    # : (Array[untyped]) -> Hash[String, Hash[String, String]]
+    def self.association_targets: (Array[untyped]) -> Hash[String, Hash[String, String]]
+
+    # The file that writes the writer of an association.
+    WRITERS: String
+
+    # @rbs klass: untyped
+    # @rbs name: Symbol
+    # : (untyped, Symbol) -> untyped
+    def self.association_target: (untyped, Symbol) -> untyped
+
+    # The classes whose objects do not answer `is_a?` as Ruby's own objects
+    # do, as a proxy that hands every call on: one may pass for an object of
+    # another class. A delegator holds a copy of Ruby's method, in a module
+    # with no name, and answers for itself. Rails loads most of its classes
+    # when code names them, so each of its parts loads all of its own first,
+    # as it does when an app boots in production.
+    # : () -> Array[String]
+    def self.stand_ins: () -> Array[String]
+
     # The first place in the library files the app has loaded that takes the
     # Binding of a caller's block and may write a local of the app's through
     # it (BindingUses), as "gem path:line", or nil. A file that is loaded
@@ -1458,6 +1494,16 @@ module Sigfactory
     # : () -> Array[String]
     def self.route_helpers: () -> Array[String]
 
+    # The names of route helpers that a method of the process has besides
+    # the ones a set of routes makes, each with the modules that hold it:
+    # "" for one that a controller, a test, or any object has now. A class
+    # that is above or below neither a controller nor a test never answers
+    # for one, and neither does an object's own class. A module can be mixed
+    # in later, so its name is kept for the texts to be asked.
+    # @rbs names: Array[String]
+    # : (Array[String]) -> Hash[String, Array[String]]
+    def self.route_overrides: (Array[String]) -> Hash[String, Array[String]]
+
     # Loads every class the app's autoloaders know, or, where one of the
     # gems' classes cannot load, the app's own.
     # @rbs root: String
@@ -1549,6 +1595,49 @@ module Sigfactory
     # @rbs dirs: Array[String]
     # : (untyped, String, Array[untyped], Array[untyped], Array[String]) -> Hash[Symbol, untyped]
     def self.model: (untyped, String, Array[untyped], Array[untyped], Array[String]) -> Hash[Symbol, untyped]
+
+    # The methods Rails makes for an association, by its name, whose types
+    # the signatures give.
+    ASSOCIATION_METHODS: Array[String]
+
+    # The methods that hand on the attributes a caller gives a record, up to
+    # their writers, on the record and on its class.
+    TAKERS: Array[Symbol]
+
+    CLASS_TAKERS: Array[Symbol]
+
+    # The methods Rails makes for the model's columns, associations, and enums
+    # that a record answers with another method: one of a module the model
+    # includes or prepends, of a class above it, or that a library puts on
+    # the model. Rails' type says nothing of it. A def of the app on the model
+    # itself is left out, since the model's namespace has it.
+    # @rbs klass: untyped
+    # @rbs dirs: Array[String]
+    # : (untyped, Array[String]) -> Hash[String, String]
+    def self.replaced: (untyped, Array[String]) -> Hash[String, String]
+
+    # The methods on the way of the attributes a caller gives that are not
+    # Rails' and may change them (FirstSuper).
+    # @rbs klass: untyped
+    # : (untyped) -> Hash[String, String]
+    def self.takers: (untyped) -> Hash[String, String]
+
+    self.@record_folders: Array[String]?
+
+    # Whether Active Record's or Active Model's own files define the method.
+    # @rbs method: untyped
+    # : (untyped) -> bool
+    def self.records_own?: (untyped) -> bool
+
+    # Whether the def hands on what it was given before it does anything.
+    # @rbs method: untyped
+    # : (untyped) -> bool
+    def self.first_super?: (untyped) -> bool
+
+    # What defines a method, for a reason a person reads.
+    # @rbs owner: untyped
+    # : (untyped) -> String
+    def self.definer: (untyped) -> String
 
     # The instance methods the model's own class body defines in the app
     # whose super, as the booted class looks it up, is the method Rails

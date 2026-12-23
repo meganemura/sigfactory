@@ -78,5 +78,7 @@ CASES = [
   ["a value read after a write", "class Q\n  def row\n    x = 1\n    [1].each { x = \"a\" }\n    { id: x, name: \"a\" }\n  end\nend\n", "Q.new.row", "Q#row"],
   ["a boolean", "class Q\n  def row = { ok: true, name: \"a\" }\nend\n", "Q.new.row", "Q#row"],
   ["the hash in a rescue", "class Q\n  def row\n    { id: Integer(\"x\"), name: \"a\" }\n  rescue ArgumentError\n    { id: nil, name: nil }\n  end\nend\n", "Q.new.row", "Q#row"],
-  ["a next with a hash", "class Q\n  def row = [1].each { next { id: :b } }.then { { id: 1 } }\nend\n", "Q.new.row", "Q#row"]
+  ["a next with a hash", "class Q\n  def row = [1].each { next { id: :b } }.then { { id: 1 } }\nend\n", "Q.new.row", "Q#row"],
+  ["a hash of a multiple write joined with another", "#{ROW}  def run\n    one = 1\n    got, more = row, 1\n    other = one == 1 ? got : { id: 2, name: \"b\" }\n    other.clear\n    got[:id]\n  end\nend\n", "Q.new.run", "Q#run"],
+  ["a hash of a pattern joined with another", "#{ROW}  def run\n    one = 1\n    [row, 1] => [got, more]\n    other = one == 1 ? got : { id: 2, name: \"b\" }\n    other.clear\n    got[:id]\n  end\nend\n", "Q.new.run", "Q#run"]
 ].freeze

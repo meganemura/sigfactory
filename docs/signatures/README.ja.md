@@ -146,6 +146,15 @@ Railties はそのインスタンスを `@application` に持ちます。
 起動後に動くコードがコントローラーに別の `respond_to` を与えるときも同じです。
 `respond_to` の戻り値は `untyped` のままです。
 
+アプリのタイムゾーンの時刻が返す値にも型が付きます。
+`Time.current` でも、時刻のカラムでも同じです。
+`year`、`hour`、`to_i` などは `() -> ::Integer`、`to_date` は `() -> ::Date` です。
+`strftime`、`iso8601`、`to_fs` などの書式は `::String` を返し、`past?`、`today?`、`before?` などの問い合わせは `bool` を返します。
+これらの本体は Ruby 自身の `Time` と `Date` のメソッドを呼ぶので、それに誰が答えるかも起動したアプリに尋ねます。
+型の根拠になるメソッドにアプリや gem が別の本体を与えたときと、`ActiveSupport::TimeWithZone` を継承するクラスがあるときは、`untyped` のままです。
+`placed_at - other` は、時刻を引くと Float、期間を引くと時刻になるので、`untyped` のままです。
+この型は、`Time.current` と同じく次の前提に頼っています。
+
 #### ライブラリが持つ値についての前提
 
 上に挙げた `Rails.application`、`request`、`response`、`flash`、`session`、`errors` の型と、`Time.zone`、`Time.current`、メーラーの `message`、Devise の `current_user` の型は、ライブラリが変数に持っている値の型です。
@@ -226,8 +235,9 @@ end
 
 `untyped` のまま残ったメソッドと変数は、`sigfactory untyped` が理由とともに示します。
 型は `.sigfactory/results.json` に、それが依存するもの(facts、アプリ自身の型定義ファイル、`Steepfile`、コレクションのロック、検査対象の各ファイル、sigfactory 自身のコード)から作ったキーとともに保存します。
-どれも変わっていなければ型検査器には何も聞かず、`sigfactory check --frozen` はファイルがコードと合わないときに止まります。
-facts と一緒にコミットしてください。
+どれも変わっていなければ型検査器には何も聞きません。
+このファイルは [facts と同じく](../commands/README.ja.md#facts-と-git) git に入れないキャッシュです。
+なければ `sigfactory check --frozen` がラウンドをもう一度行い、その結果とコミット済みのシグネチャを比べます。
 1 回の繰り返しは、検査対象の全ファイルの型検査 1 回で、scarp で検査するアプリでも Steep を使います。
 scarp はまだ `@x ||= value` の書き込みの型も、型のない引数がどのオーバーロードを選んだかも返さないためです。
 オープンソースの Rails アプリ 2 つでは、34 秒(3 回)と 171 秒(5 回)かかりました。
@@ -275,7 +285,7 @@ interface のメソッドは、どんな引数も受け取って `untyped` を�
 - `nil` と `false` は別に追います。`opening` のように本体が `nil` を受け入れるなら、型も `nil` を受け入れます。
 - アプリの別のメソッドへ渡すだけの引数には、渡した先のメソッドが必要とするものがつきます。
 - `to_s` のようにどのオブジェクトも答えるメソッドは除きます。メソッドが 1 つも残らない引数は `untyped` のままです。必要なメソッドのほかに本体がそうしたメソッドも呼ぶときは、型は `(::Sigfactory::_Needs_name & ::Object)` になります。
-- `def greeting(name) = "Dear #{name},"` のように、本体のどこも何も求めない引数は、どんな値も受け入れます。RBS では `untyped` のままです。`top` と書いても述べることは増えず、本体自身の呼び出しがエラーになるからです。ただし、足りない型があるわけではないので、sigfactory が何も知らない引数とは分けて扱います。`.sigfactory/results.json` の行に `"any": true` がつき、`sigfactory rbs` はその数を出力し、`sigfactory untyped` は理由としてそう表示します。どの道でも通る場所だけでなく、すべての読み取りを調べます。値を条件にする、そのまま返す、どのオブジェクトも答えるメソッドを呼ぶ、文字列・数・レコードとの比較の右辺に置く、どんな値も受け入れるアプリのメソッドへ渡す、のどれかだけなら、何も求めていないと判断します。`token.is_a?(String) && token.start_with?("wb")` のように先にクラスを確かめる本体も、どんな値も受け入れます。確かめた後の部分が動くのは、String のときだけだからです。`raise ArgumentError unless name.is_a?(String)` のように本体が自分で値を断るときは、そこに型を書けるので、どんな値も受け入れるとは判断しません。値を保存する場合や、ライブラリやブロックへ渡す場合は、判断しません。
+- `def greeting(name) = "Dear #{name},"` のように、本体のどこも何も求めない引数は、どんな値も受け入れます。RBS では `untyped` のままです。`top` と書いても述べることは増えず、本体自身の呼び出しがエラーになるからです。ただし、足りない型があるわけではないので、sigfactory が何も知らない引数とは分けて扱います。`.sigfactory/results.json` の行に `"any": true` がつき、`sigfactory rbs` はその数を出力し、`sigfactory untyped` は理由としてそう表示します。どの道でも通る場所だけでなく、すべての読み取りを調べます。値を条件にする、そのまま返す、どのオブジェクトも答えるメソッドを呼ぶ、文字列・数・レコードとの比較の右辺に置く、どんな値も受け入れるアプリのメソッドへ渡す、のどれかだけなら、何も求めていないと判断します。`token.is_a?(String) && token.start_with?("wb")` のように先にクラスを確かめる本体も、どんな値も受け入れます。確かめた後の部分が動くのは、String のときだけだからです。`raise ArgumentError unless name.is_a?(String)` のように本体が自分で値を断るときは、そこに型を書けるので、どんな値も受け入れるとは判断しません。値を保存する場合や、ライブラリやブロックへ渡す場合は、判断しません。この数が示すのは、一部のオブジェクトにしかないものを本体が求めていないことで、どんな値でも例外が起きないことではありません。`Integer(name.to_s)` は `name` に何も求めませんが、`"x"` を渡すと例外になります。
 - ある道でだけ、または別の引数の値によって多くを求める本体には、[オーバーロード](#ある道でだけ多くを求める本体)がつきます。
 - 対象は、何が動くかがコードから決まるメソッドです。同じ名前の別のメソッドが定義されうるときは、引数は `untyped` のままです。上か下のクラスのメソッドが代わりに答えうるときは、そのすべてが必要とするものだけがつきます。
 
@@ -300,6 +310,62 @@ sigfactory は interface なしとありの両方でコードを検査し、増�
 `.sigfactory/results.json` の `interfaces` に、引数ごとに必要なメソッドか、つかない理由が入ります。
 クラスは分からないままなので、`sigfactory untyped` は今もこれらの引数を挙げます。
 `sigfactory stats` は、これらの引数への呼び出しを型のついた呼び出しには入れず、`interface only` の行に分けて数えます。
+
+#### Active Record が受け取るクラス
+
+```ruby
+class Basket
+  def place(customer) = Order.create!(customer: customer, note: customer.email)
+end
+```
+
+```rbs
+def place: (::Customer customer) ?{ (?) -> untyped } -> (::Order & ::Order::_Unsaved)
+```
+
+この場合はクラスが分かります。
+`Order` は `belongs_to :customer` を宣言しています。その書き込みメソッドは、`Customer`、`nil`、`false` 以外の値を受け取ると、何も書き込まずに `ActiveRecord::AssociationTypeMismatch` を起こします。
+`nil` と `false` には `email` がないので、`Customer` 以外の値を渡した `place` の呼び出しが戻ることはありません。
+`Basket.new.place(Coupon.new)` は ``Cannot pass `Coupon` as `customer`: `Basket#place` needs a value of class `Customer` `` というエラーになります。
+
+- 数えるのは、`order.customer = value` と、`new`、`create`、`create!`、`assign_attributes`、`update`、`update!` に書いた `customer:` です。メソッドの場合と同じく、本体のどの実行でも通ることが条件です。呼び出し側の条件も同じです。
+- 対象は、クラスが 1 つに決まる `belongs_to` だけです。ポリモーフィックな関連はどのレコードも受け取り、`has_one` は別の関連を経由することがあります。`where(customer: value)` のような検索は、キーや配列も受け取ります。
+- `customer=` に答えるメソッドは、起動したアプリに聞きます。モデル自身とその下のすべてのモデルで、同じクラスの `belongs_to` のために Active Record が書いたメソッドでなければなりません。下のモデルは `belongs_to :customer, class_name: "Coupon"` と宣言し直せますし、`composed_of :customer` は自分の書き込みメソッドに置き換えます。テストの中のクラスのように、コードにだけ現れる下のクラスがある場合も対象外です。
+- ほかのクラスのふりをするオブジェクトを作るクラスを、アプリのコードが名指ししていないことも条件です。Ruby 自身の `is_a?` を持たないクラスの一覧は、起動したアプリから取ります。`ActiveSupport::Deprecation::DeprecatedObjectProxy` がその例です。
+- 呼び出しから書き込みメソッドまでの間にある Rails のメソッドは、sigfactory が確認した版でなければなりません。アプリ自身のコードがその間に入る場合も対象外です。モデル自身の `customer=` や `initialize`、それを持ち込みうるモジュール、アプリのクラスが定義した `is_a?` がその例です。
+- `def place(customer) = Order.create!(customer: customer)` のように、本体が `nil` と `false` も受け入れるときは、型は `(::Customer | false)?` です。RBS の `create!` は `false` を受け取らないので、このメソッドには[本体のためのオーバーロード](#ある道でだけ多くを求める本体)もつきます。
+- 本体がほかにも必要とするメソッドのうち、クラスのシグネチャに出ていないものは、`(::Customer & ::Sigfactory::_Needs_shoe_size)` のように並べて書きます。
+- 呼び出し側の都合でクラスを外すときは、本体が呼ぶメソッドの interface を改めて確かめます。
+- クラスがついた引数なので、その引数への呼び出しは型のある呼び出しとして数えます。`sigfactory rbs` は、こうした引数の数も出力します。
+
+#### 渡した先が受け取る型
+
+```ruby
+class Signup
+  def generate!(name:, email: nil) = Customer.create!(name: name, email: email)
+end
+```
+
+```rbs
+def generate!: (name: ::String, ?email: ::String?) ?{ (?) -> untyped } -> (::Customer & ::Customer::_Unsaved)
+```
+
+`generate!` は `name` をそのまま渡すだけなので、`Customer.create!` が `name:` に受け取るものが、`generate!` の受け取るものです。
+`SIGFACTORY_INTERFACES=1` に加えて `SIGFACTORY_HANDED_ON=1` を指定すると、こうした引数に、渡した先の型をつけます。
+設定を分けているのは、要求の中身が違うからです。
+interface のメソッドを持たない値を渡した呼び出しは例外になりますが、`create!(name: :aki)` は、Active Record が Symbol を String に変えるので動きます。
+それでも `sigfactory check` は `create!` のこの呼び出しをエラーにします。`generate!` につく型は、それと同じことを述べるだけです。
+[Lean の証明](../../verification/interface_parameters/HandedOn.lean)では、値が渡した先の受け取るものであるとき、かつそのときに限り、メソッドの呼び出しが渡した先のシグネチャを守ることと、それより広い型では守れないことを示しています。
+
+- 引数の読み取りはすべて、呼び出しの引数でなければなりません。位置引数でもキーワード引数でもかまいません。変数への書き込みがあってもいけません。`name || "Guest"` もこの読み取りに含めます。`nil` と `false` 以外の値はそのまま渡り、`nil` と `false` は受け取れるようにします。引数にメソッドを呼ぶ、条件にする、文字列・配列・ハッシュに入れる、そのまま返す本体には、この型はつきません。型が述べるのは呼び出し側が渡してよいもので、本体が持っているものではないからです。
+- 本体のどの実行でも、その型の場所へ渡さなければなりません。渡す場所によって型が違うときは、ほかのすべてが受け取る型があれば、それをつけます。
+- 型は、その場所について検査器が述べたものです。モデルのメソッドでは、呼び出しの形が合いうるオーバーロードが受け取る型の和です。型が `untyped` の場所と、型変数、Proc、レコード型を含む場所からは、型をつけません。配列やハッシュの中身は `untyped` でもかまいません。たとえば `Order.where(customer: x)` は、中身を問わないハッシュも受け取ります。
+- 配列、ハッシュ、文字列の中身は、渡した先に届くまでに変わることがあります。配列が配列であることは変わりません。そこで `::Array[::String]` と書くのは、`def named(names) = Customer.where(name: names)` のように、渡す前にほかの処理が何も動かないときだけです。それ以外の本体では `::Array[untyped]` とし、`"paid"` は `::String` とします。
+- 既定値は、その型のリテラルでなければなりません。`def generate!(name: nil)` は、`nil` を受け取らない場所へ `nil` を渡すので、`name` は `untyped` のままです。
+- どの部分もその型でない値を渡す呼び出しは、その値を渡した先に直接書いたときと同じく、エラーになります。`Signup.new.generate!(name: 7)` は ``Cannot pass `Integer` as `name`: `Signup#generate!` needs a value of type `String` ``、`Customer.create!(name: 7)` は `Customer.name takes String, not Integer.` です。Active Record が String に変える `:aki` も同じです。
+- 検査器がエラーにする呼び出しがそれ以外なら、型を外し、エラーは出しません。`nil` を渡しうる呼び出し、その型の値も入りうる型の値を渡す呼び出し、テストの中の呼び出し、起きた例外を周りのコードが受け取る呼び出しがこれにあたります。
+- Rails アプリではないプロジェクトでは、つけません。ライブラリのシグネチャが、動く値までエラーにすることがあります。アプリならそれが呼び出し側に出ますが、gem の呼び出し側は手元にないからです。
+- `sigfactory rbs` はこうした引数の数を出力します。`.sigfactory/results.json` では、引数が必要とするものの中に、先頭に `=` をつけた型が入ります。
 
 #### ある道でだけ多くを求める本体
 

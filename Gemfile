@@ -15,6 +15,12 @@ group :types do
   gem "rbs-inline", "0.14.0", require: false
 end
 
+# scarp checks what Steep checks, sooner, and has a binary for some
+# platforms only, so sigfactory uses it where it is installed and does not
+# depend on it. The tests run with it where the bundle holds it.
+group :scarp do
+  gem "scarp", "0.4.0", require: false
+end
 
 # CI holds what sigfactory reads of Grape APIs to real requests
 # (verification/grape/), and the shop has no API of its own to do it with.

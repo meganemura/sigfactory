@@ -71,6 +71,8 @@ In a mailer, `message` is `() -> ::Mail::Message` and `mail` is `(?untyped heade
 
 In `respond_to do |format|`, `format` is an `ActionController::MimeResponds::Collector`, with a method for each format the booted app registers, so `format.jsno` is refused. Action Controller makes that object with `Collector.new` for each call. `format` stays untyped where a file of the app writes the name `Collector` as a symbol or a string, assigns that constant, or gives the class another `new`, or where code that runs after the boot gives a controller another `respond_to`. The result of `respond_to` stays untyped.
 
+What a time in the app's zone gives has a type too, on `Time.current` and on a column of a time alike. `year`, `hour`, `to_i`, and the other parts are `() -> ::Integer`, `to_date` is `() -> ::Date`, `strftime`, `iso8601`, `to_fs`, and the other formats give a `::String`, and `past?`, `today?`, `before?`, and the other questions give `bool`. Their bodies call methods of Ruby's own `Time` and `Date`, so the booted app also says who answers those. A type stays untyped where the app or a gem gave a method that it stands on another body, and where a class inherits from `ActiveSupport::TimeWithZone`. `placed_at - other` stays untyped, since it gives a Float for a time and a time for a duration. The types rest on the premise below, as `Time.current` does.
+
 #### The premise on values a library holds
 
 The types above of `Rails.application`, `request`, `response`, `flash`, `session`, and `errors`, those of `Time.zone` and `Time.current`, of a mailer's `message`, and of Devise's `current_user` are types of a value that a library keeps in a variable, and the type of `format` rests on the class that a library keeps in the constant `Collector`. Ruby lets any code put another value in either. Where the checked code does so in plain sight, the type stays untyped. Code can also hide the name of what it writes:
@@ -133,7 +135,7 @@ end
 - An `initialize` stays untyped where something may build the class without a call of `new` that the checker resolves: a `new` on an untyped receiver anywhere, `Class.new` of the class, `allocate`, a module's or a `Data` or `Struct` class's `initialize`, a class that inherits from a library class (a model, a controller, a job, an exception), a class that defines its own `new`, and a subclass's `initialize` that may reach it through `super`.
 - A rest, a keyword rest, and a block parameter stay untyped, and so do the parameters of public methods, unless [an interface](#parameters-with-an-interface-of-what-the-body-asks) says what they need.
 
-`sigfactory untyped` names each method and variable that stays untyped and why. The types are kept in `.sigfactory/results.json` with a key of what they depend on: the facts, the app's own signature files, the `Steepfile`, the collection's lock, each checked file, and sigfactory's own code. A run with none of them changed asks the checker nothing, and `sigfactory check --frozen` stops when the file does not match the code. Commit it with the facts. Each round is one type check of every checked file, with Steep, also where scarp checks the code: scarp does not yet give the type of the write in `@x ||= value`, or say which overload an untyped argument chose. On two open-source Rails apps the rounds took 34 seconds (3 rounds) and 171 seconds (5 rounds).
+`sigfactory untyped` names each method and variable that stays untyped and why. The types are kept in `.sigfactory/results.json` with a key of what they depend on: the facts, the app's own signature files, the `Steepfile`, the collection's lock, each checked file, and sigfactory's own code. A run with none of them changed asks the checker nothing. The file is a cache that git leaves out, as [the facts are](../commands/README.md#facts-in-git): without it, `sigfactory check --frozen` runs the rounds again and holds the committed signatures to what they give. Each round is one type check of every checked file, with Steep, also where scarp checks the code: scarp does not yet give the type of the write in `@x ||= value`, or say which overload an untyped argument chose. On two open-source Rails apps the rounds took 34 seconds (3 rounds) and 171 seconds (5 rounds).
 
 ### Parameters with an interface of what the body asks
 
@@ -172,7 +174,7 @@ The interface is a demand on the callers: a value that has no `name` makes `head
 - `nil` and `false` are followed on their own. Where the body takes `nil`, as `opening` does, the type takes it too.
 - A parameter that the body only hands on to another method of the app needs what that method needs.
 - A method that every object answers, such as `to_s`, is left out. A parameter that is left with no method stays `untyped`. Where the body calls such a method beside the ones it needs, the type is `(::Sigfactory::_Needs_name & ::Object)`.
-- A parameter that no read asks anything of, as in `def greeting(name) = "Dear #{name},"`, takes any value. It stays `untyped` in the RBS, since `top` would say no more and would refuse the calls of the body itself. Nothing is missing there, though, so it is kept apart from the parameters that sigfactory knows nothing of: its row in `.sigfactory/results.json` has `"any": true`, `sigfactory rbs` prints how many there are, and `sigfactory untyped` gives it as the reason. Every read counts, not only the ones on every way: testing the value, giving it back, a call that every object answers, a comparison on the right of a string, a number, or a record, and handing it to a method of the app that takes any value too. A body that asks for the class first, as in `token.is_a?(String) && token.start_with?("wb")`, takes any value as well: what follows the test runs for a String alone. A body that refuses a value itself, as `raise ArgumentError unless name.is_a?(String)` does, is none of these, since a type could be written there. Storing the value, or handing it to a library or to a block, settles nothing.
+- A parameter that no read asks anything of, as in `def greeting(name) = "Dear #{name},"`, takes any value. It stays `untyped` in the RBS, since `top` would say no more and would refuse the calls of the body itself. Nothing is missing there, though, so it is kept apart from the parameters that sigfactory knows nothing of: its row in `.sigfactory/results.json` has `"any": true`, `sigfactory rbs` prints how many there are, and `sigfactory untyped` gives it as the reason. Every read counts, not only the ones on every way: testing the value, giving it back, a call that every object answers, a comparison on the right of a string, a number, or a record, and handing it to a method of the app that takes any value too. A body that asks for the class first, as in `token.is_a?(String) && token.start_with?("wb")`, takes any value as well: what follows the test runs for a String alone. A body that refuses a value itself, as `raise ArgumentError unless name.is_a?(String)` does, is none of these, since a type could be written there. Storing the value, or handing it to a library or to a block, settles nothing. The count says that the body asks for nothing that some object lacks, not that no value makes it raise: `Integer(name.to_s)` asks nothing of `name`, and raises for `"x"`.
 - A body that asks for more on some ways, or on some values of another parameter, gets [overloads](#a-body-that-asks-for-more-on-some-ways).
 - The method must be one whose text settles what runs. Where something may define another method of its name, its parameters stay `untyped`, and where a method above or below it may answer, the interface holds only what all of them need.
 
@@ -190,6 +192,54 @@ A caller that may pass `nil` to a body that does not take it, as `heading(Custom
 Where another of these is missing, the interface goes and the parameter is `untyped` again. So a run of `sigfactory check` with the switch on reports such calls and nothing else that is new. The signatures are also checked by themselves, as plain `steep check` reads them, and a line that only this check gives takes the interface away.
 
 `.sigfactory/results.json` lists each parameter under `interfaces`, with the methods it needs or the reason it has none. `sigfactory untyped` still lists these parameters, since no class is known, and `sigfactory stats` counts the calls on them on a line of their own (`interface only`), not as typed.
+
+#### The class that Active Record takes
+
+```ruby
+class Basket
+  def place(customer) = Order.create!(customer: customer, note: customer.email)
+end
+```
+
+```rbs
+def place: (::Customer customer) ?{ (?) -> untyped } -> (::Order & ::Order::_Unsaved)
+```
+
+Here the class is known. `Order` says `belongs_to :customer`, and its writer raises `ActiveRecord::AssociationTypeMismatch` for any value but a `Customer`, `nil`, and `false`, before it writes anything. `nil` and `false` have no `email`, so no call of `place` comes back with anything but a `Customer`, and `Basket.new.place(Coupon.new)` is refused with ``Cannot pass `Coupon` as `customer`: `Basket#place` needs a value of class `Customer` ``.
+
+- The calls that count are `order.customer = value` and a `customer:` written in `new`, `create`, `create!`, `assign_attributes`, `update`, or `update!`, on every run of the body, as for a method. The same conditions hold for the callers.
+- Only a `belongs_to` of one class counts. A polymorphic one takes any record, and a `has_one` may go through another association. A query such as `where(customer: value)` takes keys and lists too.
+- The booted app says who answers `customer=`. The model and every model below it have to answer with the method that Active Record wrote for a `belongs_to` of that same class: a model below may declare `belongs_to :customer, class_name: "Coupon"`, and `composed_of :customer` puts a writer of its own in the place. A class below that only a text shows, such as one in a test, takes the class away too.
+- No text of the app may name a class whose objects pass for others. The booted app lists the classes whose objects do not have Ruby's own `is_a?`, such as `ActiveSupport::Deprecation::DeprecatedObjectProxy`.
+- The app has to hold the versions of the Rails methods between the call and the writer that sigfactory has checked, and none of its own code may stand between them: a `customer=` of the model's own, an `initialize`, a module that may bring one, or an `is_a?` that some class of the app defines.
+- Where the body takes `nil` and `false`, as `def place(customer) = Order.create!(customer: customer)` does, the type is `(::Customer | false)?`. The `create!` in the RBS takes no `false`, so such a method gets the [overload for its body](#a-body-that-asks-for-more-on-some-ways) too.
+- What the body needs beside the class, and the class's signature does not show, stands next to it: `(::Customer & ::Sigfactory::_Needs_shoe_size)`.
+- Where a caller takes the class away, the interface of the methods that the body calls is asked about again.
+- Such a parameter has a class, so its calls count as typed, and `sigfactory rbs` prints how many there are.
+
+#### The type of the place it is handed on to
+
+```ruby
+class Signup
+  def generate!(name:, email: nil) = Customer.create!(name: name, email: email)
+end
+```
+
+```rbs
+def generate!: (name: ::String, ?email: ::String?) ?{ (?) -> untyped } -> (::Customer & ::Customer::_Unsaved)
+```
+
+`generate!` does nothing with `name` but hand it on, so what `Customer.create!` takes for `name:` is what `generate!` takes. With `SIGFACTORY_HANDED_ON=1` beside `SIGFACTORY_INTERFACES=1`, such a parameter gets the type of that place. The switch is one of its own, since the demand is another one: a call without the methods of an interface raises, and `create!(name: :aki)` runs, because Active Record makes a String of the Symbol. `sigfactory check` refuses that call of `create!` all the same, and the type says no more of `generate!`. [A proof in Lean](../../verification/interface_parameters/HandedOn.lean) shows that the callers of the method then keep to the callee's signature exactly where the value is one that the callee takes, and that no wider type does it.
+
+- Every read of the parameter has to be an argument of a call, whether positional or under a keyword, and nothing may write it. `name || "Guest"` counts as such a read: every value but `nil` and `false` arrives as it is, and these two are let through. A body that also calls a method on it, tests it, puts it in a string, a list, or a hash, or gives it back gets no such type, since the type says what the callers may pass and not what the body holds.
+- Every run of the body has to hand it to a place of that type. Where the places take different types, the parameter gets the one that all the others take too, if there is one.
+- The type is the checker's own word for the place, and for a method of a model, the union of what the overloads take that the call may fit. A place whose type is `untyped`, or holds a type variable, a proc, or a record, says nothing. A list or a hash may hold `untyped`: `Order.where(customer: x)` takes a Hash too, of anything.
+- What a list, a hash, or a string holds may change on its way to the place, and it stays a list, a hash, or a string. So `::Array[::String]` is written only where nothing else runs ahead of the call, as in `def named(names) = Customer.where(name: names)`. In every other body it is `::Array[untyped]`, and `"paid"` is `::String`.
+- A default has to be a literal of that type: `def generate!(name: nil)` hands `nil` to a place that takes none, so `name` stays `untyped`.
+- A caller that passes a value of which no part is of that type is refused, as it is where it writes the value at the place: `Signup.new.generate!(name: 7)` gets ``Cannot pass `Integer` as `name`: `Signup#generate!` needs a value of type `String` ``, and `Customer.create!(name: 7)` gets `Customer.name takes String, not Integer.` The same holds for `:aki`, which Active Record would turn into a String.
+- Any other caller that the checker refuses takes the type away and gets no line: one that may pass `nil`, one whose value has a type that may hold such a value, one in a test, and one whose exception the code around it takes.
+- In a project that is no Rails app nothing gets one, since the callers of a gem are not there to show where a library's signature refuses a value that runs.
+- `sigfactory rbs` prints how many there are, and `.sigfactory/results.json` gives the type with an `=` in front among what the parameter asks for.
 
 #### A body that asks for more on some ways
 
@@ -267,7 +317,7 @@ RSpec runs the block of each example group (`describe`, `context`, and their `x`
 A module that `config.include` names alone in an `RSpec.configure` block at the top of a checked file, such as `config.include FactoryBot::Syntax::Methods`, is included in each outermost group, so every group answers its methods. A module that metadata chooses, such as `config.include Helpers, type: :feature`, is not, because it reaches only some groups.
 rspec-core also mixes `RSpec::Matchers` and `RSpec::Mocks::ExampleMethods` into every group, unless the app expects or mocks with another framework. A boot in development usually does not load them. So sigfactory reads, without running them, the files that `test/test_helper.rb`, `spec/spec_helper.rb`, and `spec/rails_helper.rb` name to `require` with a literal string, and the ones those name to `require_relative` under `test/` or `spec/`. After every other fact is read, Reflect requires each such file that is a lib file of a gem in the app's bundle, such as `rspec/rails`, and describes the two modules, once they answer, as it describes any class outside the app, untyped. It never requires a file of the app, and never a file of Rails: `rails/test_help` keeps the test database's schema when it is required. The facts keep each file in `test_libraries`, with the helper that names it, the gem, why it was not required, or the class of the error where the require raised or exited. Each outermost group includes the modules, except where a checked file sets `config.expect_with` or `config.mock_with` to something other than `:rspec`. A class or module that the checked code names and that answers only once such a file is required, such as `Capybara::DSL` where `test/test_helper.rb` requires `capybara/rails` and includes it in `ActionDispatch::IntegrationTest`, is described the same way, in a Minitest test as in a spec. A predicate matcher such as `be_placed`, which RSpec answers through `method_missing`, is still reported.
 
-**What stays noisy in tests.** Calls to undeclared helpers (such as `visit` or `assert_text` when the collection lacks signatures for the underlying library) produce missing-method diagnostics. Subclasses of `ActionDispatch::IntegrationTest` and `ActionDispatch::SystemTestCase` answer route helpers. A test class whose superclass no signature declares is written without it, so its blocks run with the class as self. `sigfactory baseline` holds these so checks report only new issues.
+**What stays noisy in tests.** Calls to undeclared helpers (such as `visit` or `assert_text` when the collection lacks signatures for the underlying library) produce missing-method diagnostics. Subclasses of `ActionDispatch::IntegrationTest`, `ActionDispatch::SystemTestCase`, and `ActionController::TestCase` answer route helpers. A test class whose superclass no signature declares is written without it, so its blocks run with the class as self. `sigfactory baseline` holds these so checks report only new issues.
 
 ### What the app declares wins
 

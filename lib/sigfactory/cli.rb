@@ -244,14 +244,14 @@ module Sigfactory
       # The interfaces of parameters are asked for by the lines that a check
       # gives, so the project reads the code as one does.
       templates = facts.check_templates ? Templates.read(facts, @workspace.contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
-      done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain|
+      done = @workspace.settle(answering, facts, declared, sources, settled: settled) do |tried, plain, hints|
         # What the checker says when it reads the signatures by itself.
-        next by_itself(facts).diagnostics(every: true).map(&:first) if plain
+        next by_itself(facts).diagnostics(every: true, hints: hints || false).map(&:first) if plain
 
         project.templating(templates) if facts.check_templates
         note_code(project, facts, declared, sources, tried)
         project.reread
-        project.diagnostics.map(&:first)
+        project.diagnostics(hints: hints || false).map(&:first)
       end
       said = [] #: Array[String]
       unless done.rounds.zero?
@@ -264,7 +264,13 @@ module Sigfactory
         said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies, " \
                 "and #{count(parameters, "parameter")} from their calls, in #{count(done.rounds, "round")}"
         asked = done.decisions.interfaces
-        said << "gave #{count(asked.count { Interfaces.at_every_call?(_1) }, "parameter")} an interface of what the body needs; #{asked.count { Interfaces.any?(_1) }} more take any value" unless asked.empty?
+        unless asked.empty?
+          classes, needs = asked.select { Interfaces.at_every_call?(_1) }.partition { Interfaces.taken?(_1) }
+          handed, needs = needs.partition { Interfaces.handed_on?(_1) }
+          said << "gave #{count(needs.size, "parameter")} an interface of what the body needs" \
+                  "#{", #{classes.size} the class that Active Record takes" unless classes.empty?}#{", #{handed.size} the type of the place it is handed on to" unless handed.empty?}; " \
+                  "#{asked.count { Interfaces.any?(_1) }} more take any value"
+        end
         said << "wrote void for #{count(unread, "method")} whose value no call by name reads" unless unread.zero?
         said << "wrote bot for #{count(stops, "method")} that always #{stops == 1 ? "raises" : "raise"}" unless stops.zero?
         said << "the types still changed after #{Workspace::ROUNDS} rounds; the ones that changed in the last round stay untyped" if done.bounded
@@ -903,10 +909,11 @@ module Sigfactory
     # The project, the facts its signatures were written from, and what
     # the app's own signature files claim that the app denies, and the
     # lines of the code that runs before a model's row is written, which
-    # the project then reads as such, with what the rounds decided. The facts are the committed ones when frozen,
-    # which must match what they were written from, and otherwise the
-    # app's, with the signatures brought up to date. nil when frozen and
-    # the committed files are stale.
+    # the project then reads as such, with what the rounds decided. The
+    # facts are a cache: the ones on disk where they are fresh, and
+    # otherwise the app's, read again. The signatures are brought up to
+    # date, or, when frozen, only held to what the run would write. nil when
+    # frozen and they differ.
     # @rbs frozen: bool
     #: (frozen: bool) -> [Project, Facts, Array[Diagnostic], Array[Unsaved::Note], Declarations, Array[Outline::Namespace], Results::Decisions]?
     def prepare(frozen:)
@@ -917,28 +924,15 @@ module Sigfactory
         @err.puts "sigfactory: #{missing}; run bundle exec rbs collection install"
         return nil
       end
-      if frozen
-        # The committed facts name the standard libraries the signatures
-        # were written with.
-        read_as(project, @workspace.facts)
-        declared = declarations(project)
-        # The names a run reads from the checked files are part of the
-        # facts the decisions were kept for, as fresh_facts gives them.
-        facts = frozen_facts(declared.claims)&.then { @workspace.with_checked(_1, project.checked_files, declared) }
-      else
-        declared, facts = declared_facts(project)
-      end
-      return nil unless facts
-
+      declared, facts = declared_facts(project)
       sources = outlines(project, facts)
       if frozen
-        decisions = facts.infer_types ? @workspace.decisions(@workspace.results_key(facts, project.checked_files.select { _1.end_with?(".rb") })) : Results::NONE
-        unless decisions
-          @err.puts "sigfactory: #{Workspace::RESULTS} does not match the checked code; run sigfactory rbs"
-          return nil
-        end
-        if (stale = @workspace.stale_signature(facts, declared, sources, decisions, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files)))
-          @err.puts "sigfactory: #{stale} does not match #{Workspace::FACTS}; run sigfactory rbs"
+        decisions, stale = held_signatures(project, facts, declared, sources)
+        if stale
+          # The app may answer otherwise on another Ruby or in another
+          # environment, and then a run of rbs elsewhere changes nothing.
+          place = "Ruby #{Inputs::RUBY}#{", RAILS_ENV #{@workspace.environment}" unless @workspace.plain?}"
+          @err.puts "sigfactory: #{stale} is not what sigfactory rbs writes here (#{place}); run sigfactory rbs and commit #{Workspace::SIGNATURES}/"
           return nil
         end
       else
@@ -1531,37 +1525,25 @@ module Sigfactory
     #: (Integer, String) -> String
     def count(number, noun) = "#{number} #{noun}#{number == 1 ? "" : "s"}"
 
-    # The facts as committed, for CI: a missing or stale file is a failure,
-    # never a reason to boot the app. Facts that do not answer a name the
-    # app's own signature files claim are stale, and the claim says where
-    # it is written.
-    # @rbs claims: FalseSignatures::Claims
-    #: (FalseSignatures::Claims) -> Facts?
-    def frozen_facts(claims)
-      path = File.join(@workspace.root, Workspace::FACTS)
-      unless File.file?(path)
-        @err.puts "sigfactory: #{Workspace::FACTS} is missing; run sigfactory rbs"
-        return nil
+    # The decisions of the run, and the first signature file that is not as
+    # the run would write it, nil when each is. The rounds write each
+    # step's signatures for the checker to read, so where the kept
+    # decisions do not hold for this code, they run on the app's own files,
+    # which are put back when they come out otherwise.
+    # @rbs project: Project
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs sources: Array[Outline::Namespace]
+    #: (Project, Facts, Declarations, Array[Outline::Namespace]) -> [Results::Decisions, String?]
+    def held_signatures(project, facts, declared, sources)
+      kept = facts.infer_types ? @workspace.kept_decisions(project, facts) : Results::NONE
+      if kept
+        return [kept, @workspace.stale_signature(facts, declared, sources, kept, written: written(project, facts, declared), calls: @workspace.module_calls(project.checked_files))]
       end
-      begin
-        facts = Facts.load(path)
-      rescue Facts::Invalid => e
-        @err.puts "sigfactory: #{Workspace::FACTS} cannot be read (#{e.message}); run sigfactory rbs"
-        return nil
-      end
-      if (name, at = claims.unanswered(facts.answers))
-        @err.puts "sigfactory: #{at.path}:#{at.line} names #{name}, which #{Workspace::FACTS} does not answer; run sigfactory rbs"
-        return nil
-      end
-      if @workspace.other_ruby?(facts)
-        @err.puts "sigfactory: #{Workspace::FACTS} was written on Ruby #{facts.ruby}, and this is Ruby #{Inputs::RUBY}; run sigfactory rbs"
-        return nil
-      end
-      if (changed = @workspace.changed_input(facts))
-        @err.puts "sigfactory: #{changed} changed since #{Workspace::FACTS} was written; run sigfactory rbs"
-        return nil
-      end
-      facts
+
+      decisions = Results::NONE #: Results::Decisions
+      stale = @workspace.holding_signatures { _, decisions, = write_signatures(project, facts, declared, sources) }
+      [decisions, stale]
     end
 
     # Only this report needs the origins of non-query calls.

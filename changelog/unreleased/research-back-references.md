@@ -1,0 +1,1 @@
+- `sigfactory check` and the types from bodies now read a file that reads "$&", "$`", "$'", or "$+". Steep raises an error of its own on such a read, so the whole file was left unchecked. sigfactory hands the checker `$1` in its place, which has the same type.

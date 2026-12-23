@@ -71,9 +71,9 @@ class PagesSampleTest < Minitest::Test
       sampler = PagesSample.dup
       sampler.define_singleton_method(:read, responses)
       capture_io { sampler.run(app, "a", "b", output) }
-      assert_equal [["stats", nil], ["check", nil], ["rbs", nil], ["stats", nil], ["check", nil], ["rbs", "1"], ["stats", "1"], ["check", "1"]], ran
+      assert_equal [["stats", nil], ["check", nil], ["rbs", nil], ["stats", nil], ["check", nil], ["rbs", "1"], ["stats", "1"], ["check", "1"], ["rbs", "1"], ["stats", "1"], ["check", "1"]], ran
       report = JSON.parse(File.read(output))
-      assert_equal [[1, 0, 2], [1, 0, 2], [1, 1, 2]], report.values_at("default", "body", "interfaces").map { _1["total"].values_at("typed", "interface", "total") }
+      assert_equal [[1, 0, 2], [1, 0, 2], [1, 1, 2], [1, 1, 2]], report.values_at("default", "body", "interfaces", "forms").map { _1["total"].values_at("typed", "interface", "total") }
     end
   end
 end

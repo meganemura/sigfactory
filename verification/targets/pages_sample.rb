@@ -11,6 +11,10 @@ module PagesSample
   # of config/sigfactory.rb turns interfaces on.
   INTERFACES = { "SIGFACTORY_INTERFACES" => "1" }.freeze
 
+  # Every finished form of a type that is off unless a switch turns it on:
+  # what is untyped here has no form yet. A new form joins with its switch.
+  FORMS = %w[INTERFACES HANDED_ON SELF_RESULTS VOID_RESULTS BOT_RESULTS TUPLE_RESULTS RECORD_RESULTS LITERAL_RESULTS].to_h { ["SIGFACTORY_#{_1}", "1"] }.freeze
+
   def self.read(app, *args, statuses: [0], switches: {})
     timer = []
     if (dir = ENV["SIGFACTORY_SAMPLE_DIR"]) && args.first == "stats"
@@ -52,7 +56,7 @@ module PagesSample
   def self.save(output, report)
     File.write("#{output}.tmp", JSON.generate(report))
     File.rename("#{output}.tmp", output)
-    setting = %i[interfaces body default].find { report.key?(_1) }
+    setting = %i[forms interfaces body default].find { report.key?(_1) }
     puts JSON.generate(report.slice(:at, :pin, :sha, :files, :versions, setting))
   end
 
@@ -79,6 +83,10 @@ module PagesSample
 
     read(app, "rbs", switches: INTERFACES)
     report[:interfaces] = snapshot(app, inventory, INTERFACES)
+    save(output, report)
+
+    read(app, "rbs", switches: FORMS)
+    report[:forms] = snapshot(app, inventory, FORMS)
     save(output, report)
   end
 end

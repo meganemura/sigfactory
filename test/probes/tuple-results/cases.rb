@@ -82,5 +82,6 @@ CASES = [
   ["a class asked by a case", "#{LIST}  def run\n    a = pair\n    case a\n    when nil, Hash then return 1\n    end\n    a.first\n  end\nend\n", "Q.new.run", "Q#run"],
   ["a list kept in a place of a list", "#{LIST}  ROWS = []\n  def run\n    a = (ROWS[0] ||= pair)\n    ROWS[0][0] = :b\n    a[0]\n  end\nend\n", "Q.new.run", "Q#run"],
   ["a list kept by a class variable", "#{LIST}  def both = @@kept = pair\n  def run\n    a = both\n    @@kept[0] = :b\n    a[0]\n  end\nend\n", "Q.new.run", "Q#run"],
-  ["a list kept by a writer", "#{LIST}  attr_accessor :kept\n  def run\n    a = (self.kept ||= pair)\n    kept[0] = :b\n    a[0]\n  end\nend\n", "Q.new.run", "Q#run"]
+  ["a list kept by a writer", "#{LIST}  attr_accessor :kept\n  def run\n    a = (self.kept ||= pair)\n    kept[0] = :b\n    a[0]\n  end\nend\n", "Q.new.run", "Q#run"],
+  ["a list of a multiple write joined with another", "#{LIST}  def run\n    one = 1\n    got, more = pair, 1\n    other = one == 1 ? got : [2, \"b\"]\n    other.reverse!\n    got.first\n  end\nend\n", "Q.new.run", "Q#run"]
 ].freeze
