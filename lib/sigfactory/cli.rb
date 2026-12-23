@@ -1539,7 +1539,8 @@ module Sigfactory
     # words where the facts explain it, with the denied claims among them.
     # A migration's refusal that stands on past columns alone is left out,
     # and so is a constant that the file's own require brings or that the file
-    # writes at its top, and a keyword that OpenStruct takes.
+    # writes at its top, a keyword that OpenStruct takes, and a view helper
+    # that sigfactory's own signature mixes into a test.
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
@@ -1555,7 +1556,7 @@ module Sigfactory
       structs = OpenStructs.new(-> { @workspace.other_texts([]) }) { text_of(_1) }
       wide = WideArguments.new(facts) { text_of(_1) }
       kept = presented(checked, facts)
-             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || answering.answers?(diagnostic) }
+             .reject { |diagnostic, call| required.brought?(diagnostic) || joined.taken?(diagnostic, call) || structs.taken?(diagnostic) || answering.answers?(diagnostic) || own_mixin?(diagnostic, facts) }
              .filter_map { |diagnostic, call| past.settle(diagnostic, call) }
              .filter_map { |diagnostic, call| wide.settle(diagnostic, call) }
       needed = Needed.new((@decisions || Results::NONE).interfaces)
@@ -1564,6 +1565,21 @@ module Sigfactory
         said.kind ? said : needed.rewrite(said) { text_of(diagnostic.path) }
       end
       among(found, denied.select { paths.empty? || paths.include?(_1.path) })
+    end
+
+    # Whether the diagnostic says that a class which mixes in a view helper
+    # is no view, in a signature sigfactory wrote. The app does mix it in, as
+    # a test of the helper may, and the self type of the helper is
+    # sigfactory's: no code of the app is wrong, and the file is not the
+    # app's to change. The helper's methods stay on the class.
+    # @rbs diagnostic: Diagnostic
+    # @rbs facts: Facts
+    #: (Diagnostic, Facts) -> bool
+    def own_mixin?(diagnostic, facts)
+      return false unless diagnostic.id == "RBS::ModuleSelfTypeError" && diagnostic.path.start_with?("#{Workspace::SIGNATURES}/")
+
+      helper = text_of(diagnostic.path)&.lines&.[](diagnostic.line - 1)&.[](/\A\s*include ::(\S+)$/, 1)
+      !helper.nil? && facts.namespace(helper)&.self_type == Signatures::VIEW
     end
 
     # The denied claims put among Steep's diagnostics, which come file by

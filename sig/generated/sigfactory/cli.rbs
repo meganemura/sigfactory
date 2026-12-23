@@ -619,7 +619,8 @@ module Sigfactory
     # words where the facts explain it, with the denied claims among them.
     # A migration's refusal that stands on past columns alone is left out,
     # and so is a constant that the file's own require brings or that the file
-    # writes at its top, and a keyword that OpenStruct takes.
+    # writes at its top, a keyword that OpenStruct takes, and a view helper
+    # that sigfactory's own signature mixes into a test.
     # @rbs checked: Array[[Diagnostic, (Call | Read)?]]
     # @rbs facts: Facts
     # @rbs denied: Array[Diagnostic]
@@ -629,6 +630,16 @@ module Sigfactory
     # @rbs answering: AnsweringClasses
     # : (Array[[Diagnostic, (Call | Read)?]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns, AnsweringClasses) -> Array[Diagnostic]
     def explained: (Array[[ Diagnostic, (Call | Read)? ]], Facts, Array[Diagnostic], Array[Unsaved::Note], Array[String], PastColumns, AnsweringClasses) -> Array[Diagnostic]
+
+    # Whether the diagnostic says that a class which mixes in a view helper
+    # is no view, in a signature sigfactory wrote. The app does mix it in, as
+    # a test of the helper may, and the self type of the helper is
+    # sigfactory's: no code of the app is wrong, and the file is not the
+    # app's to change. The helper's methods stay on the class.
+    # @rbs diagnostic: Diagnostic
+    # @rbs facts: Facts
+    # : (Diagnostic, Facts) -> bool
+    def own_mixin?: (Diagnostic, Facts) -> bool
 
     # The denied claims put among Steep's diagnostics, which come file by
     # file in the order Project reads the files: each goes in its file
