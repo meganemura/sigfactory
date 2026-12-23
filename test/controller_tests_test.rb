@@ -128,6 +128,45 @@ class ControllerTestsTest < Minitest::Test
     end
   end
 
+  # A method that has the name of a route helper, by the file that has it, and
+  # whether a test of a controller still answers the helper: only where no
+  # test and no controller can have that method. An object has the last one
+  # itself, so its call reaches that one.
+  PLACES = {
+    "none" => [nil, "", "helper"],
+    "customer" => ["app/models/customer_place.rb", "class CustomerPlace < ApplicationRecord\n  def customer_path = 1\nend", "helper"],
+    "plain" => ["app/models/plain_place.rb", "class PlainPlace\n  def plain_path = 1\nend", "helper"],
+    "above_plain" => ["app/models/above_place.rb", "class AbovePlace\n  def above_plain_path = 1\nend\nclass BelowPlace < AbovePlace\nend", "helper"],
+    "own" => ["app/models/own_place.rb", "class OwnPlace\n  def self.own_path = 1\nend", "helper"],
+    "struct" => ["app/models/struct_place.rb", "class StructPlace < Struct.new(:a)\n  def struct_path = 1\nend", "refused"],
+    "library" => ["app/models/library_place.rb", "class LibraryPlace < StringIO\n  def library_path = 1\nend", "refused"],
+    "controller" => ["app/controllers/place_controller.rb", "class PlaceController < ApplicationController\n  def controller_path = 1\nend", "refused"],
+    "module" => ["app/models/module_place.rb", "module ModulePlace\n  def module_path = 1\nend", "refused"],
+    "one" => ["app/models/one_place.rb", "class OnePlace\n  def one(test)\n    def test.one_path = 1\n  end\nend", "refused"],
+    "defined" => ["app/models/defined_place.rb", "class DefinedPlace\n  define_method(:defined_path) { 1 }\nend", "refused"],
+    "evaluated" => ["app/models/evaluated_place.rb", "class EvaluatedPlace\n  def on(test) = test.instance_eval(\"def evaluated_path = 1\")\nend", "refused"],
+    "unread" => ["lib/unread_place.rb", "class UnreadPlace\n  def unread_path = 1\nend", "refused"],
+    "object" => ["config/initializers/object_place.rb", "class Object\n  def object_path = 1\nend", "own"]
+  }.freeze
+
+  def test_only_a_method_that_a_test_or_a_controller_can_have_takes_the_helper_away
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      write(dir, APP.slice("app/controllers/application_controller.rb", "app/controllers/orders_controller.rb"))
+      write(dir, PLACES.values.filter_map { |path, text, _| [path, text] if path }.to_h)
+      write(dir, "config/routes/places.rb" => PLACES.keys.map { "get \"/places/#{_1}\", to: \"orders#index\", as: \"#{_1}\"\n" }.join)
+      routes = File.join(dir, "config/routes.rb")
+      File.write(routes, File.read(routes).sub(/^end\s*\z/, "  draw(:places)\nend\n"))
+      calls = PLACES.keys.map { "    #{_1}_path.pending?\n" }.join
+      write(dir, "test/controllers/orders_controller_test.rb" => "class OrdersControllerTest < ActionController::TestCase\n  def test_places\n#{calls}  end\nend\n")
+      File.write(File.join(dir, "config/sigfactory.rb"), "Sigfactory.check_tests = true\n", mode: "a")
+      _, out, err = Shop.sigfactory(dir, "check", "--no-baseline", "test/controllers")
+      lines = out.scan(/^test[^:]*:(\d+):.*method `([\w?]+)`/).to_h { |line, name| [Integer(line), name] }
+      found = PLACES.keys.each_with_index.to_h { |name, i| [name, { "pending?" => "helper", "#{name}_path" => "refused", nil => "own" }.fetch(lines[i + 3])] }
+      assert_equal PLACES.transform_values(&:last), found, out + err
+    end
+  end
+
   def test_one_place_in_the_tests_that_changes_the_controller_or_the_routes_is_found
     found = MOVED.keys.to_h { |text| [text, !Sigfactory::ControllerTests.moved("test/a_test.rb" => text).nil?] }
     assert_equal MOVED, found

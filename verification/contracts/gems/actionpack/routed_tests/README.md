@@ -16,7 +16,12 @@ The contract writes no signature. It ships as four contracts, with `routed_tests
 
 A test of a controller gets `Sigfactory::RouteTestedHelpers`, the named helpers whose name no other method has (`Writer#tested_routes`, `ControllerTests`):
 
-- The booted app holds no method of the name outside the modules that a set of routes makes (`Facts#route_overrides`), and no text of the app has the name as a def, a symbol, or a string. Then a call gives the path or raises, whichever controller and routes the test holds, so `String` is true of each value.
+- No other method of the name can answer in a test or a controller. Then a call gives the path or raises, whichever controller and routes the test holds, so `String` is true of each value. What can answer sits among the ancestors of the test or of its controller, or on that object alone, so a method of the name counts, and keeps the helper away, where the booted app or a text has it
+  - on a class above or below a controller or a test, or on what those or `Object` mix in;
+  - in a module of the app, or on one object;
+  - in a module of a library that a text of the app names (`Facts#route_overrides` gives the modules the booted app holds).
+- No text of the app spells the name as a symbol or a string, which may define it or hand it on.
+- A def of the name in a class of the app counts too, unless the booted app shows that its superclasses end at `Object` or at Active Record's base class with only classes of the app between. So `Repo#repo_path` of a model leaves `repo_path` in the test alone.
 - No class of the app above the test or among the controllers has a `method_missing`.
 - The test's controller is a class of the app that the facts know, by `tests` with one constant or by the test's name, with no `initialize` of the app's. No class inherits from the test. Nothing under `test/` and `spec/` writes `@controller` or `@routes`, draws routes, or changes Rails' own setup. These decide only whether a call that raises is still reported.
 

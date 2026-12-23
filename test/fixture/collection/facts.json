@@ -6076,6 +6076,7 @@
   {"name":"active_record_database_configurations","base":"ActiveRecord::DatabaseConfigurations"},
   {"name":"active_record_encryption","base":"ActiveRecord::Encryption"},
   {"name":"active_record_sqlite3adapter","base":"ActiveRecord::ConnectionAdapters::SQLite3Adapter"},
+  {"name":"active_support_test_case","base":"ActiveSupport::TestCase"},
   {"name":"before_configuration","base":"Shop::Application"},
   {"name":"i18n","base":"Object"}
  ],
