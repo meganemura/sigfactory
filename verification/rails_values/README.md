@@ -42,3 +42,15 @@ Each name that `CookieJar#each` hands its block is a String, whatever was writte
 6. `helpers`, `view_context`, `view_context_class`, and `_helpers` of the app's own take it away, on the class and on the instance.
 
 Right code with 30 uses of the module and 29 of the helpers gets no new error, but for the three of 1.
+
+## Replacements in plain sight, one shop a form
+
+`replaced_cases.rb` holds 62 forms: a replacement, or right code that only looks like one. Each runs in a booted shop of its own.
+
+```sh
+NAMES=1 ruby replaced_cases.rb                       # the names of the forms
+ONLY="cookie_jar=" bundle exec bin/probe replaced_cases.rb
+```
+
+A text pattern for `cookie_jar =` or for the name of the header misses a multiple write (`request.cookie_jar, b = pair`), `request.cookie_jar &&= x`, and a name in two literals (`"action_dispatch" ".cookies"`). Read the write and the string from the syntax tree.
+The block of a `direct` route runs with the module itself as self, so `define_singleton_method(:order_path)` in it changes what `url_helpers.order_path` gives.
