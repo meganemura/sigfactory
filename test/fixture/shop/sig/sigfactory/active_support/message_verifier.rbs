@@ -7,7 +7,7 @@ class ::ActiveSupport::MessageVerifier < ::ActiveSupport::Messages::Codec
   private def digest_length_in_hex: () ?{ (untyped) -> untyped } -> untyped
   private def digest_matches_data?: (untyped digest, untyped data) ?{ (untyped) -> untyped } -> untyped
   private def extract_encoded: (untyped signed) ?{ (untyped) -> untyped } -> untyped
-  def generate: (untyped value, **untyped options) ?{ (untyped) -> untyped } -> untyped
+  def generate: (untyped, **untyped) -> ::String
   private def generate_digest: (untyped data) ?{ (untyped) -> untyped } -> untyped
   def initialize: (*untyped args, ?on_rotation: untyped, **untyped options) ?{ (untyped) -> untyped } -> void
   def inspect: () ?{ (untyped) -> untyped } -> untyped

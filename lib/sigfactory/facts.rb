@@ -346,8 +346,9 @@ module Sigfactory
     # the digest of its body, and whether Ruby runs it.
     #   active     the owner answers the name with this def
     #   displaced  another definition answers: a prepended module, a def
-    #              of another file, or another def of the name in the file
-    #   missing    the bundle has no such gem, or the app no such value
+    #              of another file, or another def of the name in the file,
+    #              or an owner the app holds without the gem
+    #   missing    the bundle has no such gem and the app no owner, or the app no such value
     #   unwritten  the gem has no such file, or the file no such def
     #   unloaded   the app cannot load the owner
     #   unread     the def holds syntax the digest form does not know

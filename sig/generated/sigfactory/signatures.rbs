@@ -2403,6 +2403,13 @@ module Sigfactory
       # : (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[String, String], String]
       def contracted: (Array[Contracts::Standing], Array[Facts::TypedMethod]?) -> Hash[[ String, String ], String]
 
+      # Whether the class is one of Ruby's own that a contract types an
+      # inherited method on (Contracts::HEIRS), and that sigfactory writes
+      # what the libraries add to.
+      # @rbs owner: String
+      # : (String) -> bool
+      def inherits_in_core?: (String) -> bool
+
       # Whether the class is one Active Record makes for a model of the
       # app, its relation or its association proxy, or the model itself
       # for its own object: the model's signature writes those.
@@ -2721,6 +2728,13 @@ module Sigfactory
       # @rbs answers: Array[Facts::TypedMethod]?
       # : (Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> String?
       def held: (Contracts::Member, Facts::Method, Facts::TypedMethod?, ?Array[Facts::TypedMethod]?) -> String?
+
+      # The first type parameter that the member's type names and that its
+      # owner does not have under that name. A type such as Hash[K, V] holds
+      # where the signature the app reads gives the parameters these names.
+      # @rbs member: Contracts::Member
+      # : (Contracts::Member) -> String?
+      def undeclared_parameter: (Contracts::Member) -> String?
 
       # Why a member that is an alias is not another name of the method its
       # type is for: a def that by: names, or a method of Ruby's own, for

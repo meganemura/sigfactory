@@ -56,8 +56,9 @@ module Contracts
     PREMISE_METHOD = /\A[A-Z]\w*(?:::[A-Z]\w*)*(?:(?:::<<self)?#|\.)[^\s#.]+\z/
     # A method of a class the library makes for each value the app holds,
     # as `%{model}::ActiveRecord_Relation#find_each`, or of the value's own
-    # object, as `%{model}::<<self#find_each`.
-    ANSWERED_METHOD = /\A%\{\w+\}(?:::[A-Z]\w*)*(?:::<<self)?#[^\s#.%]+\z/
+    # object, as `%{model}::<<self#find_each`. A class of Ruby's own that
+    # inherits the def (Sigfactory::Contracts::HEIRS) is named as it is.
+    ANSWERED_METHOD = /\A(?:%\{\w+\}(?:::[A-Z]\w*)*(?:::<<self)?|Array)#[^\s#.%]+\z/
 
     class << self
       def inherited(contract)
@@ -140,8 +141,8 @@ module Contracts
       # `where_loaded: true` says that each of these files is one of
       # several, as the schema statements of each database adapter, of
       # which an app runs the one it loads. The gem holds a type that
-      # stands on them where the app cannot load a method's owner, and
-      # holds the app to the body of each one it loads.
+      # stands on them where the app cannot load a method's owner or has
+      # no such gem, and holds the app to the body of each one it loads.
       def stands_on(gem, files = {}, part: nil, partial: false, loaded: true, where_loaded: false, **more, &evidence)
         # The files may come with no braces around them, which Ruby hands
         # over beside `part:`.
