@@ -1,5 +1,5 @@
 {
- "sigfactory": 95,
+ "sigfactory": 96,
  "read_from": "app",
  "ruby": "4.0",
  "rails": "8.1.4.1",
@@ -6454,6 +6454,7 @@
  "application_object": null,
  "endpoints": null,
  "forms": null,
+ "graphql": null,
  "test_libraries": [
   {
    "feature": "rails/test_help",
@@ -6496,6 +6497,7 @@
   "erb",
   "factory_bot",
   "globalid",
+  "graphql",
   "mail",
   "mocha",
   "parslet",

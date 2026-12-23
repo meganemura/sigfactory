@@ -36,11 +36,27 @@ module Sigfactory
     SET = "@attributes" #: String
     VARIABLES = [SET, "@default_attributes", "@attribute_types", "@pending_attribute_modifications", "@scale", "@precision", "@limit"].freeze #: Array[String]
     BY_NAME = %i[instance_variable_get instance_variable_set].freeze #: Array[Symbol]
+    # What to look for: the calls that change a declaration, and the names
+    # and variables that reach one some other way. GraphqlUses gives the
+    # ones of graphql-ruby, which are held the same way.
+    Words = Data.define(
+      :changers, #: Array[Symbol] -- the methods that change a declaration
+      :naming, #: Array[Symbol] -- the ones whose first argument names what they change
+      :bare, #: Array[Symbol] -- the ones that change it with no argument too
+      :hidden, #: Array[String] -- the methods only the library's own code calls
+      :variables, #: Array[String]
+      :spelled, #: Array[String] -- the names that count as a symbol or a string anywhere
+      :code, #: Regexp -- the text that holds code which reaches one of them
+      :renaming, #: Array[String] -- the options that give what the first argument names another name
+      :blocks #: Array[Symbol] -- the changers that run their block once, at the latest when the app was read
+    )
     # The calls that run a text. One that is no literal hides its code,
     # which may change any attribute.
     EVALS = ClosedWorld::STRING_EVALS #: Array[Symbol]
     # A text that holds code which reaches one of them.
     CODE = /(?:\A|[^\w.#:-])(?:#{CHANGERS.join("|")})[ (]+:|@attributes\b|instance_variable_[gs]et|instance_values|\b(?:#{HIDDEN.first(2).join("|")})\b/ #: Regexp
+    WORDS = Words.new(changers: CHANGERS, naming: %i[attribute alias_attribute], bare: %i[undefine_attribute_methods], hidden: HIDDEN, variables: VARIABLES,
+                      spelled: CHANGERS.map(&:to_s) + HIDDEN + VARIABLES.first(4) + ["instance_values"], code: CODE, renaming: [], blocks: []) #: Words
     # The blocks that run on another object than the text around them says.
     ELSEWHERE = %i[instance_eval instance_exec class_eval class_exec module_eval module_exec define_method define_singleton_method].freeze #: Array[Symbol]
 
@@ -50,7 +66,8 @@ module Sigfactory
       :boot, #: ClosedWorld::Boot
       :mixed, #: Set[String]? -- the modules that code run after the boot mixes in, nil for any
       :family, #: Set[String] -- the forms, and the classes and modules above and below them
-      :held #: Set[String] -- the classes and modules of the booted app
+      :held, #: Set[String] -- the classes and modules of the booted app
+      :declaring #: Set[String] -- the classes whose own objects hold a declaration, so an instance may change one
     )
 
     # Where a node stands: the class or module around it, whether self is
@@ -71,8 +88,9 @@ module Sigfactory
     # nil for a text that may change any.
     # @rbs texts: Hash[String, String]
     # @rbs known: Known
-    #: (Hash[String, String], Known) -> Hash[String?, String]
-    def self.of(texts, known)
+    # @rbs words: Words
+    #: (Hash[String, String], Known, ?words: Words) -> Hash[String?, String]
+    def self.of(texts, known, words: WORDS)
       trees = texts.transform_values { Prism.parse(_1).value } #: Hash[String, Prism::Node]
       owned = trees.values.map { Loaders.owned(_1) }.reduce(Set.new, :|) #: Set[String?]
       macros = Set.new #: Set[String]
@@ -80,7 +98,7 @@ module Sigfactory
         found = {} #: Hash[String?, String]
         passed = Set.new #: Set[String]
         trees.sort.each do |path, tree|
-          one = FormWrites.new(path, texts.fetch(path), tree, known, Loaders.new(owned), macros)
+          one = FormWrites.new(path, texts.fetch(path), tree, known, Loaders.new(owned), macros, words)
           one.found.each { |name, line| found[name] ||= "#{path}:#{line}" }
           passed |= one.passed
         end
@@ -105,6 +123,7 @@ module Sigfactory
     # @rbs @found: Array[[String?, Integer]]
     # @rbs @read: Set[Prism::Node]
     # @rbs @macros: Set[String]
+    # @rbs @words: Words
     # @rbs @passed: Set[String]
 
     # The class methods that call a changer on the class itself, such as
@@ -117,8 +136,10 @@ module Sigfactory
     # @rbs known: Known
     # @rbs loaders: Loaders
     # @rbs macros: Set[String]
-    #: (String, String, Prism::Node, Known, Loaders, Set[String]) -> void
-    def initialize(path, text, tree, known, loaders, macros)
+    # @rbs words: Words
+    #: (String, String, Prism::Node, Known, Loaders, Set[String], Words) -> void
+    def initialize(path, text, tree, known, loaders, macros, words)
+      @words = words
       @macros = macros
       @passed = Set.new
       @path = path
@@ -144,18 +165,39 @@ module Sigfactory
     #: (Prism::Node, Place) -> void
     def walk(node, place)
       any(node) if @loaders.builds?(node)
+      open(node, place) if node.is_a?(Prism::CallNode) && @words.blocks.include?(node.name)
       case node
       when Prism::CallNode then call(node, place)
-      when Prism::DefNode then any(node) if HIDDEN.include?(node.name.to_s)
+      when Prism::DefNode then any(node) if @words.hidden.include?(node.name.to_s)
       when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
            Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
-        any(node) if VARIABLES.include?(node.name.to_s) && own?(place)
+        any(node) if @words.variables.include?(node.name.to_s) && own?(place)
       when Prism::AssocNode
         # A label is a word of its own: `attribute: "email"` names no method.
-        @read << node.key if CHANGERS.map(&:to_s).include?(spelled(node.key))
+        @read << node.key if @words.changers.map(&:to_s).include?(spelled(node.key))
       when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode then name(node)
       end
       node.compact_child_nodes.each { |child| walk(child, inside(node, child, place)) }
+    end
+
+    # Counts the block of a changer that the boot ran as run too, but for
+    # the lambdas, the defs, and the blocks of other calls in it.
+    # @rbs node: Prism::CallNode
+    # @rbs place: Place
+    #: (Prism::CallNode, Place) -> void
+    def open(node, place)
+      block = node.block
+      return unless block.is_a?(Prism::BlockNode) && place.sure && !place.instance && place.method.nil? && boot_ran?(node, place)
+
+      ranges = @skipped.partition { _1.begin == block.location.start_offset }
+      @skipped = ranges.last
+      pending = block.compact_child_nodes
+      while (inner = pending.pop)
+        if inner.is_a?(Prism::LambdaNode) || inner.is_a?(Prism::DefNode) || inner.is_a?(Prism::BlockNode)
+          @skipped << (inner.location.start_offset...inner.location.end_offset)
+        else pending.concat(inner.compact_child_nodes)
+        end
+      end
     end
 
     #: (Prism::Node) -> void
@@ -169,9 +211,9 @@ module Sigfactory
       return if @read.include?(node)
 
       text = Outline.spelled(node)&.scrub || Outline.code(node) or return
-      names = CHANGERS.map(&:to_s) + HIDDEN + VARIABLES.first(4) + BY_NAME.map(&:to_s) + EVALS.map(&:to_s) + ["instance_values"]
+      names = @words.spelled + BY_NAME.map(&:to_s) + EVALS.map(&:to_s)
       return any(node) if names.include?(text)
-      return unless Outline.code(node) && text.match?(CODE)
+      return unless Outline.code(node) && text.match?(@words.code)
 
       any(node)
     end
@@ -180,7 +222,7 @@ module Sigfactory
     # @rbs place: Place
     #: (Prism::CallNode, Place) -> void
     def call(node, place)
-      return any(node) if HIDDEN.include?(node.name.to_s) || (node.name == :instance_values && lands?(node, place)) || hides_code?(node, place)
+      return any(node) if @words.hidden.include?(node.name.to_s) || (node.name == :instance_values && lands?(node, place)) || hides_code?(node, place)
       return variable(node, node.arguments&.arguments || [], place) if BY_NAME.include?(node.name)
 
       given = node.arguments&.arguments || []
@@ -191,7 +233,7 @@ module Sigfactory
       if ClosedWorld::SENDS.include?(node.name) && @macros.include?(spelled(given.first))
         return any(node)
       end
-      return unless @macros.include?(node.name.to_s) || (CHANGERS.include?(node.name) && (node.arguments || node.name == :undefine_attribute_methods))
+      return unless @macros.include?(node.name.to_s) || (@words.changers.include?(node.name) && (node.arguments || @words.bare.include?(node.name)))
 
       @passed << place.method.to_s if place.method && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
       changed(node, given) unless settled?(node, place)
@@ -208,7 +250,7 @@ module Sigfactory
       slot = given.first
       name = spelled(slot)
       @read << slot if slot && name
-      any(node) if (name.nil? || VARIABLES.include?(name)) && lands?(node, place)
+      any(node) if (name.nil? || @words.variables.include?(name)) && lands?(node, place)
     end
 
     # Whether the call runs code that the text does not show, after the boot
@@ -236,13 +278,25 @@ module Sigfactory
     # @rbs given: Array[Prism::Node]
     #: (Prism::CallNode, Array[Prism::Node]) -> void
     def changed(node, given)
-      names = case node.name
-              when :attribute, :alias_attribute then [spelled(given.first)]
-              when :normalizes then given.reject { _1.is_a?(Prism::KeywordHashNode) }.map { spelled(_1) }
-              else [nil]
+      names = if @words.naming.include?(node.name)
+                [(spelled(given.first) unless renamed?(given))]
+              elsif node.name == :normalizes
+                given.reject { _1.is_a?(Prism::KeywordHashNode) }.map { spelled(_1) }
+              else
+                [nil]
               end
       names = [nil] if names.empty? || names.include?(nil)
       names.each { |name| @found << [name, node.location.start_line] }
+    end
+
+    # Whether an option says that the first argument is not the name.
+    # @rbs given: Array[Prism::Node]
+    #: (Array[Prism::Node]) -> bool
+    def renamed?(given)
+      return false if @words.renaming.empty?
+
+      pairs = given.flat_map { |node| node.is_a?(Prism::KeywordHashNode) ? node.elements : [] } #: Array[Prism::Node]
+      pairs.any? { |pair| !pair.is_a?(Prism::AssocNode) || (label = spelled(pair.key)).nil? || @words.renaming.include?(label) }
     end
 
     # Whether the call changes no form after the boot: the boot ran it, or
@@ -254,7 +308,7 @@ module Sigfactory
     def settled?(node, place)
       receiver = node.receiver
       on_self = receiver.nil? || receiver.is_a?(Prism::SelfNode)
-      return true if on_self && place.sure && place.instance && place.kind == :class
+      return true if on_self && place.sure && place.instance && place.kind == :class && !@known.declaring.include?(place.name.to_s)
       return true unless lands?(node, place)
       # A class method that declares what it is told to is read where it is
       # called.

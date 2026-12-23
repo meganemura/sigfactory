@@ -300,6 +300,28 @@ end
 #: () -> bool
 def self.active_model_type_attributes = @active_model_type_attributes
 
+# @rbs!
+#   self.@graphql_type_arguments: bool
+
+@graphql_type_arguments = false
+
+# Whether a keyword of a GraphQL mutation's or resolver's `resolve`, and a
+# reader of an input object, has the type that graphql-ruby hands it for
+# the argument the app declares. config/sigfactory.rb turns it on:
+#
+#   Sigfactory.graphql_type_arguments = true
+#
+# @rbs on: bool
+#: (bool) -> void
+def self.graphql_type_arguments=(on)
+  raise ArgumentError, "config/sigfactory.rb: graphql_type_arguments takes true or false, not #{on.inspect}" unless on == true || on == false
+
+  @graphql_type_arguments = on
+end
+
+#: () -> bool
+def self.graphql_type_arguments = @graphql_type_arguments
+
   module Reflect
     # Each type class Rails ships, by exact class name, to what a read returns
     # and what an assignment or a query condition accepts. A subclass is not
@@ -515,8 +537,9 @@ def self.active_model_type_attributes = @active_model_type_attributes
       object = application_object
       endpoints = endpoints(root)
       forms = forms(root)
+      graphql = graphql()
       facts = {
-        sigfactory: 95,
+        sigfactory: 96,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -535,7 +558,7 @@ def self.active_model_type_attributes = @active_model_type_attributes
                                                                     view_classes.flat_map { _1[:helpers] } + value_classes(read.map(&:last)) +
                                                                     library.map { Namespaces::MODULE_NAME.bind_call(_1) } +
                                                                     typed + enclosing + expanded_classes(expansions) + named_classes(asked["named_classes"]) + [*object&.fetch(:superclass)] + endpoint_classes(endpoints) +
-                                                                    value_classes([{ attributes: (forms || []).flat_map { _1.fetch(:attributes) }, virtual_attributes: [] }])),
+                                                                    value_classes([{ attributes: (forms || []).flat_map { _1.fetch(:attributes) }, virtual_attributes: [] }]) + graphql_values(graphql) + graphql_definitions),
         referenced: referenced,
         indexed: indexed(reader, referenced || []),
         delegate_links: evidence&.links(models) || {},
@@ -564,7 +587,8 @@ def self.active_model_type_attributes = @active_model_type_attributes
         anonymous_concerns: anonymous_concerns(root, inputs),
         application_object: object,
         endpoints: endpoints,
-        forms: forms
+        forms: forms,
+        graphql: graphql
       }
       # After every other fact is read: asking an owner for a method can
       # load the owner, and the rest describes the app as it was booted.
@@ -632,6 +656,33 @@ def self.active_model_type_attributes = @active_model_type_attributes
 
       require_relative "forms"
       Forms.read(root)
+    end
+
+    # What the app's GraphQL schemas hand to each resolver and input object
+    # (GraphqlArguments), nil where the app does not ask for their types or
+    # has no schema.
+    #: () -> Hash[Symbol, untyped]?
+    def self.graphql
+      return nil unless Sigfactory.graphql_type_arguments
+
+      require_relative "graphql_arguments"
+      GraphqlArguments.read
+    end
+
+    # The classes that the arguments' types name.
+    # @rbs graphql: Hash[Symbol, untyped]?
+    #: (Hash[Symbol, untyped]?) -> Array[String]
+    def self.graphql_values(graphql)
+      return [] unless graphql
+
+      (graphql.fetch(:arguments) + graphql.fetch(:readers)).flat_map { _1.fetch(:reads) || [] }.grep(/\A::/).map { _1.delete_prefix("::") }.uniq
+    end
+
+    # What graphql-ruby runs the block of `field`, `argument`, and an enum's
+    # `value` on, whether the app asks for the types of the arguments or not.
+    #: () -> Array[String]
+    def self.graphql_definitions
+      defined?(::GraphQL::Schema::Field) ? ["GraphQL::Schema::Field", "GraphQL::Schema::Argument", "GraphQL::Schema::EnumValue"] : []
     end
 
     # The endpoints of the Grape APIs the app holds (Endpoints), nil where
