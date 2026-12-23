@@ -189,10 +189,24 @@ module ActionMailer
 
   class MailDeliveryJob
   end
+
+  class MessageDelivery
+  end
+
+  module Parameterized
+    class Mailer
+    end
+
+    class MessageDelivery
+    end
+  end
 end
 
 module ActiveJob
   class Base
+  end
+
+  module Arguments
   end
 
   module Serializers

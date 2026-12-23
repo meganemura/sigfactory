@@ -2383,6 +2383,8 @@ module Sigfactory
 
       @files: Set[String]
 
+      @given_back: String?
+
       VISIBILITIES: Array[Symbol]
 
       MODULE_NAME: UnboundMethod
@@ -2762,6 +2764,21 @@ module Sigfactory
       # : (untyped) -> String?
       def delivered_later: (untyped) -> String?
 
+      # The methods between the call of an action on a mailer's class and the
+      # action, on the mailer, on its class, and on the message that the class
+      # gives.
+      ACTED: Array[Symbol]
+
+      ASKED: Array[Symbol]
+
+      SENT: Array[Symbol]
+
+      # What may hand an action other arguments than the call on the class
+      # passes, nil for none.
+      # @rbs mod: untyped
+      # : (untyped) -> String?
+      def mailed: (untyped) -> String?
+
       # The methods of Active Job between a call that names a job and its
       # perform. HANDED take the arguments themselves, so no other
       # definition may stand in front of them; THROUGH may be wrapped by one
@@ -2780,6 +2797,14 @@ module Sigfactory
       # @rbs job: untyped
       # : (untyped) -> String
       def queued: (untyped) -> String
+
+      # What may give back another value than the one that went through the
+      # queue, though every method of the job is Active Job's own: a method
+      # put in front of one of the modules that read and write the arguments,
+      # or a model that gives the Global ID of another record.
+      # @rbs locator: untyped
+      # : (untyped) -> String?
+      def given_back: (untyped) -> String?
 
       # @rbs mod: untyped
       # @rbs name: Symbol

@@ -95,6 +95,16 @@ module Sigfactory
     # The calls whose block runs on the class they are sent to.
     ON_CLASS = %i[class_eval class_exec instance_eval instance_exec module_eval module_exec singleton_class].to_set.freeze #: Set[Symbol]
 
+    # The calls that give a class a method while the app runs, whose body no
+    # reading of the class shows.
+    ADDS = %i[define_singleton_method define_method extend include prepend alias_method].to_set.freeze #: Set[Symbol]
+
+    # The calls that take a word as data, and call no method by it.
+    WORDS = %i[[] []= fetch dig key? delete slice except values_at to_s ==].to_set.freeze #: Set[Symbol]
+
+    # The calls that say in words what a test is about.
+    TITLES = %i[test it describe context specify should scenario feature].to_set.freeze #: Set[Symbol]
+
     # Where a call on the way is written. job is the constant it names, on
     # itself or through `set`, me the class whose instance is self there, and
     # owner the class around it, "" outside of any class and def. bare says
@@ -135,6 +145,8 @@ module Sigfactory
       :helped, #: Array[[String, Integer, Symbol]]
       :stubbed, #: Array[[Integer, String, Symbol]]
       :strings, #: Array[[String, Integer]]
+      :codes, #: Array[[String, Integer]] -- the capitalized words that a longer string holds where code names a class
+      :performs, #: Array[Integer] -- the lines where a call takes `perform` as the name of a method
       :loose, #: Array[Integer] -- the lines where the class of any job or mailer may be a value
       :aimed, #: Array[[String, Integer, String, String]] -- a name's kind, line, and word, with the last name of the class it is said to
       :lent, #: Array[[String, Integer]] -- a class or module whose own object goes to other code
@@ -226,6 +238,8 @@ module Sigfactory
       run, = pages.find { |_, text| text.scrub.match?(PAGE_RUNS) }
       run &&= "#{run} may run a job or change its arguments, and the check does not read that file"
       @run = run #: String?
+      by_name = every.find { |_, text| !text.performs.empty? }
+      run ||= "#{by_name.first}:#{by_name.last.performs.first} takes perform as the name of a method, and may run any job" if by_name
       jobs.each { |job| (why = handed(job, spoken) || unread_run(job) || run) && @closed[job.owner] = why }
       @free = mailers.reject { handed(_1, spoken) || lent?(_1) }.to_set #: Set[Parameters::Method]
     end
@@ -416,6 +430,12 @@ module Sigfactory
         texts.each do |path, text|
           said, line = text.strings.find { |said, _| names.include?(last(said)) && classes.any? { |one| one.end_with?("::#{said.delete_prefix("::")}") } }
           return "\"#{said}\" at #{path}:#{line} names the class, and something may run it by that name" if said
+        end
+      end
+      [@texts, @others].each do |texts|
+        texts.each do |path, text|
+          said, line = text.codes.find { |said, _| names.include?(said) }
+          return "a string at #{path}:#{line} names #{said} as code does, and something may run it" if said
         end
       end
       word = /(?<!\w)(?:#{names.map { Regexp.escape(_1) }.join("|")})(?!\w)/
@@ -735,7 +755,7 @@ module Sigfactory
       :kind, #: String -- "class", "module", or "top"
       :me, #: bool
       :body, #: bool
-      :within, #: bool -- in a def that no block holds, which at the top of a file any object may run
+      :block, #: bool -- in a block that may run on another object than the one around it
       :jobs, #: Array[Symbol]
       :call, #: Symbol?
       :to, #: String? -- the last name of the class that a call around the node is made on
@@ -746,12 +766,12 @@ module Sigfactory
     # @rbs text: String
     #: (String, String) -> Text
     def scan(path, text)
-      found = Text.new(sites: {}, handed: [], uses: [], quiet: [], helped: [], stubbed: [], strings: [], loose: [], aimed: [], lent: [], built: Set.new, kept: [], passed: Set.new, valued: [], made: [], defines: Set.new)
+      found = Text.new(sites: {}, handed: [], uses: [], quiet: [], helped: [], stubbed: [], strings: [], codes: [], performs: [], loose: [], aimed: [], lent: [], built: Set.new, kept: [], passed: Set.new, valued: [], made: [], defines: Set.new)
       # A text with none of these words says nothing here.
       return found unless text.match?(/perform|arguments|new\b|enqueue|receive|stubs|expects/) || SOURCES.any? { text.include?(_1.to_s) } ||
                           @last.keys.any? { text.include?(_1) } || @mixed_names.any? { text.include?(_1) } || @mailers.any? { text.include?(_1.name) }
 
-      walk(Prism.parse(text).value, nil, Frame.new(nesting: [], kind: "top", me: false, body: true, within: false, jobs: [], call: nil, to: nil, scopes: []), path, text.include?("and_wrap_original"), found)
+      walk(Prism.parse(text).value, nil, Frame.new(nesting: [], kind: "top", me: false, body: true, block: false, jobs: [], call: nil, to: nil, scopes: []), path, text.include?("and_wrap_original"), found)
       found.kept.each { |local, line| found.loose << line if found.passed.include?(local) }
       found
     end
@@ -770,7 +790,7 @@ module Sigfactory
       when Prism::ClassNode, Prism::ModuleNode
         name = node.constant_path.slice
         nesting = name.start_with?("::") ? [name.delete_prefix("::")] : frame.nesting + [name]
-        inner = Frame.new(nesting:, kind: node.is_a?(Prism::ClassNode) ? "class" : "module", me: false, body: true, within: false, jobs: [], call: nil, to: nil, scopes: [])
+        inner = Frame.new(nesting:, kind: node.is_a?(Prism::ClassNode) ? "class" : "module", me: false, body: true, block: false, jobs: [], call: nil, to: nil, scopes: [])
         walk(node.superclass, node, frame, path, wraps, found) if node.is_a?(Prism::ClassNode) && node.superclass && !constant?(node.superclass)
         walk(node.body, node, inner, path, wraps, found) if node.body
         return
@@ -778,7 +798,7 @@ module Sigfactory
         frame = frame.with(me: false, body: false)
       when Prism::DefNode
         found.defines << node.name
-        frame = frame.with(me: frame.kind != "top" && frame.body && node.receiver.nil?, body: false, within: frame.within || frame.body, jobs: [], call: nil)
+        frame = frame.with(me: frame.kind != "top" && frame.body && node.receiver.nil?, body: false, block: frame.block, jobs: [], call: nil)
       when Prism::ConstantReadNode, Prism::ConstantPathNode
         constant(node, parent, frame, found)
         node.compact_child_nodes.each { walk(_1, node, frame, path, wraps, found) unless constant?(_1) }
@@ -789,12 +809,15 @@ module Sigfactory
         found.lent << ["::#{frame.nesting.join("::")}", line] if frame.me && !plain
         found.handed << [last(frame.nesting.last.to_s), line] if frame.kind != "top" && !frame.me && !plain && @home_names.include?(last(frame.nesting.last.to_s))
       when Prism::SymbolNode
-        reflected(node, path, line, frame, found)
+        reflected(node, parent, path, line, frame, found)
         found.aimed << ["symbol", line, node.unescaped, frame.to.to_s] if frame.to
       when Prism::StringNode
-        reflected(node, path, line, frame, found)
+        reflected(node, parent, path, line, frame, found)
         found.aimed << ["string", line, node.unescaped, frame.to.to_s] if frame.to
+        coded(node, line, frame, found)
         found.strings << [node.unescaped.scrub.strip, line] if node.unescaped.scrub.strip.match?(/\A(?:::)?[A-Z][\w:]*\z/)
+      when Prism::XStringNode
+        coded(node, line, frame, found)
       when Prism::InstanceVariableReadNode, Prism::InstanceVariableWriteNode, Prism::InstanceVariableTargetNode, Prism::InstanceVariableOrWriteNode,
            Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode
         unless node.is_a?(Prism::InstanceVariableReadNode)
@@ -840,21 +863,42 @@ module Sigfactory
         first = given.parameters&.requireds&.first if given.is_a?(Prism::BlockParametersNode)
         jobs = [first.name] if first.is_a?(Prism::RequiredParameterNode)
       end
-      frame.with(me: plain, body: false, jobs: jobs, call: nil)
+      frame.with(me: plain, body: false, block: frame.block || !PLAIN_BLOCKS.include?(call.name), jobs: jobs, call: nil)
     end
 
     # A name that a call by a name may reach the arguments of a job with.
     # @rbs node: Prism::SymbolNode | Prism::StringNode
+    # @rbs parent: Prism::Node?
     # @rbs path: String
     # @rbs line: Integer
     # @rbs frame: Frame
     # @rbs found: Text
-    #: (Prism::SymbolNode | Prism::StringNode, String, Integer, Frame, Text) -> void
-    def reflected(node, path, line, frame, found)
+    #: (Prism::SymbolNode | Prism::StringNode, Prism::Node?, String, Integer, Frame, Text) -> void
+    def reflected(node, parent, path, line, frame, found)
       word = node.unescaped
-      return unless CHANGES.include?(word) || (word == "arguments" && Parameters::BY_NAME.include?(frame.call.to_s))
+      key = parent.is_a?(Prism::AssocNode) && parent.key.equal?(node)
+      passed = !key && !(frame.call && (STUBS | WORDS).include?(frame.call))
+      found.performs << line if word == "perform" && passed && (parent.is_a?(Prism::BlockArgumentNode) || Parameters::BY_NAME.include?(frame.call.to_s))
+      return unless CHANGES.include?(word) || (word == "arguments" && passed)
 
       found.uses << use(path, line, frame.with(kind: "other"), "may change", nil)
+    end
+
+    # The words of a string that may be code, or a line for a shell: the
+    # classes it calls something on or hands on, and all that it names where
+    # a call runs it. "PackJob failed" is a sentence.
+    # @rbs node: Prism::StringNode | Prism::XStringNode
+    # @rbs line: Integer
+    # @rbs frame: Frame
+    # @rbs found: Text
+    #: (Prism::StringNode | Prism::XStringNode, Integer, Frame, Text) -> void
+    def coded(node, line, frame, found)
+      return if frame.call && TITLES.include?(frame.call)
+
+      said = node.unescaped.scrub
+      runs = frame.call && ClosedWorld::STRING_EVALS.include?(frame.call)
+      words = said.scan(runs ? /(?<!\w)([A-Z]\w*)/ : /(?<!\w)([A-Z]\w*)(?=\s*(?:&?\.\s*[a-z_]|[,)\]}|]))|(?<=[(,=\[{|&]|[(,=\[{|&]\s)([A-Z]\w*)/).flatten.compact
+      words.uniq.each { found.codes << [_1, line] if @last.key?(_1) }
     end
 
     # @rbs node: Prism::Node?
@@ -875,7 +919,7 @@ module Sigfactory
         found.valued << name unless read || frame.call == :include || frame.call == :prepend || parent.is_a?(Prism::ConstantPathNode)
       end
       return unless @last.key?(name)
-      return if parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !ON_CLASS.include?(parent.name)
+      return if parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !ON_CLASS.include?(parent.name) && !ADDS.include?(parent.name)
       return if parent.is_a?(Prism::WhenNode) || parent.is_a?(Prism::RescueNode)
 
       line = node.location.start_line
@@ -899,6 +943,9 @@ module Sigfactory
       end
       if MAILED.include?(node.name) && constant?(given[0]) && (action = given[1]).is_a?(Prism::SymbolNode)
         found.quiet << [action.location.start_line, action.unescaped]
+      end
+      if ADDS.include?(node.name) && !frame.body && @home_names.include?(last(frame.nesting.last.to_s)) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
+        found.handed << [last(frame.nesting.last.to_s), line]
       end
       if %i[subclasses descendants].include?(node.name) && constant?(node.receiver)
         found.handed << [node.receiver&.slice.to_s.split("::").last.to_s, line]
@@ -926,7 +973,11 @@ module Sigfactory
       return unless ROAD.include?(name) || REVIVES.include?(name) || name == "perform" || mailer?(name)
 
       key = [line, name] #: [Integer, String]
-      owner = frame.kind == "top" ? ("" unless frame.within) : "::#{frame.nesting.join("::")}"
+      # A block may run on any object, a job's class among them. The checker
+      # knows the self of the most, and reads a bare new as that one's.
+      owner = if frame.kind == "top" then "" if frame.body
+              elsif name == "new" || !frame.block then "::#{frame.nesting.join("::")}"
+              end
       site = Site.new(job: job_of(node.receiver), me: frame.me ? owner : nil, owner: owner, bare: node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode),
         held: (node.receiver.slice if node.receiver.is_a?(Prism::InstanceVariableReadNode)))
       (found.sites[key] ||= []) << site

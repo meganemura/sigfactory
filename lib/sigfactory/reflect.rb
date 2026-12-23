@@ -5620,6 +5620,7 @@ def self.check_scripts = @check_scripts
     # A method is the app's when its source location is one of the files
     # under those directories.
     class Namespaces
+      # @rbs @given_back: String?
       # @rbs @files: Set[String]
       # @rbs @partial: Set[String]
       # @rbs @dirs: Array[String]
@@ -6538,7 +6539,29 @@ def self.check_scripts = @check_scripts
         owner = Reflect.ask(job, :instance_method, :perform).owner
         return "#{Reflect.module_text(owner)} defines the delivery job's perform" unless owner.equal?(ActionMailer::MailDeliveryJob)
 
-        displacing(Reflect.ask(mod, :instance_method, :process), %w[actionmailer actionpack actionview activesupport activerecord]) || queued(job)
+        mailed(mod) || queued(job)
+      end
+
+      # The methods between the call of an action on a mailer's class and the
+      # action, on the mailer, on its class, and on the message that the class
+      # gives.
+      ACTED = %i[process process_action method_for_action send_action].freeze #: Array[Symbol]
+      ASKED = %i[method_missing new with].freeze #: Array[Symbol]
+      SENT = %i[initialize method_missing processed_mailer processed? deliver_later deliver_later! deliver_now deliver_now! enqueue_delivery].freeze #: Array[Symbol]
+
+      # What may hand an action other arguments than the call on the class
+      # passes, nil for none.
+      # @rbs mod: untyped
+      #: (untyped) -> String?
+      def mailed(mod)
+        own = %w[actionmailer actionpack actionview activesupport activerecord]
+        messages = [ActionMailer::MessageDelivery, ActionMailer::Parameterized::Mailer, ActionMailer::Parameterized::MessageDelivery]
+        ACTED.each { |name| (why = displacing(Reflect.ask(mod, :instance_method, name), own) if found?(mod, name)) && (return why) }
+        ASKED.each { |name| (why = displacing(Reflect.ask(mod, :method, name).unbind, own, wrapped: false)) && (return why) }
+        messages.each do |message|
+          SENT.each { |name| (why = displacing(Reflect.ask(message, :instance_method, name), own, wrapped: false) if found?(message, name)) && (return why) }
+        end
+        nil
       end
 
       # The methods of Active Job between a call that names a job and its
@@ -6577,7 +6600,32 @@ def self.check_scripts = @check_scripts
           file = name && Object.const_source_location(name)&.first
           !(file && Reflect.real(file)&.start_with?(root))
         end
-        foreign ? "the app registers the Active Job serializer #{Reflect.module_text(foreign.is_a?(Module) ? foreign : foreign.class)}" : "exact"
+        return "the app registers the Active Job serializer #{Reflect.module_text(foreign.is_a?(Module) ? foreign : foreign.class)}" if foreign
+
+        @given_back ||= given_back(locator) || "exact"
+      end
+
+      # What may give back another value than the one that went through the
+      # queue, though every method of the job is Active Job's own: a method
+      # put in front of one of the modules that read and write the arguments,
+      # or a model that gives the Global ID of another record.
+      # @rbs locator: untyped
+      #: (untyped) -> String?
+      def given_back(locator)
+        [ActiveJob::Arguments, ActiveJob::Serializers, *ActiveJob::Serializers.serializers, GlobalID, GlobalID::Locator, locator].each do |object|
+          plain = object.is_a?(Module) ? Class.ancestors : Object.ancestors
+          names = Kernel.instance_method(:methods).bind_call(object) | Kernel.instance_method(:private_methods).bind_call(object)
+          names.each do |name|
+            method = Kernel.instance_method(:method).bind_call(object, name).unbind
+            next if plain.include?(method.owner)
+
+            why = displacing(method, %w[activejob activesupport globalid], wrapped: false)
+            return why if why
+          end
+        end
+        return unless defined?(ActiveRecord::Base)
+
+        ActiveRecord::Base.descendants.filter_map { |model| displacing(Reflect.ask(model, :instance_method, :to_global_id), %w[globalid], wrapped: false) if found?(model, :to_global_id) }.first
       end
 
       # @rbs mod: untyped
@@ -6594,11 +6642,13 @@ def self.check_scripts = @check_scripts
       #: (untyped, Array[String], ?wrapped: bool) -> String?
       def displacing(method, gems, wrapped: true)
         require_relative "hands_on"
-        folders = gems.filter_map { gem_folder(_1) }
+        folders = [*gems.filter_map { gem_folder(_1) }, "#{Reflect.real(RbConfig::CONFIG.fetch("rubylibdir"))}/"]
         name = method.name.to_s
         while method
           file, line = method.source_location
           return nil if file.nil? && [Class, Module, Object, Kernel, BasicObject].any? { _1.equal?(method.owner) }
+          # Abstract Controller gives Ruby's own send a second name.
+          return nil if file.nil? && method.original_name == :send && method.owner.equal?(AbstractController::Base)
 
           path = file && Reflect.real(file)
           return nil if path && folders.any? { path.start_with?(_1) }

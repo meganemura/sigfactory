@@ -86,6 +86,16 @@ module Sigfactory
     # The calls whose block runs on the class they are sent to.
     ON_CLASS: Set[Symbol]
 
+    # The calls that give a class a method while the app runs, whose body no
+    # reading of the class shows.
+    ADDS: Set[Symbol]
+
+    # The calls that take a word as data, and call no method by it.
+    WORDS: Set[Symbol]
+
+    # The calls that say in words what a test is about.
+    TITLES: Set[Symbol]
+
     # Where a call on the way is written. job is the constant it names, on
     # itself or through `set`, me the class whose instance is self there, and
     # owner the class around it, "" outside of any class and def. bare says
@@ -163,6 +173,10 @@ module Sigfactory
 
       attr_reader strings(): Array[[ String, Integer ]]
 
+      attr_reader codes(): Array[[ String, Integer ]]
+
+      attr_reader performs(): Array[Integer]
+
       attr_reader loose(): Array[Integer]
 
       attr_reader aimed(): Array[[ String, Integer, String, String ]]
@@ -181,37 +195,37 @@ module Sigfactory
 
       attr_reader defines(): Set[Symbol]
 
-      def self.new: (Hash[[ Integer, String ], Array[Site]] sites, Array[[ String, Integer ]] handed, Array[Use] uses, Array[[ Integer, String ]] quiet, Array[[ String, Integer, Symbol ]] helped, Array[[ Integer, String, Symbol ]] stubbed, Array[[ String, Integer ]] strings, Array[Integer] loose, Array[[ String, Integer, String, String ]] aimed, Array[[ String, Integer ]] lent, Set[String] built, Array[[ [ Integer, Symbol ], Integer ]] kept, Set[[ Integer, Symbol ]] passed, Array[String] valued, Array[[ String, String? ]] made, Set[Symbol] defines) -> instance
-                  | (sites: Hash[[ Integer, String ], Array[Site]], handed: Array[[ String, Integer ]], uses: Array[Use], quiet: Array[[ Integer, String ]], helped: Array[[ String, Integer, Symbol ]], stubbed: Array[[ Integer, String, Symbol ]], strings: Array[[ String, Integer ]], loose: Array[Integer], aimed: Array[[ String, Integer, String, String ]], lent: Array[[ String, Integer ]], built: Set[String], kept: Array[[ [ Integer, Symbol ], Integer ]], passed: Set[[ Integer, Symbol ]], valued: Array[String], made: Array[[ String, String? ]], defines: Set[Symbol]) -> instance
+      def self.new: (Hash[[ Integer, String ], Array[Site]] sites, Array[[ String, Integer ]] handed, Array[Use] uses, Array[[ Integer, String ]] quiet, Array[[ String, Integer, Symbol ]] helped, Array[[ Integer, String, Symbol ]] stubbed, Array[[ String, Integer ]] strings, Array[[ String, Integer ]] codes, Array[Integer] performs, Array[Integer] loose, Array[[ String, Integer, String, String ]] aimed, Array[[ String, Integer ]] lent, Set[String] built, Array[[ [ Integer, Symbol ], Integer ]] kept, Set[[ Integer, Symbol ]] passed, Array[String] valued, Array[[ String, String? ]] made, Set[Symbol] defines) -> instance
+                  | (sites: Hash[[ Integer, String ], Array[Site]], handed: Array[[ String, Integer ]], uses: Array[Use], quiet: Array[[ Integer, String ]], helped: Array[[ String, Integer, Symbol ]], stubbed: Array[[ Integer, String, Symbol ]], strings: Array[[ String, Integer ]], codes: Array[[ String, Integer ]], performs: Array[Integer], loose: Array[Integer], aimed: Array[[ String, Integer, String, String ]], lent: Array[[ String, Integer ]], built: Set[String], kept: Array[[ [ Integer, Symbol ], Integer ]], passed: Set[[ Integer, Symbol ]], valued: Array[String], made: Array[[ String, String? ]], defines: Set[Symbol]) -> instance
 
-      def self.members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines ]
+      def self.members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines ]
 
-      def members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines ]
+      def members: () -> [ :sites, :handed, :uses, :quiet, :helped, :stubbed, :strings, :codes, :performs, :loose, :aimed, :lent, :built, :kept, :passed, :valued, :made, :defines ]
     end
 
-    @free: Set[Parameters::Method]
-
-    @lent_job: String?
-
-    @run: String?
-
-    @loose: String?
-
-    @defines: Set[Symbol]
-
-    @others: Hash[String, Text]
-
-    @lent: Hash[[ String, String ], String]
-
-    @family: Hash[String, Array[String]]
-
-    @homes: Hash[String, Set[String]]
-
-    @below: Hash[String, Array[String]]
+    @jobs: Array[Parameters::Method]
 
     @mailers: Array[Parameters::Method]
 
-    @jobs: Array[Parameters::Method]
+    @below: Hash[String, Array[String]]
+
+    @homes: Hash[String, Set[String]]
+
+    @family: Hash[String, Array[String]]
+
+    @lent: Hash[[ String, String ], String]
+
+    @others: Hash[String, Text]
+
+    @defines: Set[Symbol]
+
+    @loose: String?
+
+    @run: String?
+
+    @lent_job: String?
+
+    @free: Set[Parameters::Method]
 
     @actions: Set[String]
 
@@ -458,7 +472,7 @@ module Sigfactory
 
       attr_reader body(): bool
 
-      attr_reader within(): bool
+      attr_reader block(): bool
 
       attr_reader jobs(): Array[Symbol]
 
@@ -468,12 +482,12 @@ module Sigfactory
 
       attr_reader scopes(): Array[Integer]
 
-      def self.new: (Array[String] nesting, String kind, bool me, bool body, bool within, Array[Symbol] jobs, Symbol? call, String? to, Array[Integer] scopes) -> instance
-                  | (nesting: Array[String], kind: String, me: bool, body: bool, within: bool, jobs: Array[Symbol], call: Symbol?, to: String?, scopes: Array[Integer]) -> instance
+      def self.new: (Array[String] nesting, String kind, bool me, bool body, bool block, Array[Symbol] jobs, Symbol? call, String? to, Array[Integer] scopes) -> instance
+                  | (nesting: Array[String], kind: String, me: bool, body: bool, block: bool, jobs: Array[Symbol], call: Symbol?, to: String?, scopes: Array[Integer]) -> instance
 
-      def self.members: () -> [ :nesting, :kind, :me, :body, :within, :jobs, :call, :to, :scopes ]
+      def self.members: () -> [ :nesting, :kind, :me, :body, :block, :jobs, :call, :to, :scopes ]
 
-      def members: () -> [ :nesting, :kind, :me, :body, :within, :jobs, :call, :to, :scopes ]
+      def members: () -> [ :nesting, :kind, :me, :body, :block, :jobs, :call, :to, :scopes ]
     end
 
     # @rbs path: String
@@ -498,12 +512,23 @@ module Sigfactory
 
     # A name that a call by a name may reach the arguments of a job with.
     # @rbs node: Prism::SymbolNode | Prism::StringNode
+    # @rbs parent: Prism::Node?
     # @rbs path: String
     # @rbs line: Integer
     # @rbs frame: Frame
     # @rbs found: Text
-    # : (Prism::SymbolNode | Prism::StringNode, String, Integer, Frame, Text) -> void
-    def reflected: (Prism::SymbolNode | Prism::StringNode, String, Integer, Frame, Text) -> void
+    # : (Prism::SymbolNode | Prism::StringNode, Prism::Node?, String, Integer, Frame, Text) -> void
+    def reflected: (Prism::SymbolNode | Prism::StringNode, Prism::Node?, String, Integer, Frame, Text) -> void
+
+    # The words of a string that may be code, or a line for a shell: the
+    # classes it calls something on or hands on, and all that it names where
+    # a call runs it. "PackJob failed" is a sentence.
+    # @rbs node: Prism::StringNode | Prism::XStringNode
+    # @rbs line: Integer
+    # @rbs frame: Frame
+    # @rbs found: Text
+    # : (Prism::StringNode | Prism::XStringNode, Integer, Frame, Text) -> void
+    def coded: (Prism::StringNode | Prism::XStringNode, Integer, Frame, Text) -> void
 
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
