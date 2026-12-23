@@ -1,0 +1,3 @@
+SHOP = { "write" => {"app/models/slug_probe.rb" => "class SlugProbe\n  def slug = \"Ü\".parameterize(locale: :zz)\n  def squished = \" a \".squish\nend\n", "config/locales/zz.yml" => "zz:\n  i18n:\n    transliterate:\n      rule: odd\n", "config/initializers/a_locales.rb" => "I18n.available_locales = [:en]\n", "app/models/turn.rb" => "class Turn\n  def self.go\n    c = I18n.config\n    c.enforce_available_locales = false\n    c.exception_handler = ->(*) { \"a\".mb_chars }\n  end\nend\n"} }.freeze
+RUN = "(Turn.go; SlugProbe.new.slug)"
+CASES = [["a3_local_config control", nil, "'a'", "SlugProbe#squished"], ["a3_local_config slug", nil, "Object.new", "SlugProbe#slug"]].freeze

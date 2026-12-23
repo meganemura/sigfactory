@@ -1,0 +1,3 @@
+SHOP = { "write" => {"app/models/slug_probe.rb" => "class SlugProbe\n  def slug = \"abcdef\".truncate(1, { omission: :xx })\n  def cut(n = 1, *rest) = \"abcdef\".truncate(n, *rest)\n  def cut2(...) = \"abcdef\".truncate(...)\n  def cut3(o = nil) = \"abcdef\".truncate(1, **o.to_h)\n  def squished = \" a \".squish\nend\n"} }.freeze
+RUN = "SlugProbe.new.slug"
+CASES = [["b6_block control", nil, "'a'", "SlugProbe#squished"], ["b6_block slug", nil, "Object.new", "SlugProbe#slug"], ["b6_block cut", nil, "Object.new", "SlugProbe#cut"], ["b6_block cut2", nil, "Object.new", "SlugProbe#cut2"], ["b6_block cut3", nil, "Object.new", "SlugProbe#cut3"]].freeze
