@@ -20,3 +20,13 @@ The classes that a job hands on for `broadcast_*_later` are the same after the q
 ```bash
 BUNDLE_GEMFILE=<an app with Rails 8.1>/Gemfile TURBO=<a checkout of turbo-rails> bundle exec ruby verification/partial_locals/ways.rb
 ```
+
+## A local with the name of a method of the view
+
+A partial without strict locals reads each bare name that its view does not answer as a local. A name that the view does answer is read as the method, though Action View writes the locals of a render ahead of every method: `render "session", session: order` makes `session` the order. `shadowed.rb` renders ten such partials in a copy of the shop. Ruby prints the order's total in each. The check gives four of them a false finding: `session`, `flash`, a helper of the app with no parameter (`heading`), and one with a parameter (`amount`, "More positional arguments are required"). `label`, `button`, `tag`, `request`, and `controller` are such names in ordinary apps, and each gets worse once the method behind it has a type.
+
+The condition: in a partial without strict locals, a bare name is the view's method only where no render can hand on a local of that name. A render may do so where any text of the app holds the name as a key (`name:`, `:name`, `"name"`), where it is the base name of the partial, or where the app or a gem renders with a hash the text does not show. Everywhere else the name is a local and untyped, whatever the view answers.
+
+```bash
+SIGFACTORY=<checkout> SHOP=<booted copy of test/fixture/shop> ruby verification/partial_locals/shadowed.rb APP
+```
