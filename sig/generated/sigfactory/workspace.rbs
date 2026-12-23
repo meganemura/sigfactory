@@ -1420,8 +1420,12 @@ module Sigfactory
     # Whose methods every object has. A def at the top of a file is Object's.
     IN_EVERY_OBJECT: Array[String]
 
+    # The modules that libraries of Ruby itself mix into Object. The facts of
+    # a plain project name none of them, since no boot saw the mixin.
+    RUBY_MIXES_IN: Array[String]
+
     # The classes and modules whose methods run on an object of any class:
-    # those three, and what the texts or the boot mix into one.
+    # those, and what the texts or the boot mix into one.
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs facts: Facts
     # : (Receivers::Hierarchy, Facts) -> Set[String]

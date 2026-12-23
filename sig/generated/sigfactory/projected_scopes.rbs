@@ -24,6 +24,17 @@ module Sigfactory
     # The query methods that give the relation on, with its columns.
     KEEPS: Set[Symbol]
 
+    # The last names of the classes whose methods a class or a relation has
+    # beside those written for it.
+    SELVES: Array[String]
+
+    # The calls that give a query as Arel holds it.
+    ARELS: Array[Symbol]
+
+    # A text that may write a method of an object of Arel in place, or hands
+    # one of its classes on.
+    AREL_CHANGED: Regexp
+
     # What a class or a relation answers without a record of its own query:
     # SQL, names, a value the database counts, or a row it writes.
     WITHOUT_RECORDS: Set[Symbol]
@@ -117,7 +128,7 @@ module Sigfactory
 
     type key = [ kind, Integer | Symbol, Symbol ]
 
-    @unread: Set[Symbol]
+    @direct: Hash[Integer, Set[Prism::Node]]
 
     @models: Hash[String, Array[String]]
 
@@ -126,6 +137,12 @@ module Sigfactory
     @associations: Hash[String, Set[String]]
 
     @made: Hash[String, Set[Symbol]]
+
+    @arel_changed: bool
+
+    @tables: Hash[String, String?]
+
+    @columns: Set[String]
 
     @above: Hash[String, Set[String]]
 
@@ -148,6 +165,8 @@ module Sigfactory
     @before: Hash[[ Prism::Node, kind ], Set[String]]
 
     @reads: Hash[[ String, Symbol ], bool]
+
+    @unread: Set[Symbol]
 
     # The models with some of whose columns a record may be loaded so, each
     # with the first path that does it.
@@ -271,6 +290,21 @@ module Sigfactory
     # : (Prism::CallNode, Part, kind) -> Set[String]
     def called: (Prism::CallNode, Part, kind) -> Set[String]
 
+    # Whether the call gives columns beside every one of the model's own, as
+    # `select(arel_table[Arel.star], votes.as("vote"))` does. An `as` that
+    # takes the name of a column of some model may hide it, and a `*` with no
+    # table may give a joined table's.
+    # @rbs node: Prism::CallNode
+    # @rbs part: Part
+    # : (Prism::CallNode, Part) -> bool
+    def beside_all?: (Prism::CallNode, Part) -> bool
+
+    # @rbs argument: Prism::Node
+    # @rbs receiver: Prism::Node?
+    # @rbs part: Part
+    # : (Prism::Node, Prism::Node?, Part) -> bool
+    def every_column?: (Prism::Node, Prism::Node?, Part) -> bool
+
     # What the def or the scope gives: its last statement, or what a next or
     # a return hands out.
     # @rbs part: Part
@@ -329,6 +363,20 @@ module Sigfactory
     # @rbs part: Part
     # : (Prism::CallNode, Part) -> Array[Written]
     def reached: (Prism::CallNode, Part) -> Array[Written]
+
+    # Whether self at the call is the model's class or a relation of it: in
+    # a scope or a class method, outside each block, which may run on
+    # another object.
+    # @rbs node: Prism::CallNode
+    # @rbs part: Part
+    # : (Prism::CallNode, Part) -> bool
+    def by_class?: (Prism::CallNode, Part) -> bool
+
+    # Whether the value is a part of a query as Arel holds it:
+    # `arel_table[:id]`, `votes.arel.as("vote")`.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def arel?: (Prism::Node?) -> bool
 
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> Array[Prism::Node]
