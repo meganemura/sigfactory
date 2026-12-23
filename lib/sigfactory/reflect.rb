@@ -6021,7 +6021,8 @@ def self.graphql_type_arguments = @graphql_type_arguments
       #: (Set[String], Set[String], Set[String]?) -> Array[Hash[Symbol, untyped]]
       def views(helpers, own, declared)
         holders = helped
-        generated = holders.map(&:_helpers).to_set
+        generated = Set.new.compare_by_identity #: Set[untyped]
+        holders.each { generated << _1._helpers }
         gem = ->(name) { declared && !own.include?(name) && !declared.include?(name) && !name.start_with?("Sigfactory::") }
         # Rails mixes the app's helpers into a gem's controller too, as
         # into any class that inherits from ActionController::Base, but the
@@ -6488,7 +6489,9 @@ def self.graphql_type_arguments = @graphql_type_arguments
       # @rbs mod: untyped
       #: (untyped) -> bool
       def helper?(mod)
-        helpers = @helpers ||= helped.flat_map { _1._helpers.ancestors }.to_set
+        # By identity: a set asks a module its own eql? where two hashes
+        # are alike, and the app may have given it another meaning.
+        helpers = @helpers ||= helped.flat_map { _1._helpers.ancestors }.each_with_object(Set.new.compare_by_identity) { |held, all| all << held }
         helpers.include?(mod)
       end
 
