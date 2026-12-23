@@ -733,6 +733,12 @@ module Sigfactory
     # : (Facts) -> Set[String]
     def booted_names: (Facts) -> Set[String]
 
+    # What each class and module of the booted app mixes in, by its name:
+    # under true what it does into its own object.
+    # @rbs facts: Facts
+    # : (Facts) -> Hash[String, Hash[bool, Array[String]]]
+    def booted_mixins: (Facts) -> Hash[String, Hash[bool, Array[String]]]
+
     # The typed methods of a library, as "Owner#name", that a text gives
     # another body where the booted app cannot say so, each with the place:
     # on one object (`def response.headers`, `define_singleton_method`,

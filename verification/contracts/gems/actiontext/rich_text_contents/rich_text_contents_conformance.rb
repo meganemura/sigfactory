@@ -5,14 +5,13 @@
 # empty text, and nil, before the save and on the record read again.
 
 require_relative "../../../conformance"
+require_relative "../without_engine"
 
 Contracts::Conformance.run("rich_text_contents", database: :memory, plan: :required) do |check|
-  # An application that does not boot Action Text's engine finds no file of its app folder.
-  require "action_text"
-  require File.join(Gem.loaded_specs.fetch("actiontext").full_gem_path, "app/helpers/action_text/content_helper") unless ActionText.const_defined?(:ContentHelper)
+  WithoutEngine.load
 
   # The dump asks a value whether it is a rich text, a model that needs Active Storage.
-  ActionText.const_set(:RichText, Class.new) unless ActionText.const_defined?(:RichText)
+  WithoutEngine.stand_in
   check.table(:sigfactory_notes) { |t| t.text :body }
   Object.const_set(:SigfactoryNote, Class.new(ActiveRecord::Base) do
     self.table_name = "sigfactory_notes"

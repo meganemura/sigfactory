@@ -5,10 +5,11 @@
 # have the gem in its bundle and load none of it.
 
 require_relative "../../../conformance"
+require_relative "../without_engine"
 
 Contracts::Conformance.run("plain_text", plan: :required) do |check|
-  require "action_text"
-  require File.join(Gem.loaded_specs.fetch("actiontext").full_gem_path, "app/helpers/action_text/content_helper") unless ActionText.const_defined?(:ContentHelper)
+  WithoutEngine.load
+  WithoutEngine.stand_in
   documents = ["", "plain", "<p>a<br>b</p>", "<ul><li>a<ol><li>b</li></ol></li></ul>", "<blockquote>a</blockquote><blockquote></blockquote>", "<h1>a</h1><div>b</div>",
     "<figure><img><figcaption>c</figcaption></figure>", "<script>a()</script><style>b</style>", "<!-- c --><b>d</b><unknown>e</unknown>",
     %(<action-text-attachment sgid="none"></action-text-attachment>)]
