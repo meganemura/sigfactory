@@ -4,6 +4,7 @@
 require "set"
 require "steep"
 require_relative "asserted"
+require_relative "captured_self"
 require_relative "generic_tails"
 require_relative "implements"
 require_relative "interfaces"
@@ -653,6 +654,7 @@ module Sigfactory
       held = @held_at[path]
       text = Implements.held(text, held) if held
       text = Implements.annotate(text, @known, @self_of, @instance_of, path)
+      text = CapturedSelf.noted(text, @instance_of)
       owner = @file_owners.fetch(path, nil)
       return text unless owner
 

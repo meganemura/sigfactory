@@ -750,6 +750,16 @@ module Sigfactory
       # concern's included block, the one model or library class that takes
       # the concern, or else its self type joined with the concern.
       instance_of = lambda do |name|
+        # The class a def is written in, one with type parameters aside: what
+        # they stand for in the def has no name in a note.
+        if (own = name[/\A<self:(.+)>\z/, 1])
+          next known.call(own) && declared.type_params(own).empty? ? "::#{own}" : nil
+        end
+        if (signed = name.match(/\A<signed:(.+)([#.])([^#.]+)>\z/))
+          next signed[1] if declared.member?(signed[1].to_s, signed[2] == "#" ? :instance : :singleton, signed[3].to_s)
+
+          next
+        end
         if (key = name[/\A<installed:(.+)>\z/, 1])
           owner = facts.installations[key]
           next owner && known.call(owner) ? writer.instance(owner) : nil
