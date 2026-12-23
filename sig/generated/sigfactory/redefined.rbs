@@ -9,7 +9,7 @@ module Sigfactory
   # reads only what the texts write; it knows no load order, so another
   # file's definition always counts.
   module Redefined
-    self.@read: [ [ Integer, String?, String? ], [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ] ]?
+    self.@read: Hash[[ Integer, String?, String? ], [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]]?
 
     # Calls that define the names their arguments give.
     DEFINERS: Array[Symbol]
@@ -181,6 +181,12 @@ module Sigfactory
     # : (Prism::Node, ?String?, ?[Set[String], Set[String]]) -> [Set[String], Set[String]]
     def self.modules_in: (Prism::Node, ?String?, ?[ Set[String], Set[String] ]) -> [ Set[String], Set[String] ]
 
+    # The full names of the classes that the texts open and whose objects are
+    # neither classes nor modules, as the texts or the booted app show.
+    # @rbs trees: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> Set[String]
+    def self.plain_classes: (Array[Prism::Node]) -> Set[String]
+
     # The byte ranges of a text whose code a call may run on another self
     # than the text around it says: a block or a lambda, as a callback's.
     # @rbs node: Prism::Node
@@ -251,6 +257,9 @@ module Sigfactory
     # @rbs instance: bool
     # @rbs own: Array[String]?
     # @rbs space: String
+    # held says that the namespace around may have another name than the
+    # one its header gives (HeldConstants).
+    # @rbs held: bool
     class Scope < Data
       attr_reader nesting(): untyped
 
@@ -266,12 +275,14 @@ module Sigfactory
 
       attr_reader space(): untyped
 
-      def self.new: (untyped nesting, untyped singleton, untyped settled, untyped bound, untyped instance, untyped own, untyped space) -> instance
-                  | (nesting: untyped, singleton: untyped, settled: untyped, bound: untyped, instance: untyped, own: untyped, space: untyped) -> instance
+      attr_reader held(): untyped
 
-      def self.members: () -> [ :nesting, :singleton, :settled, :bound, :instance, :own, :space ]
+      def self.new: (untyped nesting, untyped singleton, untyped settled, untyped bound, untyped instance, untyped own, untyped space, untyped held) -> instance
+                  | (nesting: untyped, singleton: untyped, settled: untyped, bound: untyped, instance: untyped, own: untyped, space: untyped, held: untyped) -> instance
 
-      def members: () -> [ :nesting, :singleton, :settled, :bound, :instance, :own, :space ]
+      def self.members: () -> [ :nesting, :singleton, :settled, :bound, :instance, :own, :space, :held ]
+
+      def members: () -> [ :nesting, :singleton, :settled, :bound, :instance, :own, :space, :held ]
     end
 
     # What may set a local of a def or a block before a read of it: the
@@ -323,9 +334,13 @@ module Sigfactory
     # How many places a reason names.
     SHOWN: Integer
 
+    # How many sets of texts keep what was read of them.
+    KEPT: Integer
+
     # The definitions, the runners' aliases, and the places that make an
-    # alias of any name, of the last texts read, kept since Redefined and
-    # PlainShadows read the same texts in one run.
+    # alias of any name, of the last sets of texts read (KEPT), kept since
+    # each rule asks the same few sets in turn: the checked files, those
+    # with the rest of the app's code, those with its templates.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.read: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
@@ -454,6 +469,14 @@ module Sigfactory
     # @rbs gem_bin: bool
     # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool) -> Array[Definition]
     def self.runners: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?, ?aliases: Hash[Symbol | Regexp, Symbol]?, ?procs: bool, ?gem_bin: bool) -> Array[Definition]
+
+    # The places that make a proc of a value whose name the texts do not
+    # show (BlockSymbols), each a definition of any name on any owner, since
+    # the name may be one of the runners.
+    # @rbs trees: Array[[String, Prism::Node]]
+    # @rbs templates: Hash[String, Array[Symbol]]?
+    # : (Array[[String, Prism::Node]], Hash[String, Array[Symbol]]?) -> Array[Definition]
+    def self.unnamed_procs: (Array[[ String, Prism::Node ]], Hash[String, Array[Symbol]]?) -> Array[Definition]
 
     # The name a node makes a proc of: a block argument of a literal
     # symbol, or to_proc called on one.
@@ -655,10 +678,12 @@ module Sigfactory
     # name the text does not give passes a count of arguments the method
     # takes (Ruby refuses any other count before the body runs), and Ruby
     # does not call the name by itself (RubyCalls). A method
-    # missing from the table may be reached some other way.
+    # missing from the table may be reached some other way. handed has the
+    # names that a read a send calls by can give (GivenNames.reads).
     # @rbs trees: Array[[String, Prism::Node]]
-    # : (Array[[String, Prism::Node]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
-    def self.macro_calls: (Array[[ String, Prism::Node ]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    # @rbs handed: Hash[Prism::Node, Array[String]]
+    # : (Array[[String, Prism::Node]], ?Hash[Prism::Node, Array[String]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
+    def self.macro_calls: (Array[[ String, Prism::Node ]], ?Hash[Prism::Node, Array[String]]) -> Hash[Symbol, Array[Array[Prism::Node]]]
 
     # The method a call comes to and the arguments it gets there, through
     # each send of a name that the text gives.
@@ -857,6 +882,10 @@ module Sigfactory
     # the app reads in another way.
     READ_APART: Array[String]
 
+    # The files beside the app's own code: its tests, its settings, and what
+    # a person or a tool runs.
+    BESIDE: Regexp
+
     # What a call of name runs, by the aliases: a runner, WILD, or nil.
     # @rbs aliases: Hash[Symbol | Regexp, Symbol]
     # @rbs name: Symbol
@@ -936,33 +965,36 @@ module Sigfactory
       # gives every class.
       FACTORY: Array[String]
 
-      @below: Hash[String, Array[String]]
+      # The calls that run their block on the class they are called on.
+      CLASS_BODIES: Array[Symbol]
 
-      @modules: Set[String]
-
-      @missing: Set[String]
-
-      @extended: Hash[String, Array[String]]
-
-      @lent: bool
-
-      @mixes: Hash[String, Array[String]]
-
-      @singleton: Integer
-
-      @pending: Array[[ Symbol, Array[String], Array[String] ]]
-
-      @depth: Integer
-
-      @defined: Set[String]
-
-      @mixed_into: Hash[String, Array[Array[String]]]
-
-      @unknown_into: Set[String]
+      @busy: Set[String]
 
       @mixing_any: bool
 
-      @busy: Set[String]
+      @unknown_into: Set[String]
+
+      @mixed_into: Hash[String, Array[Array[String]]]
+
+      @defined: Set[String]
+
+      @depth: Integer
+
+      @pending: Array[[ Symbol, Array[String], Array[String] ]]
+
+      @singleton: Integer
+
+      @mixes: Hash[String, Array[String]]
+
+      @lent: bool
+
+      @extended: Hash[String, Array[String]]
+
+      @missing: Set[String]
+
+      @modules: Set[String]
+
+      @below: Hash[String, Array[String]]
 
       @assigned_any: bool
 
@@ -979,6 +1011,21 @@ module Sigfactory
       @assigned: Set[String]
 
       @class_blocks: Hash[String, Array[Array[String]?]]
+
+      @bodies: Hash[Prism::Node, String]
+
+      @listed: Hash[Prism::Node, Array[String]]
+
+      @classes: Set[String]
+
+      @supers: Hash[String, Array[String]]
+
+      @held: HeldConstants
+
+      @renamed: bool
+
+      # The constants that may stand for a class or module of another name.
+      attr_reader held: HeldConstants
 
       # @rbs trees: Array[Prism::Node]
       # @rbs handed: Hash[Prism::Node, Array[String]]
@@ -1045,10 +1092,27 @@ module Sigfactory
       # : (String) -> bool
       def module_like?: (String) -> bool
 
+      # Classes of Ruby's own whose objects are no modules.
+      OBJECTS: Set[String]
+
+      # Whether each class above this one is known: Ruby's own, one that the
+      # booted app holds, or one of the texts under its own name. A class of a
+      # library that no one names may be below Module.
+      # @rbs name: String
+      # @rbs seen: Set[String]
+      # : (String, ?Set[String]) -> bool
+      def shown?: (String, ?Set[String]) -> bool
+
       # Whether an instance of one of the owners may answer a missing name.
       # @rbs owners: Array[String]?
       # : (Array[String]?) -> bool
       def missing?: (Array[String]?) -> bool
+
+      # The class or module whose body hands the argument to a call on
+      # itself, or nil where another place does.
+      # @rbs argument: Prism::Node
+      # : (Prism::Node) -> String?
+      def body_of: (Prism::Node) -> String?
 
       # The owners and every class the texts derive from one of them.
       # @rbs owners: Array[String]
@@ -1072,6 +1136,18 @@ module Sigfactory
       # @rbs nesting: Array[String]
       # : (Prism::CallNode, Array[String]) -> void
       def mix: (Prism::CallNode, Array[String]) -> void
+
+      # The constant that a node writes, nil where it is none or may stand
+      # for a class or module of another name.
+      # @rbs node: Prism::Node
+      # : (Prism::Node) -> String?
+      def module_name: (Prism::Node) -> String?
+
+      # Whether a class or module body may open one of another name.
+      # @rbs name: String
+      # @rbs nesting: Array[String]
+      # : (String, Array[String]) -> bool
+      def renamed?: (String, Array[String]) -> bool
 
       # The calls of a module's body that give it no method the walk does not
       # read.
@@ -1109,6 +1185,22 @@ module Sigfactory
       # @rbs mixing: Hash[String, Array[String]]
       # : (Prism::Node, Array[String], Hash[String, Array[String]], Set[String], Hash[String, Array[String]]) -> void
       def read: (Prism::Node, Array[String], Hash[String, Array[String]], Set[String], Hash[String, Array[String]]) -> void
+
+      # The classes that a superclass may be. One the text does not name may
+      # be any, Module among them.
+      # @rbs superclass: Prism::Node
+      # @rbs nesting: Array[String]
+      # : (Prism::Node, Array[String]) -> Array[String]
+      def above: (Prism::Node, Array[String]) -> Array[String]
+
+      # Notes what the receiver of a call that stands right in a block
+      # holds: self in `Box.class_eval do include(Lid) end`, and the
+      # parameter of `[Box, Tin].each do |box|` at the `box.include(Lid)`
+      # that opens the block. A later statement does not count there: what
+      # runs before it may give the parameter another value.
+      # @rbs node: Prism::CallNode
+      # : (Prism::CallNode) -> void
+      def list: (Prism::CallNode) -> void
     end
 
     # One walk of one text.
@@ -1134,6 +1226,8 @@ module Sigfactory
       @module_function: bool
 
       @aliases: Hash[Symbol | Regexp, Symbol]
+
+      @looked_up: Hash[Symbol, [ Symbol?, bool ]]
 
       @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]]
 
@@ -1251,15 +1345,17 @@ module Sigfactory
       def features: (Prism::CallNode, Scope, Prism::Node?, Array[Prism::Node]) -> void
 
       # The trees a string macro makes, one for each literal argument the
-      # texts pass, or nil where the call is no such macro. A macro is a
+      # texts pass, or nil where the call is no such macro, each with the
+      # class or module whose body calls the macro on itself, where one does:
+      # there the string runs on that one alone. A macro is a
       # class_eval statement written right in a def's body, of a string
       # whose interpolations each read one required positional parameter
       # the def never writes, in a def whose every call in the texts
       # passes a literal symbol or string there (Redefined.macro_calls).
       # @rbs node: Prism::CallNode
       # @rbs text: Prism::Node
-      # : (Prism::CallNode, Prism::Node) -> Array[Prism::Node]?
-      def expansions: (Prism::CallNode, Prism::Node) -> Array[Prism::Node]?
+      # : (Prism::CallNode, Prism::Node) -> Array[[Prism::Node, String?]]?
+      def expansions: (Prism::CallNode, Prism::Node) -> Array[[ Prism::Node, String? ]]?
 
       # @rbs node: Prism::CallNode
       # : (Prism::CallNode) -> [Symbol, Array[Prism::Node]]

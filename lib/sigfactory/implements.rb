@@ -26,6 +26,18 @@ module Sigfactory
     # The calls whose block Ruby runs on the class or module they make.
     MAKERS = { "Data" => "define", "Struct" => "new", "Class" => "new", "Module" => "new" }.freeze #: Hash[String, String]
 
+    # A comment at the end of a def's line that speaks to RDoc alone, as in
+    # `def quote(value) # :nodoc:`. Rails writes one on most of its internal
+    # methods. A note takes its place, since the checker reads a note only
+    # where the comment starts with it, and the comment tells it nothing.
+    DIRECTIVE = /[ \t]*#[ \t]*:(?:nodoc|doc|yields?|args?|notnew):[^#"'`\r\n]*(?=\r?\n?\z)/ #: Regexp
+
+    # The line with the note as the comment it ends with.
+    # @rbs line: String
+    # @rbs note: String
+    #: (String, String) -> String
+    def self.ending(line, note) = "#{line.chomp.sub(DIRECTIVE, "")} # #{note}#{"\n" if line.end_with?("\n")}"
+
     # The text with a note at the end of each named line that says what
     # self is in the def or block that opens there: the line, and the type.
     # The caller names lines that end where a note can go, so no line and
@@ -39,7 +51,7 @@ module Sigfactory
       lines = text.lines
       notes.each do |line, type|
         at = lines[line - 1] or next
-        lines[line - 1] = "#{at.chomp} # @type self: #{type}#{"\n" if at.end_with?("\n")}"
+        lines[line - 1] = ending(at, "@type self: #{type}")
       end
       lines.join
     end
@@ -53,7 +65,7 @@ module Sigfactory
       lines = text.lines
       notes.each do |line, type|
         at = lines[line - 1] or next
-        lines[line - 1] = "#{at.chomp} # @type instance: #{type}#{"\n" if at.end_with?("\n")}"
+        lines[line - 1] = ending(at, "@type instance: #{type}")
       end
       lines.join
     end
@@ -72,7 +84,7 @@ module Sigfactory
       lines = text.lines
       notes.each do |line, (name, type)|
         at = lines[line - 1] or next
-        lines[line - 1] = "#{at.chomp} # @type ivar #{name}: #{type}#{"\n" if at.end_with?("\n")}"
+        lines[line - 1] = ending(at, "@type ivar #{name}: #{type}")
       end
       lines.join
     end
@@ -85,12 +97,17 @@ module Sigfactory
     #: (String, Hash[Integer, [String, String]]) -> String
     def self.locals(text, notes)
       lines = text.lines
-      notes.each do |line, (name, type)|
+      notes.each do |line, note|
         at = lines[line - 1] or next
-        lines[line - 1] = "#{at.chomp} # @type var #{name}: #{type}#{"\n" if at.end_with?("\n")}"
+        lines[line - 1] = "#{at.chomp}#{local(note)}#{"\n" if at.end_with?("\n")}"
       end
       lines.join
     end
+
+    # The note on a local, with its name and type.
+    # @rbs note: [String, String]
+    #: ([String, String]) -> String
+    def self.local(note) = " # @type var #{note[0]}: #{note[1]}"
 
     # The text with the annotations added, or the same text when no block
     # needs one.
@@ -200,8 +217,7 @@ module Sigfactory
 
       notes.each do |line, note|
         current = lines[line - 1] or next
-        ending = current.end_with?("\n") ? "\n" : ""
-        lines[line - 1] = "#{current.chomp} # #{note}#{ending}"
+        lines[line - 1] = ending(current, note)
       end
       lines.join
     end
@@ -642,8 +658,9 @@ module Sigfactory
     #: (Prism::Location) -> bool
     def self.blank_after?(place) = place.slice_lines.byteslice(place.end_column..).to_s.strip.empty?
 
-    # The line of a def that ends with `end`, when nothing follows its
-    # parameters there: a note in a comment there is inside the method.
+    # The line of a def that ends with `end`, when nothing but a comment for
+    # RDoc (DIRECTIVE) follows its parameters there: a note in a comment
+    # there is inside the method.
     # singleton takes a `def self.name` too.
     # @rbs node: Prism::Node
     # @rbs singleton: bool
@@ -652,7 +669,7 @@ module Sigfactory
       return unless node.is_a?(Prism::DefNode) && (node.receiver.nil? || (singleton && node.receiver.is_a?(Prism::SelfNode))) && node.end_keyword_loc
 
       head = [node.name_loc, node.rparen_loc, node.parameters&.location].compact.max_by(&:end_offset) or return
-      rest = head.slice_lines.byteslice((head.end_column)..).to_s
+      rest = head.slice_lines.byteslice((head.end_column)..).to_s.sub(DIRECTIVE, "")
       body = node.body&.location
       # What with_ends writes: the whole body behind a `;`, and `end` below.
       opened = body && rest.match?(/\A[ \t]*;/) && node.location.end_line > body.end_line && body.end_line == head.end_line && blank_after?(body)

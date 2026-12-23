@@ -22,6 +22,18 @@ module Sigfactory
     # The calls whose block Ruby runs on the class or module they make.
     MAKERS: Hash[String, String]
 
+    # A comment at the end of a def's line that speaks to RDoc alone, as in
+    # `def quote(value) # :nodoc:`. Rails writes one on most of its internal
+    # methods. A note takes its place, since the checker reads a note only
+    # where the comment starts with it, and the comment tells it nothing.
+    DIRECTIVE: Regexp
+
+    # The line with the note as the comment it ends with.
+    # @rbs line: String
+    # @rbs note: String
+    # : (String, String) -> String
+    def self.ending: (String, String) -> String
+
     # The text with a note at the end of each named line that says what
     # self is in the def or block that opens there: the line, and the type.
     # The caller names lines that end where a note can go, so no line and
@@ -55,6 +67,11 @@ module Sigfactory
     # @rbs notes: Hash[Integer, [String, String]]
     # : (String, Hash[Integer, [String, String]]) -> String
     def self.locals: (String, Hash[Integer, [ String, String ]]) -> String
+
+    # The note on a local, with its name and type.
+    # @rbs note: [String, String]
+    # : ([String, String]) -> String
+    def self.local: ([ String, String ]) -> String
 
     # The text with the annotations added, or the same text when no block
     # needs one.
@@ -305,8 +322,9 @@ module Sigfactory
     # : (Prism::Location) -> bool
     def self.blank_after?: (Prism::Location) -> bool
 
-    # The line of a def that ends with `end`, when nothing follows its
-    # parameters there: a note in a comment there is inside the method.
+    # The line of a def that ends with `end`, when nothing but a comment for
+    # RDoc (DIRECTIVE) follows its parameters there: a note in a comment
+    # there is inside the method.
     # singleton takes a `def self.name` too.
     # @rbs node: Prism::Node
     # @rbs singleton: bool

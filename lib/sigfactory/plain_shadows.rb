@@ -18,6 +18,7 @@ module Sigfactory
     # @rbs @passed: Set[Integer]
     # @rbs @aliases: Hash[Symbol | Regexp, Symbol]
     # @rbs @any_call: String?
+    # @rbs @told: Hash[[String, String?], String]
 
     # The calls that change which body answers a name of their receiver,
     # under the name of their first argument.
@@ -74,6 +75,7 @@ module Sigfactory
       @names = {} #: Hash[[String, String?], Array[String]]
       @patterns = {} #: Hash[String, Array[[String, String, String]]]
       @ends = {} #: Hash[[String, Integer], Integer]
+      @told = {} #: Hash[[String, String?], String]
       @passed = Set.new #: Set[Integer]
       # A name the texts make an alias of a runner is that runner, as
       # Redefined reads it (`class << self; alias zz_def define_method;
@@ -306,8 +308,10 @@ module Sigfactory
 
     #: (String, String) -> String?
     def matching(host, name)
-      exact = @names.fetch([host, name], nil) || @names.fetch([host, nil], nil)
-      return Redefined.shown(exact.uniq) if exact
+      key = [[host, name], [host, nil]].find { @names.key?(_1) } #: [String, String?]?
+      # A large project has very many labels for any name on any owner, and
+      # every call asks for them.
+      return @told[key] ||= Redefined.shown(@names.fetch(key).uniq) if key
 
       @patterns.fetch(host, []).each do |prefix, suffix, reason|
         return reason if name.start_with?(prefix) && name.end_with?(suffix)

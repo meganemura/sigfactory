@@ -15,6 +15,18 @@ class WorkspaceTest < Minitest::Test
     end
   end
 
+  # The tag builder makes an element of any name but the ones that every
+  # object answers: Ruby's own, and those that a gem adds to Object. A
+  # private method of Kernel answers no call with a receiver.
+  def test_the_tag_builder_leaves_the_names_of_object_to_object
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/helpers"))
+      File.write(File.join(dir, "app/helpers/a.rb"), "module A\n  def a = [tag.order_card, tag.public_send(:div), tag.tap { }, tag.presence, tag.format, tag.test]\nend\n")
+      made = Sigfactory::Workspace.new(dir).outlines(Shop.facts, ["app/helpers/a.rb"]).find { _1.name == Sigfactory::Workspace::TAG_BUILDER } or flunk
+      assert_equal %w[format order_card test], made.defined_methods.map(&:name)
+    end
+  end
+
   # A call such as redirect_to ends a request only as the library defines it,
   # so a file that the check leaves out counts as a checked one does. A class
   # is no controller, or that Ruby looks at after the library, the class's own

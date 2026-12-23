@@ -54,6 +54,20 @@ class ReplacedReadersTest < Minitest::Test
                                     streamed: nil, unrendered: nil, code:, unread: nil)
   end
 
+  # A type stands on the bodies its method calls on self, so another body
+  # of one of them takes it away as another body of the method does.
+  def test_another_body_of_a_method_it_calls_takes_the_type_away
+    typed = [member("Coupon", "code", calls: ["Coupon#spell", "Report#print"])]
+    contracts = [C::Contract.new(name: "shop/readers", premises: [], typed:, guards: [], assumed: [C::LIBRARY_VALUES])]
+    {
+      "def go = Coupon.class_eval { private def spell = 7 }" => ["#spell", "Coupon#code"],
+      "def go(coupon) = coupon.define_singleton_method(:spell) { 7 }" => ["#spell", "Coupon#code"],
+      "def go = Report.define_method(:print) { 7 }" => ["#print", "Coupon#code"],
+      "def go = Coupon.define_method(:other) { 7 }" => [],
+      "def go = Report.define_method(:spell) { 7 }" => []
+    }.each { |text, keys| assert_equal keys, found(text, contracts:).keys.sort, text }
+  end
+
   # Action View writes each value that a view is given into a variable of
   # its name, and the variables of the controller too.
   def test_a_variable_of_a_view_is_written_by_its_name
@@ -342,6 +356,21 @@ class ReplacedReadersTest < Minitest::Test
     end
   end
 
+  # A file of the app that such a load runs is among the texts, so the load
+  # takes no name away in a test or a setting, whether a switch has the file
+  # checked or not. In the app's own code it may run what the app writes.
+  def test_a_load_of_a_computed_path_reads_the_same_in_a_checked_test
+    load = "def go(path, box)\n  load(path)\n  box.extend(Loud)\n  Order.define_method(:code) { 2 }\nend"
+    labels = lambda do |checked, others|
+      Sigfactory::Workspace.new("/nowhere").send(:later_definitions, checked, others, Shop.facts).map(&:label) - ["def"]
+    end
+    %w[config/application.rb test/late_test.rb spec/late_spec.rb db/seeds.rb lib/tasks/late.rake Rakefile script/late.rb].each do |path|
+      assert_equal ["define_method"], labels.({ path => load }, {}), path
+      assert_equal ["define_method"], labels.({}, { path => load }), path
+    end
+    assert_equal ["define_method", Sigfactory::Redefined::COMPUTED_LOAD, Sigfactory::Redefined::EXTENDED].sort, labels.({ "app/models/late.rb" => load }, {}).sort
+  end
+
   # A macro that the boot ran is in the facts. One in a method, in a file
   # that the boot left out, or in a template changes the column later.
   def test_a_column_that_later_code_changes_counts
@@ -393,7 +422,7 @@ class ReplacedReadersTest < Minitest::Test
   def test_a_method_that_the_typed_one_calls_counts
     calling = [C::Contract.new(name: "shop/calls", premises: [], typed: [member("Report", "total", closed: true, calls: ["Coupon#code"])], guards: [], assumed: [])]
     text = "module Odd\n  def code = 7\nend\nCoupon.prepend(Odd) if go"
-    assert_equal ["#code"], found(text, path: "config/initializers/late.rb", contracts: calling).keys
+    assert_equal ["#code", "Report#total"], found(text, path: "config/initializers/late.rb", contracts: calling).keys.sort
     assert_empty found("class Checkout\n  def code = 7\nend", path: "config/initializers/late.rb", contracts: calling)
   end
 

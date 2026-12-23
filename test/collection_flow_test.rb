@@ -8,6 +8,34 @@ class CollectionFlowTest < Minitest::Test
     ["::Integer", "[]", "::Array[untyped]", "::Hash[untyped, untyped]", "::Order::Relation[::Order]", "singleton(::Box)", "::Range[::Integer]"].each { refute_match Sigfactory::CollectionFlow::COLLECTION, _1 }
   end
 
+  # An object of the app gets each element in its own `==`, and the list
+  # itself where the list is what is compared.
+  def test_a_call_that_hands_an_element_to_what_it_is_given
+    pairs = "::Array[[::Integer, ::Float]]"
+    asked = [[:include?, pairs, "::Cut"], [:|, pairs, "(::Array[T(9)] | ::_ToAry[T(9)])"], [:any?, pairs, "untyped"], [:==, "::Array[::String]", "::Array[::Cut]"], [:key?, "::Hash[[::Integer, ::Float], ::String]", "::Cut"],
+             [:value?, "::Hash[::Symbol, ::Array[::String]]", "::Cut"], [:include?, pairs, "::Date::Error"]]
+    asked.each { |name, receiver, given| assert Sigfactory::CollectionFlow.asks?(name, receiver, [given]), [name, receiver, given].inspect }
+    left = [[:include?, pairs, "[::Integer, ::Float]"], [:first, pairs, "::int"], [:include?, "::Array[::String]", "::Cut"], [:[], "::Hash[::Cut, [::Integer, ::Float]]", "::Cut"], [:join, "::Array[::Array[::String]]", "::string"],
+            [:==, "::Array[::String]", "({ a: ::Integer, b?: :c } | \"::Cut\" | nil)"], [:==, "::String", "::Cut"]]
+    left.each { |name, receiver, given| refute Sigfactory::CollectionFlow.asks?(name, receiver, [given]), [name, receiver, given].inspect }
+  end
+
+  # The checker keeps the element type of a Set that takes an untyped value
+  # in, and says nothing of what `set |= given` is given.
+  def test_what_a_set_takes_in_unseen
+    call = lambda do |name, receiver, given|
+      Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: name, kind: "typed", receiver: "set", receiver_type: receiver, reached: ["::Set##{name}"], arguments: [[nil, given]], keywords: {}, spread: nil)
+    end
+    refused = ->(*rows) { Sigfactory::CollectionFlow.typed([], [], rows).refused.map(&:last) }
+    %w[| + ^ union merge replace].each { assert_equal [_1], refused.(call.(_1, "::Set[::Integer]", "::Array[untyped]")), _1 }
+    assert_empty refused.(call.("|", "::Set[::Integer]", "::Array[::Integer]"), call.("-", "::Set[::Integer]", "untyped"), call.("+", "::Integer", "untyped"), call.("+", "::Array[::Integer]", "::Array[untyped]"))
+    # One that the checker refuses, or whose arguments it does not say.
+    assert_equal %w[| merge], refused.(call.("|", "::Set[::Integer]", "::Array[::String]").with(kind: "error"), call.("merge", "::Set[::Integer]", "::Array[::Integer]").with(spread: "*"))
+    write = ->(type) { Sigfactory::Reassigned::LocalWrite.new(**Sigfactory::Reassigned::LocalWrite.members.to_h { [_1, nil] }, path: "a.rb", line: 1, column: 0, type: type) }
+    assert_equal %w[|= += ^=], Sigfactory::CollectionFlow.typed([write.("::Set[::Integer]")], [], []).refused.map(&:last)
+    assert_empty Sigfactory::CollectionFlow.typed([write.("::Array[::Integer]"), write.("::Integer")], [], []).refused
+  end
+
   def test_elements_and_data
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "lib"))
