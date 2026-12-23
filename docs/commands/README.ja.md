@@ -49,12 +49,9 @@
 facts はキャッシュです。
 なければ、または古ければ、sigfactory が作り直します。
 アプリでの最初の実行で `.sigfactory/.gitignore` を書き、facts、`.sigfactory/results.json`（メソッドの本体から求めた型）、`.sigfactory/cache/` を git の対象から外します。
-このファイルはその後はアプリのものなので、コミットしたいものがあればその行を消してください。
-facts をコミットすると CI でアプリを起動せずに済み、`results.json` をコミットすると型を求める繰り返しを省けます。
-ただし、どちらもコードを変えるたびに変わりやすく、ブランチどうしでよく衝突します。
+どれもコードを変えるたびに変わりやすく、git に入れるとブランチどうしでよく衝突するからです。
 
-以前の sigfactory で facts をコミットしたアプリには `.gitignore` を書かず、何も変わりません。
-コミットをやめるには、次を実行します。
+以前の sigfactory で facts をコミットしたアプリは、一度だけ次を実行して git から外します。
 
 ```sh
 git rm -r --ignore-unmatch .sigfactory/facts.json .sigfactory/facts .sigfactory/results.json .sigfactory/.gitattributes

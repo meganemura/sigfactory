@@ -148,8 +148,8 @@ module Sigfactory
     # hold as the same list: `other = given || pair`, `$kept = pair`, a name
     # in a pattern, or the value of a block. Code may change the list there
     # with no word from the checker. Each scope has the lines it spans, the
-    # names, and whether one of them is a parameter of a block, which no
-    # write of a local names.
+    # names, and whether one of them is a parameter of a block or a target of
+    # a multiple write, which no write of a local names.
     class Scope < Data
       attr_reader lines(): Range[Integer]
 
