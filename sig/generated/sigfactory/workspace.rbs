@@ -1206,9 +1206,9 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
-    # @rbs &check: (Results::Decisions, bool plain) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain)
-    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
-    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
+    # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
+    # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
+    def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
     # What Results says of a result that every hold on its method let
     # through and only its body leaves untyped.
@@ -1321,6 +1321,19 @@ module Sigfactory
     # @rbs changed: ^(String) -> bool
     # : (Array[Results::Result], Hash[[String, String, bool], Array[Symbol]], Set[String], ^(String) -> bool) -> Array[Results::Result]
     def as_records: (Array[Results::Result], Hash[[ String, String, bool ], Array[Symbol]], Set[String], ^(String) -> bool) -> Array[Results::Result]
+
+    # The decisions with the union of its literals for each method whose
+    # every exit is one (LiteralEnds). It comes last, so no other type stands
+    # on a union, and only those stay that no line of a check speaks against:
+    # the block gives what a check says, hints included, with the signatures
+    # of the decisions.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_literals: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
 
     # The interface of each parameter that has no type and that every run of
     # the body asks for a method (Interfaces), after the callers were asked:

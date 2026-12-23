@@ -628,12 +628,14 @@ module Sigfactory
     # run that hides it looks clean. With untyped, each call Steep could not
     # check because its receiver is untyped comes as a warning too. With
     # every, so do the refusals that stand only on the overload the checker
-    # took for an untyped argument, as the checker itself gives them.
+    # took for an untyped argument, as the checker itself gives them. With
+    # hints, so does whatever else the checker says, the Steepfile aside.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     # @rbs every: bool
-    #: (?Array[String], ?untyped: bool, ?every: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def diagnostics(paths = [], untyped: false, every: false)
+    # @rbs hints: bool
+    #: (?Array[String], ?untyped: bool, ?every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def diagnostics(paths = [], untyped: false, every: false, hints: false)
       changes = load
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
       changes.keys.sort.each do |path|
@@ -642,7 +644,7 @@ module Sigfactory
         if path.extname == ".rbs"
           found.concat(signature_diagnostics(path))
         else
-          found.concat(source_diagnostics(path, untyped: untyped, every: every))
+          found.concat(source_diagnostics(path, untyped: untyped, every: every, hints: hints))
         end
       end
       in_templates(found)
@@ -2266,8 +2268,9 @@ module Sigfactory
     # @rbs path: Pathname
     # @rbs untyped: bool
     # @rbs every: bool
-    #: (Pathname, untyped: bool, every: bool) -> Array[[Diagnostic, (Call | Read)?]]
-    def source_diagnostics(path, untyped:, every:)
+    # @rbs hints: bool
+    #: (Pathname, untyped: bool, every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
+    def source_diagnostics(path, untyped:, every:, hints: false)
       target = @steep.target_for_source_path(path) or return []
       diagnostics = typecheck(path, target) || []
       file = service.source_files.fetch(path)
@@ -2281,7 +2284,7 @@ module Sigfactory
         line, column = start_of(diagnostic.location)
         next [not_checked(path, line, column, "Steep stopped on this code, so it is not checked: #{diagnostic.header_line}"), nil] if diagnostic.diagnostic_code == UNEXPECTED
     
-        severity = SEVERITIES[formatter.severity_for(diagnostic)] or next
+        severity = SEVERITIES[formatter.severity_for(diagnostic)] || ("hint" if hints) or next
         next if others&.explains?(diagnostic)
 
         self_type = ->(node) { context_at(path, target, file.content, node)&.self_type&.to_s } #: ^(untyped) -> String?

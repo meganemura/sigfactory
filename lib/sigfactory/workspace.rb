@@ -54,6 +54,7 @@ require_relative "route_reach"
 require_relative "signatures"
 require_relative "record_ends"
 require_relative "tuple_ends"
+require_relative "literal_ends"
 require_relative "view_variables"
 require_relative "bot_results"
 require_relative "void_results"
@@ -2694,8 +2695,8 @@ module Sigfactory
     # @rbs declared: Declarations
     # @rbs outlines: Array[Outline::Namespace]
     # @rbs settled: Array[[String, String]]
-    # @rbs &check: (Results::Decisions, bool plain) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain)
-    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain) -> Array[Diagnostic] } -> Settled
+    # @rbs &check: (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] -- what a check says with the signatures of the decisions, or the checker by itself (plain), with its hints too (hints)
+    #: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle(project, facts, declared, outlines, settled: [], &check)
       # A plain project's type comments are its author's claims, which the
       # checker takes as given: the rounds read the text without them
@@ -3178,6 +3179,13 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         end)
       end
       decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) if ENV["SIGFACTORY_VOID_RESULTS"] == "1" && !plain?
+      if check && ENV["SIGFACTORY_LITERAL_RESULTS"] == "1"
+        decisions = with_literals(decisions, methods, opened, texts) do |tried|
+          project.returning_nil(false)
+          write_wanted(writer.files_for(tried, hypotheses: @hypotheses))
+          check.call(tried, false, true) + check.call(tried, true, true)
+        end
+      end
       marked = write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
@@ -3467,6 +3475,55 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       end
     end
 
+    # The decisions with the union of its literals for each method whose
+    # every exit is one (LiteralEnds). It comes last, so no other type stands
+    # on a union, and only those stay that no line of a check speaks against:
+    # the block gives what a check says, hints included, with the signatures
+    # of the decisions.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_literals(decisions, methods, results, texts, &check)
+      found = {} #: Hash[[String, Integer, String], LiteralEnds::Found]
+      texts.each { |path, text| LiteralEnds.scan(text).each { found[[path, _1.line, _1.name]] = _1 } }
+      return decisions if found.empty?
+
+      scopes = texts.transform_values { LiteralEnds.scopes(_1) }
+      silent = scopes.values.flatten.select(&:silent).reduce(Set.new) { |names, scope| names | scope.names } #: Set[String]
+      alone = methods.select { _1.family.empty? && _1.library.nil? }.to_set { [_1.owner, _1.name, _1.singleton] }
+      left = {} #: Hash[[String, String, bool], LiteralEnds::Found]
+      results.each do |row|
+        key = [row.owner.to_s, row.name, row.singleton] #: [String, String, bool]
+        each = found.fetch([row.path, row.line, row.name], nil)
+        left[key] = each if each && alone.include?(key) && !silent.include?(row.name)
+      end
+      tried = lambda do
+        decisions.with(methods: decisions.methods.map do |row|
+          each = left.fetch([row.owner, row.name, row.singleton], nil)
+          type = LiteralEnds.union(each, row.type) if each
+          type ? row.with(type: type) : row
+        end)
+      end #: ^() -> Results::Decisions
+      return decisions if tried.call == decisions
+
+      place = ->(line) { [line.path, line.line, line.column, line.id] } #: ^(Diagnostic) -> [String, Integer, Integer, String]
+      known = check.call(decisions).to_set(&place)
+      until left.empty?
+        more = check.call(tried.call).reject { LiteralEnds::UNREACHED.include?(_1.id) || known.include?(place.call(_1)) }
+        break if more.empty?
+
+        gone = more.flat_map do |line|
+          scope = scopes.fetch(line.path, []).select { _1.lines.cover?(line.line) }.min_by { _1.lines.size }
+          LiteralEnds.blamed(line.message, scope, left.values)
+        end
+        left.reject! { |_, each| gone.include?(each) }
+      end
+      tried.call
+    end
+
     # The interface of each parameter that has no type and that every run of
     # the body asks for a method (Interfaces), after the callers were asked:
     # the block gives what a check says with the signatures of the
@@ -3740,7 +3797,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS SIGFACTORY_RECORD_RESULTS SIGFACTORY_LITERAL_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.
