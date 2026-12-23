@@ -32,6 +32,10 @@ module Sigfactory
     # A text without one of these words mixes nothing in.
     MIXES = /\b(?:include|extend|prepend|import_methods|module_function)\b/ #: Regexp
 
+    # The calls that copy the methods of a module to another object.
+    COPIERS = %w[import_methods module_function].freeze #: Array[String]
+    COPIES = /\b(?:#{COPIERS.join("|")})\b/ #: Regexp
+
     # A text without one of these words opens no class in a block.
     OPENS = /\bclass\b[^\n]*\n/ #: Regexp
 
@@ -442,23 +446,35 @@ module Sigfactory
       found + node.compact_child_nodes.flat_map { unnamed_mixins(_1, nesting) }
     end
 
-    # The last names of the modules whose methods a refinement copies, nil
-    # where a text does not name one.
+    # The last names of the modules whose methods a refinement copies, or a
+    # `module_function` from outside the module, as `Fmt.send(:module_function,
+    # :label)` does. nil where a text does not name one.
     # @rbs texts: Hash[String, String]
     #: (Hash[String, String]) -> Set[String]?
     def imported(texts)
       found = Set.new #: Set[String]
       texts.each_value do |text|
-        next unless text.include?("import_methods")
+        next unless text.match?(COPIES)
 
         nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        named = Set.new #: Set[Prism::Node]
         nodes.each do |node|
           nodes.concat(node.compact_child_nodes)
-          return nil if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && node.unescaped == "import_methods"
-          next unless node.is_a?(Prism::CallNode) && node.name == :import_methods
-          return nil if unnamed?(node)
+          return nil if (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && COPIERS.include?(node.unescaped) && !named.include?(node)
+          next unless node.is_a?(Prism::CallNode)
 
-          (node.arguments&.arguments || []).each { found << last(_1.slice) }
+          first, = node.arguments&.arguments
+          sent = first if ClosedWorld::SENDS.include?(node.name) && (first.is_a?(Prism::SymbolNode) || first.is_a?(Prism::StringNode)) && first.unescaped == "module_function"
+          if node.name == :import_methods
+            return nil if unnamed?(node)
+
+            (node.arguments&.arguments || []).each { found << last(_1.slice) }
+          elsif sent || (node.name == :module_function && node.receiver && !node.receiver.is_a?(Prism::SelfNode))
+            return nil unless CONSTANT.match?(node.receiver&.slice.to_s)
+
+            found << last(node.receiver&.slice.to_s)
+            named << sent if sent
+          end
         end
       end
       found

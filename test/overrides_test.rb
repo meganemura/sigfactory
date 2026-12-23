@@ -43,7 +43,8 @@ class OverridesTest < Minitest::Test
   # A module whose methods code copies runs them on another object.
   def test_a_module_is_loose_where_its_methods_are_copied
     ["module Late\n  def self.title = 1\n  module_function :go\nend", "module Late\n  module_function\n  def go = 1\nend", "module Late\nend\nmodule Ref\n  refine(Box) { import_methods Late }\nend", "module Late\nend\nmodule Ref\n  refine(Box) { import_methods Outer::Late }\nend"].each { assert_equal Set["Late"], overrides(_1).loose, _1 }
-    ["refine(Box) { import_methods(*MODS) }", "refine(Box) { send(:import_methods, one) }"].each { assert_equal Set["Box", "Crate"], overrides(_1).loose, _1 }
+    ["Late.send(:module_function, :go)", "Outer::Late.module_function(:go)"].each { assert_equal Set["Late"], overrides("module Late\nend\n#{_1}").loose, _1 }
+    ["refine(Box) { import_methods(*MODS) }", "refine(Box) { send(:import_methods, one) }", "mod.send(:module_function, :go)", "mod.method(:module_function).call(:go)"].each { assert_equal Set["Box", "Crate"], overrides(_1).loose, _1 }
     assert_empty overrides("# import_methods and module_function\nmodule Late\nend").loose
   end
 

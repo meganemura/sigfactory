@@ -25,6 +25,11 @@ module Sigfactory
     # A text without one of these words mixes nothing in.
     MIXES: Regexp
 
+    # The calls that copy the methods of a module to another object.
+    COPIERS: Array[String]
+
+    COPIES: Regexp
+
     # A text without one of these words opens no class in a block.
     OPENS: Regexp
 
@@ -278,8 +283,9 @@ module Sigfactory
     # : (Prism::Node, Array[String]) -> Array[String]
     def unnamed_mixins: (Prism::Node, Array[String]) -> Array[String]
 
-    # The last names of the modules whose methods a refinement copies, nil
-    # where a text does not name one.
+    # The last names of the modules whose methods a refinement copies, or a
+    # `module_function` from outside the module, as `Fmt.send(:module_function,
+    # :label)` does. nil where a text does not name one.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> Set[String]?
     def imported: (Hash[String, String]) -> Set[String]?
