@@ -193,8 +193,8 @@ class ReplacedReadersTest < Minitest::Test
     ["Report.singleton_class.prepend(Odd)", "class Report\n  class << self\n    prepend Odd\n  end\nend", "class Coupon\n  prepend Odd\nend", "Coupon.class_eval { prepend Odd }",
      "class << Report\n  prepend Odd\nend", "class Late\n  class << Report\n    prepend Odd\n  end\nend"].each do |text|
       assert_equal READERS, found(odd + text, ran: false).keys, text
-      # A prepend in the body of the method's own class counts either way.
-      assert_empty found(odd + text), text unless text.start_with?("class Coupon")
+      # A prepend that names the method's own class counts either way.
+      assert_empty found(odd + text), text unless text.start_with?("class Coupon", "Report.singleton_class")
     end
     assert_equal READERS, found("#{odd}Coupon.prepend(Odd)", path: "lib/tasks/late.rake").keys
     assert_equal READERS, found("#{odd}Coupon.prepend(Odd)", path: "config/environments/production.rb").keys
@@ -424,6 +424,19 @@ class ReplacedReadersTest < Minitest::Test
     text = "module Odd\n  def code = 7\nend\nCoupon.prepend(Odd) if go"
     assert_equal ["#code", "Report#total"], found(text, path: "config/initializers/late.rb", contracts: calling).keys.sort
     assert_empty found("class Checkout\n  def code = 7\nend", path: "config/initializers/late.rb", contracts: calling)
+  end
+
+  # A call of Ruby's own counts with a member that is not closed, and the
+  # member's own name does not: the signatures list a def of a subclass.
+  def test_a_method_of_ruby_that_the_typed_one_calls_counts
+    calling = ->(closed) { [C::Contract.new(name: "shop/calls", premises: [], typed: [member("Coupon", "add", closed:, core: ["Array#<<"])], guards: [], assumed: [])] }
+    own = "class LateCoupon < Coupon\n  def add(row) = super\nend"
+    assert_empty found(own, contracts: calling.(false))
+    assert_equal ["#add"], found(own, contracts: calling.(true)).keys
+    ["class Array\n  def <<(row) = 7\nend", "def go(list) = list.define_singleton_method(:<<) { 7 }"].each do |text|
+      assert_equal ["#<<"], found(text, contracts: calling.(false)).keys, text
+    end
+    assert_equal ["Coupon#add"], found("def go(coupon) = coupon.define_singleton_method(:add) { 7 }", contracts: calling.(false)).keys
   end
 
   def test_a_mixin_of_the_boot_or_of_another_name_leaves_it

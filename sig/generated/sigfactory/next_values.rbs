@@ -42,7 +42,7 @@ module Sigfactory
     # in their block changes no type, and a `next` with a value does.
     DROPS_NIL: Set[Symbol]
 
-    # The nodes that carry a value on to a call's argument or an instance
+    # The nodes that carry a value on to a call's argument, a block, or an instance
     # variable: what the checker reports a type for at the node's first line.
     CARRIERS: Array[singleton(Prism::Node)]
 

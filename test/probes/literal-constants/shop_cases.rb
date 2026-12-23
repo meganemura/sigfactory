@@ -4,7 +4,6 @@
 # another value: a class around it before the assignment ran, a later
 # assignment in the module around the reader, the parent after a removal, a
 # stub of a test, a freeze that a refinement replaces.
-# SIGFACTORY_LITERAL_CONSTANTS=1 turns the types on that these attack.
 # The values are what the booted shop gives after eager loading.
 SHOP = { "write" => {
   "app/models/math/probe.rb" => <<~SRC,

@@ -1,0 +1,117 @@
+{
+  "sigfactory_contracts": 20,
+  "digests": "tree-1",
+  "contracts": [
+    {
+      "name": "rails-html-sanitizer/scrub_results: Rails::HTML::PermitScrubber#scrub",
+      "premises": [
+        {
+          "gem": "rails-html-sanitizer",
+          "path": "lib/rails/html/scrubbers.rb",
+          "key": "Rails::HTML::PermitScrubber#scrub@0",
+          "bodies": [
+            "7747697697f3f93c8296b00fd88173e6f452f165b0b520202574e348f47f8b97"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::HTML::PermitScrubber",
+          "name": "scrub",
+          "gem": "rails-html-sanitizer",
+          "path": "lib/rails/html/scrubbers.rb",
+          "shape": "(untyped node)",
+          "type": "(untyped node) -> ::Object",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rails::HTML::PermitScrubber#scrub"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code replaces the two marks that Loofah compares a result with"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    },
+    {
+      "name": "rails-html-sanitizer/scrub_results: Rails::HTML::PermitScrubber#scrub_attribute?",
+      "premises": [
+        {
+          "gem": "rails-html-sanitizer",
+          "path": "lib/rails/html/scrubbers.rb",
+          "key": "Rails::HTML::PermitScrubber#scrub_attribute?@0",
+          "bodies": [
+            "608ba394a47bff807b5c42d4b4bb2dd5ec8beb03e4d2e33024d9cdc689f16258"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        }
+      ],
+      "typed": [
+        {
+          "owner": "Rails::HTML::PermitScrubber",
+          "name": "scrub_attribute?",
+          "gem": "rails-html-sanitizer",
+          "path": "lib/rails/html/scrubbers.rb",
+          "shape": "(untyped name)",
+          "type": "(untyped name) -> bool",
+          "defined_by": null,
+          "statement": null,
+          "reads": null,
+          "reaches": null,
+          "writers": [],
+          "generator": null,
+          "expands": null,
+          "answered_by": null,
+          "by": [
+            "Rails::HTML::PermitScrubber#scrub_attribute?"
+          ],
+          "registry": null,
+          "partial": false,
+          "calls": [],
+          "closed": false,
+          "core": [
+            "BasicObject#!"
+          ]
+        }
+      ],
+      "guards": [],
+      "answered": [],
+      "assumed": [
+        "no code replaces the two marks that Loofah compares a result with"
+      ],
+      "string_ids": false,
+      "forwards": [],
+      "renders": [],
+      "writes": [],
+      "spec_shared": [],
+      "spec_groups": {},
+      "spec_folders": {},
+      "helper_tests": [],
+      "routed_tests": []
+    }
+  ]
+}

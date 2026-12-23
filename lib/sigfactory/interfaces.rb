@@ -435,8 +435,9 @@ module Sigfactory
     BUILDERS_OWN = %w[attributes content_tag_string tag_options].freeze #: Array[String]
 
     # What runs between such a call and the text of the element. Another one
-    # of the app's may ask an attribute for more.
-    BUILDING = %i[tag tag_builder build_tag_values define_element define_void_element define_self_closing_element method_missing tag_string self_closing_tag_string content_tag_string tag_options
+    # of the app's may ask an attribute for more. The checker says which `tag`
+    # it is.
+    BUILDING = %i[tag_builder build_tag_values define_element define_void_element define_self_closing_element method_missing tag_string self_closing_tag_string content_tag_string tag_options
                   tag_option prefix_tag_option append_tag_option append_prefix_tag_option safe_join unwrapped_html_escape].freeze #: Array[Symbol]
 
     # The same as targets, with the element that a call on `tag` makes, where
@@ -447,16 +448,26 @@ module Sigfactory
     # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
     # @rbs texts: Hash[String, String] -- all of the app's code
     # @rbs everyone: ^(String) -> bool
-    # @rbs replaced: ^(Symbol) -> bool -- whether the app may give the builder a method of the name
-    #: (^(String, Prism::CallNode) -> Array[String], Hash[String, String], ^(String) -> bool, ^(Symbol) -> bool) -> (^(String, Prism::CallNode) -> Array[String])
-    def self.elements(targets, texts, everyone, replaced)
-      return targets if texts.each_value.any? { _1.match?(/(?<!Streams::)TagBuilder|tag_builder/) } || BUILDING.any?(&replaced)
+    # @rbs definitions: Array[Redefined::Definition] -- those of all of the app's code
+    # @rbs namespaces: Array[Facts::Namespace] -- the classes and modules of the booted app
+    #: (^(String, Prism::CallNode) -> Array[String], Hash[String, String], ^(String) -> bool, Array[Redefined::Definition], Array[Facts::Namespace]) -> (^(String, Prism::CallNode) -> Array[String])
+    def self.elements(targets, texts, everyone, definitions, namespaces)
+      return targets if texts.each_value.any? { _1.match?(/(?<!Streams::)TagBuilder|tag_builder/) }
+
+      builder = [TAG_BUILDER.delete_prefix("::"), "Object", "BasicObject"]
+      replaced = replaced_on(builder, definitions, texts, namespaces)
+      return targets if BUILDING.any?(&replaced)
+
+      # A name such as "button" stands in many texts of an app that give no
+      # object a method, so for an element only a definition counts.
+      given = replaced_on(builder, definitions, {}, namespaces)
+      objects = texts.each_value.flat_map { AssociationWrites.on_objects(_1) }.to_set #: Set[String?]
 
       lambda do |path, call|
         found = targets.call(path, call)
-        builder = call.receiver
-        next found unless found.empty? && builder.is_a?(Prism::CallNode) && builder.name == :tag && builder.receiver.nil? && builder.arguments.nil? && builder.block.nil?
-        next found if BUILDERS_OWN.include?(call.name.to_s) || everyone.call(call.name.to_s) || targets.call(path, builder) != [TAG] || replaced.call(call.name)
+        tag = call.receiver
+        next found unless found.empty? && tag.is_a?(Prism::CallNode) && tag.name == :tag && tag.receiver.nil? && tag.arguments.nil? && tag.block.nil?
+        next found if BUILDERS_OWN.include?(call.name.to_s) || everyone.call(call.name.to_s) || targets.call(path, tag) != [TAG] || given.call(call.name) || objects.intersect?(Set[nil, call.name.to_s])
 
         ["#{TAG_BUILDER}##{call.name}"]
       end
@@ -1003,6 +1014,14 @@ module Sigfactory
           # A line that names an interface, as one on a block made of a method
           # does, speaks of the parameters that have it and of no other.
           near = rows.select { asked.call(_1, line.message) } if near.empty?
+          # Then the methods whose names the line holds, and then the file. Their
+          # rows are gone the next time, so a line that still stands takes every row.
+          if near.empty?
+            words = texts[line.path].to_s.lines[line.line - 1].to_s.scan(/\w+[?!]?/)
+            words << "initialize" if words.include?("new")
+            near = rows.select { words.include?(_1.decision.method.delete_prefix("self.")) }
+          end
+          near = rows.select { _1.decision.path == line.path } if near.empty?
           near = rows if near.empty?
           near.each { found[_1] ||= "the checker reads #{place} in another way with it" }
         end

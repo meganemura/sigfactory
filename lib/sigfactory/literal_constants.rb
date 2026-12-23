@@ -5,8 +5,12 @@ require "pathname"
 require "prism"
 require_relative "closed_world"
 require_relative "folds"
+require_relative "given_names"
 require_relative "literal"
 require_relative "outline"
+require_relative "app_paths"
+require_relative "own_scripts"
+require_relative "redefined"
 
 module Sigfactory
   # The type of each constant the app writes with a literal, as in
@@ -64,9 +68,8 @@ module Sigfactory
     READERS = %i[const_get const_defined? const_source_location autoload? private_constant public_constant deprecate_constant remove_const].freeze #: Array[Symbol]
     # The calls that only ask what class a value is of.
     KINDS = %i[is_a? kind_of? instance_of? === == !=].freeze #: Array[Symbol]
-    # What stands for the app's root in a path. No file name holds it, so
-    # what is put together from another folder never looks like the app's.
-    ROOT = "\0" #: String
+    # What stands for a part of a string that the text does not show.
+    ROOT = AppPaths::ROOT #: String
     # The calls that keep an argument, which may change it in place later.
     KEEPERS = %i[<< push append unshift prepend insert concat store []=].freeze #: Array[Symbol]
     # The constants Ruby itself sets when a script runs.
@@ -90,8 +93,9 @@ module Sigfactory
     # string of code. Other files use the word for keys of their own.
     INLINE = /\binline:(?!\w)/ #: Regexp
     # A load in a template, or its name as a symbol. Prose uses the word, so
-    # no string is asked.
-    LOAD = /(?:<%|^\s*[-=~])(?:(?!%>).)*?(?:(?<![\w.:@"'-])(?:(?:::)?Kernel\.)?load[\s(]+[\w"':(]|(?<![\w:]):load\b(?!:))/ #: Regexp
+    # no string is asked, and no comment but the one whose defaults Rails
+    # runs.
+    LOAD = /(?:<%(?!\#(?!\s*locals:))|^\s*[-=~])(?:(?!%>).)*?(?:(?<![\w.:@"'-])(?:(?:::)?Kernel\.)?load[\s(]+[\w"':(]|(?<![\w:]):load\b(?!:))/ #: Regexp
     # The names such a text spells other than to read the constant: in
     # quotes, as a symbol, assigned, or opened as a class.
     SPELLED = /(?:["']|::)([[:upper:]]\w*)["']|(?<!:):([[:upper:]]\w*)|#{ASSIGNED}|\b([[:upper:]]\w*)\s*,[^\n=]*=(?![=~>])
@@ -133,7 +137,16 @@ module Sigfactory
       unplaced = [*ruby, *templates.select { ruby?(_1) }].map { tree(_1) }
       return none if [*trees.values, *unplaced].include?(nil) || templates.any? { reencoded?(_1) }
 
-      reader = Reader.new(trees.compact, unplaced.compact, skipped:, linked:)
+      placed = trees.compact
+      handed = {} #: Hash[Prism::Node, Array[String]]
+      placed.each { |path, tree| handed.merge!(GivenNames.reads(path, texts.fetch(path), tree)) }
+      searched = templates + rest
+      # A template may call a macro as well, with a name it computes.
+      every = placed.to_a #: Array[[String, Prism::Node]]
+      unplaced.each { every << ["", _1] if _1 }
+      macros = Redefined.macro_calls(every, handed).reject { |name, _| searched.any? { |text| text.b.include?(name.to_s.b) } }
+      apart = OwnScripts.of(texts, placed, templates + others)
+      reader = Reader.new(placed, unplaced.compact, skipped:, linked:, handed:, macros:, apart:)
       templates.each { reader.template(_1) }
       rest.each { reader.search(_1) }
       reader.run
@@ -170,7 +183,7 @@ module Sigfactory
       # @rbs @linked: bool
       # @rbs @path: String?
       # @rbs @own: Set[String]?
-      # @rbs @following: Set[Symbol]
+
       # @rbs @known: Set[Prism::Node]
       # @rbs @spelled: Set[String]
       # @rbs @writes: Array[Write]
@@ -181,21 +194,38 @@ module Sigfactory
       # @rbs @passing: bool
       # @rbs @elsewhere: bool
       # @rbs @program: Prism::Node?
+      # @rbs @def: Prism::DefNode?
+      # @rbs @handed: Hash[Prism::Node, Array[String]]
+      # @rbs @macros: Hash[Symbol, Array[Array[Prism::Node]]]
+      # @rbs @apart: Set[String]
+      # @rbs @started: bool
 
       # unplaced are the trees of the texts whose path says nothing here.
+      # handed has the names that a read a send calls by can give
+      # (GivenNames.reads), macros the arguments of each method whose calls
+      # the texts show (Redefined.macro_calls), and apart the scripts that
+      # run without the app (OwnScripts).
       # @rbs trees: Hash[String, Prism::Node]
       # @rbs unplaced: Array[Prism::Node]
       # @rbs skipped: Array[String]
       # @rbs linked: bool
-      #: (Hash[String, Prism::Node], Array[Prism::Node], skipped: Array[String], linked: bool) -> void
-      def initialize(trees, unplaced, skipped:, linked:)
+      # @rbs handed: Hash[Prism::Node, Array[String]]
+      # @rbs macros: Hash[Symbol, Array[Array[Prism::Node]]]
+      # @rbs apart: Set[String]
+      #: (Hash[String, Prism::Node], Array[Prism::Node], skipped: Array[String], linked: bool, handed: Hash[Prism::Node, Array[String]], macros: Hash[Symbol, Array[Array[Prism::Node]]], apart: Set[String]) -> void
+      def initialize(trees, unplaced, skipped:, linked:, handed:, macros:, apart:)
+        @def = nil
+        @handed = handed
+        @macros = macros
+        @apart = apart
+        @started = false
         @trees = trees
         @unplaced = unplaced
         @skipped = skipped
         @linked = linked
         @path = nil
         @own = nil
-        @following = Set.new
+
         @known = Set.new.compare_by_identity
         @spelled = Set.new(RUBYS)
         @defined = Set.new
@@ -209,10 +239,18 @@ module Sigfactory
 
       #: () -> void
       def run
-        @trees.each do |path, tree|
+        (@trees.keys - @apart.to_a).each do |path|
           @path = path
-          read(tree)
+          read(@trees.fetch(path))
         end
+        # A constant of a script that runs without the app is another one.
+        # Its writes count all the same, since a check may read both.
+        unknown, passing, elsewhere = @unknown, @passing, @elsewhere
+        @apart.each do |path|
+          @path = path
+          read(@trees.fetch(path), nil)
+        end
+        @unknown, @passing, @elsewhere = unknown, passing, elsewhere unless @started
         @path = nil
         @unplaced.each do |tree|
           idle(tree)
@@ -264,12 +302,12 @@ module Sigfactory
           # `class A::B` opens A as well, a class or a module and no literal.
           path ? path.split("::").each { write(_1) } : write(nil)
           nesting = nested(nesting, path)
-        when Prism::SymbolNode, Prism::StringNode
+        when Prism::SymbolNode, Prism::StringNode, Prism::XStringNode
           spell(node.unescaped) unless @known.include?(node)
           define(node.unescaped) if node.is_a?(Prism::SymbolNode) && ARITHMETIC.include?(node.unescaped) && !@known.include?(node)
-        when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
+        when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedXStringNode
           unless @known.include?(node)
-            @unknown = true if composed?(node)
+            @unknown = true if composed?(node) || commanded?(node)
             code(node.parts.map { _1.is_a?(Prism::StringNode) ? _1.unescaped.scrub : "given" }.join)
           end
         when Prism::SingletonClassNode
@@ -310,7 +348,10 @@ module Sigfactory
           nesting = nil unless node.receiver.nil? && node.block.nil?
         else nesting = nil
         end
+        around = @def
+        @def = node if node.is_a?(Prism::DefNode)
         node.compact_child_nodes.each { read(_1, nesting) }
+        @def = around
       end
 
       private
@@ -357,10 +398,25 @@ module Sigfactory
       # Whether a string with interpolations may give a name of WRITERS and
       # says part of it: `"const_#{kind}"`. One that says no part of a name
       # counts where a call takes it.
-      #: (Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode) -> bool
+      #: (Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode | Prism::InterpolatedXStringNode) -> bool
       def composed?(node)
         said = node.parts.sum { _1.is_a?(Prism::StringNode) ? _1.unescaped.size : 0 }
         said > 3 && runner?(node, WRITERS)
+      end
+
+      # Whether a string is code that calls a method of WRITERS or RUNNERS by
+      # a name of which it says part, as "Card.const_#{:set}(...)" does. A
+      # command that starts Ruby needs to say no part.
+      #: (Prism::InterpolatedStringNode | Prism::InterpolatedSymbolNode | Prism::InterpolatedXStringNode) -> bool
+      def commanded?(node)
+        text = node.parts.map { _1.is_a?(Prism::StringNode) ? _1.unescaped.scrub.delete(ROOT) : ROOT }.join
+        starts = text.match?(/\b(?:ruby|runner)\b/)
+        text.scan(/(?:\.|::)\s*([a-z_]*#{ROOT}[a-z_#{ROOT}]*)/).flatten.compact.any? do |name|
+          next false unless starts || name.delete(ROOT).size > 3
+
+          pattern = name.split(ROOT, -1).map { Regexp.escape(_1) }.join(".*")
+          [*WRITERS, *RUNNERS].any? { _1.match?(/\A#{pattern}\z/) }
+        end
       end
 
       # The literals that a file only states, as one of JSON does. They run
@@ -435,8 +491,9 @@ module Sigfactory
         # or a new later, which then says no name of them.
         known([node.receiver]) if %w[Kernel ::Kernel Struct ::Struct].include?(node.receiver&.slice)
         known(arguments) if KINDS.include?(node.name)
-        if EVALS.include?(node.name) then evaluate(first)
+        if EVALS.include?(node.name) then expanded(node, first) || evaluate(first)
         elsif SENDS.include?(node.name)
+          sent(first, arguments.drop(1))
           # A runner with nothing to run or to set raises.
           @unknown = true if (arguments.size > 1 || hidden?(arguments)) && (hidden?(arguments.first(1)) || runner?(first))
           if runner?(first, ["load"])
@@ -480,7 +537,7 @@ module Sigfactory
           end
         when :import, :load_rakefile, :eval_gemfile
           # Rake and Bundler run the file at the path as Ruby code.
-          @unknown = true unless (node.name == :import && node.receiver) || loaded?(first)
+          @unknown = true unless (node.name == :import && node.receiver) || (arguments.empty? && node.block.nil?) || loaded?(first)
         when :alias_method then @unknown = true if arguments.size != 2 || runner?(arguments[1])
         when :const_get
           # The class of a computed name can turn a string into code.
@@ -488,6 +545,19 @@ module Sigfactory
           @unknown = true if name && name.split("::").any? { _1 == "ERB" || Outline::STRING_RUNNERS.include?(_1) }
         when :[]= then @unknown = true if literal(first) == "inline"
         end
+      end
+
+      # A call by a name that the text gives, itself or through its callers,
+      # is the call of each such name.
+      # @rbs name: Prism::Node?
+      # @rbs given: Array[Prism::Node]
+      #: (Prism::Node?, Array[Prism::Node]) -> void
+      def sent(name, given)
+        spelled = literal(name)
+        names = spelled ? [spelled] : (name && @handed[name]) || [] #: Array[String]
+        forwarded(given) if FORWARDERS.any? { names.include?(_1.name) }
+        defines(given.first) if DEFINERS.any? { names.include?(_1.name) }
+        @unknown = true if names.include?("alias_method") && (given.size != 2 || runner?(given[1]))
       end
 
       # Whether a call of load may be Kernel's, which runs a file as Ruby
@@ -549,6 +619,8 @@ module Sigfactory
         return true if argument.is_a?(Prism::CallNode) && argument.name == :bin_path && argument.receiver&.slice&.delete_prefix("::") == "Gem"
 
         path = placed(argument)
+        # The app runs a script that it loads, however it spells the path.
+        @started = true if @apart.include?(path) && !@apart.include?(@path)
         !path.nil? && @trees.key?(path)
       end
 
@@ -562,7 +634,7 @@ module Sigfactory
         return unless node.name == :each && block.is_a?(Prism::BlockNode)
 
         given = globs(node.receiver)
-        return unless given.size == 1 && whole?(resolve(given.first))
+        return unless given.size == 1 && whole?(paths.resolve(given.first))
 
         nodes = [block.body].compact #: Array[Prism::Node]
         nodes.each { nodes.concat(_1.compact_child_nodes) }
@@ -598,117 +670,24 @@ module Sigfactory
         at = pattern&.scrub&.index(/[*?\[{\\]/)
         return false if @linked || pattern.nil? || !pattern.valid_encoding? || at.nil? || !pattern.end_with?(".rb")
 
-        folder = cleaned("#{pattern[0...at].to_s.rpartition("/").first}/")
+        folder = paths.cleaned("#{pattern[0...at].to_s.rpartition("/").first}/")
         return false if folder.nil? || folder == "." || folder.start_with?("..") || pattern[at..].to_s.include?("..")
 
         @skipped.none? { "#{_1}/".start_with?("#{folder}/") || folder.start_with?("#{_1}/") }
       end
 
-      # The path from the app's root that a value gives, nil where the text
-      # does not settle it. A path that starts at no known folder depends on
-      # where the process runs, or on Ruby's load path.
+      # The path from the app's root that a value gives (AppPaths).
       #: (Prism::Node?) -> String?
-      def placed(node) = cleaned(resolve(node))
+      def placed(node) = paths.placed(node)
 
-      #: (String?) -> String?
-      def cleaned(path)
-        path && path.valid_encoding? && path.start_with?("#{ROOT}/") && path.count(ROOT) == 1 ? Pathname(path.delete_prefix("#{ROOT}/").squeeze("/")).cleanpath.to_s : nil
-      end
-
-      # The text of a path, with ROOT for the app's root, nil where a part of
-      # it is not shown, or starts at the root of the file system or at home.
-      #: (Prism::Node?) -> String?
-      def resolve(node)
-        case node
-        when Prism::StringNode then node.unescaped.valid_encoding? && !node.unescaped.start_with?("/", "~") ? node.unescaped : nil
-        when Prism::InterpolatedStringNode then together(node.parts.each_with_index.map { |part, index| index.positive? && part.is_a?(Prism::StringNode) ? part.unescaped : resolve(part) })&.join
-        when Prism::EmbeddedStatementsNode
-          body = node.statements&.body || []
-          resolve(body.first) if body.size == 1
-        when Prism::LocalVariableReadNode
-          # `path = "#{path}/x"` reads itself.
-          return nil unless @following.add?(node.name)
-
-          values = local_values(node.name) || []
-          found = resolve(values.first) if values.size == 1
-          @following.delete(node.name)
-          found
-        # A file run through a link has the path of the link, and a script's
-        # own path may start at the folder it was started from.
-        when Prism::SourceFileNode then @linked || @path.nil? || moves? ? nil : "#{ROOT}/#{@path}"
-        when Prism::CallNode then node.block || node.safe_navigation? ? nil : joined(node)
-        end
-      end
-
-      # The path that a call puts together.
-      #: (Prism::CallNode) -> String?
-      def joined(node)
-        given = node.arguments&.arguments || []
-        receiver = node.receiver
-        return given.empty? && root?(receiver) ? ROOT : nil if node.name == :root
-        return node.name == :__dir__ && (path = @path) ? "#{ROOT}/#{File.dirname(path)}" : nil if receiver.nil?
-
-        paths = together(given.map { resolve(_1) })
-        return nil if paths.nil?
-
-        if %w[File ::File].include?(receiver&.slice) then own?("File") ? nil : of_file(node.name, paths)
-        elsif %i[to_s to_path].include?(node.name) then paths.empty? ? resolve(receiver) : nil
-        elsif node.name == :join
-          base = resolve(receiver)
-          # Pathname#join starts again at an argument that is a whole path.
-          paths.inject(base) { |path, part| part.start_with?(ROOT) ? part : "#{path}/#{part}" } if base&.start_with?(ROOT)
-        end
-      end
-
-      # What a method of File makes of paths.
-      #: (Symbol, Array[String]) -> String?
-      def of_file(name, paths)
-        case name
-        when :join then paths.join("/") unless paths.empty?
-        when :dirname then "#{paths.first}/.." if paths.size == 1 && paths.first&.start_with?(ROOT)
-        when :expand_path
-          path, base = paths
-          path && (path.start_with?(ROOT) ? path : base && "#{base}/#{path}")
-        end
-      end
-
-      # The parts, nil where one of them is not known.
-      #: (Array[String?]) -> Array[String]?
-      def together(parts) = parts.include?(nil) ? nil : parts.compact
-
-      # Whether `root` on the receiver is the folder of the app: `Rails.root`,
-      # or `root` in the body of the application's class.
-      #: (Prism::Node?) -> bool
-      def root?(receiver)
-        return false if own?("root=") || own?("find_root")
-
-        receiver.nil? ? @path == "config/application.rb" && !own?("root") : %w[Rails ::Rails].include?(receiver.slice) && !own?("Rails")
-      end
-
-      # Whether the text goes to another folder while it runs.
-      #: () -> bool
-      def moves?
-        nodes = [@program].compact #: Array[Prism::Node]
-        nodes.each { nodes.concat(_1.compact_child_nodes) }
-        nodes.any? { _1.is_a?(Prism::CallNode) && %i[chdir cd].include?(_1.name) }
-      end
+      #: () -> AppPaths
+      def paths = AppPaths.new(@path, @program, own: ->(name) { own?(name) }, linked: @linked, locals: ->(name) { local_values(name) })
 
       # Whether a text defines a method or a constant of the name, or calls
       # a writer of it.
       #: (String) -> bool
       def own?(name)
-        own = @own ||= begin
-          nodes = [*@trees.values, *@unplaced]
-          nodes.each { nodes.concat(_1.compact_child_nodes) }
-          nodes.filter_map do |node|
-            case node
-            when Prism::DefNode, Prism::ConstantWriteNode, Prism::ConstantTargetNode then node.name.to_s
-            when Prism::ClassNode, Prism::ModuleNode then node.constant_path.slice.split("::").last
-            when Prism::CallNode then node.name.to_s if node.attribute_write?
-            when Prism::CallTargetNode then node.name.to_s
-            end
-          end.to_set
-        end
+        own = @own ||= AppPaths.defined([*@trees.values, *@unplaced])
         own.include?(name)
       end
 
@@ -807,6 +786,19 @@ module Sigfactory
         end
       end
 
+      # A string macro runs what each call of it makes of its text, as
+      # `has_markdown :body` does.
+      #: (Prism::CallNode, Prism::Node?) -> bool
+      def expanded(node, text)
+        around = @def
+        made = Redefined.macro_sources(node, text, around, @macros) if text && around
+        return false if made.nil?
+
+        known([text])
+        made.each { |tree, _| evaluated(tree) }
+        true
+      end
+
       # An eval of a literal is read as the text it is. Any other string is
       # code the texts do not show.
       #: (Prism::Node?) -> void
@@ -815,30 +807,35 @@ module Sigfactory
 
         code = literal(argument)
         parsed = Prism.parse(code) if code
-        return @unknown = true unless parsed&.success?
+        parsed&.success? ? evaluated(parsed.value) : @unknown = true
+      end
 
-        # The code has no folder of its own, and none of the text's locals
-        # that a load in it may name.
+      # The code has no folder of its own, and none of the text's locals
+      # that a load in it may name.
+      #: (Prism::Node) -> void
+      def evaluated(tree)
         path, @path, program = @path, nil, @program
-        read(parsed.value, nil)
+        read(tree, nil)
         @path = path
         @program = program
       end
 
       # Whether the node may give one of the names: a literal that is one, an
       # interpolated name whose parts fit one, or any other value. Which
-      # values a parameter takes is not asked: a library may call the method
-      # too, as Ruby calls method_added, and the texts do not show that call.
+      # values a parameter takes is asked of GivenNames alone, which looks for
+      # each call that may reach the method, also in the libraries.
       # @rbs node: Prism::Node?
       # @rbs names: Array[String]
       #: (Prism::Node?, ?Array[String]) -> bool
       def runner?(node, names = RUNNERS)
         case node
         when Prism::SymbolNode, Prism::StringNode then names.include?(node.unescaped)
-        when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode
+        when Prism::InterpolatedStringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedXStringNode
           pattern = node.parts.map { _1.is_a?(Prism::StringNode) ? Literal.pattern(_1.unescaped) : ".*" }.join
           names.any? { _1.match?(/\A#{pattern}\z/m) }
-        else true
+        else
+          handed = @handed[node] unless node.nil?
+          handed.nil? || handed.intersect?(names)
         end
       end
 

@@ -231,7 +231,7 @@ class SignaturesTest < Minitest::Test
       [path, File.read(File.join(Shop::DIR, "sig/sigfactory", path))]
     end
     # The shop runs the contracts the gem ships, as `sigfactory rbs` does.
-    assert_equal committed, Sigfactory::Signatures.of(Shop.facts, Shop.declarations, Shop.outlines, Sigfactory::Contracts.shipped, written: Shop.written, calls: Shop.module_calls)
+    assert_equal committed, Sigfactory::Signatures.of(Shop.run_facts, Shop.declarations, Shop.outlines, Sigfactory::Contracts.shipped, written: Shop.written, calls: Shop.module_calls)
   end
 
   # With no collection, the signatures stand on Ruby's own alone: the core
@@ -423,6 +423,44 @@ class SignaturesTest < Minitest::Test
     %w[self.first_or_initialize self.first_or_create self.first_or_create! first_or_initialize first_or_create].each do |name|
       assert_match unsaved.(name), order
     end
+  end
+
+  # An interface has no private member, so a private method on it would say
+  # that any code may call it, which RBS::Test then asks of each new record.
+  # That holds for a private method of an ancestor and for
+  # one of the model's own that hides a public method of an ancestor.
+  def test_the_unsaved_interface_names_no_private_method
+    defs = ->(names) { names.map { |name, visibility| Sigfactory::Facts::Method.new(name:, singleton: false, visibility:, parameters: [], attribute_writer: false) } }
+    owned = { "ApplicationRecord" => defs.({ "reprinted" => "public", "torn" => "private" }), "Order" => defs.({ "tap" => "private" }) }
+    facts = Shop.facts.with(namespaces: Shop.facts.namespaces.map { owned.key?(_1.name) ? _1.with(defined_methods: _1.defined_methods + owned.fetch(_1.name)) : _1 })
+    typed = %w[reprinted torn].map { Sigfactory::Results::Decision.new(owner: "::ApplicationRecord", name: _1, singleton: false, type: "::ApplicationRecord", reason: nil, pure: false) }
+    decisions = Sigfactory::Results::Decisions.new(methods: typed, variables: [], parameters: [])
+    text = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, [], decisions).fetch("order.rbs")
+    unsaved = text[/^interface ::Order::_Unsaved\n.*?^end\n/m]
+
+    assert_match(/^  def reprinted: .* -> untyped$/, unsaved)
+    refute_match(/^  def (torn|tap):/, unsaved)
+  end
+
+  # The checker reads a def's body as the code of a saved record, so its
+  # type holds for one. A record from `new` answers the same def with
+  # whatever a nil id gives, any number of calls away. The writer of a def
+  # that gives nothing to read has nothing to leave out.
+  def test_the_unsaved_interface_has_the_typed_defs_of_the_app_untyped
+    defs = ->(rows) { rows.map { |name, parameters| Sigfactory::Facts::Method.new(name:, singleton: false, visibility: "public", parameters:, attribute_writer: false) } }
+    optional = [Sigfactory::Facts::Parameter.new(kind: "opt", name: "more")]
+    owned = { "Order" => defs.({ "own_plain" => optional, "stored" => [] }), "ApplicationRecord" => defs.({ "reprinted" => [], "own_plain" => [] }) }
+    facts = Shop.facts.with(namespaces: Shop.facts.namespaces.map { owned.key?(_1.name) ? _1.with(defined_methods: _1.defined_methods + owned.fetch(_1.name)) : _1 })
+    typed = [%w[Order own_plain ::Integer], %w[Order stored void], %w[ApplicationRecord reprinted ::Integer], %w[ApplicationRecord own_plain ::String]].map do |owner, name, type|
+      Sigfactory::Results::Decision.new(owner: "::#{owner}", name:, singleton: false, type:, reason: nil, pure: false)
+    end
+    decisions = Sigfactory::Results::Decisions.new(methods: typed, variables: [], parameters: [])
+    text = Sigfactory::Signatures.of(facts, Shop.declarations, Shop.outlines, [], decisions).fetch("order.rbs")
+    unsaved = text[/^interface ::Order::_Unsaved\n.*?^end\n/m]
+
+    assert_includes text, "  def own_plain: (?untyped more) ?{ (?) -> untyped } -> ::Integer\n"
+    assert_equal ["  def own_plain: (?untyped more) ?{ (?) -> untyped } -> untyped", "  def reprinted: () ?{ (?) -> untyped } -> untyped"],
+      unsaved.lines(chomp: true).grep(/def (own_plain|stored|reprinted):/)
   end
 
   # The database refuses a line item whose order_id is NULL or names no

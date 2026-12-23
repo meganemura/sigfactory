@@ -34,10 +34,11 @@ module Sigfactory
 
     # The calls with no receiver, each with the places of its arguments that
     # are data. A test's text names the test, or is compared. `Minitest` makes
-    # `test_payload` of `test "payload"`, which is another name.
+    # `test_payload` of `test "payload"`, which is another name. factory_bot
+    # keeps the name of a `trait` and compares it.
     OWN = {
       test: [0], assert_equal: [0, 1], assert_not_equal: [0, 1], refute_equal: [0, 1], assert_match: [0, 1], assert_includes: [1], eq: [0], eql: [0],
-      require_relative: [0], require: [0], attr_reader: ALL, attr_writer: ALL, attr_accessor: ALL,
+      require_relative: [0], require: [0], trait: [0], attr_reader: ALL, attr_writer: ALL, attr_accessor: ALL,
       create_table: [0], drop_table: [0], rename_table: [0, 1], add_column: [0, 1, 2], remove_column: [0, 1, 2], rename_column: [0, 1, 2], change_column: [0, 1, 2],
       change_column_null: [0, 1], change_column_default: [0, 1], add_index: [0, 1], remove_index: [0, 1], add_foreign_key: [0, 1], remove_foreign_key: [0, 1],
       add_reference: [0, 1], remove_reference: [0, 1], add_timestamps: [0]

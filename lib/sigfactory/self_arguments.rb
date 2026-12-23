@@ -37,6 +37,14 @@ module Sigfactory
     # on the same object.
     CONDITIONS = %w[if unless].freeze #: Array[String]
 
+    # What Active Support runs a callback through. One that the app defines may
+    # hand the lambda to another object.
+    CALLBACK_METHODS = %i[set_callback instance_exec run_callbacks define_callbacks get_callbacks set_callbacks __update_callbacks normalize_callback_params].freeze #: Array[Symbol]
+
+    # The lists that hold the lambdas of a class, `_save_callbacks` and the
+    # methods that give them: code that names one may run a lambda itself.
+    CALLBACK_LISTS = /(?:(?<!\w)_\w*|\}|(?<!\w)[gs]et)_callbacks\b/ #: Regexp
+
     Passed = Data.define(
       :type, #: String
       :through #: Array[[Integer, String]]
@@ -112,6 +120,13 @@ module Sigfactory
       found
     end
 
+    # Whether Rails alone runs the lambdas that the app hands to a callback
+    # macro.
+    # @rbs texts: Hash[String, String] -- every text of the app
+    # @rbs &defined: (Symbol) -> bool -- whether a text may define the name
+    #: (Hash[String, String]) { (Symbol) -> bool } -> bool
+    def self.callbacks_stand?(texts, &defined) = CALLBACK_METHODS.none?(&defined) && texts.each_value.none? { _1.valid_encoding? && _1.match?(CALLBACK_LISTS) }
+
     # The lambdas and the block that a callback macro runs on the object.
     # @rbs call: Prism::CallNode
     # @rbs handed: bool
@@ -180,6 +195,17 @@ module Sigfactory
       return call unless type
 
       call.with(arguments: call.arguments.map { |node, given| [node, in_place(given, type)] }, keywords: call.keywords.transform_values { in_place(_1, type) })
+    end
+
+    # The call with the class that a new on self builds, where the checker
+    # settled none: it says nothing of the class for a call it refused.
+    # @rbs call: Parameters::Call
+    # @rbs type: String?
+    #: (Parameters::Call, String?) -> Parameters::Call
+    def self.building(call, type)
+      return call if type.nil? || call.name != "new" || call.kind == "typed" || ![nil, "self"].include?(call.receiver)
+
+      call.with(receiver_type: type)
     end
 
     # @rbs given: String

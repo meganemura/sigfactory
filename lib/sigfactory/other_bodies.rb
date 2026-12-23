@@ -68,7 +68,7 @@ module Sigfactory
 
       found = {} #: Hash[[String, Integer], String]
       definitions.each do |mine|
-        next unless mine.def && (name = mine.names&.first).is_a?(String)
+        next unless (mine.def || Redefined.copy?(mine)) && (name = mine.names&.first).is_a?(String)
 
         owners = written.(mine).to_set { _1.delete_prefix("::") }
         other, _, why = (ahead[name] || []).find do |each, on, _|

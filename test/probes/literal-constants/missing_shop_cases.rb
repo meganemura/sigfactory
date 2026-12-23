@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 # const_missing answers the read that runs before the assignment.
-# SIGFACTORY_LITERAL_CONSTANTS=1 turns the types on that these attack.
 SHOP = { "write" => {
   "app/models/single_probe.rb" => <<~SRC
     class SingleProbe

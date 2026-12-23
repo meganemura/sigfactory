@@ -4,7 +4,7 @@ class ::Hash[unchecked out K, unchecked out V]
   def as_json: (?untyped options) ?{ (untyped) -> untyped } -> untyped
   def assert_valid_keys: (*untyped valid_keys) ?{ (untyped) -> untyped } -> untyped
   def blank?: () ?{ (untyped) -> untyped } -> untyped
-  def compact_blank: () ?{ (untyped) -> untyped } -> untyped
+  def compact_blank: () -> ::Hash[K, untyped]
   def compact_blank!: () ?{ (untyped) -> untyped } -> untyped
   def deep_dup: () ?{ (untyped) -> untyped } -> untyped
   def deep_merge?: (untyped other) ?{ (untyped) -> untyped } -> untyped

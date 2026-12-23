@@ -83,6 +83,7 @@ class ReflectTest < Minitest::Test
     reader.instance_variable_set(:@real, {})
     reader.instance_variable_set(:@route_extensions, [])
     reader.instance_variable_set(:@url_helpers, { "paths" => Module.new })
+    reader.instance_variable_set(:@paths, Module.new)
     reader
   end
 

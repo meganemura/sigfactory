@@ -238,6 +238,7 @@ class ::Order < ::ApplicationRecord
                        | (::ActionController::Parameters attributes) -> void
   def decrement: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> ::Order
   def decrement!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> ::Order
+  def destroy: () -> (::Order | bool)?
   def destroy!: () -> (::Order | true)
   def increment: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> ::Order
   def increment!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> ::Order
@@ -245,6 +246,7 @@ class ::Order < ::ApplicationRecord
   def save!: (**untyped) ?{ (untyped) -> untyped } -> true?
   def toggle: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute) -> ::Order
   def toggle!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute) -> bool?
+  def touch: (*untyped names, ?time: untyped) -> (bool | [ nil, nil ])?
   def update: (?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?gift_wrap: bool?, ?remark: ::String?, ?customer: ::Customer?, ?coupon: ::Coupon?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation | ::Array[::LineItem], ?line_items_attributes: untyped) -> bool?
             | ({ ?id: (::Order::Id | ::Integer | ::String), ?customer_id: (::Customer::Id | ::Integer | ::String), ?coupon_id: ::Integer?, ?status: ("pending" | "paid" | "shipped" | :pending | :paid | :shipped), ?total: (::Money | ::Integer), ?placed_at: (::ActiveSupport::TimeWithZone | ::Time)?, ?note: ::String?, ?created_at: (::ActiveSupport::TimeWithZone | ::Time), ?updated_at: (::ActiveSupport::TimeWithZone | ::Time), ?gift_wrap: bool?, ?remark: ::String?, ?customer: ::Customer?, ?coupon: ::Coupon?, ?line_items: ::LineItem::ActiveRecord_Associations_CollectionProxy | ::LineItem::ActiveRecord_Relation | ::LineItem::ActiveRecord_AssociationRelation | ::Array[::LineItem], ?line_items_attributes: untyped } attributes) -> bool?
             | (::Hash[::String, untyped] attributes) -> bool?
@@ -275,9 +277,11 @@ class ::Order < ::ApplicationRecord
   def self.any?: () -> bool | () { (::Order) -> untyped } -> bool | (untyped pattern) -> bool
   def self.count: () { (::Order) -> untyped } -> ::Integer | (?untyped column_name) -> ::Integer
   def self.delete_all: () -> ::Integer
+  def self.destroy_all: () -> ::Array[::Order]
   def self.distinct: (?untyped value) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
   def self.except: (*untyped skips) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
   def self.excluding: (*untyped records) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
+  def self.find_by_token_for: (untyped purpose, untyped token) -> ::Order?
   def self.find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Order) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Order, nil]
   def self.find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Order]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order], nil]
   def self.first: () -> ::Order? | (::Integer) -> ::Array[::Order]
@@ -301,6 +305,7 @@ class ::Order < ::ApplicationRecord
   def self.unscope: (*untyped args) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
   def self.unscoped: () -> ::Order::ActiveRecord_Relation | [T] () { () -> T } -> T
   def self.update_all: (untyped) -> ::Integer
+  def self.with_recursive: (*untyped args) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
   def self.without: (*untyped records) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
   def self.find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Order?
   def self.or: ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> (::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)
@@ -450,6 +455,7 @@ interface ::Order::_Unsaved
   %a{pure} def updated_at: () -> ::ActiveSupport::TimeWithZone?
   def decrement: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> (::Order & ::Order::_Unsaved)
   def decrement!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> (::Order & ::Order::_Unsaved)
+  def destroy: () -> ((::Order & ::Order::_Unsaved) | bool)?
   def destroy!: () -> ((::Order & ::Order::_Unsaved) | true)
   def increment: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :gift_wrap | :remark | ::String attribute, ?untyped by) -> (::Order & ::Order::_Unsaved)
   def increment!: (:id | :customer_id | :coupon_id | :status | :total | :placed_at | :note | :created_at | :updated_at | :remark | ::String attribute, ?untyped by, ?touch: untyped) -> (::Order & ::Order::_Unsaved)
@@ -486,11 +492,13 @@ class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
   def any?: () -> bool | () { (::Order) -> untyped } -> bool | (untyped pattern) -> bool
   def count: () { (::Order) -> untyped } -> ::Integer | (?untyped column_name) -> ::Integer
   def delete_all: () -> ::Integer
+  def destroy_all: () -> ::Array[::Order]
   def distinct: (?untyped value) -> ::Order::ActiveRecord_Relation
   def each: () { (::Order) -> void } -> ::Array[::Order] | () -> ::Enumerator[::Order, ::Array[::Order]]
   def empty?: () -> bool
   def except: (*untyped skips) -> ::Order::ActiveRecord_Relation
   def excluding: (*untyped records) -> ::Order::ActiveRecord_Relation
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Order?
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Order) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Order, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Order]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order], nil]
   def first: () -> ::Order? | (::Integer) -> ::Array[::Order]
@@ -521,6 +529,8 @@ class ::Order::ActiveRecord_Relation < ::ActiveRecord::Relation
   def to_ary: () -> ::Array[::Order]
   def unscope: (*untyped args) -> ::Order::ActiveRecord_Relation
   def update_all: (untyped) -> ::Integer
+  def with: (*untyped args) -> ::Order::ActiveRecord_Relation
+  def with_recursive: (*untyped args) -> ::Order::ActiveRecord_Relation
   def without: (*untyped records) -> ::Order::ActiveRecord_Relation
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Order?
   def or: ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> ::Order::ActiveRecord_Relation
@@ -672,11 +682,14 @@ class ::Order::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRel
   def annotate: (*untyped args) -> ::Order::ActiveRecord_AssociationRelation
   def any?: () -> bool | () { (::Order) -> untyped } -> bool | (untyped pattern) -> bool
   def count: () { (::Order) -> untyped } -> ::Integer | (?untyped column_name) -> ::Integer
+  def delete_all: () -> ::Integer
+  def destroy_all: () -> ::Array[::Order]
   def distinct: (?untyped value) -> ::Order::ActiveRecord_AssociationRelation
   def each: () { (::Order) -> void } -> ::Array[::Order] | () -> ::Enumerator[::Order, ::Array[::Order]]
   def empty?: () -> bool
   def except: (*untyped skips) -> ::Order::ActiveRecord_AssociationRelation
   def excluding: (*untyped records) -> ::Order::ActiveRecord_AssociationRelation
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Order?
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Order) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Order, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Order]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order], nil]
   def first: () -> ::Order? | (::Integer) -> ::Array[::Order]
@@ -705,10 +718,11 @@ class ::Order::ActiveRecord_AssociationRelation < ::ActiveRecord::AssociationRel
   def to_a: () -> ::Array[::Order]
   def to_ary: () -> ::Array[::Order]
   def unscope: (*untyped args) -> ::Order::ActiveRecord_AssociationRelation
+  def update_all: (untyped) -> ::Integer
+  def with: (*untyped args) -> ::Order::ActiveRecord_AssociationRelation
+  def with_recursive: (*untyped args) -> ::Order::ActiveRecord_AssociationRelation
   def without: (*untyped records) -> ::Order::ActiveRecord_AssociationRelation
-  def delete_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def in_batches: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
-  def update_all: (*untyped, **untyped) ?{ (untyped) -> untyped } -> untyped
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Order?
   def or: ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> ::Order::ActiveRecord_AssociationRelation
   def merge: (::Sigfactory::Unextended other) -> ::Order::ActiveRecord_AssociationRelation
@@ -864,6 +878,7 @@ class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Assoc
   def empty?: () -> bool
   def except: (*untyped skips) -> ::Order::ActiveRecord_AssociationRelation
   def excluding: (*untyped records) -> ::Order::ActiveRecord_AssociationRelation
+  def find_by_token_for: (untyped purpose, untyped token) -> ::Order?
   def find_each: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Order) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Order, nil]
   def find_in_batches: (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) { (::Array[::Order]) -> void } -> nil | (?start: untyped, ?finish: untyped, ?batch_size: untyped, ?error_on_ignore: untyped, ?cursor: untyped, ?order: untyped) -> ::Enumerator[::Array[::Order], nil]
   def first: () -> ::Order? | (::Integer) -> ::Array[::Order]
@@ -892,6 +907,8 @@ class ::Order::ActiveRecord_Associations_CollectionProxy < ::ActiveRecord::Assoc
   def to_ary: () -> ::Array[::Order]
   def unscope: (*untyped args) -> ::Order::ActiveRecord_AssociationRelation
   def update_all: (untyped) -> ::Integer
+  def with: (*untyped args) -> ::Order::ActiveRecord_AssociationRelation
+  def with_recursive: (*untyped args) -> ::Order::ActiveRecord_AssociationRelation
   def without: (*untyped records) -> ::Order::ActiveRecord_AssociationRelation
   def find_signed: (untyped signed_id, ?purpose: untyped, ?on_rotation: untyped) -> ::Order?
   def or: ((::Order::ActiveRecord_Relation | ::Order::ActiveRecord_AssociationRelation)) -> ::Order::ActiveRecord_AssociationRelation

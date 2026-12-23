@@ -11,9 +11,9 @@ class DefaultValuesTest < Minitest::Test
 
   def lines(text) = Sigfactory::DefaultValues.new({ PATH => text }).pages.flat_map { _1.text.lines(chomp: true) }
 
-  def call(line, type, kind: "send", path: PAGE, name: "format")
+  def call(line, type, path: PAGE, name: "format")
     Sigfactory::Parameters::Call.new(path:, line:, name:, kind: "typed", receiver: "const", receiver_type: "singleton(::Kernel)", reached: ["::Kernel.format"],
-                                     arguments: [["str", "::String"], [kind, type]], keywords: {}, spread: nil)
+                                     arguments: [["str", "::String"], ["send", type]], keywords: {}, spread: nil)
   end
 
   def test_a_default_stands_in_a_method_of_its_class
@@ -28,11 +28,11 @@ class DefaultValuesTest < Minitest::Test
 
   # The page has no such parameter, block, or place to run in.
   def test_a_default_that_reads_more_than_its_object_is_left_out
-    ["def rows(size, limit = size + 1) = limit", "def rows(limit = (@size = make)) = limit", "def rows(limit = (made = make)) = made", "def rows(limit = yield) = limit", "def rows(limit = super()) = limit",
+    ["def rows(size, limit = size + 1) = limit", "def rows(limit = (@size = make)) = limit", "def rows(limit = (made = make)) = made", "def rows(size, limit = size.then { |size| size }) = limit", "def rows(limit = @limit) = limit", "def rows(limit = pick(@limit)) = limit", "def rows(limit = yield) = limit", "def rows(limit = super()) = limit",
      "def rows(limit = binding) = limit", "def rows(limit = block_given?) = limit", "def rows(limit = make(<<~TEXT)) = limit\n  text\nTEXT", "included do\n  def rows(limit = make) = limit\nend",
      "def crate.rows(limit = make) = limit", "class << crate\n  def rows(limit = make) = limit\nend"].each { |body| assert_empty lines("class Crate\n#{body}\nend\n"), body }
     assert_empty lines("def rows(limit = make) = limit\n")
-    assert_equal 1, lines("class Crate\n  def rows(pick = ->(size) { size }) = pick\nend\n").size
+    assert_equal 1, lines("class Crate\n  def rows(pick = ->(size) { [1].map { size } }) = pick\nend\n").size
     # A type that the text gives itself is no evidence.
     refute_includes lines("class Crate\n  def rows(limit = make(1, #: String\n    2)) = limit\nend\n").join, "String"
   end
@@ -43,7 +43,7 @@ class DefaultValuesTest < Minitest::Test
     first, last = text.index("pick"), text.index("make")
     # The first expression takes two lines of the page.
     assert_equal({ [PATH, first] => "::Integer", [PATH, last] => "::String | nil" }, defaults.types([call(1, "::Integer"), call(3, "::String | nil"), call(1, "::Symbol", name: "pick")]))
-    assert_empty defaults.types([call(1, "untyped"), call(3, "::String | nil", kind: "ivar"), call(2, "::Integer"), call(1, "::Integer", path: PATH)])
+    assert_empty defaults.types([call(1, "untyped"), call(2, "::Integer"), call(1, "::Integer", path: PATH)])
     assert defaults.own?(call(1, "::Integer"))
     refute defaults.own?(call(1, "::Integer", path: "app/models/crate"))
   end

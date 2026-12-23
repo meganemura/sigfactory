@@ -7,6 +7,7 @@ require_relative "literal"
 require_relative "outline"
 require_relative "parameters"
 require_relative "results"
+require_relative "specs"
 
 module Sigfactory
   # The calls whose object may answer with another body than the method that
@@ -27,15 +28,22 @@ module Sigfactory
     # `::Order::_Record#note`: what it names is the class's.
     INTERFACE = /::_[A-Z]\w*(?=[#.])/ #: Regexp
 
+    # An interface or an alias in a type, which NAMED reads as what it stands in.
+    INTERFACE_TYPE = /::[_a-z]/ #: Regexp
+
     # An interface of what the view of a helper answers, as
     # `::RoomsHelper::_View#drop_actions`. sigfactory writes each of its
     # methods with an untyped result, so no type stands on such a call.
     VIEW = /::_View#/ #: Regexp
 
+    # A text without one of these words opens no example group.
+    GROUPS = /\b(?:#{Specs::GROUPS.join("|")})\b/ #: Regexp
+
     # The object whose code makes the call, as a checker prints its type.
     SELF = /\b(?:self|instance|class)\b/ #: Regexp
 
-    # @rbs @first: ^(String, bool, String, Set[[String, bool]]?) -> String?
+    # @rbs @first: ^(String, bool, String, Set[[String, bool]]?, bool) -> String?
+    # @rbs @hosted: ^(String, String, Set[[String, bool]]) -> String?
     # @rbs @decided: Set[String]
     # @rbs @bodies: Hash[String, Array[[Integer, Integer, String?, Integer?]]]
     # @rbs @passed: Hash[[String, Integer, String], Array[String]]
@@ -43,20 +51,33 @@ module Sigfactory
     # first gives the place of a body that may answer a method first on an
     # object of a class or module, of its instances or of itself
     # (Signatures::Writer#answering_first), told the owners of the methods that
-    # the checker found, or nil where it names none. decided holds the methods
-    # that a family decides, as the checkers name what a call reached.
+    # the checker found, or nil where it names none, and whether the object may
+    # be of any class that answers, as one that an interface types. decided
+    # holds the methods that a family decides, as the checkers name what a call
+    # reached. groups holds the names of the example groups that have a class
+    # (Specs), whose blocks run on it and on its instances. hosted gives
+    # the place of a class method that may answer on the class of an object
+    # that runs a module's methods (Signatures::Writer#answering_classes).
     # @rbs texts: Hash[String, String]
+    # @rbs groups: Set[String]
     # @rbs decided: Set[String]
-    # @rbs first: ^(String, bool, String, Set[[String, bool]]?) -> String?
-    #: (Hash[String, String], Set[String], ^(String, bool, String, Set[[String, bool]]?) -> String?) -> void
-    def initialize(texts, decided, first)
+    # @rbs first: ^(String, bool, String, Set[[String, bool]]?, bool) -> String?
+    # @rbs hosted: ^(String, String, Set[[String, bool]]) -> String?
+    #: (Hash[String, String], Set[String], ^(String, bool, String, Set[[String, bool]]?, bool) -> String?, ?groups: Set[String], ?hosted: ^(String, String, Set[[String, bool]]) -> String?) -> void
+    def initialize(texts, decided, first, groups: Set.new, hosted: ->(_module, _name, _seen) { nil })
       @first = first
+      @hosted = hosted
       @decided = decided
       @bodies = {}
       @passed = {}
       texts.each do |path, text|
         @bodies[path] = []
-        walk(path, Prism.parse(text).value, nil)
+        root = Prism.parse(text).value
+        walk(path, root, nil)
+        next if groups.empty? || !text.match?(GROUPS)
+
+        spans = @bodies.fetch(path) #: Array[[Integer, Integer, String?, Integer?]]
+        Specs.spans(root, path).each { |name, from, to| spans << [from, to, name, nil] if groups.include?(name) }
       end
     end
 
@@ -67,6 +88,7 @@ module Sigfactory
     #: (Array[Results::Result], Array[Parameters::Call]) -> Array[[String, Integer, String, String]]
     def found(rows, calls)
       owners = rows.to_h { |row| [[row.path, row.line], [row.owner.to_s.delete_prefix("::"), row.singleton]] } #: Hash[[String, Integer], [String, bool]]
+      none = Set.new #: Set[[String, bool]]
       calls.uniq.flat_map do |call| #$ [String, Integer, String, String]
         next [] unless call.kind == "typed"
 
@@ -74,12 +96,18 @@ module Sigfactory
         reached = call.reached.map { _1.sub(INTERFACE, "") }
         unless !reached.empty? && (reached.all? { @decided.include?(_1) } || call.reached.all? { _1.match?(VIEW) })
           seen = reached.filter_map { |each| [each.delete_prefix("::")[/\A[\w:]+/].to_s, each.match?(/\w\./)] if each.start_with?("::") }.to_set #: Set[[String, bool]]
-          why = receivers(call, owners).filter_map { |name, singleton| @first.(name, singleton, call.name, seen) }.first
+          on = receivers(call, owners)
+          why = on.filter_map { |name, singleton, any| @first.(name, singleton, call.name, seen, any) }.first
+          # The checkers type `self.class` in a module as the module's own
+          # object, and Ruby gives the class of the object that holds it.
+          why ||= on.filter_map { |name, singleton, _| @hosted.(name, call.name, seen) if singleton }.first unless [nil, "const", "self"].include?(call.receiver)
           here << [call.path, call.line, call.name, why] if why
         end
         # `rows.map(&:to_s)` calls the method on what the receiver holds.
         (@passed[[call.path, call.line, call.name]] || []).each do |name|
-          why = held(call, owners).filter_map { |one, singleton| @first.(one, singleton, name, nil) }.first
+          holding = held(call, owners)
+          why = holding.filter_map { |one, singleton| @first.(one, singleton, name, nil, true) }.first
+          why ||= holding.filter_map { |one, singleton| @hosted.(one, name, none) if singleton }.first
           here << [call.path, call.line, name, why] if why
         end
         here
@@ -89,24 +117,28 @@ module Sigfactory
     private
 
     # The classes and modules that the type of a call's receiver names, or
-    # those whose code makes a call on self.
+    # those whose code makes a call on self. The last of each says whether an
+    # interface alone types the object, so that it may be of any class.
     # @rbs call: Parameters::Call
     # @rbs owners: Hash[[String, Integer], [String, bool]]
-    #: (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool]]
+    #: (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool, bool]]
     def receivers(call, owners)
-      return own(call, owners) if call.receiver.nil?
+      return own(call, owners).map { [_1, _2, false] } if call.receiver.nil?
 
       type = call.receiver_type.to_s
       Results.arms(type).reject { _1.start_with?("^") }.flat_map do |arm|
         outer = arm
         outer = outer.gsub(/\[[^\[\]]*\]/, "") while outer.match?(/\[[^\[\]]*\]/)
         named = outer.scan(NAMED).map { |own, name| [name.to_s, !own.nil?] } #: Array[[String, bool]]
-        outer.match?(SELF) ? named + own(call, owners) : named
+        named += own(call, owners) if outer.match?(SELF)
+        any = outer.scan(INTERFACE_TYPE).size >= named.size
+        named.map { [_1, _2, any] } #: Array[[String, bool, bool]]
       end.uniq
     end
 
-    # Self in a def is an object of the def's owner. In the body of a class
-    # the text does not say whether a block runs on the class or an object.
+    # Self in a def is an object of the def's owner. In the body of a class or
+    # an example group the text does not say whether a block runs on the class
+    # or an object.
     # @rbs call: Parameters::Call
     # @rbs owners: Hash[[String, Integer], [String, bool]]
     #: (Parameters::Call, Hash[[String, Integer], [String, bool]]) -> Array[[String, bool]]

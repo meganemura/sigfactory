@@ -277,6 +277,44 @@
     end
   end
 
+  # A call by a name that gives one type whoever answers it has that type on
+  # a receiver with none, for the rounds alone. A block can end the call with
+  # a value of its own, and `&.` with nil.
+  def test_a_call_by_a_name_with_one_answer_has_its_type_on_an_untyped_value
+    code = <<~CODE
+      class ProbeAnswer
+        def shown(x) = x.present?
+        def compared(x) = x[:size] == "small"
+        def negated(x) = !x
+        def perhaps(x) = x&.blank?
+        def picked(x) = x.present? { |y| break y }
+        def counted(x) = x.count
+        def joined(x) = x.blank? ? "none" : x.nil?
+        def own(x) = to_s
+      end
+    CODE
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "app/models"))
+      FileUtils.mkdir_p(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  check %(app)\n  signature %(sig)\nend\n")
+      File.write(File.join(dir, "sig/probe_answer.rbs"), "class ProbeAnswer\n#{%w[shown compared negated perhaps picked counted joined own].map { "  def #{_1}: (untyped) -> untyped\n" }.join}end\n")
+      File.write(File.join(dir, PATH), code)
+      checkers = [Sigfactory::Project]
+      checkers << Sigfactory::ScarpProject if Sigfactory::ScarpProject.results_supported? && Sigfactory::ScarpProject.untyped_answers_supported?
+      checkers.each do |checker|
+        project = checker.new(dir)
+        project.reading([])
+        project.exact_joins(true)
+        read = -> { project.results([PATH]).to_h { [_1.name, _1.body] } }
+        assert_equal "untyped", read.call.fetch("shown"), checker.name
+        project.untyped_answers({ "present?" => "bool", "==" => "bool?", "!" => "bool", "blank?" => "bool", "nil?" => "bool" })
+        assert_equal({ "shown" => "bool", "compared" => "(bool | nil)", "negated" => "bool", "perhaps" => "(bool | nil)", "picked" => "untyped", "counted" => "untyped", "joined" => "(::String | bool)", "own" => "::String" }, read.call, checker.name)
+        project.untyped_answers({})
+        assert_equal "untyped", read.call.fetch("shown"), checker.name
+      end
+    end
+  end
+
   # A body that ends with a raise under a modifier ends with nil where the
   # raise does not run, where Workspace#raise_ends names the call; elsewhere it
   # stays untyped.
@@ -1229,6 +1267,47 @@ end
         assert_equal ["untyped", "::Integer"], given[7], project.class.name
         assert_equal({ "id" => "::Integer", "at" => "untyped" }, given[9], project.class.name)
         assert_equal ["untyped", "::String"], given[10], project.class.name
+      end
+    end
+  end
+
+  # A block or a lambda that goes to such a call gets what the overload the
+  # app reaches hands it, through its parameter or a local it writes.
+  def test_a_block_of_a_doubtful_call_hands_on_no_type
+    code = <<~RUBY
+      class Shelf
+        def go(x)
+          held = nil
+          feed(x) { |one| held = one }
+          place(held)
+          feed(x) { |one, two| place(two) }
+          feed(x) { place(_1) }
+          lend(x, ->(one) { place(one) })
+          feed("a") { |one| place(one) }
+          same(x) { |one| place(one) }
+        end
+      end
+    RUBY
+    sig = <<~RBS
+      class Shelf
+        def go: (untyped x) -> void
+        def feed: (::String) { (::String, ::String) -> void } -> void | (::Float) { (::Float, ::Float) -> void } -> void
+        def lend: (::String, ^(::String) -> void) -> void | (::Float, ^(::Float) -> void) -> void
+        def same: (::String) { (::Integer) -> void } -> void | (::Float) { (::Integer) -> void } -> void
+        def place: (untyped) -> void
+      end
+    RBS
+    Dir.mktmpdir do |dir|
+      Dir.mkdir(File.join(dir, "sig"))
+      File.write(File.join(dir, "Steepfile"), "target :app do\n  signature 'sig'\n  check 'a.rb'\nend\n")
+      File.write(File.join(dir, "sig/a.rbs"), sig)
+      File.write(File.join(dir, "a.rb"), code)
+      projects = [Sigfactory::Project.new(dir)]
+      projects << Sigfactory::ScarpProject.new(dir) if Sigfactory::ScarpProject.executable?
+      projects.each do |project|
+        project.reading([])
+        calls = project.calls(["a.rb"]).select { _1.name == "place" }.sort_by(&:line)
+        assert_equal ["untyped", "untyped", "untyped", "untyped", "::String", "::Integer"], calls.map { _1.arguments.first.last }, project.class.name
       end
     end
   end

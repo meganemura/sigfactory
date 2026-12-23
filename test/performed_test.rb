@@ -3,7 +3,7 @@
 require "test_helper"
 require "tmpdir"
 
-# With SIGFACTORY_CLOSED_WORLD=1, a parameter of a job's perform and of a
+# A parameter of a job's perform and of a
 # mailer's action takes the union of what every call that names the class
 # passes, as Active Job gives it back. The classes here are invented; the
 # shop boots with them. Each name says why its parameter has a type, or has
@@ -111,7 +111,6 @@ class PerformedTest < Minitest::Test
         "app/models/crate_caller.rb" => CALLER, "lib/tasks/crates.rake" => TASK,
         "config/recurring.yml" => SCHEDULE }.each { |path, text| Probe.write(dir, path, text) }
       File.write(File.join(dir, Sigfactory::Init::CONFIG), "\nSigfactory.infer_types = true\n", mode: "a")
-      ENV["SIGFACTORY_CLOSED_WORLD"] = "1"
       types = given(dir)
       assert_equal({ "Again.perform" => "::Integer",
                      "Called.perform" => "::Integer",
@@ -139,8 +138,6 @@ class PerformedTest < Minitest::Test
                      "TextLater.perform" => "::String",
                      "mailer.labeled" => "::Integer | ::String" },
                    given(dir).reject { |_, type| type == "untyped" }.sort.to_h)
-    ensure
-      ENV.delete("SIGFACTORY_CLOSED_WORLD")
     end
   end
 

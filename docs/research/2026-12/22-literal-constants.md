@@ -4,6 +4,8 @@
 With `SIGFACTORY_LITERAL_CONSTANTS=1` the constant is `::Integer`.
 The switch is off by default, because one premise is left that neither the texts nor the booted app show.
 
+Later: the switch is gone since December 23, and the types are on. A library's value under a hidden name is a premise that sigfactory states and a project can withdraw. Three lines that took every constant of two apps away are now read for what they can do: a send whose names the callers write, a string macro, and a script that never runs with the app.
+
 ## Which value a read finds
 
 A read of `PI` in `Math::Probe` gives `Math::PI`, a Float, until `Math::Probe` assigns its own `PI = 90`.

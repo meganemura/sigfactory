@@ -70,6 +70,17 @@ class SelfArgumentsTest < Minitest::Test
     assert_equal "::Shop::Order", types("module Shop\n  class Order\n    after_save -> { note(self) }\n  end\nend\n", classes: Set["Shop::Order"], macros: { "after_save" => true })["note"]
   end
 
+  # A text that defines what a callback runs through, or names the lists that
+  # hold the lambdas, may run one on another object.
+  def test_the_app_may_run_the_callbacks_itself
+    stand = ->(text, *defined) { Sigfactory::SelfArguments.callbacks_stand?({ "a.rb" => text }) { defined.include?(_1) } }
+    assert stand.("order.run_callbacks(:save) { keep }")
+    assert stand.("def after_callbacks = 1")
+    refute stand.("", :set_callback)
+    refute stand.("", :instance_exec)
+    ["_save_callbacks.each { }", "__callbacks[:save]", "get_callbacks(:save)", 'send("_#{event}_callbacks")', "public_send(:_save_callbacks)"].each { refute stand.(_1), _1 }
+  end
+
   # The document of the checker names a call by its line, so two calls of a
   # name on one line have to say the same.
   def test_two_calls_on_a_line_agree_or_say_nothing
@@ -81,5 +92,14 @@ class SelfArgumentsTest < Minitest::Test
     named = Sigfactory::SelfArguments.named(call, "::Order")
     assert_equal [[["self", "::Order"], ["send", "::Integer"]], { "by" => "::Order | nil", "all" => "::Array[self]" }], [named.arguments, named.keywords]
     assert_equal call, Sigfactory::SelfArguments.named(call, nil)
+  end
+
+  def test_a_new_on_self_builds_the_class_of_self
+    call = Sigfactory::Parameters::Call.new(path: "a.rb", line: 1, name: "new", kind: "error", receiver: nil, receiver_type: nil, reached: [], arguments: [], keywords: {}, spread: "a keyword splat")
+    built = ->(call, type = "singleton(::Order)") { Sigfactory::SelfArguments.building(call, type).receiver_type }
+    assert_equal "singleton(::Order)", built.(call)
+    assert_equal "singleton(::Order)", built.(call.with(receiver: "self"))
+    assert_nil built.(call, nil)
+    [call.with(kind: "typed"), call.with(receiver: "lvar"), call.with(name: "note")].each { assert_nil built.(_1) }
   end
 end

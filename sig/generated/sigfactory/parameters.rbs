@@ -108,6 +108,12 @@ module Sigfactory
     # give the string. A "partly" name
     # is one of which the text gives the start and the end, with a null
     # character where the rest stands. An "affix" is a word of Elsewhere::AFFIXES.
+    # A "builds" name is the string "new" where the call may run it as a
+    # method: the word is a value of many a hash and comparison, so no other
+    # string of it counts. An "again" name is a call of initialize written
+    # out, which runs it on an object that new has built already. A "taker"
+    # is a call that takes `new` as the name of an action (ACTION_TAKERS), and
+    # a "given" name is one that an alias or a delegator makes a method of.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -242,6 +248,10 @@ module Sigfactory
     # The sends and method objects are ClosedWorld's, which every rule reads.
     BY_NAME: Array[String]
 
+    # The calls that may run a method that a string among their arguments
+    # names: these, the folds, and any call with no receiver.
+    HANDS_ON: Array[String]
+
     # A Method object can receive its arguments later. Only immediate
     # dispatch consumes one selector and forwards the remaining arguments.
     IMMEDIATE: Array[String]
@@ -301,12 +311,11 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs elsewhere: Elsewhere?
     # @rbs unchecked: Hash[String, String]
-    # @rbs new_shape: bool
     # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
     # @rbs defaults: Hash[[String, String, String], String]? -- the type of each literal default, by owner, method, and parameter, where a call with no known receiver is weighed by what it passes
-    # @rbs kept: Hash[[String, bool], KeptObjects::Kept] -- the classes whose objects no library holds, by name and whether the methods are the class's own
-    # : (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?new_shape: bool, ?fitted: Array[[Regexp, String]]?, ?defaults: Hash[[String, String, String], String]?, ?kept: Hash[[String, bool], KeptObjects::Kept]) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?new_shape: bool, ?fitted: Array[[ Regexp, String ]]?, ?defaults: Hash[[ String, String, String ], String]?, ?kept: Hash[[ String, bool ], KeptObjects::Kept]) -> Array[Decision]
+    # @rbs kept: Hash[[String, bool], UnsharedObjects::Kept] -- the classes whose objects no library holds, by name and whether the methods are the class's own
+    # : (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?fitted: Array[[Regexp, String]]?, ?defaults: Hash[[String, String, String], String]?, ?kept: Hash[[String, bool], UnsharedObjects::Kept]) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?fitted: Array[[ Regexp, String ]]?, ?defaults: Hash[[ String, String, String ], String]?, ?kept: Hash[[ String, bool ], UnsharedObjects::Kept]) -> Array[Decision]
 
     # Research, on only with SIGFACTORY_SPELLED_CALLERS=1: what the
     # parameters of a private method take for granted, which a run can
@@ -355,7 +364,8 @@ module Sigfactory
     def self.assembled: (Method, Array[[ Regexp, String ]]) -> String?
 
     # The parameters of the app's public methods, from every call of the
-    # method's name (on with SIGFACTORY_CLOSED_WORLD=1).
+    # method's name. A gem has callers that no text shows, so only an app's
+    # are decided so.
     #
     # A public method may be called on any receiver and from anywhere. The
     # method says itself (open) where something outside the app's text may
@@ -376,24 +386,24 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs unread: Hash[String, String]
     # @rbs defaults: Hash[[String, String, String], String] -- the type of each literal default, by owner, method, and parameter
-    # @rbs kept: Hash[[String, bool], KeptObjects::Kept] -- as decide takes it
-    # : (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], KeptObjects::Kept]) -> Array[Decision]
-    def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[ String, String, String ], String], ?kept: Hash[[ String, bool ], KeptObjects::Kept]) -> Array[Decision]
+    # @rbs kept: Hash[[String, bool], UnsharedObjects::Kept] -- as decide takes it
+    # : (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], UnsharedObjects::Kept]) -> Array[Decision]
+    def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[ String, String, String ], String], ?kept: Hash[[ String, bool ], UnsharedObjects::Kept]) -> Array[Decision]
 
     # The parameters of a method whose object, or whose class for a method of
-    # its own, no library holds (KeptObjects). Only the calls on a value that
+    # its own, no library holds (UnsharedObjects). Only the calls on a value that
     # the texts show to be one run it, so a name that some text spells, a send
     # by a computed name, or a call of the name on an unknown value counts
     # only where it is one of those.
     # @rbs method: Method
     # @rbs typed: Array[Facts::Parameter]
-    # @rbs held: KeptObjects::Kept
+    # @rbs held: UnsharedObjects::Kept
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
     # @rbs defaults: Hash[[String, String, String], String]
     # @rbs public: bool
-    # : (Method, Array[Facts::Parameter], KeptObjects::Kept, Array[Call], Array[Name], Hash[[String, String, String], String], public: bool) -> Array[Decision]
-    def self.settle: (Method, Array[Facts::Parameter], KeptObjects::Kept, Array[Call], Array[Name], Hash[[ String, String, String ], String], public: bool) -> Array[Decision]
+    # : (Method, Array[Facts::Parameter], UnsharedObjects::Kept, Array[Call], Array[Name], Hash[[String, String, String], String], public: bool) -> Array[Decision]
+    def self.settle: (Method, Array[Facts::Parameter], UnsharedObjects::Kept, Array[Call], Array[Name], Hash[[ String, String, String ], String], public: bool) -> Array[Decision]
 
     # How many positional arguments a call of the send family hands the
     # method it names, when that count is plain: no splat, no keyword, and
@@ -542,10 +552,9 @@ module Sigfactory
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
     # @rbs any_receiver: bool
-    # @rbs new_shape: bool
     # @rbs weighed: Array[Call]? -- the unresolved calls that may reach it, where the caller of this method weighs what they pass
-    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?new_shape: bool, ?weighed: Array[Call]?) -> String?
-    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?new_shape: bool, ?weighed: Array[Call]?) -> String?
+    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?weighed: Array[Call]?) -> String?
+    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?weighed: Array[Call]?) -> String?
 
     # Why a call on any receiver may reach a private method: some class, a
     # subclass of the owner for one, makes the name public again. The
@@ -582,25 +591,31 @@ module Sigfactory
     # Whether an unresolved call of new is written on a constant whose type
     # the checker still knows as one class that is none of the callers. Such
     # a call builds that class, so it cannot reach a caller's initialize
-    # even when the checker refused its arguments. A receiver of any other
-    # shape may hold a caller class at run time, and stays open.
+    # even when the checker refused its arguments. A new on self, whose class
+    # the text gives (SelfArguments.building), builds that class or one below
+    # it, so above, the classes and modules over the callers, must not hold it
+    # either. A receiver of any other shape may hold a caller class at run
+    # time, and stays open.
     # @rbs call: Call
     # @rbs callers: Set[String]
-    # : (Call, Set[String]) -> bool
-    def self.builds_another?: (Call, Set[String]) -> bool
+    # @rbs above: Array[String]
+    # : (Call, Set[String], Array[String]) -> bool
+    def self.builds_another?: (Call, Set[String], Array[String]) -> bool
 
     # Whether the call hands a method name that is no literal to the send
     # family on a receiver that may be an instance of one of the callers.
     # A call on self or with no receiver is read from the text instead.
     # @rbs call: Call
     # @rbs callers: Set[String]
-    # : (Call, Set[String]) -> bool
-    def self.by_name_on_any?: (Call, Set[String]) -> bool
+    # @rbs builds: bool -- whether it is about initialize, which a call of new by its name runs too
+    # : (Call, Set[String], ?builds: bool) -> bool
+    def self.by_name_on_any?: (Call, Set[String], ?builds: bool) -> bool
 
     # Whether the call may make an instance of one of the callers other
     # than through their new: `Class.new(C)` makes a class that inherits
     # C's initialize, and `C.allocate` an instance with no initialize run
-    # at all. An untyped class may be any of them.
+    # at all, and `values.to_set(C)` calls C.new in Ruby's own code. An
+    # untyped class may be any of them.
     # @rbs call: Call
     # @rbs callers: Set[String]
     # : (Call, Set[String]) -> bool
@@ -635,6 +650,14 @@ module Sigfactory
     # @rbs public: bool
     # : (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[String, String, String], String], ?public: bool) -> Array[[String, [String?, String?]]]
     def self.types: (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[ String, String, String ], String], ?public: bool) -> Array[[ String, [ String?, String? ] ]]
+
+    # The call as a method with no keyword parameter gets it: Ruby hands it the
+    # keywords as one hash behind the other arguments. The type of a hash with
+    # its keys written out is none the checker surely has, as for a literal.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    # : (Array[Facts::Parameter], Call) -> Call
+    def self.folded: (Array[Facts::Parameter], Call) -> Call
 
     # The types that a call with a splat surely passes, by the parameter:
     # those in front of every splat, and the keywords behind the last one.
@@ -699,6 +722,17 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def self.relay?: (Prism::CallNode) -> bool
 
+    # The keys and the calls of a controller, a route, or a test that take
+    # the name of an action or of a test, and the calls that compare.
+    ACTION_KEYS: Array[String]
+
+    ACTION_TAKERS: Array[String]
+
+    COMPARING: Array[String]
+
+    # The calls that make a method of a name they are given out of another.
+    GIVERS: Array[Symbol]
+
     # @rbs node: Prism::Node
     # @rbs nesting: Array[String]
     # @rbs path: String
@@ -759,6 +793,22 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> bool
     def self.names_later?: (Prism::CallNode) -> bool
+
+    # The node, or the parts of it, that may give the name of `new` to
+    # something that calls it, for a node in a place that takes the name of
+    # an action or compares a value. `only: %i[new create]` stands in almost
+    # every controller, and there it names the action. Where the app's own
+    # method takes the value and calls a method by it, that call's name is
+    # computed, and each such call counts by itself.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.unlike_new: (Prism::Node?) -> Array[Prism::Node]
+
+    # The names that the call may give a method it makes: each one it
+    # spells, whichever of them is the new name.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String]
+    def self.spelled_names: (Prism::CallNode) -> Array[String]
 
     # The names of the methods that a write through a reader calls.
     # @rbs node: Prism::Node

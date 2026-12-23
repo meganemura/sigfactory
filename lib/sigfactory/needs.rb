@@ -855,7 +855,7 @@ module Sigfactory
     # @rbs @listed: ^(Symbol) -> bool
     # @rbs @takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]]
     # @rbs @wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]]
-    # @rbs @library: ^(String, place) -> LibraryPlaces::Place?
+    # @rbs @library: ^(String, place, Array[String]?) -> LibraryPlaces::Place?
     # @rbs @told: ^(String, Prism::CallNode, place?) -> bool
     # @rbs @asked: Hash[[String, place, Symbol], Hash[String, bool]]
     # @rbs @some: Hash[[String, place, Symbol], Set[String]]
@@ -887,11 +887,11 @@ module Sigfactory
     # @rbs others: Array[String] -- the app's texts that hold none of the methods
     # @rbs takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]] -- the class that a library raises without, for each place of a call that takes one, and nil and false beside it
     # @rbs wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]] -- the types that the places of a call take, without nil, and whether they take it too (PassedOn)
-    # @rbs library: ^(String, place) -> LibraryPlaces::Place? -- what a method of Ruby or a library asks of the value at a place
+    # @rbs library: ^(String, place, Array[String]?) -> LibraryPlaces::Place? -- what a method of Ruby or a library asks of the value at a place of a call that has one of the shapes
     # @rbs stored: Stored? -- the variables that keep a parameter of the methods of the same texts
     # @rbs told: ^(String, Prism::CallNode, place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
-    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?others: Array[String], ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool, ?stored: Stored?) -> void
-    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, listed: replaced, others: [], takes: ->(_, _) { {} }, wants: ->(_, _, _) { [] }, library: ->(_, _) {}, told: ->(_, _, _) { false }, stored: nil)
+    #: (Hash[String, String] texts, ^(String, Prism::CallNode) -> Array[String] targets, ?once: ^(String, Prism::CallNode) -> bool, ?replaced: ^(Symbol) -> bool, ?listed: ^(Symbol) -> bool, ?others: Array[String], ?takes: ^(Prism::CallNode, Array[String]) -> Hash[place, [String, bool]], ?wants: ^(String, Prism::CallNode, Array[place]) -> Array[[String, bool]], ?library: ^(String, place, Array[String]?) -> LibraryPlaces::Place?, ?told: ^(String, Prism::CallNode, place?) -> bool, ?stored: Stored?) -> void
+    def initialize(texts, targets, once: ->(_, _) { false }, replaced: ->(_) { false }, listed: replaced, others: [], takes: ->(_, _) { {} }, wants: ->(_, _, _) { [] }, library: ->(_, _, _) {}, told: ->(_, _, _) { false }, stored: nil)
       @targets = targets
       @takes = takes
       @wants = wants
@@ -1265,7 +1265,7 @@ module Sigfactory
       reached.each { @callers[_1] << definition.key }
       asked = reached.map do |key|
         landed(key, call, place).map do |each|
-          each.nil? ? NOTHING : @some.fetch([key, each, reading]) { sometimes_listed(key, each, reading) }.then { some.merge(_1) } && @asked.fetch([key, each, reading]) { listed(key, each, reading) }
+          each.nil? ? NOTHING : @some.fetch([key, each, reading]) { sometimes_listed(key, each, reading, call) }.then { some.merge(_1) } && @asked.fetch([key, each, reading]) { listed(key, each, reading, call) }
         end
       end.flatten #: Array[Hash[String, bool]]
       sure = !asked.empty? && call.block.nil? && Rests.whole?(call, place, name)
@@ -1295,7 +1295,7 @@ module Sigfactory
       places = Needs.handed(call, holds).reject { @told.call(definition.path, call, _1) }
       return Set.new if places.empty?
 
-      @targets.call(definition.path, call).flat_map { |key| places.map { |place| @some.fetch([key, place, reading]) { sometimes_listed(key, place, reading) } } }.reduce(Set.new) { |all, each| all | each }
+      @targets.call(definition.path, call).flat_map { |key| places.map { |place| @some.fetch([key, place, reading]) { sometimes_listed(key, place, reading, call) } } }.reduce(Set.new) { |all, each| all | each }
     end
 
     # What a parameter is where a call leaves it out, nil where a call may
@@ -1347,7 +1347,7 @@ module Sigfactory
       reached.each { @callers[_1] << definition.key }
 
       asked = Needs.common(reached.map do |key|
-        places.map { |place| @asked.fetch([key, place, reading]) { listed(key, place, reading) } }.reduce { |one, other| one.merge(other) { |_, a, b| a || b } } || NOTHING
+        places.map { |place| @asked.fetch([key, place, reading]) { listed(key, place, reading, call) } }.reduce { |one, other| one.merge(other) { |_, a, b| a || b } } || NOTHING
       end)
       # Nil and false are taken beside the class.
       asked = asked.merge(@takes.call(call, reached).slice(*places).values.to_h) { |_, a, b| a || b } if reading == :value
@@ -1362,9 +1362,10 @@ module Sigfactory
     # @rbs key: String
     # @rbs place: place
     # @rbs reading: Symbol
-    #: (String, place, Symbol) -> Hash[String, bool]
-    def listed(key, place, reading)
-      row = @library.call(key, place)
+    # @rbs call: Prism::CallNode
+    #: (String, place, Symbol, Prism::CallNode) -> Hash[String, bool]
+    def listed(key, place, reading, call)
+      row = @library.call(key, place, Needs.shapes(call))
       return NOTHING if row.nil? || row.any || (reading == :null && row.passes.include?("nil")) || (reading == :falsy && row.passes.include?("false"))
 
       row.asks.to_h { [_1, false] }
@@ -1374,10 +1375,27 @@ module Sigfactory
     # @rbs key: String
     # @rbs place: place
     # @rbs reading: Symbol
-    #: (String, place, Symbol) -> Set[String]
-    def sometimes_listed(key, place, reading)
-      row = @library.call(key, place)
-      row&.any ? row.asks.to_set : listed(key, place, reading).keys.to_set
+    # @rbs call: Prism::CallNode
+    #: (String, place, Symbol, Prism::CallNode) -> Set[String]
+    def sometimes_listed(key, place, reading, call)
+      row = @library.call(key, place, Needs.shapes(call))
+      row&.any ? row.asks.to_set : listed(key, place, reading, call).keys.to_set
+    end
+
+    # The shapes that a call may have (LibraryPlaces::Place): how many
+    # arguments it hands on and whether a block, both ways where a value
+    # stands for the block, since it may be nil. Nil where a splat or a
+    # keyword is among them: `Integer(value, exception: false)` takes a nil.
+    #: (Prism::CallNode call) -> Array[String]?
+    def self.shapes(call)
+      arguments = call.arguments&.arguments || [] #: Array[Prism::node]
+      return nil if arguments.any? { [Prism::SplatNode, Prism::ForwardingArgumentsNode, Prism::KeywordHashNode].include?(_1.class) }
+
+      case call.block
+      when nil then [arguments.size.to_s]
+      when Prism::BlockNode then ["#{arguments.size}&"]
+      else [arguments.size.to_s, "#{arguments.size}&"]
+      end
     end
 
     # The places of the arguments that hand the parameter on, up to a splat.

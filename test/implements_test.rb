@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "rbs"
 require "sigfactory/implements"
 
 # What Implements adds to a Ruby text for the checker: `@implements` on
@@ -18,6 +19,19 @@ class ImplementsTest < Minitest::Test
     assert_nil Sigfactory::Implements.path(node.call("::"))
     assert_equal "Shop::Order", Sigfactory::Implements.path(node.call("::Shop::Order"))
     assert_equal "Shop::Order", Sigfactory::Implements.path(node.call("Shop::Order"))
+  end
+
+  # Steep reads a type in a note only where the type's own text is all of it,
+  # which the parentheses around a whole union are not part of.
+  def test_a_note_holds_no_parentheses_around_the_whole_type
+    { "(::Set[untyped] | nil)" => "::Set[untyped] | nil", "(^(untyped) -> ::Array[untyped])" => "^(untyped) -> ::Array[untyped]", "((::A | nil))" => "::A | nil",
+      "(::A | ::B) | (::C & ::D)" => "(::A | ::B) | (::C & ::D)", "::Array[(::A | nil)]" => "::Array[(::A | nil)]", "untyped" => "untyped" }.each do |type, bare|
+      assert_equal bare, Sigfactory::Implements.bare(type)
+      assert_equal "x = 1 # @type var x: #{bare}\n", Sigfactory::Implements.locals("x = 1\n", { 1 => ["x", type] })
+      assert_equal "def a # @type self: #{bare}\n", Sigfactory::Implements.noted("def a\n", { 1 => type })
+      assert_equal "def a # @type ivar @x: #{bare}\n", Sigfactory::Implements.held("def a\n", { 1 => ["@x", type] })
+      assert_equal bare, RBS::Parser.parse_type(bare).location.source
+    end
   end
 
   # What Grape runs on an endpoint has its class as self: the block of a
@@ -161,7 +175,7 @@ class ImplementsTest < Minitest::Test
       module Printable
         extend ActiveSupport::Concern
 
-        module ClassMethods
+        module ClassMethods # @type instance: singleton(::Order)
           def printable_count # @type self: singleton(::Order)
             printable.count
           end
@@ -201,8 +215,8 @@ class ImplementsTest < Minitest::Test
             printable.count
           end
 
-          def short = printable.first
-        end
+          def short ; printable.first # @type self: singleton(::Order)
+      end;end
       end
 
       module Plain
@@ -263,7 +277,8 @@ class ImplementsTest < Minitest::Test
           def paid_total # @type self: ::Order::ActiveRecord_Associations_CollectionProxy & ::Coupon::GiftOrdersAssociationExtension
             sum(:total)
           end
-        end
+          def newest ; last # @type self: ::Order::ActiveRecord_Associations_CollectionProxy & ::Coupon::GiftOrdersAssociationExtension
+      end;end
         has_one :order do
           def total
           end
@@ -275,6 +290,7 @@ class ImplementsTest < Minitest::Test
           def paid_total
             sum(:total)
           end
+          def newest = last
         end
         has_one :order do
           def total
@@ -305,7 +321,7 @@ class ImplementsTest < Minitest::Test
   def test_the_methods_of_a_module_one_model_includes_run_on_the_model
     self_of = ->(name) { name == "Rankable" ? "::Order" : nil }
     assert_equal <<~RUBY, annotate(<<~RUBY, self_of: self_of)
-      module Rankable
+      module Rankable # @type instance: ::Order
         def rank # @type self: ::Order
           siblings.count
         end

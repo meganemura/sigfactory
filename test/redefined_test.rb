@@ -183,6 +183,13 @@ class RedefinedTest < Minitest::Test
     "prepend of a module that includes another" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  include N\nend\n",
     "prepend of a module something else mixes into" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\nend\nM.include(N)\n",
     "prepend in a singleton class" => "class Box\n  def self.x = 1\n  class << self\n    prepend M\n  end\nend\nmodule M\n  def x = 2\nend\n",
+    "prepend on a singleton class" => "class Box\n  def self.x = 1\nend\nmodule M\n  def x = 2\nend\nBox.singleton_class.prepend(M)\n",
+    "prepend on the singleton class of self" => "class Box\n  def self.x = 1\n  singleton_class.prepend M\nend\nmodule M\n  def x = 2\nend\n",
+    "prepend on a singleton class of a module the texts do not define" => "class Box\n  def self.x = 1\nend\nBox.singleton_class.prepend(Kit)\n",
+    "prepend on a singleton class of a module that includes another" => "class Box\n  def self.x = 1\nend\nmodule M\n  include Kit\nend\nBox.singleton_class.prepend(M)\n",
+    "prepend on a singleton class of a module with a macro" => "class Box\n  def self.x = 1\nend\nmodule M\n  gives :x\nend\nBox.singleton_class.prepend(M)\n",
+    "prepend on a singleton class of a constant a value sets" => "class Box\n  def self.x = 1\nend\nmodule M\nend\nM = Kit\nBox.singleton_class.prepend(M)\n",
+    "prepend on the singleton class of a constant a value sets" => "class Box\n  def self.x = 1\nend\nmodule M\nend\nTop = Box\nTop.singleton_class.prepend(M)\n",
     "prepend of a new module" => "class Box\n  def x = 1\nend\nBox.prepend(Module.new { define_method(:x) { 2 } })\n",
     "prepend on a receiver the text does not settle" => "class Box\n  def self.x = 1\nend\nobj.prepend(M)\n",
     "prepend on self in a block" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:x) { 2 }\nend\nhook { prepend M }\n",
@@ -233,6 +240,15 @@ class RedefinedTest < Minitest::Test
     "delegate_missing_to" => "class Box\n  def method_missing(*) = 1\n  delegate_missing_to :other\nend\n"
   }.freeze
 
+  # No constant names such a class, but the module's method runs on its
+  # objects, where the class's own def answers first.
+  def test_a_def_of_a_class_made_from_nothing_counts_for_the_modules_that_its_block_mixes_in
+    ["Class.new do\n  include Box\n  def x = 2\nend", "Class.new do\n  extend Box\n  def self.x = 2\nend", "Struct.new(:y) do\n  include mod\n  def x = 2\nend",
+     "Class.new do\n  [Box].each { include(_1) }\n  def x = 2\nend"].each do |made|
+      assert_includes places("module Box\n  def x = 1\nend\ndef make(mod)\n  kind = #{made}\n  kind.new.x\n  7\nend\n").keys, [PATH, 2], made
+    end
+  end
+
   def test_each_later_definition_of_the_name_withdraws_the_def
     REPLACED.each do |label, text|
       assert_equal [[PATH, 2]], places(text).keys, label
@@ -243,10 +259,13 @@ class RedefinedTest < Minitest::Test
   # The same macros leave other names, the other side, and defs after
   # them alone.
   KEPT = {
+    "def in a class made from nothing" => "module Box\n  def x = 1\nend\nkind = Class.new { def x = 2 }\nkind.new.x\n",
+    "def in a made class beside an include of another module" => "module Box\n  def x = 1\nend\nmodule Crate\nend\nkind = Class.new do\n  include Crate\n  def x = 2\nend\nkind.new.x\n",
     "prepend on a receiver the text does not name" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:y) { 2 }\nend\npick.prepend(M)\n",
     "prepend on self in the block of a hook" => "class Box\n  def x = 1\nend\nmodule M\n  private\n    define_method(:y) { 2 }\nend\non_load(:box) { prepend M }\n",
     "prepend of a concern in the block of a hook" => "class Box\n  def x = 1\nend\nmodule M\n  extend ActiveSupport::Concern\n  included { before_action :y }\n  define_method(:y) { 2 }\nend\non_load(:box) { |kind| kind.prepend ::M }\n",
     "include in a new class" => "class Box\n  def x = 1\nend\nmodule M\n  define_method(:y) { 2 }\nend\npick.prepend(M)\nClass.new.include(Kit).new\n",
+    "prepend on a singleton class of a module without the name" => "class Box\n  def self.x = 1\nend\nmodule M\n  def y = 2\nend\nBox.singleton_class.prepend(M)\n",
     "prepend of a module without the name" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  def y = 2\nend\n",
     "extend on a self the text does not settle" => "class Box\n  def x = 1\n  prepend M\nend\nmodule M\n  def y = 2\nend\nhook { extend Other }\n",
     "prepend in a class body in a block" => "hook do\n  class Box\n    def x = 1\n    prepend M\n  end\nend\nmodule M\n  def y = 2\nend\n",
@@ -603,23 +622,10 @@ class RedefinedTest < Minitest::Test
 
   # A class_eval of a string a class method interpolates with its
   # parameter defines what each literal argument of its calls makes of
-  # the string, and nothing else, unless SIGFACTORY_STRING_MACROS=0.
+  # the string, and nothing else.
   MACRO = "class Base\n  def self.has_note(name)\n    class_eval <<-CODE, __FILE__, __LINE__ + 1\n      def \#{name} = notes[:\#{name}]\n      def \#{name}? = !\#{name}.nil?\n    CODE\n  end\nend\n"
 
-  def macro_places(text, switch = nil)
-    ENV["SIGFACTORY_STRING_MACROS"] = switch
-    Sigfactory::Redefined.places({ PATH => text })
-  ensure
-    ENV.delete("SIGFACTORY_STRING_MACROS")
-  end
-
-  # Set to 0, the switch withholds every def of the class again, as a
-  # computed class_eval does.
-  def test_string_macros_turned_off_hold_every_def
-    text = "class Box < Base\n  def x = 1\n  def body? = false\n  has_note :body\nend\n#{MACRO}"
-    assert_includes macro_places(text, "0").keys, [PATH, 2]
-    refute_includes macro_places(text).keys, [PATH, 2]
-  end
+  def macro_places(text) = Sigfactory::Redefined.places({ PATH => text })
 
   def test_a_string_macro_defines_the_names_its_literal_arguments_make
     text = "class Box < Base\n  def x = 1\n  def body? = false\n  has_note :body\nend\n#{MACRO}"
@@ -736,63 +742,34 @@ class RedefinedTest < Minitest::Test
     Box.has_markup :text
   RUBY
 
-  def with_interpolated_eval
-    saved = ENV.delete("SIGFACTORY_INTERPOLATED_EVAL")
-    ENV["SIGFACTORY_INTERPOLATED_EVAL"] = "1"
-    yield
-  ensure
-    saved.nil? ? ENV.delete("SIGFACTORY_INTERPOLATED_EVAL") : ENV["SIGFACTORY_INTERPOLATED_EVAL"] = saved
-  end
-
-  def test_an_interpolated_eval_replaces_any_name_while_the_switches_are_off
-    found = macro_places(INTERPOLATED, "0")
-    assert_equal ["class_eval of a string at lib/box.rb:3 may replace it"], found.values.uniq
-    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
-  end
-
-  # With string macros on, the literal call settles the macro: only the
-  # name its argument makes is replaced.
-  def test_string_macros_read_an_interpolated_heredoc_by_default
+  # The literal call settles the macro: only the name its argument makes
+  # is replaced.
+  def test_string_macros_read_an_interpolated_heredoc
     assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, places(INTERPOLATED))
-  end
-
-  def test_an_interpolated_eval_replaces_only_the_names_the_calls_settle
-    with_interpolated_eval do
-      found = places(INTERPOLATED); warn found.inspect
-      assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
-    end
   end
 
   def test_a_computed_call_of_the_macro_leaves_the_eval_open
     text = INTERPOLATED.sub("Box.has_markup :text", "Box.has_markup key")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
-    end
+    found = places(text)
+    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
   end
 
   def test_a_computed_send_with_an_argument_leaves_the_eval_open
     text = INTERPOLATED.sub("Box.has_markup :text", "Box.public_send(meth, :text)")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
-    end
+    found = places(text)
+    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
   end
 
   def test_an_instance_send_of_the_name_alone_does_not_open_the_eval
     text = INTERPOLATED.sub("Box.has_markup :text", "Box.has_markup :text\nBox.new.public_send(name)")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
-    end
+    found = places(text)
+    assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
   end
 
   def test_a_body_interpolation_that_is_not_the_parameter_leaves_the_eval_open
     text = INTERPOLATED.sub("      def \#{name}\n        1\n      end", "      def \#{name}\n        \#{code}\n      end")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
-    end
+    found = places(text)
+    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
   end
 
   def test_a_send_of_a_literal_name_is_read_as_the_call
@@ -835,10 +812,8 @@ class RedefinedTest < Minitest::Test
 
   def test_an_interpolated_instance_eval_stays_any_name
     text = INTERPOLATED.sub("    class_eval <<-CODE", "    instance_eval <<-CODE")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
-    end
+    found = places(text)
+    assert_equal [["lib/box.rb", 2], ["lib/box.rb", 12], ["lib/box.rb", 13]], found.keys.sort
   end
 
   def test_an_interpolated_eval_the_texts_may_reach_otherwise_stays_any_name
@@ -849,18 +824,14 @@ class RedefinedTest < Minitest::Test
         INTERPOLATED.sub("    class_eval <<-CODE", "    binding.local_variable_set(:name, :x)\n    class_eval <<-CODE"),
       "a parameter the def writes" => INTERPOLATED.sub("    class_eval <<-CODE", "    name = :x if false\n    class_eval <<-CODE")
     }.each do |shape, text|
-      off = places(text)
-      assert_operator off.size, :>=, 3, shape
-      with_interpolated_eval { assert_equal off, places(text), shape }
+      assert_operator places(text).size, :>=, 3, shape
     end
   end
 
   def test_class_eval_with_a_file_and_line_still_reads_the_interpolated_string
     text = INTERPOLATED.sub("    class_eval <<-CODE", "    class_eval <<-CODE, __FILE__, __LINE__ + 1")
-    with_interpolated_eval do
-      found = places(text)
-      assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
-    end
+    found = places(text)
+    assert_equal({ ["lib/box.rb", 13] => "a def in a string at lib/box.rb:3 may replace it" }, found)
   end
 
   # The names of the macros whose every call the texts show.

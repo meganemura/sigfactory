@@ -112,6 +112,27 @@ module Sigfactory
       spelled.call.include?(name)
     end
 
+    # For each of the names that a definition of the texts may give, the
+    # first place ("path:line") of one, on whatever object. One whose name
+    # or code the text computes counts where its text holds the name in a
+    # symbol or a string. A module that one mixes in is read where its own
+    # defs stand.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs texts: Hash[String, String]
+    # @rbs names: Array[String]
+    #: (Array[Redefined::Definition], Hash[String, String], Array[String]) -> Hash[String, String]
+    def self.defined_names(definitions, texts, names)
+      spelled = Hash.new do |found, path|
+        found[path] = Outline.words(Prism.parse(texts.fetch(path)).value, names).to_set
+      end #: Hash[String, Set[String]]
+      found = {} #: Hash[String, String]
+      names.each do |name|
+        given = definitions.find { |each| gives?(each, name) || (each.names.nil? && texts.fetch(each.path, "").include?(name) && spelled[each.path].include?(name)) }
+        found[name] = "#{given.path}:#{given.line}" if given
+      end
+      found
+    end
+
     # The labels of the definitions that hand on a module or a block.
     UNSEEN_BODY = /\A(?:prepend|extend)|of a block it is passed\z/ #: Regexp
 
@@ -210,6 +231,8 @@ module Sigfactory
 
     # Calls that put a module's methods ahead of a class's own.
     MIXERS = [:include, :prepend, :extend, *MIXES_INTO].freeze #: Array[Symbol]
+    # A text with none of these words mixes nothing in.
+    MIXING = /\b(?:#{[*MIXERS, *SENDS, *METHOD_OBJECTS].join("|")})\b/ #: Regexp
 
     # Whether, after the app booted, something in the texts may answer the
     # name ahead of the method a library defines: a definition of the name
@@ -790,6 +813,40 @@ module Sigfactory
         end
       end
       nil
+    end
+
+    # Which of the constants, each by its last name, a text may give a value
+    # in another way than a class or module statement does: an assignment, or
+    # a symbol or a string that a call such as const_set may take. A
+    # const_set of a name that the text does not spell may give each.
+    # @rbs texts: Array[String]
+    # @rbs names: Array[String]
+    #: (Array[String], Array[String]) -> Array[String]
+    def self.constants_given(texts, names)
+      word = /\b(?:const_set|#{Regexp.union(names)})\b/
+      found = Set.new #: Set[String]
+      texts.each do |text|
+        next unless text.match?(word)
+
+        nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+        nodes.each do |node|
+          case node
+          when Prism::SymbolNode, Prism::StringNode
+            found << node.unescaped.scrub.split("::").last.to_s
+          when Prism::ConstantWriteNode, Prism::ConstantOrWriteNode, Prism::ConstantOperatorWriteNode, Prism::ConstantAndWriteNode, Prism::ConstantTargetNode
+            found << node.name.to_s
+          when Prism::ConstantPathWriteNode, Prism::ConstantPathOrWriteNode, Prism::ConstantPathOperatorWriteNode, Prism::ConstantPathAndWriteNode
+            found << node.target.name.to_s
+          when Prism::ConstantPathTargetNode
+            found << node.name.to_s
+          when Prism::CallNode
+            name = node.arguments&.arguments&.first
+            return names if node.name == :const_set && !name.is_a?(Prism::SymbolNode) && !name.is_a?(Prism::StringNode)
+          end
+          nodes.concat(node.compact_child_nodes)
+        end
+      end
+      names.select { found.include?(_1) }
     end
 
     # Whether a text may give classes a `delegate` of the app's own: it

@@ -54,13 +54,35 @@ module Sigfactory
     # `::Array[::Item | nil]` does not.
     ALONE: Regexp
 
-    # A name that an ordinary call writes. An operator is left out, since
-    # the checkers answer some of them themselves.
+    # A name that an ordinary call writes, and the operators that compare,
+    # count, add to a list, and read an element. The other operators are
+    # left out, since nil has them or the checkers answer them themselves
+    # (`!`, `==`, `===`, `=~`, `&`, `|`, `^`), or they store (`[]=`).
     PLAIN: Regexp
+
+    # The interfaces of Ruby's own signatures that ask for one operator, or
+    # for `<` and `>`, and where nil in place of such an object changes no
+    # result: no parameter of a core method has the type of an RBS::Ops one
+    # with an operator of PLAIN, Rational takes a Numeric beside
+    # _RationalDiv, the block of max, min, and sort gives a _CompareToZero
+    # and raises for nil, encode gives a String with any fallback, a
+    # Data class is no nil, and the last is only a result.
+    OPERATOR_INTERFACES: Array[String]
+
+    # Those interfaces by the name in their own namespace.
+    OPERATOR_NAMES: Regexp
 
     MISSING: String
 
     PREPENDED: Regexp
+
+    # The interfaces of the list that no signature outside Ruby's own names,
+    # by the last part of the name: one that does, as
+    # `(RBS::Ops::_Add[untyped, untyped]) -> Integer | (nil) -> nil`, would
+    # take nil for such an object and never reach its overload for nil.
+    # @rbs signatures: Array[String]
+    # : (Array[String]) -> Array[String]
+    def self.unasked: (Array[String]) -> Array[String]
 
     # The signature that the rounds read, empty for no name. The checkers
     # join each overload of the other class with these, so the parameters are

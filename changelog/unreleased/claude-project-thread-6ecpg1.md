@@ -1,0 +1,9 @@
+- A controller's, a view's, and a test's `cookies` is typed as the jar it is, and so are `cookies.permanent`, `cookies.signed`, and `cookies.encrypted`. What a cookie holds stays untyped.
+- `send_file` is typed as the body it leaves on the response, `Rails.application.key_generator` and its `generate_key` as a String, and `Rails.application.message_verifier` as the verifier.
+- `parser.process` with no argument no longer takes the type of a mailer's `mail` away, since a mailer's own `process` asks for an argument.
+- With types from bodies on, a method that ends with `jar[:name] = { value: "x" }` or `form.tags = ["a"]` no longer takes the type of the collection as written: the writer may have filled it.
+- `Rails.application.routes.url_helpers` has a type: each route helper called on it, such as `order_path`, gives a String. A text of the app that may change those helpers takes the type away.
+- `Rails.root`, `Rails.public_path`, and `config.root` are typed as a Pathname. `Rails.env` is typed as Active Support's class for it, so its text methods have types, `test?` and the like give a bool, and a question about an environment of your own, such as `staging?`, is not refused.
+- `errors.full_messages` is typed as an Array, so `errors.full_messages.join(", ")` gives a String. What the Array holds stays untyped.
+- A controller's `helpers`, on the class (`CardsController.helpers`) and on an object, is typed as the controller's view, so a helper called on it has its type. A controller keeps it untyped where a class below it answers one of its helpers with another method.
+- A method of yours that ends in `super` has the type of what the library gives for `combined_fragment_cache_key` in a controller class (an Array), for `scrub` and `scrub_attribute?` of a `Rails::HTML::PermitScrubber`, and for `add_data` of an `SVG::Graph::Plot` or `SVG::Graph::TimeSeries` (an Array or nil).

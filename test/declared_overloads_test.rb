@@ -14,6 +14,9 @@ class DeclaredOverloadsTest < Minitest::Test
         def held: (Integer) -> String | () -> Integer
         def same: (Integer) -> String | (Symbol) -> String
         def each: () { (Integer) -> void } -> self | () -> Integer
+        def feed: (String) { (String) -> void } -> void | (Float) { (Float) -> void } -> void
+        def hand: (String) { (Integer) -> void } -> void | (Float) { (Integer) -> void } -> void
+        def lend: (String, ^(String) -> void) -> void | (Float, ^(Float) -> void) -> void
         def more: (Integer) -> String | ...
         def twice: (Integer) -> String
         def made: [T] (T) -> T | (Integer) -> String
@@ -38,6 +41,10 @@ class DeclaredOverloadsTest < Minitest::Test
   def test_a_method_whose_reachable_overloads_give_one_type
     %w[#total #same #held #whole #apart .new .open .both #both #note=].each { assert agree?(_1), _1 }
     assert agree?("#note", positionals: 0)
+    # The block may keep what it gets, so what it gets counts too.
+    refute agree?("#feed", block: true)
+    assert agree?("#hand", block: true)
+    refute agree?("#lend", positionals: 2)
     assert agree?("#each", positionals: 0, block: true)
   end
 

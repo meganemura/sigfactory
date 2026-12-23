@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "digest"
+require "prism"
 require_relative "contracts"
 
 module Sigfactory
@@ -161,20 +162,55 @@ module Sigfactory
     # the same line of the template writes the name, the template's on some
     # other line (:file) when another line does, and the handler's own
     # (:handler), such as its output buffer, when the template never writes
-    # it. A handler keeps the line of the code a template writes.
+    # it. A handler keeps the line of the code a template writes. A literal
+    # starts with no name. Where it is an argument that a call does not
+    # take, the call says whose it is; what else the checker says of one, as
+    # that `[]` has no type of its own, no line of the template settles.
     # @rbs read: Read
     # @rbs source: String
     # @rbs line: Integer
     # @rbs column: Integer
-    #: (Read, String, Integer, Integer) -> (:line | :file | :handler)
-    def self.written(read, source, line, column)
+    # @rbs argument: bool -- whether the checker refused an argument there
+    #: (Read, String, Integer, Integer, ?argument: bool) -> (:line | :file | :handler)
+    def self.written(read, source, line, column, argument: false)
       return :line if read.checked.start_with?(ROUTES)
 
-      name = read.text.lines[line - 1]&.[](column..)&.[](/\A[@$]*[A-Za-z_][A-Za-z0-9_]*[?!]?/) or return :handler
+      name = read.text.lines[line - 1]&.[](column..)&.[](NAME) || (caller_of(read.text, line, column) if argument) or return :handler
       word = /(?<![A-Za-z0-9_@$])#{Regexp.escape(name)}(?![A-Za-z0-9_])/
       return :line if source.lines[line - 1]&.match?(word)
 
       source.match?(word) ? :file : :handler
+    end
+
+    # A name, with the marks of a variable or a method.
+    NAME = /\A[@$]*[A-Za-z_][A-Za-z0-9_]*[?!]?/ #: Regexp
+
+    # The values that a text writes with no name in front.
+    LITERALS = [Prism::IntegerNode, Prism::FloatNode, Prism::StringNode, Prism::InterpolatedStringNode, Prism::SymbolNode, Prism::InterpolatedSymbolNode, Prism::RegularExpressionNode, Prism::ArrayNode, Prism::HashNode].freeze #: Array[Class]
+
+    # The name of the innermost call around the literal that starts at a
+    # place of a text, or nil. An operator has no name of its own, so the
+    # call around it counts, and what the checker says of the operator
+    # itself stays the handler's: a handler writes operators too.
+    # @rbs text: String
+    # @rbs line: Integer
+    # @rbs column: Integer
+    #: (String, Integer, Integer) -> String?
+    def self.caller_of(text, line, column)
+      lines = text.lines
+      at = lines.take(line - 1).sum(&:bytesize) + lines.fetch(line - 1, "").slice(0, column).to_s.bytesize
+      found = nil #: String?
+      literal = false
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      while (node = nodes.pop)
+        location = node.location
+        next unless location.start_offset <= at && at < location.end_offset
+
+        literal ||= location.start_offset == at && LITERALS.include?(node.class)
+        found = node.name.name[NAME] || found if node.is_a?(Prism::CallNode)
+        nodes.concat(node.compact_child_nodes)
+      end
+      found if literal
     end
 
     # The template's own place for a place the checker gave in the text it

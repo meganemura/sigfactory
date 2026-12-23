@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Run with --env SIGFACTORY_RECORD_RESULTS=1: a call may take the hash of a record where it is made, and a
+# A call may take the hash of a record where it is made, and a
 # value with no type leaves its own key untyped alone. The first cases keep a type; in the rest the call
 # keeps the hash under another name while something typed still holds it, or the checker prints a type for a
 # value of which it did not read a part.

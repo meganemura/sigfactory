@@ -18,7 +18,7 @@ class RegistryShapeTest < Minitest::Test
       text.sub(/^(  def update: [^\n]+\n) +\| \(\{ [^\n]+\n/) { $1 }
     end
     before = definitions(files, [key]).fetch(key).fetch(0)
-    assert_equal ENV["SIGFACTORY_PERMITTED_PARAMS"] == "0" ? 3 : 4, before.size
+    assert_equal 4, before.size
     assert_equal [before.first, *before.drop(2)], definitions(altered, [key]).fetch(key).fetch(0)
     writer.define_singleton_method(:files) { altered }
     error = assert_raises(RuntimeError) { compare(writer) }
@@ -26,23 +26,22 @@ class RegistryShapeTest < Minitest::Test
     refute_includes error.message, "RegistryResults.checkOn"
   end
 
-  def test_parameters_overload_is_required_exactly_when_enabled
+  def test_parameters_overload_is_required
     writer = Observed.new(Shop.facts, Shop.declarations, Shop.outlines, C.shipped)
     key = "Comment#update"
     arm = "(::ActionController::Parameters attributes) -> bool?"
     files = writer.files
     before = definitions(files, [key]).fetch(key).fetch(0)
-    enabled = ENV["SIGFACTORY_PERMITTED_PARAMS"] != "0"
-    assert_equal enabled, before.include?(arm)
+    assert_includes before, arm
     altered = files.transform_values do |text|
       next text unless text.match?(/^class ::Comment\b/)
 
       text.sub(/^  def update: .*?\n(?: +\| .*?\n)*/) do |definition|
-        enabled ? definition.lines.reject { _1.include?(arm) }.join : definition + "    | #{arm}\n"
+        definition.lines.reject { _1.include?(arm) }.join
       end
     end
     after = definitions(altered, [key]).fetch(key).fetch(0)
-    assert_equal enabled ? before.take(3) : before + [arm], after
+    assert_equal before.take(3), after
     writer.define_singleton_method(:files) { altered }
     error = assert_raises(RuntimeError) { compare(writer) }
     assert_includes error.message, "RegistryShape.checkAll"

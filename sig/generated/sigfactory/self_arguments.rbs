@@ -31,6 +31,14 @@ module Sigfactory
     # on the same object.
     CONDITIONS: Array[String]
 
+    # What Active Support runs a callback through. One that the app defines may
+    # hand the lambda to another object.
+    CALLBACK_METHODS: Array[Symbol]
+
+    # The lists that hold the lambdas of a class, `_save_callbacks` and the
+    # methods that give them: code that names one may run a lambda itself.
+    CALLBACK_LISTS: Regexp
+
     class Passed < Data
       attr_reader type(): String
 
@@ -51,6 +59,13 @@ module Sigfactory
     # @rbs macros: Hash[String, bool] -- the callback macros of Rails, each with whether it runs a lambda it is handed by place, and its block, on the object
     # : (Hash[String, String], Hash[[String, Integer], String], Array[String], ?classes: Set[String], ?macros: Hash[String, bool]) -> Hash[[String, Integer, String], Passed?]
     def self.of: (Hash[String, String], Hash[[ String, Integer ], String], Array[String], ?classes: Set[String], ?macros: Hash[String, bool]) -> Hash[[ String, Integer, String ], Passed?]
+
+    # Whether Rails alone runs the lambdas that the app hands to a callback
+    # macro.
+    # @rbs texts: Hash[String, String] -- every text of the app
+    # @rbs &defined: (Symbol) -> bool -- whether a text may define the name
+    # : (Hash[String, String]) { (Symbol) -> bool } -> bool
+    def self.callbacks_stand?: (Hash[String, String]) { (Symbol) -> bool } -> bool
 
     # The lambdas and the block that a callback macro runs on the object.
     # @rbs call: Prism::CallNode
@@ -91,6 +106,13 @@ module Sigfactory
     # @rbs type: String?
     # : (Parameters::Call, String?) -> Parameters::Call
     def self.named: (Parameters::Call, String?) -> Parameters::Call
+
+    # The call with the class that a new on self builds, where the checker
+    # settled none: it says nothing of the class for a call it refused.
+    # @rbs call: Parameters::Call
+    # @rbs type: String?
+    # : (Parameters::Call, String?) -> Parameters::Call
+    def self.building: (Parameters::Call, String?) -> Parameters::Call
 
     # @rbs given: String
     # @rbs type: String

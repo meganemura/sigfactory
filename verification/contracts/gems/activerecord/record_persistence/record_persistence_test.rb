@@ -2,7 +2,7 @@
 
 # What the persistence contract gives the gem: the result of update,
 # update!, assign_attributes, update_columns, update_column, and the
-# increment, decrement, and toggle forms of a model's record, each with
+# increment, decrement, and toggle forms, destroy, and touch of a model's record, each with
 # the registry entry of its name; it puts nothing on the pipeline's
 # sheets.
 
@@ -19,11 +19,12 @@ class RecordPersistenceTest < Minitest::Test
   def test_the_gem_gets_the_results_for_each_model
     given = Contracts::RecordPersistence.gives
     names = %w[update update! assign_attributes update_columns update_column increment decrement toggle increment! decrement! toggle!]
-    assert_equal (names + %w[save save! destroy!]).map { "%{model}##{_1}" }, given.map { _1.fetch(:method) }
-    assert_equal names + [nil, nil, nil], given.map { _1.fetch(:registry) }
+    assert_equal (names + %w[save save! destroy! destroy touch]).map { "%{model}##{_1}" }, given.map { _1.fetch(:method) }
+    assert_equal names + [nil] * 5, given.map { _1.fetch(:registry) }
     assert(given.all? { _1.fetch(:expands) == "models" })
     results = %w[bool? true? void bool bool ::%{model} ::%{model} ::%{model} ::%{model} ::%{model} bool?].map { "(?) -> #{_1}" }
-    assert_equal results + ["(**untyped) ?{ (untyped) -> untyped } -> bool?", "(**untyped) ?{ (untyped) -> untyped } -> true?", "() -> (::%{model} | true)"], given.map { _1.fetch(:type) }
+    assert_equal results + ["(**untyped) ?{ (untyped) -> untyped } -> bool?", "(**untyped) ?{ (untyped) -> untyped } -> true?", "() -> (::%{model} | true)",
+                           "() -> (::%{model} | bool)?", "(*untyped names, ?time: untyped) -> (bool | [ nil, nil ])?"], given.map { _1.fetch(:type) }
     assert_equal "ActiveRecord::Callbacks", given.find { _1.fetch(:registry) == "increment!" }.fetch(:answered_by)
     assert_equal "ActiveModel::AttributeAssignment", given.find { _1.fetch(:registry) == "assign_attributes" }.fetch(:answered_by)
   end
