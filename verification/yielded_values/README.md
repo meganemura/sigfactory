@@ -9,9 +9,9 @@ ruby verification/yielded_values/right_calls.rb FOLDER ^words    # one source at
 ruby verification/yielded_values/right_calls.rb FOLDER --names DIAGNOSTICS
 ```
 
-Of 2,250 right calls, scarp reports 1,770 without the change and 496 with it.
+Of 2,250 right calls, scarp reports 1,770 without the change and 496 with its first form.
 
-## What it brings
+## What the first form brought
 
 **`uniq` and `take_while` give back what the enumerator holds, which is the pairs.** With `each_entry` in their place the result is one of words:
 
@@ -27,3 +27,7 @@ Ruby gives 3 and `[1, 3]`. Without the change both lines pass, and with it Steep
 **`each_entry` stands in only where the result holds no element of the enumerator**: not for `uniq` and `take_while`, as already not for `each` after `with_index`. The other 13 give what the block gave, a count, or true and false.
 
 The rest of the lines left are on `main` too: `find_index` may give nil, and the signature of `each` names another value than Ruby gives over an enumerator of an enumerator.
+
+## The next form
+
+`take_while` and `uniq` keep the call that makes the pairs. scarp reports 514 of the 2,250, and none that it did not report without the change.

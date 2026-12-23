@@ -37,7 +37,11 @@ FORMS = {
   # Other forms.
   "a pattern" => "case x\nin { a: } then a\nelse 1\nend", "a pattern, =>" => "x => String\n1", "a multiple write" => "a, b = x\na", "a splat" => "[*x]", "a double splat" => "{ **x }", "a hash's key" => "{ x => 1 }", "a key of a hash" => "{ a: 1 }[x]", "in a list?" => "[1, 2].include?(x)", "a range's end" => "(1..x)", "raise it" => "raise x", "a when" => "case 1\nwhen x then 1\nend", "yielded" => "yield x", "to a method that asks" => "ask(x)", "to a method that does not" => "leave(x)", "to a method that asks after" => "ask_last(1, x)", "to a method with an optional" => "ask_optional(1, x)",
   "to a method with a rest" => "ask_rest(x)", "to a method that refuses" => "refuse_other(x)", "a keyword to a method" => "ask_key(a: x)", "to a method, in a list" => "ask([x])", "to itself" => "x ? 1 : go_again(x)", "a flag's text" => "\"\#{x ? \"a\" : x}\"", "a regexp" => "/\#{x}/", "a symbol" => ":\"\#{x}\"", "< of a literal" => "5 == x", "a constant" => "self.class.const_get(x.to_s)", "a format" => "format(\"%s\", x)", "a join" => "[x].join", "a text, +" => "\"a\" + x.to_s", "a text, <<" => "+\"a\" << x", "a call by its name" => "public_send(x)",
-  "a call by its text" => "public_send(x.to_s)", "a lambda" => "-> { x.size }", "a lambda, given back" => "-> { x }", "an instance variable" => "@x = x", "super" => "super(x)", "a rescue" => "begin\n  x.size\nrescue NoMethodError\n  1\nend", "a safe call" => "x&.size", "defined?" => "defined?(x.size)", "an or write" => "x ||= 1\nx", "an or write, then a call" => "x ||= \"\"\nx.size", "a write, then a call" => "x = 1\nx.size", "a write by itself" => "x = x.to_s\nx.size"
+  "a call by its text" => "public_send(x.to_s)", "a lambda" => "-> { x.size }", "a lambda, given back" => "-> { x }", "an instance variable" => "@x = x", "super" => "super(x)", "a rescue" => "begin\n  x.size\nrescue NoMethodError\n  1\nend", "a safe call" => "x&.size", "defined?" => "defined?(x.size)", "an or write" => "x ||= 1\nx", "an or write, then a call" => "x ||= \"\"\nx.size", "a write, then a call" => "x = 1\nx.size", "a write by itself" => "x = x.to_s\nx.size",
+  # A refusal in another form, asked after the fix.
+  "Kernel.raise" => "Kernel.raise \"no\" unless x.is_a?(String)\n1", "raise by send" => "send(:raise, \"no\") unless x.is_a?(String)\n1", "raise in a block" => "[1].each { raise \"no\" if x.nil? }\n1", "raise in a lambda" => "no = -> { raise \"no\" }\nno.call if x.nil?\n1", "refuse by send" => "send(:refuse) if x.nil?\n1", "refuse by a method object" => "method(:refuse).call if x.nil?\n1",
+  "refuse on another" => "Forms.new.refuse_openly if x.nil?\n1", "a call that is not there" => "nowhere if x.nil?\n1", "nil asked for a name" => "nil.nowhere if x.nil?\n1", "a number asked" => "Integer(\"a\") if x.nil?\n1", "a key asked" => "{ a: 1 }.fetch(:b) if x.nil?\n1", "a division" => "1 / (x ? 1 : 0)", "a rescue that raises again" => "begin\n  x.to_s\nensure\n  raise \"no\" if x.nil?\nend", "an else that raises" => "case x\nin String then 1\nend", "a frozen write" => "\"a\".freeze << \"b\" if x.nil?\n1", "a StopIteration" => "[].each.next if x.nil?\n1",
+  "try with a value" => "x.try(:+, 1)", "try by a text" => "x.try(\"upcase\")", "try with a block" => "x.try { |one| one.upcase }", "try, tested" => "x.try(:upcase) ? 1 : 2", "try, in a text" => "\"\#{x.try(:upcase)}\""
 }.freeze
 HELPERS = <<~B
   def refuse = raise(ArgumentError, "no")
@@ -47,6 +51,7 @@ HELPERS = <<~B
   def ask_last(one, two) = two.size
   def ask_optional(one, two = 1, three) = three.size
   def ask_rest(*all, last) = last.size
+  def refuse_openly = raise("no")
   def refuse_other(one)
     raise ArgumentError unless one.is_a?(String)
     one

@@ -34,3 +34,8 @@ The WRONG rows have three causes.
    Condition: a body with a `raise`, `fail`, `throw`, `exit`, or `abort` that some way reaches is not marked, and neither is a parameter handed to such a method.
 
 Four rows are weaker, since only the text of the value decides: `Integer(x.to_s)`, `{ … }.fetch(x.to_s)`, `Object.const_get(x.to_s)`, and `public_send(x.to_s)`. A type cannot say which text is right, so the mark may stay.
+## After the fix
+
+On 3ae117879 the three causes are gone, in the plain project and in the booted shop alike: of the 134 first bodies, 36 right, 62 fine, 32 missed, and 4 WRONG, which are the four weaker rows. The three `try` forms that drop, test, or print the answer are marked, and those with an argument or a block are not.
+
+21 more bodies ask for a refusal in another form. `Kernel.raise`, `raise` in a block, a lambda, or an `ensure`, a `case … in` with no `else`, and a refusal by a method of another object are seen. Ten are marked though nil or every value but a String raises: `send(:raise)`, `send(:refuse)`, `method(:refuse).call`, and calls that raise for a reason of their own under a test of `x` (`nil.nowhere if x.nil?`, `Integer("a") if x.nil?`, `{ a: 1 }.fetch(:b) if x.nil?`). No body can be shown never to raise, so the mark says that the body asks nothing of the value that some object lacks, and not that no value raises.
