@@ -157,6 +157,7 @@ module ActiveSupport
 
   module Inflector
     def self.pluralize: (String word) -> String
+    def self.singularize: (String word) -> String
   end
 end
 

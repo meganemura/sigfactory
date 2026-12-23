@@ -3558,7 +3558,8 @@ def self.grape_check_entities = @grape_check_entities
       # partial runs in the view that renders it, so the view a partial
       # has where no render counts, the view of no one owner, is kept too.
       streamed = renderers(root, facts, places, owners, streams: true)
-      handed = HandedLocals.read(root, facts.filter_map { _1[:code] && template_tree(_1[:code]) })
+      partials = facts.map { File.basename(_1[:path]) }.grep(/\A_/) { _1.delete_prefix("_")[/\A[^.]+/].to_s } #: Array[String]
+      handed = HandedLocals.read(root, facts.filter_map { _1[:code] && template_tree(_1[:code]) }, partials)
       facts.each do |fact|
         place = places.fetch(fact[:path])
         partial = place.respond_to?(:partial?) && place.partial?

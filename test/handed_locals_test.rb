@@ -12,7 +12,7 @@ class HandedLocalsTest < Minitest::Test
   Handed = Sigfactory::HandedLocals
 
   def handed(text, name = "session", partial: "row", folder: "orders")
-    Handed.new([Ripper.sexp(text) || flunk(text)]).to?(partial, folder, name)
+    Handed.new([Ripper.sexp(text) || flunk(text)], %w[order flash row cart session]).to?(partial, folder, name)
   end
 
   def test_a_name_the_text_can_hand_on_is_a_local
@@ -69,6 +69,12 @@ class HandedLocalsTest < Minitest::Test
       %q(render partial: "r\x6fw", locals: options),
       %(options = { partial: "row", object: order }\noptions[:as] = kind\nrender(options)),
       %(render(options.merge(as: kind))),
+      %(render(options)),
+      %(render(**options)),
+      %(render(kind ? options : "row")),
+      %(render partial: "cart", object: order, **Hash[("a" + "s").to_sym, kind]),
+      %(render partial: "cart", **{ as: kind }),
+      %(turbo_stream.replace("cart", partial: "cart", **options)),
       %(json.partial! "row", options),
       %(json.partial! partial: "row", **options),
       %(json.partial! "row", session: order),
@@ -104,7 +110,12 @@ class HandedLocalsTest < Minitest::Test
       %(render "cart", options),
       %(render partial: "cart", locals: options),
       %(render orders),
-      %(render(**options)),
+      %(render @orders),
+      %(render(shop.orders.recent)),
+      %(render(kind ? "row" : "cart")),
+      %(render :show),
+      %(render "rows/\#{kind}"),
+      %(render name, order: order),
       %(rows = { kind => order }),
       %(puts "a session of the shop"),
       %(class Row\n  helper_method :session, :flash\nend),

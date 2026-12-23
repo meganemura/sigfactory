@@ -48,11 +48,13 @@ module Sigfactory
     # @rbs @all: bool
     # @rbs @own: Set[String]
     # @rbs @any: bool
+    # @rbs @partials: Set[String]
 
     # @rbs root: String
     # @rbs templates: Array[untyped]
-    #: (String, Array[untyped]) -> HandedLocals
-    def self.read(root, templates)
+    # @rbs partials: Array[String]
+    #: (String, Array[untyped], Array[String]) -> HandedLocals
+    def self.read(root, templates, partials)
       folders = Dir.children(root).reject { ASIDE.include?(_1) || _1.start_with?(".") }.sort
       files = folders.flat_map { |folder| Dir.glob("#{folder}/**/*.rb", base: root) }.grep_v(ROUTES)
       trees = files.filter_map do |path|
@@ -60,12 +62,15 @@ module Sigfactory
       rescue StandardError
         nil
       end
-      new(templates + trees)
+      new(templates + trees, partials)
     end
 
+    # partials are the names of the app's partials, with no underscore.
     # @rbs trees: Array[untyped]
-    #: (Array[untyped]) -> void
-    def initialize(trees)
+    # @rbs partials: Array[String]
+    #: (Array[untyped], ?Array[String]) -> void
+    def initialize(trees, partials = [])
+      @partials = partials.to_set
       @names = Set.new
       @own = Set.new
       @open = Set.new
@@ -80,7 +85,8 @@ module Sigfactory
     # record, whose partial is `orders/_order` unless its class says
     # otherwise. `render "flash"` hands on no `flash`. A render whose
     # locals the text does not spell, as `render "row", options` or
-    # `render "row", kind.to_sym => order`, may hand its partial any name.
+    # `render "row", kind.to_sym => order`, may hand its partial any name,
+    # and one whose options it does not spell may hand any partial any name.
     # @rbs partial: String
     # @rbs folder: String
     # @rbs name: String
@@ -135,6 +141,7 @@ module Sigfactory
       when :bare_assoc_hash, :hash
         own_name(node)
         options_name(node)
+        settle(node) if entries_of(node).any? { [*NAMING, *OWN, LOCALS, AS].include?(option_of(_1).to_s) }
       when :assoc_new
         option = Reflect.option_name(node[1])
         # The name of a partial is no name of a local.
@@ -195,23 +202,41 @@ module Sigfactory
         return
       end
 
-      named = literal(list[0])
-      given = hash?(list[0]) ? [] : list.drop(1) #: Array[untyped]
-      open_to([named]) if given.any? { !spelled_out?(_1) }
-      options(list[0], called[1]) if hash?(list[0])
+      first = list[0]
+      named = literal(first)
+      if hash?(first) then settle(first)
+      elsif list.size > 1 then open_to([named]) unless list.drop(1).all? { spelled_out?(_1) }
+      else @all ||= !names_partial?(first)
+      end
       list.each_with_index { |item, index| walk(item, false) unless index.zero? && named }
     end
 
-    # The options of a render with no name ahead of them. A splat's names
-    # are written where its hash is made, unless each option is a local.
+    # The options of a render are settled where the text spells the name of
+    # each: any other part, such as a splat, may bring `locals:`, `as:`, or
+    # another `partial:`.
     # @rbs node: untyped
-    # @rbs called: String
-    #: (untyped, String) -> void
-    def options(node, called)
-      pairs, splats = entries_of(node).partition { _1[0] == :assoc_new }
-      return if pairs.all? { Reflect.option_name(_1[1]) } && (splats.empty? || called != RENDERS.last)
+    #: (untyped) -> void
+    def settle(node) = @all ||= !entries_of(node).all? { option_of(_1) }
 
-      open_to(partials(node))
+    # @rbs pair: untyped
+    #: (untyped) -> String?
+    def option_of(pair) = pair[0] == :assoc_new ? Reflect.option_name(pair[1]) : nil
+
+    # Whether the one argument of a render names a partial: a text, or a
+    # record or a list of them, which the code calls by the name of the
+    # partial (`render @orders`). Any other may be a hash of options.
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def names_partial?(node)
+      return false unless node.is_a?(Array)
+      return names_partial?(node[1].is_a?(Array) && node[1][0].is_a?(Array) ? node[1].last : node[1]) if node[0] == :paren
+      return node.drop(2).all? { names_partial?(_1) } if node[0] == :ifop
+      return true if %i[string_literal symbol_literal dyna_symbol].include?(node[0])
+
+      node.flatten.grep(String).any? do |name|
+        name = name.delete_prefix("@")
+        @partials.include?(name) || (name.match?(/\A\w+\z/) && @partials.include?(ActiveSupport::Inflector.singularize(name)))
+      end
     end
 
     # The partials a hash names, each nil where the text does not spell it,
