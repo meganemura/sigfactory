@@ -14,6 +14,12 @@ class AssignedConsumer < Minitest::Test
         selector = ENV["UNIQUE"] == "1" ? "dispatch_parcel_for" : "pick"
         source = source.sub("pick", selector)
         source = source.sub("obj.class.#{selector}(host,", "obj.class.send(:public_send, :#{selector}, host,") if ENV["NESTED"] == "1"
+        case ENV["SPELL"]
+        when "escaped"
+          source = source.sub(":dispatch_parcel_for") { %q{:"dispatch_parcel_\x66or"} }
+        when "local"
+          source = source.sub("obj.class.send(:public_send,", "(op = :public_send; obj.class.send(op,").sub(":allocate);", ":allocate));")
+        end
         # Mirror only the text for the scanner. Runtime continues to require the external file.
         if %w[mirror normal].include?(form)
           source = source.sub(":allocate", ":new") if form == "normal"
