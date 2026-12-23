@@ -77,6 +77,45 @@ class EndpointParamsTest < Minitest::Test
     assert_equal({ "id" => 1 }, Sigfactory::EndpointParams.new(evaluated).writes_on_others(bare: false))
   end
 
+  # Code that runs on the endpoint may write its params without naming
+  # them, or give the endpoint another params.
+  def test_code_on_the_endpoint_that_names_no_params
+    [
+      "eval(\"other\")", "instance_eval(CODE)", "send(\"par\" + \"ams\")[:id] = 1", "send(\"params\".to_sym)[:id] = 1", "method(name).call", "instance_variable_get(name)",
+      "def self.params = {}", "def params = {}", "class << self\n  def other = 1\nend", "extend(Other)", "self.singleton_class", "Late.new(binding)"
+    ].each { |body| assert_equal ["*"], written(body), body }
+    ["record.public_send(name)", "send(:order)", "instance_variable_get(:@order)", "instance_eval { order }", "order.extend(Other)", "def order = 1"].each { |body| assert_equal [], written(body), body }
+  end
+
+  def test_other_code_that_names_no_params
+    others = lambda do |text, **given|
+      Sigfactory::EndpointParams.new(text).writes_on_others(bare: false, **given).keys
+    end
+    [
+      "api.instance_eval(\"params[:id] = 1\")", "eval(code)", "api.send(name)[:id] = 1", "api.send(name).store(:id, 1)", "api.instance_variable_get(name)",
+      "def api.params = {}", "class << api\n  def params = {}\nend", "api.extend(Other)", "api.send(\"params\".to_sym)"
+    ].each { |text| assert_equal ["*"], others.(text), text }
+    [
+      "record.public_send(name)", "Order.class_eval(\"def total = 1\")", "instance_variable_get(name)", "class << self\n  def params = {}\nend", "Order.extend(Other)", "record.send(name).to_s", "record.public_send(name).create!(total: 1)",
+      "t.string :params, default: \"{}\""
+    ].each { |text| assert_empty others.(text), text }
+    assert_empty others.("api.extend(Other)", readers: ->(name) { name != "Other" })
+  end
+
+  def test_a_stub_in_a_test_names_the_params_of_what_it_stubs
+    text = "let(:params) { {} }\nallow(controller).to receive(:params)\n"
+    assert_empty Sigfactory::EndpointParams.new(text).writes_on_others(bare: false, test: true)
+    assert_equal({ "*" => 1 }, Sigfactory::EndpointParams.new(text).writes_on_others(bare: false))
+    any = "allow_any_instance_of(Grape::Endpoint).to receive(:params)"
+    assert_equal({ "*" => 1 }, Sigfactory::EndpointParams.new(any).writes_on_others(bare: false, test: true))
+  end
+
+  def test_the_modules_that_define_params
+    reading = Sigfactory::EndpointParams.new("module Reads\n  def params = {}\nend\nmodule Shop::Other\n  def order = params\nend\n")
+    assert_equal %w[Reads], reading.readers
+    assert_equal %w[Reads Other], reading.modules
+  end
+
   # Grape 2 keeps the params in a variable of the endpoint.
   def test_a_write_through_the_variable
     assert_equal({ "id" => 2 }, Sigfactory::EndpointParams.new("get do\n  @params[:id] = 1\n  @params[:q]\nend\n").writes(1))

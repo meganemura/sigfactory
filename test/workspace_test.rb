@@ -59,6 +59,22 @@ class WorkspaceTest < Minitest::Test
 
   # Ruby's default external encoding can be US-ASCII, as it is with LANG
   # unset; a label outside ASCII must still compare equal on the second run.
+  # A service that is handed a Grape endpoint may lie in any folder.
+  def test_any_text_of_the_app_may_write_the_params_of_an_endpoint
+    input = Sigfactory::Facts::EndpointInput.new(path: "app/api/orders_api.rb", line: 2, reason: nil, params: [])
+    endpoints = Sigfactory::Facts::Endpoints.new(helpers: [], places: [], files: ["app/api/orders_api.rb"], scopes: [], inputs: [input], entities: [], answering: [])
+    facts = Shop.facts.with(endpoints:)
+    changed = ->(path, text) { Sigfactory::Workspace.new(Dir.tmpdir).send(:changed_params, { path => text }, {}, {}, facts) }
+    late = "class Late\n  def go(api) = api.params[:id] = \"w\"\nend\n"
+    %w[extras/late.rb engines/a/app/late.rb lib/late.rake db/late.rb spec/late_spec.rb].each do |path|
+      assert_equal({ "Grape::Endpoint#params id" => "#{path}:2" }, changed.(path, late))
+    end
+    bare = "module Late\n  def go = params[:id] = \"w\"\nend\n"
+    assert_equal({ "Grape::Endpoint#params id" => "extras/late.rb:2" }, changed.("extras/late.rb", bare))
+    %w[app/controllers/orders_controller.rb engines/a/app/controllers/late.rb app/api/orders_api.rb spec/late_spec.rb].each { |path| assert_empty changed.(path, bare), path }
+    assert_empty Sigfactory::Workspace.new(Dir.tmpdir).send(:changed_params, { "extras/late.rb" => late }, {}, {}, Shop.facts)
+  end
+
   def test_a_label_outside_ascii_is_written_once
     Dir.mktmpdir do |dir|
       order = Shop.facts.model("Order") or flunk

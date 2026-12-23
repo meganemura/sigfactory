@@ -1,0 +1,101 @@
+# Generated from lib/sigfactory/conversions.rb with RBS::Inline
+
+module Sigfactory
+  # Finds where the app's code gives an object a conversion that the text
+  # does not show to be Ruby's: a `to_i` that may give no Integer, or a
+  # `to_s` that may give no String. A cast of Active Model calls the
+  # conversion of a value it does not know and keeps what it gives, so a
+  # type that rests on the cast goes where such an object may exist. Pure:
+  # texts in, places out. It knows Prism and nothing of files, Rails, or
+  # Steep.
+  #
+  # It lists what shows the class and never what is strange, since a list of
+  # strange bodies is never whole. Only a conversion that the text names
+  # counts: one whose name the code computes stays with the premise that
+  # the type states. A conversion that calls the same one on another object
+  # is as good as that one, which is read where it is written.
+  module Conversions
+    # What Ruby's own conversion gives, as the literals that give it.
+    GIVES: Hash[String, Array[untyped]]
+
+    # The method of Kernel that gives the class, or raises.
+    KERNEL: Hash[String, Symbol]
+
+    # The names whose own definition in a text takes away what an end shows.
+    SHOWS: Array[Symbol]
+
+    # What answers a conversion that its object has no method for. Every
+    # object has a to_s, but one that starts from nothing.
+    MISSING: String
+
+    BARE: Regexp
+
+    # The calls whose first argument is a name they call or ask for.
+    CALLERS: Array[Symbol]
+
+    # The calls that give an object a conversion under its own name, by
+    # another object's of that name, or give none.
+    PASSES: Array[Symbol]
+
+    # The ones that give it under a last argument of its own.
+    RENAMES: Array[Symbol]
+
+    # Each conversion that some text may make strange, with the first place.
+    # @rbs texts: Hash[String, String]
+    # : (Hash[String, String]) -> Hash[String, String]
+    def self.strange: (Hash[String, String]) -> Hash[String, String]
+
+    # The conversions, and method_missing, that a node may make strange. A
+    # parent is asked before its children, and says which of them only call
+    # one.
+    # @rbs node: Prism::Node
+    # @rbs quiet: Set[Prism::Node]
+    # @rbs defined: Array[Symbol]
+    # : (Prism::Node, Set[Prism::Node], Array[Symbol]) -> Array[String]
+    def self.named: (Prism::Node, Set[Prism::Node], Array[Symbol]) -> Array[String]
+
+    # The arguments of a call that name a conversion and make none.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[Prism::Node]
+    def self.called: (Prism::CallNode) -> Array[Prism::Node]
+
+    # A def of a conversion with an end that does not show its class, and
+    # one of method_missing with an end that is not super.
+    # @rbs node: Prism::DefNode
+    # @rbs defined: Array[Symbol]
+    # : (Prism::DefNode, Array[Symbol]) -> Array[String]
+    def self.written: (Prism::DefNode, Array[Symbol]) -> Array[String]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.above?: (Prism::Node) -> bool
+
+    # Whether an expression at the end of a conversion shows that it gives
+    # the class of Ruby's own, or nil, which every reader that rests on a
+    # cast may be, or nothing at all.
+    # @rbs node: Prism::Node
+    # @rbs name: String
+    # @rbs defined: Array[Symbol]
+    # : (Prism::Node, String, Array[Symbol]) -> bool
+    def self.shown?: (Prism::Node, String, Array[Symbol]) -> bool
+
+    # Whether the block written on a call may end the call with a value of
+    # its own, as in `super { break "none" }`. A call that hands a value to
+    # its block may give back what `next` gives there. What a `return` in
+    # the block gives is an end of the def (returned).
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.left?: (Prism::Node) -> bool
+
+    # The expressions that a body may end with. One that is not taken apart
+    # here is an end itself.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.ends: (Prism::Node?) -> Array[Prism::Node]
+
+    # What each `return` of the def itself gives.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> Array[Prism::Node]
+    def self.returned: (Prism::Node?) -> Array[Prism::Node]
+  end
+end
