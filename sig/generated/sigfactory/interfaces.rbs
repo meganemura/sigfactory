@@ -376,6 +376,25 @@ module Sigfactory
     # : (Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Known) -> (^(String, Prism::CallNode) -> Array[String])
     def self.targets: (Array[Parameters::Call], Set[[ String, Integer ]], Set[[ String, Integer ]], Known) -> ^(String, Prism::CallNode) -> Array[String]
 
+    # Action View's `tag` with no name gives its builder, which answers any
+    # name with an element, so no signature says what `tag.price_list` calls.
+    TAG: String
+
+    TAG_BUILDER: String
+
+    # The public methods of the builder that are no element.
+    BUILDERS_OWN: Array[String]
+
+    # The same as targets, with the element that a call on `tag` makes, where
+    # the checker says that this `tag` is Action View's. A name that every
+    # object answers is no element, and neither is any where a text of the app
+    # names the builder or its class, since it may put another in its place.
+    # @rbs targets: ^(String, Prism::CallNode) -> Array[String]
+    # @rbs texts: Hash[String, String] -- all of the app's code
+    # @rbs everyone: ^(String) -> bool
+    # : (^(String, Prism::CallNode) -> Array[String], Hash[String, String], ^(String) -> bool) -> (^(String, Prism::CallNode) -> Array[String])
+    def self.elements: (^(String, Prism::CallNode) -> Array[String], Hash[String, String], ^(String) -> bool) -> ^(String, Prism::CallNode) -> Array[String]
+
     # Whether no value that a def holds decides what a call on the receiver
     # reaches: it is self, a constant, or what a call on such a one gives
     # with no argument and no block, which has the type the signatures say.

@@ -508,6 +508,13 @@ module Sigfactory
     # : (String, place, Symbol) -> Hash[String, bool]
     def listed: (String, place, Symbol) -> Hash[String, bool]
 
+    # What some way through a method of Ruby or a library asks at a place.
+    # @rbs key: String
+    # @rbs place: place
+    # @rbs reading: Symbol
+    # : (String, place, Symbol) -> Set[String]
+    def sometimes_listed: (String, place, Symbol) -> Set[String]
+
     # The places of the arguments that hand the parameter on, up to a splat.
     # A later key of the same name, or a splat of keywords, may take the
     # place of an earlier one, and an argument that writes a local, the

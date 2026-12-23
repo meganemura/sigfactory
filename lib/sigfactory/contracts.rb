@@ -1100,8 +1100,8 @@ end
     #: (untyped, String) -> String
     def self.string(value, at) = value.is_a?(String) ? value : raise(Invalid, "#{at}: expected string, got #{value.inspect}")
 
-    # A row that says neither what the method asks nor that it asks nothing
-    # says nothing, and one that says both contradicts itself.
+    # A row that says neither what the method asks nor that it takes any value
+    # says nothing, and one that takes any value takes nil and false too.
     # @rbs found: untyped
     # @rbs at: String
     #: (untyped, String) -> LibraryPlaces::Place
@@ -1109,8 +1109,9 @@ end
       row = hash(found, at)
       place = row["place"].is_a?(Integer) ? row["place"] : string(row["place"], "#{at}.place") #: Integer | String
       entry = LibraryPlaces::Place.new(method: string(row["method"], "#{at}.method"), place:, asks: list(row["asks"], "#{at}.asks").map { string(_1, "#{at}.asks") },
-                                       passes: list(row["passes"], "#{at}.passes").map { string(_1, "#{at}.passes") }, any: boolean(row["any"], "#{at}.any"))
-      raise Invalid, "#{at}: a place either takes any value or asks for something" if entry.any != entry.asks.empty? || (entry.any && !entry.passes.empty?)
+                                       passes: list(row["passes"], "#{at}.passes").map { string(_1, "#{at}.passes") }, any: boolean(row["any"], "#{at}.any"),
+                                       calls: list(row.fetch("calls", []), "#{at}.calls").map { string(_1, "#{at}.calls") })
+      raise Invalid, "#{at}: a place takes any value, nil and false among them, or asks for something" if entry.any ? !entry.passes.empty? : entry.asks.empty?
 
       entry
     end

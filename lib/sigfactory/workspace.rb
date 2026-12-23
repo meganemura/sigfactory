@@ -3992,7 +3992,8 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       hand = ENV["SIGFACTORY_HANDED_ON"] == "1" && !plain?
       marked = hand ? handed.marked(known) : [] #: Array[Interfaces::Decision]
       handed.hear(check.call(decisions.with(interfaces: marked)).fetch(1)) unless marked.empty?
-      listed = LibraryPlaces.new(LibraryPlaces::RUBY + Contracts.places(@contracts, facts.bodies))
+      listed = LibraryPlaces.new(LibraryPlaces::RUBY + Contracts.places(@contracts, facts.bodies).reject { |row| row.calls.any? { replaced.call(_1.to_sym) } })
+      targets = Interfaces.elements(targets, whole, known.everyone)
       library = ->(key, place) { listed.at(key, place) } #: ^(String, Needs::place) -> LibraryPlaces::Place?
       told = Interfaces.narrowed(calls, doubted)
       on_lists = Interfaces.replaced_on_lists(definitions, whole, facts.namespaces)

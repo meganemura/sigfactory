@@ -1013,7 +1013,7 @@ module Sigfactory
       reached.each { @callers[_1] << definition.key }
       asked = reached.map do |key|
         landed(key, call, place).map do |each|
-          each.nil? ? NOTHING : @some.fetch([key, each, reading]) { listed(key, each, reading).keys.to_set }.then { some.merge(_1) } && @asked.fetch([key, each, reading]) { listed(key, each, reading) }
+          each.nil? ? NOTHING : @some.fetch([key, each, reading]) { sometimes_listed(key, each, reading) }.then { some.merge(_1) } && @asked.fetch([key, each, reading]) { listed(key, each, reading) }
         end
       end.flatten #: Array[Hash[String, bool]]
       sure = !asked.empty? && call.block.nil? && Rests.whole?(call, place, name)
@@ -1043,7 +1043,7 @@ module Sigfactory
       places = Needs.handed(call, holds).reject { @told.call(definition.path, call, _1) }
       return Set.new if places.empty?
 
-      @targets.call(definition.path, call).flat_map { |key| places.map { |place| @some.fetch([key, place, reading]) { listed(key, place, reading).keys.to_set } } }.reduce(Set.new) { |all, each| all | each }
+      @targets.call(definition.path, call).flat_map { |key| places.map { |place| @some.fetch([key, place, reading]) { sometimes_listed(key, place, reading) } } }.reduce(Set.new) { |all, each| all | each }
     end
 
     # What a parameter is where a call leaves it out, nil where a call may
@@ -1113,9 +1113,19 @@ module Sigfactory
     #: (String, place, Symbol) -> Hash[String, bool]
     def listed(key, place, reading)
       row = @library.call(key, place)
-      return NOTHING if row.nil? || (reading == :null && row.passes.include?("nil")) || (reading == :falsy && row.passes.include?("false"))
+      return NOTHING if row.nil? || row.any || (reading == :null && row.passes.include?("nil")) || (reading == :falsy && row.passes.include?("false"))
 
       row.asks.to_h { [_1, false] }
+    end
+
+    # What some way through a method of Ruby or a library asks at a place.
+    # @rbs key: String
+    # @rbs place: place
+    # @rbs reading: Symbol
+    #: (String, place, Symbol) -> Set[String]
+    def sometimes_listed(key, place, reading)
+      row = @library.call(key, place)
+      row&.any ? row.asks.to_set : listed(key, place, reading).keys.to_set
     end
 
     # The places of the arguments that hand the parameter on, up to a splat.

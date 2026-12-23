@@ -15,7 +15,7 @@ class LibraryPlacesTest < Minitest::Test
     ["::Kernel#keep", 0, [], [], true], ["::Kernel#digest", 0, %w[bytesize], [], false], ["::Kernel#lines_of", 0, %w[each_line], %w[nil], false],
     ["::Kernel#tag", "label", [], [], true], ["::Kernel#either", 0, %w[bytesize size], [], false],
     ["::Kernel#read_at", 0, ["::String | ::_ToPath"], [], false]
-  ].map { |method, place, asks, passes, any| Places::Place.new(method:, place:, asks:, passes:, any:) }
+  ].map { |method, place, asks, passes, any| Places::Place.new(method:, place:, asks:, passes:, any:, calls: []) }
 
   def places = @places ||= Places.new(ROWS)
 
@@ -72,6 +72,41 @@ class LibraryPlacesTest < Minitest::Test
     refute takes?("other(x)")
   end
 
+  # A row of every method of a class, for the values of a keyword rest and
+  # for a key that has no row of its own.
+  def test_the_elements_of_a_class
+    row = Places::Place.new(method: "::Builder#*", place: "**", asks: %w[to_s], passes: [], any: true, calls: [])
+    held = Places.new([row, row.with(place: "escape", asks: []), row.with(method: "::Builder#own", asks: %w[to_str], any: false)])
+    assert_equal [%w[to_s], %w[to_s], [], %w[to_str]], [["div", "**"], %w[div title], %w[div escape], ["own", "**"]].map { |name, place| held.at("::Builder##{name}", place).asks }
+    assert_nil held.at("::Builder#div", 0)
+    assert_nil held.at("::Other#div", "**")
+  end
+
+  # What some way calls is no need, and it says which interface a value that
+  # every object fits has.
+  def test_what_some_way_through_a_library_calls
+    rows = Places.new([Places::Place.new(method: "::Kernel#show", place: 0, asks: %w[to_s], passes: [], any: true, calls: [])])
+    needs = Sigfactory::Needs.new({ "q.rb" => text("show(x)") }, reached, library: ->(key, place) { rows.at(key, place) })
+    assert_empty needs.of("::Q#m", 0).fetch(:value)
+    assert_equal Set["to_s"], needs.some("::Q#m", 0).fetch(:value)
+  end
+
+  def element(body, tag: ["::ActionView::Helpers::TagHelper#tag"], own: [])
+    call = Prism.parse(body).value.statements.body.first
+    targets = ->(_, each) { each.name == :tag ? tag : own }
+    Sigfactory::Interfaces.elements(targets, { "q.rb" => body }, ->(name) { name == "to_query" }).call("q.rb", call)
+  end
+
+  def test_the_element_that_a_call_on_tag_makes
+    builder = "::ActionView::Helpers::TagHelper::TagBuilder"
+    assert_equal ["#{builder}#div"], element("tag.div(id: 1)")
+    assert_equal ["#{builder}#price_list"], element("tag.price_list")
+    assert_equal ["::Own#div"], element("tag.div", own: ["::Own#div"])
+    assert_empty element("tag.div", tag: ["::Order#tag"])
+    assert_empty element("tag.div", tag: ["::ActionView::Helpers::TagHelper#tag", "::Order#tag"])
+    ["tag(:br).div", "order.tag.div", "tag.to_query(1)", "tag.attributes(id: 1)", "tag.content_tag_string(1)", "tag.div(TagBuilder)", "label.div"].each { assert_empty element(_1), _1 }
+  end
+
   # Ruby's own rows, on the Ruby that runs this: an object with no method
   # but an object's own goes through each.
   def test_rubys_own_rows_hold_on_this_ruby
@@ -97,7 +132,7 @@ class LibraryPlacesTest < Minitest::Test
 
     text = Sigfactory::Contracts.dump([contract])
     assert_equal [ROWS[1]], Sigfactory::Contracts.read(text).flat_map(&:places)
-    broken = text.sub('"any": false', '"any": true')
-    assert_match(/either takes any value or asks for something/, assert_raises(Sigfactory::Contracts::Invalid) { Sigfactory::Contracts.read(broken) }.message)
+    broken = Sigfactory::Contracts.dump([contract.with(places: [ROWS[2].with(any: true)])])
+    assert_match(/takes any value/, assert_raises(Sigfactory::Contracts::Invalid) { Sigfactory::Contracts.read(broken) }.message)
   end
 end
