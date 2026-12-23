@@ -41,6 +41,7 @@ require_relative "query_names"
 require_relative "raises"
 require_relative "element_choices"
 require_relative "shared_collections"
+require_relative "projected_scopes"
 require_relative "replaced_calls"
 require_relative "closed_world"
 require_relative "controller_tests"
@@ -1304,6 +1305,8 @@ module Sigfactory
       found[ClosedWorld::MIXED] = later unless later.empty?
       grouping = GroupedScopes.found(texts) if counted
       found[GroupedScopes::KEY] = grouping if grouping
+      scopes = facts.models.to_h { [_1.name, Signatures.scope_names(_1)] }
+      ProjectedScopes.found(whole, facts.models, scopes).each { |model, path| found[Signatures::PROJECTED + model] = path }
       # Share only the source inventory for this pass. Which definitions
       # can answer still depends on each member's receiver and side.
       # A name that a text computes and does not spell counts for each type

@@ -331,16 +331,34 @@ module Sigfactory
     #: (String, String) -> String
     def self.changed_key(model, name) = "#{CHANGED}#{model}##{name}"
 
+    # The scopes of the model, the ones an enum makes included.
+    # @rbs model: Facts::Model
+    #: (Facts::Model) -> Array[String]
+    def self.scope_names(model)
+      enum_scopes = model.enums.select(&:scopes).flat_map do |enum|
+        enum.values.flat_map { [enum_method(enum, _1), "not_#{enum_method(enum, _1)}"] }
+      end
+      (model.scopes + enum_scopes).uniq
+    end
+
+    # The key, among what the app's files write, of a model whose relation
+    # code of the app gives chosen columns where no signature shows it
+    # (ProjectedScopes).
+    PROJECTED = "projected " #: String
+
     # The facts with no type for each such column and association, so that
-    # no query takes or gives one either.
+    # no query takes or gives one either, and with a scope that is not shown
+    # to give whole records for each model that is read with chosen columns.
     # @rbs facts: Facts
     # @rbs written: Hash[String, String]
     #: (Facts, Hash[String, String]) -> Facts
     def self.unsettled(facts, written)
       changed = written.keys.filter_map { _1.delete_prefix(CHANGED).split("#", 2) if _1.start_with?(CHANGED) }.group_by(&:first).transform_values { |rows| rows.to_set(&:last) }
-      return facts if changed.empty?
+      projected = projections(facts, written)
+      return facts if changed.empty? && projected.empty?
 
       facts.with(models: facts.models.map do |model|
+        model = model.with(untyped: [*model.untyped, Facts::Untyped.new(subject: "grouped relation", reason: projected.fetch(model.name), fix: nil, library: nil)]) if projected.key?(model.name)
         names = changed[model.name] or next model
         names += model.aliases.filter_map { |name, target| target if names.include?(name) }
         open = ->(attribute) { names.include?(attribute.name) ? attribute.with(reads: nil, writes: nil, untyped: CHANGES) : attribute } #: ^(Facts::Attribute) -> Facts::Attribute
@@ -359,6 +377,19 @@ module Sigfactory
     def self.own_names(facts, model)
       (facts.namespace(model.name)&.defined_methods || []).reject(&:singleton).to_set(&:name).merge(model.replaced.keys)
     end
+
+    # The models that code of the app may read with chosen columns, each with
+    # the reason.
+    # @rbs facts: Facts
+    # @rbs written: Hash[String, String]
+    #: (Facts, Hash[String, String]) -> Hash[String, String]
+    def self.projections(facts, written)
+      facts.models.filter_map do |model|
+        path = written[PROJECTED + model.name]
+        [model.name, "a file of the app reads it through a relation of chosen columns (#{path})"] if path
+      end.to_h
+    end
+    private_class_method :projections
 
     CHANGES = "code that runs after the boot may give it another type" #: String
     # What Reflect says of a model whose default scope it cannot read.
@@ -7338,12 +7369,7 @@ module Sigfactory
 
       # Scopes are class methods, and a relation and a proxy answer them too.
       #: () -> Array[String]
-      def scope_names
-        enum_scopes = @model.enums.select(&:scopes).flat_map do |enum|
-          enum.values.flat_map { [Signatures.enum_method(enum, _1), "not_#{Signatures.enum_method(enum, _1)}"] }
-        end
-        (@model.scopes + enum_scopes).uniq
-      end
+      def scope_names = Signatures.scope_names(@model)
 
       # An association whose scope is a lambda runs it on the other model's
       # relation, so its columns are checked against that model. One with

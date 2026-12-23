@@ -5,6 +5,7 @@ require "prism"
 require "set"
 require_relative "closed_world"
 require_relative "given_names"
+require_relative "literal"
 require_relative "outline"
 
 module Sigfactory
@@ -130,16 +131,16 @@ module Sigfactory
       @calls[node.name] << [node, within]
       arguments = node.arguments&.arguments || []
       name = node.name
-      name, arguments = Outline.literal_name(arguments.first)&.to_sym, arguments.drop(1) if ClosedWorld::SENDS.include?(name)
+      name, arguments = Outline.literal_name(arguments.first)&.then { Literal.symbol(_1) }, arguments.drop(1) if ClosedWorld::SENDS.include?(name)
       case name
       when :to_proc then @found << [path, node, within, node.receiver] if node.receiver
       when nil then @sent << ends(node.arguments&.arguments&.first) unless arguments.empty?
-      when :attr_reader then arguments.each { @readers << _1.unescaped.to_sym if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
+      when :attr_reader then arguments.each { @readers << Literal.symbol(_1.unescaped) if _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
       when :attr_accessor, :attr_writer, :attr
         arguments.each { |each| (written = Outline.literal_name(each)) ? @writers << :"@#{written}" : @writers << ANY }
       when :instance_variable_set, :const_set
         written = arguments.first
-        if written.is_a?(Prism::SymbolNode) || written.is_a?(Prism::StringNode) then @writes[written.unescaped.to_sym] << [arguments[1], within]
+        if written.is_a?(Prism::SymbolNode) || written.is_a?(Prism::StringNode) then @writes[Literal.symbol(written.unescaped)] << [arguments[1], within]
         else @open << name
         end
       end
