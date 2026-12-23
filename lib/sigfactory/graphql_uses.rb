@@ -4,6 +4,7 @@
 require "prism"
 require_relative "closed_world"
 require_relative "form_writes"
+require_relative "outline"
 
 module Sigfactory
   # Finds where the app's code may hand a GraphQL resolver or an input
@@ -168,7 +169,7 @@ module Sigfactory
       when Prism::ForwardingSuperNode then passed_up(node)
       when Prism::AliasMethodNode then take("#{RESOLVE} #{ANY}", node) if spelling(node.old_name) == "resolve"
       when Prism::AssocNode then pair(node)
-      when Prism::SymbolNode, Prism::StringNode then name(node)
+      when Prism::SymbolNode, Prism::StringNode, Prism::InterpolatedSymbolNode, Prism::InterpolatedStringNode then name(node)
       end
       node.compact_child_nodes.each { walk(_1) }
     end
@@ -374,21 +375,21 @@ module Sigfactory
       take(NIL, node) unless node.value.is_a?(Prism::TrueNode) || VALIDATING.include?(@calls.last)
     end
 
-    # @rbs node: Prism::SymbolNode | Prism::StringNode
-    #: (Prism::SymbolNode | Prism::StringNode) -> void
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> void
     def name(node)
       return if @labels.include?(node)
 
-      text = node.unescaped.scrub
+      text = spelling(node) || Outline.code(node) or return
       @spelled << text if text.match?(/\A\w+[=?!]?\z/)
       return take(NIL, node) if UNVALIDATED.include?(text)
       return take(INPUTS, node) if MAKING.include?(text)
 
-      take(ANY, node) if node.is_a?(Prism::StringNode) && ClosedWorld::STRING_EVALS.include?(@calls.last) && GraphqlUses.names?(text)
+      take(ANY, node) if Outline.code(node) && ClosedWorld::STRING_EVALS.include?(@calls.last) && GraphqlUses.names?(text)
     end
 
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> String?
-    def spelling(node) = node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) ? node.unescaped.scrub : nil
+    def spelling(node) = Outline.spelled(node)&.scrub
   end
 end

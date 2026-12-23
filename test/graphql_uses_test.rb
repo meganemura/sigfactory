@@ -41,6 +41,17 @@ class GraphqlUsesTest < Minitest::Test
     assert_equal({ "default Mutations::AddLine#note" => "nil", "default Mutations::AddLine#z" => "::Integer", "default Mutations::AddLine#w" => "" }, booted(text))
   end
 
+  # A name counts however its literal spells it, and in code that a string
+  # holds.
+  def test_a_name_that_its_literal_hides
+    plain = later("x.public_send(:argument, :count, String)")
+    refute_empty plain
+    ['x.public_send(:"argum\x65nt", :count, String)', 'x.public_send("argu" "ment", :count, String)'].each { |code| assert_equal plain, later(code), code }
+    ['eval("m.res\x6flve(count: 1)")', 'eval("m.res" "olve(count: 1)")', 'eval("m.resolve(count: #{value})")'].each { |code| assert_equal "#{LATER}:1", later(code)["any"], code }
+    refute_empty later('x.public_send(:"validat#{"e"}=", false)')
+    assert_equal later("x.public_send(:validate=, false)"), later('x.public_send(:"validat#{"e"}=", false)')
+  end
+
   def test_a_declaration_after_the_boot
     assert_takes "AddLine.argument :count, String" => "argument count", "AddLine.argument :orderId, String" => "any", "AddLine.argument :a, String, as: :b" => "any",
                  "class T < BaseMutation; argument :count, String; end" => "argument count", "class AddLine; def load_count(x) = 1; end" => "argument count",
