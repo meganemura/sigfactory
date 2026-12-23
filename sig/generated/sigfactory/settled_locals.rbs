@@ -22,6 +22,9 @@ module Sigfactory
   #     note.body = "Your order was changed:\n"
   #     note.body << changes
   #
+  # A block that runs once, as that of `transaction` does, and a loop that
+  # goes on until the local holds a value settle it too.
+  #
   # Such a refusal is no finding where the read comes after a line that
   # settles the value, on every way to it. The lines are read outward from the
   # read: the statements in front of it, then the ones in front of the block
@@ -47,6 +50,10 @@ module Sigfactory
 
     # The statements that nothing comes after.
     LEAVES: Array[Class]
+
+    # The methods of Ruby and Rails that run their block once, before they
+    # come back, or raise.
+    ONCE: Array[Symbol]
 
     # What runs a process to its end and sets `$?`, or raises.
     RUNS: Array[Symbol]
@@ -140,6 +147,33 @@ module Sigfactory
     # @rbs name: Symbol
     # : (Prism::Node, Symbol) -> bool?
     def said: (Prism::Node, Symbol) -> bool?
+
+    # Whether the call runs its block once and the block settles the local:
+    #
+    #     Order.transaction { order = Order.create! }
+    #
+    # An `ActiveRecord::Rollback` ends a transaction without an error, and a
+    # `next` or a `break` ends the block ahead of the write.
+    # @rbs node: Prism::CallNode
+    # @rbs name: Symbol
+    # : (Prism::CallNode, Symbol) -> bool
+    def ran_once?: (Prism::CallNode, Symbol) -> bool
+
+    # Whether the loop goes on for as long as the local is nil:
+    #
+    #     code = draw until code
+    #
+    # @rbs node: Prism::WhileNode | Prism::UntilNode
+    # @rbs name: Symbol
+    # : (Prism::WhileNode | Prism::UntilNode, Symbol) -> bool
+    def ends?: (Prism::WhileNode | Prism::UntilNode, Symbol) -> bool
+
+    # Whether a test holds just where the local is nil, or false where it
+    # holds just where the local is not; nil for any other test.
+    # @rbs test: Prism::Node
+    # @rbs name: Symbol
+    # : (Prism::Node, Symbol) -> bool?
+    def empty?: (Prism::Node, Symbol) -> bool?
 
     # @rbs node: Prism::Node
     # @rbs name: Symbol

@@ -21,7 +21,8 @@ module Sigfactory
   #     title.gsub(/\b(\w)/) { $1.upcase }
   #
   # A block of `gsub`, `sub`, or `scan` runs for each match alone, and so does
-  # the branch of a `when`. `Regexp.last_match(1)` reads what `$1` does.
+  # the branch of a `when`. `Regexp.last_match(1)` reads what `$1` does, and
+  # `$~` and `Regexp.last_match` give the match itself.
   #
   # A later match in the same method gives the variables new values, and many
   # methods match, so no call may run between the match and the read of the
@@ -46,6 +47,11 @@ module Sigfactory
       upcase downcase capitalize swapcase to_s to_str to_i to_f to_r to_c to_sym strip lstrip rstrip chomp chop reverse length size empty? hex oct ord ljust rjust center
       + - * / % == != < > <= >= ! succ next
     ].freeze #: Array[Symbol]
+
+    # What may be asked of the match itself, which matches nothing either.
+    ASKED = %i[[] pre_match post_match begin end offset captures named_captures names to_a values_at].freeze #: Array[Symbol]
+
+    REFUSED = /\AType `\((?:::(?:String|MatchData) \| nil|nil \| ::(?:String|MatchData))\)` does not have method/ #: Regexp
 
     LEAVES = [Prism::ReturnNode, Prism::NextNode, Prism::BreakNode].freeze #: Array[Class]
 
@@ -167,7 +173,7 @@ module Sigfactory
     # @rbs diagnostic: Diagnostic
     #: (Diagnostic) -> bool
     def given?(diagnostic)
-      return false unless diagnostic.message.match?(/\AType `\((?:::String \| nil|nil \| ::String)\)` does not have method/)
+      return false unless REFUSED.match?(diagnostic.message)
 
       program = @trees[diagnostic.path] ||= Prism.parse(@text.call(diagnostic.path) || "").value
       way = down(program) { |node| node.is_a?(Prism::CallNode) && at?(node.message_loc, diagnostic) } or return false
@@ -206,7 +212,16 @@ module Sigfactory
 
     # @rbs node: Prism::Node?
     #: (Prism::Node?) -> bool
-    def variable?(node) = !group_of(node).nil? || (node.is_a?(Prism::BackReferenceReadNode) && WHOLE.include?(node.name))
+    def variable?(node) = !group_of(node).nil? || (node.is_a?(Prism::BackReferenceReadNode) && WHOLE.include?(node.name)) || match?(node)
+
+    # Whether the node reads the match itself: `$~` or `Regexp.last_match`.
+    # @rbs node: Prism::Node?
+    #: (Prism::Node?) -> bool
+    def match?(node)
+      return node.name == :$~ if node.is_a?(Prism::GlobalVariableReadNode)
+
+      node.is_a?(Prism::CallNode) && node.name == :last_match && node.arguments.nil? && node.block.nil? && %w[Regexp ::Regexp].include?(node.receiver&.slice)
+    end
 
     # The group that the node reads: `$1` or `Regexp.last_match(1)`.
     # @rbs node: Prism::Node?
@@ -369,7 +384,8 @@ module Sigfactory
     #: (Prism::Node) -> bool
     def calls?(node)
       each(node) do |one|
-        next if QUIET.include?(one.class) || (one.is_a?(Prism::CallNode) && one.block.nil? && STILL.include?(one.name)) || !group_of(one).nil?
+        next if QUIET.include?(one.class) || (one.is_a?(Prism::CallNode) && one.block.nil? && STILL.include?(one.name)) || variable?(one)
+        next if one.is_a?(Prism::CallNode) && ASKED.include?(one.name) && one.block.nil? && match?(one.receiver)
         # `Regexp` in front of `last_match`, and what such a call is given.
         next if one.is_a?(Prism::ArgumentsNode) || (one.is_a?(Prism::ConstantReadNode) && one.name == :Regexp) || one.is_a?(Prism::EmbeddedStatementsNode) || one.is_a?(Prism::StatementsNode)
 

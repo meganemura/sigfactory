@@ -32,6 +32,13 @@ class MatchValuesTest < Minitest::Test
      "line.gsub(/(a)/) { Regexp.last_match(name).«upcase» }\n", "gsub(/(a)/) { $1.«upcase» }\n"].each { refute given?(_1), _1 }
   end
 
+  def test_the_match_itself_is_there_behind_a_match
+    ["return unless line =~ /(a)/\n$~.«pre_match»\n", "line.gsub(/a/) { $~.«begin»(0) }\n", "if line =~ /(a)/\n  $~[1].upcase + $~.«pre_match»\nend\n",
+     "case line\nwhen /(?<k>b)/ then Regexp.last_match.«[]»(:k)\nend\n"].each { assert given?(_1), _1 }
+    ["line =~ /(a)/\n$~.«pre_match»\n", "if line.match?(/(a)/)\n  $~.«pre_match»\nend\n", "return unless line =~ /(a)/\ngo\n$~.«pre_match»\n", "line =~ /(a)/ || $~.«pre_match»\n",
+     "return unless line =~ /(a)/\nline[/b/]\n$~.«pre_match»\n", "return unless line =~ /(a)/\nmine.last_match.«pre_match»\n"].each { refute given?(_1), _1 }
+  end
+
   # What may stand between the match and the read leaves the variables as
   # they are.
   def test_what_may_run_behind_a_match_matches_nothing

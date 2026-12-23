@@ -17,7 +17,8 @@ module Sigfactory
   #     title.gsub(/\b(\w)/) { $1.upcase }
   #
   # A block of `gsub`, `sub`, or `scan` runs for each match alone, and so does
-  # the branch of a `when`. `Regexp.last_match(1)` reads what `$1` does.
+  # the branch of a `when`. `Regexp.last_match(1)` reads what `$1` does, and
+  # `$~` and `Regexp.last_match` give the match itself.
   #
   # A later match in the same method gives the variables new values, and many
   # methods match, so no call may run between the match and the read of the
@@ -40,6 +41,11 @@ module Sigfactory
     # name is written in Ruby, and a method written in Ruby has variables of a
     # match of its own.
     STILL: Array[Symbol]
+
+    # What may be asked of the match itself, which matches nothing either.
+    ASKED: Array[Symbol]
+
+    REFUSED: Regexp
 
     LEAVES: Array[Class]
 
@@ -105,6 +111,11 @@ module Sigfactory
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def variable?: (Prism::Node?) -> bool
+
+    # Whether the node reads the match itself: `$~` or `Regexp.last_match`.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def match?: (Prism::Node?) -> bool
 
     # The group that the node reads: `$1` or `Regexp.last_match(1)`.
     # @rbs node: Prism::Node?

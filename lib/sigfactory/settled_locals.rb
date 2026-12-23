@@ -27,6 +27,9 @@ module Sigfactory
   #     note.body = "Your order was changed:\n"
   #     note.body << changes
   #
+  # A block that runs once, as that of `transaction` does, and a loop that
+  # goes on until the local holds a value settle it too.
+  #
   # Such a refusal is no finding where the read comes after a line that
   # settles the value, on every way to it. The lines are read outward from the
   # read: the statements in front of it, then the ones in front of the block
@@ -51,6 +54,10 @@ module Sigfactory
 
     # The statements that nothing comes after.
     LEAVES = [Prism::ReturnNode, Prism::NextNode, Prism::BreakNode].freeze #: Array[Class]
+
+    # The methods of Ruby and Rails that run their block once, before they
+    # come back, or raise.
+    ONCE = %i[tap then yield_self transaction with_lock synchronize silence travel_to freeze_time perform_enqueued_jobs with_connection uncached].freeze #: Array[Symbol]
 
     # What runs a process to its end and sets `$?`, or raises.
     RUNS = %i[system `].freeze #: Array[Symbol]
@@ -234,10 +241,63 @@ module Sigfactory
       when Prism::CallNode
         given = node.arguments&.arguments&.first
         return true if ASSERTS.include?(node.name) && node.receiver.nil? && given.is_a?(Prism::LocalVariableReadNode) && given.name == name
+        return true if ran_once?(node, name)
+      when Prism::WhileNode, Prism::UntilNode
+        return true if ends?(node, name)
       end
       written = false
       each(node) { written = true if writes?(_1, name) }
       false if written
+    end
+
+    # Whether the call runs its block once and the block settles the local:
+    #
+    #     Order.transaction { order = Order.create! }
+    #
+    # An `ActiveRecord::Rollback` ends a transaction without an error, and a
+    # `next` or a `break` ends the block ahead of the write.
+    # @rbs node: Prism::CallNode
+    # @rbs name: Symbol
+    #: (Prism::CallNode, Symbol) -> bool
+    def ran_once?(node, name)
+      block = node.block
+      return false unless ONCE.include?(node.name) && block.is_a?(Prism::BlockNode) && !node.safe_navigation? && !@defines.call(node.name.to_s, nil)
+
+      body = block.body
+      return false unless body.is_a?(Prism::StatementsNode)
+
+      left = false
+      each(body) { left = true if _1.is_a?(Prism::NextNode) || _1.is_a?(Prism::BreakNode) || (_1.is_a?(Prism::ConstantPathNode) && _1.name == :Rollback) }
+      !left && body.body.reverse.lazy.map { |line| word(line) { said(_1, name) } }.find { !_1.nil? } == true
+    end
+
+    # Whether the loop goes on for as long as the local is nil:
+    #
+    #     code = draw until code
+    #
+    # @rbs node: Prism::WhileNode | Prism::UntilNode
+    # @rbs name: Symbol
+    #: (Prism::WhileNode | Prism::UntilNode, Symbol) -> bool
+    def ends?(node, name)
+      return false unless empty?(node.predicate, name) == node.is_a?(Prism::WhileNode)
+
+      each(node) { return false if _1.is_a?(Prism::BreakNode) }
+      true
+    end
+
+    # Whether a test holds just where the local is nil, or false where it
+    # holds just where the local is not; nil for any other test.
+    # @rbs test: Prism::Node
+    # @rbs name: Symbol
+    #: (Prism::Node, Symbol) -> bool?
+    def empty?(test, name)
+      return false if of?(test, name)
+      return unless test.is_a?(Prism::CallNode) && (inner = test.receiver)
+      return true if test.name == :nil? && of?(inner, name)
+      return unless test.name == :!
+
+      asked = empty?(inner, name)
+      asked.nil? ? nil : !asked
     end
 
     # @rbs node: Prism::Node
