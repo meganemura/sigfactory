@@ -21,17 +21,23 @@ module Contracts
       "ActionText::Attribute#has_rich_text: rich_text_\#{name}.present?",
       "ActionText::Attribute#has_rich_text: rich_text_class_name = encrypted ? \"ActionText::EncryptedRichText\" : \"ActionText::RichText\""
     ]
+    stands_on "activerecord", "lib/active_record/associations/association.rb" => [
+      "ActiveRecord::Associations::Association#target=: @target = target",
+      "ActiveRecord::Associations::Association#inversed_from: self.target = record"
+    ]
     stands_on "activesupport", "lib/active_support/core_ext/object/blank.rb" => ["Object#present?: !blank?"]
     at_run_time "the has_one that the readers read", guarded: "the booted app holds it, with the class of its records, and Active Record's own methods read and build it " \
-      "(the rich_texts expansion). A text of the app that defines rich_text_<name> or build_rich_text_<name> takes the type away"
+      "(the rich_texts expansion). A text of the app that defines rich_text_<name> or build_rich_text_<name>, or that calls target= or inversed_from, takes the type away"
     at_run_time "what present? of the rich text gives", guarded: "RichText hands it to its text without markup, and Object's present? ends with `!`, which gives a bool. " \
       "A text of the app that defines a present? takes the type away"
     observed_by "rich_text_readers_conformance"
 
     GENERATOR = "ActionText::Attribute#has_rich_text"
-    READER = { generator: GENERATOR, expands: "rich_texts", shape: "()" }.freeze
-    gives "%{model}#%{reader}", "() -> ::%{text}", by: [GENERATOR], defined_by: 'def #{name}', kept_names: %w[rich_text_%{reader} build_rich_text_%{reader}], **READER
-    gives "%{model}#%{reader}?", "() -> bool", by: [GENERATOR, "Object#present?"], defined_by: 'def #{name}?', kept_names: %w[rich_text_%{reader} present?], **READER
+    # These put a record in an association with no question of its class.
+    TARGETS = %w[target= inversed_from].map { "ActiveRecord::Associations::Association##{_1}" }.freeze
+    READER = { generator: GENERATOR, expands: "rich_texts", shape: "()", writers: TARGETS.map { _1.split("#").last } }.freeze
+    gives "%{model}#%{reader}", "() -> ::%{text}", by: [GENERATOR, *TARGETS], defined_by: 'def #{name}', kept_names: %w[rich_text_%{reader} build_rich_text_%{reader}], **READER
+    gives "%{model}#%{reader}?", "() -> bool", by: [GENERATOR, "Object#present?", *TARGETS], defined_by: 'def #{name}?', kept_names: %w[rich_text_%{reader} present?], **READER
 
     # The class that the reader and the predicate gave: on a new record, on
     # one with a text, on one read again, and on one with a blank text.

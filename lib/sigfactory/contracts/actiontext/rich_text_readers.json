@@ -15,6 +15,26 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/association.rb",
+          "key": "ActiveRecord::Associations::Association#target=@0",
+          "bodies": [
+            "ec559108973a31ac1b1655b873e884c47d939feaa86f4b595ee9b52fd8aa9bb6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/association.rb",
+          "key": "ActiveRecord::Associations::Association#inversed_from@0",
+          "bodies": [
+            "0a3d2a9d93a670fa61a2403dfd4c29c5cd51ff0e0259aec024961b67a8dbfaaf"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -34,7 +54,9 @@
           "expands": "rich_texts",
           "answered_by": null,
           "by": [
-            "ActionText::Attribute#has_rich_text"
+            "ActionText::Attribute#has_rich_text",
+            "ActiveRecord::Associations::Association#target=",
+            "ActiveRecord::Associations::Association#inversed_from"
           ],
           "registry": null,
           "partial": false,
@@ -82,6 +104,26 @@
           ],
           "where_loaded": false,
           "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/association.rb",
+          "key": "ActiveRecord::Associations::Association#target=@0",
+          "bodies": [
+            "ec559108973a31ac1b1655b873e884c47d939feaa86f4b595ee9b52fd8aa9bb6"
+          ],
+          "where_loaded": false,
+          "where_written": false
+        },
+        {
+          "gem": "activerecord",
+          "path": "lib/active_record/associations/association.rb",
+          "key": "ActiveRecord::Associations::Association#inversed_from@0",
+          "bodies": [
+            "0a3d2a9d93a670fa61a2403dfd4c29c5cd51ff0e0259aec024961b67a8dbfaaf"
+          ],
+          "where_loaded": false,
+          "where_written": false
         }
       ],
       "typed": [
@@ -102,7 +144,9 @@
           "answered_by": null,
           "by": [
             "ActionText::Attribute#has_rich_text",
-            "Object#present?"
+            "Object#present?",
+            "ActiveRecord::Associations::Association#target=",
+            "ActiveRecord::Associations::Association#inversed_from"
           ],
           "registry": null,
           "partial": false,

@@ -1243,7 +1243,12 @@ def self.check_scripts = @check_scripts
             reader = reflection.name.to_s.delete_prefix("rich_text_")
             text = texts[reflection.klass]
             next if text.nil? || reader == reflection.name.to_s || !Reflect.ask(model, :method_defined?, reader.to_sym, false)
-            next unless %W[#{reflection.name} build_#{reflection.name}].all? { Reflect.ask(model, :instance_method, _1.to_sym).owner.equal?(made) }
+            # A model below may declare the has_one again with another class.
+            held = [model, *model.descendants].all? do |each|
+              each.reflect_on_association(reflection.name)&.klass.equal?(reflection.klass) &&
+                %W[#{reflection.name} build_#{reflection.name}].all? { Reflect.ask(each, :instance_method, _1.to_sym).owner.equal?(made) }
+            end
+            next unless held
 
             { "model" => model.name, "reader" => reader, "text" => text }
           end

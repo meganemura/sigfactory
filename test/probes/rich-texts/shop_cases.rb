@@ -36,6 +36,8 @@ SHOP = {
       def rich_text_notes = :kept
       def whole = notes
     RUBY
+    "app/models/postcard.rb" => letter.("Postcard", "has_rich_text :line\n\ndef whole = line\n"),
+    "app/models/odd_postcard.rb" => "class OddPostcard < Postcard\n  has_one :rich_text_line, class_name: \"Customer\", foreign_key: \"id\"\nend\n",
     "app/models/scissors.rb" => <<~RUBY
       class Scissors
         def self.wrapped = ActionText::Fragment.wrap("<b>a</b>")
@@ -77,5 +79,6 @@ CASES = [
   ["RT12 a parsed text", nil, fragment, "Scissors.parsed"],
   ["RT13 an encrypted rich text", nil, sealed, "SealedLetter#whole"],
   ["RT14 a reader of the model's own", nil, %q("bare"), "BareLetter#whole"],
-  ["RT15 an association that the model answers", nil, ":kept", "KeptLetter#whole"]
+  ["RT15 an association that the model answers", nil, ":kept", "KeptLetter#whole"],
+  ["RT16 a model below with a has_one of its own", nil, "Instance[%w[Customer]]", "Postcard#whole"]
 ].freeze
