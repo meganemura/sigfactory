@@ -199,9 +199,11 @@ class OverridesTest < Minitest::Test
       Sigfactory::Overrides.new(texts, texts.each_value.flat_map { Sigfactory::Outline.of(_1) }, Set.new).place("title", false, ->(owner) { owner == "Box" }, ->(_) { true })
     end
     example = "RULES.each { |rule| it(\"\#{rule}\") { expect(found).not_to include(Rule.new(rule)) } }"
-    [example, "RSpec.describe('title') { include Lab }", "before(:title) { expect(1).to include(x) }"].each { assert_nil member.(_1), _1 }
+    [example, "RSpec.describe('title') { include Lab }", "before(:title) { expect(1).to include(x) }",
+     "module Alerts\n  def self.context(name) = 1\nend\ncontext('title') { include Lab }"].each { assert_nil member.(_1), _1 }
     assert_equal "the member title of the class made at lib/late.rb:1", member.(example, "lib/late.rb")
-    ["it(\"\#{rule}\") { Struct.new(*names) { include Lab } }", "def it(name, &) = Struct.new(name, &)\nit(:title) { include Lab }", "let(:title) { include Lab }", "module Macros\n  def example(name, &) = Struct.new(name, &)\nend\nexample(:title) { include Lab }"].each do |code|
+    ["it(\"\#{rule}\") { Struct.new(*names) { include Lab } }", "def it(name, &) = Struct.new(name, &)\nit(:title) { include Lab }", "let(:title) { include Lab }", "module Macros\n  def example(name, &) = Struct.new(name, &)\nend\nexample(:title) { include Lab }",
+     "class Group\n  def self.context(name, &) = Struct.new(name, &)\nend\ncontext(:title) { include Lab }", "module Macros\n  module_function\n  def context(name, &) = Struct.new(name, &)\nend\ncontext(:title) { include Lab }"].each do |code|
       assert_match(/\Athe member title of the class made at spec/, member.(code), code)
     end
   end

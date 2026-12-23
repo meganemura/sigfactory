@@ -338,6 +338,10 @@ module Sigfactory
     MIXED = "modules mixed in after the boot" #: String
     ANY_MODULE = "*" #: String
 
+    # What an example of RSpec's begins an expectation with. An example
+    # answers it, and no class does.
+    EXPECTING = %i[expect is_expected].freeze #: Array[Symbol]
+
     # What the boot ran of the blocks that a text hands to a call: the load
     # hooks it ran, each with the one class it ran on or nil for several,
     # and the names of the calls with a block and of the constants, of those
@@ -355,7 +359,7 @@ module Sigfactory
     # @rbs definitions: Array[Redefined::Definition]
     #: (Hash[String, String], Hash[String, String?], Array[Redefined::Definition]) -> Boot
     def self.boot(texts, hooks, definitions)
-      asked = [*BODIES, *BOOT_CALLS, :new, :configure, :on_load, :singleton_class, :each].map(&:to_s)
+      asked = [*BODIES, *BOOT_CALLS, :new, :configure, :on_load, :singleton_class, :each, *EXPECTING].map(&:to_s)
       own = asked.select { |name| definitions.any? { gives?(_1, name) && (name != "new" || (_1.owners || []).any? { |owner| MAKERS.include?(owner.split("::").last) }) } }
       constants = MAKERS.select { |name| texts.each_value.any? { _1.match?(/\b(?:class|module)\s+(?:\w+::)*#{name}\b|\b#{name}\s*(?:\|\|)?=[^=~]/) } }
       Boot.new(hooks:, own: [*own, *constants].to_set, made: made(texts, definitions))
@@ -728,10 +732,15 @@ module Sigfactory
     # boot ran that hook, on one class or on several.
     #: (Prism::CallNode, Boot) -> String?
     def self.hook(call, boot)
-      named = call.arguments&.arguments&.first
-      return unless call.name == :on_load && call.receiver&.slice.to_s.delete_prefix("::") == "ActiveSupport" && !boot.own.include?("on_load")
+      return unless call.name == :on_load && !boot.own.include?("on_load")
 
-      named.unescaped if named.is_a?(Prism::SymbolNode) && boot.hooks.key?(named.unescaped)
+      named = call.arguments&.arguments&.first
+      receiver = call.receiver&.slice.to_s.delete_prefix("::")
+      name = case named
+             when Prism::SymbolNode then named.unescaped if receiver == "ActiveSupport"
+             when Prism::StringNode then named.unescaped if LoadedBlocks::LOADERS.include?(receiver)
+             end
+      name if name && boot.hooks.key?(name)
     end
     private_class_method :hook
 
@@ -998,4 +1007,5 @@ module Sigfactory
 end
 
 # Redefined reads these lists at load, so it comes after them.
+require_relative "loaded_blocks"
 require_relative "redefined"

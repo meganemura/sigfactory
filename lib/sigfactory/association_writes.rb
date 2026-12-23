@@ -6,6 +6,7 @@ require "set"
 require_relative "closed_world"
 require_relative "needs"
 require_relative "redefined"
+require_relative "stand_ins"
 
 module Sigfactory
   # What Active Record takes for the target of a belongs_to: its writer
@@ -37,8 +38,6 @@ module Sigfactory
     # that a boot need not load.
     BARE = /\b(?:BasicObject|ProxyObject|Minitest::Mock|undef_method|undef(?!:))\b/ #: Regexp
 
-    # A constant's name, or one part of it.
-    CONSTANT = /\b[A-Z]\w*/ #: Regexp
 
     # What runs between such a call and the writer, on the record.
     BETWEEN = %w[initialize assign_attributes _assign_attributes _assign_attribute sanitize_for_mass_assignment public_send association].freeze #: Array[String]
@@ -52,17 +51,12 @@ module Sigfactory
 
     # Whether the app's code may make an object that passes for one of
     # another class: a text writes such a class, or names one that the
-    # booted app holds, by the first and the last part of its name, since a
-    # text may write less of it. An object that a gem makes by itself is out
-    # of sight.
+    # booted app holds (StandIns).
     # @rbs texts: Hash[String, String]
     # @rbs stand_ins: Array[String] -- the classes of the booted app whose objects do not have Ruby's own is_a?
     #: (Hash[String, String], Array[String]) -> bool
     def self.stood_in?(texts, stand_ins)
-      return true if texts.each_value.any? { _1.match?(BARE) }
-
-      named = texts.each_value.with_object(Set.new) { |text, found| found.merge(text.scan(CONSTANT)) } #: Set[untyped]
-      stand_ins.any? { |name| name.split("::").values_at(0, -1).all? { named.include?(_1) } }
+      texts.each_value.any? { _1.match?(BARE) } || StandIns.named?(texts, stand_ins)
     end
 
     # The names that a text gives a method on one object: a `def self.tag` or a
