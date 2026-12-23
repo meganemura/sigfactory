@@ -20,6 +20,13 @@ module Sigfactory
   # library's method. `new` is left out here, since the class's own type
   # parameters come through it.
   #
+  # A union or an intersection fits an interface by any one of its members,
+  # and the checkers take the answer of those that say one alone: a String or
+  # nil would answer `present?` with nil's false. So a def that any caller
+  # hands a value of more than one class stays untyped, and a call after the
+  # first is taken only on what is a String alone, since what the one before
+  # it gives is the caller's to say (one?, unsaid?).
+  #
   # Which callers such a type refuses though they run is the checker's
   # question (NewLines). It knows Prism and nothing of Steep or files.
   module ArgumentAnswers
@@ -42,6 +49,9 @@ module Sigfactory
 
     # What a class or module itself is an object of.
     CLASSES: Array[String]
+
+    # A class with its arguments, a class itself, and a value that has no type.
+    ONE: Regexp
 
     NAME: Regexp
 
@@ -96,6 +106,17 @@ module Sigfactory
     # : (Prism::DefNode) -> Found?
     def self.of: (Prism::DefNode) -> Found?
 
+    # Whether a default may end the def before its body.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.returns?: (Prism::Node) -> bool
+
+    # Whether a type, as a caller hands it, is that of objects of one class,
+    # or no type at all, which answers nothing.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.one?: (String) -> bool
+
     # The names of the locals a def reads or writes, a parameter's among
     # them, but for the places where the parameters stand.
     # @rbs node: Prism::DefNode
@@ -119,7 +140,7 @@ module Sigfactory
     def self.literal: (Prism::Node) -> String?
 
     # Whether a call of the chain may reach a method that does not say in its
-    # type what it gives. unsaid holds the classes with such a method, by
+    # type what it gives, or stand on more than one class. unsaid holds the classes with such a method, by
     # name. What stands after `to_s`, where each one gives a String, is
     # asked of String's own ancestors alone, and the first call of a value
     # that is no class of no class's own methods.
@@ -128,8 +149,9 @@ module Sigfactory
     # @rbs above: Array[String] -- String and its ancestors
     # @rbs text: bool -- whether each `to_s` gives a String
     # @rbs object: bool -- whether no caller hands the method a class
-    # : (Array[Array[String]], Hash[String, Set[String]], Array[String], text: bool, object: bool) -> bool
-    def self.unsaid?: (Array[Array[String]], Hash[String, Set[String]], Array[String], text: bool, object: bool) -> bool
+    # @rbs string: bool -- whether each caller hands it a String
+    # : (Array[Array[String]], Hash[String, Set[String]], Array[String], text: bool, object: bool, ?string: bool) -> bool
+    def self.unsaid?: (Array[Array[String]], Hash[String, Set[String]], Array[String], text: bool, object: bool, ?string: bool) -> bool
 
     # The names of the interfaces, by the method each is for. Two methods
     # whose names RBS would spell alike are told apart by a number.

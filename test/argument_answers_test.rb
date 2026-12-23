@@ -23,7 +23,7 @@ class ArgumentAnswersTest < Minitest::Test
       "def one(x) = x", "def one = x.name", "def one(x = nil) = x.name", "def one(*x) = x.name", "def one(**x) = x.name", "def one(&x) = x.name", "def one(x)\nend", "def one(x)\n  log\n  x.name\nend", "def one(x) = x&.name", "def one(x) = X.name(x)",
       "def one(x, y) = x.go(y)", "def one(x) = x.go(x)", "def one(x) = x.go(*[1])", "def one(x) = x.go(a: 1)", "def one(x) = x.go(\"\#{1}\")", "def one(x) = x.go('\#{a}')", "def one(x) = x.go(\"é\")", "def one(x) = x.go('a\"b')", "def one(x) = x.go('a\\\\b')", "def one(x) = x.go(:\"a b\")",
       "def one(x) = x.new", "def one(x) = x.send(:a)", "def one(x) = x.then { 1 }", "def one(x) = x.a = 1", "def one(x) = x[1]", "def one(x) = !x", "def one(x) = x == 1", "def one(x) = x.map { 1 }", "def one(x) = x.select(&:ok?)",
-      "def one(x) = x.select { break 1 }", "def one(x) = x.select { return 1 }", "def one(x) = x.select { yield }", "def one(x) = x.select { binding }", "def one(x) = x.select { x }", "def one(x, y = x) = x.name",
+      "def one(x) = x.select { break 1 }", "def one(x) = x.select { return 1 }", "def one(x) = x.select { yield }", "def one(x) = x.select { binding }", "def one(x) = x.select { x }", "def one(x, y = x) = x.name", "def one(x, y = (return 1)) = x.name", "def one(x, y = 1, z: (return y if y)) = x.name",
       "def one(x) = x.name rescue 1", "def one(x)\n  x.name\nrescue\n  1\nend", "using Words\ndef one(x) = x.name", "def one(x) = x.na"[0..-3] + "("
     ].each { assert_empty found(_1), _1 }
   end
@@ -40,6 +40,11 @@ class ArgumentAnswersTest < Minitest::Test
     [%w[select], %w[name]].each { assert ask.(_1, object: false), _1 }
     assert ask.(%w[to_s delete], text: false)
     [["class A\n  def to_s: () -> String\nend", true], ["class A\n  def to_s: () -> \"a\"\n          | (Integer) -> ::String\nend", true], ["class A\n  def to_s: () -> Symbol\nend", false], ["class A\n  attr_reader to_s: String\nend", false]].each { |text, all| assert_equal all, Sigfactory::Declarations.text?([signature, text], :to_s), text }
+  end
+
+  def test_the_type_of_one_class
+    ["untyped", "nil", "::String", "::Array[(::Integer | nil)]", "::A::B", "singleton(::A)"].each { assert Answers.one?(_1), _1 }
+    ["(::String | nil)", "::String?", "(::Order & ::Up::New)", "bool", "self", "top", "::Up::json", "::Up::_Each[::String]", "[::A, ::B]", "(::Array[::A] | ::Array[::B])", "::Array[::A] & ::Array[::B]"].each { refute Answers.one?(_1), _1 }
   end
 
   def test_each_method_has_an_interface_of_its_own
@@ -81,11 +86,23 @@ class ArgumentAnswersTest < Minitest::Test
           def mapped(list) = list.flat_map { 1 }
           def again(value) = value.dup
           def self.wide(text:) = text.swapcase
+          def either(text) = text.next
+          def fresh(list) = list.last
+          def through(text) = text.tidy("a")
+          def nested(list) = list.min
+          def copy(value) = value.dup
+          def alone(text) = text.strip
           def handed(text) = text.reverse
           def go
             Desk.new.tidy("a").upcase
             size_of("a").succ
             letters(Late.new)
+            either(["a"].first)
+            either("a")
+            nested(fresh([[1], [2]]))
+            fresh([Desk.new]).tidy("a")
+            copy(part("a"))
+            through(Desk.new)
             loud(Label.new("a"))
             first_of([1])
             part("a")
@@ -103,8 +120,10 @@ class ArgumentAnswersTest < Minitest::Test
       assert_equal 0, status, err
       types = Dir[File.join(root, "sig/sigfactory/**/*.rbs")].sort.flat_map { File.readlines(_1) }.grep(/def .*\[Answer\] \(/).map { _1.strip.sub("?{ (?) -> untyped } ", "") }
       assert_equal [
-        "wrote the caller's own type for 4 methods that return what a call on an argument gives",
+        "wrote the caller's own type for 6 methods that return what a call on an argument gives",
         "def again: [Answer] (::Sigfactory::_Answers_Desk_again[Answer] value) -> Answer",
+        "def nested: [Answer] (::Sigfactory::_Answers_Desk_nested[Answer] list) -> Answer",
+        "def part: [Answer] (::Sigfactory::_Answers_Desk_part[Answer] text) -> Answer",
         "def size_of: [Answer] (::Sigfactory::_Answers_Desk_size_of[Answer] text) -> Answer",
         "def tidy: [Answer] (::Sigfactory::_Answers_Desk_tidy[Answer] text) -> Answer",
         "def self.wide: [Answer] (text: ::Sigfactory::_Answers_Desk_wide[Answer]) -> Answer"

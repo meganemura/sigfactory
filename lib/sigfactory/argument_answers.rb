@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "results"
 
 module Sigfactory
   # Pure: a Ruby text in, the defs whose whole body is a chain of calls on
@@ -24,6 +25,13 @@ module Sigfactory
   # library's method. `new` is left out here, since the class's own type
   # parameters come through it.
   #
+  # A union or an intersection fits an interface by any one of its members,
+  # and the checkers take the answer of those that say one alone: a String or
+  # nil would answer `present?` with nil's false. So a def that any caller
+  # hands a value of more than one class stays untyped, and a call after the
+  # first is taken only on what is a String alone, since what the one before
+  # it gives is the caller's to say (one?, unsaid?).
+  #
   # Which callers such a type refuses though they run is the checker's
   # question (NewLines). It knows Prism and nothing of Steep or files.
   module ArgumentAnswers
@@ -41,6 +49,8 @@ module Sigfactory
     TEXTS = %w[to_s strip lstrip rstrip chomp chop squeeze delete delete_prefix delete_suffix tr tr_s gsub sub upcase downcase capitalize swapcase reverse].freeze #: Array[String]
     # What a class or module itself is an object of.
     CLASSES = %w[::Module ::Class].freeze #: Array[String]
+    # A class with its arguments, a class itself, and a value that has no type.
+    ONE = /\A(?:untyped|nil|::[A-Z]\w*(?:::[A-Z]\w*)*(?<of>\[(?:[^\[\]]|\g<of>)*\])?|singleton\(::[\w:]+\))\z/ #: Regexp
     NAME = %r{\A(?:[a-z_]\w*[?!]?|[-+*/%])\z} #: Regexp
     # A string that RBS writes as Ruby does.
     PLAIN = /\A[ !#-\[\]-~&&[^#]]*\z/ #: Regexp
@@ -89,6 +99,7 @@ module Sigfactory
       parameters = node.parameters
       body = node.body
       return nil unless parameters && body.is_a?(Prism::StatementsNode) && body.body.size == 1
+      return nil if returns?(parameters)
 
       chain = [] #: Array[Array[String]]
       call = body.body.first #: Prism::Node?
@@ -105,6 +116,17 @@ module Sigfactory
 
       Found.new(line: node.location.start_line, name: node.name.to_s, parameter: name.to_s, chain: chain)
     end
+
+    # Whether a default may end the def before its body.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.returns?(node) = node.is_a?(Prism::ReturnNode) || node.compact_child_nodes.any? { returns?(_1) }
+
+    # Whether a type, as a caller hands it, is that of objects of one class,
+    # or no type at all, which answers nothing.
+    # @rbs type: String
+    #: (String) -> bool
+    def self.one?(type) = Results.arms(type).size == 1 && type.match?(ONE)
 
     # The names of the locals a def reads or writes, a parameter's among
     # them, but for the places where the parameters stand.
@@ -166,7 +188,7 @@ module Sigfactory
     end
 
     # Whether a call of the chain may reach a method that does not say in its
-    # type what it gives. unsaid holds the classes with such a method, by
+    # type what it gives, or stand on more than one class. unsaid holds the classes with such a method, by
     # name. What stands after `to_s`, where each one gives a String, is
     # asked of String's own ancestors alone, and the first call of a value
     # that is no class of no class's own methods.
@@ -175,10 +197,12 @@ module Sigfactory
     # @rbs above: Array[String] -- String and its ancestors
     # @rbs text: bool -- whether each `to_s` gives a String
     # @rbs object: bool -- whether no caller hands the method a class
-    #: (Array[Array[String]], Hash[String, Set[String]], Array[String], text: bool, object: bool) -> bool
-    def self.unsaid?(chain, unsaid, above, text:, object:)
-      string = false
+    # @rbs string: bool -- whether each caller hands it a String
+    #: (Array[Array[String]], Hash[String, Set[String]], Array[String], text: bool, object: bool, ?string: bool) -> bool
+    def self.unsaid?(chain, unsaid, above, text:, object:, string: false)
       chain.each_with_index.any? do |step, at|
+        next true if at.positive? && !string
+
         name = step.first.to_s
         owners = unsaid.fetch(name, Set.new) #: Set[String]
         owners = owners & above if string

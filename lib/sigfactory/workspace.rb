@@ -4352,7 +4352,13 @@ module Sigfactory
       decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) unless plain?
       decisions = with_literals(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LITERAL_RESULTS"] == "1"
       decisions = with_same(decisions, methods, opened, texts, writer, facts, &hinted) if check
-      decisions = with_answers(decisions, methods, opened, called, texts, apart, writer, declaring, &hinted) if check && ENV["SIGFACTORY_ARGUMENT_ANSWERS"] == "1"
+      if check && ENV["SIGFACTORY_ARGUMENT_ANSWERS"] == "1"
+        again = lambda do |tried|
+          project.reread_signatures(write_wanted(writer.files_for(tried, hypotheses: @hypotheses)))
+          project.calls(typed)
+        end #: ^(Results::Decisions) -> Array[Parameters::Call]
+        decisions = with_answers(decisions, methods, opened, called, texts, apart, writer, declaring, again, &hinted)
+      end
       decisions = with_lost_keys(decisions, methods, opened, texts, &hinted) if check
       decisions = with_blocks(decisions, ruled, methods, opened.reject { in_blocks.include?("#{_1.path}:#{_1.line}") }, texts, writer, project, doubted | held_back, called, local_notes.notes, &hinted) if check
       decisions = steadied(decisions, methods, opened, called, texts, readers, declared, facts) if seen
@@ -4877,9 +4883,10 @@ module Sigfactory
     # @rbs apart: Hash[String, String] -- the app's other code
     # @rbs writer: Signatures::Writer
     # @rbs declaring: Array[String] -- the signatures' texts
+    # @rbs again: ^(Results::Decisions) -> Array[Parameters::Call] -- the calls with those decisions written
     # @rbs &check: (Results::Decisions) -> Array[Diagnostic]
-    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
-    def with_answers(decisions, methods, results, calls, texts, apart, writer, declaring, &check)
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[String, String], Signatures::Writer, Array[String], ^(Results::Decisions) -> Array[Parameters::Call]) { (Results::Decisions) -> Array[Diagnostic] } -> Results::Decisions
+    def with_answers(decisions, methods, results, calls, texts, apart, writer, declaring, again, &check)
       found = {} #: Hash[[String, Integer, String], ArgumentAnswers::Found]
       texts.each { |path, text| ArgumentAnswers.scan(text).each { found[[path, _1.line, _1.name]] = _1 } }
       return decisions if found.empty?
@@ -4895,10 +4902,16 @@ module Sigfactory
       decisions.methods.each { (unsaid[_1.name] ||= Set.new) << _1.owner if Signatures::Writer::GIVEN.include?(_1.type) }
       above = writer.above("String").map { "::#{_1.delete_prefix("::")}" }
       text = found.values.any? { |each| each.chain.any? { _1.first == "to_s" } } && Declarations.text?(declaring, :to_s)
+      # What a def of the rule calls on its argument may be another one, whose type is no more than a variable then.
+      found.each_value { |each| (unsaid[each.name] ||= Set.new) << "::Object" }
+      handed = ->(call) { [*call.arguments.map(&:last), *call.keywords.values] } #: ^(Parameters::Call) -> Array[String]
+      many = mixed_callers(calls)
+      asked = calls.flat_map(&:reached).to_set
+      strings = calls.reject { |call| handed.call(call).all? { %w[untyped ::String].include?(_1) } }.flat_map(&:reached).to_set
       # The methods that some caller hands a class, or a value of a type that may be one.
       objects = {} #: Hash[String, bool]
       plain = ->(type) { Results.arms(type).all? { |arm| %w[untyped nil].include?(arm) || (arm.match?(/\A::[A-Z][\w:]*(?:\[.*\])?\z/) && !%w[::Object ::BasicObject].include?(arm) && objects.fetch(arm) { objects[arm] = (writer.above(arm[/[A-Z][\w:]*/].to_s) & %w[Module Class]).none? }) } } #: ^(String) -> bool
-      classes = calls.reject { |call| call.spread.nil? && [*call.arguments.map(&:last), *call.keywords.values].all?(&plain) }.flat_map(&:reached).to_set
+      classes = calls.reject { |call| call.spread.nil? && handed.call(call).all?(&plain) }.flat_map(&:reached).to_set
       definitions = Redefined.definitions(texts.merge(apart))
       ahead = found.values.flat_map { |each| each.chain.map { _1.first.to_s } }.uniq.select { |name| definitions.any? { answers_ahead?(_1, name, writer) } }.to_set
       rows = results.uniq { [_1.path, _1.line, _1.owner, _1.name, _1.singleton] }.filter_map do |row|
@@ -4909,7 +4922,10 @@ module Sigfactory
         next if writer.library_above?(key[0].delete_prefix("::"), row.singleton, row.name)
 
         next if each.chain.any? { ahead.include?(_1.first.to_s) }
-        next if ArgumentAnswers.unsaid?(each.chain, unsaid, above, text: text, object: !classes.include?("#{key[0]}#{row.singleton ? "." : "#"}#{row.name}"))
+        reached = "#{key[0]}#{row.singleton ? "." : "#"}#{row.name}"
+        # With no caller to see, one of another project may hand it anything.
+        next if many.include?(reached) || !asked.include?(reached)
+        next if ArgumentAnswers.unsaid?(each.chain, unsaid, above, text: text, object: !classes.include?(reached), string: !strings.include?(reached))
 
         ArgumentAnswers::Row.new(owner: key[0], name: row.name, singleton: row.singleton, parameter: each.parameter, chain: each.chain)
       end
@@ -4926,8 +4942,27 @@ module Sigfactory
         places = given.to_set { [_1.owner, _1.method, _1.parameter] }
         tried.with(parameters: tried.parameters.reject { places.include?([_1.owner, _1.method, _1.parameter]) } + given, answers: kept)
       end #: ^(Results::Decisions) -> Results::Decisions
-      left = rows.map { NewLines::Written.new(owner: _1.owner, name: _1.name, singleton: _1.singleton, type: ArgumentAnswers::TYPE, values: []) }
-      whole.call(without_new_lines(decisions, left, scopes) { check.call(whole.call(_1)) })
+      # A value with no type may get one from this very rule, so the callers
+      # are asked again with what it wrote.
+      loop do
+        left = rows.map { NewLines::Written.new(owner: _1.owner, name: _1.name, singleton: _1.singleton, type: ArgumentAnswers::TYPE, values: []) }
+        tried = whole.call(without_new_lines(decisions, left, scopes) { check.call(whole.call(_1)) })
+        return tried if tried.answers.empty?
+
+        many = mixed_callers(again.call(tried))
+        lost = tried.answers.select { many.include?("#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}") }
+        return tried if lost.empty?
+
+        rows -= lost
+      end
+    end
+
+    # The methods that a call hands a value of more than one class, or one
+    # that the text does not spell.
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> Set[String]
+    def mixed_callers(calls)
+      calls.reject { |call| call.spread.nil? && [*call.arguments.map(&:last), *call.keywords.values].all? { ArgumentAnswers.one?(_1) } }.flat_map(&:reached).to_set
     end
 
     # Whether a definition of the app's may answer a method of the name
