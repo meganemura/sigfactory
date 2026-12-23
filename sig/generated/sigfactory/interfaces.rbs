@@ -26,9 +26,8 @@ module Sigfactory
     # What was decided for one parameter of a method ("self.x" for a class
     # method). asks holds the names of the methods it needs, and passes the
     # values the body takes beside them ("nil", "false"). A parameter with
-    # no interface has an empty asks and the reason. object says that
-    # the body also calls what every object answers, such as nil?, so the
-    # type is Object as well. path and line say where the def is.
+    # no interface has an empty asks and the reason. body says how the body
+    # reads it (BODIES). path and line say where the def is.
     class Decision < Data
       attr_reader owner(): String
 
@@ -40,7 +39,7 @@ module Sigfactory
 
       attr_reader passes(): Array[String]
 
-      attr_reader object(): bool
+      attr_reader body(): String
 
       attr_reader path(): String
 
@@ -48,13 +47,27 @@ module Sigfactory
 
       attr_reader reason(): String?
 
-      def self.new: (String owner, String method, String parameter, Array[String] asks, Array[String] passes, bool object, String path, Integer line, String? reason) -> instance
-                  | (owner: String, method: String, parameter: String, asks: Array[String], passes: Array[String], object: bool, path: String, line: Integer, reason: String?) -> instance
+      def self.new: (String owner, String method, String parameter, Array[String] asks, Array[String] passes, String body, String path, Integer line, String? reason) -> instance
+                  | (owner: String, method: String, parameter: String, asks: Array[String], passes: Array[String], body: String, path: String, line: Integer, reason: String?) -> instance
 
-      def self.members: () -> [ :owner, :method, :parameter, :asks, :passes, :object, :path, :line, :reason ]
+      def self.members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :path, :line, :reason ]
 
-      def members: () -> [ :owner, :method, :parameter, :asks, :passes, :object, :path, :line, :reason ]
+      def members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :path, :line, :reason ]
     end
+
+    # How a body reads its parameter: by the interface; by that and Object,
+    # where it also calls what every object answers; or untyped, where it asks
+    # for more on some ways. A type cannot say on which way a body asks, so
+    # such a method gets an overload that takes anything (OPEN).
+    BODIES: Array[String]
+
+    # The block of that overload. The checkers give a body the union of what
+    # the overloads take, and a caller the first overload that its arguments
+    # fit. No block that returns is of this type, so a caller is held to the
+    # interface. The alias of bot says so where the signature is read.
+    ALONE: String
+
+    OPEN: String
 
     # A decision with an interface, while the callers are asked. key names
     # its method as the checker names what a call reaches, and last is the
@@ -124,6 +137,9 @@ module Sigfactory
     # The checker's words for an argument that a parameter does not take.
     REFUSED: Regexp
 
+    # Its words for a method that a value has not.
+    MISSING: Regexp
+
     # The interface that each set of methods gets. Two sets that would be
     # spelled alike are told apart by a number.
     # @rbs decisions: Array[Decision]
@@ -143,8 +159,9 @@ module Sigfactory
     # The RBS file of the interfaces, nil where there is none. `(?)` takes
     # any arguments and any block: what the body passes is not claimed.
     # @rbs names: Hash[Array[String], String]
-    # : (Hash[Array[String], String]) -> String?
-    def self.declarations: (Hash[Array[String], String]) -> String?
+    # @rbs opened: bool -- whether some method has the overload for its body
+    # : (Hash[Array[String], String], opened: bool) -> String?
+    def self.declarations: (Hash[Array[String], String], opened: bool) -> String?
 
     # @rbs name: String
     # : (String) -> String
@@ -253,27 +270,32 @@ module Sigfactory
       def members: () -> [ :path, :line, :column, :message, :gone, :plain ]
     end
 
-    # The rows that the lines take away, each with the reason, and nil for a
-    # row whose body may be read well once its type is Object too (settle). A line stays,
-    # and its rows with it, only where it says that a call passes a value
-    # that surely has not a method which the body calls on it first.
+    BODY_ALONE: String
+
+    # The rows that the lines take away, each with the reason, and the ones
+    # whose body reads the parameter in another way, each with that way
+    # (BODIES). A line stays, and its rows with it, only where it says that a
+    # call passes a value that surely has not a method which the body calls
+    # on it first.
     # @rbs rows: Array[Row]
     # @rbs lines: Array[Line]
     # @rbs calls: Array[Parameters::Call]
     # @rbs doubted: Set[[String, Integer]]
     # @rbs texts: Hash[String, String]
     # @rbs makes: Set[String]
+    # @rbs everyone: ^(String) -> bool -- whether every object answers the name
     # @rbs may: ^(String arm, String name) -> bool -- whether a value of the arm may answer the name in a way that no signature shows
     # @rbs own: ^(String) -> bool -- whether the app defines the class or module
-    # : (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], makes: Set[String], may: ^(String, String) -> bool, own: ^(String) -> bool) -> Hash[Row, String?]
-    def self.refuted: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[ String, Integer ]], texts: Hash[String, String], makes: Set[String], may: ^(String, String) -> bool, own: ^(String) -> bool) -> Hash[Row, String?]
+    # : (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[String, Integer]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool) -> [Hash[Row, String], Hash[Row, String]]
+    def self.refuted: (Array[Row], Array[Line], calls: Array[Parameters::Call], doubted: Set[[ String, Integer ]], texts: Hash[String, String], makes: Set[String], everyone: ^(String) -> bool, may: ^(String, String) -> bool, own: ^(String) -> bool) -> [ Hash[Row, String], Hash[Row, String] ]
 
     # The rows to ask the checker about next, and the decisions on those that
     # it took away.
     # @rbs rows: Array[Row]
-    # @rbs gone: Hash[Row, String?] -- what refuted gives
-    # : (Array[Row], Hash[Row, String?]) -> [Array[Row], Array[Decision]]
-    def self.settle: (Array[Row], Hash[Row, String?]) -> [ Array[Row], Array[Decision] ]
+    # @rbs gone: Hash[Row, String] -- what refuted gives
+    # @rbs looser: Hash[Row, String]
+    # : (Array[Row], Hash[Row, String], Hash[Row, String]) -> [Array[Row], Array[Decision]]
+    def self.settle: (Array[Row], Hash[Row, String], Hash[Row, String]) -> [ Array[Row], Array[Decision] ]
 
     # Ruby's own new, as the checker names it for a class with no other.
     NEW: String

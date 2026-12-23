@@ -3054,10 +3054,10 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         # Where sigfactory's check says nothing, it knows more of the code.
         places = lines.to_a.to_set { [_1.path, _1.line, _1.column] }
         lines = lines.to_a + plain.to_a.reject { places.include?([_1.path, _1.line, _1.column]) }.map { _1.with(plain: true) }
-        gone = Interfaces.refuted(rows, lines, calls:, doubted:, texts:, makes: known.makes, may:, own: ->(name) { writer.own?(name) })
-        break if gone.empty?
+        gone, looser = Interfaces.refuted(rows, lines, calls:, doubted:, texts:, makes: known.makes, everyone: known.everyone, may:, own: ->(name) { writer.own?(name) })
+        break if gone.empty? && looser.empty?
 
-        rows, taken = Interfaces.settle(rows, gone)
+        rows, taken = Interfaces.settle(rows, gone, looser)
         refused.concat(taken)
       end
       rows.map(&:decision) + refused
@@ -3221,7 +3221,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         end,
         interfaces: found.fetch("interfaces", []).map do
           Interfaces::Decision.new(owner: _1.fetch("owner"), method: _1.fetch("method"), parameter: _1.fetch("parameter"), asks: _1.fetch("asks"), passes: _1.fetch("passes"),
-                                   object: _1.fetch("object"), path: _1.fetch("path"), line: _1.fetch("line"), reason: _1["reason"])
+                                   body: _1.fetch("body"), path: _1.fetch("path"), line: _1.fetch("line"), reason: _1["reason"])
         end
       )
     rescue JSON::ParserError, KeyError, NoMethodError, TypeError

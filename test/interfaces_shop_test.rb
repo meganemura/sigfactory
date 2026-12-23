@@ -118,12 +118,17 @@ class InterfacesShopTest < Minitest::Test
         # pass nil, of some, which asks only on one way, and of saved, which
         # takes the exception. note hands its value to an initialize, and
         # card to a new that never runs one. signed asks in a block that runs
-        # once. titled asks for a title on one way, which plain Steep refuses
-        # on an interface without it.
+        # once. titled asks for a title on one way, so an overload that no caller
+        # fits lets its body.
         assert_equal({ "card" => "untyped person", "closing" => "::Sigfactory::_Needs_name person", "guess" => "untyped person", "heading" => "::Sigfactory::_Needs_name person",
-                       "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "saved" => "untyped person", "signed" => "::Sigfactory::_Needs_name person", "some" => "untyped person, untyped short", "titled" => "untyped person, untyped long",
+                       "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "saved" => "untyped person", "signed" => "::Sigfactory::_Needs_name person", "some" => "untyped person, untyped short", "titled" => "::Sigfactory::_Needs_name person, untyped long",
                        "words" => "::Sigfactory::_Needs_strip_and_upcase text" }, greeting(dir))
         needs = File.read(File.join(dir, "sig/sigfactory/_needs.rbs"))
+        assert_includes File.read(File.join(dir, "sig/sigfactory/greeting.rbs")), <<~RBS.gsub(/^/, "  ")
+          def titled: (::Sigfactory::_Needs_name person, untyped long) ?{ (?) -> untyped } -> untyped
+                    | (untyped person, untyped long) { (?) -> ::Sigfactory::for_the_body_alone } -> untyped
+        RBS
+        assert_includes needs, "  type for_the_body_alone = bot\n"
         assert_includes needs, "  interface _Needs_strip_and_upcase\n    def strip: (?) -> untyped\n    def upcase: (?) -> untyped\n  end\n"
 
         _status, after, = Shop.sigfactory(dir, "check", "--no-baseline")
@@ -137,12 +142,12 @@ class InterfacesShopTest < Minitest::Test
         assert_empty said.map(&:message).grep(/stopped/)
         assert_equal [["app/models/greeting_start.rb", 4]], said.select { _1.message.include?("_Needs_") }.map { [_1.path, _1.line] }
 
-        rows = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::RESULTS))).fetch("interfaces").select { _1.fetch("owner") == "::Greeting" }.to_h { [_1.fetch("method"), _1] }
+        rows = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::RESULTS))).fetch("interfaces").select { _1.fetch("owner") == "::Greeting" && _1.fetch("parameter") != "long" }.to_h { [_1.fetch("method"), _1] }
         assert_equal ["name"], rows.fetch("heading").fetch("asks")
         assert_equal ["nil"], rows.fetch("opening").fetch("passes")
         assert_equal "the value passed at app/models/greeting_start.rb:10 may have what the body asks for, though its type does not show it", rows.fetch("guess").fetch("reason")
         assert_equal "no method is called on it on every way through the body", rows.fetch("saved").fetch("reason")
-        assert_match(%r{\Athe body also uses it, at app/models/greeting.rb:\d+, in a way}, rows.fetch("titled").fetch("reason"))
+        assert_equal %w[interface object untyped], %w[heading opening titled].map { rows.fetch(_1).fetch("body") }
       end
 
       # The switch is part of the key of what is kept, so turning it off

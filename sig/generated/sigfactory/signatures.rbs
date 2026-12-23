@@ -714,7 +714,7 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      @late: Hash[String, Array[[ Regexp, String ]]]
+      @resting: Array[[ String, Contracts::Contract ]]
 
       @ahead_answers: Hash[[ Array[String], String ], String?]
 
@@ -723,6 +723,8 @@ module Sigfactory
       @ahead: Hash[String, Array[[ Regexp, String ]]]
 
       @written: Hash[String, String]
+
+      @opened: Hash[[ String, String ], Array[String]]
 
       @needs: Hash[Array[String], String]
 
@@ -763,8 +765,6 @@ module Sigfactory
       @endpoint_names: Array[String]?
 
       @relation_names: Array[String]?
-
-      @resting: Array[[ String, Contracts::Contract ]]
 
       @shipped_contract_names: Set[[ String, String ]]?
 
@@ -813,6 +813,8 @@ module Sigfactory
       @hypotheses: Array[String]
 
       @module_calls: Hash[String, Array[String]?]?
+
+      @late: Hash[String, Array[[ Regexp, String ]]]
 
       attr_reader files: Hash[String, String]
 
@@ -1304,6 +1306,13 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> Hash[String, String]
       def parameter_types: (String, Facts::Method) -> Hash[String, String]
+
+      # The types of the overload that lets the body read a parameter
+      # untyped (Interfaces::OPEN), nil where the method needs none.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> Hash[String, String]?
+      def opened_types: (String, Facts::Method) -> Hash[String, String]?
 
       # Notes a method of a class or module of the app's own whose parameters
       # the calls may type: a private instance method, or an initialize.

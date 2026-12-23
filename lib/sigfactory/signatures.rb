@@ -1160,6 +1160,7 @@ module Sigfactory
       # @rbs @answered_names: Hash[String, Array[[String, String]]]
       # @rbs @guard_types: Hash[String, String]
       # @rbs @needs: Hash[Array[String], String]
+      # @rbs @opened: Hash[[String, String], Array[String]]
       # @rbs @written: Hash[String, String]
       # @rbs @ahead: Hash[String, Array[[Regexp, String]]]
       # @rbs @routed: Set[String]
@@ -1428,6 +1429,7 @@ module Sigfactory
       #: (Array[Interfaces::Decision]) -> void
       def needing(decisions)
         @needs = Interfaces.names(decisions) #: Hash[Array[String], String]
+        @opened = decisions.select { _1.body == Interfaces::BODIES.last }.group_by { [_1.owner, _1.method] }.transform_values { |rows| rows.map(&:parameter) } #: Hash[[String, String], Array[String]]
         decisions.each do |decision|
           type = Interfaces.type(decision, @needs) or next
           (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] ||= type
@@ -2126,6 +2128,16 @@ module Sigfactory
       def parameter_types(owner, method)
         none = {} #: Hash[String, String]
         @parameters.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], none)
+      end
+
+      # The types of the overload that lets the body read a parameter
+      # untyped (Interfaces::OPEN), nil where the method needs none.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      #: (String, Facts::Method) -> Hash[String, String]?
+      def opened_types(owner, method)
+        opened = @opened.fetch(["::#{owner}", method.singleton ? "self.#{method.name}" : method.name], nil)
+        parameter_types(owner, method).except(*opened) if opened
       end
 
       # Notes a method of a class or module of the app's own whose parameters
@@ -4001,7 +4013,7 @@ module Sigfactory
         (options = config_options) && (texts[Signatures.path_of(CONFIGURATION)] ||= []) << options
         (views = view_classes) && texts[VIEWS_PATH] = [views]
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
-        (needs = Interfaces.declarations(@needs || {})) && texts[NEEDS_PATH] = [needs]
+        (needs = Interfaces.declarations(@needs || {}, opened: !@opened.empty?)) && texts[NEEDS_PATH] = [needs]
         (object = application_object) && texts[APPLICATION_OBJECT_PATH] = [object]
         (endpoints = endpoint_classes) && texts[ENDPOINTS_PATH] = [endpoints]
         (parameters = route_parameter_classes) && texts[ROUTE_PARAMETERS_PATH] = [parameters]
@@ -4920,6 +4932,8 @@ module Sigfactory
           @writer.from_calls(@name, method) if own
           result = initialize ? "void" : @writer.result_type(@name, method) || "untyped"
           written = "#{head}#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block} -> #{result}"
+          opened = @writer.opened_types(@name, method)
+          written += "\n#{" " * (head.size - 2)}| #{Signatures.parameters(method.parameters, types: opened)} #{Interfaces::OPEN} -> #{result}" if opened
           written = Signatures.pure(written) if visibility.empty? && @writer.pure_result?(@name, method)
           own ? "#{@writer.delegate_link(@name, method)}#{@writer.hypotheses_of(@name, method)}#{written}" : written
         end

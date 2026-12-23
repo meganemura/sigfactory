@@ -9,8 +9,8 @@ require "sigfactory/parameters"
 class InterfacesTest < Minitest::Test
   Interfaces = Sigfactory::Interfaces
 
-  def decision(asks, passes: [], line: 1, object: false)
-    Interfaces::Decision.new(owner: "::Q", method: "m", parameter: "x", asks:, passes:, object:, path: "q.rb", line:, reason: nil)
+  def decision(asks, passes: [], line: 1, body: "interface")
+    Interfaces::Decision.new(owner: "::Q", method: "m", parameter: "x", asks:, passes:, body:, path: "q.rb", line:, reason: nil)
   end
 
   def test_an_interface_is_named_after_its_methods
@@ -25,17 +25,19 @@ class InterfacesTest < Minitest::Test
     types = [[], ["nil"], ["false"], %w[nil false]].map { Interfaces.type(decision(["name"], passes: _1), names) }
     assert_equal ["::Sigfactory::_Needs_name", "::Sigfactory::_Needs_name?", "(::Sigfactory::_Needs_name | false)", "(::Sigfactory::_Needs_name | false)?"], types
     # The body also calls what every object answers.
-    assert_equal "(::Sigfactory::_Needs_name & ::Object)?", Interfaces.type(decision(["name"], passes: ["nil"], object: true), names)
+    assert_equal "(::Sigfactory::_Needs_name & ::Object)?", Interfaces.type(decision(["name"], passes: ["nil"], body: "object"), names)
     assert_nil Interfaces.type(decision([]), names)
   end
 
   # Whatever the methods are called, rbs reads the file.
   def test_every_name_is_written_as_rbs_reads_it
     asks = %w[[] []= + -@ =~ self class def name= empty? save! end !]
-    text = Interfaces.declarations(Interfaces.names([decision(asks)]))
+    text = Interfaces.declarations(Interfaces.names([decision(asks)]), opened: false)
     _, _, declarations = RBS::Parser.parse_signature(text)
     assert_equal asks, declarations.first.members.first.members.map { _1.name.to_s }
-    assert_nil Interfaces.declarations({})
+    assert_nil Interfaces.declarations({}, opened: false)
+    _, _, declarations = RBS::Parser.parse_signature(Interfaces.declarations(Interfaces.names([decision(asks)]), opened: true))
+    assert_equal ["for_the_body_alone", asks.size], declarations.first.members.then { |type, needs| [type.name.to_s, needs.members.size] }
   end
 
   CALLER = <<~RUBY
@@ -68,21 +70,23 @@ class InterfacesTest < Minitest::Test
     end
   RUBY
 
-  def row(asks: ["name"], first: asks, later: false, object: true)
-    Interfaces::Row.new(decision: decision(asks, line: 20, object:), key: "::Q#m", last: 25, first:, later:)
+  def row(asks: ["name"], first: asks, later: false, body: "interface")
+    Interfaces::Row.new(decision: decision(asks, line: 20, body:), key: "::Q#m", last: 25, first:, later:)
   end
 
   def call(line, name = "m", *reached)
     Sigfactory::Parameters::Call.new(path: "c.rb", line:, name:, kind: "typed", receiver: nil, receiver_type: nil, reached: reached.empty? ? ["::Q#m"] : reached, arguments: [], keywords: {}, spread: nil)
   end
 
-  # The reason that a line of the checker gives to take the row away.
+  # The reason that a line of the checker gives to take the row away, or how
+  # its body reads the parameter from then on.
   def refuted(line:, column: 4, message: refusal, row: self.row, gone: false, plain: false, path: "c.rb", doubted: Set.new, answers: [])
     calls = [2, 4, 8, 9, 10, 13, 14, 15, 16, 18, 19, 22, 24, 25, 26].flat_map { [call(_1), call(_1).with(path: "test/c.rb")] }
     calls += [call(13, "each", "::Array#each"), call(14, "later", "::Q#later"), call(15, "first", "::Array#first"), call(16, "owner", "::Q#owner"),
               call(19, "each", "::Array#each"), call(23, "first", "::Array#first"), call(26, "step", "::Gem#step")]
     lines = [Interfaces::Line.new(path:, line:, column:, message:, gone:, plain:)]
-    Interfaces.refuted([row], lines, calls:, doubted:, texts: { "c.rb" => CALLER, "q.rb" => "", "test/c.rb" => CALLER }, makes: Set.new, may: ->(arm, name) { answers.include?([arm, name]) }, own: ->(name) { name == "Q" })[row]
+    gone, looser = Interfaces.refuted([row], lines, calls:, doubted:, texts: { "c.rb" => CALLER, "q.rb" => "", "test/c.rb" => CALLER }, makes: Set.new, everyone: ->(name) { name == "nil?" }, may: ->(arm, name) { answers.include?([arm, name]) }, own: ->(name) { name == "Q" })
+    gone[row] || looser[row]
   end
 
   def refusal(type = "::Integer", taken = "::Sigfactory::_Needs_name") = "Cannot pass a value of type `#{type}` as an argument of type `#{taken}`"
@@ -123,24 +127,36 @@ class InterfacesTest < Minitest::Test
     [[15, 4], [19, 23], [24, 4]].each { |line, column| assert_match(/\Athe value passed at c.rb:#{line} /, refuted(line:, column:)) }
     # An iterator by its name alone, which a library's class may define.
     assert_match(/\Athe value passed at c.rb:26 /, refuted(line: 26, column: 14))
-    # What the body makes of it, or the caller, is read in another way.
+    # The caller is read in another way.
     other = "The method cannot be called"
-    assert_equal "the checker reads q.rb:22 in another way with it", refuted(path: "q.rb", line: 22, message: other)
     assert_equal "the checker reads c.rb:2 in another way with it", refuted(line: 2, message: other)
     assert_equal "the checker reads c.rb:2 in another way with it", refuted(line: 2, gone: true)
-    # The body asks for more on some way, or hands it to who asks for more.
-    more = "the body also uses it, at q.rb:22, in a way that the methods it always calls do not show"
-    assert_equal more, refuted(path: "q.rb", line: 22, message: "Type `::Sigfactory::_Needs_name` does not have method `size`")
-    assert_equal more, refuted(path: "q.rb", line: 22, message: refusal("::Sigfactory::_Needs_name", "::Sigfactory::_Needs_size"))
-    # It is read with Object beside the interface first.
-    size = "Type `::Sigfactory::_Needs_name` does not have method `size`"
-    first = row(object: false)
-    assert_nil refuted(path: "q.rb", line: 22, message: size, row: first)
-    assert_equal [[first.with(decision: first.decision.with(object: true))], []], Interfaces.settle([first], { first => nil })
-    assert_equal [[], [first.decision.with(asks: [], reason: "why")]], Interfaces.settle([first], { first => "why" })
-    assert_equal [[first], []], Interfaces.settle([first], {})
     # A line that no row is near takes them all.
     assert_equal "the checker reads q.rb:1 in another way with it", refuted(path: "q.rb", line: 1, message: other)
+  end
+
+  # The body asks for more on some way, hands it to who asks for more, or is
+  # read in another way: it reads the parameter with less said of it.
+  def test_a_line_in_the_body_changes_how_the_body_reads
+    size, null = %w[size nil?].map { "Type `::Sigfactory::_Needs_name` does not have method `#{_1}`" }
+    handed = refusal("::Sigfactory::_Needs_name", "::Sigfactory::_Needs_size")
+    assert_equal "object", refuted(path: "q.rb", line: 22, message: null)
+    [size, handed, "The method cannot be called"].each { assert_equal "untyped", refuted(path: "q.rb", line: 22, message: _1), _1 }
+    assert_equal "untyped", refuted(path: "q.rb", line: 22, message: size, row: row(body: "object"))
+    # Nothing in the body comes from it once it is untyped there.
+    assert_equal "the checker reads q.rb:22 in another way with it", refuted(path: "q.rb", line: 22, message: "The method cannot be called", row: row(body: "untyped"))
+    lines = [size, null].map { Interfaces::Line.new(path: "q.rb", line: 22, column: 4, message: _1, gone: false, plain: false) }
+    [lines, lines.reverse].each do |each|
+      found = Interfaces.refuted([row], each, calls: [], doubted: Set.new, texts: { "q.rb" => "" }, makes: Set.new, everyone: ->(name) { name == "nil?" }, may: nil, own: nil)
+      assert_equal [{}, { row => "untyped" }], found
+    end
+  end
+
+  def test_the_rows_to_ask_about_next
+    first = row
+    assert_equal [[first.with(decision: first.decision.with(body: "object"))], []], Interfaces.settle([first], {}, { first => "object" })
+    assert_equal [[], [first.decision.with(asks: [], reason: "why")]], Interfaces.settle([first], { first => "why" }, { first => "object" })
+    assert_equal [[first], []], Interfaces.settle([first], {}, {})
   end
 
   def around(text, line, column) = Interfaces::Around.of(text, line, column) { false }.then { [_1.starts, _1.guarded] }
