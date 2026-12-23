@@ -11,6 +11,7 @@ What a call that hands a job to its queue gives: `ImportJob.perform_later(import
 `false` is no rare case: a `before_enqueue` callback that halts and an adapter that raises `ActiveJob::EnqueueError` both give it.
 The arguments stay `untyped`.
 Each type is closed over the methods its body calls (`closed: true`): where a job class answers `enqueue` or `job_or_instantiate` with a def of its own, the type is withheld with the place.
+It also asks that Ruby's own `new` makes each job (`makes:`): where a job class or a module of the app's answers `new`, `perform_later` would hand over whatever that gives, so no job class gets the type.
 
 ## What it stands on
 
@@ -20,7 +21,6 @@ Each type is closed over the methods its body calls (`closed: true`): where a jo
 
 ## What it assumes
 
-- A job class answers `new` with Ruby's own.
 - No code of the app makes an `ActiveJob::ConfiguredJob` for a class that is no job.
 
 ## What Lean proves

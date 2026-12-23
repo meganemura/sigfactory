@@ -40,8 +40,7 @@ module Contracts
       free: "it holds the job until the transaction commits and marks it as enqueued, so the call gives the job"
     at_run_time "@job_class of a configured job", free: "set gives each configured job the class it was called on, and the type names the class of every job, ActiveJob::Base"
     observed_by "enqueued_jobs_conformance"
-    assumes "a job class answers new with Ruby's own, so it makes a job of the class",
-      "no code of the app makes an ActiveJob::ConfiguredJob for a class that is no job"
+    assumes "no code of the app makes an ActiveJob::ConfiguredJob for a class that is no job"
 
     OPTIONS = "(?untyped options)"
     BLOCK = "?{ (%s) -> untyped }"
@@ -52,13 +51,17 @@ module Contracts
     INSTANTIATE = "ActiveJob::Enqueuing::ClassMethods#job_or_instantiate"
 
     # A job class that answers one of the names in calls: with a def of
-    # its own can give any value, so each type is closed over them.
+    # its own can give any value, so each type is closed over them. One that
+    # answers new gives any object to the queue, so Ruby's own must make
+    # each job (makes:).
+    JOB = "ActiveJob::Base"
     gives ON_A_JOB, ENQUEUE, by: [ON_A_JOB], closed: true
     gives "ActiveJob::Enqueuing::ClassMethods#perform_later", LATER, by: ["ActiveJob::Enqueuing::ClassMethods#perform_later", INSTANTIATE, ON_A_JOB],
-      calls: [INSTANTIATE, ON_A_JOB], closed: true
-    gives "ActiveJob::Core::ClassMethods#set", "#{OPTIONS} -> ::ActiveJob::ConfiguredJob", by: ["ActiveJob::Core::ClassMethods#set"], closed: true
+      calls: [INSTANTIATE, ON_A_JOB], closed: true, makes: JOB
+    gives "ActiveJob::Core::ClassMethods#set", "#{OPTIONS} -> ::ActiveJob::ConfiguredJob", by: ["ActiveJob::Core::ClassMethods#set"], closed: true,
+      makes: "ActiveJob::ConfiguredJob"
     gives "ActiveJob::ConfiguredJob#perform_later", CONFIGURED, by: ["ActiveJob::ConfiguredJob#perform_later", "ActiveJob::ConfiguredJob#initialize", ON_A_JOB],
-      calls: [ON_A_JOB], closed: true
+      calls: [ON_A_JOB], closed: true, makes: JOB
 
     # What each call gave, by how the job fared: the job itself, or false.
     ENDINGS = { "taken" => "job", "refused" => "false", "halted" => "false", "held" => "job", "given" => "job",

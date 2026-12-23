@@ -62,14 +62,17 @@
           "calls": [
             "ActiveJob::Enqueuing#enqueue"
           ],
-          "closed": true
+          "closed": true,
+          "makes": [
+            "ActiveJob::Base"
+          ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "a job class answers new with Ruby's own, so it makes a job of the class",
-        "no code of the app makes an ActiveJob::ConfiguredJob for a class that is no job"
+        "no code of the app makes an ActiveJob::ConfiguredJob for a class that is no job",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -117,14 +120,17 @@
           "registry": null,
           "partial": false,
           "calls": [],
-          "closed": true
+          "closed": true,
+          "makes": [
+            "ActiveJob::ConfiguredJob"
+          ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "a job class answers new with Ruby's own, so it makes a job of the class",
-        "no code of the app makes an ActiveJob::ConfiguredJob for a class that is no job"
+        "no code of the app makes an ActiveJob::ConfiguredJob for a class that is no job",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],
@@ -178,7 +184,6 @@
       "guards": [],
       "answered": [],
       "assumed": [
-        "a job class answers new with Ruby's own, so it makes a job of the class",
         "no code of the app makes an ActiveJob::ConfiguredJob for a class that is no job"
       ],
       "string_ids": false,
@@ -253,14 +258,17 @@
             "ActiveJob::Enqueuing::ClassMethods#job_or_instantiate",
             "ActiveJob::Enqueuing#enqueue"
           ],
-          "closed": true
+          "closed": true,
+          "makes": [
+            "ActiveJob::Base"
+          ]
         }
       ],
       "guards": [],
       "answered": [],
       "assumed": [
-        "a job class answers new with Ruby's own, so it makes a job of the class",
-        "no code of the app makes an ActiveJob::ConfiguredJob for a class that is no job"
+        "no code of the app makes an ActiveJob::ConfiguredJob for a class that is no job",
+        "library values: no code replaces a value that a library holds in a way that hides the name of what it writes, such as a method name, a variable name, or a string of code that is put together at run time or handed on to the file that writes it, or a class reached without its constant"
       ],
       "string_ids": false,
       "forwards": [],

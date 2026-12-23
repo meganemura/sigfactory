@@ -1281,7 +1281,9 @@ module Sigfactory
       inventory = Redefined.definitions(texts) unless closed.empty? || late.values.all?
       lines = closed.empty? ? {} : ancestries(facts, texts) #: Hash[String, Set[String]]
       closed.each do |member|
-        names = [member.name, *member.calls.map { _1.split("#", 2).last.to_s }].uniq
+        # A made object comes from its class's new, which a text may answer
+        # on one class or object after the boot.
+        names = [member.name, *member.calls.map { _1.split("#", 2).last.to_s }, *("new" if member.makes.any?)].uniq
         held = [member.owner, *member.calls.map { _1.split("#", 2).first.to_s }].uniq
         instance = !member.owner.include?(Signatures::SINGLETON) && member.calls.none? { _1.include?(Signatures::SINGLETON) }
         in_sight = resting.include?(member.method_name)
@@ -1293,7 +1295,10 @@ module Sigfactory
       found.merge!(ahead_of_routes(whole, facts))
       graphql_uses(every, uncompiled, facts, boot, mixed).each { |name, place| found[name] ||= place }
       typed.reject { _1.makes.empty? }.each do |member|
-        { member.method_name => member.name, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
+        # The name of a closed member is answered_ahead's to read, which
+        # knows what each call that spells it does.
+        own = member.closed ? {} : { member.method_name => member.name } #: Hash[String, String]
+        { **own, **member.makes.to_h { ["#{Contracts.factory(_1)}#new", _1] } }.each do |key, name|
           place = ClosedWorld.spelled(every.merge(uncompiled), name)
           found[key] ||= place if place
         end

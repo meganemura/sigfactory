@@ -998,8 +998,37 @@ module Sigfactory
       # writes on the abstract adapter.
       OWNERS: Hash[Symbol, String]
 
+      # The methods between them: Rails 8.2 hands a statement over as a
+      # QueryIntent, and the versions before it do not have that class.
+      EXECUTED: Hash[Symbol, String]
+
+      # The body of exec_update and of exec_delete. A premise on them would
+      # refuse Rails 8.2, which keeps both, deprecated and called by no
+      # update or delete, so their text is held here, where the path the
+      # app has is known.
+      COUNTING: String
+
+      INTENDED: Hash[Symbol, String]
+
+      # The methods of a QueryIntent on the way, which its own class answers.
+      INTENT: String
+
+      INTENT_METHODS: Array[Symbol]
+
       # : () -> bool
       def self.sqlite?: () -> bool
+
+      # Whether a def of the running app is the one line COUNTING.
+      # @rbs method: UnboundMethod
+      # : (UnboundMethod) -> bool
+      def self.counting?: (UnboundMethod) -> bool
+
+      # The name of the module whose def answers a method on the objects of
+      # a class, nil where none does.
+      # @rbs klass: untyped
+      # @rbs name: Symbol
+      # : (untyped, Symbol) -> String?
+      def self.answerer: (untyped, Symbol) -> String?
     end
 
     # What a migration's connection is, where the booted app settles it.

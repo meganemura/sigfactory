@@ -1,2 +1,6 @@
 - An app that loads its models while it boots keeps the types of its enums and scopes. A new Rails app loads all of them then in the test environment where `CI` is set, so `sigfactory` on CI left each enum's readers and scopes untyped, and wrote other facts than on a developer's machine. sigfactory now records enums, scopes, and `delegate_missing_to` from the start of the process.
 - A scope that calls a scope an enum makes, as `scope :open_bots, -> { active.where(role: :bot) }` calls `active`, is typed as the model's relation. It was untyped.
+- The calls that hand a job to its queue have types with inference on: `ImportJob.perform_later(import)` gives `::ImportJob | false`, `enqueue` on a job gives `self | false`, and `ImportJob.set(wait: 1.hour)` gives an `ActiveJob::ConfiguredJob`. Where a job class answers `new`, `enqueue`, or `job_or_instantiate` itself, they stay untyped.
+- `update_all` and `delete_all` give an Integer on Rails 8.2 too, and on the relation of an association.
+- `touch`, `destroy`, `destroy_all`, and `destroy_by` have types: `touch` gives a boolean or `[nil, nil]`, `destroy` the record, `false`, or nil, and the other two a list of the model's records. `with` and `with_recursive` give a relation of the model.
+- `update_column`, `update_columns`, `increment!`, `decrement!`, and `toggle!` keep their types on Rails 8.2.
