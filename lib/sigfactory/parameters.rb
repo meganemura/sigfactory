@@ -121,7 +121,8 @@ module Sigfactory
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
     # (a splat, a keyword, or for any other name), and 0 for a name by which
-    # a library runs a method with no argument (DataNames::BARE).
+    # a library runs a method with no argument (DataNames::BARE), and for a
+    # "block" or an "iterated" one of a call written with none.
     Name = Data.define(
       :path, #: String
       :line, #: Integer
@@ -844,14 +845,15 @@ module Sigfactory
 
     # Why a call the checker resolved to another method may reach this one:
     # it has no receiver and sits in a block of a class that is no caller,
-    # and the block may run on an instance of one.
+    # and the block may run on an instance of one. A call written with no
+    # argument runs no method that needs one.
     # @rbs method: Method
     # @rbs callers: Set[String]
     # @rbs names: Array[Name]
     #: (Method, Set[String], Array[Name]) -> String?
     def self.in_a_block(method, callers, names)
       bare = called_as(method)
-      inside = names.select { %w[block iterated].include?(_1.how) && _1.name == bare && !callers.include?(_1.owner.to_s) }
+      inside = names.select { %w[block iterated].include?(_1.how) && _1.name == bare && !callers.include?(_1.owner.to_s) && accepts?(method, _1.passes) }
       return if inside.empty?
 
       moving = names.filter_map { _1.name if _1.how == "defines" }.to_set
@@ -1332,7 +1334,7 @@ module Sigfactory
         # what the text does not say.
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "dynamic", passes: nil, around: []) if own && names_later?(node)
         note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil, around: []) }
-        found << in_blocks(path, node.location.start_line, owner, node.name.to_s, blocked) if blocked && own
+        found << in_blocks(path, node.location.start_line, owner, node.name.to_s, blocked, (0 if node.arguments.nil?)) if blocked && own
         if node.receiver.nil? && ACTION_TAKERS.include?(node.name.to_s) && (node.arguments&.arguments || []).any? { unlike_new(_1) != [_1] }
           note.(node.name.to_s, "taker")
         end
@@ -1417,9 +1419,10 @@ module Sigfactory
     # @rbs owner: String?
     # @rbs name: String
     # @rbs blocked: Array[String]
-    #: (String, Integer, String?, String, Array[String]) -> Name
-    def self.in_blocks(path, line, owner, name, blocked)
-      Name.new(path:, line:, owner:, name:, how: blocked.include?(ANY_CALL) ? "block" : "iterated", passes: nil, around: blocked - [ANY_CALL])
+    # @rbs passes: Integer? -- 0 for a call written with no argument
+    #: (String, Integer, String?, String, Array[String], ?Integer?) -> Name
+    def self.in_blocks(path, line, owner, name, blocked, passes = nil)
+      Name.new(path:, line:, owner:, name:, how: blocked.include?(ANY_CALL) ? "block" : "iterated", passes: passes, around: blocked - [ANY_CALL])
     end
 
     # The name a statement gives a method that it does not write as a def.

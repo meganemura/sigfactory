@@ -106,6 +106,7 @@ class DataNamesTest < Minitest::Test
 
   # The names of a text that a library runs with no argument at most.
   def bare(text, others = {}, related = {})
+    text = "class Page\n#{text}\nend" unless text.start_with?("class")
     texts = { "a.rb" => text, **others }
     names = Sigfactory::Parameters.names_in("a.rb", text, data: true)
     found = Sigfactory::DataNames.settled(names, Sigfactory::DataNames.lost(names, texts, related))
@@ -123,6 +124,11 @@ class DataNamesTest < Minitest::Test
     # of `before_save` the record.
     assert_equal [["recent", nil]], bare("scope :recent, -> { order(:x) }").first(1)
     assert_equal [["close", nil]], bare("before_save :close")
+    # The block of a library's macro may run on an object with the same words.
+    assert_equal [["close", 0]], bare("included do\n  after_commit :close\nend")
+    assert_equal [["close", nil]], bare("aasm do\n  event(1) { after_commit :close }\nend")
+    assert_equal [["close", nil]], bare("def self.add = before_action(:close)")
+    assert_empty bare("with_options(1) { before_action only: :close }")
     # Every other key may name a method that gets a value.
     assert_equal [["lines", 0], ["count", nil]], bare("has_many :lines, before_add: :count")
     assert_equal [["user", nil]], bare("Report.attribute :user")

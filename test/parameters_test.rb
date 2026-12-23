@@ -386,6 +386,13 @@ class ParametersTest < Minitest::Test
     end
   end
 
+  def test_a_call_with_no_argument_in_a_block_opens_only_a_method_that_takes_none
+    names = P.names_in(PATH, "class Shelf\n  included { before { stow } }\nend")
+    assert_equal({ "item" => "::Integer" }, decide(method, [call], names))
+    assert_match(/may run on another object/, decide(method("stow", [parameter("opt", "item")]), [call], names).fetch("item"))
+    assert_match(/may run on another object/, decide(method, [call], P.names_in(PATH, "class Shelf\n  included { before { stow(*all) } }\nend")).fetch("item"))
+  end
+
   def test_a_call_in_a_block_of_another_class_opens_it
     names = ->(owner, body) { P.names_in(PATH, "class #{owner}\n  def go(c) = #{body}\nend") }
     reason = { "item" => "the block around the call of stow at app/models/crate.rb:2 may run on another object, so sigfactory leaves its parameters untyped" }

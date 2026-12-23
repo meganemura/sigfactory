@@ -118,7 +118,8 @@ module Sigfactory
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
     # (a splat, a keyword, or for any other name), and 0 for a name by which
-    # a library runs a method with no argument (DataNames::BARE).
+    # a library runs a method with no argument (DataNames::BARE), and for a
+    # "block" or an "iterated" one of a call written with none.
     class Name < Data
       attr_reader path(): String
 
@@ -570,7 +571,8 @@ module Sigfactory
 
     # Why a call the checker resolved to another method may reach this one:
     # it has no receiver and sits in a block of a class that is no caller,
-    # and the block may run on an instance of one.
+    # and the block may run on an instance of one. A call written with no
+    # argument runs no method that needs one.
     # @rbs method: Method
     # @rbs callers: Set[String]
     # @rbs names: Array[Name]
@@ -764,8 +766,9 @@ module Sigfactory
     # @rbs owner: String?
     # @rbs name: String
     # @rbs blocked: Array[String]
-    # : (String, Integer, String?, String, Array[String]) -> Name
-    def self.in_blocks: (String, Integer, String?, String, Array[String]) -> Name
+    # @rbs passes: Integer? -- 0 for a call written with no argument
+    # : (String, Integer, String?, String, Array[String], ?Integer?) -> Name
+    def self.in_blocks: (String, Integer, String?, String, Array[String], ?Integer?) -> Name
 
     # The name a statement gives a method that it does not write as a def.
     # @rbs node: Prism::Node
