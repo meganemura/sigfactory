@@ -1,0 +1,102 @@
+# Generated from lib/sigfactory/answering_classes.rb with RBS::Inline
+
+module Sigfactory
+  # The classes that answer names no signature can hold, since a
+  # method_missing of the app's own code, of `delegate_missing_to`, or of a
+  # delegator takes them: `Row.new(order).total` runs where Row has
+  # `delegate_missing_to :order`. A refusal of a name on such a class is no
+  # finding, on the side, the class or its objects, that has the
+  # method_missing. Which names it raises for is not read, so a misspelled
+  # one is not reported there either.
+  #
+  # A model hands the names on to the model of an association, and the
+  # signatures declare those, so a refusal on a model stays, unless the
+  # target is not one model or the app writes the method_missing itself.
+  #
+  # It is pure: a diagnostic, the facts, and the outlines of the code the
+  # autoloaders do not load in. It knows nothing of Steep or files.
+  class AnsweringClasses
+    REFUSED: Regexp
+
+    MISSING: String
+
+    DELEGATES: String
+
+    # Ruby's own classes that hand every name to another object.
+    DELEGATORS: Array[String]
+
+    # Active Model's method_missing answers the names of the Hash that
+    # `attributes` gives. With ActiveModel::Attributes those are declared.
+    HASHED: String
+
+    DECLARED: String
+
+    # What a class or a module says of itself: its superclass and mixins by
+    # every name each may stand for, and whether it takes any name, on its
+    # objects and on itself.
+    class Side < Data
+      attr_reader supers(): Array[String]
+
+      attr_reader includes(): Array[String]
+
+      attr_reader extends(): Array[String]
+
+      attr_reader instance(): bool
+
+      attr_reader singleton(): bool
+
+      def self.new: (Array[String] supers, Array[String] includes, Array[String] extends, bool instance, bool singleton) -> instance
+                  | (supers: Array[String], includes: Array[String], extends: Array[String], instance: bool, singleton: bool) -> instance
+
+      def self.members: () -> [ :supers, :includes, :extends, :instance, :singleton ]
+
+      def members: () -> [ :supers, :includes, :extends, :instance, :singleton ]
+    end
+
+    @read: Hash[String, Side]?
+
+    @outlines: ^() -> Array[Outline::Namespace]
+
+    @facts: Facts
+
+    # outlines gives the classes of the checked files that the facts do not
+    # hold. It is asked only for a class that the facts do not know.
+    # @rbs facts: Facts
+    # @rbs &outlines: () -> Array[Outline::Namespace]
+    # : (Facts) { () -> Array[Outline::Namespace] } -> void
+    def initialize: (Facts) { () -> Array[Outline::Namespace] } -> void
+
+    # Whether the diagnostic refuses a name on a value whose class may
+    # answer it, whichever class of a union the value has.
+    # @rbs diagnostic: Diagnostic
+    # : (Diagnostic) -> bool
+    def answers?: (Diagnostic) -> bool
+
+    private
+
+    # Whether the class or one of its ancestors takes any name.
+    # @rbs name: String
+    # @rbs singleton: bool
+    # @rbs seen: Array[String]
+    # : (String, bool, ?Array[String]) -> bool
+    def takes?: (String, bool, ?Array[String]) -> bool
+
+    # @rbs name: String
+    # : (String) -> Side?
+    def side: (String) -> Side?
+
+    # @rbs includes: Array[String]
+    # : (Array[String]) -> bool
+    def hashed?: (Array[String]) -> bool
+
+    # The classes that the facts do not hold, by name. A mixin's name is
+    # looked up through the nesting it is written in, so each name it may
+    # stand for counts.
+    # : () -> Hash[String, Side]
+    def read: () -> Hash[String, Side]
+
+    # @rbs references: Array[Outline::Reference]
+    # : (Array[Outline::Reference]) -> Array[String]
+    def names: (Array[Outline::Reference]) -> Array[String]
+  end
+end
