@@ -45,3 +45,20 @@ An object with a void method stands for an interface whose method gives `untyped
 6. **`define_method`, `Struct`, and `delegate` make methods of a name too.** One of the same name in the family, with no def to read, keeps `untyped`.
 
 A setter called with `=`, and `initialize`, give a value that nobody can read except by `send` or `super`. They can have `void` with no look at the callers but those two.
+
+## The built rule
+
+`lib/sigfactory/void_results.rb` of b1ea43090, behind `SIGFACTORY_VOID_RESULTS=1`, off by default.
+
+- `built_reads.rb`: 73 plain Ruby texts where some code reads what a method gives, each run with two values. 54 are read and kept, one is dropped and `void`, 18 are read and `void`.
+- `built_shop.rb`: 24 methods that a booted Rails calls, 19 actions among them. The ways that `around_action`, `process_action`, `send_action`, and `super` read an action all keep it. 10 methods are read and `void`: 7 actions, 2 jobs, 1 route constraint. `process_action` and `send_action` keep every action of the app, so run it with `WITHOUT=process_action,send_action`.
+
+The 28 have seven causes. Each has one condition that closes it.
+
+1. **A `return` in a block is a read.** In `lambda { return shown }`, `define_method(:told) { return shown }`, and `define_singleton_method` the `return` leaves the block, not the def around it. Only `->` is taken so today.
+2. **A text that is run is read by its words, wherever it is written.** Only a plain string given straight to `class_eval` is read. `class_eval "def #{name} = shown.to_s"`, a heredoc with a value in it, a constant, `+`, `join`, and `ERB.new` are not. Where the app hands `eval` and its like anything but a plain string, each word of each string of the app is a read.
+3. **A name that is put together counts on every receiver, and in every form.** `"sho" + kind`, `"sho" "wn".to_sym`, and `alias_method(:told, "sho#{kind}")` in a def pass, on self and on others. A computed name whose spelling the text bounds blocks the names it can spell. One with no bound, such as `instance_methods(false).each { row.public_send(_1) }`, blocks each method the receiver may have.
+4. **A def is known by its offset, not its line.** Two defs on a line take each other's place.
+5. **An action is read by a call with no argument on any receiver that may be the controller.** `page.act`, `me = self; me.act`, `tap { |page| page.act }`, `controller.send(:act)`, and `controller.method(:act).call` pass, since a receiver counts only where its text says "controller", and a symbol never does. An action takes no argument, so `Order.create(name: "a")` cannot reach it and needs no look: the condition costs a call such as `x.show` whose receiver has no type.
+6. **A job is asked what its `around_perform` does with the value**, as an action is.
+7. **A place shows something about a method only where it can reach it.** `OtherNamed.matches?(1)` drops its value, and `NamedMatcher.matches?(request)`, which the routes call, turns `void`. The rule leaves a method alone that nobody names, and a call of another class's method of the name must not end that.
