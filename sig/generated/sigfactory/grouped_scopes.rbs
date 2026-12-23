@@ -15,6 +15,8 @@ module Sigfactory
   # one. A relation handed on as an argument, in a collection, or by a
   # computed name is not followed.
   #
+  # The same walk follows what `select` gives into a merge! (merged).
+  #
   # Knows Prism and nothing of Rails, files, or Steep: texts in, the first
   # path that holds such a call out.
   module GroupedScopes
@@ -23,6 +25,10 @@ module Sigfactory
     KEY: String
 
     GROUPS: Array[String]
+
+    # The calls that give a relation whose records hold other columns than
+    # the model's. A select with a block alone gives an Array.
+    SELECTS: Array[String]
 
     # The calls that hand the group of their receiver on. unscope may drop
     # it, and taking it as kept only takes a type away.
@@ -33,6 +39,25 @@ module Sigfactory
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> String?
     def self.found: (Hash[String, String]) -> String?
+
+    # The merge! calls that take a relation of other columns, each with its
+    # path.
+    # @rbs trees: Hash[String, Prism::Node]
+    # : (Hash[String, Prism::Node]) -> Array[[String, Prism::CallNode]]
+    def self.merged: (Hash[String, Prism::Node]) -> Array[[ String, Prism::CallNode ]]
+
+    # What a call merges into its receiver.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Prism::Node?
+    def self.merged_into: (Prism::CallNode) -> Prism::Node?
+
+    # Each call of the texts, with the names around it and the methods that
+    # hold a relation that one of the starts gives.
+    # @rbs trees: Hash[String, Prism::Node]
+    # @rbs starts: Array[String]
+    # @rbs &: (String, Prism::CallNode, Set[String], Set[String]) -> void
+    # : (Hash[String, Prism::Node], Array[String]) { (String, Prism::CallNode, Set[String], Set[String]) -> void } -> void
+    def self.each_call: (Hash[String, Prism::Node], Array[String]) { (String, Prism::CallNode, Set[String], Set[String]) -> void } -> void
 
     # The nodes of a def or a file, without those of the defs in it.
     # @rbs part: Prism::Node
@@ -67,15 +92,17 @@ module Sigfactory
     # @rbs path: String
     # @rbs part: Prism::Node
     # @rbs nodes: Array[Prism::Node]
-    # : (Hash[String, Set[String]], String, Prism::Node, Array[Prism::Node]) -> void
-    def self.hold: (Hash[String, Set[String]], String, Prism::Node, Array[Prism::Node]) -> void
+    # @rbs starts: Array[String]
+    # : (Hash[String, Set[String]], String, Prism::Node, Array[Prism::Node], Array[String]) -> void
+    def self.hold: (Hash[String, Set[String]], String, Prism::Node, Array[Prism::Node], Array[String]) -> void
 
     # Whether the value may be a grouped relation. A branch may give any of
     # its ends, and a body its last statement.
     # @rbs node: Prism::Node?
     # @rbs names: Set[String]
     # @rbs methods: Set[String]
-    # : (Prism::Node?, Set[String], Set[String]) -> bool
-    def self.grouped?: (Prism::Node?, Set[String], Set[String]) -> bool
+    # @rbs starts: Array[String]
+    # : (Prism::Node?, Set[String], Set[String], Array[String]) -> bool
+    def self.grouped?: (Prism::Node?, Set[String], Set[String], Array[String]) -> bool
   end
 end

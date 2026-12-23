@@ -294,7 +294,7 @@ jobs:
           set -euo pipefail
           unset SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_ACCEPT
           bundle exec ruby verification/lean/selection_test.rb -n /^test_shop/ | tee "$RUNNER_TEMP/shop-lean.log"
-          grep -Eq '^2 runs, [1-9][0-9]* assertions?, 0 failures, 0 errors, 0 skips' "$RUNNER_TEMP/shop-lean.log"
+          grep -Eq '^3 runs, [1-9][0-9]* assertions?, 0 failures, 0 errors, 0 skips' "$RUNNER_TEMP/shop-lean.log"
       - run: bundle exec ruby verification/metrics/verified_methods_test.rb
       # The Lean code that the learning chats show, which a reader also opens
       # in a browser. It takes a second, and Lean is installed here.

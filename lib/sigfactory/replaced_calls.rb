@@ -34,9 +34,11 @@ module Sigfactory
     # owner it does not name, which counts as a library's.
     UNNAMED = ["?"].freeze #: Array[String]
 
-    # The checkers give these a type of their own by the name, whichever
-    # class answers, so a definition on any class counts.
-    BY_NAME = %w[is_a? kind_of? instance_of?].freeze #: Array[String]
+    # The checkers narrow a value by the answer of these, whichever class
+    # gives it, so a definition on any class counts. They narrow by `==`,
+    # `<`, and `<=` too, but keep in the union the class that a definition
+    # of its own is on.
+    BY_NAME = %w[is_a? kind_of? instance_of? nil? ! ===].freeze #: Array[String]
 
     # texts are all the texts that may run, checked those whose calls the
     # checker answers. library says of the name of a class or module
@@ -194,6 +196,8 @@ module Sigfactory
         when Prism::SplatNode then @unwritten << [path, line, "to_a"]
         when Prism::MultiWriteNode then @unwritten << [path, line, "to_ary"]
         when Prism::ForNode then @unwritten << [path, line, "each"]
+        when Prism::WhenNode, Prism::InNode, Prism::MatchRequiredNode, Prism::MatchPredicateNode, Prism::RescueNode
+          @unwritten << [path, line, "==="]
         when Prism::BlockArgumentNode
           symbol = node.expression
           @unwritten << [path, line, symbol.is_a?(Prism::SymbolNode) ? Literal.symbol(symbol.unescaped).to_s : "to_proc"]

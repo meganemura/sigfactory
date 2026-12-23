@@ -65,13 +65,19 @@ class LateChangesTest < Minitest::Test
     assert_empty found("class Late\n  def change\n    create_table(:orders) { |t| t.belongs_to :customer }\n  end\nend")
   end
 
-  # A name that the text computes may be any that the file spells.
+  # A name that the text computes may be any, or any of its shape.
   def test_a_name_that_the_text_computes
-    assert_equal [[ORDER, ["placed_at"]]], found(go("%i[placed_at].each { |one| Order.enum(one, { a: 0 }) }"))
-    assert_equal [[ORDER, ["placed_at"]]], found("class Late\n  NAMES = %w[placed_at]\n  def go = Order.enum(*NAMES)\nend")
+    ["%i[placed_at].each { |one| Order.enum(one, { a: 0 }) }", "Order.attribute(%w[placed at].join(\"_\"), :integer)", "Order.enum(:\"\#{KEYS.first}\", { a: 0 })", "Order.enum(\"placed\" + name, { a: 0 })",
+     "Order.method(:enum).call(name, { a: 0 })"].each { |code| assert_equal [[ORDER, NAMES.to_a]], found(go(code)), code }
+    assert_includes found(go("Order.public_send(any, name, :integer)")), [ORDER, NAMES.to_a]
+    assert_equal [[ORDER, NAMES.to_a]], found("class Late\n  NAMES = %w[placed_at]\n  def go = Order.enum(*NAMES)\nend")
+
     assert_equal [[ORDER, ["markdown_body"]]], found(go("%i[body placed_at].each { |one| Order.has_one(:\"markdown_\#{one}\") }"))
-    assert_equal [[ORDER, ["placed_at"]]], found("class Late\n  def go\n    macro = Order.method(:enum)\n    macro.call(:placed_at, { a: 0 })\n  end\nend")
-    assert_empty found(go("any.enum(name, { a: 0 })"))
+    assert_empty found(go("Order.public_send(any)"))
+    # `serializer.serialize(order)` spells the word of a macro too, so on
+    # any object it is a name that the file spells.
+    assert_empty found(go("any.serialize(name)"))
+    assert_equal [[ANY, ["placed_at"]]], found(go("%i[placed_at].each { |one| any.serialize(one) }"))
     # The app's own `store` is as likely as the one of Rails.
     own = { "app/models/shelf.rb" => "class Shelf\n  def store(one) = one\nend" }
     text = go("any.store(LIST.first, by: :placed_at)")
@@ -92,7 +98,9 @@ class LateChangesTest < Minitest::Test
     assert_equal [[ANY, ["markdown_body"]]], found(go("Order.has_markdown(:body)"), own.("def self.has_markdown(name) = has_one(:\"markdown_\#{name}\")"))
     # The caller gives the name, so the macro in the method says nothing.
     assert_empty found("class Order\n  def self.turn!(name) = enum(name, { placed_at: 0 })\nend")
-    ["def self.turn!(name = :placed_at) = enum(name)", "def self.turn!(name)\n    name = :placed_at\n    enum(name)\n  end"].each { |body| assert_equal [[ORDER, ["placed_at"]]], found("class Order\n  #{body}\nend"), body }
+    ["def self.turn!(name = :placed_at) = enum(name)", "def self.turn!(name)\n    name = :placed_at\n    enum(name)\n  end", "def self.turn!(name) = has_many(name.to_s.pluralize)",
+     "def self.turn!(*names) = enum(names.join)"].each { |body| assert_equal [[ORDER, NAMES.to_a]], found("class Order\n  #{body}\nend"), body }
+
   end
 
   # What a class keeps of its columns says how each is read.
@@ -104,6 +112,45 @@ class LateChangesTest < Minitest::Test
   end
 
   # The name of the model is then the name of another class.
+  # A default scope may group the relation or extend it with a module.
+  # Redefined takes a def of a name that the text does not give for one of
+  # no object. On a model it may be of any column.
+  def test_code_on_a_model_that_the_text_does_not_show
+    ["Order.define_method(ENV.fetch(\"READER\")) { 7 }", "Order.class_eval(File.read(\"a.txt\"))", "Order.class_eval(\"def \#{KEY} = 7\")", "Order.attr_accessor(*KEYS)"].each do |code|
+      assert_includes found(go(code)), [ORDER, NAMES.to_a], code
+    end
+    assert_equal [[ORDER, ["placed_at"]]], found(go("Order.define_method(:\"placed_\#{KEY}\") { 7 }"))
+    assert_equal [[ORDER, NAMES.to_a]], found("class Order\n  def self.go = add(ENV.fetch(\"READER\"))\n  def self.add(name) = define_method(name) { 7 }\nend")
+    ["Order.class_eval(\"def total = 7\")", "Order.define_method(:total) { 7 }", "Late.class_eval(File.read(\"a.txt\"))"].each { assert_empty found(go(_1)), _1 }
+  end
+
+  def test_another_default_scope
+    scope = [Sigfactory::LateChanges::DEFAULT_SCOPE]
+    ["Order.default_scope { extending(Local) }", "Order.send(:default_scope) { extending(Local) }", "Order.class_eval { default_scope { group(:id) } }", "Order.default_scopes = []",
+     "Order.default_scopes += [any]", "Order.default_scopes << any", "Order.method(:default_scope).call(any)", "Order.class_eval(\"default_scope { group(:id) }\")"].each { |code| assert_equal [[ORDER, scope]], found(go(code)), code }
+    assert_includes found(go("Order.public_send(name) { group(:id) }")), [ORDER, scope]
+    assert_equal [[ANY, scope]], found(go("any.default_scope { group(:id) }"))
+    assert_equal [[ORDER, scope]], found("class Order\n  def self.default_scope = group(:id)\nend")
+    assert_empty found(go("Order.default_scopes.any?"))
+    assert_empty found("class Late\n  def default_scope = 1\nend")
+  end
+
+  # The relation is the same object under any name, so the change counts on
+  # every model. The boot does not settle it: the relation outlives the boot.
+  def test_a_relation_that_gets_other_columns_in_place
+    ["rows.reselect!(:id)", "Order.all._select!(:id)", "rows.select_values = [:id]", "rows.select_values += [:id]", "rows.from!(\"orders\")", "rows.public_send(:reselect!, :id)",
+     "%w[reselect! limit!].each { rows.send(_1, 1) }", "rows.method(:reselect!).call(:id)", "rows.merge!(Order.select(:id))", "rows.send(:merge!, Order.where(id: 1).select(:id).order(:id))",
+     "(thin = Order.reselect(:id); rows.merge!(thin))", "rows.merge!(few ? Order.all : Order.select(:id))", "rows.merge!(select: [:id])", "rows.merge(limit: 1, \"select\" => [:id])"].each do |code|
+      assert_includes found(go(code)), [ANY, %w[placed_at total]], code
+    end
+    assert_includes found("class Order\n  scope :thin, -> { select(:id) }\n  def self.go(rows) = rows.merge!(thin)\nend"), [ANY, %w[placed_at total]]
+    ["rows.where!(id: 1)", "rows.merge!(Order.where(id: 1))", "rows.merge!(any)", "rows.merge!(limit: 1)", "rows.merge!(select: 1, label: 2)", "rows.merge!(**any)", "rows.merge!(Order.all.select { any })",
+     "Webhook.from!(any)", "any.start_with?(\"\\xFF\\xD8\")"].each { |code| assert_empty found(go(code)), code }
+    own = "class Late\n  def from!(text) = text\n  def go = from!(1)\n  def names = %i[from!]\nend"
+    assert_empty found(own)
+    assert_includes found("#{own}\nclass Later\n  def go(rows) = rows.from!(\"orders\")\nend"), [ANY, %w[placed_at total]]
+  end
+
   def test_another_class_under_the_name_of_a_model
     ["Object.const_set(:Order, any)", "Object.send(:remove_const, :Order)"].each { assert_equal [[ORDER, nil]], found(go(_1)), _1 }
     assert_equal [[["Shop::Cart"], nil]], found(go("Shop.const_set(\"Cart\", any)"))
