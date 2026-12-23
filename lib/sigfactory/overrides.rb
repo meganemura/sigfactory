@@ -219,7 +219,7 @@ module Sigfactory
       @replaced = APART.to_set if written.intersect?(%w[Class RSpec].to_set)
       @replaced ||= APART.select { |name| makers.any? { |each| each.names.nil? || each.names.any? { _1 === name } } }.to_set
       @spread_first = Set.new
-      trees.each { |path, tree| spread_in(path, tree, nil, false, []) }
+      trees.each { |path, tree| spread_in(path, tree, nil, false, [], ClosedWorld.spec?(path) ? ClosedWorld.expected(tree) : []) }
       # A constant that is written with a value names a class made there, or
       # another name of any.
       trees.each { |path, tree| mixins_in(tree, [], false).each { |each| @spread[each.mixed] ||= path if written.include?(last(each.host)) } }
@@ -627,8 +627,9 @@ module Sigfactory
     # @rbs home: String?
     # @rbs moved: bool
     # @rbs groups: Array[Symbol]
-    #: (String, Prism::Node, String?, bool, Array[Symbol]) -> void
-    def spread_in(path, node, home, moved, groups)
+    # @rbs expected: Array[Range[Integer]] -- where an `include` is RSpec's matcher (ClosedWorld.expected)
+    #: (String, Prism::Node, String?, bool, Array[Symbol], Array[Range[Integer]]) -> void
+    def spread_in(path, node, home, moved, groups, expected)
       case node
       when Prism::ClassNode, Prism::ModuleNode
         home = last(node.constant_path.slice)
@@ -646,7 +647,7 @@ module Sigfactory
         # `Loud.extend_object(late)` names the module in front.
         mixed = if Outline::HOOKED.include?(mixer)
           [receiver] #: Array[Prism::Node?]
-        elsif sent || (Outline::MIXERS.include?(mixer) && (own ? moved || home.nil? : !CONSTANT.match?(receiver&.slice.to_s)))
+        elsif sent || (Outline::MIXERS.include?(mixer) && (own ? (moved || home.nil?) && expected.none? { _1.cover?(node.location.start_offset) } : !CONSTANT.match?(receiver&.slice.to_s)))
           sent ? given.drop(1) : given
         end
         found = !sent && apart?(node, !moved && home.nil?, groups) ? @apart : @spread
@@ -661,7 +662,7 @@ module Sigfactory
         spread_in_code(path, first, node.location.start_line) if Redefined::EVALS.include?(node.name)
         groups += [configuration(node)].compact
       end
-      node.compact_child_nodes.each { spread_in(path, _1, home, moved, groups) }
+      node.compact_child_nodes.each { spread_in(path, _1, home, moved, groups, expected) }
     end
 
     # Whether the call mixes a module into a value that `apart` speaks of. main
@@ -706,7 +707,7 @@ module Sigfactory
         return unless code.unescaped.match?(MIXES)
 
         inner = Prism.parse(code.unescaped, line:).value
-        spread_in(path, inner, nil, true, [])
+        spread_in(path, inner, nil, true, [], [])
         mixins_in(inner, [], false).each { @spread[_1.mixed] ||= "#{path}:#{line}" }
         @spread[nil] ||= "#{path}:#{line}" unless given_unnamed(inner).empty? && unnamed_mixins(inner, []).empty?
       when Prism::InterpolatedStringNode

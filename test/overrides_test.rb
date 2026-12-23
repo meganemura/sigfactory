@@ -121,6 +121,16 @@ class OverridesTest < Minitest::Test
   end
 
   # Ruby's own methods behind include and extend, and code in a string.
+  # RSpec's matcher of the name mixes nothing in.
+  def test_an_include_that_a_spec_expects_is_no_mixin
+    spread = ->(path, code) { Sigfactory::Overrides.new({ path => code }, [], Set.new).spread.keys }
+    matcher = "RSpec.describe Late do\n  it { expect(all).to include(loud) }\nend"
+    assert_empty spread.("spec/late_spec.rb", matcher)
+    assert_equal [nil], spread.("app/late.rb", matcher)
+    assert_equal [nil], spread.("spec/late_spec.rb", "RSpec.describe Late do\n  it { late.extend(loud) }\nend")
+    assert_equal ["Loud"], spread.("spec/late_spec.rb", "RSpec.describe Late do\n  it { Class.new(Late) { include Loud } }\nend")
+  end
+
   def test_other_ways_to_mix_a_module_into_a_value
     ["def go(late) = Loud.extend_object(late)", "module Loud\n  def self.on(late) = append_features(late)\nend", "Late.class_eval(\"include Loud\")", "def go(late) = Loud.send(:prepend_features, late)"].each { assert_includes overrides(_1).spread.keys, "Loud", _1 }
     ["eval(\"Late.include(Loud)\")", "eval(\"class Late\\n  include Loud\\nend\")", "Late = Class.new(Box)\nLate.include(Loud)"].each { assert_equal ["Loud"], overrides(_1).spread.keys, _1 }

@@ -223,12 +223,13 @@ module Sigfactory
     # : (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Set[String]?
     def self.mixed_later: (Hash[String, String], ran: Set[String], held: Set[String], boot: Boot) -> Set[String]?
 
-    # What the specs of a text expect: the arguments of `expect(card).to` and
-    # the like, as ranges of bytes. A class answers `include` itself, so a
-    # statement of its body expects nothing.
-    # @rbs text: String
-    # : (String) -> Array[Range[Integer]]
-    def self.expected: (String) -> Array[Range[Integer]]
+    # What the specs in a tree expect: the arguments of `expect(card).to` and
+    # the like, as ranges of bytes. An `include` there is RSpec's matcher. A
+    # class answers `include` itself, so a statement of its body expects
+    # nothing.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[Range[Integer]]
+    def self.expected: (Prism::Node) -> Array[Range[Integer]]
 
     # The key of variables_written that says which modules code run after the
     # boot mixes in (mixed_later): their last names, or ANY_MODULE.

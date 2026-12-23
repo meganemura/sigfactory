@@ -315,7 +315,7 @@ module Sigfactory
       texts.each do |path, text|
         next unless text.match?(/\b(?:#{MIXERS.join("|")})\b/)
 
-        expected = spec?(path) ? expected(text) : [] #: Array[Range[Integer]]
+        expected = spec?(path) ? expected(Prism.parse(text).value) : [] #: Array[Range[Integer]]
         calls(path, text, held: (held unless ran.include?(path)), boot:).each do |node, own, later|
           # `include` with no receiver in what a spec expects is RSpec's
           # matcher. In the body of a class there, it is Ruby's.
@@ -335,13 +335,14 @@ module Sigfactory
       found unless once.any? && swapped?(texts, once, boot)
     end
 
-    # What the specs of a text expect: the arguments of `expect(card).to` and
-    # the like, as ranges of bytes. A class answers `include` itself, so a
-    # statement of its body expects nothing.
-    # @rbs text: String
-    #: (String) -> Array[Range[Integer]]
-    def self.expected(text)
-      nodes = [[Prism.parse(text).value, false]] #: Array[[Prism::Node, bool]]
+    # What the specs in a tree expect: the arguments of `expect(card).to` and
+    # the like, as ranges of bytes. An `include` there is RSpec's matcher. A
+    # class answers `include` itself, so a statement of its body expects
+    # nothing.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[Range[Integer]]
+    def self.expected(tree)
+      nodes = [[tree, false]] #: Array[[Prism::Node, bool]]
       found = [] #: Array[Range[Integer]]
       nodes.each do |node, in_class|
         case node
@@ -356,7 +357,7 @@ module Sigfactory
       end
       found
     end
-    private_class_method :expected
+
 
     # The key of variables_written that says which modules code run after the
     # boot mixes in (mixed_later): their last names, or ANY_MODULE.
