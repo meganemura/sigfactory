@@ -22,8 +22,9 @@ module Sigfactory
   # written once in the def, by that `me = self`. The class is wider than
   # `self` (a def whose signature returns `self` cannot return it), so a note
   # for the whole def stands only where each read outside the blocks that run
-  # on another object calls a method, and, in a def that a signature of the
-  # app's own declares, in no value the def returns. Else the note goes on the
+  # on another object calls a method, and where no signature of the app's own
+  # declares the def: `done = me.itself` gives the class there too, and the
+  # value may leave the def through any local. Else the note goes on the
   # line such a block opens on, and holds in the block. Where neither can
   # stand, the text stays as it is. A note goes only at the end of a line with
   # no comment, so no line and no column moves.
@@ -82,15 +83,18 @@ module Sigfactory
       case node
       when Prism::DefNode
         inside = comments.select { |line, comment| line.between?(node.location.start_line, node.location.end_line) && comment.match?(TOLD) }
+        on_class = singleton || !node.receiver.nil?
+        # Where the text does not say whose def it is, a signature may ask it
+        # for `self`.
+        owner = name.nil? || name == UNNAMED ? nil : name.delete_prefix("<module>")
+        signed = owner.nil? || !instance_of.call("<signed:#{owner}#{on_class ? "." : "#"}#{node.name}>").nil?
         type = if inside.keys == [node.location.start_line] && node.location.end_line > node.location.start_line
                  inside.values.first.to_s[TOLD, 1]
                elsif inside.empty? && name&.match?(CLASS) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
                  own = instance_of.call("<self:#{name}>")
-                 on_class = singleton || !node.receiver.nil?
-                 signed = !instance_of.call("<signed:#{name}#{on_class ? "." : "#"}#{node.name}>").nil?
                  own && !(singleton && node.receiver) ? (on_class ? "singleton(#{own})" : own) : nil
                end
-        return type ? [Owned.new(node: node, type: type, signed: signed != false)] : []
+        return type ? [Owned.new(node: node, type: type, signed: signed)] : []
       when Prism::ClassNode, Prism::ModuleNode
         written = Implements.path(node.constant_path)
         absolute = (at = node.constant_path).is_a?(Prism::ConstantPathNode) && at.parent.nil?
@@ -136,12 +140,12 @@ module Sigfactory
         next unless bound.count(name) == 1 && mine.any? { inside(_1) }
 
         note = "#{name}: #{each.type}"
-        if mine.all? { elsewhere(_1) || called?(_1) } && (!each.signed || mine.none? { returned?(_1, body.body.last) })
+        if !each.signed && mine.all? { elsewhere(_1) || called?(_1) }
           line = write.location.start_line
           notes[line] = note if !comments.key?(line) && lines.fetch(line - 1).strip == write.slice && !notes.key?(line)
         else
           mine.group_by { elsewhere(_1) }.each do |block, those|
-            line = open_line(block, lines) if block && those.none? { returned?(_1, nil) }
+            line = open_line(block, lines) if block && those.none? { returned?(_1) }
             notes[line] = note if line && !comments.key?(line) && !notes.key?(line)
           end
         end
@@ -201,15 +205,10 @@ module Sigfactory
     end
     private_class_method :called?
 
-    # Whether the def may return a value the read gives: it stands in a
-    # `return`, or in the last statement, outside the blocks that run on
-    # another object.
+    # Whether the read stands in a `return`, which leaves the def.
     # @rbs read: Read
-    # @rbs last: Prism::Node?
-    #: (Read, Prism::Node?) -> bool
-    def self.returned?(read, last)
-      read.around.any? { _1.is_a?(Prism::ReturnNode) } || (!last.nil? && elsewhere(read).nil? && read.around.any? { _1.equal?(last) })
-    end
+    #: (Read) -> bool
+    def self.returned?(read) = read.around.any?(Prism::ReturnNode)
     private_class_method :returned?
 
     # The line a block opens on, where the block goes on to a later line and

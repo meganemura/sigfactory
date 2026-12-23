@@ -18,8 +18,9 @@ module Sigfactory
   # written once in the def, by that `me = self`. The class is wider than
   # `self` (a def whose signature returns `self` cannot return it), so a note
   # for the whole def stands only where each read outside the blocks that run
-  # on another object calls a method, and, in a def that a signature of the
-  # app's own declares, in no value the def returns. Else the note goes on the
+  # on another object calls a method, and where no signature of the app's own
+  # declares the def: `done = me.itself` gives the class there too, and the
+  # value may leave the def through any local. Else the note goes on the
   # line such a block opens on, and holds in the block. Where neither can
   # stand, the text stays as it is. A note goes only at the end of a line with
   # no comment, so no line and no column moves.
@@ -121,13 +122,10 @@ module Sigfactory
     # : (Read) -> bool
     def self.called?: (Read) -> bool
 
-    # Whether the def may return a value the read gives: it stands in a
-    # `return`, or in the last statement, outside the blocks that run on
-    # another object.
+    # Whether the read stands in a `return`, which leaves the def.
     # @rbs read: Read
-    # @rbs last: Prism::Node?
-    # : (Read, Prism::Node?) -> bool
-    def self.returned?: (Read, Prism::Node?) -> bool
+    # : (Read) -> bool
+    def self.returned?: (Read) -> bool
 
     # The line a block opens on, where the block goes on to a later line and
     # nothing but its parameters follows its opening.

@@ -53,8 +53,9 @@ class SelfNotesTest < Minitest::Test
     "module Tea\n  def go # @type self: ::Slip & ::Tea\n    me = self\n    run { me.zed }\n    1\n  end\nend\n" => [3, "me: ::Slip & ::Tea"],
     "class Slip\n  def go\n    me = self\n    Bag.class_eval do |one|\n      keep(me)\n    end\n    me\n  end\nend\n" => [4, "me: ::Slip"],
     "class Slip\n  def go\n    me = self\n    Bag.class_eval { keep(me) }\n    me\n  end\nend\n" => nil,
-    "class Slip\n  def go\n    me = self\n    run { me.zed }\n  end\nend\n" => nil,
-    "class Slip\n  def go\n    me = self\n    run { return me.zed }\n    1\n  end\nend\n" => nil,
+    "class Slip\n  def go\n    me = self\n    run { me.zed }\n  end\nend\n" => [3, "me: ::Slip"],
+    "class << Bag\n  def go # @type self: ::Slip\n    me = self\n    run { me.zed }\n    1\n  end\nend\n" => nil,
+    "class Slip\n  def go\n    me = self\n    run { return me.zed }\n    1\n  end\nend\n" => [3, "me: ::Slip"],
     "class Slip\n  def go\n    me = self\n    run { keep(me) }\n    1\n  end\nend\n" => nil,
     "class Slip\n  def go\n    me = self\n    me.zed\n    1\n  end\nend\n" => nil,
     "class Slip\n  def go\n    me = self\n    me = nil if odd\n    run { me.zed }\n    1\n  end\nend\n" => nil,
@@ -72,10 +73,23 @@ class SelfNotesTest < Minitest::Test
       assert Prism.parse_success?(text), text
       expected = text.lines.each_with_index.map { |each, at| at + 1 == line ? "#{each.chomp} # @type var #{note}\n" : each }.join
       asked = [] #: Array[String]
-      given = Sigfactory::SelfNotes.noted(text, ->(name) { asked << name; "::#{name[/<self:(.+)>/, 1]}" unless name.include?("Unsaid") })
+      given = Sigfactory::SelfNotes.noted(text, ->(name) { asked << name; "::#{name[/<self:(.+)>/, 1]}" unless name.match?(/Unsaid|signed/) })
       assert_equal expected, given
       assert_empty asked.grep(/unnamed|module/)
     end
+  end
+
+  # A def that a signature of the app's own declares may have to return
+  # `self`, and `done = me.itself` is the class with a note for the def. So
+  # the note stands on the line of the block, or nowhere.
+  def test_a_signed_def_takes_no_note_for_the_whole_def
+    signed = { "<self:Slip>" => "::Slip", "<signed:Slip#go>" => "Slip" }.to_proc
+    kept = "    done = me.itself\n    done\n  end\nend\n"
+    block = "class Slip\n  def go\n    me = self\n    Bag.class_eval do\n      me.zed\n    end\n#{kept}"
+    assert_equal block.sub("class_eval do\n", "class_eval do # @type var me: ::Slip\n"), Sigfactory::SelfNotes.noted(block, signed)
+    line = "class Slip\n  def go\n    me = self\n    Bag.class_eval { me.zed }\n#{kept}"
+    assert_equal line, Sigfactory::SelfNotes.noted(line, signed)
+    assert_equal line.sub("= self\n", "= self # @type var me: ::Slip\n"), Sigfactory::SelfNotes.noted(line, { "<self:Slip>" => "::Slip" }.to_proc)
   end
 
   # A def that no signature of the app's own declares has none that asks for
