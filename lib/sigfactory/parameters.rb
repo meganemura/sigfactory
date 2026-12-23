@@ -469,15 +469,32 @@ module Sigfactory
     end
 
     # Why a call by a name that the text gives in part may run the method.
+    # Such a name is never `send`, so the method takes just what is passed.
     # @rbs method: Method
     # @rbs names: Array[Name]
     #: (Method, Array[Name]) -> String?
     def self.in_part(method, names)
       asked = [called_as(method), method.name]
       name = names.find do |each|
+        # A part of a name may end inside a character, and another name may
+        # hold bytes that are no text, as a string literal can.
+        head, tail = each.name.to_s.b.split("<<<<<<< HEAD
         # A part of a name may end inside a character.
         head, tail = each.name.to_s.b.split("\0", 2)
         each.how == "partly" && head && tail && asked.any? { Elsewhere.ends?([head, tail], _1.b) }
+=======
+        # Another name may hold bytes that are no text, as a string literal can.
+        head, tail = each.name.to_s.split("\0", 2) if each.how == "partly"
+        next false unless head && tail && asked.any? { Elsewhere.ends?([head, tail], _1) }
+
+        count = each.passes
+        count.nil? || binds?(method, count, [])
+>>>>>>> origin/claude/project-thread-g0lgei
+", 2) if each.how == "partly"
+        next false unless head && tail && asked.any? { Elsewhere.ends?([head, tail], _1.b) }
+
+        count = each.passes
+        count.nil? || binds?(method, count, [])
       end or return
       "a call at #{name.path}:#{name.line} names the method it calls at run time"
     end
@@ -933,10 +950,9 @@ module Sigfactory
       run, sends = computed.partition { _1.how == "run" }
       left = sends.reject { %w[dynamic public loose].include?(_1.how) && settled.names.key?([_1.path, _1.line]) }
       ran = run.flat_map { |name| (settled.code[[name.path, name.line]]&.flat_map { code_names(_1) } || [nil]).map { name.with(name: _1) } }
-      named = { "symbol" => settled.names, "partly" => settled.ends.transform_values { |ends| ends.map { _1.join("\0") } } }.flat_map do |how, places|
-        places.flat_map { |(path, line), sent| sent.map { Name.new(path: path, line: line, owner: nil, name: _1, how: how, passes: nil) } }
-      end
-      plain + left + ran + named
+      named = settled.names.flat_map { |(path, line), sent| sent.map { Name.new(path: path, line: line, owner: nil, name: _1, how: "symbol", passes: nil) } }
+      partly = settled.ends.flat_map { |(path, line), parts| parts.map { |head, tail, count| Name.new(path: path, line: line, owner: nil, name: "#{head}\0#{tail}", how: "partly", passes: count) } }
+      plain + left + ran + named + partly
     end
 
     # The names in a text that something may call: each symbol and each

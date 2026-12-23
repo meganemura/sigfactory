@@ -61,7 +61,7 @@ module Sigfactory
     # @rbs @known: Hash[String, Hash[Integer, Array[String]]]
     # @rbs @private_calls: Hash[Integer?, String]
     # @rbs @public_calls: String?
-    # @rbs @ends: Array[[[String, String], String]]
+    # @rbs @ends: Array[[[String, String], Built?, String]]
     # @rbs @builds: Array[[Built?, String]]
     # @rbs @own_new: bool
     # @rbs @ways: Set[Prism::Node]
@@ -100,8 +100,9 @@ module Sigfactory
       # The first call by a value that may reach a private method, by how many
       # arguments it passes, nil where the text does not say.
       @private_calls = {} #: Hash[Integer?, String]
-      # The names of which the text gives only the ends, each with the call.
-      @ends = [] #: Array[[[String, String], String]]
+      # The names of which the text gives only the ends, each with what the
+      # call passes and its place.
+      @ends = [] #: Array[[[String, String], Built?, String]]
       texts.each do |path, text|
         text.scan(WORD) { |word| @words[word.to_s] ||= path }
         trees = Elsewhere.trees(path, text)
@@ -129,6 +130,18 @@ module Sigfactory
       return if head.nil? || tail.nil? || head.empty? && tail.empty? || !head.valid_encoding? || !tail.valid_encoding?
 
       [head, tail] unless HANDED.any? { |name| ends?([head, tail], name.to_s) }
+    end
+
+    # How many arguments a send hands the method it names, nil where the
+    # text does not say.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Integer?
+    def self.passes(node)
+      given = node.arguments&.arguments || [] #: Array[Prism::Node]
+      return nil if !ClosedWorld::SENDS.include?(node.name) || given.empty?
+      return nil if given.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
+
+      given.size - 1
     end
 
     # Whether a name starts and ends so.
@@ -159,7 +172,9 @@ module Sigfactory
           when Prism::CallNode
             next unless %i[const_set stub_const].include?(node.name)
 
-            name = node.arguments&.arguments&.first
+            # Active Support's stub_const takes the module first.
+            first, second = node.arguments&.arguments
+            name = node.name == :stub_const && !first.is_a?(Prism::StringNode) ? second : first
             return unless name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode)
 
             found << name.unescaped
@@ -267,7 +282,9 @@ module Sigfactory
     # @rbs spelled: bool -- whether a call by a computed name is taken not to reach it
     #: (String, Array[String], built: bool, ?spelled: bool) ?{ (Integer | Built | nil) -> bool } -> String?
     def reason(name, names, built:, spelled: false)
-      _, place = @ends.find { |ends, _| (built ? [name, "new"] : [name]).any? { Elsewhere.ends?(ends, _1) } } unless spelled
+      _, _, place = @ends.find do |ends, given, _|
+        (built ? [name, "new"] : [name]).any? { Elsewhere.ends?(ends, _1) } && (given.nil? || (built && @own_new) || !block_given? || yield(given))
+      end unless spelled
       return "#{place} takes the name of what it calls from a value, and the check does not read that file" if place
 
       if built
@@ -321,11 +338,12 @@ module Sigfactory
         end
         ends = first && ClosedWorld::SENDS.include?(node.name) ? Elsewhere.ends(first) : nil
         if ends
-          @ends << [ends, place]
+          count = Elsewhere.passes(node)
+          @ends << [ends, count && Built.new(count: count, keywords: []), place]
           next
         end
         case reach(node.name, arguments)
-        when :private then @private_calls[passes(node)] ||= place
+        when :private then @private_calls[first && spelt(first) ? nil : Elsewhere.passes(node)] ||= place
         when :public then @public_calls ||= place
         end
         code = arguments.first
@@ -391,18 +409,6 @@ module Sigfactory
       return given.any? { %i[public protected].include?(spelt(_1)) } unless %i[public protected].include?(node.name)
 
       given.any? { !(spelt(_1) || _1.is_a?(Prism::DefNode)) }
-    end
-
-    # How many arguments a send hands the method it names, nil where the
-    # text does not say.
-    # @rbs node: Prism::CallNode
-    #: (Prism::CallNode) -> Integer?
-    def passes(node)
-      first, *rest = node.arguments&.arguments || []
-      return nil if !ClosedWorld::SENDS.include?(node.name) || first.nil? || spelt(first)
-      return nil if [first, *rest].any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
-
-      rest.size
     end
 
     # Which methods the call may reach by a name, or code, that it takes

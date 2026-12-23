@@ -23,7 +23,7 @@ module Sigfactory
     # line with one that is not settled is left out. reads holds the same
     # names by path and the offset of the read that a send takes. ends holds,
     # for the lines of names, what the names begin and end with that the
-    # text gives in part (Elsewhere.ends).
+    # text gives in part (Elsewhere.ends), and how many arguments follow.
     class Found < Data
       attr_reader names(): Hash[[ String, Integer ], Array[String]]
 
@@ -31,10 +31,10 @@ module Sigfactory
 
       attr_reader reads(): Hash[String, Hash[Integer, Array[String]]]
 
-      attr_reader ends(): Hash[[ String, Integer ], Array[[ String, String ]]]
+      attr_reader ends(): Hash[[ String, Integer ], Array[[ String, String, Integer? ]]]
 
-      def self.new: (Hash[[ String, Integer ], Array[String]] names, Hash[[ String, Integer ], Array[String]] code, Hash[String, Hash[Integer, Array[String]]] reads, Hash[[ String, Integer ], Array[[ String, String ]]] ends) -> instance
-                  | (names: Hash[[ String, Integer ], Array[String]], code: Hash[[ String, Integer ], Array[String]], reads: Hash[String, Hash[Integer, Array[String]]], ends: Hash[[ String, Integer ], Array[[ String, String ]]]) -> instance
+      def self.new: (Hash[[ String, Integer ], Array[String]] names, Hash[[ String, Integer ], Array[String]] code, Hash[String, Hash[Integer, Array[String]]] reads, Hash[[ String, Integer ], Array[[ String, String, Integer? ]]] ends) -> instance
+                  | (names: Hash[[ String, Integer ], Array[String]], code: Hash[[ String, Integer ], Array[String]], reads: Hash[String, Hash[Integer, Array[String]]], ends: Hash[[ String, Integer ], Array[[ String, String, Integer? ]]]) -> instance
 
       def self.members: () -> [ :names, :code, :reads, :ends ]
 

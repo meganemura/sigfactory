@@ -63,7 +63,7 @@ module Sigfactory
 
     @public_calls: String?
 
-    @ends: Array[[ [ String, String ], String ]]
+    @ends: Array[[ [ String, String ], Built?, String ]]
 
     @builds: Array[[ Built?, String ]]
 
@@ -111,6 +111,12 @@ module Sigfactory
     # @rbs node: Prism::Node
     # : (Prism::Node) -> [String, String]?
     def self.ends: (Prism::Node) -> [ String, String ]?
+
+    # How many arguments a send hands the method it names, nil where the
+    # text does not say.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Integer?
+    def self.passes: (Prism::CallNode) -> Integer?
 
     # Whether a name starts and ends so.
     # @rbs ends: [String, String]
@@ -214,12 +220,6 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> bool
     def publishes?: (Prism::CallNode) -> bool
-
-    # How many arguments a send hands the method it names, nil where the
-    # text does not say.
-    # @rbs node: Prism::CallNode
-    # : (Prism::CallNode) -> Integer?
-    def passes: (Prism::CallNode) -> Integer?
 
     # Which methods the call may reach by a name, or code, that it takes
     # from a value the text does not spell: any one, a public one alone, or

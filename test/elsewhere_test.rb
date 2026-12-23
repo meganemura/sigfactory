@@ -139,6 +139,9 @@ class ElsewhereTest < Minitest::Test
     refute_nil reason.('a.send("ne#{x}", 1)', "initialize", built: true)
     refute_nil reason.('a.send("init#{x}", 1)', "initialize", built: true)
     assert_nil reason.('a.send("make_#{x}", 1)', "initialize", built: true)
+    passed = Sigfactory::Elsewhere.new({ "a.rb" => 'a.send("#{x}?", 1)' })
+    assert_nil(passed.reason("held?", ["::Shop"], built: false) { |given| given.count == 2 })
+    refute_nil(passed.reason("held?", ["::Shop"], built: false) { |given| given.count == 1 })
     # Each of these may be a method that takes the next name, or code.
     ['a.send("se#{x}", y)', 'a.send("#{x}_send", y)', 'a.send("#{x}d", y)', 'a.send("instance_#{x}", y)', 'a.send("#{x}#{y}", 1)', 'a.send("x_#{y}" + z)', 'a.method("x_#{y}")'].each { refute_nil reason.(_1, "held"), _1 }
   end
@@ -151,6 +154,8 @@ class ElsewhereTest < Minitest::Test
       assert_equal "bin/x.rb:1 may build any class, and the check does not read that file", reason.(checked, "Late.new(1)"), checked
       refute_nil reason.(checked, "class Own < Late\nend\nOwn.new(1)"), checked
     end
+    assert_nil reason.("", "stub_const(Late, :SIZE, 1) { Late.new(1) }")
+    refute_nil reason.("", "stub_const(Late, name, 1) { Late.new(1) }")
     ["Late = [1].freeze", "Late = 1", "Other = Page", "class Late\nend"].each { |checked| assert_nil reason.(checked, "Late.new(1)"), checked }
   end
 end
