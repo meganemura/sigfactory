@@ -8,10 +8,7 @@ BUFFER = "Instance[%w[ActiveSupport::SafeBuffer String Comparable Object]]"
 SHOP = { "write" => {
   "app/helpers/money_helper.rb" => "module MoneyHelper\n  def amount(cents) = format(\"%d cents\", cents)\nend\n",
   **("A".."L").to_h { |n| ["app/helpers/made_#{n.downcase}_helper.rb", "module Made#{n}Helper\n  def el = content_tag(:b, \"x\")\nend\n"] },
-  "app/mailers/kit_mailer.rb" => "class KitMailer < ApplicationMailer
-  helper #{("A".."L").map { "Made#{_1}Helper" }.join(", ")}
-end
-",
+  "app/mailers/kit_mailer.rb" => "class KitMailer < ActionMailer::Base\n  helper #{("A".."L").map { "Made#{_1}Helper" }.join(", ")}\nend\n",
   "app/models/made_kits.rb" => <<~RUBY
     module MadeKits
       def self.kit0(helper = MadeGHelper)
