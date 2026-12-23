@@ -2766,6 +2766,15 @@ module Sigfactory
       # : (untyped) -> Array[Hash[Symbol, untyped]]
       def library_methods: (untyped) -> Array[Hash[Symbol, untyped]]
 
+      # The private methods that a library's module answers on itself too, by
+      # the same def, as module_function leaves Active Support's json_escape
+      # in ERB::Util: code that mixes the module in calls each of them with
+      # no receiver, as every view does. Another private method is the
+      # library's inside.
+      # @rbs klass: untyped
+      # : (untyped) -> Array[Hash[Symbol, untyped]]
+      def own_copies: (untyped) -> Array[Hash[Symbol, untyped]]
+
       # @rbs modules: Array[untyped]
       # : (Array[untyped]) -> Array[String]
       def names_of: (Array[untyped]) -> Array[String]

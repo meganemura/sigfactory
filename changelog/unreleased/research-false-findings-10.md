@@ -1,0 +1,1 @@
+- `sigfactory check` knows a private method that a library makes with `module_function` or beside the module's own: `json_escape(order.to_json)` in a view, and Active Support's `suppress(ArgumentError) { ... }` and `silence_warnings { ... }` anywhere, are not reported as missing.
