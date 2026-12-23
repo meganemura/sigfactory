@@ -118,6 +118,19 @@ module Sigfactory
 
     HOOKS: Array[String]
 
+    # The load hooks whose block runs on a class of Rails that is no part of
+    # the way, whenever Rails loads it.
+    ASIDE: Array[String]
+
+    # The calls of RSpec, and of Capybara in it, that make a group, and those whose block runs on an
+    # object of one.
+    GROUPS: Array[Symbol]
+
+    EXAMPLES: Array[Symbol]
+
+    # The parts of Active Record that work on tables, and give no record.
+    TABLES: Regexp
+
     # The constants whose lists are Ruby's own, so that the block of an
     # iterator on one runs at once.
     LISTS: Array[String]
@@ -576,6 +589,8 @@ module Sigfactory
 
       attr_reader fresh(): bool
 
+      attr_reader setup(): Symbol?
+
       attr_reader jobs(): Array[Symbol]
 
       attr_reader call(): Symbol?
@@ -584,12 +599,12 @@ module Sigfactory
 
       attr_reader scopes(): Array[Integer]
 
-      def self.new: (Array[String] nesting, String kind, bool me, bool body, bool block, bool own, bool late, bool fresh, Array[Symbol] jobs, Symbol? call, String? to, Array[Integer] scopes) -> instance
-                  | (nesting: Array[String], kind: String, me: bool, body: bool, block: bool, own: bool, late: bool, fresh: bool, jobs: Array[Symbol], call: Symbol?, to: String?, scopes: Array[Integer]) -> instance
+      def self.new: (Array[String] nesting, String kind, bool me, bool body, bool block, bool own, bool late, bool fresh, Symbol? setup, Array[Symbol] jobs, Symbol? call, String? to, Array[Integer] scopes) -> instance
+                  | (nesting: Array[String], kind: String, me: bool, body: bool, block: bool, own: bool, late: bool, fresh: bool, setup: Symbol?, jobs: Array[Symbol], call: Symbol?, to: String?, scopes: Array[Integer]) -> instance
 
-      def self.members: () -> [ :nesting, :kind, :me, :body, :block, :own, :late, :fresh, :jobs, :call, :to, :scopes ]
+      def self.members: () -> [ :nesting, :kind, :me, :body, :block, :own, :late, :fresh, :setup, :jobs, :call, :to, :scopes ]
 
-      def members: () -> [ :nesting, :kind, :me, :body, :block, :own, :late, :fresh, :jobs, :call, :to, :scopes ]
+      def members: () -> [ :nesting, :kind, :me, :body, :block, :own, :late, :fresh, :setup, :jobs, :call, :to, :scopes ]
     end
 
     # @rbs path: String
@@ -627,11 +642,23 @@ module Sigfactory
     # : (Prism::CallNode) -> bool
     def makes?: (Prism::CallNode) -> bool
 
+    # Whether the block runs in a group of RSpec or in its configuration: on a
+    # class that RSpec makes, on an object of that class, or on RSpec's own.
+    # @rbs call: Prism::CallNode
+    # @rbs frame: Frame
+    # @rbs path: String
+    # : (Prism::CallNode, Frame, String) -> bool
+    def groups?: (Prism::CallNode, Frame, String) -> bool
+
     # Whether the call gives a block to a load hook that ran while the app
     # booted.
     # @rbs call: Prism::CallNode
     # : (Prism::CallNode) -> bool
     def hooked?: (Prism::CallNode) -> bool
+
+    # @rbs call: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def aside?: (Prism::CallNode) -> bool
 
     # Whether the block of a load hook keeps the class that it runs on.
     # @rbs call: Prism::CallNode
@@ -730,6 +757,15 @@ module Sigfactory
     # @rbs parent: Prism::Node?
     # : (Prism::Node, Prism::Node?) -> bool
     def opens?: (Prism::Node, Prism::Node?) -> bool
+
+    # Whether the call only gives or takes a method of another name, which
+    # leaves a model's own on the way as they are. A job or a mailer may run
+    # one that calls it.
+    # @rbs node: Prism::Node
+    # @rbs how: Symbol
+    # @rbs given: Array[Prism::Node]
+    # : (Prism::Node, Symbol, Array[Prism::Node]) -> bool
+    def aside_name?: (Prism::Node, Symbol, Array[Prism::Node]) -> bool
 
     # The names that a constant may have where the text writes it.
     # @rbs node: Prism::Node?

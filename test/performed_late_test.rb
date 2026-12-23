@@ -35,6 +35,13 @@ class PerformedLateTest < Minitest::Test
     ["ActiveRecord::Relation.prepend(Wide)", %w[PackJob PackMailer]],
     ["def (ActiveRecord::Core::ClassMethods).find(*) = any", %w[PackJob PackMailer]],
     ["def any.find(*) = 1", []],
+    ["Crate.singleton_class.remove_method(:find)", %w[PackJob PackMailer]],
+    ["Crate.singleton_class.class_eval { def find(*) = 1 }", []],
+    ["any = Crate.singleton_class", %w[PackJob PackMailer]],
+    ["Parcel.configure { |config| config.include Unknown }", []],
+    ["PackMailer.define_singleton_method(:weigh) { 1 }", %w[CrateJob PackJob]],
+    ["ActiveSupport.on_load(:parcel) { include any }", []],
+    ["ActiveSupport.on_load(:action_controller) { any.include(any) }", []],
     ["any.with(arguments: [\"wide\"]) { |job| job.perform_now }", []],
     ["any.with(**any)", []],
     ["any.prepend(*[Wide])", []],
@@ -79,6 +86,10 @@ class PerformedLateTest < Minitest::Test
     "any.define_singleton_method(:weigh) { 1 }",
     "any.instance_exec(1) { |one| weigh(one) }",
     "any.prepend(\"wide\")",
+    "Crate.define_singleton_method(:weigh) { 1 }",
+    "Crate.singleton_class.remove_method(:weigh)",
+    "ActiveRecord::Tasks::DatabaseTasks.singleton_class.prepend(Wide)",
+    "ActiveSupport.on_load(:action_controller) { include any }",
     "Class.new.include(Unknown).new",
     "Class.new { include Unknown }.new",
     "Parcel.class_eval { def deserialize = 1 }",
@@ -87,6 +98,20 @@ class PerformedLateTest < Minitest::Test
 
   def test_a_plain_use_keeps_the_types
     PLAIN.each { |line| assert_equal TYPED, types({ "app/models/sender.rb" => format(SENDER, line) }), line }
+  end
+
+  # A group of RSpec is a class of its own, and an example an object of it.
+  def test_what_a_group_of_rspec_includes
+    sender = { "app/models/sender.rb" => format(SENDER, "") }
+    groups = ["RSpec.configure { |config| config.include Unknown, type: :job }", "describe(Crate) { include Unknown }",
+              "RSpec.describe(Crate) { context(1) { it { expect(any).to include(any) } } }", "feature(1) { scenario(1) { expect(any).to include(any) } }"]
+    groups.each { |line| assert_equal TYPED, types(sender.merge("spec/crate_spec.rb" => "#{line}\n")), line }
+    groups.each { |line| assert_empty types(sender.merge("lib/crate.rb" => "#{line}\n")).compact, line }
+    ["Bus.configure { |config| config.include Unknown }", "any.describe { include Unknown }", "it { include Unknown }",
+     "RSpec.configure { |config| any.include Unknown }", "describe(Crate) { any.include Unknown }", "describe(Crate) { any.on { include Unknown } }",
+     "describe(Crate) { before { ActiveJob::Base.prepend Wide } }"].each do |line|
+      assert_empty types(sender.merge("spec/crate_spec.rb" => "#{line}\n")).compact, line
+    end
   end
 
   # The booted app shows what the boot did.
