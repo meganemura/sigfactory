@@ -3,6 +3,7 @@
 
 require "prism"
 require "set"
+require_relative "any_value"
 require_relative "closed_world"
 require_relative "interface_flags"
 require_relative "needs"
@@ -64,6 +65,9 @@ module Sigfactory
       :line, #: Integer
       :reason #: String?
     )
+
+    # The reason of a parameter that no type is missing for (AnyValue).
+    ANY = "it takes any value: the body asks nothing of it that some object lacks" #: String
 
     # How a body reads its parameter: by the interface; by that and Object,
     # where it also calls what every object answers; or untyped, where it asks
@@ -188,6 +192,14 @@ module Sigfactory
       end
       false
     end
+
+    # Whether a parameter takes any value. Its type stays untyped: top would
+    # hold for it, and refuse the calls of its own body. It is counted on its
+    # own, neither with the ones that have a type nor with the ones that
+    # nothing is known of.
+    # @rbs decision: Decision
+    #: (Decision) -> bool
+    def self.any?(decision) = decision.reason == ANY
 
     # @rbs asks: Array[String]
     # @rbs passes: Array[String]
@@ -346,6 +358,28 @@ module Sigfactory
       end
     end
 
+    # The classes of Ruby whose `==` takes any object and asks it nothing.
+    COMPARED = %w[::String ::Symbol ::Integer ::Float ::NilClass ::TrueClass ::FalseClass].freeze #: Array[String]
+
+    # Whether a comparison is one of Ruby's or Active Record's, which give
+    # false for an object of another class. A class of the app with a `==` of
+    # its own may ask the other value for more, so with one nothing is said.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs models: Array[String] -- the app's models, as the checker names them
+    # @rbs replaced: ^(Symbol) -> bool
+    #: (Array[Parameters::Call], Array[String], ^(Symbol) -> bool) -> (^(String, Prism::CallNode) -> bool)
+    def self.equals(calls, models, replaced)
+      known = [*VALUES, *COMPARED, *models].to_set
+      own = AnyValue::COMPARES.any?(&replaced)
+      placed = calls.select { AnyValue::COMPARES.include?(_1.name.to_sym) }.group_by { [_1.path, _1.line, _1.name] }
+      lambda do |path, call|
+        rows = placed.fetch([path, call.location.start_line, call.name.to_s], nil)
+        next false if own || rows.nil?
+
+        rows.all? { |row| row.kind == "typed" && Results.arms(row.receiver_type.to_s).all? { |arm| known.include?(arm) || Results::LITERAL_CLASSES.any? { |form, _| arm.match?(form) } } }
+      end
+    end
+
     # The calls that a symbol or a string names a method for, which run it
     # and make none.
     RUNS = %i[send public_send __send__ try try! respond_to? assert_predicate refute_predicate assert_not_predicate].freeze #: Array[Symbol]
@@ -418,8 +452,9 @@ module Sigfactory
     # the callers are asked, and each other parameter with its reason.
     # @rbs needs: Needs
     # @rbs known: Known
-    #: (Needs, Known) -> [Array[Row], Array[Decision]]
-    def self.candidates(needs, known)
+    # @rbs any: AnyValue? -- the parameters that take any value
+    #: (Needs, Known, ?AnyValue?) -> [Array[Row], Array[Decision]]
+    def self.candidates(needs, known, any = nil)
       rows = [] #: Array[Row]
       refused = [] #: Array[Decision]
       known.families.each do |key, family|
@@ -446,7 +481,8 @@ module Sigfactory
                         later: known.later.include?(key), place:, flag: nil, cases: {}, always: nil)
           next here << row unless value.empty?
 
-          silent << row.with(decision: decision.with(reason: "no method is called on it on every way through the body"))
+          free = !any.nil? && [key, *family].all? { any.takes?(_1, place) }
+          silent << row.with(decision: decision.with(reason: free ? ANY : "no method is called on it on every way through the body"))
         end
         here, silent = InterfaceFlags.told(definition.node, here, silent) do |place, flag, truth|
           asked = [key, *family].map { needs.given(_1, place, flag, truth) }

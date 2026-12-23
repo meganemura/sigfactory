@@ -85,6 +85,9 @@ module Sigfactory
       def members: () -> [ :owner, :method, :parameter, :asks, :passes, :body, :given, :block, :path, :line, :reason ]
     end
 
+    # The reason of a parameter that no type is missing for (AnyValue).
+    ANY: String
+
     # How a body reads its parameter: by the interface; by that and Object,
     # where it also calls what every object answers; or untyped, where it asks
     # for more on some ways. A type cannot say on which way a body asks, so
@@ -215,6 +218,14 @@ module Sigfactory
     # : (Prism::DefNode) -> bool
     def self.takes_block?: (Prism::DefNode) -> bool
 
+    # Whether a parameter takes any value. Its type stays untyped: top would
+    # hold for it, and refuse the calls of its own body. It is counted on its
+    # own, neither with the ones that have a type nor with the ones that
+    # nothing is known of.
+    # @rbs decision: Decision
+    # : (Decision) -> bool
+    def self.any?: (Decision) -> bool
+
     # @rbs asks: Array[String]
     # @rbs passes: Array[String]
     # @rbs body: String
@@ -306,6 +317,18 @@ module Sigfactory
     # : (Array[Redefined::Definition], Hash[String, String], Set[String]) -> (^(Symbol) -> bool)
     def self.replaced: (Array[Redefined::Definition], Hash[String, String], Set[String]) -> ^(Symbol) -> bool
 
+    # The classes of Ruby whose `==` takes any object and asks it nothing.
+    COMPARED: Array[String]
+
+    # Whether a comparison is one of Ruby's or Active Record's, which give
+    # false for an object of another class. A class of the app with a `==` of
+    # its own may ask the other value for more, so with one nothing is said.
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs models: Array[String] -- the app's models, as the checker names them
+    # @rbs replaced: ^(Symbol) -> bool
+    # : (Array[Parameters::Call], Array[String], ^(Symbol) -> bool) -> (^(String, Prism::CallNode) -> bool)
+    def self.equals: (Array[Parameters::Call], Array[String], ^(Symbol) -> bool) -> ^(String, Prism::CallNode) -> bool
+
     # The calls that a symbol or a string names a method for, which run it
     # and make none.
     RUNS: Array[Symbol]
@@ -342,8 +365,9 @@ module Sigfactory
     # the callers are asked, and each other parameter with its reason.
     # @rbs needs: Needs
     # @rbs known: Known
-    # : (Needs, Known) -> [Array[Row], Array[Decision]]
-    def self.candidates: (Needs, Known) -> [ Array[Row], Array[Decision] ]
+    # @rbs any: AnyValue? -- the parameters that take any value
+    # : (Needs, Known, ?AnyValue?) -> [Array[Row], Array[Decision]]
+    def self.candidates: (Needs, Known, ?AnyValue?) -> [ Array[Row], Array[Decision] ]
 
     # What all the bodies ask of a value, but what every object answers, and
     # which of nil and false they take beside it.

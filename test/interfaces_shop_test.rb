@@ -26,6 +26,8 @@ class InterfacesShopTest < Minitest::Test
 
       def some(person, short) = short ? "Bye" : person.name
 
+      def plain(person) = person.nil? ? "Hello" : "Dear \#{person}"
+
       def saved(person)
         person.name
       rescue NoMethodError
@@ -138,8 +140,9 @@ class InterfacesShopTest < Minitest::Test
       assert_empty lines(before)
 
       with_interfaces do
-        status, _out, err = Shop.sigfactory(dir, "rbs")
+        status, out, err = Shop.sigfactory(dir, "rbs")
         assert_equal 0, status, err
+        assert_match(/^gave \d+ parameters an interface of what the body needs; \d+ more take any value$/, out)
         # A value that has no name surely ends heading and closing, nil goes
         # through opening, and guess takes nil since a caller may pass it, though
         # its body does not. Nothing is said of some, which asks only on one way,
@@ -151,7 +154,7 @@ class InterfacesShopTest < Minitest::Test
         # once. titled asks for a title on one way, so an overload that no caller
         # fits lets its body.
         assert_equal({ "card" => "untyped person", "closing" => "::Sigfactory::_Needs_name person", "guess" => "::Sigfactory::_Needs_name? person", "heading" => "::Sigfactory::_Needs_name person", "kept" => "untyped person",
-                       "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "saved" => "untyped person", "shown" => "::Sigfactory::_Needs_name person, ?full: (false | nil)", "signed" => "::Sigfactory::_Needs_name person", "some" => "untyped person, true short", "strict" => "untyped person, true short", "titled" => "::Sigfactory::_Needs_name person",
+                       "note" => "::Sigfactory::_Needs_name person", "opening" => "(::Sigfactory::_Needs_name & ::Object)? person", "plain" => "untyped person", "saved" => "untyped person", "shown" => "::Sigfactory::_Needs_name person, ?full: (false | nil)", "signed" => "::Sigfactory::_Needs_name person", "some" => "untyped person, true short", "strict" => "untyped person, true short", "titled" => "::Sigfactory::_Needs_name person",
                        "words" => "::Sigfactory::_Needs_strip_and_upcase text" }, greeting(dir))
         needs = File.read(File.join(dir, "sig/sigfactory/_needs.rbs"))
         assert_includes File.read(File.join(dir, "sig/sigfactory/greeting.rbs")), <<~RBS.gsub(/^/, "  ")
@@ -190,6 +193,9 @@ class InterfacesShopTest < Minitest::Test
         assert_equal [["nil"], "untyped"], rows.fetch("guess").values_at("passes", "body")
         assert_equal "no method is called on it on every way through the body", rows.fetch("saved").fetch("reason")
         assert_equal %w[interface object untyped], %w[heading opening titled].map { rows.fetch(_1).fetch("body") }
+        # Any object goes through plain, so its parameter is no gap.
+        assert_equal [true, Sigfactory::Interfaces::ANY], rows.fetch("plain").values_at("any", "reason")
+        refute rows.fetch("saved").key?("any")
       end
 
       # The switch is part of the key of what is kept, so turning it off
