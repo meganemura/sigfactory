@@ -3329,7 +3329,7 @@ module Sigfactory
       end
       in_blocks = checked.flat_map { |path| Outline.block_defs(File.read(File.join(@root, path), encoding: "UTF-8"), once: RUNS_ONCE).map { "#{path}:#{_1}" } }
       ending = raising_defs(checked, facts, writer)
-      supers = checked.flat_map { |path| Outline.module_supers(File.read(File.join(@root, path), encoding: "UTF-8")).map { "#{path}:#{_1}" } }
+      in_modules = checked.flat_map { |path| Outline.module_supers(File.read(File.join(@root, path), encoding: "UTF-8")).map { "#{path}:#{_1}" } }
       under = checked.flat_map { |path| Outline.class_supers(File.read(File.join(@root, path), encoding: "UTF-8")).map { "#{path}:#{_1}" } }
       called_early = checked.flat_map { |path| Outline.called_early(File.read(File.join(@root, path), encoding: "UTF-8")).map { "#{path}:#{_1}" } }
       # In a plain project no boot says which classes Ruby or a gem holds.
@@ -3692,7 +3692,7 @@ module Sigfactory
         variables = Workspace.set_writes(variables, rooted, by: "a method of every object")
         variables = Workspace.mixed_writes(variables, assignments, mixins, modules)
         found = Results::Decisions.new(
-          methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, raising: ending, supers: supers, under: under, early: called_early, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
+          methods: Results.decide(methods, results, away: away, in_blocks: in_blocks, raising: ending, supers: in_modules, under: under, early: called_early, unfollowed: unfollowed, loose: loose, memos: Workspace.memos(memo_ends, assignments), readers: readers, variables: variables, forwards: forwards, unforwarded: unforwarded,
                                    class_forwards: class_forwards, class_unforwarded: class_unforwarded,
                                    delegations: delegations, undelegated: undelegated, nil_answers: nil_methods, written: readers_written, aliases: aliases,
                                    writers: kept_arguments) +
