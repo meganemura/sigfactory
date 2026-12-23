@@ -127,6 +127,37 @@ class TemplatesTest < Minitest::Test
     end
   end
 
+  # A literal starts with no name, so the call around it says whether the
+  # template or its handler wrote it.
+  def test_whose_a_literal_is
+    source = "é <%= tag_for(1, \"b\") %>\n<%= [2, 3 + 4] %>\n<%= 5 %>\n"
+    text = "@output_buffer.safe_append='é '; @output_buffer.append=( tag_for(1, \"b\") );\n@output_buffer.append=( pick([2, 3 + 4]) );\n@output_buffer.append=( 5 );\n@output_buffer.safe_append=tag_for(6);\n"
+    read = Sigfactory::Templates::Read.new(path: "a.html.erb", checked: "a.html.erb.rb", text: text, lines: 3)
+    whose = ->(line, code, argument: true) { Sigfactory::Templates.written(read, source, line, text.lines[line - 1].index(code), argument:) }
+    assert_equal %i[line line], [whose.(1, "1,"), whose.(1, "\"b\"")]
+    assert_equal :handler, whose.(1, "'é")
+    # The handler's `pick` is no word of the template's.
+    assert_equal %i[handler handler handler], [whose.(2, "[2"), whose.(2, "4"), whose.(3, "5")]
+    assert_equal :file, whose.(4, "6")
+    assert_equal :handler, whose.(1, "\"b\"", argument: false)
+    # An operator is no literal, whoever wrote it.
+    assert_equal :handler, whose.(2, "+")
+  end
+
+  # What a call of the template hands to a method that takes less raises.
+  def test_a_literal_that_a_method_does_not_take
+    Dir.mktmpdir do |dir|
+      Shop.copy(dir, database: true)
+      { "app/helpers/receipts_helper.rb" => "#{File.read(File.join(dir, "app/helpers/receipts_helper.rb"))}\nmodule ReceiptsHelper\n  def stamped(size) = size\nend\n",
+        "app/views/receipt_mailer/receipt.html.erb" => "<%= stamped(1) %>\n<%= stamped(1, 2) %>\n<%= \"text\" %>\n" }.each do |path, text|
+        FileUtils.mkdir_p(File.dirname(File.join(dir, path)))
+        File.write(File.join(dir, path), text)
+      end
+      _, out, = Shop.sigfactory(dir, "check")
+      assert_equal ["app/views/receipt_mailer/receipt.html.erb:2:0: [error] Unexpected positional argument\n"], out.lines.grep(%r{\Aapp/views/})
+    end
+  end
+
   LOOSE = {
     "app/views/receipt_mailer/receipt.html.erb" => <<~ERB,
       <%= yield %>
@@ -623,7 +654,7 @@ class TemplatesTest < Minitest::Test
       end
       status, out, err = Shop.sigfactory(dir, "templates", "tmp/compiled")
       assert_equal [0, ""], [status, err]
-      assert_equal "wrote 2 compiled templates, 1 unread, and 8 noted files to tmp/compiled\n", out
+      assert_equal "wrote 2 compiled templates, 1 unread, and 13 noted files to tmp/compiled\n", out
       folder = File.join(dir, "tmp/compiled")
 
       listed = JSON.parse(File.read(File.join(folder, "templates.json")))
@@ -671,7 +702,8 @@ class TemplatesTest < Minitest::Test
 
   # The checker reads some Ruby files with notes that a tool running it
   # on the plain files never sees. The checked command writes those texts,
-  # which keep every line and column and add only comments, with their
+  # which keep every line and column, add comments, and write a def with
+  # `end` where a note has to stand in it (Implements.with_ends), with their
   # calls, and the compiled templates unless the app turns them off.
   def test_the_checked_command_writes_the_noted_texts_and_their_calls
     Dir.mktmpdir do |dir|
@@ -697,7 +729,9 @@ class TemplatesTest < Minitest::Test
         assert_equal "noted/#{entry.fetch("path")}", entry.fetch("text")
         assert_equal [Digest::SHA256.hexdigest(original), Digest::SHA256.hexdigest(text)], entry.values_at("original", "digest")
         refute_equal original, text
-        # The same tree at the same lines and columns: only comments differ.
+        # The same tree at the same lines and columns, but for those defs:
+        # only comments differ.
+        original = Sigfactory::Implements.with_ends(Prism.parse(original).value, original)
         assert_equal Prism.parse(original).value.inspect, Prism.parse(text).value.inspect, entry.fetch("path")
         assert_equal original.lines.size, text.lines.size, entry.fetch("path")
         text.lines.zip(original.lines).each { |noted_line, line| assert noted_line.start_with?(line.chomp), entry.fetch("path") }

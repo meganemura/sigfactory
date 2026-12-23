@@ -70,7 +70,7 @@ module Sigfactory
     # @rbs @equals: ^(String, Prism::CallNode) -> bool
     # @rbs @narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool
     # @rbs @classes: ^(String) -> bool
-    # @rbs @library: ^(String, Needs::place) -> LibraryPlaces::Place?
+    # @rbs @library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?
     # @rbs @landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?]
     # @rbs @listed: ^(Symbol) -> bool
     # @rbs @uses: ^(Needs::Method, Needs::place) -> Rests::Uses?
@@ -91,13 +91,13 @@ module Sigfactory
     # @rbs equals: ^(String, Prism::CallNode) -> bool -- whether a comparison takes any object on its right
     # @rbs narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool -- whether the checker knows a class for the receiver of a call, or for the argument at a place
     # @rbs classes: ^(String) -> bool -- whether a name is a class of the app with Ruby's own `===`
-    # @rbs library: ^(String, Needs::place) -> LibraryPlaces::Place? -- what a method of Ruby or a library does with the value at a place
+    # @rbs library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place? -- what a method of Ruby or a library does with the value at a place of a call that has one of the shapes
     # @rbs landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?] -- the parameters that a splat fills (Needs#landed)
     # @rbs listed: ^(Symbol) -> bool -- whether the app may give a list of Ruby's own another method of the name (Interfaces.replaced_on_lists)
     # @rbs uses: ^(Needs::Method, Needs::place) -> Rests::Uses? -- what a def does with each value of a rest (Needs#uses)
     # @rbs stored: Stored? -- the variables that keep a parameter
-    #: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?], ?listed: ^(Symbol) -> bool, ?uses: ^(Needs::Method, Needs::place) -> Rests::Uses?, ?stored: Stored?) -> void
-    def initialize(methods, targets, everyone:, equals: ->(_, _) { false }, narrowed: ->(_, _, _) { false }, classes: ->(_) { false }, library: ->(_, _) {}, landed: ->(_, _, _) { [nil] }, listed: ->(_) { false }, uses: ->(definition, place) { Rests.uses(definition.node, place.to_s) }, stored: nil)
+    #: (Hash[String, Array[Needs::Method]] methods, ^(String, Prism::CallNode) -> Array[String] targets, everyone: ^(String) -> bool, ?equals: ^(String, Prism::CallNode) -> bool, ?narrowed: ^(String, Prism::CallNode, Needs::place?) -> bool, ?classes: ^(String) -> bool, ?library: ^(String, Needs::place, Array[String]?) -> LibraryPlaces::Place?, ?landed: ^(String, Prism::CallNode, String) -> Array[Needs::place?], ?listed: ^(Symbol) -> bool, ?uses: ^(Needs::Method, Needs::place) -> Rests::Uses?, ?stored: Stored?) -> void
+    def initialize(methods, targets, everyone:, equals: ->(_, _) { false }, narrowed: ->(_, _, _) { false }, classes: ->(_) { false }, library: ->(_, _, _) {}, landed: ->(_, _, _) { [nil] }, listed: ->(_) { false }, uses: ->(definition, place) { Rests.uses(definition.node, place.to_s) }, stored: nil)
       @uses = uses
       @landed = landed
       @listed = listed
@@ -277,7 +277,7 @@ module Sigfactory
         reached.each do |key|
           known = @methods.key?(key)
           @landed.call(key, call, place).each do |each|
-            return nil if each.nil? || (!known && !@library.call(key, each)&.any)
+            return nil if each.nil? || (!known && !@library.call(key, each, Needs.shapes(call))&.any)
 
             landed << [key, each] if known
             next unless @back.include?([key, each])
@@ -593,7 +593,7 @@ module Sigfactory
       places = places.reject { told?(node, _1, Needs.argument(node, _1)) }
       return places.empty? if reached.empty?
 
-      reached.each { |key| places.each { |place| @handed << [key, place] unless @library.call(key, place)&.any } }
+      reached.each { |key| places.each { |place| @handed << [key, place] unless @library.call(key, place, Needs.shapes(node))&.any } }
       true
     end
   end

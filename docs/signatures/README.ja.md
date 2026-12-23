@@ -597,8 +597,9 @@ sigfactory はクラス・モジュールごとに名前に対応するパスへ
   - Concern の `class_methods do`: `# @implements ::Concern::ClassMethods` と、各 `def` 行に `# @type self: singleton(::Model)`（`module ClassMethods` 内の各 `def` にも同じ `@type self`）
   - `ActiveSupport.on_load(:active_storage_blob) do`: メソッド定義がある場合は `# @implements ::ActiveStorage::Blob`、ない場合は `# @type self: singleton(::ActiveStorage::Blob)`
   - `has_many :items do`: `# @implements ::Model::ItemsAssociationExtension` と、すべての関連が同じモデルを指す場合は各 `def` 行に `# @type self: ::Item::ActiveRecord_Associations_CollectionProxy & ::Model::ItemsAssociationExtension`
+  - `scope :latest, -> { ... } do`: 各 `def` 行に `# @type self: ::Model::ActiveRecord_Relation`
   - インスタンス上で実行されるコールバック（`before_action do`、`before_save do`、`rescue_from KeyError do`、`content_security_policy do |policy|` など）: `# @type self: ::Klass`（共有 Concern では `::ApplicationController & ::Concern`）
-  - 対象の型定義がない場合、行末にすでにコメントがある場合、`class_methods` や関連拡張ブロック内の 1 行 `def` の場合は書き換えません。
+  - 対象の型定義がない場合、行末にすでにコメントがある場合、関連拡張ブロック内の 1 行 `def` の場合は書き換えません。
     scarp を使う場合は、アプリのファイルへのリンクと書き換え後のファイルを置いた一時ディレクトリで実行します。
 - **コントローラマクロのラムダ**
   `rate_limit`（`by:`、`with:`）、`protect_from_forgery`・`content_security_policy`・`allow_browser`（`if:`、`unless:`、`block:`）、`etag` のブロックやラムダがコントローラを self として検査されるよう、コントローラごとにオーバーロードを生成します（Symbol を渡す形式も別オーバーロードとして定義します）。
@@ -611,17 +612,14 @@ sigfactory はクラス・モジュールごとに名前に対応するパスへ
 
 スケルトンで正確に構造を記述しても、Steep の仕様上、以下の記述では診断が出ることがあります。
 
-- スコープのブロック内や、`class_methods`・関連ブロック内の 1 行 `def` など、sigfactory がコメントを補わないブロック内の `def`（外側のクラスのメソッドとみなされます）
-- スコープ本体や `rescue_from ..., with: -> { ... }` のようにクラス本体に書いたラムダ（クラスが self になります）
+- 関連ブロック内の 1 行 `def` など、sigfactory がコメントを補わないブロック内の `def`（外側のクラスのメソッドとみなされます）
+- スコープ本体のようにクラス本体に書いたラムダ（クラスが self になります）
 - `new(*values)` や `new(**hash)` のように、必須引数へスプラット展開して渡す呼び出し
 
-サンプルアプリではこのうち 3 件が出ます（最後の 2 行は `Order` のスコープブロックによるものです）。
+Rails の RBS コレクションを入れたサンプルアプリでは、このうち 1 件が出ます。
 
 ```
 app/models/concerns/labelled.rb:8:30: [error] Type `singleton(::ApplicationRecord)` does not have method `order`
-app/models/concerns/labelled.rb:12:8: [warning] Method `::Labelled#label_prefix` is not declared in RBS
-app/models/order.rb:21:8: [warning] Method `::Order#newest_first` is not declared in RBS
-app/models/order.rb:21:23: [error] Type `::Order` does not have method `order`
 ```
 
 ## 機能別の処理内容

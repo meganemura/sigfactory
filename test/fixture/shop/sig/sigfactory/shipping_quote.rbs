@@ -2,7 +2,7 @@
 class ::ShippingQuote
   prepend ::RoundedPrice
 
-  RATES: untyped
+  RATES: ::Hash[untyped, untyped]
   def carrier: () ?{ (?) -> untyped } -> untyped
   def initialize: (untyped parcel, ?untyped carrier, ?express: untyped) ?{ (?) -> untyped } -> void
   private def rate: (untyped zone) ?{ (?) -> untyped } -> untyped

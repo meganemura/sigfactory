@@ -15,8 +15,19 @@ module Sigfactory
   # behind a test of the host the path is no nil, and behind a test of the
   # class or of the scheme the scheme is none.
   #
+  # `%w[red blue].sample.upcase`: Ruby gives nil for an empty list alone, and
+  # this one shows its elements, none of them nil. A constant of the same file
+  # that holds such a list frozen shows them too.
+  #
   # `assert_in_delta 60, seconds, 2`: Minitest only compares the delta, so any
   # number will do, and its signature names Float.
+  #
+  # `(1..).each { |number| number * 2 }`: the signatures take the missing end
+  # for a nil that the elements may be. They start at the number.
+  #
+  # `digest[0, 8].upcase` and `note[..20].strip`: a slice from the start of a
+  # string or a list is there, an empty one at the least. One from any other
+  # place is nil where the value is shorter.
   #
   # It is pure: a text and a diagnostic in. It knows Prism and nothing of
   # Steep or files.
@@ -25,11 +36,21 @@ module Sigfactory
 
     PART: Regexp
 
+    MAYBE: Regexp
+
+    SLICE: Regexp
+
+    # Array's methods that give an element, and nil only where there is none.
+    PICKS: Array[Symbol]
+
     NUMBER: Regexp
 
     # Minitest's assertions whose third argument is how far apart two numbers
     # may be, by the name as Rails also gives it.
     NEAR: Array[Symbol]
+
+    # The methods of a range that hand a block its numbers, first of all.
+    COUNTS: Array[Symbol]
 
     # The options of these methods and of Process.spawn that take no value of
     # a class the text cannot show wrong.
@@ -39,6 +60,9 @@ module Sigfactory
     HOSTS: Array[Symbol]
 
     WEB: Array[String]
+
+    # What an element is written as that is no nil.
+    VALUES: Array[singleton(Prism::Node)]
 
     @trees: Hash[String, Prism::ProgramNode]
 
@@ -98,6 +122,34 @@ module Sigfactory
     # @rbs name: Symbol
     # : (Prism::Node, Symbol) -> bool
     def names?: (Prism::Node, Symbol) -> bool
+
+    # Whether the call is on an element of a list that shows it has one.
+    # @rbs way: Array[Prism::Node]
+    # @rbs program: Prism::Node
+    # : (Array[Prism::Node], Prism::Node) -> bool
+    def picked?: (Array[Prism::Node], Prism::Node) -> bool
+
+    # Whether the call is on a slice that starts where the value does.
+    # @rbs way: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def sliced?: (Array[Prism::Node]) -> bool
+
+    # Whether the call is on a number that an endless range hands a block.
+    # @rbs way: Array[Prism::Node]
+    # : (Array[Prism::Node]) -> bool
+    def counted?: (Array[Prism::Node]) -> bool
+
+    # Whether the node is a range from a number with no end, its lazy form,
+    # or its steps by a number.
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> bool
+    def endless?: (Prism::Node?) -> bool
+
+    # The list that the file's one write of a constant of that name freezes.
+    # @rbs name: Symbol
+    # @rbs program: Prism::Node
+    # : (Symbol, Prism::Node) -> Prism::Node?
+    def frozen_list: (Symbol, Prism::Node) -> Prism::Node?
 
     # Whether the call is on a part of a URI that a test in front of it rules
     # the nil out of.

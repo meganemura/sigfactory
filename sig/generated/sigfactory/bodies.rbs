@@ -36,6 +36,9 @@ module Sigfactory
       def members: () -> [ :key, :digest, :first, :last, :range, :reason ]
     end
 
+    # The calls whose block is the body of the class they make.
+    MAKERS: Array[String]
+
     self.@read: Hash[String, Array[Method]]?
 
     self.@placed: Hash[String, Placed]?
@@ -94,6 +97,16 @@ module Sigfactory
     # @rbs nodes: Hash[String, Prism::DefNode]?
     # : (Prism::Node, Array[String], Encoding, Array[Method], ?Hash[String, Integer], ?Hash[String, Prism::DefNode]?) -> void
     def self.gather: (Prism::Node, Array[String], Encoding, Array[Method], ?Hash[String, Integer], ?Hash[String, Prism::DefNode]?) -> void
+
+    # The constants whose `Name = Struct.new(...) do` blocks hold the def
+    # with the key, outermost first, in the nesting the key gives: Ruby
+    # defines such a def on the class the call makes, and the key, which
+    # follows the class and module statements alone, does not show it.
+    # Empty for any other def.
+    # @rbs source: String
+    # @rbs key: String
+    # : (String, String) -> Array[String]
+    def self.made_in: (String, String) -> Array[String]
 
     # The innermost def around a 1-based line, or nil in a class body.
     # Without digests, the def has neither digest nor reason.

@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-# Run with --env SIGFACTORY_WIDENED_COLLECTIONS=1 and without: a list that changes
-# keeps its class, and nothing that reads an element of it keeps a type.
+# A list that changes keeps its class, and nothing that reads an element of it keeps a type.
 CASES = [
   ["the class stays", "class Q\n  def go(f = false)\n    x = [1]\n    x << \"a\"\n    x\n  end\nend\n", "Q.new.go", "Q#go"],
   ["the size stays", "class Q\n  def go(f = false)\n    x = [1]\n    x << \"a\"\n    x.size\n  end\nend\n", "Q.new.go", "Q#go"],

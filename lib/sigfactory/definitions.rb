@@ -58,10 +58,22 @@ module Sigfactory
         file = spec && real(File.join(spec.full_gem_path, path))
         source = file && File.file?(file) ? File.read(file) : nil
         row.fetch("keys").map do |key|
-          digest, state, detail = answer(key, file, source, root, spec ? ["unwritten", "the gem has no such file"] : ["missing", "the bundle has no such gem"])
+          digest, state, detail = answer(key, file, source, root, spec ? ["unwritten", "the gem has no such file"] : gemless(key))
           { gem: name, version: spec&.version&.to_s, path: path, key: key, digest: digest, state: state, detail: detail }
         end
       end
+    end
+
+    # The answer for a method of a gem that the bundle lacks. An app that
+    # holds the owner all the same, as a copy of the gem in a folder of its
+    # own, runs a def that no premise speaks of.
+    # @rbs key: String
+    #: (String) -> [String, String]
+    def self.gemless(key)
+      owner = KEY.match(key)&.[](1)
+      return ["displaced", "the bundle has no such gem, and the app defines #{owner} without it"] if owner && constant(owner)
+
+      ["missing", "the bundle has no such gem"]
     end
 
     # @rbs key: String
@@ -121,6 +133,10 @@ module Sigfactory
     def self.running(key, file, source, root)
       match = KEY.match(key) or return ["unsettled", "the nesting names no class or module"]
       owner = constant(match[1].to_s) or return ["unloaded", "the app cannot load #{match[1]}"]
+      # A def in the block of `Name = Struct.new(...) do` is that class's.
+      Bodies.made_in(source, key).each do |name|
+        owner = constant("#{Module.instance_method(:name).bind_call(owner)}::#{name}") or return ["unloaded", "the app cannot load #{match[1]}::#{name}"]
+      end
       target = owner
       target = Kernel.instance_method(:singleton_class).bind_call(owner) if match[2] || match[3] == "."
       # This def sits in config.instance_exec. The receiver is the

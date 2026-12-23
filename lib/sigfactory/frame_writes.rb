@@ -47,9 +47,9 @@ module Sigfactory
     # Every name that a computed one is held back for.
     HELD = (NAMES + EVALS.map(&:to_s)).freeze #: Array[String]
 
-    # The nodes that carry a value on to a call's argument or an instance
+    # The nodes that carry a value on to a call's argument, a block, or an instance
     # variable: what the checker reports a type for at the node's first line.
-    CARRIERS = [Prism::CallNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::InstanceVariableWriteNode,
+    CARRIERS = [Prism::CallNode, Prism::YieldNode, Prism::SuperNode, Prism::ForwardingSuperNode, Prism::InstanceVariableWriteNode,
                 Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode,
                 Prism::InstanceVariableAndWriteNode].freeze #: Array[singleton(Prism::Node)]
 

@@ -54,6 +54,8 @@ module Sigfactory
 
     @text: ^(String) -> String?
 
+    @definitions: Array[Redefined::Definition]?
+
     @replaced: Hash[Symbol, bool]
 
     @code: Hash[String, String]
@@ -122,20 +124,37 @@ module Sigfactory
     # : (String, Prism::Node?) -> bool
     def wrapped?: (String, Prism::Node?) -> bool
 
-    # Whether the app may give the method another body while it runs, on any
-    # class: a module with the name may be mixed into a list.
+    # Whether the app gives the method another body in sight, on any class: a
+    # module with the name may be mixed into a list. A name that the text
+    # computes, as `class_eval` of a string does, counts where the same text
+    # spells the method's name: the checker refuses a right call on `bot` and
+    # a wrong one alike, so a place that only might define the name is no
+    # reason to print either.
     # @rbs name: Symbol
     # : (Symbol) -> bool
     def replaced?: (Symbol) -> bool
 
+    # The definitions of the texts that may give a name, without the ones
+    # whose module holds only names that another text defines
+    # (ClosedWorld.may_replace?).
+    # : () -> Array[Redefined::Definition]
+    def definitions: () -> Array[Redefined::Definition]
+
     # Whether the code does nothing but call the locals named and what their
     # calls give, with literals. It writes no local, leaves no block early,
     # and calls nothing on self, as `binding` is, or on a name from outside,
-    # which may be the list that is walked.
+    # which may be the list that is walked, but for a reader that no list
+    # has, as `room.id`.
     # @rbs node: Prism::Node?
     # @rbs locals: Array[Symbol]
     # : (Prism::Node?, Array[Symbol]) -> bool
     def quiet?: (Prism::Node?, Array[Symbol]) -> bool
+
+    # Whether the call only asks a local for something that no list answers:
+    # with no argument, no block, and a name that says no change.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def asks?: (Prism::CallNode) -> bool
 
     # Whether the block is a name alone, `&:name`.
     # @rbs block: Prism::Node?

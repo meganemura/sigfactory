@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require "digest"
+require "json"
+
 module Sigfactory
   # What the methods of Ruby and of libraries do with a value that they are
   # handed. A parameter that a body only hands to one of them needs what
@@ -11,8 +14,8 @@ module Sigfactory
   # A row is a claim about the library's own code, so each stands on
   # something that was checked: one for a gem on a shipped contract with
   # the bodies it was read from (Contracts.places), one for Ruby's own
-  # methods, whose code is C, on a test that hands the method an object with
-  # nothing but an object's own methods, on each Ruby that CI runs.
+  # methods, whose code is C, on calls that hand each method some sixty
+  # values on each Ruby (verification/library_places/).
   class LibraryPlaces
     # What a method, as the checker names it ("::Hash#key?"), does with the
     # value at a place. asks holds the methods that every call which comes
@@ -23,7 +26,9 @@ module Sigfactory
     # that may do one of these. asks then holds methods that every object
     # answers and that some way calls on it, as to_s. calls names the methods
     # that the way runs on an object of the app's own, such as a view: the
-    # row says nothing where the app may answer one of them.
+    # row says nothing where the app may answer one of them. shapes says which
+    # calls it is about, by the number of arguments and whether a block comes
+    # with them ("2&"); nil is any call.
     #
     # A method that ends in #* is every method of the class that no row names
     # and that the caller found the class to answer (Interfaces.elements), and
@@ -35,29 +40,55 @@ module Sigfactory
       :asks, #: Array[String]
       :passes, #: Array[String]
       :any, #: bool
-      :calls #: Array[String]
+      :calls, #: Array[String]
+      :shapes #: Array[String]?
     )
 
-    # A key is only hashed and compared with `eql?`, which every object
-    # answers. `Hash#[]` is no such row: a default block takes the key.
-    RUBY = %w[key? has_key? include? member?].map do |name|
-      Place.new(method: "::Hash##{name}", place: 0, asks: [], passes: [], any: true, calls: [])
+    # What Ruby's own methods ask, from calls of the methods themselves on
+    # each Ruby that sigfactory supports: verification/library_places/ makes
+    # the values and writes this file. No line of it is written by hand.
+    SEEN = JSON.parse(File.read(File.join(__dir__ || ".", "ruby_places.json"))) #: Hash[String, untyped]
+    private_constant :SEEN
+
+    # The Rubies those calls ran on, as "4.0". Another one may take a value
+    # that these refuse, as `sleep(nil)` runs since 3.3, so it gets no row.
+    RUBIES = SEEN.fetch("rubies").map { |version| version[/\A\d+\.\d+/] }.freeze #: Array[String]
+
+    RUBY = SEEN.fetch("places").map do |row|
+      Place.new(method: row.fetch("method"), place: row.fetch("place"), asks: row.fetch("asks"), passes: row.fetch("passes"), any: row.fetch("any"), calls: [], shapes: row.fetch("shapes"))
     end.freeze #: Array[Place]
 
-    # @rbs @places: Hash[[String, Integer | String], Place]
+    # The methods those rows speak of, which the booted app is asked about,
+    # and the digest that says which ones its answer is for.
+    METHODS = RUBY.map(&:method).uniq.freeze #: Array[String]
+    ASKED = Digest::SHA256.hexdigest(METHODS.join("\n")) #: String
+
+    # The rows of Ruby's own methods that hold in an app: a value typed as a
+    # String may be of a class of a gem that writes `+` again, so the row of
+    # a method that something wrote again goes. Nothing is known where no
+    # app was booted, or on a Ruby that the rows were not seen on.
+    # @rbs core: Facts::CorePlaces?
+    # @rbs ruby: String -- Facts#ruby
+    #: (Facts::CorePlaces?, String) -> Array[Place]
+    def self.standing(core, ruby) = core && core.asked == ASKED && RUBIES.include?(ruby) ? RUBY.reject { core.replaced.key?(_1.method) } : []
+
+    # @rbs @places: Hash[[String, Integer | String], Array[Place]]
 
     # @rbs places: Array[Place]
     #: (?Array[Place]) -> void
     def initialize(places = RUBY)
-      @places = places.to_h { [[_1.method, _1.place], _1] }
+      @places = places.group_by { [_1.method, _1.place] }
     end
 
+    # The row that holds for a call, whatever shape of those given it has.
     # @rbs method: String
     # @rbs place: Integer | String
-    #: (String, Integer | String) -> Place?
-    def at(method, place)
+    # @rbs shapes: Array[String]? -- the shapes the call may have, nil where its text does not show them
+    #: (String, Integer | String, Array[String]?) -> Place?
+    def at(method, place, shapes)
       every = "#{method[/\A.*#/]}*"
-      @places[[method, place]] || @places[[every, place]] || (@places[[every, KEYS]] if place.is_a?(String))
+      rows = @places[[method, place]] || @places[[every, place]] || (@places[[every, KEYS]] if place.is_a?(String))
+      rows&.find { |row| row.shapes.nil? || (shapes && (shapes - row.shapes).empty?) }
     end
 
     KEYS = "**" #: String

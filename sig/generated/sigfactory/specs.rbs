@@ -124,6 +124,19 @@ module Sigfactory
     # : (Prism::ProgramNode, String) -> Array[Group]
     def self.groups: (Prism::ProgramNode, String) -> Array[Group]
 
+    # The same groups, each by its name with the first and the last line of
+    # what runs on its class: the lines after the one its block opens on.
+    # @rbs program: Prism::ProgramNode
+    # @rbs path: String
+    # : (Prism::ProgramNode, String) -> Array[[String, Integer, Integer]]
+    def self.spans: (Prism::ProgramNode, String) -> Array[[ String, Integer, Integer ]]
+
+    # The groups, each with the line its block ends on.
+    # @rbs program: Prism::ProgramNode
+    # @rbs path: String
+    # : (Prism::ProgramNode, String) -> Array[[Group, Integer]]
+    def self.blocks: (Prism::ProgramNode, String) -> Array[[ Group, Integer ]]
+
     # The modules a file mixes into example groups: each constant that
     # `config.include` names in an `RSpec.configure` block at the top of
     # the file, as written. RSpec's Configuration#include keeps a module

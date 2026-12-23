@@ -336,8 +336,12 @@ module Sigfactory
       case node
       when Prism::XStringNode, Prism::InterpolatedXStringNode then true
       when Prism::LocalVariableWriteNode, Prism::InstanceVariableWriteNode then ran(node.value)
+      when Prism::IfNode, Prism::UnlessNode then ran(node.predicate)
+      when Prism::AndNode, Prism::OrNode then ran(node.left)
       when Prism::CallNode
         receiver = node.receiver
+        return true if !receiver.nil? && ran(receiver)
+
         waits = receiver.is_a?(Prism::ConstantReadNode) && receiver.name == :Process && WAITS.include?(node.name)
         # `Process.wait(pid, Process::WNOHANG)` may come back with no process.
         true if (receiver.nil? && RUNS.include?(node.name)) || (waits && (node.arguments&.arguments || []).size <= 1)

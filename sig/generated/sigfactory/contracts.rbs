@@ -39,9 +39,10 @@ module Sigfactory
     # A method of a library that a contract stands on: key names its def
     # in the file, as Bodies does, and bodies are the digests of the bodies
     # that were checked. A premise where_loaded holds also where the app
-    # cannot load its owner: it is one of several modules, as the schema
-    # statements of each database adapter, of which the app runs the one
-    # it loads, and Reflect settles that one before a type stands on it.
+    # cannot load its owner, or has no such gem: it is one of several
+    # modules, as the schema statements of each database adapter, or the
+    # hashes of several gems, of which the app runs the ones it loads, and
+    # Reflect settles those before a type stands on them.
     # A premise where_written holds also where the gem's file has no def
     # of the method, or the gem no such file: the contract reads it on one
     # path only, as one version of the gem reaches the method and another
@@ -84,7 +85,8 @@ module Sigfactory
     # the owner is a class the library makes for each value, as Active
     # Record makes `Model::ActiveRecord_Relation` for each model and gives
     # it find_each through ActiveRecord::Batches. Such an owner is a
-    # template filled by its expansion, made by no generator: the owner
+    # template filled by its expansion, made by no generator, or a class of
+    # Ruby's own that HEIRS lists: the owner
     # answers the name with the def of answered_by, and gem, path, and the
     # premises are that def's.
     #
@@ -150,6 +152,11 @@ module Sigfactory
     # one of these calls gives, on every way out, and calls nothing else
     # (Definitions.compiled?). Such a member is a template, made by no
     # generator: expands gives the names.
+    # kept_names are the methods whose value the bodies give and that no
+    # file of the library shows to be theirs alone, as
+    # `_run_destroy_callbacks`, which Active Support makes for each class
+    # with a callback, or `is_a?`, which the job class asks of an argument.
+    # A text of the app that defines one, on any class, takes the type away.
     #
     # partial says that type answers only the calls that name one value of
     # its expansion, as FactoryBot's `create(:user)` names one factory. Such
@@ -208,12 +215,14 @@ module Sigfactory
 
       attr_reader compiled(): Array[String]
 
-      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands, String? answered_by, Array[String] by, String? registry, bool partial, Array[String] calls, bool closed, Array[String] makes, Array[String] core, Hash[String, String] core_as, Array[String] variables, String? alias_of, Array[String] compiled) -> instance
-                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, answered_by: String?, by: Array[String], registry: String?, partial: bool, calls: Array[String], closed: bool, makes: Array[String], core: Array[String], core_as: Hash[String, String], variables: Array[String], alias_of: String?, compiled: Array[String]) -> instance
+      attr_reader kept_names(): Array[String]
 
-      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes, :core, :core_as, :variables, :alias_of, :compiled ]
+      def self.new: (String owner, String name, String gem, String path, String shape, String type, String? defined_by, String? statement, String? reads, String? reaches, Array[String] writers, String? generator, String? expands, String? answered_by, Array[String] by, String? registry, bool partial, Array[String] calls, bool closed, Array[String] makes, Array[String] core, Hash[String, String] core_as, Array[String] variables, String? alias_of, Array[String] compiled, Array[String] kept_names) -> instance
+                  | (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, answered_by: String?, by: Array[String], registry: String?, partial: bool, calls: Array[String], closed: bool, makes: Array[String], core: Array[String], core_as: Hash[String, String], variables: Array[String], alias_of: String?, compiled: Array[String], kept_names: Array[String]) -> instance
 
-      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes, :core, :core_as, :variables, :alias_of, :compiled ]
+      def self.members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes, :core, :core_as, :variables, :alias_of, :compiled, :kept_names ]
+
+      def members: () -> [ :owner, :name, :gem, :path, :shape, :type, :defined_by, :statement, :reads, :reaches, :writers, :generator, :expands, :answered_by, :by, :registry, :partial, :calls, :closed, :makes, :core, :core_as, :variables, :alias_of, :compiled, :kept_names ]
     end
 
     class Member
@@ -242,8 +251,9 @@ module Sigfactory
       # @rbs variables: Array[String]
       # @rbs alias_of: String?
       # @rbs compiled: Array[String]
-      # : (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?, ?compiled: Array[String]) -> void
-      def initialize: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?, ?compiled: Array[String]) -> void
+      # @rbs kept_names: Array[String]
+      # : (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?, ?compiled: Array[String], ?kept_names: Array[String]) -> void
+      def initialize: (owner: String, name: String, gem: String, path: String, shape: String, type: String, defined_by: String?, statement: String?, reads: String?, reaches: String?, writers: Array[String], generator: String?, expands: String?, ?answered_by: String?, ?by: Array[String], ?registry: String?, ?partial: bool, ?calls: Array[String], ?closed: bool, ?makes: Array[String], ?core: Array[String], ?core_as: Hash[String, String], ?variables: Array[String], ?alias_of: String?, ?compiled: Array[String], ?kept_names: Array[String]) -> void
 
       # The member as the shipped file writes it: the fields that few have
       # only where they say something.
@@ -782,6 +792,19 @@ module Sigfactory
     # @rbs members: Array[Member]
     # : (Array[Member]) -> Array[String]
     def self.names: (Array[Member]) -> Array[String]
+
+    # The classes of Ruby's own that a type may be written on for a method
+    # they inherit, where it holds for the class and not for the module that
+    # defines it: compact_blank gives an Array on an Array, and a
+    # lazy list on a lazy one, which includes Enumerable too.
+    HEIRS: Array[String]
+
+    # The type parameters of its owner that a type names, as K and V in
+    # `() -> ::Hash[K, V]`: every class is named from the root, and an
+    # overload lists its own ones in front, as `[T] () { () -> T } -> T`.
+    # @rbs type: String
+    # : (String) -> Array[String]
+    def self.variables: (String) -> Array[String]
 
     # The contracts as the shipped file holds them, with the form the
     # digests were written in.

@@ -17,7 +17,11 @@ class PlainIgnoredTest < Minitest::Test
       "class Till\n  def self.run(&block) = block.binding.local_variable_set(:n, 'one')\nend\n" => LOCAL,
       "class Till\n  def run(shop) = shop.instance_variable_set(:@n, 'one')\nend\n" => VARIABLE,
       "class Till\n  def run(shop) = shop.send(:total, 'one')\nend\n" => ARGUMENT
-    }.each { |ignored, checked| assert_nil total(checked, "lib/helper.rb" => ignored), ignored }
+    }.each do |ignored, checked|
+      # `total(n) = n` gives what it is handed, whoever hands it.
+      expected = checked == ARGUMENT ? "Value" : nil
+      assert_equal [expected], [total(checked, "lib/helper.rb" => ignored)], ignored
+    end
   end
 
   # Tests and examples run apart from what a user of the gem loads.

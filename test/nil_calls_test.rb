@@ -69,14 +69,15 @@ class NilCallsTest < Minitest::Test
     refute calls(ITEM, answers: ["label"]).raises?("label")
     refute calls(ITEM, answers: ["method_missing"]).raises?("label")
     refute calls(ITEM, declared: ->(name) { name == "label" }).raises?("label")
-    refute calls(ITEM).raises?("+")
-    refute calls(ITEM).raises?("[]")
+    assert calls(ITEM).raises?("+")
+    assert calls(ITEM).raises?("[]")
+    refute calls(ITEM).raises?("[]=")
   end
 
   def test_a_refused_call_counts_only_on_a_union_with_nil
     rows = [["name", "(::Item | nil)"], ["price", "::Item | nil"], ["size", "nil"], ["bare", "::Item"], ["+", "::Integer | nil"], ["one", "::Array[::Item | nil]"]]
 
-    assert_equal %w[name price], Sigfactory::NilCalls.refused(rows.map { |name, type| call(name, type) })
+    assert_equal %w[name price +], Sigfactory::NilCalls.refused(rows.map { |name, type| call(name, type) })
     assert_empty Sigfactory::NilCalls.refused([call("name", "::Item | nil", kind: "typed")])
   end
 
@@ -121,5 +122,14 @@ class NilCallsTest < Minitest::Test
 
   def call(name, type, kind: "no_method", line: 1, reached: [], arguments: [])
     Sigfactory::Parameters::Call.new(path: "app/a.rb", line:, name:, kind:, receiver: "lvar", receiver_type: type, reached:, arguments:, keywords: {}, spread: nil)
+  end
+
+  # Its overload for nil would never be reached, whatever way the signature
+  # names the interface.
+  def test_an_operator_interface_that_a_signature_asks_for_is_not_let_through
+    whole = Sigfactory::NilCalls::OPERATOR_INTERFACES
+    assert_equal whole, Sigfactory::NilCalls.unasked(["class A\n  def a: (RBS::Ops::_Addition) -> My_Add\nend\n"])
+    assert_equal ["RBS::Ops::_Add"], whole - Sigfactory::NilCalls.unasked(["def a: (RBS::Ops::_Add[untyped, untyped] x) -> void\n"])
+    assert_equal ["RBS::Ops::_LessThan", "Comparable::_CompareToZero"].sort, (whole - Sigfactory::NilCalls.unasked(["use RBS::Ops::_LessThan as _Small\n", "type t = ::Comparable::_CompareToZero\n"])).sort
   end
 end

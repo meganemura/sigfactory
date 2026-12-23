@@ -275,8 +275,8 @@ module Sigfactory
     # @rbs new_shape: bool
     # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
     # @rbs defaults: Hash[[String, String, String], String]? -- the type of each literal default, by owner, method, and parameter, where a call with no known receiver is weighed by what it passes
-    # @rbs kept: Hash[[String, bool], KeptObjects::Kept] -- the classes whose objects no library holds, by name and whether the methods are the class's own
-    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?new_shape: bool, ?fitted: Array[[Regexp, String]]?, ?defaults: Hash[[String, String, String], String]?, ?kept: Hash[[String, bool], KeptObjects::Kept]) -> Array[Decision]
+    # @rbs kept: Hash[[String, bool], UnsharedObjects::Kept] -- the classes whose objects no library holds, by name and whether the methods are the class's own
+    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?new_shape: bool, ?fitted: Array[[Regexp, String]]?, ?defaults: Hash[[String, String, String], String]?, ?kept: Hash[[String, bool], UnsharedObjects::Kept]) -> Array[Decision]
     def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, new_shape: false, fitted: nil, defaults: nil, kept: {})
       by_name = calls.group_by(&:name)
       written = fitted ? spelled(names) : names
@@ -407,8 +407,8 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs unread: Hash[String, String]
     # @rbs defaults: Hash[[String, String, String], String] -- the type of each literal default, by owner, method, and parameter
-    # @rbs kept: Hash[[String, bool], KeptObjects::Kept] -- as decide takes it
-    #: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], KeptObjects::Kept]) -> Array[Decision]
+    # @rbs kept: Hash[[String, bool], UnsharedObjects::Kept] -- as decide takes it
+    #: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], UnsharedObjects::Kept]) -> Array[Decision]
     def self.decide_public(methods, calls, names, unread, defaults: {}, kept: {})
       by_name = calls.group_by(&:name)
       methods.flat_map do |method|
@@ -437,18 +437,18 @@ module Sigfactory
     end
 
     # The parameters of a method whose object, or whose class for a method of
-    # its own, no library holds (KeptObjects). Only the calls on a value that
+    # its own, no library holds (UnsharedObjects). Only the calls on a value that
     # the texts show to be one run it, so a name that some text spells, a send
     # by a computed name, or a call of the name on an unknown value counts
     # only where it is one of those.
     # @rbs method: Method
     # @rbs typed: Array[Facts::Parameter]
-    # @rbs held: KeptObjects::Kept
+    # @rbs held: UnsharedObjects::Kept
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
     # @rbs defaults: Hash[[String, String, String], String]
     # @rbs public: bool
-    #: (Method, Array[Facts::Parameter], KeptObjects::Kept, Array[Call], Array[Name], Hash[[String, String, String], String], public: bool) -> Array[Decision]
+    #: (Method, Array[Facts::Parameter], UnsharedObjects::Kept, Array[Call], Array[Name], Hash[[String, String, String], String], public: bool) -> Array[Decision]
     def self.settle(method, typed, held, calls, names, defaults, public:)
       bare = called_as(method)
       left = "so sigfactory leaves its parameters untyped"

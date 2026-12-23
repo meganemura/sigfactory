@@ -376,4 +376,10 @@ class DeclarationsClaimsTest < Minitest::Test
     request = claims({ "sig/depot.rbs" => "class Crate\n  include Unknown\nend\nclass Lid < Unknown\nend\n" }).request
     assert_equal [true, false], [request["Crate"].ancestors, request["Lid"].ancestors]
   end
+
+  def test_the_names_that_some_text_declares_never_to_return
+    texts = ["module Kernel\n  def stop!: () -> bot\n  alias halt stop!\n  def go: () -> void\nend\n", "class Box\n  def self.fail: (Integer) -> bot | () -> nil\n  alias size length\nend\n", "class Crate\n  alias quit halt\n  def each: () { () -> bot } -> void\nend\n"]
+    assert_equal Set[:stop!, :halt, :fail, :quit], Sigfactory::Declarations.stopping(texts)
+    assert_empty Sigfactory::Declarations.stopping(["class Box\n  def go: () -> void\nend\n"])
+  end
 end

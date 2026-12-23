@@ -2,5 +2,5 @@
 module ::ActiveRecord::SignedId
   extend ::ActiveSupport::Concern
 
-  def signed_id: (?expires_in: untyped, ?expires_at: untyped, ?purpose: untyped) ?{ (untyped) -> untyped } -> untyped
+  def signed_id: (?expires_in: untyped, ?expires_at: untyped, ?purpose: untyped) -> ::String
 end

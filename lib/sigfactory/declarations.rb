@@ -24,7 +24,7 @@ module Sigfactory
     # @rbs @constants: Array[FalseSignatures::Claims::Constant]
     # @rbs @methods: Array[FalseSignatures::Claims::Method]
     # @rbs @written: Array[[String, String, RBS::TypeName, Array[String], FalseSignatures::Place, bool]]
-    # @rbs @interface_names: Set[String]?
+    # @rbs @interface_names: Hash[String, Array[String]]?
     # @rbs @method_names: Set[String]?
     # @rbs @library: Set[String]
 
@@ -183,11 +183,39 @@ module Sigfactory
           names << row.name if row.is_a?(RBS::AST::Members::MethodDefinition) && row.overloads.any? { other_self?(_1.method_type) }
         end
       end
+      with_aliases(names, texts)
+    end
+
+    # The names with those that some text declares as an alias of one.
+    # @rbs names: Set[Symbol]
+    # @rbs texts: Array[String]
+    #: (Set[Symbol], Array[String]) -> Set[Symbol]
+    def self.with_aliases(names, texts)
       return names if names.empty?
 
       pairs = texts.flat_map { _1.scan(/^\s*alias\s+(?:self\.)?`?([^\s`]+)`?\s+(?:self\.)?`?([^\s`]+)`?/) }.map { |pair| Array(pair).map { _1.to_s.to_sym } }
       nil while pairs.reject! { |pair| names.include?(pair.last) && names.add(pair.first) }
       names
+    end
+
+    # A text with a method that never returns.
+    STOPPING = /->\s*bot\b/ #: Regexp
+
+    # The methods that some text declares never to return, by name.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Set[Symbol]
+    def self.stopping(texts)
+      names = Set.new #: Set[Symbol]
+      texts.each do |text|
+        next unless text.match?(STOPPING)
+
+        queue = parse(RBS::Buffer.new(name: Pathname("signatures"), content: text)).last #: Array[untyped]
+        while (row = queue.shift)
+          queue.concat(row.members) if row.respond_to?(:members)
+          names << row.name if row.is_a?(RBS::AST::Members::MethodDefinition) && row.overloads.any? { _1.method_type.type.return_type.is_a?(RBS::Types::Bases::Bottom) }
+        end
+      end
+      with_aliases(names, texts)
     end
 
     # A text with a block that may be handed an Array or something else.
@@ -439,13 +467,23 @@ module Sigfactory
     # `IO.copy_stream` does with `write`.
     # @rbs method: String
     #: (String) -> bool
-    def interface_method?(method)
-      names = @interface_names ||= @entries.each.with_object(Set.new) do |(name, entry), found|
-        next unless name.split("::").last.to_s.start_with?("_")
+    def interface_method?(method) = interfaces_with(method).any?
 
-        entry[:members].each { |kind, member| found << member if kind == :instance }
-      end #: Set[String]
-      names.include?(method)
+    # The names of the interfaces that declare a method of the name, with no
+    # leading colons.
+    # @rbs method: String
+    #: (String) -> Array[String]
+    def interfaces_with(method)
+      found = @interface_names ||= begin
+        names = {} #: Hash[String, Array[String]]
+        @entries.each do |name, entry|
+          next unless name.split("::").last.to_s.start_with?("_")
+
+          entry[:members].each { |kind, member| (names[member] ||= []) << name.delete_prefix("::") if kind == :instance }
+        end
+        names
+      end
+      found.fetch(method, [])
     end
 
     # Whether the class, module, or interface declares the method, or a

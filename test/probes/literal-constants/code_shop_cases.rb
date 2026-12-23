@@ -2,7 +2,6 @@
 
 # A delegation runs the string it is given as code, and the string spells
 # neither the constant nor a method that writes one.
-# SIGFACTORY_LITERAL_CONSTANTS=1 turns the types on that this attacks.
 SHOP = { "write" => {
   "app/models/code_probe.rb" => "class CodeProbe\n  LIMIT = 90\n  def self.limit = LIMIT\nend\n",
   "app/models/coder.rb" => <<~SRC
