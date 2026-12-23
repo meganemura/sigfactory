@@ -1,3 +1,4 @@
 - With types from bodies on, a method that reads a place of a tuple or a key of a record, as `7.divmod(2).first`, is untyped where the project replaces the method that answers it, such as `Array#first`.
 - Research switch `SIGFACTORY_TUPLE_RESULTS=1` (off by default): with types from bodies on, a method that ends with a list of fixed length, as `[count, word]`, is written as the tuple `[::Integer, ::String]` where every use of the list is a read.
 - Research switch `SIGFACTORY_VOID_RESULTS=1` (off by default): with types from bodies on, an untyped method whose value no code reads, such as an action or a callback, is written `-> void`. The command counts these apart from the typed methods.
+- Research switch `SIGFACTORY_BOT_RESULTS=1` (off by default): with types from bodies on, a method that always raises, such as `def stop!(text) = raise(Refused, text)`, is written `-> bot`. The command counts these apart from the typed methods.

@@ -54,6 +54,7 @@ require_relative "route_reach"
 require_relative "signatures"
 require_relative "tuple_ends"
 require_relative "view_variables"
+require_relative "bot_results"
 require_relative "void_results"
 require_relative "writer_calls"
 require_relative "accessor_callers"
@@ -3137,6 +3138,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         end
         decisions = found
       end
+      decisions = with_bot(decisions, methods, opened, texts, writer, facts) if ENV["SIGFACTORY_BOT_RESULTS"] == "1"
       if check && seen && ENV["SIGFACTORY_INTERFACES"] == "1"
         open = redefined.merge(named)
         decisions = decisions.with(interfaces: interfaces(decisions, writer, facts, methods, texts, apart, seen[1], doubted, open) do |tried|
@@ -3157,6 +3159,77 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       project.returning_nil(false)
       project.plain_inference(false) if plain?
       project.generic_tails(false)
+    end
+
+    # What Results says of a result that every hold on its method let
+    # through and only its body leaves untyped.
+    ENDS_UNTYPED = /\A(?:its body never returns a value|the value its body ends with\b)/ #: Regexp
+
+    # The decisions with `bot` for each method that always raises
+    # (BotResults): the smallest set in which each way through a body ends
+    # in Kernel's raise or in a call on self that only methods of the set
+    # answer. It comes after the rounds, so no other type stands on it.
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs texts: Hash[String, String]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Hash[String, String], Signatures::Writer, Facts) -> Results::Decisions
+    def with_bot(decisions, methods, results, texts, writer, facts)
+      return decisions unless raise_ends?(texts.keys, facts)
+
+      ends = texts.transform_values { BotResults.of(_1) }.reject { |_, found| found.empty? } #: Hash[String, Hash[Integer, Array[Array[String]]]]
+      places = results.group_by { [_1.owner.to_s, _1.name, _1.singleton] }
+      open = decisions.methods.select { _1.type.nil? && _1.reason.to_s.match?(ENDS_UNTYPED) }.to_set { [_1.owner, _1.name, _1.singleton] }
+      named = methods.group_by { [_1.name, _1.singleton] }
+      asked = {} #: Hash[[String, String, bool], [Results::Method, Array[Array[String]]]]
+      methods.each do |method|
+        key = [method.owner, method.name, method.singleton] #: [String, String, bool]
+        found = places.fetch(key, []) #: Array[Results::Result]
+        place = found.first
+        next if place.nil? || found.size > 1 || !open.include?(key)
+
+        lists = ends[place.path]&.fetch(place.line, nil) or next
+        owner = method.owner.delete_prefix("::")
+        asked[key] = [method, lists] if !writer.library_above?(owner, method.singleton, method.name) && writer.kernels?(owner, method.singleton, BotResults::RAISES)
+      end
+      bots = Set.new #: Set[[String, String, bool]]
+      stops = lambda do |key|
+        method, lists = asked.fetch(key)
+        lists.any? { |names| names.all? { |name| only_bots?(name, method, named.fetch([name, method.singleton], []), bots, writer) } }
+      end #: ^([String, String, bool]) -> bool
+      loop do
+        more = asked.keys.select { |key| !bots.include?(key) && stops.call(key) }
+        break if more.empty?
+
+        bots.merge(more)
+      end
+      # A caller may hold an object of any class of the family.
+      loop do
+        lost = bots.reject { |key| asked.fetch(key)[0].family.all? { bots.include?([_1, key[1], key[2]]) } && stops.call(key) }
+        break if lost.empty?
+
+        bots.subtract(lost)
+      end
+      decisions.with(methods: decisions.methods.map { |row| bots.include?([row.owner, row.name, row.singleton]) ? row.with(type: "bot", reason: nil) : row })
+    end
+
+    # Whether each method that may answer the name on the method's self is
+    # one of the bots, and one surely does.
+    # @rbs name: String
+    # @rbs method: Results::Method
+    # @rbs others: Array[Results::Method]
+    # @rbs bots: Set[[String, String, bool]]
+    # @rbs writer: Signatures::Writer
+    #: (String, Results::Method, Array[Results::Method], Set[[String, String, bool]], Signatures::Writer) -> bool
+    def only_bots?(name, method, others, bots, writer)
+      owner = method.owner.delete_prefix("::")
+      return false if writer.library_above?(owner, method.singleton, name)
+
+      side = method.singleton ? :singleton : :instance #: Symbol
+      met = others.select { writer.meet?(owner, _1.owner.delete_prefix("::"), side) }
+      met.all? { bots.include?([_1.owner, _1.name, _1.singleton]) } && met.any? { _1.owner == method.owner || (!method.singleton && writer.held_with?(owner, _1.owner.delete_prefix("::"))) }
     end
 
     # The decisions with `void` for each untyped method whose value nobody
@@ -3541,7 +3614,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       SIGFACTORY_PERMITTED_PARAMS SIGFACTORY_RELATION_READS SIGFACTORY_RENDER_CALLERS SIGFACTORY_RESPOND_TO SIGFACTORY_RESPONSE_BLOCKS SIGFACTORY_RESULT_FLOW SIGFACTORY_SEND_ARITY SIGFACTORY_STATIC_HYPOTHESIS SIGFACTORY_STRING_MACROS SIGFACTORY_SUPER_RESULT SIGFACTORY_TEST_SELF SIGFACTORY_WRITER_CALLS
       SIGFACTORY_SHARED_VIEW_VARIABLES SIGFACTORY_CALLBACK_SYMBOLS SIGFACTORY_ACCESSOR_CALLERS SIGFACTORY_HELPER_VIEW_WRITES SIGFACTORY_TEMPLATE_WRITES
       SIGFACTORY_BUILT_WITH_NEW SIGFACTORY_UNSAVED_BODIES SIGFACTORY_UNSAVED_TO_PARAM SIGFACTORY_WRITER_READS SIGFACTORY_ATTACHMENT_SENDS SIGFACTORY_GROUPED_RELATIONS SIGFACTORY_LITERAL_CONSTANTS
-      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS
+      SIGFACTORY_COLLECTION_WRITES SIGFACTORY_SPELLED_CALLERS SIGFACTORY_TUPLE_RESULTS SIGFACTORY_VOID_RESULTS SIGFACTORY_BOT_RESULTS
     ].freeze #: Array[String]
 
     # The switches whose value names a file the rounds read.
