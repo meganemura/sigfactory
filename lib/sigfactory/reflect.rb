@@ -4778,7 +4778,7 @@ def self.graphql_type_arguments = @graphql_type_arguments
       reflection = klass.reflect_on_association(target.to_sym)
       if reflection.nil? || reflection.polymorphic? || reflection.collection?
         untyped << { subject: "delegate_missing_to #{target}",
-                     reason: "the target is not an association to one model, so sigfactory cannot know the methods the model hands it, and a call to one is an error",
+                     reason: "the target is not an association to one model, so sigfactory cannot know the methods the model hands it and checks no call to one",
                      fix: "declare the methods #{klass.name} hands to #{target} in a signature file under sig/" }
         return []
       end
