@@ -413,8 +413,6 @@ module Sigfactory
     def own_text: (String) -> String
 
     # The text the checker reads for a Ruby file, a path from the root.
-    # The notes about unsaved records go in first: Implements leaves a
-    # line that has a note already.
     # @rbs path: String
     # : (String) -> String
     def source: (String) -> String
@@ -727,6 +725,12 @@ module Sigfactory
     def mixed_notes: () -> Hash[String, Hash[Integer, String]]
 
     private
+
+    # The text with sigfactory's own notes. The notes about unsaved records
+    # go in first: Implements leaves a line that has a note already.
+    # @rbs path: String
+    # : (String) -> String
+    def noted_text: (String) -> String
 
     # The Steep project of a Steepfile's text. Untyped here: the signatures
     # sigfactory ships name nothing of Steep's.
