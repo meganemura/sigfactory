@@ -138,6 +138,7 @@ class PublicCallersTest < Minitest::Test
                      "packed_by_two_callers" => "::Integer | ::String",
                      "packed_by_a_task" => "::Integer | ::String",
                      "packed_with_a_default" => "::Integer | ::String",
+                     "packed_with_a_made_default" => "::Float",
                      "packed_through_an_unknown_value" => "::Symbol",
                      "packed_as_an_unknown_value_is" => "::Integer",
                      "verified?" => "::Integer",

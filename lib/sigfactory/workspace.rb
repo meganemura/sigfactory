@@ -59,6 +59,7 @@ require_relative "placed_arguments"
 require_relative "kept_objects"
 require_relative "library_calls"
 require_relative "data_names"
+require_relative "default_values"
 require_relative "self_arguments"
 require_relative "settled_sends"
 require_relative "local_notes"
@@ -3652,7 +3653,9 @@ module Sigfactory
       # rounds read those calls alone: a template gives no result, and its
       # variables have a rule of their own (ViewVariables).
       read_pages = @closed_world && facts.check_templates ? Templates.read(facts, @contracts) + Templates.routes(facts) : [] #: Array[Templates::Read]
-      project.templating(read_pages) unless read_pages.empty?
+      default_values = DefaultValues.new(@closed_world ? sources.slice(*checked) : {})
+      read_there = read_pages + default_values.pages
+      project.templating(read_there) unless read_there.empty?
       takers = writer.own_parameters(templates: project.reads_templates?)
       # Rails takes what `tag.div(...)` passes, so it is no method to decide for.
       publics = @closed_world ? writer.own_publics(every: true, templates: project.reads_templates?).reject { _1.parameters.equal?(TAG_PARAMETERS) } : [] #: Array[Parameters::Method]
@@ -3877,8 +3880,8 @@ module Sigfactory
         found.defs.each { |line, why| named[[path, line]] = why }
         found.lines.each { early_lines << [path, _1] }
       end
-      unless read_pages.empty?
-        page_texts = read_pages.to_h { [_1.checked, _1.text] }
+      unless read_there.empty?
+        page_texts = read_there.to_h { [_1.checked, _1.text] }
         page_holds = PageHolds.new(page_texts, page_texts.transform_values { FrameWrites.scan(_1, by_name).lines }, pure: declared.pure | RepeatedReads::KNOWN,
           replaced: ReplacedCalls.new(every_text, page_texts, hierarchy, ->(name) { declared.library?(name) }, booted: { ran: ran(facts), held: booted_names(facts), hooks: facts.load_hooks.to_h { [_1.name, _1.base] } }),
           overridden: OverriddenCalls.new(page_texts, methods.to_set { "#{_1.owner}#{_1.singleton ? "." : "#"}#{_1.name}" }, writer.answering_first(overrides, at_boot)))
@@ -4132,6 +4135,8 @@ module Sigfactory
         end
         reached = reached.map { collections.arguments(_1) }
         paged = page_holds ? page_holds.calls(project.template_calls, project.template_local_writes) : [] #: Array[Parameters::Call]
+        of_defaults, paged = paged.partition { default_values.own?(_1) }
+        literals = Parameters.defaults(written_defs, default_values.types(of_defaults)) if @closed_world
         paged = paged.map { !_1.keywords.empty? && computed_keys[_1.path].include?([_1.line, _1.name]) ? LiteralArguments.keyless(_1) : _1 }
         unless macro_sends.empty?
           by_macro = lambda do |call|

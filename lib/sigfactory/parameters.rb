@@ -904,27 +904,42 @@ module Sigfactory
       Results.arms(type).any? { _1 == "untyped" || callers.include?(_1[/\Asingleton\((.*)\)\z/, 1].to_s) }
     end
 
-    # The types of the defaults that are written as literals, by the owner,
-    # the method, and the parameter. A call that leaves the parameter out
-    # passes that value. A method that is defined twice may take either.
+    # The types of the defaults, by the owner, the method, and the parameter:
+    # the ones that are written as literals, and the ones that found gives by
+    # the path and the offset of the expression (DefaultValues). A call that
+    # leaves the parameter out passes that value. A method that is defined
+    # twice may take either.
     # @rbs methods: Hash[String, Array[Needs::Method]]
-    #: (Hash[String, Array[Needs::Method]]) -> Hash[[String, String, String], String]
-    def self.defaults(methods)
-      found = {} #: Hash[[String, String, String], String]
+    # @rbs found: Hash[[String, Integer], String]
+    #: (Hash[String, Array[Needs::Method]], ?Hash[[String, Integer], String]) -> Hash[[String, String, String], String]
+    def self.defaults(methods, found = {})
+      types = {} #: Hash[[String, String, String], String]
       methods.each do |key, defs|
         # Needs names a class method Crate.pack, and a decision self.pack.
         owner = key[/\A(.+)[#.]/, 1] or next
         name = key.delete_prefix(owner).then { _1.start_with?(".") ? "self#{_1}" : _1.delete_prefix("#") }
 
-        types = defs.map do |each|
-          (each.node.parameters&.compact_child_nodes || []).grep(Prism::OptionalParameterNode) + (each.node.parameters&.keywords || []).grep(Prism::OptionalKeywordParameterNode)
-        end
-        types.flatten.group_by(&:name).each do |parameter, nodes|
-          written = nodes.map { literal(_1.value) }
-          found[[owner, name, parameter.to_s]] = Results.union(written.compact) if written.size == defs.size && written.all?
+        nodes = defs.flat_map do |each|
+          optional(each.node).map { |name, value| [name, literal(value) || found[[each.path, value.location.start_offset]]] }
+        end #: Array[[Symbol, String?]]
+        nodes.group_by(&:first).each do |parameter, rows|
+          written = rows.map(&:last)
+          types[[owner, name, parameter.to_s]] = Results.union(written.compact) if written.size == defs.size && written.all?
         end
       end
-      found
+      types
+    end
+
+    # The parameters of a def that have a default, each with its expression.
+    # @rbs method: Prism::DefNode
+    #: (Prism::DefNode) -> Array[[Symbol, Prism::Node]]
+    def self.optional(method)
+      list = [*(method.parameters&.optionals || []), *(method.parameters&.keywords || [])]
+      list.filter_map do |node|
+        case node
+        when Prism::OptionalParameterNode, Prism::OptionalKeywordParameterNode then [node.name, node.value]
+        end
+      end
     end
 
     # @rbs node: Prism::Node

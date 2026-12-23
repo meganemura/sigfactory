@@ -18,6 +18,7 @@ require_relative "other_overloads"
 require_relative "overloads"
 require_relative "signatures"
 require_relative "steepfile"
+require_relative "default_values"
 require_relative "templates"
 require_relative "library_files"
 require_relative "rake_files"
@@ -953,7 +954,7 @@ module Sigfactory
 
     # Whether the checker reads the app's templates, as `templating` hands them.
     #: () -> bool
-    def reads_templates? = !@templates.empty?
+    def reads_templates? = !@templates.each_key.all? { _1.end_with?(DefaultValues::SUFFIX) }
 
     # The library signatures (core, the Steepfile's libraries, and the RBS
     # collection) of each target that reads the signature file, or of every

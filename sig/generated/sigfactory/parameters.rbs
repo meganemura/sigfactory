@@ -606,12 +606,20 @@ module Sigfactory
     # : (Call, Set[String]) -> bool
     def self.builds?: (Call, Set[String]) -> bool
 
-    # The types of the defaults that are written as literals, by the owner,
-    # the method, and the parameter. A call that leaves the parameter out
-    # passes that value. A method that is defined twice may take either.
+    # The types of the defaults, by the owner, the method, and the parameter:
+    # the ones that are written as literals, and the ones that found gives by
+    # the path and the offset of the expression (DefaultValues). A call that
+    # leaves the parameter out passes that value. A method that is defined
+    # twice may take either.
     # @rbs methods: Hash[String, Array[Needs::Method]]
-    # : (Hash[String, Array[Needs::Method]]) -> Hash[[String, String, String], String]
-    def self.defaults: (Hash[String, Array[Needs::Method]]) -> Hash[[ String, String, String ], String]
+    # @rbs found: Hash[[String, Integer], String]
+    # : (Hash[String, Array[Needs::Method]], ?Hash[[String, Integer], String]) -> Hash[[String, String, String], String]
+    def self.defaults: (Hash[String, Array[Needs::Method]], ?Hash[[ String, Integer ], String]) -> Hash[[ String, String, String ], String]
+
+    # The parameters of a def that have a default, each with its expression.
+    # @rbs method: Prism::DefNode
+    # : (Prism::DefNode) -> Array[[Symbol, Prism::Node]]
+    def self.optional: (Prism::DefNode) -> Array[[ Symbol, Prism::Node ]]
 
     # @rbs node: Prism::Node
     # : (Prism::Node) -> String?
