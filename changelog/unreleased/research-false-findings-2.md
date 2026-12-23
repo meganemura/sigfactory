@@ -1,0 +1,1 @@
+- `sigfactory check` no longer refuses the block of a call on what `Array(ids)` gives for an untyped `ids`, as in `Array(ids).map(&:to_i)`. The checker took the overload for nil there. A block that no overload of the call makes right is still refused.

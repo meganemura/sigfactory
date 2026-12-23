@@ -41,7 +41,7 @@ module Sigfactory
 
     # The diagnostics that name a value the callee does not take, or a
     # method the receiver does not answer.
-    IDS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::UnresolvedOverloading].freeze #: Array[String]
+    IDS = %w[Ruby::NoMethod Ruby::ArgumentTypeMismatch Ruby::UnresolvedOverloading Ruby::BlockTypeMismatch].freeze #: Array[String]
 
     SCOPES = %i[def defs class module sclass].freeze #: Array[Symbol]
     CALLS = %i[send csend].freeze #: Array[Symbol]
@@ -140,6 +140,24 @@ module Sigfactory
       end
     end
 
+    # The block whose parameter a local is, a numbered one or `it` included.
+    # @rbs node: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    #: (untyped, Hash[untyped, untyped]) -> untyped
+    def self.block_of(node, parents)
+      name = node.children[0]
+      child = node
+      scope = parents[node]
+      while scope && !SCOPES.include?(scope.type)
+        if BLOCKS.include?(scope.type) && !scope.children[0].equal?(child)
+          return scope if scope.type == :block ? !named_parameters(scope.children[1], name).empty? : IMPLICIT.match?(name)
+        end
+        child = scope
+        scope = parents[scope]
+      end
+      nil
+    end
+
     # @rbs typing: untyped
     # @rbs parents: Hash[untyped, untyped]
     # @rbs subtyping: untyped
@@ -171,10 +189,14 @@ module Sigfactory
       node = BLOCKS.include?(diagnostic.node.type) ? diagnostic.node.children[0] : diagnostic.node
       case diagnostic.diagnostic_code
       when "Ruby::NoMethod"
-        reading(node) { unanswered?(node, diagnostic.method) }
+        reading(node) { unanswered?(node, diagnostic.method) } || in_block?(node)
       when "Ruby::ArgumentTypeMismatch"
         taker = taker_of(node)
         reading(taker || node) { mismatched?(node, diagnostic.expected, taker) }
+      when "Ruby::BlockTypeMismatch"
+        # The node is the `&value` of the call.
+        call = @parents[node]
+        reading(call) { block_taken?(call) }
       else reading(node) { CALLS.include?(node.type) && refused_call?(node) }
       end
     end
@@ -213,6 +235,32 @@ module Sigfactory
       return false unless CALLS.include?(node.type) && node.children[0]
 
       others_of_receiver(node).any? { |other| any?(other.type) || (node.children[1] == name && fitting(other, node).any?) }
+    end
+
+    # Whether the call takes its block once its receiver has the type of
+    # another overload: `Array(ids).map(&:to_i)` with an untyped `ids` is a
+    # call on the empty list that nil gives, where no block has a value to
+    # take.
+    # @rbs call: untyped
+    #: (untyped) -> bool
+    def block_taken?(call)
+      return false unless call && CALLS.include?(call.type) && call.children[0]
+
+      block = @parents[call]
+      holder = block if block && BLOCKS.include?(block.type) && block.children[0].equal?(call)
+      others_of_receiver(call).any? { |other| fitting(other, call, holder: holder).any? }
+    end
+
+    # Whether the refused call is one on the parameter of a block, and the
+    # call around the block takes it, this call included, once its own
+    # receiver has the type of another overload.
+    # @rbs node: untyped
+    #: (untyped) -> bool
+    def in_block?(node)
+      return false unless CALLS.include?(node.type) && node.children[0]&.type == :lvar
+
+      call = self.class.block_of(node.children[0], @parents)&.children&.[](0)
+      reading(call) { block_taken?(call) }
     end
 
     # @rbs node: untyped
@@ -305,29 +353,12 @@ module Sigfactory
     # @rbs node: untyped
     #: (untyped) -> Array[untyped]
     def origins(node)
-      block = block_naming(node)
+      block = self.class.block_of(node, @parents)
       return [block.children[0]] if block
 
       writes, parameters = self.class.writes_of(node, @parents) || [[], []]
       found = [*writes, *parameters.select { DEFAULTED.include?(_1.type) }].map { _1.children[1] || bound_from(_1) }
       [*found, *patterns_of(node).map { bound_from(_1) }].compact
-    end
-
-    # The block whose parameter a local is, a numbered one or `it` included.
-    # @rbs node: untyped
-    #: (untyped) -> untyped
-    def block_naming(node)
-      name = node.children[0]
-      child = node
-      scope = @parents[node]
-      while scope && !SCOPES.include?(scope.type)
-        if BLOCKS.include?(scope.type) && !scope.children[0].equal?(child)
-          return scope if scope.type == :block ? !self.class.named_parameters(scope.children[1], name).empty? : IMPLICIT.match?(name)
-        end
-        child = scope
-        scope = @parents[scope]
-      end
-      nil
     end
 
     # What gives a value to a name that is written with none beside it.
@@ -467,7 +498,7 @@ module Sigfactory
       writes, parameters = written
       # `a, b = pair` and `a += 1` write a value the node does not hold, and
       # a block or a pattern gives one.
-      return [as_checked(node)] if writes.any? { _1.children[1].nil? } || block_naming(node) || !patterns_of(node).empty?
+      return [as_checked(node)] if writes.any? { _1.children[1].nil? } || self.class.block_of(node, @parents) || !patterns_of(node).empty?
 
       read = members(type_of(node))
       seen = read.to_set(&:to_s)
