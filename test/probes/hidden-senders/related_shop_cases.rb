@@ -17,7 +17,7 @@ FORMS = {
   "below a parent that is set" => ["class OutsidePacker < Object.const_get(\"NamedPacker\"); #{LIBRARY}; end", "class NamedPacker\n#{PACK}end\n", "OutsidePacker.new.go(NamedCrate)"],
   "second name" => ["class OutsidePacker; end\nOutsideWalker = OutsidePacker\nclass OutsideWalker; #{LIBRARY}; end", "class NamedPacker < OutsidePacker\n#{PACK}end\n", "NamedPacker.new.go(NamedCrate)"]
 }.freeze
-name = (ENV["ONLY"] || "below").delete("^$")
+name = FORMS.keys.grep(Regexp.new(ENV["ONLY"] || "\Abelow\z")).first
 library, app, run = FORMS.fetch(name)
 path = File.join(Dir.tmpdir, "sigfactory_probe_#{name.tr(" ", "_")}.rb")
 File.write(path, "#{TABLE}#{library}\n")
