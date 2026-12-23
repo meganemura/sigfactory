@@ -20,9 +20,11 @@ module Sigfactory
   # variable without nil. No read moves. The checker then says what is left
   # of its refusals, so a method that an Order lacks stays refused.
   #
-  # `setup` counts where it is a def in the body of the class, since a
-  # variable that a `setup` block writes gets no type, and writes the variable
-  # in a statement of its own that nothing before it can skip. A read counts in
+  # `setup` counts where it is a def in the body of the class or a call there
+  # with a block, and writes the variable in a statement of its own that
+  # nothing before it can skip. Rails runs the blocks one after another and
+  # passes over the rest where one throws `:abort`, so the caller says whether
+  # a text of the tests may do that. A read counts in
   # a `test` block or a `test_` def of that body, and in a block there only of a
   # call that is known to run it on the test. The caller names the variables
   # that no write gives nil.
@@ -71,6 +73,8 @@ module Sigfactory
     # : (String) -> bool
     def self.may?: (String) -> bool
 
+    @blocks: bool
+
     @tests: Array[Test]
 
     @text: String
@@ -80,8 +84,9 @@ module Sigfactory
     # name nowhere else.
     # @rbs text: String
     # @rbs known: ^(String, String) -> bool
-    # : (String, ^(String, String) -> bool) -> void
-    def initialize: (String, ^(String, String) -> bool) -> void
+    # @rbs blocks: bool -- whether each block given to `setup` runs before the tests
+    # : (String, ^(String, String) -> bool, ?blocks: bool) -> void
+    def initialize: (String, ^(String, String) -> bool, ?blocks: bool) -> void
 
     # The text the checker is to read, or nil where it holds no such read.
     # : () -> String?
@@ -116,8 +121,7 @@ module Sigfactory
     # : (String, Array[Prism::Node], ^(String, String) -> bool) -> Array[Test]
     def tests: (String, Array[Prism::Node], ^(String, String) -> bool) -> Array[Test]
 
-    # The variables that the def of `setup` writes before the test, whatever
-    # it does.
+    # The variables that `setup` writes before the test, whatever it does.
     # @rbs node: Prism::Node
     # : (Prism::Node) -> Array[Symbol]
     def first_writes: (Prism::Node) -> Array[Symbol]

@@ -3728,6 +3728,22 @@ module Sigfactory
       end
     end
 
+    # The writes with each one in a block that Rails runs on the test told as
+    # that of an instance method (BlockSelf.test_writes), where the checker
+    # says that the block's call is Rails' own.
+    # @rbs assigned: Array[Results::Assignment]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs writes: Hash[String, Hash[Integer, BlockSelf::TestWrite]]
+    # @rbs places: Set[[String, Integer, String]]
+    #: (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[String, Integer, String]]) -> Array[Results::Assignment]
+    def on_tests(assigned, calls, writes, places)
+      ran = calls.select { places.include?([_1.path, _1.line, _1.name]) }.group_by { [_1.path, _1.line, _1.name] }.select { |_, rows| BlockSelf.on_test?(rows) }
+      assigned.map do |row|
+        write = writes.fetch(row.path, nil)&.fetch(row.line, nil)
+        row.within.nil? && write && ran.key?([row.path, write.call, write.name]) ? row.with(within: write.name, singleton: false) : row
+      end
+    end
+
     # The outlines of a plain project with what its concerns do to the
     # classes that include them. A booted app says that itself.
     # @rbs outlines: Array[Outline::Namespace]
@@ -3986,6 +4002,10 @@ module Sigfactory
       block_sites = texts.transform_values { BlockSelf.sites(_1) }.reject { _2.empty? }
       core_held = block_sites.empty? ? Set.new : Workspace.core_held(facts) #: Set[String]
       yielding = block_sites.empty? ? Set.new : BlockSelf.yielders(texts, Redefined.definitions(apart.merge(texts))) #: Set[String]
+      # Rails runs these blocks of a class on the test, so what they write is
+      # an instance's variable, as in a def.
+      test_writes = texts.transform_values { |text| BlockSelf.test_writes(text).to_h { [_1.line, _1] } }.reject { _2.empty? }
+      test_calls = test_writes.flat_map { |path, found| found.each_value.map { [path, _1.call, _1.name] } }.to_set #: Set[[String, Integer, String]]
       mixins = texts.sort.flat_map { |path, text| Outline.dynamic_mixins(text, known: shown.fetch(path, Set.new)).map { |name, line| [name, "#{path}:#{line}"] } } #: Array[[String?, String]]
       seconds = every_text.each_value.map { Outline.second_names(_1) }.reduce(Set.new) { _1 | _2 } #: Set[String?]
       stated = facts.namespaces.map { _1.name.split("::").last.to_s }.to_set #: Set[String]
@@ -4124,6 +4144,7 @@ module Sigfactory
         # Which names hold a collection is the checker's to say, and each
         # round may type more of them.
         assigned = project.assignments(typed)
+        assigned = on_tests(assigned, observed, test_writes, test_calls) unless test_calls.empty?
         written = project.local_writes(typed)
         # A record that a call takes where it is made has no other name, so
         # what the call does with it changes nothing the code reads.
@@ -4278,7 +4299,7 @@ module Sigfactory
         concerns.each { |row| written << [row.owner, row.name] }
         known = written.select { |owner, name| !owner.empty? && writer.declares_variable?(owner.delete_prefix("::"), name) }
         unless block_sites.empty?
-          still = BlockSelf.kept(block_sites, observed, core_held, on_lines, yielding:)
+          still = BlockSelf.kept(block_sites, observed, core_held, on_lines, yielding:, tests: test_calls)
           sets = sets_of.call(still) if still != kept
           kept = still
         end

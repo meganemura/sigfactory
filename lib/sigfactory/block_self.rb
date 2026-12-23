@@ -43,6 +43,65 @@ module Sigfactory
       "Thread" => %w[.new .start .fork]
     }.freeze #: Hash[String, Array[String]]
 
+    # The calls in the body of a test class whose block Rails runs on the
+    # test, as the signatures say (Signatures::TEST_BLOCKS).
+    ON_TESTS = %w[setup teardown test].freeze #: Array[String]
+    RUNS_ON_TEST = ON_TESTS.map { "::ActiveSupport::TestCase.#{_1}" }.freeze #: Array[String]
+
+    # A write of an instance variable in such a block: the line of the
+    # write, and the call with the line it starts on.
+    TestWrite = Data.define(
+      :line, #: Integer
+      :call, #: Integer
+      :name #: String
+    )
+
+    # The writes of a text in the blocks of ON_TESTS written straight in the
+    # body of a class. A def, a class, or a module in the block has another
+    # self. The checker gives a write by its line, so a call is left out
+    # where a line of its writes holds a write on another self too.
+    # @rbs text: String
+    #: (String) -> Array[TestWrite]
+    def self.test_writes(text)
+      return [] unless text.include?("@") && ON_TESTS.any? { text.include?(_1) }
+
+      found = [] #: Array[TestWrite]
+      others = Set.new #: Set[Integer]
+      nodes = [[Prism.parse(text).value, nil, false]] #: Array[[Prism::Node, Prism::CallNode?, bool]]
+      nodes.each do |node, call, body|
+        case node
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode,
+             Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableTargetNode
+          line = node.location.start_line
+          call ? found << TestWrite.new(line:, call: call.location.start_line, name: call.name.to_s) : others << line
+        when Prism::DefNode, Prism::ModuleNode, Prism::SingletonClassNode
+          node.compact_child_nodes.each { nodes << [_1, nil, false] }
+          next
+        when Prism::ClassNode
+          written = node.body.is_a?(Prism::StatementsNode) ? node.body.body : [node.body].compact #: Array[Prism::Node]
+          written.each { nodes << [_1, nil, true] }
+          next
+        when Prism::CallNode
+          block = node.block
+          if body && node.receiver.nil? && ON_TESTS.include?(node.name.to_s) && block.is_a?(Prism::BlockNode)
+            node.compact_child_nodes.each { nodes << [_1, (_1.equal?(block) ? node : nil), false] }
+            next
+          end
+        end
+        node.compact_child_nodes.each { nodes << [_1, call, false] }
+      end
+      mixed = found.select { others.include?(_1.line) }.to_set { [_1.call, _1.name] }
+      found.reject { mixed.include?([_1.call, _1.name]) }
+    end
+
+    # Whether each call that the checker found at such a place reached the
+    # method of Rails' test class.
+    # @rbs calls: Array[Parameters::Call]
+    #: (Array[Parameters::Call]) -> bool
+    def self.on_test?(calls)
+      !calls.empty? && calls.all? { |call| call.kind == "typed" && !call.reached.empty? && (call.reached - RUNS_ON_TEST).empty? }
+    end
+
     # The calls of a text whose literal block writes an instance variable.
     # @rbs text: String
     #: (String) -> Array[Site]
@@ -128,8 +187,9 @@ module Sigfactory
     # @rbs held: Set[String]
     # @rbs doubted: Set[[String, Integer]]
     # @rbs yielding: Set[String]
-    #: (Hash[String, Array[Site]], Array[Parameters::Call], Set[String], Set[[String, Integer]], ?yielding: Set[String]) -> Hash[String, Set[Integer]]
-    def self.kept(sites, calls, held, doubted, yielding: Set.new)
+    # @rbs tests: Set[[String, Integer, String]] -- the places of the calls of test_writes
+    #: (Hash[String, Array[Site]], Array[Parameters::Call], Set[String], Set[[String, Integer]], ?yielding: Set[String], ?tests: Set[[String, Integer, String]]) -> Hash[String, Set[Integer]]
+    def self.kept(sites, calls, held, doubted, yielding: Set.new, tests: Set.new)
       wanted = sites.flat_map { |path, found| found.map { [path, _1.line, _1.name] } }.to_set #: Set[[String, Integer, String]]
       seen = calls.select { wanted.include?([_1.path, _1.line, _1.name]) }.group_by { [_1.path, _1.line, _1.name] } #: Hash[[String, Integer, String], Array[Parameters::Call]]
       found = {} #: Hash[String, Set[Integer]]
@@ -137,7 +197,7 @@ module Sigfactory
         each.each do |site|
           reaching = seen.fetch([path, site.line, site.name], []) #: Array[Parameters::Call]
           next if reaching.empty? || doubted.include?([path, site.line])
-          next unless reaching.all? { |call| call.kind == "typed" && !call.reached.empty? && call.reached.all? { core?(_1, held) || yielding.include?(_1.delete_prefix("::")) } }
+          next unless (tests.include?([path, site.line, site.name]) && on_test?(reaching)) || reaching.all? { |call| call.kind == "typed" && !call.reached.empty? && call.reached.all? { core?(_1, held) || yielding.include?(_1.delete_prefix("::")) } }
 
           (found[path] ||= Set.new) << site.offset
         end

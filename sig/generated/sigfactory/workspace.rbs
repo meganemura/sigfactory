@@ -1677,6 +1677,16 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def settle: (Project, Facts, Declarations, Array[Outline::Namespace], ?settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
+    # The writes with each one in a block that Rails runs on the test told as
+    # that of an instance method (BlockSelf.test_writes), where the checker
+    # says that the block's call is Rails' own.
+    # @rbs assigned: Array[Results::Assignment]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs writes: Hash[String, Hash[Integer, BlockSelf::TestWrite]]
+    # @rbs places: Set[[String, Integer, String]]
+    # : (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[String, Integer, String]]) -> Array[Results::Assignment]
+    def on_tests: (Array[Results::Assignment], Array[Parameters::Call], Hash[String, Hash[Integer, BlockSelf::TestWrite]], Set[[ String, Integer, String ]]) -> Array[Results::Assignment]
+
     # The outlines of a plain project with what its concerns do to the
     # classes that include them. A booted app says that itself.
     # @rbs outlines: Array[Outline::Namespace]

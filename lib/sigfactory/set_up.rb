@@ -26,9 +26,11 @@ module Sigfactory
   # variable without nil. No read moves. The checker then says what is left
   # of its refusals, so a method that an Order lacks stays refused.
   #
-  # `setup` counts where it is a def in the body of the class, since a
-  # variable that a `setup` block writes gets no type, and writes the variable
-  # in a statement of its own that nothing before it can skip. A read counts in
+  # `setup` counts where it is a def in the body of the class or a call there
+  # with a block, and writes the variable in a statement of its own that
+  # nothing before it can skip. Rails runs the blocks one after another and
+  # passes over the rest where one throws `:abort`, so the caller says whether
+  # a text of the tests may do that. A read counts in
   # a `test` block or a `test_` def of that body, and in a block there only of a
   # call that is known to run it on the test. The caller names the variables
   # that no write gives nil.
@@ -82,15 +84,18 @@ module Sigfactory
 
     # @rbs @text: String
     # @rbs @tests: Array[Test]
+    # @rbs @blocks: bool
 
     # known says, by a class and the name of a variable of it, whether no
     # write gives it nil, and that the class is a test class which the texts
     # name nowhere else.
     # @rbs text: String
     # @rbs known: ^(String, String) -> bool
-    #: (String, ^(String, String) -> bool) -> void
-    def initialize(text, known)
+    # @rbs blocks: bool -- whether each block given to `setup` runs before the tests
+    #: (String, ^(String, String) -> bool, ?blocks: bool) -> void
+    def initialize(text, known, blocks: true)
       @text = text
+      @blocks = blocks
       @tests = [] #: Array[Test]
       each_class(Prism.parse(text).value, []) { |name, body| @tests.concat(tests(name, body, known)) }
     end
@@ -175,14 +180,17 @@ module Sigfactory
       end
     end
 
-    # The variables that the def of `setup` writes before the test, whatever
-    # it does.
+    # The variables that `setup` writes before the test, whatever it does.
     # @rbs node: Prism::Node
     #: (Prism::Node) -> Array[Symbol]
     def first_writes(node)
-      return [] unless node.is_a?(Prism::DefNode) && node.name == :setup && node.receiver.nil? && node.parameters.nil?
-
-      body = node.body
+      body =
+        case node
+        when Prism::DefNode then node.body if node.name == :setup && node.receiver.nil? && node.parameters.nil?
+        when Prism::CallNode
+          block = node.block
+          block.body if @blocks && node.name == :setup && node.receiver.nil? && node.arguments.nil? && block.is_a?(Prism::BlockNode) && block.parameters.nil?
+        end
       return [] unless body.is_a?(Prism::StatementsNode)
 
       body.body.take_while { !leaves?(_1) }.filter_map { _1.name if _1.is_a?(Prism::InstanceVariableWriteNode) }
