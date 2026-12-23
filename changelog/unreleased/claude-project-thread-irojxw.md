@@ -9,3 +9,5 @@
 - With `SIGFACTORY_SEEN_CALLERS=1`, a symbol or a string that its call takes as plain data, as `:status` in `params[:status]`, no longer counts as a call of a method of that name, so it holds no parameter's type back.
 - `sigfactory rbs` stops once the types it reads from bodies only go back and forth between two rounds, and keeps out the ones that do. It ran all 12 rounds before.
 - With `Sigfactory.infer_types = true`, a parameter of a method that Rails calls by a name it makes stays untyped: `before_ship(order)` of an object given to `before_ship STAMP`, and the methods of `attribute_method_prefix`, `attribute_method_suffix`, and `attribute_method_affix`.
+- With `SIGFACTORY_CLOSED_WORLD=1` and `SIGFACTORY_SEEN_CALLERS=1`, a public method of a class whose objects no text of the app hands to a library takes the types that its own calls pass, whatever other code calls a method of the same name.
+- A call with a key that the text computes, such as `stow(label: 1, key => :s)`, types no keyword parameter, since the key may be `label` too.
