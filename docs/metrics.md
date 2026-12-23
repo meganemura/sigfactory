@@ -99,7 +99,8 @@ The job writes `slots/slots.json` under `own_results.rb`'s folder, and this grou
 | --- | --- |
 | `total` | Every slot of the app's own code |
 | `typed` | The slots the gem writes a type for, with types from bodies on |
-| `by_kind` | `total` and `typed` for each kind: `results`, `parameters`, `ivars` |
+| `interface` | The slots with no class whose signature names only the methods the value needs. `typed` leaves them out, and `causes` counts them, since a cause still keeps the class unknown |
+| `by_kind` | `total`, `typed`, and `interface` for each kind: `results`, `parameters`, `ivars` |
 | `gamma` | Of the typed slots, `unconditional` (on the booted app's facts and the core and standard library signatures alone) and `conditional` (also on a hypothesis a shipped contract assumes); the two add up to `typed` |
 | `causes` | For each cause that keeps a slot untyped, its name (`cause`), the slots it keeps untyped (`untyped`), and the slots it alone keeps untyped (`freed_alone`), which get a type once it goes away |
 
@@ -260,6 +261,7 @@ The page draws at most ten charts, chosen to say what sigfactory gives an app, w
 Above them, "How much of my app gets typed?" shows the samples the pages workflow takes itself, for each app with `infer_types` off and on: a table for the newest, and two charts per app over time, for the declarations with a type and for the typed calls.
 `verification/metrics/keep_samples.rb` keeps each sample of main in `generation.jsonl` on the `targets` branch, one line for an app at a sigfactory commit, and a new sample of the same commit takes the place of the old one.
 The lines are named by the setting and not "default", so a change of the default moves no line. A commit where the app was not measured is a gap, and a vertical line marks where the app's revision or the files counted changed. These counts cover more than the `slots` of `kpi.jsonl`, so the two are not joined.
+Each count of a sample has `interface` beside `typed`: a result, a parameter, or an instance variable whose type holds an interface of the methods it needs, and a call on such a value. The page shows it apart and never adds it to the share.
 
 The detailed charts open with type slots and false findings. The page opens with the project goals and the two verification coverage measures above.
 A run whose commit holds a merged change whose soundness or run-time review issue is still open is preliminary. The pages workflow asks `bin/review-pending --json --all` when it builds the page, since a review that ends later makes the run official, and stops when it cannot read the list, so the published page stays. The page leads with the newest official value and shows a preliminary one beside it, with the number of changes it awaits, dashed and hollow in the charts.

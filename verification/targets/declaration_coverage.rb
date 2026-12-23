@@ -48,15 +48,16 @@ class DeclarationCoverage
     return unavailable("no generated RBS") if signatures.empty?
 
     methods = Hash.new { |hash, key| hash[key] = [] }
-    variables = Set.new
+    variables = {}
     returns = Set.new
+    needing = Set.new
     signatures.each do |text|
       _, _, declarations = RBS::Parser.parse_signature(text)
-      Sigfactory::Stats.collect_typed(declarations, [], returns)
+      Sigfactory::Stats.collect_typed(declarations, [], returns, needing)
       collect(declarations, "", methods, variables)
     end
 
-    parameters = typed = 0
+    parameters = typed = needed = 0
     @methods.each do |key, shapes|
       # Count each binding position once. A reopening with another shape
       # or an incompatible overload supplies no reliable correspondence.
@@ -67,15 +68,21 @@ class DeclarationCoverage
       mappings = methods[key].map { |function| parameter_types(function) }
       next unless mappings.all? { |mapping| mapping.keys.to_set == slots }
 
-      typed += slots.count { |slot| mappings.all? { |mapping| concrete?(mapping.fetch(slot)) } }
+      given = slots.map { |slot| mappings.map { |mapping| mapping.fetch(slot) } }.select { |types| types.all? { concrete?(_1) } }
+      asked = given.count { |types| types.any? { Sigfactory::InterfaceOnly.in?(_1.to_s) } }
+      needed += asked
+      typed += given.size - asked
     end
     results = (@methods.keys.to_set & returns).size
-    ivars = (@variables & variables).size
+    answered = (@methods.keys.to_set & (needing - returns)).size
+    held = variables.slice(*@variables).values
+    kept = held.count { Sigfactory::InterfaceOnly.in?(_1.to_s) }
+    ivars = held.size - kept
     {
-      results: ratio(results, @methods.size),
-      parameters: ratio(typed, parameters),
-      ivars: ratio(ivars, @variables.size),
-      total: ratio(results + typed + ivars, @methods.size + parameters + @variables.size)
+      results: ratio(results, @methods.size, answered),
+      parameters: ratio(typed, parameters, needed),
+      ivars: ratio(ivars, @variables.size, kept),
+      total: ratio(results + typed + ivars, @methods.size + parameters + @variables.size, answered + needed + kept)
     }
   rescue RBS::ParsingError => e
     unavailable("invalid generated RBS: #{e.message.lines.first.strip}")
@@ -87,10 +94,12 @@ class DeclarationCoverage
     { results: nil, parameters: nil, ivars: nil, total: nil, reason: reason }
   end
 
-  def ratio(typed, total)
-    return { typed: 0, total: 0, percentage: nil, reason: "no slots in scope" } if total.zero?
+  # A slot whose type is only the methods it needs is counted under
+  # "interface" and never under "typed", so no sum of the two is made here.
+  def ratio(typed, total, interface = 0)
+    return { typed: 0, interface: 0, total: 0, percentage: nil, reason: "no slots in scope" } if total.zero?
 
-    { typed: typed, total: total, percentage: (100.0 * typed / total).round(2) }
+    { typed: typed, interface: interface, total: total, percentage: (100.0 * typed / total).round(2) }
   end
 
   def concrete?(type)
@@ -139,7 +148,7 @@ class DeclarationCoverage
         methods["#{owner}##{decl.name}"].concat(functions) if decl.instance?
         methods["#{owner}.#{decl.name}"].concat(functions) if decl.singleton?
       when RBS::AST::Members::InstanceVariable
-        variables << [owner, decl.name] if concrete?(decl.type)
+        variables[[owner, decl.name]] = decl.type if concrete?(decl.type)
       end
     end
   end
