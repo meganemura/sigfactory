@@ -7,11 +7,14 @@ require_relative "assigned"
 require_relative "literal"
 require_relative "closed_world"
 require_relative "computed_names"
+require_relative "data_names"
 require_relative "elsewhere"
 require_relative "facts"
 require_relative "captured_self"
 require_relative "results"
+require_relative "placed_arguments"
 require_relative "ruby_calls"
+require_relative "settled_sends"
 
 module Sigfactory
   # The parameter types of the app's own private methods and of each
@@ -49,8 +52,25 @@ module Sigfactory
       :reached, #: Array[String]
       :arguments, #: Array[[String, String]]
       :keywords, #: Hash[String, String]
-      :spread #: String?
+      :spread, #: String?
+      :placed #: PlacedArguments::Placed?
     )
+
+    class Call
+      # @rbs path: String
+      # @rbs line: Integer
+      # @rbs name: String
+      # @rbs kind: String
+      # @rbs receiver: String?
+      # @rbs receiver_type: String?
+      # @rbs reached: Array[String]
+      # @rbs arguments: Array[[String, String]]
+      # @rbs keywords: Hash[String, String]
+      # @rbs spread: String?
+      # @rbs placed: PlacedArguments::Placed? -- what a splat leaves in its place, nil where that is not known
+      #: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?) -> void
+      def initialize(path:, line:, name:, kind:, receiver:, receiver_type:, reached:, arguments:, keywords:, spread:, placed: nil) = super
+    end
 
     # The methods a typed call reached. The checkers write the places of a
     # tuple and the keys of a record as methods of their own and name no
@@ -79,17 +99,24 @@ module Sigfactory
     # the text does not give it. A "block" name is one a call with no
     # receiver, or on self, writes in a block: the checker reads it on the
     # self of the code around, and instance_eval may run it on another. It
-    # is "iterated" where only calls of ITERATORS take the blocks around it,
-    # and an iterator the checked code defines itself is a "defines" name.
+    # is "iterated" where only calls of KEEPERS take the blocks around it,
+    # which around names, and an iterator that the checked code defines itself
+    # and that may run its block on another object is a "defines" name.
     # A "super" name is the method a super hands its arguments up from, where
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
-    # whose self may be any object. A "run" name is a word of a string that
-    # is run as code, nil where the text does not give the string. An
-    # "again" name is a call of initialize written out, which runs it on an
-    # object that new has built already. A "taker" is a call that takes
-    # `new` as the name of an action (ACTION_TAKERS), and a "given" name is
-    # one that an alias or a delegator makes a method of.
+    # whose self may be any object. A "made" name is one that Rails makes of
+    # what a class macro takes. A "run" name is a word of a string that
+    # is run as code, or of one given to ERB, nil where the text does not
+    # give the string. A "partly" name
+    # is one of which the text gives the start and the end, with a null
+    # character where the rest stands. An "affix" is a word of Elsewhere::AFFIXES.
+    # A "builds" name is the string "new" where the call may run it as a
+    # method: the word is a value of many a hash and comparison, so no other
+    # string of it counts. An "again" name is a call of initialize written
+    # out, which runs it on an object that new has built already. A "taker"
+    # is a call that takes `new` as the name of an action (ACTION_TAKERS), and
+    # a "given" name is one that an alias or a delegator makes a method of.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -100,7 +127,8 @@ module Sigfactory
       :owner, #: String?
       :name, #: String?
       :how, #: String
-      :passes #: Integer?
+      :passes, #: Integer?
+      :around #: Array[String]
     )
 
     # A method whose parameters may be typed here: a private instance
@@ -109,7 +137,7 @@ module Sigfactory
     # it. open is the reason every parameter stays untyped whatever the
     # calls say, nil when the calls decide.
     #
-    # Research (SIGFACTORY_CLASS_METHODS=1): a public class method is named
+    # A public class method is named
     # `self.name`, so its decisions key apart from an instance method of the
     # same name without a field the results file would carry for every
     # row. Its callers are the types a call of its name may be made on:
@@ -119,6 +147,10 @@ module Sigfactory
     # passes a call of the model class method name to that method, so a
     # call that reaches one of them reaches the method too. above holds the
     # superclasses and modules the callers' instances also run code of.
+    # unfollowed gives, by the kind of a rest (`rest`, `keyrest`), why the
+    # body may change the list of values or hand it on whole (Rests), nil
+    # where it does neither: a type of each value then says nothing of what
+    # the body reads.
     Method = Data.define(
       :owner, #: String
       :name, #: String
@@ -126,7 +158,8 @@ module Sigfactory
       :callers, #: Array[String]
       :open, #: String?
       :forwarders, #: Array[String]
-      :above #: Array[String]
+      :above, #: Array[String]
+      :unfollowed #: Hash[String, String]
     )
 
     class Method
@@ -137,8 +170,9 @@ module Sigfactory
       # @rbs open: String?
       # @rbs forwarders: Array[String]
       # @rbs above: Array[String]
-      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String]) -> void
-      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: [], above: []) = super
+      # @rbs unfollowed: Hash[String, String]
+      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String]) -> void
+      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: [], above: [], unfollowed: {}) = super
     end
 
     # Where a node is written: the kind of the body around it, and the def
@@ -146,9 +180,13 @@ module Sigfactory
     # only what the classes say. A "module" may be prepended anywhere, and a
     # "loose" body (a block, a singleton) belongs to an object or a class
     # that the text does not name.
+    #
+    # data has the literals of the text that a call takes as plain data
+    # (DataNames), each with what would take that away.
     Frame = Data.define(
       :kind, #: String
-      :name #: String?
+      :name, #: String?
+      :data #: Hash[Prism::Node, Array[String]]
     )
 
     # What was decided for one parameter: its type, or nil with the reason.
@@ -165,6 +203,10 @@ module Sigfactory
     # its receiver.
     # The sends and method objects are ClosedWorld's, which every rule reads.
     BY_NAME = [*ClosedWorld::SENDS, *ClosedWorld::METHOD_OBJECTS, :define_method, :alias_method, :try, :try!].map(&:to_s).uniq.freeze #: Array[String]
+
+    # The calls that may run a method that a string among their arguments
+    # names: these, the folds, and any call with no receiver.
+    HANDS_ON = [*BY_NAME, "inject", "reduce"].freeze #: Array[String]
 
     # A Method object can receive its arguments later. Only immediate
     # dispatch consumes one selector and forwards the remaining arguments.
@@ -190,7 +232,20 @@ module Sigfactory
                    map map! collect flat_map filter_map select select! filter filter! reject reject! partition group_by index_by
                    find detect find_index index rindex any? all? none? one? count sum inject reduce min_by max_by minmax_by sort sort_by
                    sort_by! uniq zip to_h to_set transform_values transform_values! transform_keys delete_if keep_if take_while
-                   drop_while chunk_while slice_when times upto downto step loop tap then fetch].freeze #: Array[String]
+                   drop_while chunk_while slice_when times upto downto step loop tap then fetch
+                   find_each find_in_batches in_batches].freeze #: Array[String]
+
+    # The calls of a test class's body whose block Active Support runs on an
+    # object of the class, which is the self the checker gives it, and the
+    # helpers of Minitest and Rails that yield to theirs where it stands.
+    TESTS = %w[test setup teardown].freeze #: Array[String]
+    YIELDERS = %w[assert_difference assert_no_difference assert_changes assert_no_changes assert_raises assert_raise assert_nothing_raised assert_throws
+                  assert_output assert_silent capture_io stub_const travel travel_to travel_back freeze_time
+                  perform_enqueued_jobs assert_enqueued_jobs assert_no_enqueued_jobs assert_enqueued_with assert_performed_jobs assert_no_performed_jobs assert_performed_with
+                  assert_emails assert_no_emails assert_enqueued_emails assert_no_enqueued_emails assert_enqueued_email_with
+                  assert_broadcasts assert_no_broadcasts assert_broadcast_on
+                  assert_queries_count assert_no_queries assert_queries_match assert_no_queries_match].freeze #: Array[String]
+    KEEPERS = (ITERATORS + TESTS + YIELDERS).freeze #: Array[String]
 
     # The classes whose methods every object runs, and the top of a file,
     # where a def is a method of Object.
@@ -202,9 +257,17 @@ module Sigfactory
     # The types of a receiver that may be an instance of any class.
     ANY = %w[untyped top ::Object ::BasicObject ::Kernel].freeze #: Array[String]
 
-    # The kinds of parameters a type is written for. A rest, a keyword
-    # rest, and a block stay untyped.
-    TYPED_KINDS = %w[req opt keyreq key].freeze #: Array[String]
+    # The kinds of parameters a type is written for: a block stays untyped.
+    # The type of a rest is the type of each value in it.
+    TYPED_KINDS = %w[req opt keyreq key rest keyrest].freeze #: Array[String]
+
+    # The kinds that hold any number of values.
+    RESTS = %w[rest keyrest].freeze #: Array[String]
+
+    # A type with a list or a hash in it. The body reads each value of a rest
+    # under the name that a block gives it, and a change of the value by that
+    # name is not followed back to the call.
+    CHANGEABLE = /::(?:Array|Hash|Set)\b|\A[\[{]|\| [\[{]/ #: Regexp
 
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
@@ -212,10 +275,11 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs elsewhere: Elsewhere?
     # @rbs unchecked: Hash[String, String]
-    # @rbs arity: bool
     # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
-    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?fitted: Array[[Regexp, String]]?) -> Array[Decision]
-    def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, arity: false, fitted: nil)
+    # @rbs defaults: Hash[[String, String, String], String]? -- the type of each literal default, by owner, method, and parameter, where a call with no known receiver is weighed by what it passes
+    # @rbs kept: Hash[[String, bool], UnsharedObjects::Kept] -- the classes whose objects no library holds, by name and whether the methods are the class's own
+    #: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?fitted: Array[[Regexp, String]]?, ?defaults: Hash[[String, String, String], String]?, ?kept: Hash[[String, bool], UnsharedObjects::Kept]) -> Array[Decision]
+    def self.decide(methods, calls, names, elsewhere: nil, unchecked: {}, fitted: nil, defaults: nil, kept: {})
       by_name = calls.group_by(&:name)
       written = fitted ? spelled(names) : names
       # A call that takes its name from a value names nothing itself.
@@ -224,19 +288,24 @@ module Sigfactory
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
         next [] if typed.empty?
 
+        if (held = kept.fetch([method.owner, false], nil))
+          next settle(method, typed, held, calls, names, defaults || {}, public: false)
+        end
+
         # A reason the checked code gives holds whichever checker read it,
         # so it comes before a file one checker gave no answer for: the
         # same code then gets the same reason from Steep and from scarp.
         # The premise is about private methods: a new reaches initialize by
         # another way than its name.
         premised = !fitted.nil? && method.name != "initialize"
-        reason = method.open || opening(method, by_name, premised ? named_calls : calls, premised ? written : names, arity:) ||
+        loose = defaults && unresolved(method, by_name)
+        reason = method.open || opening(method, by_name, premised ? named_calls : calls, premised ? written : names, weighed: loose) ||
                  (premised ? assembled(method, fitted || []) : nil) || outside(method, elsewhere, spelled: premised) || unread(method, unchecked)
         if reason
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end
 
-        types(method, reaching(method, by_name)).map do |parameter, (type, why)|
+        types(method, reaching(method, by_name), loose: loose || [], defaults: defaults || {}).map do |parameter, (type, why)|
           Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
         end
       end
@@ -318,29 +387,40 @@ module Sigfactory
       place && "a name put together at #{place} may be #{method.name}, so sigfactory leaves its parameters untyped"
     end
 
-    # Research, on only with SIGFACTORY_CLOSED_WORLD=1: the parameters of
-    # the app's public methods, from every call of the method's name in the
-    # code sigfactory reads. It stands on an assumption, which a run can
-    # withdraw: no code outside the files the check reads (a library, a
-    # console, another app) calls one of these methods with an argument.
-    # A public method may be called on any receiver, so every call of its
-    # name must be one the checker resolved, on whatever receiver; a name
-    # that a symbol, a string, a call of the send family, or a file the
-    # check does not read holds keeps the parameters untyped, as does each
-    # reason own_publics gives (Rails runs it by name, a view mixes it in,
-    # a library declares the name, it overrides).
-    CLOSED_WORLD = "no code outside the files sigfactory checks calls a public method of the app's own with an argument" #: String
+    # The parameters of the app's public methods, from every call of the
+    # method's name. A gem has callers that no text shows, so only an app's
+    # are decided so.
+    #
+    # A public method may be called on any receiver and from anywhere. The
+    # method says itself (open) where something outside the app's text may
+    # run it: a library whose text calls the name with arguments that fit or
+    # holds it as a value (LibraryNames), Rails, or a view that is not read.
+    # In the app's text a symbol, a string, a call of the send family, or a
+    # file the check does not read that holds the name keeps the parameters
+    # untyped. Every call that is left passes its arguments, whether the
+    # checker resolved it or not: where the receiver is not known and the
+    # arguments fit, the call may reach the method, and it has to pass what
+    # the others do (Parameters.types).
+    #
+    # What no text shows is taken for granted, and a run can withdraw it.
+    CLOSED_WORLD = "no library calls a public method of the app's own by a name that neither its text nor the app's writes as a whole" #: String
 
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
     # @rbs unread: Hash[String, String]
-    #: (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Array[Decision]
-    def self.decide_public(methods, calls, names, unread)
+    # @rbs defaults: Hash[[String, String, String], String] -- the type of each literal default, by owner, method, and parameter
+    # @rbs kept: Hash[[String, bool], UnsharedObjects::Kept] -- as decide takes it
+    #: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], UnsharedObjects::Kept]) -> Array[Decision]
+    def self.decide_public(methods, calls, names, unread, defaults: {}, kept: {})
       by_name = calls.group_by(&:name)
       methods.flat_map do |method|
         typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
         next [] if typed.empty?
+
+        if (held = kept.fetch([method.owner, method.name.start_with?("self.")], nil))
+          next settle(method, typed, held, calls, names, defaults, public: true)
+        end
 
         place = unread.fetch(word_of(method), nil)
         reason = if method.open
@@ -353,9 +433,43 @@ module Sigfactory
           next typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) }
         end
 
-        types(method, reaching(method, by_name)).map do |parameter, (type, why)|
+        types(method, reaching(method, by_name), loose: loose(method, by_name), defaults:, public: true).map do |parameter, (type, why)|
           Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
         end
+      end
+    end
+
+    # The parameters of a method whose object, or whose class for a method of
+    # its own, no library holds (UnsharedObjects). Only the calls on a value that
+    # the texts show to be one run it, so a name that some text spells, a send
+    # by a computed name, or a call of the name on an unknown value counts
+    # only where it is one of those.
+    # @rbs method: Method
+    # @rbs typed: Array[Facts::Parameter]
+    # @rbs held: UnsharedObjects::Kept
+    # @rbs calls: Array[Call]
+    # @rbs names: Array[Name]
+    # @rbs defaults: Hash[[String, String, String], String]
+    # @rbs public: bool
+    #: (Method, Array[Facts::Parameter], UnsharedObjects::Kept, Array[Call], Array[Name], Hash[[String, String, String], String], public: bool) -> Array[Decision]
+    def self.settle(method, typed, held, calls, names, defaults, public:)
+      bare = called_as(method)
+      left = "so sigfactory leaves its parameters untyped"
+      sites = held.calls.select { _3 == bare }
+      there = calls.select { _1.name == bare }
+      sure = reaching(method, { bare => there })
+      read = there.to_set { [_1.path, _1.line, _1.name] }
+      loose = there.select { |call| held.calls.include?([call.path, call.line, call.name]) && !sure.include?(call) && (call.kind != "typed" || call.reached.empty?) && takes?(method, call) }
+      reason = if method.open then method.open.to_s.end_with?(left) ? method.open : "#{method.open}, #{left}"
+               elsif held.named.include?(bare) then "a text calls #{bare} on it by its name, #{left}"
+               elsif (place = sites.find { !read.include?(_1) }) then "the check does not read the call at #{place[0]}:#{place[1]}, #{left}"
+               elsif (why = through_super(method, names) || in_a_string(method, names)) then "#{why}, #{left}"
+               elsif sure.empty? && loose.empty? then "no call the checker read reaches it, #{left}"
+               end
+      return typed.map { Decision.new(owner: method.owner, method: method.name, parameter: _1.name.to_s, type: nil, reason: reason) } if reason
+
+      types(method, sure, loose:, defaults:, public:).map do |parameter, (type, why)|
+        Decision.new(owner: method.owner, method: method.name, parameter: parameter, type: type, reason: why)
       end
     end
 
@@ -370,21 +484,19 @@ module Sigfactory
       plain ? call.arguments.size - 1 : nil
     end
 
-    # Whether a call that hands the method count positional arguments and
-    # no keyword can run it, as Ruby matches them: a call with too few or
-    # too many raises before the body runs, so it passes the parameters
-    # nothing. nil, a count that is not plain, may run it.
+    # Whether a send by a computed name that hands on count arguments and no
+    # keyword can run the method. With none, one that a parameter requires
+    # is missing, and Ruby raises before the body runs. With any, the name
+    # may be `send` or `method`, which takes the first of them for the name
+    # of what it runs (`x.send(name, other).call(1, 2)`), so the count says
+    # nothing. Neither does nil, a count that is not plain.
     # @rbs method: Method
     # @rbs count: Integer?
     #: (Method, Integer?) -> bool
     def self.accepts?(method, count)
-      return true if count.nil?
+      return true if count.nil? || count.positive?
 
-      kinds = method.parameters.map(&:kind)
-      return false if kinds.include?("keyreq")
-
-      required = kinds.count("req")
-      count >= required && (kinds.include?("rest") || count <= required + kinds.count("opt"))
+      method.parameters.none? { %w[req keyreq].include?(_1.kind) }
     end
 
     # Whether a call written with these arguments can run the method, as
@@ -399,12 +511,17 @@ module Sigfactory
     # @rbs call: Call
     #: (Method, Call) -> bool
     def self.takes?(method, call)
-      return true if call.spread
+      !!call.spread || binds?(method, call.arguments.size, call.keywords.keys)
+    end
 
+    # The same for so many plain arguments and these keywords.
+    # @rbs method: Method
+    # @rbs positional: Integer
+    # @rbs written: Array[String]
+    #: (Method, Integer, Array[String]) -> bool
+    def self.binds?(method, positional, written)
       parameters = method.parameters
       kinds = parameters.map(&:kind)
-      written = call.keywords.keys
-      positional = call.arguments.size
       keyed = kinds.any? { %w[key keyreq keyrest].include?(_1) }
       return false if kinds.include?("nokey") && !written.empty?
 
@@ -451,11 +568,74 @@ module Sigfactory
       end
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} names its method at run time, #{left}" if sent
 
-      open = by_name.fetch(bare, []).find { _1.kind != "typed" }
-      return "the checker could not resolve the call at #{open.path}:#{open.line} (#{open.kind}), which may reach it, #{left}" if open
-      return "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty?
+      ran = in_a_string(method, names) || in_part(method, names) || joined(method, names)
+      return "#{ran}, #{left}" if ran
 
-      nil
+      "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty? && loose(method, by_name).empty?
+    end
+
+    # Why a library may run the method by a name that it joins, so that no
+    # text holds the name (Elsewhere.joined).
+    # @rbs method: Method
+    # @rbs names: Array[Name]
+    #: (Method, Array[Name]) -> String?
+    def self.joined(method, names)
+      bare = called_as(method)
+      case Elsewhere.joined(bare)
+      when :writer then "a library may join the name #{bare} and hand it a value" if binds?(method, 1, [])
+      when :callback then "Rails may run #{bare} on an object given as a callback" if binds?(method, 1, [])
+      when :affix
+        affix = names.find { _1.how == "affix" }
+        affix && "the prefix or suffix of attribute methods at #{affix.path}:#{affix.line} may make the name #{bare}"
+      end
+    end
+    private_class_method :joined
+
+    # Why a call by a name that the text gives in part may run the method.
+    # Such a name is never `send`, so the method takes just what is passed.
+    # @rbs method: Method
+    # @rbs names: Array[Name]
+    #: (Method, Array[Name]) -> String?
+    def self.in_part(method, names)
+      asked = [called_as(method), method.name]
+      name = names.find do |each|
+        # A part of a name may end inside a character, and another name may
+        # hold bytes that are no text, as a string literal can.
+        head, tail = each.name.to_s.b.split("\0", 2) if each.how == "partly"
+        next false unless head && tail && asked.any? { Elsewhere.ends?([head, tail], _1.b) }
+
+        count = each.passes
+        count.nil? || binds?(method, count, [])
+      end or return
+      "a call at #{name.path}:#{name.line} names the method it calls at run time"
+    end
+
+    # The calls of the name that may reach the method, though the checker
+    # does not say what they reach: the receiver has no type, or one that
+    # names no class. Ruby matches the arguments before the body runs, so a
+    # call whose arguments do not fit passes nothing.
+    # @rbs method: Method
+    # @rbs by_name: Hash[String, Array[Call]]
+    #: (Method, Hash[String, Array[Call]]) -> Array[Call]
+    def self.loose(method, by_name)
+      by_name.fetch(called_as(method), []).select do |call|
+        open = call.kind != "typed" || call.reached.empty? || call.reached.any? { _1[/\A(.+?)[#.][^#.]*\z/, 1].to_s.split("::").last.to_s.start_with?("_") }
+        open && takes?(method, call)
+      end
+    end
+
+    # The same for a private method, which only a call on self reaches, and
+    # for initialize, which a new on a value of no known class may run.
+    # @rbs method: Method
+    # @rbs by_name: Hash[String, Array[Call]]
+    #: (Method, Hash[String, Array[Call]]) -> Array[Call]
+    def self.unresolved(method, by_name)
+      callers = method.callers.to_set
+      by_name.fetch(called_as(method), []).select do |call|
+        next false if call.kind == "typed" || !takes?(method, call)
+
+        method.name == "initialize" ? !builds_another?(call, callers, method.above) : call.receiver.nil? || call.receiver == "self"
+      end
     end
 
     # The public methods, by owner and name, that only calls on self the
@@ -490,7 +670,9 @@ module Sigfactory
     # @rbs spelled: bool
     #: (Method, Elsewhere?, ?spelled: bool) -> String?
     def self.outside(method, elsewhere, spelled: false)
-      why = elsewhere&.reason(method.name, method.callers + method.above, built: method.name == "initialize", spelled:) or return nil
+      why = elsewhere&.reason(method.name, method.callers + method.above, built: method.name == "initialize", spelled:) do |passed|
+        passed.is_a?(Elsewhere::Built) ? binds?(method, passed.count, passed.keywords) : accepts?(method, passed)
+      end or return nil
       "#{why}, so sigfactory leaves its parameters untyped"
     end
 
@@ -554,43 +736,46 @@ module Sigfactory
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
     # @rbs any_receiver: bool
-    # @rbs arity: bool
-    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool) -> String?
-    def self.opening(method, by_name, calls, names, any_receiver: false, arity: false)
+    # @rbs weighed: Array[Call]? -- the unresolved calls that may reach it, where the caller of this method weighs what they pass
+    #: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?weighed: Array[Call]?) -> String?
+    def self.opening(method, by_name, calls, names, any_receiver: false, weighed: nil)
       left = "so sigfactory leaves its parameters untyped"
       relay = names.find { _1.how == "relay" }
       return "a dispatch at #{relay.path}:#{relay.line} can forward another method name, #{left}" if relay
 
-      if RubyCalls.may_call?(method.name)
+      if RubyCalls.may_run?(method.name, method.parameters.map(&:kind))
         return "Ruby itself may call a method named #{method.name}, private or not, #{left}"
       end
 
       callers = method.callers.to_set
       # `C.method(:new)`, `alias make new`, and `public_send(:new, 1)` reach
       # an initialize with no call of new for the checker to report.
-      asked = [method.name, called_as(method)]
-      named = names.find { %w[symbol string].include?(_1.how) && asked.include?(_1.name) }
+      asked = called_as(method)
+      named = names.find do |name|
+        name.name == method.name ? %w[symbol string].include?(name.how) : name.name == asked && %w[symbol builds].include?(name.how)
+      end
       if named
         spelled = named.how == "symbol" ? ":#{named.name}" : "\"#{named.name}\""
         return "#{spelled} at #{named.path}:#{named.line} names it, and something may call it by that name, #{left}"
       end
 
-      reason = published(method, names) || in_a_block(method, callers, names) || through_super(method, names) || in_a_string(method, names)
+      reason = published(method, names) || in_a_block(method, callers, names) || through_super(method, names) || in_a_string(method, names) || in_part(method, names) || joined(method, names)
       return "#{reason}, #{left}" if reason
 
-      # Research (SIGFACTORY_SEND_ARITY): a send by a computed name that
-      # passes a plain count of arguments reaches only a method that accepts
-      # that many, as public_opening reads it; any other raises before its
-      # body runs, so it passes the parameters nothing.
+      # A send by a computed name that
+      # passes no argument reaches only a method that requires none, as
+      # public_opening reads it.
       selves = callers | method.above | EVERYONE
       dynamic = names.find do |name|
         next false unless name.how == "loose" || ((name.how == "dynamic" || (any_receiver && name.how == "public")) && selves.include?(name.owner.to_s))
 
-        !arity || accepts?(method, name.passes)
+        accepts?(method, name.passes)
       end
       return "a call at #{dynamic.path}:#{dynamic.line} names the method it calls at run time, #{left}" if dynamic
 
-      sent = calls.find { by_name_on_any?(_1, callers) && (any_receiver || !PUBLIC_BY_NAME.include?(_1.name)) && (!arity || accepts?(method, passed(_1))) }
+      # `Order.public_send(way, 1)` runs initialize where way is "new".
+      builds = method.name == "initialize"
+      sent = calls.find { by_name_on_any?(_1, callers, builds:) && (any_receiver || builds || !PUBLIC_BY_NAME.include?(_1.name)) && accepts?(method, passed(_1)) }
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} on a receiver that may be any object names its method at run time, #{left}" if sent
 
       initialize = method.name == "initialize"
@@ -605,7 +790,9 @@ module Sigfactory
         # A private method is reached through self alone; another receiver's
         # call of the name is not this method.
         next unless initialize || any_receiver || on_self
-        next if initialize && builds_another?(call, callers)
+        next if initialize && builds_another?(call, callers, method.above)
+        next if weighed && (weighed.include?(call) || !takes?(method, call))
+
         return "the checker could not resolve the call at #{call.path}:#{call.line} (#{call.kind}), which may reach it, #{left}"
       end
       if initialize
@@ -621,7 +808,7 @@ module Sigfactory
         built = calls.find { builds?(_1, callers) }
         return "#{built.name} at #{built.path}:#{built.line} may build an instance without a call of new sigfactory sees, #{left}" if built
       end
-      return "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty?
+      return "no call the checker read reaches it, #{left}" if (weighed.nil? || weighed.empty?) && reaching(method, by_name).empty?
 
       nil
     end
@@ -648,8 +835,11 @@ module Sigfactory
     #: (Method, Set[String], Array[Name]) -> String?
     def self.in_a_block(method, callers, names)
       bare = called_as(method)
-      kinds = names.any? { _1.how == "defines" } ? %w[block iterated] : %w[block]
-      name = names.find { kinds.include?(_1.how) && _1.name == bare && !callers.include?(_1.owner.to_s) } or return
+      inside = names.select { %w[block iterated].include?(_1.how) && _1.name == bare && !callers.include?(_1.owner.to_s) }
+      return if inside.empty?
+
+      moving = names.filter_map { _1.name if _1.how == "defines" }.to_set
+      name = inside.find { _1.how == "block" || _1.around.any? { |iterator| moving.include?(iterator) } } or return
       "the block around the call of #{bare} at #{name.path}:#{name.line} may run on another object"
     end
 
@@ -672,21 +862,29 @@ module Sigfactory
     def self.in_a_string(method, names)
       # A class that the string makes may call an initialize through super.
       asked = [called_as(method), method.name]
-      name = names.find { _1.how == "run" && (_1.name.nil? || asked.include?(_1.name)) } or return
+      name = names.find { %w[run made].include?(_1.how) && (_1.name.nil? || asked.include?(_1.name)) } or return
+      return "Rails makes a name of what the macro at #{name.path}:#{name.line} takes, and may call it by that" if name.how == "made"
+
       "the string run as code at #{name.path}:#{name.line} may call it"
     end
 
     # Whether an unresolved call of new is written on a constant whose type
     # the checker still knows as one class that is none of the callers. Such
     # a call builds that class, so it cannot reach a caller's initialize
-    # even when the checker refused its arguments. A receiver of any other
-    # shape may hold a caller class at run time, and stays open.
+    # even when the checker refused its arguments. A new on self, whose class
+    # the text gives (SelfArguments.building), builds that class or one below
+    # it, so above, the classes and modules over the callers, must not hold it
+    # either. A receiver of any other shape may hold a caller class at run
+    # time, and stays open.
     # @rbs call: Call
     # @rbs callers: Set[String]
-    #: (Call, Set[String]) -> bool
-    def self.builds_another?(call, callers)
+    # @rbs above: Array[String]
+    #: (Call, Set[String], Array[String]) -> bool
+    def self.builds_another?(call, callers, above)
       built = call.receiver_type.to_s[/\Asingleton\((::[A-Z]\w*(?:::[A-Z]\w*)*)\)\z/, 1]
-      call.receiver == "const" && !built.nil? && !callers.include?(built)
+      return false if built.nil? || callers.include?(built)
+
+      call.receiver == "const" || ([nil, "self"].include?(call.receiver) && !above.include?(built))
     end
 
     # Whether the call hands a method name that is no literal to the send
@@ -694,8 +892,9 @@ module Sigfactory
     # A call on self or with no receiver is read from the text instead.
     # @rbs call: Call
     # @rbs callers: Set[String]
-    #: (Call, Set[String]) -> bool
-    def self.by_name_on_any?(call, callers)
+    # @rbs builds: bool -- whether it is about initialize, which a call of new by its name runs too
+    #: (Call, Set[String], ?builds: bool) -> bool
+    def self.by_name_on_any?(call, callers, builds: false)
       return false unless BY_NAME.include?(call.name) && call.receiver && call.receiver != "self"
 
       first = call.arguments.first
@@ -703,10 +902,13 @@ module Sigfactory
 
       arms = call.kind == "typed" ? Results.arms(call.receiver_type.to_s) : ["untyped"]
       # Box.instance_method(n) reads a method of a Box, even though
-      # the receiver of this call is the class object.
-      unbound = %w[instance_method public_instance_method].include?(call.name)
+      # the receiver of this call is the class object, and Box.send(n) may
+      # build one.
+      unbound = builds || %w[instance_method public_instance_method].include?(call.name)
       arms.any? do |arm|
-        next true if ANY.include?(arm) || callers.include?(arm)
+        next true if ANY.include?(arm)
+        # No public_send reaches the initialize of an object that is there.
+        next true if callers.include?(arm) && !(builds && PUBLIC_BY_NAME.include?(call.name))
         next false unless unbound
 
         %w[::Module ::Class].include?(arm) || callers.any? { arm == "singleton(#{_1})" }
@@ -734,56 +936,179 @@ module Sigfactory
       Results.arms(type).any? { _1 == "untyped" || callers.include?(_1[/\Asingleton\((.*)\)\z/, 1].to_s) }
     end
 
+    # The types of the defaults, by the owner, the method, and the parameter:
+    # the ones that are written as literals, and the ones that found gives by
+    # the path and the offset of the expression (DefaultValues). A call that
+    # leaves the parameter out passes that value. A method that is defined
+    # twice may take either.
+    # @rbs methods: Hash[String, Array[Needs::Method]]
+    # @rbs found: Hash[[String, Integer], String]
+    #: (Hash[String, Array[Needs::Method]], ?Hash[[String, Integer], String]) -> Hash[[String, String, String], String]
+    def self.defaults(methods, found = {})
+      types = {} #: Hash[[String, String, String], String]
+      methods.each do |key, defs|
+        # Needs names a class method Crate.pack, and a decision self.pack.
+        owner = key[/\A(.+)[#.]/, 1] or next
+        name = key.delete_prefix(owner).then { _1.start_with?(".") ? "self#{_1}" : _1.delete_prefix("#") }
+
+        nodes = defs.flat_map do |each|
+          optional(each.node).map { |name, value| [name, literal(value) || found[[each.path, value.location.start_offset]]] }
+        end #: Array[[Symbol, String?]]
+        nodes.group_by(&:first).each do |parameter, rows|
+          written = rows.map(&:last)
+          types[[owner, name, parameter.to_s]] = Results.union(written.compact) if written.size == defs.size && written.all?
+        end
+      end
+      types
+    end
+
+    # The parameters of a def that have a default, each with its expression.
+    # @rbs method: Prism::DefNode
+    #: (Prism::DefNode) -> Array[[Symbol, Prism::Node]]
+    def self.optional(method)
+      list = [*(method.parameters&.optionals || []), *(method.parameters&.keywords || [])]
+      list.filter_map do |node|
+        case node
+        when Prism::OptionalParameterNode, Prism::OptionalKeywordParameterNode then [node.name, node.value]
+        end
+      end
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> String?
+    def self.literal(node)
+      case node
+      when Prism::NilNode then "nil"
+      when Prism::TrueNode, Prism::FalseNode then "bool"
+      when Prism::StringNode, Prism::InterpolatedStringNode then "::String"
+      when Prism::SymbolNode then "::Symbol"
+      when Prism::IntegerNode then "::Integer"
+      when Prism::FloatNode then "::Float"
+      end
+    end
+
     # For each typed parameter, the union of what the calls pass, or nil
-    # and the first reason it cannot be.
+    # and the first reason it cannot be. A loose call may reach the method or
+    # not: it has to pass what the others pass.
     # @rbs method: Method
     # @rbs calls: Array[Call]
-    #: (Method, Array[Call]) -> Array[[String, [String?, String?]]]
-    def self.types(method, calls)
+    # @rbs loose: Array[Call]
+    # @rbs defaults: Hash[[String, String, String], String]
+    # @rbs public: bool
+    #: (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[String, String, String], String], ?public: bool) -> Array[[String, [String?, String?]]]
+    def self.types(method, calls, loose: [], defaults: {}, public: false)
       left = "so sigfactory leaves it untyped"
       typed = method.parameters.select { TYPED_KINDS.include?(_1.kind) && _1.name }
-      passed = typed.to_h { [_1.name.to_s, []] } #: Hash[String, Array[String]]
-      refused = {} #: Hash[String, String]
-      calls.sort_by { [_1.path, _1.line] }.each do |call|
+      # The checker holds a default to the type, whether a call leaves the
+      # parameter out or not.
+      passed = typed.to_h { [_1.name.to_s, [defaults.fetch([method.owner, method.name, _1.name.to_s], nil)].compact] } #: Hash[String, Array[String]]
+      refused = typed.filter_map do |parameter|
+        why = method.unfollowed[parameter.kind] and [parameter.name.to_s, "#{why}, #{left}"]
+      end.to_h #: Hash[String, String]
+      sure = calls.to_set(&:object_id)
+      known = {} #: Hash[String, Array[String]]
+      (calls.sort_by { [_1.path, _1.line] } + loose.sort_by { [_1.path, _1.line] }).each do |call|
         place = "#{call.path}:#{call.line}"
-        if call.spread
-          typed.each { refused[_1.name.to_s] ||= "the call at #{place} passes #{call.spread}, which sigfactory does not match to parameters, #{left}" }
-          next
-        end
-        matched = match(method.parameters, call)
-        unless matched
+        surely = sure.include?(call.object_id)
+        call = folded(method.parameters, call)
+        matched = call.spread ? in_place(method.parameters, call) : match(method.parameters, call)
+        if call.spread && matched
+          typed.each { |each| refused[each.name.to_s] ||= "the call at #{place} passes #{call.spread}, which sigfactory does not match to parameters, #{left}" unless matched.key?(each.name.to_s) }
+        elsif matched.nil?
           typed.each { refused[_1.name.to_s] ||= "the arguments of the call at #{place} do not match its parameters, #{left}" }
           next
         end
-        # Research (SIGFACTORY_CLASS_METHODS): an instance variable a guard
+        # An instance variable a guard
         # holds, as a before_action that stops the request without it does,
         # still reads with nil in the rounds, since the guard's note comes
-        # after them; so a class method's parameter that takes such a value
+        # after them; so a public method's parameter that takes such a value
         # stays untyped rather than take a nil it may never get. A type is
         # matched to the argument by its text, which can only refuse more.
-        held = call.arguments.filter_map { _2 if method.name.start_with?("self.") && _1 == "ivar" && Results.arms(_2).include?("nil") }
+        held = call.arguments.filter_map { _2 if public && _1 == "ivar" && Results.arms(_2).include?("nil") }
+        more = beyond(method.parameters, call)
+        given = [] #: Array[[String, String?]]
         typed.each do |parameter|
           name = parameter.name.to_s
-          type = matched[name]
+          if RESTS.include?(parameter.kind)
+            more.fetch(parameter.kind).each { given << [name, _1] }
+          elsif matched.key?(name)
+            given << [name, matched[name] || defaults.fetch([method.owner, method.name, name], nil)]
+          end
+        end
+        lists = typed.select { RESTS.include?(_1.kind) }.map { _1.name.to_s }
+        given.each do |name, type|
           if type.nil?
             refused[name] ||= "the call at #{place} leaves it to its default, #{left}"
+          elsif lists.include?(name) && type.match?(CHANGEABLE)
+            refused[name] ||= "the value passed at #{place} is a list or a hash, which the body may change, #{left}"
           elsif held.include?(type)
             refused[name] ||= "the value passed at #{place} is an instance variable that may be nil there, and a guard may hold it, which sigfactory notes only after the rounds, #{left}"
           elsif (refusal = Results.unwritten(type))
             refused[name] ||= "the value passed at #{place} is #{refusal}, #{left}"
           elsif CapturedSelf.said?(type) && (method.name == "initialize" || ![nil, "self"].include?(call.receiver))
             refused[name] ||= "the value passed at #{place} is `#{type}`, which speaks of the caller's own object, #{left}"
-          else
+          elsif surely
             passed.fetch(name) << type
+          else
+            # The receiver of this call may be another class's object, so a
+            # type that no other call passes may be none of this method's.
+            # The checker would then refuse the body for a value it never gets.
+            known[name] ||= passed.fetch(name).flat_map { Results.arms(_1) }
+            strange = Results.arms(type) - known.fetch(name)
+            if strange.empty? || known.fetch(name).all? { _1 == "nil" }
+              known[name] |= Results.arms(type)
+              passed.fetch(name) << type
+            else
+              refused[name] ||= "the call at #{place} passes #{strange.first} and may reach it, on a receiver the checker does not know, #{left}"
+            end
           end
         end
       end
       typed.map do |parameter|
         name = parameter.name.to_s
         next [name, [nil, refused[name]]] if refused.key?(name)
+        next [name, [nil, "no call that sigfactory reads passes a value to it, #{left}"]] if RESTS.include?(parameter.kind) && passed.fetch(name).empty?
 
-        [name, Results.typed(Results.union(passed.fetch(name)), "its type", ", #{left}")]
+        type = Results.union(passed.fetch(name))
+        # Each value has its own place in the list, and the body may read each
+        # by its place. A type of all of them together would refuse that body.
+        next [name, [nil, "its calls pass values of several classes (#{type}), and each may have its own place, #{left}"]] if RESTS.include?(parameter.kind) && Results.arms(type.to_s).size > 1
+
+        [name, Results.typed(type, "its type", ", #{left}")]
       end
+    end
+
+    # The call as a method with no keyword parameter gets it: Ruby hands it the
+    # keywords as one hash behind the other arguments. The type of a hash with
+    # its keys written out is none the checker surely has, as for a literal.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    #: (Array[Facts::Parameter], Call) -> Call
+    def self.folded(parameters, call)
+      return call if call.spread || call.keywords.empty? || parameters.any? { %w[key keyreq keyrest nokey].include?(_1.kind) }
+
+      call.with(arguments: [*call.arguments, ["hash", "untyped"]], keywords: {})
+    end
+
+    # The types that a call with a splat surely passes, by the parameter:
+    # those in front of every splat, and the keywords behind the last one.
+    # Where only keywords are splatted into a method that takes keywords,
+    # each plain argument has its place.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    #: (Array[Facts::Parameter], Call) -> Hash[String, String?]
+    def self.in_place(parameters, call)
+      placed = call.placed or return {}
+
+      keyed = parameters.any? { %w[key keyreq keyrest].include?(_1.kind) }
+      found = if placed.moving || !keyed
+                parameters.take_while { _1.kind == "req" }.first(placed.count).zip(call.arguments).to_h { |parameter, given| [parameter.name.to_s, given&.last] }
+              else
+                match(parameters.reject { %w[key keyreq].include?(_1.kind) }, call.with(keywords: {})) || {}
+              end #: Hash[String, String?]
+      named = parameters.select { %w[key keyreq].include?(_1.kind) }.map { _1.name.to_s }
+      (placed.keywords & named).each { found[_1] = call.keywords[_1] }
+      found
     end
 
     # The type each typed parameter gets from the call, nil for one the
@@ -816,18 +1141,73 @@ module Sigfactory
       found
     end
 
+    # The types of the values that a call which fits the parameters passes
+    # beyond the ones with a name, by the kind of the rest that takes them.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    #: (Array[Facts::Parameter], Call) -> Hash[String, Array[String]]
+    def self.beyond(parameters, call)
+      ahead = parameters.take_while { _1.kind != "rest" }.count { %w[req opt].include?(_1.kind) }
+      behind = parameters.drop_while { _1.kind != "rest" }.count { _1.kind == "req" }
+      named = parameters.select { %w[keyreq key].include?(_1.kind) }.map { _1.name.to_s }
+      given = call.arguments.map(&:last)
+      { "rest" => given[ahead...(given.size - behind)] || [], "keyrest" => call.keywords.except(*named).values.compact }
+    end
+
+    # The names with the ones that the texts settle in their place: what each
+    # caller writes for a send, and what the code of a string calls once the
+    # callers' names stand in it. A send on another receiver is no name of
+    # its text, and a file that the check does not read may write what it
+    # sends, so each send gives its names.
+    # @rbs names: Array[Name]
+    # @rbs settled: SettledSends::Found
+    #: (Array[Name], SettledSends::Found) -> Array[Name]
+    def self.settled(names, settled)
+      computed, plain = names.partition { _1.name.nil? }
+      run, sends = computed.partition { _1.how == "run" }
+      left = sends.reject { %w[dynamic public loose].include?(_1.how) && settled.names.key?([_1.path, _1.line]) }
+      ran = run.flat_map { |name| (settled.code[[name.path, name.line]]&.flat_map { code_names(_1) } || [nil]).map { name.with(name: _1) } }
+      named = settled.names.flat_map { |(path, line), sent| sent.map { Name.new(path: path, line: line, owner: nil, name: _1, how: "symbol", passes: nil, around: []) } }
+      partly = settled.ends.flat_map { |(path, line), parts| parts.map { |head, tail, count| Name.new(path: path, line: line, owner: nil, name: "#{head}\0#{tail}", how: "partly", passes: count, around: []) } }
+      plain + left + ran + named + partly
+    end
+
     # The names in a text that something may call: each symbol and each
     # plain string written as an argument of a call or as a value, and each
     # call of the send family on self whose name is no literal, with the
     # class or module it is written in. A symbol that is a hash's key or a
     # keyword, or that a visibility call names, calls nothing.
+    #
+    # With data, a literal that its call takes as plain data is a "data" name
+    # instead, and around says what it is without that call ("symbol" or
+    # "string") and then what would take the claim on the call away.
+    # @rbs path: String
+    # @rbs text: String
+    # @rbs data: bool
+    #: (String, String, ?data: bool) -> Array[Name]
+    def self.names_in(path, text, data: false)
+      found = [] #: Array[Name]
+      tree = Prism.parse(text).value
+      walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil, data: data ? DataNames.in(tree) : NO_DATA))
+      found.concat(DataNames.taking(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) }) if data
+      # The macro that takes the name may stand in any class, since a hash or
+      # a call can hand it on.
+      found + Elsewhere.handlers(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) } +
+        ComputedNames.runs(tree).map { |node, passes| Name.new(path: path, line: node.location.start_line, owner: nil, name: nil, how: "loose", passes: passes, around: []) } +
+        affixes(path, text)
+    end
+
+    # The words of Elsewhere::AFFIXES that a text holds. They count in a file that the
+    # check does not read too.
     # @rbs path: String
     # @rbs text: String
     #: (String, String) -> Array[Name]
-    def self.names_in(path, text)
-      found = [] #: Array[Name]
-      walk(Prism.parse(text).value, [], path, found, false, nil, Frame.new(kind: "loose", name: nil))
-      found
+    def self.affixes(path, text)
+      return [] unless text.include?("attribute_method_")
+
+      text.scrub.each_line.with_index(1).flat_map do |line, at|
+        Elsewhere::AFFIXES.select { line.include?(_1) }.map { Name.new(path: path, line: at, owner: nil, name: _1, how: "affix", passes: nil, around: []) }
+      end
     end
 
     # A literal chain ending at an ordinary selector already contributes
@@ -866,9 +1246,9 @@ module Sigfactory
     # @rbs path: String
     # @rbs found: Array[Name]
     # @rbs quiet: bool
-    # @rbs blocked: String?
+    # @rbs blocked: Array[String]? -- the iterators whose blocks stand around, ANY_CALL among them for any other call
     # @rbs frame: Frame
-    #: (Prism::Node, Array[String], String, Array[Name], bool, String?, Frame) -> void
+    #: (Prism::Node, Array[String], String, Array[Name], bool, Array[String]?, Frame) -> void
     def self.walk(node, nesting, path, found, quiet, blocked, frame)
       owner = nesting.empty? ? nil : "::#{nesting.join("::")}"
       case node
@@ -876,28 +1256,46 @@ module Sigfactory
         inner = nesting + [node.constant_path.slice.delete_prefix("::")]
         above = node.is_a?(Prism::ClassNode) ? node.superclass : nil
         plain = above.nil? || above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode) || record?(above)
-        kind = node.is_a?(Prism::ModuleNode) ? "module" : (plain ? "class" : "loose")
-        node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, Frame.new(kind: kind, name: nil)) }
+        kind = node.is_a?(Prism::ModuleNode) ? (concern?(node) ? "concern" : "module") : (plain ? "class" : "loose")
+        node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, frame.with(kind: kind, name: nil)) }
         return
       when Prism::SingletonClassNode
-        node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, Frame.new(kind: "loose", name: nil)) }
+        node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame.with(kind: "loose", name: nil)) }
         return
+      when Prism::ConstantWriteNode
+        # `Line = Data.define(:sku) do` runs its block on the class it
+        # makes, as the body of a class statement does (Outline).
+        value = node.value
+        if !blocked && frame.name.nil? && value.is_a?(Prism::CallNode) && record?(value) && (body = value.block).is_a?(Prism::BlockNode) &&
+           (value.arguments&.arguments || []).all?(Prism::SymbolNode)
+          value.arguments&.then { walk(_1, nesting, path, found, false, nil, frame) }
+          walk(body, nesting + [node.name.to_s], path, found, false, nil, frame.with(kind: "class", name: nil))
+          return
+        end
       when Prism::AssocNode
+        # `render inline: "<%= label(1) %>"` runs a template that no file
+        # holds. The key counts in any hash, which a call may take later.
+        if %w[SymbolNode StringNode].include?(node.key.class.name.to_s.split("::").last) && node.key.slice.delete("\"':") == "inline"
+          code_words(node.value).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "run", passes: nil, around: []) }
+        end
         # `price: 1` keys a hash or a keyword; the value may still name one.
         given = node.key.is_a?(Prism::SymbolNode) && ACTION_KEYS.include?(node.key.unescaped) ? unlike_new(node.value) : [node.value]
         given.each { walk(_1, nesting, path, found, false, blocked, frame) if _1 }
         walk(node.key, nesting, path, found, false, blocked, frame) unless node.key.is_a?(Prism::SymbolNode)
         return
       when Prism::SymbolNode
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "symbol", passes: nil) unless quiet
+        found << literal_name(path, node, owner, "symbol", frame) unless quiet
       when Prism::StringNode
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: "string", passes: nil) unless quiet
+        found << literal_name(path, node, owner, "string", frame) unless quiet
+        command_words(node).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "string", passes: nil, around: []) }
+      when Prism::XStringNode
+        command_words(node).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "string", passes: nil, around: []) }
       when Prism::CallNode
         # public_send(:send, name, value) can reach a private method
         # with one argument. The checker reports a literal first selector
         # and the syntax alone does not bound a different receiver.
         if IMMEDIATE.include?(node.name.to_s) && relay?(node)
-          found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "relay", passes: nil)
+          found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "relay", passes: nil, around: [])
         end
         dynamic = BY_NAME.include?(node.name.to_s) && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)) &&
                   !%w[SymbolNode StringNode].include?(node.arguments&.arguments&.first&.class&.name&.split("::")&.last)
@@ -908,25 +1306,39 @@ module Sigfactory
           plain = IMMEDIATE.include?(node.name.to_s) && !given.arguments.empty? && given.arguments.none? do |argument|
             argument.is_a?(Prism::SplatNode) || argument.is_a?(Prism::KeywordHashNode) || argument.is_a?(Prism::ForwardingArgumentsNode)
           end
-          found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: how, passes: plain ? given.arguments.size - 1 : nil)
-          if blocked == "block" && how == "dynamic"
-            found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "loose", passes: plain ? given.arguments.size - 1 : nil)
+          found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: how, passes: plain ? given.arguments.size - 1 : nil, around: [])
+          if blocked&.include?(ANY_CALL) && how == "dynamic"
+            found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "loose", passes: plain ? given.arguments.size - 1 : nil, around: [])
           end
         end
         own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-        note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil) }
-        note.(node.name.to_s, blocked) if blocked && own
+        # A second name runs the method that a later argument names, with
+        # what the text does not say.
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "dynamic", passes: nil, around: []) if own && names_later?(node)
+        note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil, around: []) }
+        found << in_blocks(path, node.location.start_line, owner, node.name.to_s, blocked) if blocked && own
         if node.receiver.nil? && ACTION_TAKERS.include?(node.name.to_s) && (node.arguments&.arguments || []).any? { unlike_new(_1) != [_1] }
           note.(node.name.to_s, "taker")
         end
-        given_names(node).each { note.(_1, "given") }
+        spelled_names(node).each { note.(_1, "given") }
         # A super in an initialize is no such call: the class above gets
         # its values from it, and `through_super` reads it.
         note.("initialize", "again") if node.name == :initialize
         publishes(node).each { note.(_1, "published") }
+        note.("new", "builds") if (node.receiver.nil? ? !ACTION_TAKERS.include?(node.name.to_s) : HANDS_ON.include?(node.name.to_s)) && node.arguments&.arguments&.any? { _1.is_a?(Prism::StringNode) && _1.unescaped == "new" && !frame.data.key?(_1) }
         run_words(node).each { note.(_1, "run") }
-        taken = blocked == "block" || !ITERATORS.include?(node.name.to_s) ? "block" : "iterated"
+        page_words(node).each { note.(_1, "run") }
+        rails_words(node).each { note.(_1, "made") }
+        kept = ITERATORS.include?(node.name.to_s) || (own && (TESTS.include?(node.name.to_s) ? frame.name.nil? : YIELDERS.include?(node.name.to_s)))
+        taken = (blocked || []) | [kept ? node.name.to_s : ANY_CALL]
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
+        (given_names(node) & KEEPERS).each { note.(_1, "defines") }
+        # Active Support runs the block of a concern's `class_methods do` on
+        # the module ClassMethods, whose methods the classes answer.
+        if node.name == :class_methods && frame.kind == "concern" && frame.name.nil? && !blocked && node.receiver.nil? && node.arguments.nil? && (body = node.block).is_a?(Prism::BlockNode)
+          walk(body, nesting + ["ClassMethods"], path, found, false, nil, frame.with(kind: "module", name: nil))
+          return
+        end
         action = COMPARING.include?(node.name.to_s) || (node.receiver.nil? && ACTION_TAKERS.include?(node.name.to_s))
         parts = action ? [*unlike_new(node.receiver), *(node.arguments&.arguments || []).flat_map { |part| unlike_new(part) }, node.block].compact : node.compact_child_nodes
         parts.each do |part|
@@ -936,7 +1348,7 @@ module Sigfactory
         return
       when Prism::AliasMethodNode
         copy = node.new_name
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: copy.is_a?(Prism::SymbolNode) ? copy.unescaped : nil, how: "given", passes: nil)
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: copy.is_a?(Prism::SymbolNode) ? copy.unescaped : nil, how: "given", passes: nil, around: [])
       when Prism::ArgumentsNode
         node.arguments.each { walk(_1, nesting, path, found, quiet, blocked, frame) }
         return
@@ -944,22 +1356,135 @@ module Sigfactory
            Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode
         # `self.name ||= 5` calls two methods, and no CallNode says so.
         if blocked && node.receiver.is_a?(Prism::SelfNode)
-          written(node).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: blocked, passes: nil) }
+          written(node).each { found << in_blocks(path, node.location.start_line, owner, _1, blocked) }
         end
       end
       # A def in the checked code may run the block it takes on any object.
-      if node.is_a?(Prism::DefNode) && ITERATORS.include?(node.name.to_s)
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.name.to_s, how: "defines", passes: nil)
+      if node.is_a?(Prism::DefNode) && KEEPERS.include?(node.name.to_s) && !keeps_self?(node)
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: node.name.to_s, how: "defines", passes: nil, around: [])
       end
+      # So may a method that gets an iterator's name by an alias.
+      (given_names(node) & KEEPERS).each { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: _1, how: "defines", passes: nil, around: []) }
       if (node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)) && frame.kind != "class"
-        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: frame.name, how: "super", passes: nil)
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: frame.name, how: "super", passes: nil, around: [])
+      end
+      # A `private` of the app's own may leave a method public.
+      if node.is_a?(Prism::DefNode) && VISIBILITY.include?(node.name.to_s)
+        found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "published", passes: nil, around: [])
       end
       if node.is_a?(Prism::DefNode)
-        frame = Frame.new(kind: node.receiver || frame.name ? "loose" : frame.kind, name: node.name.to_s)
+        frame = frame.with(kind: node.receiver || frame.name ? "loose" : frame.kind, name: node.name.to_s)
       end
       # super hands its block to a method the text does not name.
-      blocked = "block" if node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
+      blocked = [ANY_CALL] if node.is_a?(Prism::LambdaNode) || node.is_a?(Prism::SuperNode) || node.is_a?(Prism::ForwardingSuperNode)
       node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, frame) }
+    end
+
+    # @rbs path: String
+    # @rbs node: Prism::SymbolNode | Prism::StringNode
+    # @rbs owner: String?
+    # @rbs how: String
+    # @rbs frame: Frame
+    #: (String, Prism::SymbolNode | Prism::StringNode, String?, String, Frame) -> Name
+    def self.literal_name(path, node, owner, how, frame)
+      asked = frame.data.fetch(node, nil)
+      Name.new(path: path, line: node.location.start_line, owner: owner, name: node.unescaped, how: asked ? "data" : how, passes: nil, around: asked ? [how, *asked] : [])
+    end
+
+    # What stands among the iterators around a call for a call that may run its
+    # block on another object, as a lambda's caller may too.
+    ANY_CALL = "" #: String
+
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs owner: String?
+    # @rbs name: String
+    # @rbs blocked: Array[String]
+    #: (String, Integer, String?, String, Array[String]) -> Name
+    def self.in_blocks(path, line, owner, name, blocked)
+      Name.new(path:, line:, owner:, name:, how: blocked.include?(ANY_CALL) ? "block" : "iterated", passes: nil, around: blocked - [ANY_CALL])
+    end
+
+    # The name a statement gives a method that it does not write as a def.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Array[String]
+    def self.given_names(node)
+      name = case node
+             when Prism::AliasMethodNode then node.new_name
+             when Prism::CallNode then node.arguments&.arguments&.first if %i[alias_method define_method define_singleton_method].include?(node.name)
+             end
+      name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? [name.unescaped] : []
+    end
+
+    # Whether a def runs the block it is given, if at all, on the self that
+    # the block was written with: `yield` does, and so does `block.call`. A
+    # def that takes no block by a name can hand it on only by a super, whose
+    # method is an iterator of the same name.
+    # @rbs node: Prism::DefNode
+    #: (Prism::DefNode) -> bool
+    def self.keeps_self?(node)
+      parameters = node.parameters or return true
+      return false if parameters.keyword_rest.is_a?(Prism::ForwardingParameterNode)
+
+      block = parameters.block or return true
+      name = block.name
+      pending = [node.body].compact #: Array[Prism::Node]
+      while (part = pending.pop)
+        case part
+        when Prism::CallNode
+          handed = part.block
+          if handed.is_a?(Prism::BlockArgumentNode)
+            value = handed.expression
+            taken = value.nil? || (value.is_a?(Prism::LocalVariableReadNode) && value.name == name)
+            return false if taken && !ITERATORS.include?(part.name.to_s)
+
+            pending << value if value && !taken
+          elsif handed then pending << handed
+          end
+          receiver = part.receiver
+          read = receiver.is_a?(Prism::LocalVariableReadNode) && receiver.name == name
+          return false if read && !%i[call yield () === [] nil?].include?(part.name)
+
+          pending << receiver if receiver && !read
+          pending << part.arguments if part.arguments
+        when Prism::LocalVariableReadNode
+          return false if part.name == name
+        when Prism::IfNode, Prism::UnlessNode
+          asked = part.predicate
+          pending.concat(part.compact_child_nodes.reject { _1.equal?(asked) && asked.is_a?(Prism::LocalVariableReadNode) })
+        when Prism::SuperNode, Prism::ForwardingSuperNode
+          pending.concat(part.compact_child_nodes.reject { _1.is_a?(Prism::BlockArgumentNode) })
+        else pending.concat(part.compact_child_nodes)
+        end
+      end
+      true
+    end
+
+    # A command line that holds Ruby: `rails runner '...'`, `ruby -e '...'`.
+    # The text of a page may speak of rails and ruby too.
+    COMMAND = /\b(?:runner|rails\s+r)\b[^\n]*['"\\]|\bruby\b[^\n]*\s-\w*e\b/ #: Regexp
+
+    # The words of a command line that may run Ruby of the app.
+    # @rbs node: Prism::StringNode | Prism::XStringNode
+    #: (Prism::StringNode | Prism::XStringNode) -> Array[String]
+    def self.command_words(node)
+      text = node.unescaped.scrub
+      return [] unless node.is_a?(Prism::XStringNode) || text.match?(COMMAND)
+
+      text.scan(Elsewhere::WORD).map(&:to_s)
+    end
+
+    # The literals of a text read without them.
+    NO_DATA = Hash.new.freeze #: Hash[Prism::Node, Array[String]]
+
+    # Whether the call runs, now or later, a method whose name it takes from
+    # a value, in another place than a send does.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> bool
+    def self.names_later?(node)
+      given = node.arguments&.arguments || [] #: Array[Prism::Node]
+      plain = ->(part) { part.is_a?(Prism::SymbolNode) || part.is_a?(Prism::StringNode) } #: ^(Prism::Node?) -> bool
+      node.name == :alias_method && given.any? && !plain.(given[1])
     end
 
     # The node, or the parts of it, that may give the name of `new` to
@@ -983,7 +1508,7 @@ module Sigfactory
     # spells, whichever of them is the new name.
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> Array[String]
-    def self.given_names(node)
+    def self.spelled_names(node)
       return [] unless GIVERS.include?(node.name)
 
       names = [] #: Array[String]
@@ -1016,9 +1541,19 @@ module Sigfactory
       if BODIES.include?(call.name)
         name = call.arguments&.arguments&.first
         literal = name.is_a?(Prism::SymbolNode) || name.is_a?(Prism::StringNode) ? name.unescaped : nil
-        return Frame.new(kind: "loose", name: literal)
+        return frame.with(kind: "loose", name: literal)
       end
-      frame.name ? frame : Frame.new(kind: record?(call) ? "class" : "loose", name: nil)
+      frame.name ? frame : frame.with(kind: record?(call) ? "class" : "loose", name: nil)
+    end
+
+    # Whether the module's body extends Active Support's Concern.
+    # @rbs node: Prism::ModuleNode
+    #: (Prism::ModuleNode) -> bool
+    def self.concern?(node)
+      body = node.body
+      body.is_a?(Prism::StatementsNode) && body.body.any? do |line|
+        line.is_a?(Prism::CallNode) && line.name == :extend && line.receiver.nil? && (line.arguments&.arguments || []).any? { _1.slice.delete_prefix("::") == "ActiveSupport::Concern" }
+      end
     end
 
     # Whether the node makes a class of Ruby's own Data or Struct. A super
@@ -1039,11 +1574,51 @@ module Sigfactory
       return [] unless ClosedWorld::STRING_EVALS.include?(node.name)
 
       code = node.arguments&.arguments&.first or return []
+      code_words(code)
+    end
+
+    # The names that Rails makes of what a class macro takes and calls with
+    # a value of its own: `before_ship STAMP` calls STAMP.before_ship(record)
+    # (ActiveModel::Callbacks), `set_callback :ship, :before, STAMP` does too, and `attribute_method_suffix "_was"` has a
+    # record run attribute_was("code").
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String?]
+    def self.rails_words(node)
+      given = node.arguments&.arguments || [] #: Array[Prism::Node]
+      if node.name == :set_callback
+        name, kind, *filters = given
+        return [] if filters.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::KeywordHashNode) }
+
+        return [name.is_a?(Prism::SymbolNode) && kind.is_a?(Prism::SymbolNode) ? "#{kind.unescaped}_#{name.unescaped}" : nil]
+      end
+      # A symbol names a method itself, and is read as a name already.
+      return given.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::KeywordHashNode) } ? [] : [node.name.to_s] if node.name.match?(/\A(?:before|after|around)_/)
+      return [] unless ATTRIBUTE_MACROS.include?(node.name)
+
+      parts = given.flat_map { _1.is_a?(Prism::KeywordHashNode) || _1.is_a?(Prism::HashNode) ? _1.elements.reject { |pair| pair.is_a?(Prism::AssocNode) && pair.key.slice == "parameters:" }.map { |pair| pair.is_a?(Prism::AssocNode) ? pair.value : pair } : [_1] }
+      return [nil] unless parts.all?(Prism::StringNode)
+
+      words = parts.filter_map { _1.unescaped if _1.is_a?(Prism::StringNode) }
+      [*words.map { "attribute#{_1}" }, *words.map { "#{_1}attribute" }, *words.product(words).map { |before, after| "#{before}attribute#{after}" }].uniq
+    end
+
+    ATTRIBUTE_MACROS = %i[attribute_method_prefix attribute_method_suffix attribute_method_affix].freeze #: Array[Symbol]
+
+    # The words of a value that is run as code, with nil where the text does
+    # not give the whole string. true, false, and nil are no code.
+    # @rbs code: Prism::Node
+    #: (Prism::Node) -> Array[String?]
+    def self.code_words(code)
+      case code
       # The fixed words of an interpolated string stand beside the nil that
       # says that the text does not give the whole.
-      return [nil, *spelled_words(code.parts).reject { _1.include?("\0") }] if code.is_a?(Prism::InterpolatedStringNode)
-
-      code.is_a?(Prism::StringNode) ? code_names(code.unescaped) : [nil]
+      when Prism::InterpolatedStringNode then [nil, *spelled_words(code.parts).reject { _1.include?("\0") }]
+      when Prism::StringNode
+        text = code.unescaped
+        code_names(text.include?("<%") && !Prism.parse(text).success? ? Elsewhere.ruby_of(text) : text)
+      when Prism::TrueNode, Prism::FalseNode, Prism::NilNode then []
+      else [nil]
+      end
     end
 
     # The names that code in a string may call: each of its words, the names
@@ -1085,6 +1660,21 @@ module Sigfactory
       !given.empty? && given.all? { _1.is_a?(Prism::SymbolNode) || _1.is_a?(Prism::StringNode) }
     end
 
+    # The calls that give a file's text, each file of the app being read on
+    # its own.
+    FILE_READS = %i[read binread].freeze #: Array[Symbol]
+
+    # The words of the string that `ERB.new` takes, or nil alone where the
+    # text does not give it and it is no file's.
+    # @rbs node: Prism::CallNode
+    #: (Prism::CallNode) -> Array[String?]
+    def self.page_words(node)
+      return [] unless node.name == :new && node.receiver&.slice&.delete_prefix("::") == "ERB"
+
+      code = node.arguments&.arguments&.first or return []
+      code.is_a?(Prism::CallNode) && FILE_READS.include?(code.name) ? [] : code_words(code)
+    end
+
     # The names a `public` or `protected` call with arguments may publish:
     # each literal, and nil for an argument the text does not settle. A def
     # and a call around one (`public attr_reader :price`) give the names
@@ -1092,9 +1682,10 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     #: (Prism::CallNode) -> Array[String?]
     def self.publishes(node)
-      return [] unless PUBLISHING.include?(node.name.to_s)
+      # `send(:public, *names)` publishes as `public(*names)` does.
+      called, given = Redefined.sent(node)
+      return [] unless PUBLISHING.include?(called.to_s)
 
-      given = node.arguments&.arguments.to_a
       given = given.flat_map { |part| part.is_a?(Prism::ArrayNode) ? part.elements : [part] }
       given.filter_map do |part|
         case part

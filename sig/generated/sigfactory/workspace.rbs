@@ -175,8 +175,11 @@ module Sigfactory
     # @rbs rake: bool
     # requires lists each file a checked file requires at its top.
     # @rbs requires: Array[String]
-    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String]) -> Facts
-    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]], ?rake: bool, ?requires: Array[String]) -> Facts
+    # brief leaves out what the texts of the libraries say, whose reading
+    # takes most of the time.
+    # @rbs brief: bool
+    # : (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[String, String]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
+    def reflect: (FalseSignatures::Claims, ?Array[String]?, ?Array[Facts::Reference]?, ?Array[String], ?checked: Array[String], ?helpers: Array[[ String, String ]], ?rake: bool, ?requires: Array[String], ?brief: bool) -> Facts
 
     # The environment bin/rails runner boots the app in, as Rails picks it.
     # : () -> String
@@ -336,8 +339,15 @@ module Sigfactory
     # So are facts that do not answer for a method a contract stands on,
     # as the facts an older sigfactory wrote do not.
     # @rbs reading: Array[String]
-    # : (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
-    def fresh_facts: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String]) -> Facts
+    # brief says that the caller asks again, so a first boot may leave out
+    # what the texts of the libraries say.
+    # @rbs brief: bool
+    # : (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool) -> Facts
+    def fresh_facts: (Declarations, libraries: bool, ?checked: Array[String], ?reading: Array[String], ?brief: bool) -> Facts
+
+    # Whether the facts are to say what the texts of the libraries hold.
+    # : () -> bool
+    def reads_library_texts?: () -> bool
 
     # What the app is asked: whether what its own signature files claim is
     # so, and what the methods take that the checked code calls on a class of
@@ -420,6 +430,20 @@ module Sigfactory
     # calls.
     # : () -> Array[String]
     def sent_by_parameter: () -> Array[String]
+
+    # The parameters of public methods that have their type from the callers,
+    # each of which stands on the premise CLOSED_WORLD.
+    # @rbs facts: Facts
+    # @rbs decisions: Results::Decisions
+    # : (Facts, Results::Decisions) -> Array[Parameters::Decision]
+    def typed_by_callers: (Facts, Results::Decisions) -> Array[Parameters::Decision]
+
+    # The public methods of the checked files that take an argument, as
+    # Reflect is asked about them (Facts::LibraryRun). It knows by itself
+    # the ones that a boot loads.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> Array[Facts::LibraryRun]
+    def taking: (Array[String]) -> Array[Facts::LibraryRun]
 
     # The files outside the app that one of its files requires by a path it
     # writes, as seen from the root. The calls in them are a library's, which
@@ -794,13 +818,47 @@ module Sigfactory
     # @rbs [T] (Array[String], Facts, ?Declarations?) { () -> T } -> T
     def knowing: [T] (Array[String], Facts, ?Declarations?) { () -> T } -> T
 
-    # The place of each send that counts for the names of the app's own
-    # callers alone (GivenNames::PREMISE).
+    # The place of each send, and of each string of code, that counts for the
+    # names of the app's own callers alone (GivenNames::PREMISE).
+    # @rbs project: Project
     # @rbs checked: Array[String]
     # @rbs facts: Facts
     # @rbs declared: Declarations
-    # : (Array[String], Facts, Declarations) -> Array[[String, Integer]]
-    def named_sends: (Array[String], Facts, Declarations) -> Array[[ String, Integer ]]
+    # : (Project, Array[String], Facts, Declarations) -> Array[[String, Integer]]
+    def named_sends: (Project, Array[String], Facts, Declarations) -> Array[[ String, Integer ]]
+
+    # What SettledSends finds in the app, for a caller that holds no rounds.
+    # @rbs project: Project
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # : (Project, Array[String], Facts, Declarations) -> SettledSends::Found
+    def sends_of: (Project, Array[String], Facts, Declarations) -> SettledSends::Found
+
+    # What SettledSends finds in the app, by itself: the rounds hold the
+    # texts already (settle).
+    # @rbs project: Project
+    # @rbs checked: Array[String]
+    # @rbs facts: Facts
+    # : (Project, Array[String], Facts) -> SettledSends::Found
+    def seen_sends: (Project, Array[String], Facts) -> SettledSends::Found
+
+    # The texts that may write a frame's locals by name (FrameWrites), and
+    # the ones among the app's other files that no one reads.
+    # @rbs texts: Hash[String, String]
+    # @rbs apart: Hash[String, String]
+    # @rbs facts: Facts
+    # : (Hash[String, String], Hash[String, String], Facts) -> [Hash[String, String], Array[String]]
+    def framed: (Hash[String, String], Hash[String, String], Facts) -> [ Hash[String, String], Array[String] ]
+
+    # The sends and the strings of code whose names every caller writes
+    # (SettledSends). A Binding that code apart takes could give a
+    # parameter another value, so none stands beside one.
+    # @rbs texts: Hash[String, String]
+    # @rbs by_name: String?
+    # @rbs outside: Assigned::Library
+    # : (Hash[String, String], String?, Assigned::Library) -> SettledSends::Found
+    def sends_seen: (Hash[String, String], String?, Assigned::Library) -> SettledSends::Found
 
     # A text that does not parse, or a template of which no one reads the
     # Ruby, counts as one that may name any class it spells.
@@ -1322,8 +1380,44 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
     # @rbs calls: Hash[String, Array[String]?]?
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[String]
-    def write_signatures: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> Array[String]
+    # @rbs project: Project? -- the one the rounds read, whose files that no check reads bring no signature
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> Array[String]
+    def write_signatures: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> Array[String]
+
+    # The classes and modules of the app that no text hands to a library
+    # (UnsharedObjects), by name and whether the methods are the class's own.
+    # @rbs writer: Signatures::Writer
+    # @rbs names: Array[Parameters::Name] -- what the checked files and the pages spell
+    # @rbs unseen: Hash[String, String]
+    # : (Signatures::Writer, Array[Parameters::Name], Hash[String, String]) -> Hash[[String, bool], UnsharedObjects::Kept]
+    def unshared_objects: (Signatures::Writer, Array[Parameters::Name], Hash[String, String]) -> Hash[[ String, bool ], UnsharedObjects::Kept]
+
+    # The class that `self` is where a method of the app passes it on
+    # (SelfArguments).
+    # @rbs texts: Hash[String, String]
+    # @rbs defs: Hash[String, Array[Needs::Method]]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs iterators: Array[String] -- the ones no text of the app defines
+    # @rbs macros: Hash[String, bool] -- the callback macros no text of the app defines
+    # : (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String], Hash[String, bool]) -> Hash[[String, Integer, String], SelfArguments::Passed?]
+    def passed_selves: (Hash[String, String], Hash[String, Array[Needs::Method]], Facts, Declarations, Array[Outline::Namespace], Array[String], Hash[String, bool]) -> Hash[[ String, Integer, String ], SelfArguments::Passed?]
+
+    # The signature files that stay when the rounds are over. A class of a
+    # file that no check reads, or one of a library that only such files
+    # name, stays where a signature of the app's names it (NeededFiles). A
+    # class that such a file opens beside the app's own, as a script opens
+    # Object with each def at its top, is written as the app alone gives it.
+    # @rbs files: Hash[String, String]
+    # @rbs facts: Facts
+    # @rbs declared: Declarations
+    # @rbs outlines: Array[Outline::Namespace]
+    # @rbs decisions: Results::Decisions
+    # @rbs written: Hash[String, String]
+    # @rbs project: Project?
+    # : (Hash[String, String], Facts, Declarations, Array[Outline::Namespace], Results::Decisions, Hash[String, String], Project?) -> Hash[String, String]
+    def needed: (Hash[String, String], Facts, Declarations, Array[Outline::Namespace], Results::Decisions, Hash[String, String], Project?) -> Hash[String, String]
 
     # Writes the generated signature files that changed, removes ones no
     # longer wanted, and returns every path touched. It looks at every file
@@ -1340,8 +1434,9 @@ module Sigfactory
     # @rbs decisions: Results::Decisions
     # @rbs written: Hash[String, String]
     # @rbs calls: Hash[String, Array[String]?]?
-    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> String?
-    def stale_signature: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?) -> String?
+    # @rbs project: Project? -- the one the rounds read, whose files that no check reads bring no signature
+    # : (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> String?
+    def stale_signature: (Facts, Declarations, ?Array[Outline::Namespace], ?Results::Decisions, ?written: Hash[String, String], ?calls: Hash[String, Array[String]?]?, ?project: Project?) -> String?
 
     # Runs the block, which may write the signatures, and gives the first
     # file it left otherwise than it was. Where there is one, or the block
@@ -1648,6 +1743,14 @@ module Sigfactory
     # @rbs facts: Facts
     # : (Project, Array[String], Facts) -> Hash[String, String]
     def unread_code: (Project, Array[String], Facts) -> Hash[String, String]
+
+    # The names that a file which is no Ruby may call a method by, each with
+    # the first path that holds it: a word in the ERB of a config file, which
+    # Rails runs, and a name after a dot in any such file, as a line of a
+    # schedule or a Procfile writes a call.
+    # @rbs read: Array[String]
+    # : (Array[String]) -> Hash[String, String]
+    def spoken: (Array[String]) -> Hash[String, String]
 
     # Research, for the closed-world rule: each word of the app's files
     # whose calls the rounds do not weigh (templates, and code files the
@@ -1992,9 +2095,10 @@ module Sigfactory
     # @rbs moved: Set[[String, Integer]] -- see Interfaces.targets
     # @rbs replaceable: Hash[[String, Integer], String]
     # @rbs keeping: Keeping?
+    # @rbs silent: Set[String] -- the files that no check reads (Project#only_read), where an interface asks nobody for anything
     # @rbs &check: (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]]
-    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String], Keeping?) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
-    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Set[[ String, Integer ]], Hash[[ String, Integer ], String], Keeping?) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
+    # : (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[String, Integer]], Set[[String, Integer]], Hash[[String, Integer], String], Keeping?, Set[String]) { (Results::Decisions) -> [Array[Diagnostic], Array[Diagnostic]] } -> Array[Interfaces::Decision]
+    def interfaces: (Results::Decisions, Signatures::Writer, Facts, Array[Results::Method], Hash[String, String], Hash[String, String], Array[Parameters::Call], Set[[ String, Integer ]], Set[[ String, Integer ]], Hash[[ String, Integer ], String], Keeping?, Set[String]) { (Results::Decisions) -> [ Array[Diagnostic], Array[Diagnostic] ] } -> Array[Interfaces::Decision]
 
     # The overloads of each method in signatures, by its name as the checker
     # spells it.
@@ -2014,6 +2118,65 @@ module Sigfactory
     # @rbs whole: Hash[String, String] -- every text of the app
     # : (Facts, Signatures::Writer, Array[Redefined::Definition], ^(Symbol) -> bool, Hash[String, String]) -> (^(Prism::CallNode, Array[String]) -> Hash[Needs::place, [String, bool]])
     def association_writes: (Facts, Signatures::Writer, Array[Redefined::Definition], ^(Symbol) -> bool, Hash[String, String]) -> ^(Prism::CallNode, Array[String]) -> Hash[Needs::place, [ String, bool ]]
+
+    # The method whose parameters each delegate has (Writer#delegate_takes),
+    # where no text of the app may give the delegate, what it calls first, or
+    # the method another body than the one the facts show.
+    # @rbs delegations: Array[Results::Delegation]
+    # @rbs methods: Array[Results::Method]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs whole: Hash[String, String] -- every text of the app
+    # : (Array[Results::Delegation], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[String, String], String]
+    def delegate_takes: (Array[Results::Delegation], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[ String, String ], String]
+
+    # The method whose parameters each method that helper_method writes has
+    # (Writer#helper_takes), where no text of the app may give the module's
+    # method or the controller's another body than the one the facts show.
+    # @rbs forwards: Hash[[String, String], [String, String]]
+    # @rbs methods: Array[Results::Method]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # @rbs whole: Hash[String, String] -- every text of the app
+    # : (Hash[[String, String], [String, String]], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[String, String], String]
+    def helper_takes: (Hash[[ String, String ], [ String, String ]], Array[Results::Method], Signatures::Writer, Facts, Hash[String, String]) -> Hash[[ String, String ], String]
+
+    # Whether a text may give a view another controller than the one that
+    # made it, or mix a controller's module of helper methods into another
+    # class. A plain word is enough, but for the `data-controller=` of HTML:
+    # a text of an app names these for nothing else.
+    # @rbs whole: Hash[String, String]
+    # : (Hash[String, String]) -> bool
+    def self.other_controller?: (Hash[String, String]) -> bool
+
+    # The definitions, asked by the class they may reach.
+    # @rbs definitions: Array[Redefined::Definition]
+    # @rbs writer: Signatures::Writer
+    # @rbs facts: Facts
+    # : (Array[Redefined::Definition], Signatures::Writer, Facts) -> AssociationWrites
+    def self.writes_among: (Array[Redefined::Definition], Signatures::Writer, Facts) -> AssociationWrites
+
+    # The names of the methods that code gives one object, which answer ahead
+    # of its class's own, and nil where a text does not write such a name.
+    # @rbs whole: Hash[String, String]
+    # : (Hash[String, String]) -> Set[String?]
+    def self.on_objects: (Hash[String, String]) -> Set[String?]
+
+    # Why the rests of each delegate that takes no other method's
+    # parameters stay untyped, one row for each.
+    # @rbs delegations: Array[Results::Delegation]
+    # @rbs handing: Hash[[String, String], String]
+    # @rbs undelegated: String?
+    # @rbs writer: Signatures::Writer
+    # : (Array[Results::Delegation], Hash[[String, String], String], String?, Signatures::Writer) -> Array[Parameters::Decision]
+    def delegate_rests: (Array[Results::Delegation], Hash[[ String, String ], String], String?, Signatures::Writer) -> Array[Parameters::Decision]
+
+    # The methods with why the body of each may change the list of values
+    # that a rest of it holds, or hand it on whole.
+    # @rbs needs: Needs
+    # @rbs methods: Array[Parameters::Method]
+    # : (Needs, Array[Parameters::Method]) -> Array[Parameters::Method]
+    def self.following: (Needs, Array[Parameters::Method]) -> Array[Parameters::Method]
 
     # What the signatures that sigfactory wrote declare, in the files that
     # may give a method a block it cannot do without.
@@ -2208,9 +2371,9 @@ module Sigfactory
     # : (Facts) -> Set[String]
     def unrecorded: (Facts) -> Set[String]
 
-    # The names of the attachments the booted app declares, where
-    # SIGFACTORY_ATTACHMENT_SENDS=1 and a shipped contract that types
-    # attachment_reflections with them stands in the app; none otherwise.
+    # The names of the attachments the booted app declares, where a shipped
+    # contract that types attachment_reflections with them stands in the app;
+    # none otherwise.
     # @rbs facts: Facts
     # : (Facts) -> Array[String]
     def attachment_names: (Facts) -> Array[String]

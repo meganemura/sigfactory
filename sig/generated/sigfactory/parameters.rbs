@@ -47,12 +47,30 @@ module Sigfactory
 
       attr_reader spread(): String?
 
-      def self.new: (String path, Integer line, String name, String kind, String? receiver, String? receiver_type, Array[String] reached, Array[[ String, String ]] arguments, Hash[String, String] keywords, String? spread) -> instance
-                  | (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?) -> instance
+      attr_reader placed(): PlacedArguments::Placed?
 
-      def self.members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread ]
+      def self.new: (String path, Integer line, String name, String kind, String? receiver, String? receiver_type, Array[String] reached, Array[[ String, String ]] arguments, Hash[String, String] keywords, String? spread, PlacedArguments::Placed? placed) -> instance
+                  | (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, placed: PlacedArguments::Placed?) -> instance
 
-      def members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread ]
+      def self.members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed ]
+
+      def members: () -> [ :path, :line, :name, :kind, :receiver, :receiver_type, :reached, :arguments, :keywords, :spread, :placed ]
+    end
+
+    class Call
+      # @rbs path: String
+      # @rbs line: Integer
+      # @rbs name: String
+      # @rbs kind: String
+      # @rbs receiver: String?
+      # @rbs receiver_type: String?
+      # @rbs reached: Array[String]
+      # @rbs arguments: Array[[String, String]]
+      # @rbs keywords: Hash[String, String]
+      # @rbs spread: String?
+      # @rbs placed: PlacedArguments::Placed? -- what a splat leaves in its place, nil where that is not known
+      # : (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?) -> void
+      def initialize: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[ String, String ]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?) -> void
     end
 
     # The methods a typed call reached. The checkers write the places of a
@@ -78,17 +96,24 @@ module Sigfactory
     # the text does not give it. A "block" name is one a call with no
     # receiver, or on self, writes in a block: the checker reads it on the
     # self of the code around, and instance_eval may run it on another. It
-    # is "iterated" where only calls of ITERATORS take the blocks around it,
-    # and an iterator the checked code defines itself is a "defines" name.
+    # is "iterated" where only calls of KEEPERS take the blocks around it,
+    # which around names, and an iterator that the checked code defines itself
+    # and that may run its block on another object is a "defines" name.
     # A "super" name is the method a super hands its arguments up from, where
     # the classes do not say what stands above it (Frame), nil where the text
     # does not give the name. A "loose" name is a computed send in a block,
-    # whose self may be any object. A "run" name is a word of a string that
-    # is run as code, nil where the text does not give the string. An
-    # "again" name is a call of initialize written out, which runs it on an
-    # object that new has built already. A "taker" is a call that takes
-    # `new` as the name of an action (ACTION_TAKERS), and a "given" name is
-    # one that an alias or a delegator makes a method of.
+    # whose self may be any object. A "made" name is one that Rails makes of
+    # what a class macro takes. A "run" name is a word of a string that
+    # is run as code, or of one given to ERB, nil where the text does not
+    # give the string. A "partly" name
+    # is one of which the text gives the start and the end, with a null
+    # character where the rest stands. An "affix" is a word of Elsewhere::AFFIXES.
+    # A "builds" name is the string "new" where the call may run it as a
+    # method: the word is a value of many a hash and comparison, so no other
+    # string of it counts. An "again" name is a call of initialize written
+    # out, which runs it on an object that new has built already. A "taker"
+    # is a call that takes `new` as the name of an action (ACTION_TAKERS), and
+    # a "given" name is one that an alias or a delegator makes a method of.
     #
     # passes is, for a call of the send family, how many positional
     # arguments it hands the method it names, nil when that is not plain
@@ -106,12 +131,14 @@ module Sigfactory
 
       attr_reader passes(): Integer?
 
-      def self.new: (String path, Integer line, String? owner, String? name, String how, Integer? passes) -> instance
-                  | (path: String, line: Integer, owner: String?, name: String?, how: String, passes: Integer?) -> instance
+      attr_reader around(): Array[String]
 
-      def self.members: () -> [ :path, :line, :owner, :name, :how, :passes ]
+      def self.new: (String path, Integer line, String? owner, String? name, String how, Integer? passes, Array[String] around) -> instance
+                  | (path: String, line: Integer, owner: String?, name: String?, how: String, passes: Integer?, around: Array[String]) -> instance
 
-      def members: () -> [ :path, :line, :owner, :name, :how, :passes ]
+      def self.members: () -> [ :path, :line, :owner, :name, :how, :passes, :around ]
+
+      def members: () -> [ :path, :line, :owner, :name, :how, :passes, :around ]
     end
 
     # A method whose parameters may be typed here: a private instance
@@ -120,7 +147,7 @@ module Sigfactory
     # it. open is the reason every parameter stays untyped whatever the
     # calls say, nil when the calls decide.
     #
-    # Research (SIGFACTORY_CLASS_METHODS=1): a public class method is named
+    # A public class method is named
     # `self.name`, so its decisions key apart from an instance method of the
     # same name without a field the results file would carry for every
     # row. Its callers are the types a call of its name may be made on:
@@ -130,6 +157,10 @@ module Sigfactory
     # passes a call of the model class method name to that method, so a
     # call that reaches one of them reaches the method too. above holds the
     # superclasses and modules the callers' instances also run code of.
+    # unfollowed gives, by the kind of a rest (`rest`, `keyrest`), why the
+    # body may change the list of values or hand it on whole (Rests), nil
+    # where it does neither: a type of each value then says nothing of what
+    # the body reads.
     class Method < Data
       attr_reader owner(): String
 
@@ -145,12 +176,14 @@ module Sigfactory
 
       attr_reader above(): Array[String]
 
-      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders, Array[String] above) -> instance
-                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String], above: Array[String]) -> instance
+      attr_reader unfollowed(): Hash[String, String]
 
-      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above ]
+      def self.new: (String owner, String name, Array[Facts::Parameter] parameters, Array[String] callers, String? open, Array[String] forwarders, Array[String] above, Hash[String, String] unfollowed) -> instance
+                  | (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, forwarders: Array[String], above: Array[String], unfollowed: Hash[String, String]) -> instance
 
-      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above ]
+      def self.members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed ]
+
+      def members: () -> [ :owner, :name, :parameters, :callers, :open, :forwarders, :above, :unfollowed ]
     end
 
     class Method
@@ -161,8 +194,9 @@ module Sigfactory
       # @rbs open: String?
       # @rbs forwarders: Array[String]
       # @rbs above: Array[String]
-      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String]) -> void
-      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String]) -> void
+      # @rbs unfollowed: Hash[String, String]
+      # : (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String]) -> void
+      def initialize: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String]) -> void
     end
 
     # Where a node is written: the kind of the body around it, and the def
@@ -170,17 +204,22 @@ module Sigfactory
     # only what the classes say. A "module" may be prepended anywhere, and a
     # "loose" body (a block, a singleton) belongs to an object or a class
     # that the text does not name.
+    #
+    # data has the literals of the text that a call takes as plain data
+    # (DataNames), each with what would take that away.
     class Frame < Data
       attr_reader kind(): String
 
       attr_reader name(): String?
 
-      def self.new: (String kind, String? name) -> instance
-                  | (kind: String, name: String?) -> instance
+      attr_reader data(): Hash[Prism::Node, Array[String]]
 
-      def self.members: () -> [ :kind, :name ]
+      def self.new: (String kind, String? name, Hash[Prism::Node, Array[String]] data) -> instance
+                  | (kind: String, name: String?, data: Hash[Prism::Node, Array[String]]) -> instance
 
-      def members: () -> [ :kind, :name ]
+      def self.members: () -> [ :kind, :name, :data ]
+
+      def members: () -> [ :kind, :name, :data ]
     end
 
     # What was decided for one parameter: its type, or nil with the reason.
@@ -209,6 +248,10 @@ module Sigfactory
     # The sends and method objects are ClosedWorld's, which every rule reads.
     BY_NAME: Array[String]
 
+    # The calls that may run a method that a string among their arguments
+    # names: these, the folds, and any call with no receiver.
+    HANDS_ON: Array[String]
+
     # A Method object can receive its arguments later. Only immediate
     # dispatch consumes one selector and forwards the remaining arguments.
     IMMEDIATE: Array[String]
@@ -231,6 +274,15 @@ module Sigfactory
     # Support answer several of them, and hand the block on as it came.
     ITERATORS: Array[String]
 
+    # The calls of a test class's body whose block Active Support runs on an
+    # object of the class, which is the self the checker gives it, and the
+    # helpers of Minitest and Rails that yield to theirs where it stands.
+    TESTS: Array[String]
+
+    YIELDERS: Array[String]
+
+    KEEPERS: Array[String]
+
     # The classes whose methods every object runs, and the top of a file,
     # where a def is a method of Object.
     EVERYONE: Array[String]
@@ -241,9 +293,17 @@ module Sigfactory
     # The types of a receiver that may be an instance of any class.
     ANY: Array[String]
 
-    # The kinds of parameters a type is written for. A rest, a keyword
-    # rest, and a block stay untyped.
+    # The kinds of parameters a type is written for: a block stays untyped.
+    # The type of a rest is the type of each value in it.
     TYPED_KINDS: Array[String]
+
+    # The kinds that hold any number of values.
+    RESTS: Array[String]
+
+    # A type with a list or a hash in it. The body reads each value of a rest
+    # under the name that a block gives it, and a change of the value by that
+    # name is not followed back to the call.
+    CHANGEABLE: Regexp
 
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
@@ -251,10 +311,11 @@ module Sigfactory
     # @rbs names: Array[Name]
     # @rbs elsewhere: Elsewhere?
     # @rbs unchecked: Hash[String, String]
-    # @rbs arity: bool
     # @rbs fitted: Array[[Regexp, String]]? -- the names put together in the texts, where SPELLED_CALLERS is taken
-    # : (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?fitted: Array[[Regexp, String]]?) -> Array[Decision]
-    def self.decide: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?arity: bool, ?fitted: Array[[ Regexp, String ]]?) -> Array[Decision]
+    # @rbs defaults: Hash[[String, String, String], String]? -- the type of each literal default, by owner, method, and parameter, where a call with no known receiver is weighed by what it passes
+    # @rbs kept: Hash[[String, bool], UnsharedObjects::Kept] -- the classes whose objects no library holds, by name and whether the methods are the class's own
+    # : (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?fitted: Array[[Regexp, String]]?, ?defaults: Hash[[String, String, String], String]?, ?kept: Hash[[String, bool], UnsharedObjects::Kept]) -> Array[Decision]
+    def self.decide: (Array[Method], Array[Call], Array[Name], ?elsewhere: Elsewhere?, ?unchecked: Hash[String, String], ?fitted: Array[[ Regexp, String ]]?, ?defaults: Hash[[ String, String, String ], String]?, ?kept: Hash[[ String, bool ], UnsharedObjects::Kept]) -> Array[Decision]
 
     # Research, on only with SIGFACTORY_SPELLED_CALLERS=1: what the
     # parameters of a private method take for granted, which a run can
@@ -302,25 +363,47 @@ module Sigfactory
     # : (Method, Array[[Regexp, String]]) -> String?
     def self.assembled: (Method, Array[[ Regexp, String ]]) -> String?
 
-    # Research, on only with SIGFACTORY_CLOSED_WORLD=1: the parameters of
-    # the app's public methods, from every call of the method's name in the
-    # code sigfactory reads. It stands on an assumption, which a run can
-    # withdraw: no code outside the files the check reads (a library, a
-    # console, another app) calls one of these methods with an argument.
-    # A public method may be called on any receiver, so every call of its
-    # name must be one the checker resolved, on whatever receiver; a name
-    # that a symbol, a string, a call of the send family, or a file the
-    # check does not read holds keeps the parameters untyped, as does each
-    # reason own_publics gives (Rails runs it by name, a view mixes it in,
-    # a library declares the name, it overrides).
+    # The parameters of the app's public methods, from every call of the
+    # method's name. A gem has callers that no text shows, so only an app's
+    # are decided so.
+    #
+    # A public method may be called on any receiver and from anywhere. The
+    # method says itself (open) where something outside the app's text may
+    # run it: a library whose text calls the name with arguments that fit or
+    # holds it as a value (LibraryNames), Rails, or a view that is not read.
+    # In the app's text a symbol, a string, a call of the send family, or a
+    # file the check does not read that holds the name keeps the parameters
+    # untyped. Every call that is left passes its arguments, whether the
+    # checker resolved it or not: where the receiver is not known and the
+    # arguments fit, the call may reach the method, and it has to pass what
+    # the others do (Parameters.types).
+    #
+    # What no text shows is taken for granted, and a run can withdraw it.
     CLOSED_WORLD: String
 
     # @rbs methods: Array[Method]
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
     # @rbs unread: Hash[String, String]
-    # : (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Array[Decision]
-    def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String]) -> Array[Decision]
+    # @rbs defaults: Hash[[String, String, String], String] -- the type of each literal default, by owner, method, and parameter
+    # @rbs kept: Hash[[String, bool], UnsharedObjects::Kept] -- as decide takes it
+    # : (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[String, String, String], String], ?kept: Hash[[String, bool], UnsharedObjects::Kept]) -> Array[Decision]
+    def self.decide_public: (Array[Method], Array[Call], Array[Name], Hash[String, String], ?defaults: Hash[[ String, String, String ], String], ?kept: Hash[[ String, bool ], UnsharedObjects::Kept]) -> Array[Decision]
+
+    # The parameters of a method whose object, or whose class for a method of
+    # its own, no library holds (UnsharedObjects). Only the calls on a value that
+    # the texts show to be one run it, so a name that some text spells, a send
+    # by a computed name, or a call of the name on an unknown value counts
+    # only where it is one of those.
+    # @rbs method: Method
+    # @rbs typed: Array[Facts::Parameter]
+    # @rbs held: UnsharedObjects::Kept
+    # @rbs calls: Array[Call]
+    # @rbs names: Array[Name]
+    # @rbs defaults: Hash[[String, String, String], String]
+    # @rbs public: bool
+    # : (Method, Array[Facts::Parameter], UnsharedObjects::Kept, Array[Call], Array[Name], Hash[[String, String, String], String], public: bool) -> Array[Decision]
+    def self.settle: (Method, Array[Facts::Parameter], UnsharedObjects::Kept, Array[Call], Array[Name], Hash[[ String, String, String ], String], public: bool) -> Array[Decision]
 
     # How many positional arguments a call of the send family hands the
     # method it names, when that count is plain: no splat, no keyword, and
@@ -330,10 +413,12 @@ module Sigfactory
     # : (Call) -> Integer?
     def self.passed: (Call) -> Integer?
 
-    # Whether a call that hands the method count positional arguments and
-    # no keyword can run it, as Ruby matches them: a call with too few or
-    # too many raises before the body runs, so it passes the parameters
-    # nothing. nil, a count that is not plain, may run it.
+    # Whether a send by a computed name that hands on count arguments and no
+    # keyword can run the method. With none, one that a parameter requires
+    # is missing, and Ruby raises before the body runs. With any, the name
+    # may be `send` or `method`, which takes the first of them for the name
+    # of what it runs (`x.send(name, other).call(1, 2)`), so the count says
+    # nothing. Neither does nil, a count that is not plain.
     # @rbs method: Method
     # @rbs count: Integer?
     # : (Method, Integer?) -> bool
@@ -352,6 +437,13 @@ module Sigfactory
     # : (Method, Call) -> bool
     def self.takes?: (Method, Call) -> bool
 
+    # The same for so many plain arguments and these keywords.
+    # @rbs method: Method
+    # @rbs positional: Integer
+    # @rbs written: Array[String]
+    # : (Method, Integer, Array[String]) -> bool
+    def self.binds?: (Method, Integer, Array[String]) -> bool
+
     # The first reason a call the checker did not resolve may reach the
     # public method, nil when every call of its name is resolved and one
     # reaches it.
@@ -361,6 +453,36 @@ module Sigfactory
     # @rbs names: Array[Name]
     # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
     def self.public_opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name]) -> String?
+
+    # Why a library may run the method by a name that it joins, so that no
+    # text holds the name (Elsewhere.joined).
+    # @rbs method: Method
+    # @rbs names: Array[Name]
+    # : (Method, Array[Name]) -> String?
+    def self.joined: (Method, Array[Name]) -> String?
+
+    # Why a call by a name that the text gives in part may run the method.
+    # Such a name is never `send`, so the method takes just what is passed.
+    # @rbs method: Method
+    # @rbs names: Array[Name]
+    # : (Method, Array[Name]) -> String?
+    def self.in_part: (Method, Array[Name]) -> String?
+
+    # The calls of the name that may reach the method, though the checker
+    # does not say what they reach: the receiver has no type, or one that
+    # names no class. Ruby matches the arguments before the body runs, so a
+    # call whose arguments do not fit passes nothing.
+    # @rbs method: Method
+    # @rbs by_name: Hash[String, Array[Call]]
+    # : (Method, Hash[String, Array[Call]]) -> Array[Call]
+    def self.loose: (Method, Hash[String, Array[Call]]) -> Array[Call]
+
+    # The same for a private method, which only a call on self reaches, and
+    # for initialize, which a new on a value of no known class may run.
+    # @rbs method: Method
+    # @rbs by_name: Hash[String, Array[Call]]
+    # : (Method, Hash[String, Array[Call]]) -> Array[Call]
+    def self.unresolved: (Method, Hash[String, Array[Call]]) -> Array[Call]
 
     # The public methods, by owner and name, that only calls on self the
     # checker resolved can reach: Guarded then reads every way in, as it
@@ -430,9 +552,9 @@ module Sigfactory
     # @rbs calls: Array[Call]
     # @rbs names: Array[Name]
     # @rbs any_receiver: bool
-    # @rbs arity: bool
-    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool) -> String?
-    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?arity: bool) -> String?
+    # @rbs weighed: Array[Call]? -- the unresolved calls that may reach it, where the caller of this method weighs what they pass
+    # : (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?weighed: Array[Call]?) -> String?
+    def self.opening: (Method, Hash[String, Array[Call]], Array[Call], Array[Name], ?any_receiver: bool, ?weighed: Array[Call]?) -> String?
 
     # Why a call on any receiver may reach a private method: some class, a
     # subclass of the owner for one, makes the name public again. The
@@ -469,20 +591,25 @@ module Sigfactory
     # Whether an unresolved call of new is written on a constant whose type
     # the checker still knows as one class that is none of the callers. Such
     # a call builds that class, so it cannot reach a caller's initialize
-    # even when the checker refused its arguments. A receiver of any other
-    # shape may hold a caller class at run time, and stays open.
+    # even when the checker refused its arguments. A new on self, whose class
+    # the text gives (SelfArguments.building), builds that class or one below
+    # it, so above, the classes and modules over the callers, must not hold it
+    # either. A receiver of any other shape may hold a caller class at run
+    # time, and stays open.
     # @rbs call: Call
     # @rbs callers: Set[String]
-    # : (Call, Set[String]) -> bool
-    def self.builds_another?: (Call, Set[String]) -> bool
+    # @rbs above: Array[String]
+    # : (Call, Set[String], Array[String]) -> bool
+    def self.builds_another?: (Call, Set[String], Array[String]) -> bool
 
     # Whether the call hands a method name that is no literal to the send
     # family on a receiver that may be an instance of one of the callers.
     # A call on self or with no receiver is read from the text instead.
     # @rbs call: Call
     # @rbs callers: Set[String]
-    # : (Call, Set[String]) -> bool
-    def self.by_name_on_any?: (Call, Set[String]) -> bool
+    # @rbs builds: bool -- whether it is about initialize, which a call of new by its name runs too
+    # : (Call, Set[String], ?builds: bool) -> bool
+    def self.by_name_on_any?: (Call, Set[String], ?builds: bool) -> bool
 
     # Whether the call may make an instance of one of the callers other
     # than through their new: `Class.new(C)` makes a class that inherits
@@ -494,12 +621,52 @@ module Sigfactory
     # : (Call, Set[String]) -> bool
     def self.builds?: (Call, Set[String]) -> bool
 
+    # The types of the defaults, by the owner, the method, and the parameter:
+    # the ones that are written as literals, and the ones that found gives by
+    # the path and the offset of the expression (DefaultValues). A call that
+    # leaves the parameter out passes that value. A method that is defined
+    # twice may take either.
+    # @rbs methods: Hash[String, Array[Needs::Method]]
+    # @rbs found: Hash[[String, Integer], String]
+    # : (Hash[String, Array[Needs::Method]], ?Hash[[String, Integer], String]) -> Hash[[String, String, String], String]
+    def self.defaults: (Hash[String, Array[Needs::Method]], ?Hash[[ String, Integer ], String]) -> Hash[[ String, String, String ], String]
+
+    # The parameters of a def that have a default, each with its expression.
+    # @rbs method: Prism::DefNode
+    # : (Prism::DefNode) -> Array[[Symbol, Prism::Node]]
+    def self.optional: (Prism::DefNode) -> Array[[ Symbol, Prism::Node ]]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> String?
+    def self.literal: (Prism::Node) -> String?
+
     # For each typed parameter, the union of what the calls pass, or nil
-    # and the first reason it cannot be.
+    # and the first reason it cannot be. A loose call may reach the method or
+    # not: it has to pass what the others pass.
     # @rbs method: Method
     # @rbs calls: Array[Call]
-    # : (Method, Array[Call]) -> Array[[String, [String?, String?]]]
-    def self.types: (Method, Array[Call]) -> Array[[ String, [ String?, String? ] ]]
+    # @rbs loose: Array[Call]
+    # @rbs defaults: Hash[[String, String, String], String]
+    # @rbs public: bool
+    # : (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[String, String, String], String], ?public: bool) -> Array[[String, [String?, String?]]]
+    def self.types: (Method, Array[Call], ?loose: Array[Call], ?defaults: Hash[[ String, String, String ], String], ?public: bool) -> Array[[ String, [ String?, String? ] ]]
+
+    # The call as a method with no keyword parameter gets it: Ruby hands it the
+    # keywords as one hash behind the other arguments. The type of a hash with
+    # its keys written out is none the checker surely has, as for a literal.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    # : (Array[Facts::Parameter], Call) -> Call
+    def self.folded: (Array[Facts::Parameter], Call) -> Call
+
+    # The types that a call with a splat surely passes, by the parameter:
+    # those in front of every splat, and the keywords behind the last one.
+    # Where only keywords are splatted into a method that takes keywords,
+    # each plain argument has its place.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    # : (Array[Facts::Parameter], Call) -> Hash[String, String?]
+    def self.in_place: (Array[Facts::Parameter], Call) -> Hash[String, String?]
 
     # The type each typed parameter gets from the call, nil for one the
     # call leaves to its default; nil for the whole when the arguments do
@@ -509,15 +676,44 @@ module Sigfactory
     # : (Array[Facts::Parameter], Call) -> Hash[String, String?]?
     def self.match: (Array[Facts::Parameter], Call) -> Hash[String, String?]?
 
+    # The types of the values that a call which fits the parameters passes
+    # beyond the ones with a name, by the kind of the rest that takes them.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    # : (Array[Facts::Parameter], Call) -> Hash[String, Array[String]]
+    def self.beyond: (Array[Facts::Parameter], Call) -> Hash[String, Array[String]]
+
+    # The names with the ones that the texts settle in their place: what each
+    # caller writes for a send, and what the code of a string calls once the
+    # callers' names stand in it. A send on another receiver is no name of
+    # its text, and a file that the check does not read may write what it
+    # sends, so each send gives its names.
+    # @rbs names: Array[Name]
+    # @rbs settled: SettledSends::Found
+    # : (Array[Name], SettledSends::Found) -> Array[Name]
+    def self.settled: (Array[Name], SettledSends::Found) -> Array[Name]
+
     # The names in a text that something may call: each symbol and each
     # plain string written as an argument of a call or as a value, and each
     # call of the send family on self whose name is no literal, with the
     # class or module it is written in. A symbol that is a hash's key or a
     # keyword, or that a visibility call names, calls nothing.
+    #
+    # With data, a literal that its call takes as plain data is a "data" name
+    # instead, and around says what it is without that call ("symbol" or
+    # "string") and then what would take the claim on the call away.
+    # @rbs path: String
+    # @rbs text: String
+    # @rbs data: bool
+    # : (String, String, ?data: bool) -> Array[Name]
+    def self.names_in: (String, String, ?data: bool) -> Array[Name]
+
+    # The words of Elsewhere::AFFIXES that a text holds. They count in a file that the
+    # check does not read too.
     # @rbs path: String
     # @rbs text: String
     # : (String, String) -> Array[Name]
-    def self.names_in: (String, String) -> Array[Name]
+    def self.affixes: (String, String) -> Array[Name]
 
     # A literal chain ending at an ordinary selector already contributes
     # its name through walk. A computed first selector uses the existing
@@ -542,10 +738,61 @@ module Sigfactory
     # @rbs path: String
     # @rbs found: Array[Name]
     # @rbs quiet: bool
-    # @rbs blocked: String?
+    # @rbs blocked: Array[String]? -- the iterators whose blocks stand around, ANY_CALL among them for any other call
     # @rbs frame: Frame
-    # : (Prism::Node, Array[String], String, Array[Name], bool, String?, Frame) -> void
-    def self.walk: (Prism::Node, Array[String], String, Array[Name], bool, String?, Frame) -> void
+    # : (Prism::Node, Array[String], String, Array[Name], bool, Array[String]?, Frame) -> void
+    def self.walk: (Prism::Node, Array[String], String, Array[Name], bool, Array[String]?, Frame) -> void
+
+    # @rbs path: String
+    # @rbs node: Prism::SymbolNode | Prism::StringNode
+    # @rbs owner: String?
+    # @rbs how: String
+    # @rbs frame: Frame
+    # : (String, Prism::SymbolNode | Prism::StringNode, String?, String, Frame) -> Name
+    def self.literal_name: (String, Prism::SymbolNode | Prism::StringNode, String?, String, Frame) -> Name
+
+    # What stands among the iterators around a call for a call that may run its
+    # block on another object, as a lambda's caller may too.
+    ANY_CALL: String
+
+    # @rbs path: String
+    # @rbs line: Integer
+    # @rbs owner: String?
+    # @rbs name: String
+    # @rbs blocked: Array[String]
+    # : (String, Integer, String?, String, Array[String]) -> Name
+    def self.in_blocks: (String, Integer, String?, String, Array[String]) -> Name
+
+    # The name a statement gives a method that it does not write as a def.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Array[String]
+    def self.given_names: (Prism::Node) -> Array[String]
+
+    # Whether a def runs the block it is given, if at all, on the self that
+    # the block was written with: `yield` does, and so does `block.call`. A
+    # def that takes no block by a name can hand it on only by a super, whose
+    # method is an iterator of the same name.
+    # @rbs node: Prism::DefNode
+    # : (Prism::DefNode) -> bool
+    def self.keeps_self?: (Prism::DefNode) -> bool
+
+    # A command line that holds Ruby: `rails runner '...'`, `ruby -e '...'`.
+    # The text of a page may speak of rails and ruby too.
+    COMMAND: Regexp
+
+    # The words of a command line that may run Ruby of the app.
+    # @rbs node: Prism::StringNode | Prism::XStringNode
+    # : (Prism::StringNode | Prism::XStringNode) -> Array[String]
+    def self.command_words: (Prism::StringNode | Prism::XStringNode) -> Array[String]
+
+    # The literals of a text read without them.
+    NO_DATA: Hash[Prism::Node, Array[String]]
+
+    # Whether the call runs, now or later, a method whose name it takes from
+    # a value, in another place than a send does.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def self.names_later?: (Prism::CallNode) -> bool
 
     # The node, or the parts of it, that may give the name of `new` to
     # something that calls it, for a node in a place that takes the name of
@@ -561,7 +808,7 @@ module Sigfactory
     # spells, whichever of them is the new name.
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> Array[String]
-    def self.given_names: (Prism::CallNode) -> Array[String]
+    def self.spelled_names: (Prism::CallNode) -> Array[String]
 
     # The names of the methods that a write through a reader calls.
     # @rbs node: Prism::Node
@@ -575,6 +822,11 @@ module Sigfactory
     # @rbs frame: Frame
     # : (Prism::CallNode, Frame) -> Frame
     def self.block_frame: (Prism::CallNode, Frame) -> Frame
+
+    # Whether the module's body extends Active Support's Concern.
+    # @rbs node: Prism::ModuleNode
+    # : (Prism::ModuleNode) -> bool
+    def self.concern?: (Prism::ModuleNode) -> bool
 
     # Whether the node makes a class of Ruby's own Data or Struct. A super
     # in its body or below it goes to that class, never to one of the app's.
@@ -590,6 +842,22 @@ module Sigfactory
     # : (Prism::CallNode) -> Array[String?]
     def self.run_words: (Prism::CallNode) -> Array[String?]
 
+    # The names that Rails makes of what a class macro takes and calls with
+    # a value of its own: `before_ship STAMP` calls STAMP.before_ship(record)
+    # (ActiveModel::Callbacks), `set_callback :ship, :before, STAMP` does too, and `attribute_method_suffix "_was"` has a
+    # record run attribute_was("code").
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String?]
+    def self.rails_words: (Prism::CallNode) -> Array[String?]
+
+    ATTRIBUTE_MACROS: Array[Symbol]
+
+    # The words of a value that is run as code, with nil where the text does
+    # not give the whole string. true, false, and nil are no code.
+    # @rbs code: Prism::Node
+    # : (Prism::Node) -> Array[String?]
+    def self.code_words: (Prism::Node) -> Array[String?]
+
     # The names that code in a string may call: each of its words, the names
     # of its calls, since the word of `self.price = 1` is not the name of the
     # method, and what its literals give once they are read.
@@ -601,6 +869,16 @@ module Sigfactory
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> bool
     def self.named_plainly?: (Prism::CallNode) -> bool
+
+    # The calls that give a file's text, each file of the app being read on
+    # its own.
+    FILE_READS: Array[Symbol]
+
+    # The words of the string that `ERB.new` takes, or nil alone where the
+    # text does not give it and it is no file's.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> Array[String?]
+    def self.page_words: (Prism::CallNode) -> Array[String?]
 
     # The names a `public` or `protected` call with arguments may publish:
     # each literal, and nil for an argument the text does not settle. A def

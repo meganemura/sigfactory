@@ -145,7 +145,9 @@ module Sigfactory
     # with the reason it stays untyped. pure says that two calls in a row
     # give the same value, as a delegate to a reader gives through a
     # reader, so Signatures writes it as such. steady says that
-    # SteadyResults read so from the body.
+    # SteadyResults read so from the body. takes names the method whose
+    # parameters a delegate has, `::User#name` or `::Issue.open`, since the
+    # delegate hands its arguments on as they came.
     Decision = Data.define(
       :owner, #: String
       :name, #: String
@@ -153,7 +155,8 @@ module Sigfactory
       :type, #: String?
       :reason, #: String?
       :pure, #: bool
-      :steady #: bool
+      :steady, #: bool
+      :takes #: String?
     )
 
     class Decision
@@ -164,8 +167,9 @@ module Sigfactory
       # @rbs reason: String?
       # @rbs pure: bool
       # @rbs steady: bool
-      #: (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool) -> void
-      def initialize(owner:, name:, singleton:, type:, reason:, pure:, steady: false) = super
+      # @rbs takes: String?
+      #: (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool, ?takes: String?) -> void
+      def initialize(owner:, name:, singleton:, type:, reason:, pure:, steady: false, takes: nil) = super
     end
 
     # The same for an instance variable of a class.
@@ -323,7 +327,7 @@ module Sigfactory
         next if method.declared || method.overloaded || (method.name == "initialize" && !method.singleton)
 
         type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, loose: partial, memos:, writers:, away: turned, supers: above, under: below, early: soon)
-        [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false, steady: false)]
+        [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false, steady: false, takes: nil)]
       end #: Array[[Method, Decision]]
       own = decided.map(&:last)
       asked = methods.to_h { [[_1.owner, _1.name, _1.singleton], _1] } #: Hash[[String, String, bool], Method]

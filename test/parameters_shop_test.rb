@@ -111,7 +111,7 @@ RBS
       assert_equal 0, status, err
       # initialize's base settles in the first round, @base in the second,
       # and scaled's value in the third; the fourth changes nothing.
-      assert_includes out, "and 6 parameters from their calls, in 4 rounds"
+      assert_includes out, "and 7 parameters from their calls, in 4 rounds"
 
       tally = File.read(File.join(dir, "sig/sigfactory/tally.rbs"))
       assert_equal "def initialize: (::Integer base, ?::Integer step) ?{ (?) -> untyped } -> void", line_of(tally, "initialize")
@@ -122,7 +122,9 @@ RBS
       assert_match(/\(\?untyped \w+\)/, line_of(tally, "defaulted"))
       assert_includes tally, "  @base: ::Integer\n"
       hopper = File.read(File.join(dir, "sig/sigfactory/hopper.rbs"))
-      %w[hop hooked].each { assert_equal "private def #{_1}: [Value] (Value value) ?{ (?) -> untyped } -> Value", line_of(hopper, _1) }
+      # `send(name)` passes nothing, so it raises on hop before its body.
+      assert_match(/\(::Integer value\)/, line_of(hopper, "hop"))
+      assert_equal "private def hooked: [Value] (Value value) ?{ (?) -> untyped } -> Value", line_of(hopper, "hooked")
       assert_match(/\(untyped detail\)/, line_of(File.read(File.join(dir, "sig/sigfactory/fault.rbs")), "initialize"))
 
       kept = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::RESULTS))).fetch("parameters")

@@ -80,12 +80,12 @@ facts とアプリ自身の RBS ファイルから `sig/sigfactory/` を生成�
 
 ### メソッドの本体から結果の型を書く
 
-`config/sigfactory.rb` でオンにすると(`Sigfactory.infer_types = true`)、`sigfactory rbs` は型定義を書いて検査対象のファイルを型検査し、アプリ自身のメソッドの本体とインスタンス変数に書く値に型検査器がつけた型と、private メソッドや `new` にすべての呼び出しが渡す値の型を書いて、もう一度検査します。
+`config/sigfactory.rb` でオンにすると(`Sigfactory.infer_types = true`)、`sigfactory rbs` は型定義を書いて検査対象のファイルを型検査し、アプリ自身のメソッドの本体とインスタンス変数に書く値に型検査器がつけた型と、アプリのメソッド(gem では private メソッドと `new`)にすべての呼び出しが渡す値の型を書いて、もう一度検査します。
 これを、型が変わらなくなるか 12 回になるまで繰り返します。
 型をつけたメソッド・変数・引数の数と、繰り返した回数を 1 行で出力します。
 型は `.sigfactory/results.json` に保存するので、何も変わっていなければ繰り返しません。
 詳しくは[メソッドの本体から結果の型を書く](../signatures/README.ja.md#メソッドの本体から結果の型を書く)を見てください。
-`SIGFACTORY_INTERFACES=1` を指定すると、残った引数に[本体が必要とするメソッドの interface](../signatures/README.ja.md#本体が必要とするメソッドの-interface-を引数につける) をつけます。そのために、同じファイルをもう数回検査します。interface がついた引数の数、[Active Record が受け取るクラス](../signatures/README.ja.md#active-record-が受け取るクラス)がついた引数の数、`SIGFACTORY_HANDED_ON=1` も指定したときに[渡した先が受け取る型](../signatures/README.ja.md#渡した先が受け取る型)がついた引数の数、どんな値も受け入れる引数の数も出力します。
+`SIGFACTORY_INTERFACES=1` を指定すると、残った引数に[本体が必要とするメソッドの interface](../signatures/README.ja.md#本体が必要とするメソッドの-interface-を引数につける) をつけます。そのために、同じファイルをもう数回検査します。interface がついた引数の数、[Active Record が受け取るクラス](../signatures/README.ja.md#active-record-が受け取るクラス)がついた引数の数、[渡した先が受け取る型](../signatures/README.ja.md#渡した先が受け取る型)がついた引数の数、どんな値も受け入れる引数の数も出力します。
 メソッドがインスタンス変数に入れた引数を、[変数を通して読み続けます](../signatures/README.ja.md#インスタンス変数に入れた値)。
 
 ### ライブラリの型定義とキャッシュ

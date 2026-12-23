@@ -11,10 +11,9 @@ module Sigfactory
   # The type is a demand on the callers and no claim about what the body
   # holds, since a value that nothing types may come from any of them. So it
   # is given only where the body does nothing else with the value: a method
-  # called on it would get a type from the claim. The rule stands behind a
-  # switch of its own (SIGFACTORY_HANDED_ON=1, beside SIGFACTORY_INTERFACES),
-  # since an interface refuses only a call that raises, and this type also
-  # refuses a value that the callee converts, as the callee's own does.
+  # called on it would get a type from the claim. An interface refuses only a
+  # call that raises, and this type also refuses a value that the callee
+  # converts, as the callee's own does.
   #
   # The type of a place is the checker's own word and no reading of the
   # signatures: it reads the code once with each such parameter typed as a
@@ -111,10 +110,17 @@ module Sigfactory
     # : (Needs::Method, Symbol) -> Array[[Prism::CallNode, Needs::place]]?
     def reads: (Needs::Method, Symbol) -> Array[[ Prism::CallNode, Needs::place ]]?
 
+    # The same for a rest, whose values are what the loops over it give: nil
+    # where a value goes elsewhere, or is asked for a method.
     # @rbs node: Prism::DefNode
+    # @rbs uses: Rests::Uses
+    # : (Prism::DefNode, Rests::Uses) -> Array[[Prism::CallNode, Needs::place]]?
+    def looped: (Prism::DefNode, Rests::Uses) -> Array[[ Prism::CallNode, Needs::place ]]?
+
+    # @rbs parts: Array[Prism::node?] -- where the name is the parameter's
     # @rbs parameter: Symbol
-    # : (Prism::DefNode, Symbol) -> Array[[Prism::CallNode, Needs::place]]?
-    def handed: (Prism::DefNode, Symbol) -> Array[[ Prism::CallNode, Needs::place ]]?
+    # : (Array[Prism::node?], Symbol) -> Array[[Prism::CallNode, Needs::place]]?
+    def handed: (Array[Prism::node?], Symbol) -> Array[[ Prism::CallNode, Needs::place ]]?
 
     # Whether a node is a read of the parameter. In `parameter || other` the
     # test does nothing with the value.

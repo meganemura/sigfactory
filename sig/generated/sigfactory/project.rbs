@@ -141,8 +141,6 @@ module Sigfactory
   class Project
     @alias_builder: untyped
 
-    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
-
     @unsaved_at: Hash[String, Hash[Integer, String]]
 
     @instance_of: ^(String) -> String?
@@ -154,6 +152,10 @@ module Sigfactory
     @scripts: bool
 
     @db: bool
+
+    @silent: { tests: bool, scripts: bool }
+
+    @only_read: [ [ String, Array[String] ], Set[String] ]?
 
     @apart: bool
 
@@ -204,6 +206,8 @@ module Sigfactory
     @guarded_at: Hash[String, Hash[Integer, String]]
 
     @widened_at: Hash[String, Hash[Integer, [ String, String ]]]
+
+    @held_at: Hash[String, Hash[Integer, [ String, String ]]]
 
     # The diagnostics about a call's arguments. Any other diagnostic is about
     # something else, even when it sits inside the arguments.
@@ -317,6 +321,20 @@ module Sigfactory
     # @rbs on: bool
     # : (bool) -> bool
     def checking_scripts: (bool) -> bool
+
+    # Says which of the files that checking_tests and checking_scripts added
+    # are read for the types of the app's own code alone: what they call and
+    # hand over counts, and what the checker says of their own lines is not
+    # reported unless a caller names the file.
+    # @rbs tests: bool
+    # @rbs scripts: bool
+    # : (tests: bool, scripts: bool) -> void
+    def only_reading: (tests: bool, scripts: bool) -> void
+
+    # The files read for the types of the app's code alone, by their paths
+    # from the root. A file that the Steepfile itself names is none of them.
+    # : () -> Set[String]
+    def only_read: () -> Set[String]
 
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
     # target, or as the app wrote it again. The rounds of types from bodies
@@ -535,6 +553,12 @@ module Sigfactory
     # : (?String) -> Array[String]
     def scripts: (?String) -> Array[String]
 
+    # Whether a file that a target checks is Ruby by its name: a Rake file,
+    # a rackup file, and a script with no extension count as `.rb` does.
+    # @rbs path: String
+    # : (String) -> bool
+    def self.ruby?: (String) -> bool
+
     # The target that checks test/ and spec/ where the test helpers' requires
     # mixed something in, and the signatures of what they mixed in, which
     # only that target reads.
@@ -573,6 +597,8 @@ module Sigfactory
     # every, so do the refusals that stand only on the overload the checker
     # took for an untyped argument, as the checker itself gives them. With
     # hints, so does whatever else the checker says, the Steepfile aside.
+    # Without paths, the files that are read for types alone (only_read)
+    # say nothing.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     # @rbs every: bool
@@ -600,6 +626,11 @@ module Sigfactory
     # from the root, found as Steep finds them: by the check patterns.
     # : () -> Array[String]
     def checked_files: () -> Array[String]
+
+    # The same of the project that another text of the Steepfile gives.
+    # @rbs steep: untyped
+    # : (untyped) -> Array[String]
+    def files_of: (untyped) -> Array[String]
 
     # Whether some target of the Steepfile reads the signature file.
     # @rbs path: String
@@ -712,6 +743,17 @@ module Sigfactory
     # @rbs paths: Array[String]
     # : (?Array[String]) -> Array[Parameters::Call]
     def calls: (?Array[String]) -> Array[Parameters::Call]
+
+    # The same of the templates handed over (`templating`), each at the path
+    # that the checker reads it by. calls leaves them out, since their
+    # methods are none of the app's.
+    # : () -> Array[Parameters::Call]
+    def template_calls: () -> Array[Parameters::Call]
+
+    # The writes of locals in the templates handed over, as local_writes
+    # gives them.
+    # : () -> Array[Reassigned::LocalWrite]
+    def template_local_writes: () -> Array[Reassigned::LocalWrite]
 
     # The calls with no receiver whose value the checker typed as one that a
     # condition always takes as true, each by its path, line, column, and
@@ -1116,6 +1158,10 @@ module Sigfactory
     # : (Array[String]) -> Array[Pathname]
     def checked_sources: (Array[String]) -> Array[Pathname]
 
+    # The templates that the checker read, each checked once a load.
+    # : () -> Array[Pathname]
+    def template_sources: () -> Array[Pathname]
+
     # @rbs path: Pathname
     # : (Pathname) -> Array[Results::Result]
     def source_results: (Pathname) -> Array[Results::Result]
@@ -1414,6 +1460,14 @@ module Sigfactory
     # @rbs parents: Hash[untyped, untyped]
     # : (untyped, Hash[untyped, untyped], ?Set[[Integer, String]]?) -> bool
     def loop_source?: (untyped, Hash[untyped, untyped], ?Set[[ Integer, String ]]?) -> bool
+
+    # Whether a local is a parameter of a block, or of a lambda, that goes to
+    # one of the calls: another overload may hand it another value.
+    # @rbs local: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs choices: Set[[Integer, String]]
+    # : (untyped, Hash[untyped, untyped], Set[[Integer, String]]) -> bool
+    def handed_by_choice?: (untyped, Hash[untyped, untyped], Set[[ Integer, String ]]) -> bool
 
     # A bare break supplies nil even when the call normally returns self.
     # Nested blocks and loops establish their own jump targets.

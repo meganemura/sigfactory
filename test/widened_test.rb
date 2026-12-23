@@ -53,6 +53,16 @@ class WidenedTest < Minitest::Test
     assert_equal [true, false], turns
   end
 
+  # Two annotations on one line leave the whole file unread. The def with
+  # another note does not stand on this one.
+  def test_a_line_with_another_note_gets_none_of_these
+    lines = { "a.rb" => { 2 => ["x", "::Array[untyped]"], 3 => ["y", "::Array[untyped]"] }, "b.rb" => { 2 => ["x", "::Array[untyped]"] } }
+
+    assert_equal({ "a.rb" => { 3 => ["y", "::Array[untyped]"] }, "b.rb" => lines["b.rb"] }, W.beside(lines, { "a.rb" => { 2 => %w[z untyped] }, "c.rb" => { 2 => %w[x untyped] } }))
+    assert_equal lines, W.beside(lines, {})
+    refute read("x = [1] # @type var z: untyped\nx << f\nx", ["go:x"], INTS, [call(4, "<<", "::Array[untyped]")])[1]
+  end
+
   def test_a_local_that_some_way_does_not_write_may_be_nil
     assert_equal [["x", "::Array[untyped] | nil"]], read("if f\n  x = [1]\nend\nx", ["go:x"], INTS).first.map { |name, type| [name, type.delete("()")] }
   end

@@ -18,6 +18,7 @@ require_relative "other_overloads"
 require_relative "overloads"
 require_relative "signatures"
 require_relative "steepfile"
+require_relative "default_values"
 require_relative "templates"
 require_relative "library_files"
 require_relative "rake_files"
@@ -254,6 +255,10 @@ module Sigfactory
     # @rbs @libraries: Array[String]
     # @rbs @tests: bool
     # @rbs @apart: bool
+    # The files that only the rounds read, with what they follow from.
+    # @rbs @only_read: [[String, Array[String]], Set[String]]?
+    # Which of the added files only the rounds need (only_reading).
+    # @rbs @silent: { tests: bool, scripts: bool }
     # @rbs @db: bool
     # @rbs @scripts: bool
     # @rbs @known: ^(String) -> bool
@@ -375,6 +380,7 @@ module Sigfactory
       @db = false
       @scripts = false
       @tests_unread = nil
+      @silent = { tests: false, scripts: false }
       @known = ->(_) { false } #: ^(String) -> bool
       @self_of = ->(_) {} #: ^(String) -> String?
       @instance_of = ->(_) {} #: ^(String) -> String?
@@ -476,6 +482,33 @@ module Sigfactory
       @tests_unread = nil
       reading(@libraries)
       @steepfile != before
+    end
+
+    # Says which of the files that checking_tests and checking_scripts added
+    # are read for the types of the app's own code alone: what they call and
+    # hand over counts, and what the checker says of their own lines is not
+    # reported unless a caller names the file.
+    # @rbs tests: bool
+    # @rbs scripts: bool
+    #: (tests: bool, scripts: bool) -> void
+    def only_reading(tests:, scripts:)
+      @silent = { tests: tests, scripts: scripts }
+    end
+
+    # The files read for the types of the app's code alone, by their paths
+    # from the root. A file that the Steepfile itself names is none of them.
+    #: () -> Set[String]
+    def only_read
+      return Set.new if @silent.values.none?
+
+      told = widen(written_steepfile, tests: @tests && !@silent[:tests], db: @db, scripts: @scripts && !@silent[:scripts]).first
+      read = checked_files
+      kept = @only_read
+      return kept.last if kept && kept.first == [told, read]
+
+      found = read.to_set - files_of(steep_of(told))
+      @only_read = [[told, read], found]
+      found
     end
 
     # Reads the Steepfile with Steep's `implicitly_returns_nil!` in every
@@ -861,6 +894,12 @@ module Sigfactory
       end
     end
 
+    # Whether a file that a target checks is Ruby by its name: a Rake file,
+    # a rackup file, and a script with no extension count as `.rb` does.
+    # @rbs path: String
+    #: (String) -> bool
+    def self.ruby?(path) = path.end_with?(".rb", ".rake", ".ru") || File.extname(path).empty?
+
     # The target that checks test/ and spec/ where the test helpers' requires
     # mixed something in, and the signatures of what they mixed in, which
     # only that target reads.
@@ -900,6 +939,8 @@ module Sigfactory
     # every, so do the refusals that stand only on the overload the checker
     # took for an untyped argument, as the checker itself gives them. With
     # hints, so does whatever else the checker says, the Steepfile aside.
+    # Without paths, the files that are read for types alone (only_read)
+    # say nothing.
     # @rbs paths: Array[String]
     # @rbs untyped: bool
     # @rbs every: bool
@@ -907,9 +948,10 @@ module Sigfactory
     #: (?Array[String], ?untyped: bool, ?every: bool, ?hints: bool) -> Array[[Diagnostic, (Call | Read)?]]
     def diagnostics(paths = [], untyped: false, every: false, hints: false)
       changes = load
+      silent = paths.empty? ? only_read : Set.new #: Set[String]
       found = [] #: Array[[Diagnostic, (Call | Read)?]]
       changes.keys.sort.each do |path|
-        next unless paths.empty? || paths.include?(path.to_s)
+        next unless paths.empty? ? !silent.include?(path.to_s) : paths.include?(path.to_s)
 
         if path.extname == ".rbs"
           found.concat(signature_diagnostics(path))
@@ -956,10 +998,15 @@ module Sigfactory
     # Every Ruby file some target of the Steepfile type checks, by its path
     # from the root, found as Steep finds them: by the check patterns.
     #: () -> Array[String]
-    def checked_files
+    def checked_files = files_of(@steep)
+
+    # The same of the project that another text of the Steepfile gives.
+    # @rbs steep: untyped
+    #: (untyped) -> Array[String]
+    def files_of(steep)
       loader = Steep::Services::FileLoader.new(base_dir: Pathname(@root))
-      found = @steep.targets.flat_map { |target| [*target.groups, target].flat_map { loader.each_path_in_patterns(_1.source_pattern).to_a } }
-      found.select { |path| @steep.targets.any? { _1.possible_source_file?(path) } }.map(&:to_s).uniq.sort
+      found = steep.targets.flat_map { |target| [*target.groups, target].flat_map { loader.each_path_in_patterns(_1.source_pattern).to_a } }
+      found.select { |path| steep.targets.any? { _1.possible_source_file?(path) } }.map(&:to_s).uniq.sort
     end
 
     # Whether some target of the Steepfile reads the signature file.
@@ -969,7 +1016,7 @@ module Sigfactory
 
     # Whether the checker reads the app's templates, as `templating` hands them.
     #: () -> bool
-    def reads_templates? = !@templates.empty?
+    def reads_templates? = !@templates.each_key.all? { _1.end_with?(DefaultValues::SUFFIX) }
 
     # The library signatures (core, the Steepfile's libraries, and the RBS
     # collection) of each target that reads the signature file, or of every
@@ -1175,6 +1222,21 @@ module Sigfactory
     #: (?Array[String]) -> Array[Parameters::Call]
     def calls(paths = [])
       Interfaces.unsettled(checked_sources(paths).flat_map { source_calls(_1) })
+    end
+
+    # The same of the templates handed over (`templating`), each at the path
+    # that the checker reads it by. calls leaves them out, since their
+    # methods are none of the app's.
+    #: () -> Array[Parameters::Call]
+    def template_calls
+      Interfaces.unsettled(template_sources.flat_map { source_calls(_1) })
+    end
+
+    # The writes of locals in the templates handed over, as local_writes
+    # gives them.
+    #: () -> Array[Reassigned::LocalWrite]
+    def template_local_writes
+      template_sources.flat_map { source_local_writes(_1) }
     end
 
     # The calls with no receiver whose value the checker typed as one that a
@@ -2155,6 +2217,20 @@ module Sigfactory
       end
     end
 
+    # The templates that the checker read, each checked once a load.
+    #: () -> Array[Pathname]
+    def template_sources
+      load unless @loaded
+      @templates.keys.filter_map do |name|
+        path = Pathname(name)
+        target = @steep.target_for_source_path(path)
+        next unless target && service.source_files.key?(path)
+
+        typecheck(path, target) unless @checked.include?(path)
+        path unless @failed.key?(name)
+      end
+    end
+
     # @rbs path: Pathname
     #: (Pathname) -> Array[Results::Result]
     def source_results(path)
@@ -2253,7 +2329,9 @@ module Sigfactory
       [root, *parents.keys].each do |node|
         next unless %i[send csend].include?(node.type)
         next unless node.children.drop(2).any? { untyped_argument?(_1, typing) }
-        next unless overload_by_untyped?(node, typing)
+        # The checker records a call with a block on the block.
+        holder = call_holder(node, parents)
+        next unless overload_by_untyped?(node, typing, block: !holder.equal?(node), holder: holder)
 
         choices << [node.location.line, node.children[1].to_s]
       end
@@ -2288,20 +2366,32 @@ module Sigfactory
       end
       return calls if choices.empty? && nodes.none? { %i[while until while_post until_post for break].include?(_1.type) }
 
-      held = Set.new #: Set[[Integer, String, Integer]]
+      held = Set.new #: Set[[Integer, String, Integer | String]]
       nodes.each do |node|
         next unless %i[send csend].include?(node.type)
         node.children.drop(2).each_with_index do |arg, index|
-          next unless arg && loop_source?(arg, parents, choices)
+          next unless arg
 
-          held << [node.location.line, node.children[1].to_s, arg.type == :kwargs ? -1 : index]
+          line = node.location.line
+          name = node.children[1].to_s
+          if arg.type == :kwargs
+            # A key takes its own value alone. What a hash splat holds may
+            # stand under any key.
+            arg.children.each do |pair|
+              own = pair.type == :pair && %i[sym str].include?(pair.children.first.type) ? pair.children.first.children.first.to_s : -1 #: Integer | String
+              held << [line, name, own] if loop_source?(own == -1 ? pair : pair.children.last, parents, choices)
+            end
+          elsif loop_source?(arg, parents, choices)
+            held << [line, name, index]
+          end
         end
       end
       calls.map do |call|
         args = call.arguments.each_with_index.map do |pair, index|
           held.include?([call.line, call.name, index]) ? [pair.first, "untyped"] : pair
         end #: Array[[String, String]]
-        keys = held.include?([call.line, call.name, -1]) ? call.keywords.transform_values { "untyped" } : call.keywords
+        whole = held.include?([call.line, call.name, -1])
+        keys = call.keywords.to_h { |key, type| [key, whole || held.include?([call.line, call.name, key]) ? "untyped" : type] }
         call.with(arguments: args, keywords: keys)
       end
     end
@@ -2348,7 +2438,7 @@ module Sigfactory
       Parameters::Call.new(
         path: path, line: node.location.line, name: node.children[1].to_s, kind: kind,
         receiver: receiver&.type&.to_s, receiver_type: receiver && call.respond_to?(:receiver_type) ? call.receiver_type.to_s : nil,
-        reached: reached, arguments: arguments, keywords: keywords, spread: spread
+        reached: reached, arguments: arguments, keywords: keywords, spread: spread, placed: nil
       )
     end
 
@@ -3073,6 +3163,7 @@ module Sigfactory
         when :while, :until, :while_post, :until_post, :for
           return true if partial_exit?(part, ->(_) { false })
         when :lvar
+          return true if choices && handed_by_choice?(part, parents, choices)
           next unless seen.add?(parts.first)
 
           unless indexed
@@ -3106,6 +3197,26 @@ module Sigfactory
           pending << parts.first << parts.last
         when :or, :and, :rescue, :or_asgn, :and_asgn, :array, :splat then pending.concat(parts)
         end
+      end
+      false
+    end
+
+    # Whether a local is a parameter of a block, or of a lambda, that goes to
+    # one of the calls: another overload may hand it another value.
+    # @rbs local: untyped
+    # @rbs parents: Hash[untyped, untyped]
+    # @rbs choices: Set[[Integer, String]]
+    #: (untyped, Hash[untyped, untyped], Set[[Integer, String]]) -> bool
+    def handed_by_choice?(local, parents, choices)
+      name = local.children.first
+      scope = parents[local]
+      while scope && !LOCAL_SCOPES.include?(scope.type)
+        if %i[block numblock itblock].include?(scope.type)
+          own = scope.type == :block ? within(scope.children[1]).any? { _1.type.match?(/arg0?\z/) && _1.children.first == name } : name.match?(/\A(?:_[1-9]|it)\z/)
+          taker = lambda_block?(scope) ? parents[scope] : scope.children.first
+          return %i[send csend].include?(taker&.type) && choices.include?([taker.location.line, taker.children[1].to_s]) if own
+        end
+        scope = parents[scope]
       end
       false
     end
@@ -3521,7 +3632,7 @@ module Sigfactory
       if member.respond_to?(:overloading?) && member.overloading?
         whole = method_types_of(name)
         return overload_values(overloads) + [Overloads::Overload.new(required: 0, optional: 0, rest: true, required_keywords: [], optional_keywords: [], rest_keywords: true,
-                                                                       block: "optional", returns: "<unread>", any: true)] unless whole
+                                                                       block: "optional", returns: "<unread>", any: true, yields: nil)] unless whole
 
         overloads = whole
       end
@@ -3659,11 +3770,11 @@ module Sigfactory
             required: function.required_positionals.size + function.trailing_positionals.size,
             optional: function.optional_positionals.size, rest: !function.rest_positionals.nil?,
             required_keywords: function.required_keywords.keys.map(&:to_s), optional_keywords: function.optional_keywords.keys.map(&:to_s),
-            rest_keywords: !function.rest_keywords.nil?, block: block, returns: returns, any: false
+            rest_keywords: !function.rest_keywords.nil?, block: block, returns: returns, any: false, yields: Overloads.yields(method_type)
           )
         else
           Overloads::Overload.new(required: 0, optional: 0, rest: true, required_keywords: [], optional_keywords: [], rest_keywords: true,
-                                  block: block, returns: returns, any: true)
+                                  block: block, returns: returns, any: true, yields: Overloads.yields(method_type))
         end
       end
     end
