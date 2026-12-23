@@ -29,6 +29,9 @@ module Sigfactory
       :reason #: String?
     )
 
+    # The calls whose block is the body of the class they make.
+    MAKERS = ["Struct.new", "::Struct.new", "Data.define", "::Data.define", "Class.new", "::Class.new"].freeze #: Array[String]
+
     # @rbs!
     #   self.@read: Hash[String, Array[Method]]?
     #   self.@placed: Hash[String, Placed]?
@@ -134,6 +137,29 @@ module Sigfactory
                             range: location.start_offset...location.end_offset, reason:)
       end
       node.compact_child_nodes.each { gather(_1, nesting, encoding, found, counts, nodes) }
+    end
+
+    # The constants whose `Name = Struct.new(...) do` blocks hold the def
+    # with the key, outermost first, in the nesting the key gives: Ruby
+    # defines such a def on the class the call makes, and the key, which
+    # follows the class and module statements alone, does not show it.
+    # Empty for any other def.
+    # @rbs source: String
+    # @rbs key: String
+    #: (String, String) -> Array[String]
+    def self.made_in(source, key)
+      node = placed(source).nodes[key] or return []
+
+      names = [] #: Array[String]
+      pending = [Prism.parse(source).value] #: Array[Prism::Node]
+      until pending.empty?
+        around = pending.pop or break
+        if around.is_a?(Prism::ConstantWriteNode) && (made = around.value).is_a?(Prism::CallNode) && MAKERS.include?("#{made.receiver&.slice}.#{made.name}") && made.block
+          names << around.name.to_s
+        end
+        pending.concat(around.compact_child_nodes.select { _1.location.start_offset <= node.location.start_offset && _1.location.end_offset >= node.location.end_offset })
+      end
+      names
     end
 
     # The innermost def around a 1-based line, or nil in a class body.

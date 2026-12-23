@@ -873,6 +873,35 @@ module Sigfactory
       def self.parent: (String, String) -> String?
     end
 
+    # What a record signs its ids and its tokens with, as the booted app
+    # holds it, and whether a text of the app names a place where another can
+    # come in.
+    module Signing
+      # Whether every class of Active Record signs with an object of Active
+      # Support's own verifier that answers nothing by itself.
+      # : () -> bool
+      def self.verifiers?: () -> bool
+
+      # Whether every token a class of Active Record declares is an object
+      # of Active Record's own definition.
+      # : () -> bool
+      def self.definitions?: () -> bool
+
+      # Whether Base64 answers the encoders a verifier calls with the defs
+      # of its gem. A def of the app's after the boot is the contract's to
+      # ask of the texts too (kept_names).
+      # : () -> bool
+      def self.encoders?: () -> bool
+
+      # : () -> Array[untyped]
+      def self.classes: () -> Array[untyped]
+
+      # @rbs object: untyped
+      # @rbs klass: untyped
+      # : (untyped, untyped) -> bool
+      def self.plain?: (untyped, untyped) -> bool
+    end
+
     # What the booted app holds of the values that methods of Active Support
     # and Action Text read before they give a String or a list. Each question
     # lists the library's own answer, so whatever a gem or the app puts there
@@ -944,6 +973,13 @@ module Sigfactory
       # of each def the contract read: Ruby names the def's line for both.
       # : () -> bool
       def self.base64?: () -> bool
+
+      # Whether a text names Base64 for anything but a call on it or a
+      # constant in it. A write, a symbol, a string, or an argument can put
+      # another object, or other methods, in its place.
+      # @rbs text: String
+      # : (String) -> bool
+      def self.hands_base?: (String) -> bool
 
       # Whether the class that hashes a text is one of OpenSSL's or of
       # Ruby's own digests.

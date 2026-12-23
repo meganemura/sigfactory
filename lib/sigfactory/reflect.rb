@@ -1211,6 +1211,8 @@ def self.check_scripts = @check_scripts
       "current_time" => [], #: Array[String]
       "zoned_times" => [], #: Array[String]
       "whole_responses" => [], #: Array[String]
+      "plain_verifiers" => [], #: Array[String]
+      "token_models" => %w[model],
       "tag_elements" => %w[element],
       "void_tag_elements" => %w[void],
       "plain_strings" => [], #: Array[String]
@@ -1508,6 +1510,18 @@ def self.check_scripts = @check_scripts
         tries.instance_of?(Integer) && tries.positive? ? [{}] : [] #: Array[Hash[String, String]]
       rescue NameError
         [] #: Array[Hash[String, String]]
+      end,
+      # A signed id and a token are what the verifier of the record's class
+      # gives, and an app can give a class any object for a verifier, and
+      # Base64 another encoder. The value is a gate.
+      "plain_verifiers" => lambda do
+        Signing.verifiers? && Signing.definitions? && Signing.encoders? ? [{}] : [] #: Array[Hash[String, String]]
+      end,
+      # The models, where each one's tokens are read by Active Record's own
+      # definition of a token.
+      "token_models" => lambda do
+        none = [] #: Array[Hash[String, String]]
+        Signing.definitions? ? EXPANSIONS.fetch("models").call : none
       end,
       # Where some template does not end with the buffer, a render still
       # gives the String body in each controller whose renders reach none
@@ -2390,6 +2404,57 @@ def self.check_scripts = @check_scripts
       end
     end
 
+    # What a record signs its ids and its tokens with, as the booted app
+    # holds it, and whether a text of the app names a place where another can
+    # come in.
+    module Signing
+      # Whether every class of Active Record signs with an object of Active
+      # Support's own verifier that answers nothing by itself.
+      #: () -> bool
+      def self.verifiers?
+        plain = Object.const_get("ActiveSupport::MessageVerifier") #: untyped
+        held = classes.flat_map { [_1.signed_id_verifier, _1.generated_token_verifier] }
+        held.uniq(&:__id__).all? { plain?(_1, plain) } && Subclasses.unspelled?(/(?:signed_id|token)_verifier|message_verifiers|verifier=/)
+      rescue StandardError
+        false
+      end
+
+      # Whether every token a class of Active Record declares is an object
+      # of Active Record's own definition.
+      #: () -> bool
+      def self.definitions?
+        plain = Object.const_get("ActiveRecord::TokenFor::TokenDefinition") #: untyped
+        classes.flat_map { _1.token_definitions.values }.all? { plain?(_1, plain) } && Subclasses.unspelled?(/token_definitions|TokenDefinition/)
+      rescue StandardError
+        false
+      end
+
+      # Whether Base64 answers the encoders a verifier calls with the defs
+      # of its gem. A def of the app's after the boot is the contract's to
+      # ask of the texts too (kept_names).
+      #: () -> bool
+      def self.encoders?
+        base = Object.const_get("Base64") #: untyped
+        file = File.join(Gem.loaded_specs.fetch("base64").full_gem_path, "lib/base64.rb")
+        base.instance_method(:strict_encode64).source_location&.first == file && base.instance_method(:urlsafe_encode64).source_location&.first == file && LibraryTexts.base64?
+      rescue StandardError
+        false
+      end
+
+      #: () -> Array[untyped]
+      def self.classes
+        base = Object.const_get("ActiveRecord::Base") #: untyped
+        [base, *base.descendants]
+      end
+
+      # @rbs object: untyped
+      # @rbs klass: untyped
+      #: (untyped, untyped) -> bool
+      def self.plain?(object, klass)
+        klass.instance_method(:instance_of?).bind_call(object, klass) && Kernel.instance_method(:singleton_methods).bind_call(object).empty?
+      end
+    end
+
     # What the booted app holds of the values that methods of Active Support
     # and Action Text read before they give a String or a list. Each question
     # lists the library's own answer, so whatever a gem or the app puts there
@@ -2486,7 +2551,25 @@ def self.check_scripts = @check_scripts
         %i[strict_encode64 urlsafe_encode64].all? do |name|
           own = Kernel.instance_method(:method).bind_call(base64, name)
           own.owner.equal?(base64.singleton_class) && own.source_location && own.source_location == base64.instance_method(name).source_location
-        end && Subclasses.unspelled?(BASE64)
+        end && Subclasses.unspelled?(BASE64) && Subclasses.texts.none? { hands_base?(_1) }
+      end
+
+      # Whether a text names Base64 for anything but a call on it or a
+      # constant in it. A write, a symbol, a string, or an argument can put
+      # another object, or other methods, in its place.
+      # @rbs text: String
+      #: (String) -> bool
+      def self.hands_base?(text)
+        return false unless text.b.include?("Base64")
+
+        tokens = Ripper.lex(text).map { |_, kind, written| [kind, written] }
+        tokens.each_with_index.any? do |(kind, written), at|
+          case kind
+          when :on_const then written == "Base64" && ![".", "::", "&."].include?(tokens.dig(at + 1, 1))
+          when :on_tstring_content then written.to_s.match?(/\A(?:::)?(?:Object::)?Base64\z/)
+          else false
+          end
+        end
       end
 
       # Whether the class that hashes a text is one of OpenSSL's or of

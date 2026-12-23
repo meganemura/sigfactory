@@ -936,7 +936,7 @@ end
                    "factory_unsaved" => [], "factory_unsaved_traited" => [], "fixture_sets" => [], "models" => models, "sqlite_models" => models,
                    "migration_tables" => [{ "definition" => "ActiveRecord::ConnectionAdapters::SQLite3::TableDefinition", "table" => "ActiveRecord::ConnectionAdapters::Table" }],
                    "library_base64" => [{}], "library_digests" => [{}], "library_json" => [{}], "library_plain_text" => [], "plain_lists" => [{}], "plain_strings" => [{}], "transliterated_strings" => [{}],
-                   "plain_renders" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "rails_environment" => [{}], "rails_root" => [{}], "retried_requests" => [], "unsettled_fixture_sets" => [], "whole_responses" => [{}], "zoned_times" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods", "tag_elements", "void_tag_elements"))
+                   "plain_renders" => [{}], "plain_verifiers" => [{}], "rails_application" => [{ "application" => "Shop::Application" }], "rails_environment" => [{}], "rails_root" => [{}], "retried_requests" => [], "token_models" => models, "unsettled_fixture_sets" => [], "whole_responses" => [{}], "zoned_times" => [{}] }, expansions.except("migration_statements", "forwarded_time_methods", "tag_elements", "void_tag_elements"))
     defined, ran = Shop.facts.typed_methods.partition { !Sigfactory::Facts::RUNS.include?(_1.defined_as) }.map { |rows| rows.map { [_1.owner, _1.name] }.sort }
     assert_equal C.typed(C.expand(C.shipped, Shop.facts.expansions)).map { _1.take(2) }, defined
     assert_equal C.core(C.shipped), ran

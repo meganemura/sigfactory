@@ -113,6 +113,9 @@ module Sigfactory
 
     GRAPHQL_PATH: String
 
+    # The def a method of a model's class starts its queries from.
+    CLASS_ALL: String
+
     # Finders that can load a partial record from the current scope.
     RECORD_FINDERS: Array[String]
 
@@ -143,6 +146,10 @@ module Sigfactory
     # The registry's methods that a model's class defines itself, where
     # Active Record hands the others on to a relation (Querying).
     OWN_QUERIES: Array[String]
+
+    # The query that each of these runs on the same receiver, whose answer
+    # it gives.
+    RUN_QUERIES: Hash[String, String]
 
     # Research: whether group gives the model's grouped relation.
     # : () -> bool
