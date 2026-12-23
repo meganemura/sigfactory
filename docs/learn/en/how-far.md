@@ -4,7 +4,7 @@ title: "The road · Chat 13: How far is it today?"
 
 ::: summary In this chat
 This chat shows in numbers how far sigfactory is today.
-Unless it says otherwise, a number was measured on 22 December 2026 (UTC), at sigfactory's commit [4ed88dc](https://github.com/meganemura/sigfactory/commit/4ed88dc85fedb327e800cad078972e7bc0dccfdb).
+Unless it says otherwise, a number was measured on 23 December 2026, at sigfactory's commit [91cb041](https://github.com/meganemura/sigfactory/commit/91cb041e9d0f3c01c6931b9a0ddc07824db2be7d).
 :::
 
 ::: note
@@ -65,22 +65,22 @@ end
 ## 3. The numbers today
 
 **Haru**: We measure on three real Rails apps whose code anyone can read.
-These numbers are with three switches on: types for your own code (`infer_types`), views (`check_templates`), and tests (`check_tests`).
+These numbers are with four switches on: types for your own code (`infer_types`), views (`check_templates`), tests (`check_tests`), and migrations (`check_db`).
 
 ::: pin
 | | CodeTriage | Lobsters | Writebook |
 | --- | ---: | ---: | ---: |
-| Names you can rename | 69% | 62% | 71% |
-| True findings | 28 | 16 | 1 |
-| False findings (outside tests) | 18 | 23 | 13 |
-| False findings (in tests) | 35 | 79 | 23 |
-| Findings with no verdict yet | 59 | 287 | 101 |
+| Names you can rename | 69% | 61% | 71% |
+| True findings | 30 | 26 | 14 |
+| False findings (outside tests) | 20 | 45 | 18 |
+| False findings (in tests) | 29 | 72 | 27 |
+| Findings with no verdict yet | 34 | 234 | 70 |
 :::
 
 **Haru**: The percentage counts only names that you are free to change. Names that Ruby or Rails decides, such as `initialize`, are not in it.
 
 ::: note
-Some of the names you can rename still leave something for a person to look at, such as "the same word is in a string here". On Lobsters, that is 159 of the 395 names.
+Some of the names you can rename still leave something for a person to look at, such as "the same word is in a string here". On Lobsters, that is 159 of the 394 names.
 :::
 
 **Sora**: There are more false findings than true ones!
@@ -92,7 +92,7 @@ Some of the names you can rename still leave something for a person to look at, 
 **Haru**: Either we read it and could not decide, or we have not read it yet. If we counted those as true, the numbers would look better than they are.
 
 ::: note
-There are also findings that ask you to write a type somewhere: 26 on CodeTriage, 51 on Lobsters, and 7 on Writebook.
+There are also findings that ask you to write a type somewhere: 34 on CodeTriage, 62 on Lobsters, and 12 on Writebook.
 :::
 
 **Sora**: What do the true ones look like?
@@ -131,8 +131,8 @@ This table was measured on 23 December 2026, at sigfactory's commit [f67d29e](ht
 
 **Sora**: So can I put it in my app?
 
-**Haru**: With all three switches off, it prints 66, 155, and 20 lines for the three apps.
-By default, only the switch for views is on, so you would see a few more.
+**Haru**: With all four switches off, it prints 71, 182, and 24 lines for the three apps.
+By default, the switches for views and migrations are on, so what you would see is a little different.
 We did not sort those into true and false. But expect false ones among them.
 
 **Haru**: Most findings about code that is already there go into the baseline. Day to day, you see only the ones about new code.
@@ -148,13 +148,13 @@ Without `scarp`, or with more files to check, it takes longer.
 
 **Sora**: What about the proofs?
 
-**Haru**: The RBS of the sample shop app has 12,144 methods.
+**Haru**: The RBS of the sample shop app has 12,263 methods.
 
 **Sora**: For a small sample?
 
 **Haru**: It also holds the classes of the gems that the app uses.
 
-**Haru**: Contracts gave the types of 1,349 of them, about 11%. We checked that every one of those is in the RBS as it was chosen.
+**Haru**: Contracts gave the types of 1,364 of them, about 11%. We checked that every one of those is in the RBS as it was chosen.
 Whether those types match what the real Rails does is a separate question.
 
 **Sora**: And the others?
