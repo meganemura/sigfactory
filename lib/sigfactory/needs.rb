@@ -104,6 +104,15 @@ module Sigfactory
 
     # Reads one def's body for one parameter and one of the three values.
     class Reading
+      # @rbs @reading: Symbol
+      # @rbs @passed: ^(Prism::CallNode, ^(Prism::node) -> bool) -> Hash[String, bool]
+      # @rbs @defined: Set[Symbol]
+      # @rbs @once: ^(Prism::CallNode) -> bool
+      # @rbs @ends: Array[Way]
+      # @rbs @flags: Hash[Symbol, bool]
+      # @rbs @jumps: Array[Way]
+      # @rbs @shared: Set[Symbol]
+
       # The calls with no receiver that no run ends normally after.
       RAISES = %i[raise fail exit abort exit!].freeze #: Array[Symbol]
 
@@ -179,17 +188,23 @@ module Sigfactory
       def read(node, way)
         return if node.nil? || way.ended?
 
-        case node
-        when *STILL then read_children(node, way)
-        when *CALLING
+        return read_children(node, way) if STILL.any? { node.is_a?(_1) }
+
+        if CALLING.any? { node.is_a?(_1) }
           read_children(node, way)
           way.names -= written(node)
           way.quiet = false
-        when *MAYBE
+          return
+        end
+        if MAYBE.any? { node.is_a?(_1) }
           other = way.copy
           read_children(node, other)
           become(way, way.meet(other))
           way.quiet = false
+          return
+        end
+
+        case node
         when Prism::InterpolatedRegularExpressionNode
           # With /o the parts run once in the life of the process.
           node.once? ? lose(node, way) : read_children(node, way)
@@ -318,9 +333,7 @@ module Sigfactory
       #: (Prism::CaseNode node, Way way) -> void
       def read_case(node, way)
         read(node.predicate, way)
-        ways = node.conditions.filter_map do |condition|
-          next unless condition.is_a?(Prism::WhenNode)
-
+        ways = node.conditions.map do |condition|
           condition.conditions.each_with_index do |test, index|
             # Only the first test is sure to run.
             index.zero? ? read(test, way) : lose(test, way)
@@ -336,9 +349,7 @@ module Sigfactory
       def read_patterns(node, way)
         read(node.predicate, way)
         way.quiet = false
-        ways = node.conditions.filter_map do |condition|
-          next unless condition.is_a?(Prism::InNode)
-
+        ways = node.conditions.map do |condition|
           way.names -= written(condition.pattern)
           way.copy.tap { read(condition.statements, _1) }
         end
@@ -356,20 +367,22 @@ module Sigfactory
         before.quiet = false
         read(node.statements, way)
         read(node.else_clause, way)
-        clause = node.rescue_clause
-        while clause
+        rescues(node.rescue_clause).each do |clause|
           other = before.copy
           read_children(clause, other) if clause.exceptions.empty?
           clause.exceptions.each { read(_1, other) }
           read(clause.statements, other)
           become(way, way.meet(other))
-          clause = clause.subsequent
         end
         ensured = node.ensure_clause&.statements or return
         # An ensure that leaves by itself drops the exception.
         @ends << before.copy if leaves?(ensured)
         read(ensured, way)
       end
+
+      # A rescue and the ones written after it.
+      #: (Prism::RescueNode? clause) -> Array[Prism::RescueNode]
+      def rescues(clause) = clause.nil? ? [] : [clause] + rescues(clause.subsequent)
 
       #: (Prism::RescueModifierNode node, Way way) -> void
       def read_rescued(node, way)
@@ -620,6 +633,12 @@ module Sigfactory
       found
     end
 
+    # @rbs @targets: ^(String, Prism::CallNode) -> Array[String]
+    # @rbs @once: ^(String, Prism::CallNode) -> bool
+    # @rbs @defined: Set[Symbol]
+    # @rbs @asked: Hash[[String, place, Symbol], Hash[String, bool]]
+    # @rbs @callers: Hash[String, Set[String]]
+
     # A method of the app: its def, its file, and its key.
     Method = Data.define(
       :key, #: String
@@ -738,8 +757,8 @@ module Sigfactory
 
         READINGS.each do |reading|
           found = defs.zip(places).map do |definition, held|
-            name = held&.fetch(place) or next NOTHING
-            read(definition, name, reading, {})
+            name = held&.fetch(place)
+            name.nil? ? NOTHING : read(definition, name, reading, {})
           end
           common = Needs.common(found)
           next if common == @asked.fetch([key, place, reading], NOTHING)
@@ -762,7 +781,8 @@ module Sigfactory
       arguments = call.arguments&.arguments || [] #: Array[Prism::node]
       return nil if arguments.any? { _1.is_a?(Prism::SplatNode) || _1.is_a?(Prism::ForwardingArgumentsNode) }
 
-      keywords = arguments.flat_map { |each| each.is_a?(Prism::KeywordHashNode) ? each.elements : [] }
+      keywords = [] #: Array[Prism::node]
+      arguments.each { keywords.concat(_1.elements) if _1.is_a?(Prism::KeywordHashNode) }
       return (arguments[place] unless arguments[place].is_a?(Prism::KeywordHashNode)) if place.is_a?(Integer)
 
       found = keywords.select { !_1.is_a?(Prism::AssocNode) || !_1.key.is_a?(Prism::SymbolNode) || _1.key.unescaped == place }
@@ -805,7 +825,7 @@ module Sigfactory
 
       (call.arguments&.arguments || []).each_with_index do |argument, index|
         case argument
-        when Prism::SplatNode, Prism::ForwardingArgumentsNode then break
+        when Prism::SplatNode, Prism::ForwardingArgumentsNode then return found
         when Prism::KeywordHashNode
           argument.elements.each do |element|
             key = element.key if element.is_a?(Prism::AssocNode)

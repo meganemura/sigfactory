@@ -284,6 +284,10 @@ module Sigfactory
     # : (Hash[String, String]) -> bool
     def self.rolls_back_in_sight?: (Hash[String, String]) -> bool
 
+    # @rbs text: String
+    # : (String) -> bool
+    def self.rollbacks_in_sight?: (String) -> bool
+
     # A call of new runs initialize with the same arguments, where the
     # class has Ruby's own new.
     # @rbs key: String
@@ -429,9 +433,13 @@ module Sigfactory
       # block of anything but Ruby's own iterators.
       attr_reader guarded: bool
 
-      @value: Prism::node?
+      @calls: Array[Prism::CallNode]
+
+      @place: [ Integer, Integer ]
 
       @scope: Prism::node
+
+      @value: Prism::node?
 
       # The checker counts a column in characters. The block says whether a
       # call with a block is one of Ruby's own iterators.

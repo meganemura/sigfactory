@@ -396,6 +396,9 @@ module Sigfactory
 
     ENDPOINTS_PATH: String
 
+    # Where the interface stands that a decimal attribute's writer takes.
+    FORMS_PATH: String
+
     # Where the params of each controller with keys its routes give as
     # text is declared.
     ROUTE_PARAMETERS_PATH: String
@@ -716,10 +719,6 @@ module Sigfactory
     class Writer
       @resting: Array[[ String, Contracts::Contract ]]
 
-      @ahead_answers: Hash[[ Array[String], String ], String?]
-
-      @routed: Set[String]
-
       @ahead: Hash[String, Array[[ Regexp, String ]]]
 
       @written: Hash[String, String]
@@ -761,6 +760,14 @@ module Sigfactory
       @own_json: Array[String]?
 
       @entity_reads: Hash[String, Array[Facts::EntityRead]]?
+
+      @form_attributes: Hash[[ String, String ], Facts::FormAttribute]?
+
+      @form_rules: Array[Contracts::Contract]
+
+      @form_break: String?
+
+      @settled_inputs: Array[Facts::EndpointInput]?
 
       @endpoint_names: Array[String]?
 
@@ -815,6 +822,10 @@ module Sigfactory
       @module_calls: Hash[String, Array[String]?]?
 
       @late: Hash[String, Array[[ Regexp, String ]]]
+
+      @ahead_answers: Hash[[ Array[String], String ], String?]
+
+      @routed: Set[String]
 
       attr_reader files: Hash[String, String]
 
@@ -1279,6 +1290,41 @@ module Sigfactory
       # @rbs method: Facts::Method
       # : (String, Facts::Method) -> bool
       def current_attribute?: (String, Facts::Method) -> bool
+
+      # The type of a reader or a writer that ActiveModel::Attributes made
+      # for an attribute of a class with no table (Forms), nil where the
+      # facts do not say what it reads or the checked code may change it. A
+      # writer takes what the cast reads: a value that only answers `to_i`
+      # with another value than an Integer would read as that value.
+      # @rbs owner: String
+      # @rbs method: Facts::Method
+      # : (String, Facts::Method) -> { type: String, pure: bool }?
+      def form_method: (String, Facts::Method) -> { type: String, pure: bool }?
+
+      # What the cast of a decimal asks of a value that is no number and no
+      # String, where a class has such an attribute.
+      # : () -> String?
+      def form_interface: () -> String?
+
+      # Why the cast of an attribute may read as another class, where the
+      # app's code gives an object a conversion that may give one.
+      # @rbs attribute: Facts::FormAttribute
+      # : (Facts::FormAttribute) -> String?
+      def strange_conversion: (Facts::FormAttribute) -> String?
+
+      # What the types of the forms' attributes take for granted.
+      # : () -> void
+      def rest_forms: () -> void
+
+      # Why no attribute of a form class has a type, nil where they can: a
+      # body of Active Model that the types stand on is not the reviewed one,
+      # or code run after the boot may replace it.
+      # : () -> String?
+      def forms_unread: () -> String?
+
+      # Each attribute that has a type, by the class that declares it.
+      # : () -> Hash[[String, String], Facts::FormAttribute]
+      def form_attributes: () -> Hash[[ String, String ], Facts::FormAttribute]
 
       # Whether the class method is one Active Support writes on a subclass
       # of CurrentAttributes for a public instance method the subclass's
@@ -1897,6 +1943,11 @@ module Sigfactory
       # The routes whose block reads a param with a type.
       # : () -> Array[Facts::EndpointInput]
       def endpoint_inputs: () -> Array[Facts::EndpointInput]
+
+      # What the booted app says of each route's params, less what another
+      # text of the app may write.
+      # : () -> Array[Facts::EndpointInput]
+      def settled_inputs: () -> Array[Facts::EndpointInput]
 
       # The class of the endpoint of each such route, with the class its
       # params returns: Grape's own params, whose [] gives the type of a
@@ -2806,6 +2857,23 @@ module Sigfactory
     # @rbs declaration: String
     # : (String) -> String
     def self.pure: (String) -> String
+
+    # What Workspace names a write of the params of a Grape route by.
+    ENDPOINT_PARAMS: String
+
+    # The conversions that each type class calls on a value it does not
+    # know. A Boolean calls none.
+    FORM_CONVERSIONS: Hash[String, Array[String]]
+
+    # The method that a generated reader of ActiveModel::Attributes calls.
+    # The types of a form's attributes hold while the app holds the bodies
+    # that the contract of this method names.
+    FORM_READER: String
+
+    # What the writer of an attribute takes, by the type class it casts
+    # with: the values that the cast reads as Ruby's own do. Anything else
+    # reads as nil, raises, or reads as what its own `to_i` or `to_f` gives.
+    FORM_WRITES: Hash[String, String]
 
     # What a documented type of an entity lets the method give: what
     # looks like that type in JSON. Rails writes a date, a time, and a
