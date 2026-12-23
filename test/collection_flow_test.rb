@@ -49,6 +49,14 @@ class CollectionFlowTest < Minitest::Test
     assert_empty Sigfactory::CollectionFlow.typed([write.("::Array[::Integer]"), write.("::Integer")], [], []).refused
   end
 
+  def test_a_def_of_the_classes_own_object_is_read
+    texts = { "a.rb" => "class Q\n  def self.get\n    x = [1]\n    x << \"a\"\n    x.last\n  end\n  def self.size = [1].size\n  class << self\n    def other = (x = [1]; x << 2; x.last)\n  end\nend\n" }
+    code = Sigfactory::Assigned::Code.new(texts)
+    assert_equal [["a.rb", 2], ["a.rb", 9]], Sigfactory::CollectionFlow.new(code, texts:).doubtful.keys
+    listed = [*code.classes.values, *code.modules.values].flat_map { _1.defs.values }
+    assert_equal({ ["::Q", true] => %i[get size other] }, Sigfactory::CollectionFlow.unlisted(texts, listed).transform_values { |defs| defs.map { _1.node.name } })
+  end
+
   # The values and the receivers of which the checker says that they hold no
   # collection.
   def test_what_holds_no_collection

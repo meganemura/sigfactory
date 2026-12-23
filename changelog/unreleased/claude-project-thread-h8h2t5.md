@@ -6,3 +6,4 @@
 - With types from bodies on, a text, a number, a time, a record, or a query is no longer taken for another name of a list that changes. A call with the name of a list's method on an object that is no list, as `fragment.replace("b")` or `record.update(name:)`, changes none.
 - Types from bodies no longer read the elements of a list that a hand-written signature types where other code may change it, as `cart.items << "x"` does with `def items: () -> Array[Integer]`. The defs that read it stay untyped, with the place in `sigfactory untyped`.
 - Types from bodies count `set.merge(other)` as a change of the Set also where the set has another name, as the parameter of a method it is handed to.
+- Types from bodies follow a list or a hash that changes in a method of a class's own object (`def self.x`, `class << self`), and in a def under a condition or in a block. Before, `x = ["a"]; x << 1; x.last` there was written as `::String?`, though it gives 1.

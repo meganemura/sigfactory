@@ -263,6 +263,15 @@ module Sigfactory
 
     attr_reader lines: Set[[ String, Integer ]]
 
+    # The defs that Assigned::Code does not list, by the class or module their
+    # text stands in and whether they are methods of its own object: a def with
+    # a receiver or in `class << self`, one in a block or under a condition, one
+    # that a later def of the name replaces, and one at the top of a text.
+    # @rbs texts: Hash[String, String]
+    # @rbs listed: Array[Assigned::Def]
+    # : (Hash[String, String], Array[Assigned::Def]) -> Hash[[String, bool], Array[Assigned::Def]]
+    def self.unlisted: (Hash[String, String], Array[Assigned::Def]) -> Hash[[ String, bool ], Array[Assigned::Def]]
+
     # Each def that reads a changed collection, by its first line, which a
     # note of its collections' types may let go (Widened).
     attr_reader doubtful: Hash[[ String, Integer ], Widened::Held]
@@ -377,10 +386,11 @@ module Sigfactory
     # @rbs related: Hash[String, Array[String]]
     # @rbs named: Set[String]
     # @rbs unheld: Set[String]
+    # @rbs texts: Hash[String, String] -- the texts of code, for the defs it does not list
     # @rbs result_flow: bool
     # @rbs typed: Typed
-    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool, ?typed: Typed) -> void
-    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?result_flow: bool, ?typed: Typed) -> void
+    # : (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?result_flow: bool, ?typed: Typed) -> void
+    def initialize: (Assigned::Code, ?Hash[String, Set[String]], ?Hash[String, Array[String]], ?Set[String], ?Set[String], ?texts: Hash[String, String], ?result_flow: bool, ?typed: Typed) -> void
 
     # @rbs methods: Array[Assigned::Def]
     # @rbs exposed: Set[String]
