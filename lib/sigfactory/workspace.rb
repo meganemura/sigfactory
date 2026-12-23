@@ -74,6 +74,7 @@ require_relative "accessor_callers"
 require_relative "kept_arguments"
 require_relative "memo_ends"
 require_relative "yielded_values"
+require_relative "misread_forms"
 
 module Sigfactory
   # The files sigfactory owns in an app: .sigfactory/facts.json with the
@@ -3168,6 +3169,11 @@ module Sigfactory
         keyed = RestKeys.scan(text)
         keyed.defs.each { |line, why| early[[path, line]] ||= why }
         keyed.lines.each { early_lines << [path, _1] }
+        # And one that holds a form they read in another way than Ruby
+        # (MisreadForms).
+        other = MisreadForms.scan(text)
+        other.defs.each { |line, why| early[[path, line]] ||= why }
+        other.lines.each { early_lines << [path, _1] }
       end
       # Where the checkers read `self` as another object than it was said of.
       changers = CapturedSelf::CHANGES | self_changers(project, writer)
@@ -3349,13 +3355,12 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
           results = results.map { reasons.key?([_1.path, _1.line]) ? _1.with(body: "untyped", input: nil) : _1 }
         end
         turned_calls, turned_lines = blocks.affected(observed)
-        unless paired.empty?
-          by_path = observed.group_by(&:path)
-          paired.each do |path, text|
-            defs, on = YieldedValues.new(text, by_path.fetch(path, [])).misread
-            defs.each { |line, why| turned_calls[[path, line]] ||= why }
-            on.each { turned_lines << [path, _1] }
-          end
+        observed.group_by(&:path).each do |path, rows|
+          text = texts[path] or next
+          defs, on = paired.key?(path) ? YieldedValues.new(text, rows).misread : [{}, Set.new]
+          hashes = MisreadForms.hashes(text, rows)
+          defs.merge(hashes.defs).each { |line, why| turned_calls[[path, line]] ||= why }
+          (on | hashes.lines).each { turned_lines << [path, _1] }
         end
         unless turned_lines.empty? && turned_calls.empty?
           reasons = reasons.merge(turned_calls) { |_, held, _| held }
