@@ -268,9 +268,12 @@ module Sigfactory
 
     # Whether the answer of a call may hold the value that it is handed: a
     # method of the app may give it back. `new` gives the object, whatever
-    # initialize ends with.
+    # initialize ends with, and an assignment (`self.name = x`, `self[1] = x`)
+    # gives what is assigned, whatever the method gives.
     #: (Prism::CallNode node) -> bool
     def back?(node)
+      assigned = node.arguments&.arguments&.last if node.attribute_write?
+      return holds?(assigned) if assigned
       return false if @back.empty?
 
       places = Needs.handed(node, ->(each) { named?(each) }).reject { told?(node, _1, Needs.argument(node, _1)) }
