@@ -1,0 +1,67 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require "sigfactory/classes_above"
+require "sigfactory/given_names"
+require "sigfactory/library_calls"
+require "sigfactory/reflect"
+
+# Which classes of the libraries stand above a class of the app, so which
+# calls there on their own self can come to its private methods.
+class ClassesAboveTest < Minitest::Test
+  KIT = "module Kit\n  class Base; end\n  class TestCase < Base\n  end\nend\n"
+  VISITOR = "class Visitor\n  TABLE = {}\n  def visit(node, seed) = send(TABLE[node], node, seed)\nend\n"
+
+  def above(name, *texts, loaded: {}) = Sigfactory::ClassesAbove.new(texts, loaded).of([name], ["ShelfTest"])&.sort
+
+  def test_the_classes_that_the_texts_write
+    assert_equal %w[Base BasicObject Kit::Base Kit::TestCase Object ShelfTest TestCase], above("Kit::TestCase", KIT)
+    # A class of the same last name in another module is no other one.
+    assert_equal above("Kit::TestCase", KIT), above("Kit::TestCase", KIT, "class Unit::TestCase < ::Unit::Other; end\nclass Unit::Other; end\n")
+    assert_includes above("TestCase", KIT, "class Unit::TestCase < ::Unit::Other; end\nclass Unit::Other; end\n"), "Unit::Other"
+    assert_equal %w[BasicObject Kit::Base Kit::TestCase Object ShelfTest], above("Kit::TestCase", "", loaded: { "Kit::TestCase" => %w[Kit::Base Object BasicObject], "Rows" => ["Row"] })
+  end
+
+  def test_a_name_that_may_hold_any_class
+    [[], ["class Kit::TestCase < Struct.new(:a); end"], [KIT, "class Kit::TestCase < pick(Base); end"], [KIT, "TestCase = Visitor"], [KIT, "Kit::TestCase ||= Visitor"], [KIT, "Kit::Base, B = Visitor, 1"], [KIT, "Kit = Other"],
+     [KIT, "Kit.const_set(:TestCase, Visitor)"], ["class Kit::TestCase < Hidden; end"]].each { |texts| assert_nil above("Kit::TestCase", *texts), texts.last }
+    [[KIT, "a = TestCase == Base"], [KIT, "{ TestCase => 1 }"], [KIT, "shelf.TestCase = 1"], [KIT, "LoudTestCase = 1"], [KIT, "# TestCase = Visitor"]].each { |texts| refute_nil above("Kit::TestCase", *texts), texts.last }
+  end
+
+  def test_the_classes_that_the_apps_texts_write
+    shelf = "class ShelfTest < BaseTest\n  private\n  def refused(side, row) = Rows.public_send(side, row)\nend\n"
+    asked = ->(*texts) { Sigfactory::GivenNames.asked(texts) }
+    assert_equal ["BaseTest<Kit::TestCase?<ShelfTest#refused"], asked.(shelf, "class BaseTest < Kit::TestCase; end\n")
+    assert_equal ["BaseTest?<ShelfTest#refused"], asked.(shelf)
+    assert_equal ["Object<ShelfTest#refused"], asked.(shelf.sub(" < BaseTest", ""))
+    # Any class may stand above these.
+    ["class BaseTest < Struct.new(:a); end", "BaseTest = Kit::TestCase", "module ShelfTest; end", "Object.const_set(name, Visitor)", "BaseTest = pick"].each { assert_equal ["ShelfTest#refused"], asked.(shelf, "#{_1}\n"), _1 }
+    assert_equal ["ShelfTest#refused"], asked.(shelf.sub("class ShelfTest < BaseTest", "module ShelfTest"))
+  end
+
+  def test_a_call_of_a_class_on_its_own_self
+    passed = ->(text, above) { Sigfactory::LibraryCalls.in(text, { "refused" => ["#"] }, Set["Object"], Sigfactory::LibraryCalls::SENDS, Sigfactory::LibraryValues.none(["refused"]), [//], { "refused" => above&.to_set }).fetch("refused", []) }
+    assert_empty passed.(VISITOR, %w[ShelfTest TestCase Object])
+    assert_equal [[nil, nil]], passed.(VISITOR, %w[ShelfTest Visitor Object])
+    assert_equal [[nil, nil]], passed.(VISITOR, nil)
+    # Such an object may be the self of a module's method and of a block, and
+    # a receiver may hold one.
+    ["module Visitor\n  def visit(node, seed) = send(TABLE[node], node, seed)\nend", "class Visitor\n  def visit(node, seed) = node.each { send(TABLE[node], node, seed) }\nend",
+     "class Visitor\n  def visit(node, seed) = node.send(TABLE[node], node, seed)\nend", "class Visitor\n  def node.visit(seed) = send(TABLE[1], node, seed)\nend", "class Visitor; end\ndef visit(node, seed) = send(TABLE[node], node, seed)",
+     "class << node\n  def visit(seed) = send(TABLE[1], node, seed)\nend"].each { assert_equal [[nil, nil]], passed.(_1, %w[ShelfTest Object]), _1 }
+    assert_empty passed.("class Visitor\n  def visit(node, seed) = refused(node, seed)\nend", %w[ShelfTest Object])
+  end
+
+  def test_what_reflect_reads_of_the_libraries
+    Dir.mktmpdir do |dir|
+      kit, visitor = [["kit.rb", KIT], ["visitor.rb", VISITOR]].map { |name, text| File.join(dir, name).tap { |path| File.write(path, text) } }
+      asked = "Kit::TestCase?<ShelfTest#refused"
+      assert_equal({ asked => [] }, Sigfactory::Reflect.library_calls([asked], [kit, visitor]))
+      assert_equal({ "ShelfTest#refused" => [[nil, nil]] }, Sigfactory::Reflect.library_calls(["ShelfTest#refused"], [kit, visitor]))
+      # The objects of another class with a method of the name count too.
+      assert_equal [[nil, nil]], Sigfactory::Reflect.library_calls([asked, "RackTest#refused"], [kit, visitor]).fetch(asked)
+      File.write(kit, KIT.sub("class Base", "class Base < Visitor"))
+      assert_equal({ asked => [[nil, nil]] }, Sigfactory::Reflect.library_calls([asked], [kit, visitor]))
+    end
+  end
+end

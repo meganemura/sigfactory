@@ -65,7 +65,7 @@ class GivenNamesTest < Minitest::Test
   # the method's name alone.
   def test_a_private_method_of_an_object
     texts = { "shelf_test.rb" => SHELF }
-    assert_equal ["ShelfTest#refused"], Sigfactory::GivenNames.asked(texts.values)
+    assert_equal ["Kit::TestCase?<ShelfTest#refused"], Sigfactory::GivenNames.asked(texts.values)
     assert_equal({ "shelf_test.rb" => [%w[first last]] }, held(texts))
     assert_equal({ "shelf_test.rb" => [%w[first last]] }, held({ "shelf_test.rb" => SHELF.sub("  private\n\n  def refused", "  private def refused") }))
     # A block's binding may write the parameter: the caller of `sent` says

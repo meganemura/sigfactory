@@ -89,13 +89,51 @@ module Sigfactory
     # has to know.
     #: (Array[String]) -> Array[String]
     def self.asked(texts)
-      texts.flat_map do |text|
-        senders(text, BY_NAME).filter_map do |sender|
+      senders = texts.flat_map do |text|
+        senders(text, BY_NAME).select do |sender|
           taken = sender.method.parameters&.requireds || [] #: Array[Prism::Node]
-          sender.key if taken.any? { _1.is_a?(Prism::RequiredParameterNode) && _1.name == sender.read.name }
+          taken.any? { _1.is_a?(Prism::RequiredParameterNode) && _1.name == sender.read.name }
         end
-      end.uniq.sort
+      end
+      lines = senders.any?(&:hidden) ? lines(senders.select(&:hidden).map(&:owner).uniq, texts) : {} #: Hash[String, Array[String]]
+      senders.map { |sender| "#{lines.fetch(sender.owner, []).map { "#{_1}<" }.join if sender.hidden}#{sender.key}" }.uniq.sort
     end
+
+    # For each class of the texts by its last name, the ones that may stand
+    # above it as the texts write them, with a `?` after a class that no text
+    # opens, which a library has to show (ClassesAbove). A module, and a class
+    # where the texts compute a superclass or give one of the names a value,
+    # has none.
+    # @rbs owners: Array[String]
+    # @rbs texts: Array[String]
+    #: (Array[String], Array[String]) -> Hash[String, Array[String]]
+    def self.lines(owners, texts)
+      trees = texts.filter_map { |text| Prism.parse(text).value if text.match?(/\b(?:class|module|const_set)\b|\b[A-Z]\w*\s*=/) }
+      held = HeldConstants.new(trees)
+      return {} if held.any
+
+      above = {} #: Hash[String, Array[String?]]
+      nodes = trees #: Array[Prism::Node]
+      nodes.each do |node|
+        nodes.concat(node.compact_child_nodes)
+        if node.is_a?(Prism::ModuleNode) then (above[node.name.to_s] ||= []) << nil
+        elsif node.is_a?(Prism::ClassNode)
+          superclass = node.superclass
+          name = superclass.slice.gsub(/\s/, "") if superclass.is_a?(Prism::ConstantReadNode) || superclass.is_a?(Prism::ConstantPathNode)
+          written = above[node.name.to_s] ||= []
+          written << name unless superclass.nil?
+        end
+      end
+      owners.to_h do |owner|
+        found = [owner]
+        found.each { |name| found.concat((above[name.split("::").last] || []).map(&:to_s) - found) }
+        next [owner, []] unless found.all? { |name| name.match?(/\A(?:::)?[A-Z]/) && name.split("::").none? { held.last.include?(_1) } }
+
+        names = found.drop(1).map { |name| above.key?(name.split("::").last) ? name : "#{name}?" }
+        [owner, names.empty? ? ["Object"] : names]
+      end
+    end
+    private_class_method :lines
 
     # The calls that run the method they name on their receiver.
     CARRIERS = (ClosedWorld::SENDS + ClosedWorld::TRIES).freeze #: Array[Symbol]
@@ -235,7 +273,13 @@ module Sigfactory
     # the method as `asked` gives it. No method that it lacks is settled.
     #: (Array[Prism::Node], ?Array[String], ?Array[Prism::Node], ?Hash[String, Array[Array[String?]?]]) -> void
     def initialize(trees, unread = [], others = [], callers = {})
-      @callers = callers
+      # The classes above an owner say which calls were read, not whose
+      # method it is.
+      @callers = {}
+      callers.each do |method, passed|
+        key = method.sub(/\A.*<(?=[^<]*#)/, "")
+        @callers[key] = (@callers[key] || []) | passed
+      end
       @unread = unread
       @calls = {}
       @above = Set.new

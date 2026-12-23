@@ -3209,16 +3209,19 @@ def self.graphql_type_arguments = @graphql_type_arguments
 
     # What the calls in the files of the libraries pass that may reach each
     # asked method, given as `Box.load`, or as `Box#load` for a private one
-    # of the class's objects (LibraryCalls).
+    # of the class's objects, with the classes above it where the app's texts
+    # settle them, as `Crate?<Box#load` (LibraryCalls, GivenNames.asked).
     # @rbs asked: Array[String]
     # @rbs files: Array[String]
     #: (Array[String], Array[String]) -> Hash[String, Array[Array[String?]?]]
     def self.library_calls(asked, files)
       require_relative "library_calls"
       names = {} #: Hash[String, Array[String]]
+      lines = {} #: Hash[String, Array[Array[String]]]
       named = asked.to_h do |method|
         owner, kind, name = method.partition(/[.#]/)
         names[name] = (names[name] || []) | [kind == "#" ? LibraryCalls::OBJECTS : owner]
+        (lines[name] ||= []) << owner.split("<") if kind == "#"
         [method, name]
       end
       selves = Class.ancestors.filter_map { Namespaces::MODULE_NAME.bind_call(_1)&.split("::")&.last }.to_set
@@ -3228,10 +3231,30 @@ def self.graphql_type_arguments = @graphql_type_arguments
       sends = LibraryCalls::SENDS | LibraryCalls.renames(texts)
       values = LibraryValues.of(texts, names.keys)
       about = LibraryCalls.about(values)
+      above = {} #: Hash[String, Set[String]?]
+      if lines.each_value.any? { |each| each.all? { _1.size > 1 } }
+        classes = ClassesAbove.new(texts, superclasses)
+        above = lines.transform_values { |each| begin
+          asked, own = each.flatten.uniq.partition { _1.end_with?("?") }
+          classes.of(asked.map { _1.delete_suffix("?") }, own)&.to_set { (_ = _1.split("::")).last } if each.all? { _1.size > 1 }
+        end }
+      end
       texts.each do |text|
-        LibraryCalls.in(text, names, selves, sends, values, about).each { |name, passed| found.fetch(name).merge(passed) }
+        LibraryCalls.in(text, names, selves, sends, values, about, above).each { |name, passed| found.fetch(name).merge(passed) }
       end
       named.transform_values { |name| found.fetch(name).sort_by(&:to_json) }
+    end
+
+    # The classes that the process holds, each with the ones above it.
+    #: () -> Hash[String, Array[String]]
+    def self.superclasses
+      found = {} #: Hash[String, Array[String]]
+      ObjectSpace.each_object(Class) do |klass|
+        next if klass.singleton_class? || (name = Namespaces::MODULE_NAME.bind_call(klass)).nil?
+
+        found[name] = Module.instance_method(:ancestors).bind_call(klass).grep(Class).filter_map { Namespaces::MODULE_NAME.bind_call(_1) } - [name]
+      end
+      found
     end
 
     # The Ruby files that are neither the app's nor of the bundle: each that
