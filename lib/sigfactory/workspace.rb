@@ -20,6 +20,7 @@ require_relative "interfaces"
 require_relative "late_changes"
 require_relative "ledger"
 require_relative "loaded_files"
+require_relative "steady_results"
 require_relative "inputs"
 require_relative "outline"
 require_relative "reassigned"
@@ -3530,6 +3531,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       end
       decisions = with_void(decisions, methods, opened, called, texts, writer, facts, declared) if ENV["SIGFACTORY_VOID_RESULTS"] == "1" && !plain?
       decisions = with_literals(decisions, methods, opened, texts, &hinted) if check && ENV["SIGFACTORY_LITERAL_RESULTS"] == "1"
+      decisions = steadied(decisions, methods, opened, called, texts, readers, declared, facts) if seen
       marked = write_wanted(writer.files_for(decisions, hypotheses: @hypotheses))
       project.reread_signatures(marked) unless marked.empty?
       # The rounds write files that the end writes back.
@@ -3542,6 +3544,47 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       project.plain_inference(false) if plain?
       project.generic_tails(false)
       project.exact_joins(false)
+    end
+
+    # The decisions with a mark on each result that can be nil and gives the
+    # same value twice (SteadyResults).
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # @rbs readers: Hash[[String, String], String]
+    # @rbs declared: Declarations
+    # @rbs facts: Facts
+    #: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[[String, String], String], Declarations, Facts) -> Results::Decisions
+    def steadied(decisions, methods, results, calls, texts, readers, declared, facts)
+      return decisions if decisions.methods.none? { SteadyResults.nilable?(_1.type) }
+
+      nodes = Hash.new { |all, path| all[path] = Workspace.defs_by_line(texts.fetch(path)) } #: Hash[String, Hash[Integer, Prism::DefNode]]
+      defs = {} #: Hash[String, [String, Prism::DefNode]?]
+      results.each do |row|
+        next unless texts.key?(row.path)
+
+        name = "#{row.owner}#{row.singleton ? "." : "#"}#{row.name}"
+        node = nodes[row.path][row.line]
+        defs[name] = defs.key?(name) || node.nil? ? nil : [row.path, node]
+      end
+      known = Signatures.reader_declarations(facts).first | readers.each_key.map { |owner, name| "#{owner}##{name}" }.to_set |
+              decisions.methods.select { _1.pure && !_1.singleton }.to_set { "#{_1.owner}##{_1.name}" }
+      families = methods.reject(&:singleton).to_h { |method| ["#{method.owner}##{method.name}", method.family.map { |owner| "#{owner}##{method.name}" }] } #: Hash[String, Array[String]]
+      decisions.with(methods: SteadyResults.mark(decisions.methods, defs, calls, known, families))
+    end
+
+    # The defs of a text by the line each starts on; none for a line that
+    # holds two.
+    # @rbs text: String
+    #: (String) -> Hash[Integer, Prism::DefNode]
+    def self.defs_by_line(text)
+      nodes = [Prism.parse(text).value] #: Array[Prism::Node]
+      nodes.each { nodes.concat(_1.compact_child_nodes) }
+      defs = nodes.filter_map { _1 if _1.is_a?(Prism::DefNode) }
+      shared = defs.map { _1.location.start_line }.tally
+      defs.to_h { [_1.location.start_line, _1] }.select { |line, _| shared[line] == 1 }
     end
 
     # What Results says of a result that every hold on its method let
@@ -4153,7 +4196,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
       @hypotheses = found.fetch("hypotheses", []).map(&:to_s)
       Results::Decisions.new(
         methods: found.fetch("methods").map do
-          Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true)
+          Results::Decision.new(owner: _1.fetch("owner"), name: _1.fetch("name"), singleton: _1.fetch("singleton"), type: _1["type"], reason: _1["reason"], pure: _1["pure"] == true, steady: _1["steady"] == true)
         end,
         variables: found.fetch("variables").map { Results::Variable.new(owner: _1.fetch("owner"), name: _1.fetch("name"), type: _1["type"], reason: _1["reason"]) },
         parameters: found.fetch("parameters").map do
@@ -4442,7 +4485,7 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         else each.to_h
         end
       end
-      written = { key: key, methods: decisions.methods.map { |decision| decision.pure ? decision.to_h : decision.to_h.except(:pure) }, variables: decisions.variables.map(&:to_h),
+      written = { key: key, methods: decisions.methods.map { |decision| decision.to_h.reject { |field, value| value == false && %i[pure steady].include?(field) } }, variables: decisions.variables.map(&:to_h),
                   parameters: parameters, hypotheses: @hypotheses } #: Hash[Symbol, untyped]
       written[:interfaces] = decisions.interfaces.map { |each| each.to_h.merge(given: each.given.map(&:to_h), **(Interfaces.any?(each) ? { any: true } : {})) } unless decisions.interfaces.empty?
       text = JSON.pretty_generate(written)

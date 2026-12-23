@@ -193,7 +193,8 @@ module Sigfactory
     # What the pure step decided for a method: its result type, or nil
     # with the reason it stays untyped. pure says that two calls in a row
     # give the same value, as a delegate to a reader gives through a
-    # reader, so Signatures writes it as such.
+    # reader, so Signatures writes it as such. steady says that
+    # SteadyResults read so from the body.
     class Decision < Data
       attr_reader owner(): String
 
@@ -207,12 +208,26 @@ module Sigfactory
 
       attr_reader pure(): bool
 
-      def self.new: (String owner, String name, bool singleton, String? type, String? reason, bool pure) -> instance
-                  | (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool) -> instance
+      attr_reader steady(): bool
 
-      def self.members: () -> [ :owner, :name, :singleton, :type, :reason, :pure ]
+      def self.new: (String owner, String name, bool singleton, String? type, String? reason, bool pure, bool steady) -> instance
+                  | (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, steady: bool) -> instance
 
-      def members: () -> [ :owner, :name, :singleton, :type, :reason, :pure ]
+      def self.members: () -> [ :owner, :name, :singleton, :type, :reason, :pure, :steady ]
+
+      def members: () -> [ :owner, :name, :singleton, :type, :reason, :pure, :steady ]
+    end
+
+    class Decision
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs type: String?
+      # @rbs reason: String?
+      # @rbs pure: bool
+      # @rbs steady: bool
+      # : (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool) -> void
+      def initialize: (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool) -> void
     end
 
     # The same for an instance variable of a class.

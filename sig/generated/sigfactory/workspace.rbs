@@ -1347,6 +1347,25 @@ module Sigfactory
     # : (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[String, String]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
     def rounds: (Project, Facts, Declarations, Array[Outline::Namespace], settled: Array[[ String, String ]]) ?{ (Results::Decisions, bool plain, ?bool hints) -> Array[Diagnostic] } -> Settled
 
+    # The decisions with a mark on each result that can be nil and gives the
+    # same value twice (SteadyResults).
+    # @rbs decisions: Results::Decisions
+    # @rbs methods: Array[Results::Method]
+    # @rbs results: Array[Results::Result]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs texts: Hash[String, String]
+    # @rbs readers: Hash[[String, String], String]
+    # @rbs declared: Declarations
+    # @rbs facts: Facts
+    # : (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[[String, String], String], Declarations, Facts) -> Results::Decisions
+    def steadied: (Results::Decisions, Array[Results::Method], Array[Results::Result], Array[Parameters::Call], Hash[String, String], Hash[[ String, String ], String], Declarations, Facts) -> Results::Decisions
+
+    # The defs of a text by the line each starts on; none for a line that
+    # holds two.
+    # @rbs text: String
+    # : (String) -> Hash[Integer, Prism::DefNode]
+    def self.defs_by_line: (String) -> Hash[Integer, Prism::DefNode]
+
     # What Results says of a result that every hold on its method let
     # through and only its body leaves untyped.
     ENDS_UNTYPED: Regexp

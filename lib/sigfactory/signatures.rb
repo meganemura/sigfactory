@@ -5675,7 +5675,7 @@ module Sigfactory
           shapes = @writer.overloads(@name, method, block)
           shapes = ["#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block}"] if shapes.empty?
           written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"
-          written = Signatures.pure(written) if visibility.empty? && @writer.pure_result?(@name, method)
+          written = Signatures.pure(written) if @writer.pure_result?(@name, method)
           own ? "#{@writer.delegate_link(@name, method)}#{@writer.hypotheses_of(@name, method)}#{written}" : written
         end
       end
@@ -6838,7 +6838,11 @@ module Sigfactory
           # The public methods sigfactory writes untyped for the model go in the
           # interface too, so a module of the model's can call them; RBS takes
           # one in both the class and the interface for a second definition.
-          members, moved = @skeleton.members.partition { !_1.start_with?("def ") || _1.start_with?("def self.", "def initialize:") }
+          # A mark on it says nothing of where it goes.
+          members, moved = @skeleton.members.partition do |member|
+            line = member.delete_prefix("%a{pure} ")
+            !line.start_with?("def ") || line.start_with?("def self.", "def initialize:")
+          end
           # A model that writes its own class method, or an alias by that
           # name, keeps that one.
           own_class = @skeleton.defines?(false, "class") || (kept + record).any? { _1[DECLARED, 1] == "class" || _1.start_with?("private def class:", "alias class ") }

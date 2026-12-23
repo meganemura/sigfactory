@@ -35,6 +35,9 @@ module Sigfactory
     # no other: a call of one is no change of what a reader gives.
     VALUES = Set["::String", "::Symbol", "::Integer", "::Float", "::NilClass", "::TrueClass", "::FalseClass"].freeze #: Set[String]
 
+    # The methods of a String that change it in place.
+    IN_PLACE = %i[<< concat prepend replace insert clear setbyte append_as_bytes []=].to_set.freeze #: Set[Symbol]
+
     # A def that reads a value again: why its result has no type, and the
     # lines that carry a value in it.
     Found = Data.define(
@@ -65,6 +68,30 @@ module Sigfactory
         code.found(defined, raises).each { |line, each| found[[path, line]] = each }
       end
       found
+    end
+
+    # The reads of the steady results (SteadyResults) that the checker took as
+    # not nil after a test, where a node between the two may give another
+    # value. The checker refuses each call on such a read with no mark on the
+    # method, so what cannot be read counts here too: the mark takes away the
+    # refusals that are false for sure and no other. Of a read that is passed
+    # on, or given back, it may have refused nothing, so there only a node
+    # that names the object counts. read_only names the methods that change
+    # nothing.
+    # @rbs texts: Hash[String, String]
+    # @rbs calls: Array[Parameters::Call]
+    # @rbs steady: Set[String]
+    # @rbs read_only: Set[String]
+    #: (Hash[String, String], Array[Parameters::Call], Set[String], Set[String]) -> Array[ChangedReads::Read]
+    def self.unsure(texts, calls, steady, read_only)
+      reading = calls.select { |call| call.reached.any? { steady.include?(_1) } }.to_set(&:path)
+      return [] if reading.empty?
+
+      defined = defined(texts.values)
+      raises = ChangedReads.own_raise?(texts.values)
+      by_place = ChangedReads.places(calls)
+      effects = ChangedReads::Effects.new({}, by_place, steady, Set.new, {})
+      texts.sort.flat_map { |path, text| reading.include?(path) ? Bodies.new(path, text, by_place, steady, read_only, {}, effects).unsure(defined, raises) : [] }
     end
 
     # What the rounds of a run withhold. A def without its type can take the
@@ -289,6 +316,126 @@ module Sigfactory
 
         reached = calls_at(node).flat_map(&:reached)
         !reached.empty? && reached.all? { @pure.include?(_1) || VALUES.include?(_1.split("#").first.to_s) }
+      end
+    end
+
+    # One file's reads of the results that are steady by their bodies.
+    class Bodies < Code
+      # @rbs @object: String?
+
+      # @rbs defined: Set[Symbol]
+      # @rbs raises: bool
+      #: (Set[Symbol], bool) -> Array[ChangedReads::Read]
+      def unsure(defined, raises)
+        @defined = defined
+        @raises = raises
+        # A test in the body of a class, or in no class, narrows too.
+        scopes = [@root, *@parents.keys].grep_v(Prism::StatementsNode).select { SCOPES.include?(_1.class) }
+        scopes.flat_map { |scope| reads_of(body_nodes(scope)) }
+      end
+
+      private
+
+      # Reads of Ruby's own collections that run nothing but their block.
+      LISTS = %i[[] at fetch first last take drop size length empty? any? all? none? one? each each_with_index each_pair each_key each_value reverse_each
+                 map collect flat_map filter_map select filter reject find detect partition reverse compact to_a to_h keys values].to_set.freeze #: Set[Symbol]
+      COLLECTIONS = Set["::Array", "::Hash", "::Range", "::Enumerable", "::Enumerator"].freeze #: Set[String]
+      LITERALS = [Prism::IntegerNode, Prism::StringNode, Prism::SymbolNode].freeze #: Array[singleton(Prism::Node)]
+
+      # What holds code of its own.
+      SCOPES = [Prism::ProgramNode, Prism::DefNode, Prism::ClassNode, Prism::ModuleNode, Prism::SingletonClassNode].freeze #: Array[singleton(Prism::Node)]
+
+      # @rbs nodes: Array[Prism::Node]
+      #: (Array[Prism::Node]) -> Array[ChangedReads::Read]
+      def reads_of(nodes)
+        reads = nodes.filter_map { |node| [node, value(node).to_s] if node.is_a?(Prism::CallNode) && pure_owner(node) && value(node) } #: Array[[Prism::CallNode, String]]
+        reads.filter_map do |node, key|
+          next if !narrowed?(node) || asked?(node)
+
+          # Where the checker says that the receiver has no nil, an earlier
+          # read told it so, by whatever form of a test.
+          told = receiver_of(node)
+          tests = reads.filter_map { |other, same| other if same == key && before?(other, node, node) && (told || test?(other)) }
+          @object = value(node.receiver) unless told
+          test, change = change_after(nodes, key, tests, node)
+          @object = nil
+          next unless test && change
+
+          location = node.location
+          ChangedReads::Read.new(path: @path, line: location.start_line, column: (node.message_loc || location).start_character_column,
+                                 owner: pure_owner(node).to_s, name: node.name.to_s, tested: test.location.start_line,
+                                 changed: change.location.start_line, change: describe(change))
+        end
+      end
+
+      # The last test that a change comes after, with the change. A test that
+      # every way to the read passes answers for the ones before it.
+      # @rbs nodes: Array[Prism::Node]
+      # @rbs key: String
+      # @rbs tests: Array[Prism::CallNode]
+      # @rbs read: Prism::Node
+      #: (Array[Prism::Node], String, Array[Prism::CallNode], Prism::Node) -> [Prism::CallNode, Prism::Node]?
+      def change_after(nodes, key, tests, read)
+        tests.reverse_each do |test|
+          change = change_between(nodes, key, test, read)
+          return [test, change] if change
+          return if test?(test) && arms(test).all? { inside?(read, _1) }
+        end
+        nil
+      end
+
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> bool
+      def receiver_of(node)
+        parent = @parents[node]
+        parent.is_a?(Prism::CallNode) && parent.receiver.equal?(node) && !calls_at(parent).empty?
+      end
+
+      # Whether the read is part of a test, or what a case asks about.
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> bool
+      def test?(node)
+        parent = @parents[node]
+        tested?(node) || ((parent.is_a?(Prism::CaseNode) || parent.is_a?(Prism::CaseMatchNode)) && parent.predicate.equal?(node))
+      end
+
+      # A body reads any variable and any text, so a write of each may change
+      # what it gives.
+      # @rbs node: Prism::Node
+      # @rbs key: String
+      #: (Prism::Node, String) -> bool
+      def may_change?(node, key)
+        case node
+        when Prism::InstanceVariableWriteNode, Prism::InstanceVariableOperatorWriteNode, Prism::InstanceVariableOrWriteNode,
+             Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableTargetNode, Prism::ConstantWriteNode, Prism::ConstantPathWriteNode then true
+        when Prism::CallNode then super && names?(node)
+        else super
+        end
+      end
+
+      # Whether the call is on the object of the read or takes it, where only
+      # such a call counts.
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> bool
+      def names?(node)
+        object = @object or return true
+        value(node.receiver) == object || (node.arguments&.arguments || []).any? { value(_1) == object }
+      end
+
+      # @rbs node: Prism::CallNode
+      #: (Prism::CallNode) -> bool
+      def changes_nothing?(node)
+        return false if IN_PLACE.include?(node.name) || (node.name.end_with?("!") && node.name != :!)
+        return true if super
+        return false if node.block.is_a?(Prism::BlockArgumentNode)
+
+        reached = calls_at(node).flat_map(&:reached)
+        return true if !reached.empty? && reached.all? { @pure.include?(_1) || @read_only.include?(_1) }
+
+        # A list asks its elements nothing where it takes nothing to compare
+        # them with. What its block does is a node of its own.
+        LISTS.include?(node.name) && !@defined.include?(node.name) && !reached.empty? && reached.all? { COLLECTIONS.include?(_1.split("#").first.to_s) } &&
+          (node.arguments&.arguments || []).all? { LITERALS.include?(_1.class) }
       end
     end
   end

@@ -57,6 +57,7 @@ module Sigfactory
     # @rbs @guards: Array[Guards::Guard]?
     # @rbs @queried: Set[String]?
     # @rbs @pure_results: Array[String]?
+    # @rbs @steady_results: Hash[String, bool]?
     # @rbs @decisions: Results::Decisions?
     # @rbs @unanswered: Hash[String, String]
     # @rbs @said_anew: Hash[String, String]
@@ -933,9 +934,12 @@ module Sigfactory
         _, decisions, = write_signatures(project, facts, declared, sources)
       end
       # A method the rounds decide pure, such as a delegate to a reader,
-      # is written pure, and changes nothing.
+      # is written pure, and changes nothing. One that is pure by its body
+      # is not among the readers whose changes ChangedReads names.
       @decisions = decisions
-      @pure_results = decisions.methods.select { _1.pure && _1.type && !_1.singleton }.map { "#{_1.owner}##{_1.name}" }
+      steady, others = decisions.methods.reject(&:singleton).partition(&:steady)
+      @pure_results = others.select { _1.pure && _1.type }.map { "#{_1.owner}##{_1.name}" }
+      @steady_results = steady.to_h { ["#{_1.owner}##{_1.name}", _1.pure] }
       known, self_of, instance_of = Signatures.known(facts, declared, sources, @workspace.contracts)
       project.implementing(known, self_of, instance_of)
       read_templates(project, facts)
@@ -1376,7 +1380,9 @@ module Sigfactory
       files = ruby_texts(project)
       files = files.slice(*paths) unless paths.empty?
       pure, read_only, writes = readers(facts)
-      ChangedReads.of(files, calls_named(project, facts, paths), pure, read_only, writes, keys: Signatures.association_keys(facts)).map(&:diagnostic)
+      calls = calls_named(project, facts, paths)
+      found = ChangedReads.of(files, calls, pure, read_only, writes, keys: Signatures.association_keys(facts))
+      found.concat(RepeatedReads.unsure(files, calls, (@steady_results || {}).filter_map { |name, pure| name if pure }.to_set, read_only)).map(&:diagnostic)
     end
 
     # The checker's calls, where a method of a model's record that a file of
@@ -1426,6 +1432,7 @@ module Sigfactory
         pure << name
         read_only << name
       end
+      read_only.merge((@steady_results || {}).keys)
       # A column writer changes only its column and the belongs_to keyed by
       # it where the app holds the bodies the shipped contract checked.
       writes = {} #: Hash[String, Set[String]]

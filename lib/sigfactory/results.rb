@@ -142,15 +142,29 @@ module Sigfactory
     # What the pure step decided for a method: its result type, or nil
     # with the reason it stays untyped. pure says that two calls in a row
     # give the same value, as a delegate to a reader gives through a
-    # reader, so Signatures writes it as such.
+    # reader, so Signatures writes it as such. steady says that
+    # SteadyResults read so from the body.
     Decision = Data.define(
       :owner, #: String
       :name, #: String
       :singleton, #: bool
       :type, #: String?
       :reason, #: String?
-      :pure #: bool
+      :pure, #: bool
+      :steady #: bool
     )
+
+    class Decision
+      # @rbs owner: String
+      # @rbs name: String
+      # @rbs singleton: bool
+      # @rbs type: String?
+      # @rbs reason: String?
+      # @rbs pure: bool
+      # @rbs steady: bool
+      #: (owner: String, name: String, singleton: bool, type: String?, reason: String?, pure: bool, ?steady: bool) -> void
+      def initialize(owner:, name:, singleton:, type:, reason:, pure:, steady: false) = super
+    end
 
     # The same for an instance variable of a class.
     Variable = Data.define(
@@ -283,7 +297,7 @@ module Sigfactory
         next if method.declared || method.overloaded || (method.name == "initialize" && !method.singleton)
 
         type, reason = verdict(method, read.fetch([method.owner, method.name, method.singleton], []), blocks, readers:, variables: held, unfollowed: reassigned, loose: partial, memos:, writers:, away: turned, selfs:)
-        [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false)]
+        [method, Decision.new(owner: method.owner, name: method.name, singleton: method.singleton, type: type, reason: reason, pure: false, steady: false)]
       end #: Array[[Method, Decision]]
       types = decided.to_h { |pair| [[pair[0].owner, pair[0].name, pair[0].singleton], pair[1].type] } #: Hash[[String, String, bool], String?]
       kept = decided.map do |pair|

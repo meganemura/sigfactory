@@ -12,6 +12,8 @@ module Sigfactory
 
     @decisions: Results::Decisions?
 
+    @steady_results: Hash[String, bool]?
+
     @pure_results: Array[String]?
 
     @queried: Set[String]?
