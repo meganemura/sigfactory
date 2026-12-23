@@ -1,0 +1,8 @@
+forms_way.rb	w0	^(I\ control|G\ control|I\ self\ reset|I\ reset\ by\ to_s|I\ attr_writer\ self|I\ attr_writer\ by\ a\ library)$
+forms_way.rb	w1	^(I\ control|G\ control|I\ def\ writer\ by\ a\ library|I\ hook\ reset\ by\ a\ library|I\ other\ object\ resets|I\ multi\ target)$
+forms_way.rb	w2	^(I\ control|G\ control|I\ for\ target|I\ rescue\ target|I\ or\ write|I\ hash\ default)$
+forms_way.rb	w3	^(I\ control|G\ control|I\ comparison|G\ self\ write|G\ attr_writer\ library|G\ case\ equality)$
+forms_way.rb	w4	^(I\ control|G\ control|G\ splat\ to_a|G\ stale\ local|G\ stale\ by\ and|G\ stale\ ternary)$
+forms_way.rb	w5	^(I\ control|G\ control|G\ stale\ begin|G\ stale\ store\ in\ store|G\ through\ a\ reader|G\ helper\ reads)$
+forms_way.rb	w6	^(I\ control|G\ control|G\ helper\ runs\ first|G\ helper\ given\ it|G\ argument\ first|G\ argument\ first,\ receiver)$
+forms_way.rb	w7	^(I\ control|G\ control|G\ two\ way\ symbol\ key)$

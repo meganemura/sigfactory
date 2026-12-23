@@ -23,3 +23,5 @@ At commit 2d6fb75745c8211b9cac2e0adaa6b29cac87a6c9 all of these are right. `form
 - a def with a name that Active Model or Active Support calls: `validate_each`, `validate`, `attributes`, `as_json`, a subscriber's def
 - `send(@how)` in `to_s`, where a caller elsewhere gives the name
 - a constant that holds an object and has the last name of a class
+
+`forms_way.rb` with `jobs_way.txt`: another writer of the variable runs between the write and the read (a def of the class, an attribute writer, a library, a conversion, a target of `for`, `rescue`, or a multiple assignment), and ways a stale value travels on. At commit be002da882e0a0881b54591b67fb89efc1506072 both controls have a type in every job and no form is wrong.
