@@ -63,11 +63,11 @@ module Sigfactory
     # module.
     MIXES: Array[String]
 
-    # The macros of a controller that run a block on it, and the keys of theirs
-    # that take one.
-    RUNS: Array[String]
+    # The calls on self that run their block there, or on an object of the class
+    # around them, beside IN_PLACE and the callbacks of a controller.
+    HERE: Array[String]
 
-    RUN_KEYS: Array[String]
+    HERE_TOO: Regexp
 
     # Where nothing says which class or module is written around a text.
     UNKNOWN: String
@@ -82,6 +82,9 @@ module Sigfactory
     # The calls of Ruby and Rails, in a def, that run their block where it is
     # written, so its self is the def's.
     IN_PLACE: Array[String]
+
+    # The calls that run a block they are handed as it was written, on its own self.
+    KEEPS_SELF: Array[String]
 
     # The methods of a test's that take the class they are about.
     ABOUT: Array[String]
@@ -155,6 +158,8 @@ module Sigfactory
     @loose: Set[String]
 
     @hooked: bool
+
+    @made: Set[String]
 
     @matchers: Set[Prism::CallNode]
 
@@ -269,6 +274,10 @@ module Sigfactory
     # : (Prism::Node) -> bool
     def renames?: (Prism::Node) -> bool
 
+    # @rbs node: Prism::Node?
+    # : (Prism::Node?) -> String?
+    def spelled: (Prism::Node?) -> String?
+
     # The name and the arguments of a call, or of the one that `send` makes.
     # @rbs node: Prism::CallNode
     # : (Prism::CallNode) -> [String, Array[Prism::Node]]
@@ -279,18 +288,41 @@ module Sigfactory
     # : (Prism::CallNode) -> Hash[String, Prism::Node]
     def keywords: (Prism::CallNode) -> Hash[String, Prism::Node]
 
+    # Whether a call takes keywords that the text does not spell.
+    # @rbs node: Prism::CallNode
+    # : (Prism::CallNode) -> bool
+    def spread?: (Prism::CallNode) -> bool
+
     # @rbs node: Prism::Node?
     # : (Prism::Node?) -> bool
     def itself?: (Prism::Node?) -> bool
 
-    # Whether a call makes a value a method, or gives it to a macro that runs
-    # it on the controller, where the block may be written in another class.
-    # A block that the def takes is read where a caller writes it.
+    # Whether a call makes a method of another one, which holds no block that
+    # the texts show, or of a name such as itself.
     # @rbs node: Prism::CallNode
-    # @rbs scope: Scope
+    # : (Prism::CallNode) -> bool
+    def kept?: (Prism::CallNode) -> bool
+
+    # Whether a call by its name runs its block on the self around it: Ruby's
+    # own and Rails' as far as they are listed, and the app's where each def of
+    # the name only yields. Any other one may keep the block and run it on a
+    # controller later, as `keep { ... }` does for `define_method(:go, &kept)`.
+    # @rbs name: String
     # @rbs own: bool
-    # : (Prism::CallNode, Scope, bool) -> bool
-    def kept?: (Prism::CallNode, Scope, bool) -> bool
+    # : (String, bool) -> bool
+    def here?: (String, bool) -> bool
+
+    # Whether a def only yields to its block, calls it, or hands it to what
+    # does the same.
+    # @rbs node: Prism::DefNode
+    # @rbs seen: Set[String]
+    # : (Prism::DefNode, Set[String]) -> bool
+    def yields?: (Prism::DefNode, Set[String]) -> bool
+
+    # @rbs node: Prism::Node?
+    # @rbs name: Symbol?
+    # : (Prism::Node?, Symbol?) -> bool
+    def read?: (Prism::Node?, Symbol?) -> bool
 
     # @rbs name: Prism::Node
     # : (Prism::Node) -> bool
