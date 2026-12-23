@@ -26,6 +26,14 @@ Let `x` be a required, optional, or keyword parameter of a method that the appli
 The first version of the rule asked for more: that each read of `x` be a call of S, and that no caller pass a nil or an empty literal. The seventh condition took their place, since it asks the checker about the callers that exist.
 A later one wrote each parameter over itself, untyped, at the head of its body, so a body could ask for more than its interface held. Only sigfactory's own check read the bodies so: plain Steep then refused 117 calls that were right in the bodies of three of the applications below, and the step went.
 
+## A parameter that takes any value
+
+S is empty for two kinds of parameters. For one, some way through the body asks something, and other ways do not. For the other, no way asks anything: `def greeting(name) = "Dear #{name},"`.
+`lib/sigfactory/any_value.rb` tells the second kind apart, so that a reader of the untyped list knows where a type is missing.
+It holds only where every read of the parameter, and of each local that may hold it, is one of these: a test, the value given back, a method that every object answers in public, the right side of a comparison whose left side is a value of Ruby's own or a record (where no text of the app defines a comparison), an array or a hash that goes nowhere else, and an argument of a method of the app that takes any value there. Every other read settles nothing: storing it, a library's method, a block or a `yield`, `case` with a class or a computed value, a `super` that names no arguments, `binding`, and an `eval`.
+The claim is about the body alone. What the caller does with a value that the method gives back is the caller's.
+No type is written from it. The RBS says `untyped` as before, and the row in `results.json` has `any`.
+
 ## The overload for the body
 
 Steep and scarp type a parameter in the body as the union of what the method's overloads take, and a call by the first overload its arguments fit.
@@ -74,6 +82,17 @@ With `SIGFACTORY_INTERFACES=1` and types from bodies on, on the same four applic
 
 `sigfactory check` printed the same lines with the switch on and off in each, and plain scarp named an interface in none. At Steep's lowest severity the checkers print `Unknown key ... is given to a record type` for a keyword passed to any method with the parameters `(?)`, which the methods of the interfaces have too. Steep leaves that severity out by default.
 Of the parameters that stay open, 863 have no method that is called on them on every way through the body.
+
+Two later changes, on the three applications that were not altered: an interface stays beside a caller that may pass nil and takes nil too, and the parameters that take any value are counted.
+
+| application | parameters | with an interface | of these counted | takes any value | the rest |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Writebook | 259 | 64 | 62 | 35 | 160 |
+| Lobsters | 426 | 175 | 173 | 50 | 201 |
+| CodeTriage | 181 | 47 | 43 | 27 | 107 |
+| all | 866 | 286 | 278 | 112 | 468 |
+
+`sigfactory check` printed the same lines with the switch on and off in each: 40, 176, and 73.
 
 ## One loaded class
 
