@@ -571,7 +571,7 @@ module Sigfactory
       end
       return "a call of #{sent.name} at #{sent.path}:#{sent.line} names its method at run time, #{left}" if sent
 
-      ran = in_a_string(method, names) || in_part(method, names) || joined(method, names, open: true)
+      ran = through_super(method, names) || in_a_string(method, names) || in_part(method, names) || joined(method, names, open: true)
       return "#{ran}, #{left}" if ran
 
       "no call the checker read reaches it, #{left}" if reaching(method, by_name).empty? && loose(method, by_name).empty?
@@ -865,12 +865,15 @@ module Sigfactory
     # Why a super may hand the method arguments no call of it shows: a def
     # of the name in a prepended module, a class made at run time, or a
     # singleton stands in front of it. What the classes' own defs do is
-    # read from the hierarchy, before the calls.
+    # read from the hierarchy, before the calls. A `new` in front of a class's
+    # own hands initialize its arguments, and a class method is written there
+    # by its bare name.
     # @rbs method: Method
     # @rbs names: Array[Name]
     #: (Method, Array[Name]) -> String?
     def self.through_super(method, names)
-      name = names.find { _1.how == "super" && (_1.name.nil? || _1.name == method.name) } or return
+      asked = [nil, called_as(method), method.name]
+      name = names.find { _1.how == "super" && asked.include?(_1.name) } or return
       "the super at #{name.path}:#{name.line} may hand it other values"
     end
 
