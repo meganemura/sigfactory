@@ -4,6 +4,7 @@
 require "prism"
 require "set"
 require_relative "receivers"
+require_relative "results"
 
 module Sigfactory
   # Which links between the classes and modules a text settles, and which
@@ -19,7 +20,7 @@ module Sigfactory
   # or files.
   module Placed
     # loose: the names of the variables that some code writes on an object
-    # the text does not show, each with a place. mixed: the modules that a
+    # the text does not show, each with the place of every such write. mixed: the modules that a
     # statement mixes in under a name the text does not settle, or in a
     # class statement that may not run or run elsewhere, as written, or nil
     # for any. unsettled: the classes, by full name, whose superclass the
@@ -27,7 +28,7 @@ module Sigfactory
     # writes in a class that only a block opens and no other class shares
     # objects with; the checker names Object as the owner of one.
     Scan = Data.define(
-      :loose, #: Hash[String, String]
+      :loose, #: Hash[String, Array[String]]
       :mixed, #: Array[[String?, String]]
       :unsettled, #: Hash[String, String]
       :apart #: Set[String]
@@ -71,8 +72,9 @@ module Sigfactory
       found = Reader.new(texts, hierarchy, second, booted, known).scan
       # A template writes on its view, but in the block of a call that runs
       # it on another object.
-      written = templates.sort.flat_map { |path, code| handed(code).map { [_1, "a block in #{path}"] } }.to_h #: Hash[String, String]
-      found.with(loose: written.merge(found.loose))
+      loose = found.loose.transform_values(&:dup)
+      templates.sort.each { |path, code| handed(code).each { (loose[_1] ||= []) << "a block in #{path}" } }
+      found.with(loose:)
     end
 
     # The names of the variables that a block of instance_exec and its kind,
@@ -117,17 +119,20 @@ module Sigfactory
       hierarchy.with(parents: hierarchy.parents.except(*scan.unsettled.keys), open: hierarchy.open | open)
     end
 
-    # The variables without a type where a write that the texts do not
-    # place may land on their objects: one in scan.loose, or one of another
-    # class or module where the text settles too little of either of the two.
+    # What a write that the texts do not place does to the variables it may
+    # land on: one in scan.loose, or one of another class or module where the
+    # text settles too little of either of the two. Where the checker gives
+    # the write a plain type, the variable's type takes it in, which holds
+    # wherever the write lands; else the variable has no type.
     # writes are the writes the checker and the outlines show, as the owner,
-    # the variable's name, and a place.
+    # the variable's name, a place, and the type of the value where the
+    # checker gives one.
     # @rbs variables: Array[Results::Variable]
-    # @rbs writes: Array[[String, String, String]]
+    # @rbs writes: Array[[String, String, String, String?]]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs scan: Scan
-    #: (Array[Results::Variable], Array[[String, String, String]], Receivers::Hierarchy, Scan) -> Array[Results::Variable]
-    def self.withdraw(variables, writes, hierarchy, scan)
+    #: (Array[Results::Variable], Array[[String, String, String, String?]], Receivers::Hierarchy, Scan) -> Array[Results::Variable]
+    def self.settle(variables, writes, hierarchy, scan)
       anywhere = {} #: Hash[String, bool]
       loose = lambda do |owner|
         anywhere.fetch(owner) do
@@ -137,16 +142,35 @@ module Sigfactory
       end #: ^(String) -> bool
       by_name = writes.reject { scan.apart.include?(_1[2]) }.group_by { _1[1] }
       variables.map do |row|
-        next row unless row.type
-
+        type = row.type or next row
         owner = row.owner.delete_prefix("::")
-        place = scan.loose[row.name]
-        place ||= by_name.fetch(row.name, []).find { |other, _, _| other != owner && (loose.(other) || loose.(owner)) }&.last
-        next row unless place
+        named = by_name.fetch(row.name, [])
+        found = named.select { |one| one[0] != owner && (loose.(one[0]) || loose.(owner)) }
+        # The checker says nothing of a write in a file it does not read, and
+        # one place holds two writes where a line has two.
+        unread = nil #: String?
+        places = scan.loose.fetch(row.name, [])
+        places.uniq.each do |place|
+          there = named.select { _1[2] == place }
+          if there.size == places.count(place)
+            found |= there
+          else
+            unread ||= place
+          end
+        end
+        place = unread || found.find { !plain?(_1[3]) }&.[](2)
+        next row.with(type: nil, reason: "#{place} writes #{row.name} on an object whose class the text does not settle, so sigfactory leaves it untyped") if place
 
-        row.with(type: nil, reason: "#{place} writes #{row.name} on an object whose class the text does not settle, so sigfactory leaves it untyped")
+        types = found.filter_map { _1[3] }
+        types.empty? ? row : row.with(type: Results.union([type, *types]))
       end
     end
+
+    # Whether a type names classes and nil alone, so it says the same on any
+    # object. self does not, and what a collection holds may change later.
+    # @rbs type: String?
+    #: (String?) -> bool
+    def self.plain?(type) = !type.nil? && Results.arms(type).all? { _1.match?(/\A(?:nil|bool|::[A-Z]\w*(?:::[A-Z]\w*)*)\z/) }
 
     # Whether a full name ends in the name as written.
     # @rbs name: String
@@ -203,9 +227,9 @@ module Sigfactory
         # A class that only stray statements open, all with no superclass and
         # under a name of its own, is a class apart, so its writes stay there.
         apart = ->(stray) { !stray.nil? && !@sure.include?(stray) && !@below.include?(stray) && !@second.include?(stray) && !@second.include?(nil) } #: ^(String?) -> bool
-        loose = {} #: Hash[String, String]
+        loose = {} #: Hash[String, Array[String]]
         away = Set.new #: Set[String]
-        @loose.each { |name, place, stray| apart.(stray) ? away << place : loose[name] ||= place }
+        @loose.each { |name, place, stray| apart.(stray) ? away << place : (loose[name] ||= []) << place }
         Scan.new(loose:, mixed: @mixed.reject { apart.(_1[2]) }.map { [_1[0], _1[1]] }, unsettled: @unsettled, apart: away)
       end
 

@@ -23,7 +23,7 @@ CASES = [
   ["S2b class << c, plain", W.("class << c\n      def poke = @x = \"s\"\n    end\n    c.poke"), WX, "Crate@x"],
   ["S3 a def at the top with a kept block", CR + "end\ndef poke\n  [1].each { @x = \"s\" }\nend\n", "c = Crate.new; c.send(:poke); c.v", "Crate@x"],
   ["S3b a def at the top, plain", CR + "end\ndef poke = @x = \"s\"\n", "c = Crate.new; c.send(:poke); c.v", "Crate@x"],
-  ["S4 class << c body with a kept block", W.("class << c\n      self\n    end\n    d = c\n    class << d\n      [1].each { @x = \"s\" }\n    end"), WX, "Crate@x"],
+  ["S4 class << c body with a kept block", W.("class << c\n      self\n    end\n    d = c\n    class << d\n      [1].each { @x = \"s\" }\n    end"), WX, "Crate#v"],
   ["S5 Kernel def with a kept block", CR + "end\nmodule Kernel\n  def poke\n    [1].each { @x = \"s\" }\n  end\nend\n", PX, "Crate@x"],
   ["S6 a module def with a kept block, extended transitively", CR + "end\nmodule Other\n  def poke\n    [1].each { @x = \"s\" }\n  end\nend\nmodule Keeps\n  include Other\nend\nclass Tin\n  include Keeps\nend\nclass Box\n  def open(c) = c.extend(Keeps)\nend\n", "c = Crate.new; Box.new.open(c); c.poke; c.v", "Crate@x"],
   ["S6b the same, plain", CR + "end\nmodule Other\n  def poke = @x = \"s\"\nend\nmodule Keeps\n  include Other\nend\nclass Tin\n  include Keeps\nend\nclass Box\n  def open(c) = c.extend(Keeps)\nend\n", "c = Crate.new; Box.new.open(c); c.poke; c.v", "Crate@x"],

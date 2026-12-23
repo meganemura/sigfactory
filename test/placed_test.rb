@@ -40,6 +40,21 @@ class PlacedTest < Minitest::Test
     assert_equal ["@x"], scan(CRATE, templates: { "a.erb" => "Crate.instance_exec { @x = 's' }" }).loose.keys
   end
 
+  def test_a_write_with_no_place_adds_its_type_or_takes_the_type_away
+    found = scan("#{CRATE}crate = Crate.new\ndef crate.poke = @x = 's'\n")
+    hierarchy = Receivers.hierarchy(parents: { "Crate" => nil }, modules: Set.new, mixins: {})
+    settled = lambda do |held, writes|
+      row = Sigfactory::Results::Variable.new(owner: "::Crate", name: "@x", type: held, reason: nil)
+      Placed.settle([row], writes.map { ["Crate", "@x", "a.rb:5", _1] }, hierarchy, found).first.type
+    end
+    assert_equal "::Integer | ::String", settled.("::Integer", ["::String"])
+    assert_equal "::Integer | ::String", settled.("::Integer | ::String", ["(::Integer | ::String)"])
+    assert_equal "::Integer | ::String | nil", settled.("::Integer", ["::String | nil"])
+    ["untyped", nil, "self", "::Array[::String]", "top", "::Integer | untyped"].each { assert_nil settled.("::Integer", [_1]), _1.inspect }
+    assert_nil settled.("::Integer", []), "the checker reports no write there"
+    assert_nil settled.("::Integer", ["::String", "::String"]), "the checker reports two where the text has one"
+  end
+
   def test_a_link_that_is_not_settled_is_a_link_to_anything
     hierarchy = Receivers.hierarchy(parents: { "Crate" => nil, "Box" => "Crate" }, modules: Set.new, mixins: {})
     loosened = Placed.loosened(hierarchy, Placed::Scan.new(loose: {}, mixed: [], unsettled: { "Box" => "a.rb:1" }, apart: Set.new), Set.new)

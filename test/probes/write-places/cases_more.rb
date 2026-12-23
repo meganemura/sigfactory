@@ -11,7 +11,7 @@ YX = "c = Crate.new; Lid.new.fill(c); c.v"
 CASES = [
   ["A1 module's second name, static include", CR + "end\n" + MO + "Al = Keeps\nclass Crate\n  include Al\nend\n", EX, "Crate@x"],
   ["A2 module's second name in the nesting", CR + "end\n" + MO + "module Plain\nend\nmodule Yard\n  Plain = ::Keeps\n  class Lid < ::Crate\n    include Plain\n  end\nend\n", "c = Yard::Lid.new; c.store(:x, \"s\"); c.v", "Crate@x"],
-  ["A3 the same, plain write", CR + "end\nmodule Keeps\n  def poke = @x = \"s\"\nend\nclass Tin\n  include Keeps\nend\nAl = Keeps\nclass Crate\n  include Al\nend\n", PX, "Crate@x"],
+  ["A3 the same, plain write", CR + "end\nmodule Keeps\n  def poke = @x = \"s\"\nend\nclass Tin\n  include Keeps\nend\nAl = Keeps\nclass Crate\n  include Al\nend\n", PX, "Crate#v"],
   ["A4 second name, transitive include", CR + "end\n" + MO + "Al = Keeps\nmodule Mid\n  include Al\nend\nclass Crate\n  include Mid\nend\n", EX, "Crate@x"],
   ["A5 second name of the class, plain", CR + "end\nBin = Crate\nclass Bin\n  def poke = @x = \"s\"\nend\n", PX, "Crate@x"],
   ["A6 second name in the nesting of the class, plain", CR + "end\nmodule Yard\n  Crate = ::Crate\n  class Crate\n    def poke = @x = \"s\"\n  end\nend\n", PX, "Crate@x"],

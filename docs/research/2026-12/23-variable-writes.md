@@ -44,8 +44,10 @@ A class statement opens the class of its written name only where the booted appl
 - A module that is mixed in while the code runs, or in a class statement that may not run, brings the modules it includes with it. All of them count for every class.
 - A written name is looked up as Ruby does: through the nesting, then through the ancestors. Where that finds more than one constant, or a text gives the name a value, the link is not settled.
 - A class whose superclass is a call, a variable, or a name not settled may be below any class.
-- A def on one object (`def crate.poke`, `class << crate`), a def at the top of a file, and a block that a template hands to `instance_exec` write on an object the text does not show, so the variable stays `untyped`.
+- A def on one object (`def crate.poke`, `class << crate`), a def at the top of a file, and a block that a template hands to `instance_exec` write on an object the text does not show, so it counts for every class.
 - A class statement in a block or a condition opens a class of its own only where no other class has that name.
+
+A write with no settled place adds its type to each variable it may land on, which holds wherever it lands. Where the checker gives it no type of plain classes, or does not read it, those variables stay `untyped`.
 
 ## A variable of the class itself
 

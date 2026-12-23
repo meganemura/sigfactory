@@ -14,7 +14,7 @@ module Sigfactory
   # or files.
   module Placed
     # loose: the names of the variables that some code writes on an object
-    # the text does not show, each with a place. mixed: the modules that a
+    # the text does not show, each with the place of every such write. mixed: the modules that a
     # statement mixes in under a name the text does not settle, or in a
     # class statement that may not run or run elsewhere, as written, or nil
     # for any. unsettled: the classes, by full name, whose superclass the
@@ -22,7 +22,7 @@ module Sigfactory
     # writes in a class that only a block opens and no other class shares
     # objects with; the checker names Object as the owner of one.
     class Scan < Data
-      attr_reader loose(): Hash[String, String]
+      attr_reader loose(): Hash[String, Array[String]]
 
       attr_reader mixed(): Array[[ String?, String ]]
 
@@ -30,8 +30,8 @@ module Sigfactory
 
       attr_reader apart(): Set[String]
 
-      def self.new: (Hash[String, String] loose, Array[[ String?, String ]] mixed, Hash[String, String] unsettled, Set[String] apart) -> instance
-                  | (loose: Hash[String, String], mixed: Array[[ String?, String ]], unsettled: Hash[String, String], apart: Set[String]) -> instance
+      def self.new: (Hash[String, Array[String]] loose, Array[[ String?, String ]] mixed, Hash[String, String] unsettled, Set[String] apart) -> instance
+                  | (loose: Hash[String, Array[String]], mixed: Array[[ String?, String ]], unsettled: Hash[String, String], apart: Set[String]) -> instance
 
       def self.members: () -> [ :loose, :mixed, :unsettled, :apart ]
 
@@ -102,17 +102,26 @@ module Sigfactory
     # : (Receivers::Hierarchy, Scan, Array[[String?, String]]) -> Receivers::Hierarchy
     def self.loosened: (Receivers::Hierarchy, Scan, Array[[ String?, String ]]) -> Receivers::Hierarchy
 
-    # The variables without a type where a write that the texts do not
-    # place may land on their objects: one in scan.loose, or one of another
-    # class or module where the text settles too little of either of the two.
+    # What a write that the texts do not place does to the variables it may
+    # land on: one in scan.loose, or one of another class or module where the
+    # text settles too little of either of the two. Where the checker gives
+    # the write a plain type, the variable's type takes it in, which holds
+    # wherever the write lands; else the variable has no type.
     # writes are the writes the checker and the outlines show, as the owner,
-    # the variable's name, and a place.
+    # the variable's name, a place, and the type of the value where the
+    # checker gives one.
     # @rbs variables: Array[Results::Variable]
-    # @rbs writes: Array[[String, String, String]]
+    # @rbs writes: Array[[String, String, String, String?]]
     # @rbs hierarchy: Receivers::Hierarchy
     # @rbs scan: Scan
-    # : (Array[Results::Variable], Array[[String, String, String]], Receivers::Hierarchy, Scan) -> Array[Results::Variable]
-    def self.withdraw: (Array[Results::Variable], Array[[ String, String, String ]], Receivers::Hierarchy, Scan) -> Array[Results::Variable]
+    # : (Array[Results::Variable], Array[[String, String, String, String?]], Receivers::Hierarchy, Scan) -> Array[Results::Variable]
+    def self.settle: (Array[Results::Variable], Array[[ String, String, String, String? ]], Receivers::Hierarchy, Scan) -> Array[Results::Variable]
+
+    # Whether a type names classes and nil alone, so it says the same on any
+    # object. self does not, and what a collection holds may change later.
+    # @rbs type: String?
+    # : (String?) -> bool
+    def self.plain?: (String?) -> bool
 
     # Whether a full name ends in the name as written.
     # @rbs name: String
