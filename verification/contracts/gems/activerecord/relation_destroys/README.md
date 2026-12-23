@@ -6,6 +6,8 @@ What `destroy_all` and `destroy_by` give: `customer.orders.where(paid: false).de
 
 The types are the ones the gem ships (`gives`), on a model's relation, its association relation, and the model's own object. Both give an Array of the model's records, the ones the relation loaded. A record whose destroy a callback halted is in it too, so the type says nothing of which rows are gone.
 
+The arguments of `destroy_by` are the ones the gem builds from the model's columns (`registry:`), so a misspelled column is refused.
+
 A collection (`customer.orders.destroy_all`) is left out: its `destroy_all` asks its association, by another body.
 
 ## What it stands on

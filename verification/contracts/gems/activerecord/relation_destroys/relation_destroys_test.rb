@@ -16,7 +16,8 @@ class RelationDestroysTest < Minitest::Test
     receivers = %w[ActiveRecord_Relation ActiveRecord_AssociationRelation <<self]
     assert_equal %w[destroy_all destroy_by].flat_map { |name| receivers.map { "#{_1}##{name}" } }, given.keys
     given.each do |name, member|
-      assert_equal "#{name.end_with?('#destroy_all') ? '()' : '(*untyped args)'} -> ::Array[::%{model}]", member.fetch(:type)
+      assert_equal "#{name.end_with?('#destroy_all') ? '()' : '(?)'} -> ::Array[::%{model}]", member.fetch(:type)
+      assert_equal [("destroy_by" if name.end_with?("#destroy_by"))], [member[:registry]]
       assert_equal name.start_with?("<<self") ? "ActiveRecord::Querying" : "ActiveRecord::Relation", member.fetch(:answered_by)
       assert_equal !name.start_with?("ActiveRecord_Relation"), member.fetch(:by).include?("ActiveRecord::AssociationRelation#exec_queries")
     end

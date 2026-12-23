@@ -3721,6 +3721,12 @@ module Sigfactory
       # : (Symbol) -> Array[String?]
       def query: (Symbol) -> Array[String?]
 
+      # The receiver whose registry methods this one answers: an association
+      # relation answers what a relation answers.
+      # @rbs receiver: Symbol
+      # : (Symbol) -> Symbol
+      def entry_receiver: (Symbol) -> Symbol
+
       # Whether a module that extends the relation may answer the query
       # method on the receiver. A class's query starts from all, which
       # gives the default scope's relation, or the association's while the
@@ -3748,7 +3754,9 @@ module Sigfactory
       # the model, nil for a member whose type is its own. Such a member's
       # type takes untyped parameters, `(?) -> R`, and holds the result R
       # its bodies give; an entry that gives another leaves the method
-      # untyped: the arguments were built for a result nobody read.
+      # untyped: the arguments were built for a result nobody read. An
+      # entry that gives untyped says nothing of the result, so where the
+      # bodies give the list of the model's records, it gives that.
       # @rbs key: String
       # @rbs name: String
       # @rbs receiver: Symbol

@@ -276,7 +276,7 @@
           "gem": "activerecord",
           "path": "lib/active_record/querying.rb",
           "shape": "(*untyped, **untyped)",
-          "type": "(*untyped args) -> ::Array[::%{model}]",
+          "type": "(?) -> ::Array[::%{model}]",
           "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
           "statement": "delegate(*QUERYING_METHODS, to: :all)",
           "reads": null,
@@ -527,7 +527,7 @@
           "gem": "activerecord",
           "path": "lib/active_record/relation.rb",
           "shape": "(*untyped args)",
-          "type": "(*untyped args) -> ::Array[::%{model}]",
+          "type": "(?) -> ::Array[::%{model}]",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -547,7 +547,7 @@
             "ActiveRecord::Relation#instantiate_records",
             "ActiveRecord::AssociationRelation#exec_queries"
           ],
-          "registry": null,
+          "registry": "destroy_by",
           "partial": false,
           "calls": [],
           "closed": false
@@ -754,7 +754,7 @@
           "gem": "activerecord",
           "path": "lib/active_record/relation.rb",
           "shape": "(*untyped args)",
-          "type": "(*untyped args) -> ::Array[::%{model}]",
+          "type": "(?) -> ::Array[::%{model}]",
           "defined_by": null,
           "statement": null,
           "reads": null,
@@ -773,7 +773,7 @@
             "ActiveRecord::Relation#exec_queries",
             "ActiveRecord::Relation#instantiate_records"
           ],
-          "registry": null,
+          "registry": "destroy_by",
           "partial": false,
           "calls": [],
           "closed": false

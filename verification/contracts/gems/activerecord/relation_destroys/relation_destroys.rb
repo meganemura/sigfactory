@@ -47,7 +47,10 @@ module Contracts
     at_run_time "the scope open on the model", free: "a relation or an association relation, whose records are of the model's class either way"
     observed_by "relation_destroys_conformance"
 
-    TYPES = { "destroy_all" => "()", "destroy_by" => "(*untyped args)" }.freeze
+    TYPES = { "destroy_all" => "()", "destroy_by" => "(?)" }.freeze
+    # destroy_by hands its arguments to where, so the gem writes the
+    # overloads that name the model's columns.
+    REGISTRY = { "destroy_by" => "destroy_by" }.freeze
     RECORDS = ["#{RELATION}#records", "#{RELATION}#load", "#{RELATION}#exec_queries", "#{RELATION}#instantiate_records"].freeze
     BY = { "destroy_all" => ["#{RELATION}#destroy_all", *RECORDS],
            "destroy_by" => ["#{RELATION}#destroy_by", "#{RELATION}#destroy_all", "ActiveRecord::QueryMethods#where", "ActiveRecord::SpawnMethods#spawn", *RECORDS] }.freeze
@@ -55,11 +58,11 @@ module Contracts
 
     TYPES.each do |name, takes|
       type = "#{takes} -> ::Array[::%{model}]"
-      gives "%{model}::ActiveRecord_Relation##{name}", type, by: BY.fetch(name), expands: "models", answered_by: RELATION
-      gives "%{model}::ActiveRecord_AssociationRelation##{name}", type, by: [*BY.fetch(name), ASSOCIATED], expands: "models", answered_by: RELATION
+      gives "%{model}::ActiveRecord_Relation##{name}", type, by: BY.fetch(name), expands: "models", answered_by: RELATION, registry: REGISTRY[name]
+      gives "%{model}::ActiveRecord_AssociationRelation##{name}", type, by: [*BY.fetch(name), ASSOCIATED], expands: "models", answered_by: RELATION, registry: REGISTRY[name]
       gives "%{model}::<<self##{name}", type, defined_by: "delegate(*QUERYING_METHODS, to: :all)", shape: "(*untyped, **untyped)",
         by: ["Module#delegate", "ActiveSupport::Delegation::<<self#generate", "ActiveRecord::Scoping::Named::ClassMethods#all", *BY.fetch(name), ASSOCIATED],
-        expands: "models", answered_by: "ActiveRecord::Querying"
+        expands: "models", answered_by: "ActiveRecord::Querying", registry: REGISTRY[name]
     end
 
     def self.write(page)

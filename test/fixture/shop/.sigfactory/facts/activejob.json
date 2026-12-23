@@ -1,6 +1,803 @@
 {
  "gem": "activejob",
  "version": "8.1.4.1",
+ "outside": [
+  {
+   "namespace": {
+    "name": "ActiveJob",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Autoload","ActiveJob::EnqueueAfterTransactionCommit::ActiveJobMethods"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"adapter_name","singleton":true,"visibility":"public","parameters":[["req","adapter"]]},
+     {"name":"deprecator","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"gem_version","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"instrument_enqueue_all","singleton":true,"visibility":"private","parameters":[["req","queue_adapter"],["req","jobs"]]},
+     {"name":"perform_all_later","singleton":true,"visibility":"public","parameters":[["rest","jobs"]]},
+     {"name":"verbose_enqueue_logs","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"verbose_enqueue_logs=","singleton":true,"visibility":"public","parameters":[["req"]]},
+     {"name":"version","singleton":true,"visibility":"public","parameters":[]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::Base",
+    "kind": "class",
+    "superclass": null,
+    "includes": [
+     "ActiveJob::Core",
+     "ActiveJob::QueueAdapter",
+     "ActiveJob::QueueName",
+     "ActiveJob::QueuePriority",
+     "ActiveJob::Enqueuing",
+     "ActiveSupport::Rescuable",
+     "ActiveJob::Execution",
+     "ActiveSupport::Callbacks",
+     "ActiveJob::Callbacks",
+     "ActiveJob::Exceptions",
+     "ActiveJob::Instrumentation",
+     "ActiveJob::Logging",
+     "ActiveJob::ExecutionState",
+     "ActiveRecord::Railties::JobRuntime",
+     "ActiveJob::EnqueueAfterTransactionCommit"
+    ],
+    "extends": [
+     "ActiveJob::Core::ClassMethods",
+     "ActiveJob::QueueAdapter::ClassMethods",
+     "ActiveJob::QueueName::ClassMethods",
+     "ActiveJob::QueuePriority::ClassMethods",
+     "ActiveJob::Enqueuing::ClassMethods",
+     "ActiveSupport::Rescuable::ClassMethods",
+     "ActiveJob::Execution::ClassMethods",
+     "ActiveSupport::Callbacks::ClassMethods",
+     "ActiveSupport::DescendantsTracker",
+     "ActiveJob::Callbacks::ClassMethods",
+     "ActiveJob::Exceptions::ClassMethods"
+    ],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"__callbacks","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"_enqueue_callbacks","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"_perform_callbacks","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"_run_enqueue_callbacks","singleton":false,"visibility":"public","parameters":[["block","block"]]},
+     {"name":"_run_enqueue_callbacks!","singleton":false,"visibility":"public","parameters":[["block","block"]]},
+     {"name":"_run_perform_callbacks","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"_run_perform_callbacks!","singleton":false,"visibility":"public","parameters":[["block","block"]]},
+     {"name":"after_discard_procs","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"after_discard_procs=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"after_discard_procs?","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"logger","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"logger=","singleton":false,"visibility":"public","parameters":[["req","val"]]},
+     {"name":"queue_adapter","singleton":false,"visibility":"public","parameters":[["block","&"]]},
+     {"name":"queue_name_prefix","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"queue_name_prefix=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"queue_name_prefix?","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"rescue_handlers","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"rescue_handlers=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"rescue_handlers?","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"__callbacks","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"__callbacks=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"__class_attr___callbacks","singleton":true,"visibility":"private","parameters":[]},
+     {"name":"__class_attr___callbacks=","singleton":true,"visibility":"private","parameters":[["req","new_value"]]},
+     {"name":"__class_attr__queue_adapter","singleton":true,"visibility":"private","parameters":[]},
+     {"name":"__class_attr__queue_adapter=","singleton":true,"visibility":"private","parameters":[["req","new_value"]]},
+     {"name":"__class_attr__queue_adapter_name","singleton":true,"visibility":"private","parameters":[]},
+     {"name":"__class_attr__queue_adapter_name=","singleton":true,"visibility":"private","parameters":[["req","new_value"]]},
+     {"name":"__class_attr_after_discard_procs","singleton":true,"visibility":"private","parameters":[]},
+     {"name":"__class_attr_after_discard_procs=","singleton":true,"visibility":"private","parameters":[["req","new_value"]]},
+     {"name":"__class_attr_enqueue_after_transaction_commit","singleton":true,"visibility":"private","parameters":[]},
+     {"name":"__class_attr_enqueue_after_transaction_commit=","singleton":true,"visibility":"private","parameters":[["req","new_value"]]},
+     {"name":"__class_attr_log_arguments","singleton":true,"visibility":"private","parameters":[]},
+     {"name":"__class_attr_log_arguments=","singleton":true,"visibility":"private","parameters":[["req","new_value"]]},
+     {"name":"__class_attr_priority","singleton":true,"visibility":"private","parameters":[]},
+     {"name":"__class_attr_priority=","singleton":true,"visibility":"private","parameters":[["req","new_value"]]},
+     {"name":"__class_attr_queue_name","singleton":true,"visibility":"private","parameters":[]},
+     {"name":"__class_attr_queue_name=","singleton":true,"visibility":"private","parameters":[["req","new_value"]]},
+     {"name":"__class_attr_queue_name_delimiter","singleton":true,"visibility":"private","parameters":[]},
+     {"name":"__class_attr_queue_name_delimiter=","singleton":true,"visibility":"private","parameters":[["req","new_value"]]},
+     {"name":"__class_attr_queue_name_prefix","singleton":true,"visibility":"private","parameters":[]},
+     {"name":"__class_attr_queue_name_prefix=","singleton":true,"visibility":"private","parameters":[["req","new_value"]]},
+     {"name":"__class_attr_rescue_handlers","singleton":true,"visibility":"private","parameters":[]},
+     {"name":"__class_attr_rescue_handlers=","singleton":true,"visibility":"private","parameters":[["req","new_value"]]},
+     {"name":"__class_attr_retry_jitter","singleton":true,"visibility":"private","parameters":[]},
+     {"name":"__class_attr_retry_jitter=","singleton":true,"visibility":"private","parameters":[["req","new_value"]]},
+     {"name":"_enqueue_callbacks","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"_enqueue_callbacks=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"_perform_callbacks","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"_perform_callbacks=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"_queue_adapter","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"_queue_adapter=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"_queue_adapter_name","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"_queue_adapter_name=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"after_discard_procs","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"after_discard_procs=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"after_discard_procs?","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"enqueue_after_transaction_commit","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"enqueue_after_transaction_commit=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"log_arguments","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"log_arguments=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"log_arguments?","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"logger","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"logger=","singleton":true,"visibility":"public","parameters":[["req","val"]]},
+     {"name":"priority","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"priority=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"priority?","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"queue_name","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"queue_name=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"queue_name?","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"queue_name_delimiter","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"queue_name_delimiter=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"queue_name_delimiter?","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"queue_name_prefix","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"queue_name_prefix=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"queue_name_prefix?","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"rescue_handlers","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"rescue_handlers=","singleton":true,"visibility":"public","parameters":[["req","value"]]},
+     {"name":"rescue_handlers?","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"retry_jitter","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"retry_jitter=","singleton":true,"visibility":"public","parameters":[["req","value"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::Callbacks",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern","ActiveSupport::Callbacks"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"__callbacks","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"__class_attr___callbacks","singleton":true,"visibility":"private","parameters":[]},
+     {"name":"_execute_callbacks","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"_run_execute_callbacks","singleton":true,"visibility":"public","parameters":[["block","block"]]},
+     {"name":"_run_execute_callbacks!","singleton":true,"visibility":"public","parameters":[["block","block"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::Callbacks::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"after_enqueue","singleton":false,"visibility":"public","parameters":[["rest","filters"],["block","blk"]]},
+     {"name":"after_perform","singleton":false,"visibility":"public","parameters":[["rest","filters"],["block","blk"]]},
+     {"name":"around_enqueue","singleton":false,"visibility":"public","parameters":[["rest","filters"],["block","blk"]]},
+     {"name":"around_perform","singleton":false,"visibility":"public","parameters":[["rest","filters"],["block","blk"]]},
+     {"name":"before_enqueue","singleton":false,"visibility":"public","parameters":[["rest","filters"],["block","blk"]]},
+     {"name":"before_perform","singleton":false,"visibility":"public","parameters":[["rest","filters"],["block","blk"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::ConfiguredJob",
+    "kind": "class",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"initialize","singleton":false,"visibility":"private","parameters":[["req","job_class"],["opt","options"]]},
+     {"name":"perform_later","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]},
+     {"name":"perform_now","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::Core",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"arguments","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"arguments=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"arguments_serialized?","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"deserialize","singleton":false,"visibility":"public","parameters":[["req","job_data"]]},
+     {"name":"deserialize_arguments","singleton":false,"visibility":"private","parameters":[["req","serialized_args"]]},
+     {"name":"deserialize_arguments_if_needed","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"deserialize_time","singleton":false,"visibility":"private","parameters":[["req","time"]]},
+     {"name":"enqueue_error","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"enqueue_error=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"enqueued_at","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"enqueued_at=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"exception_executions","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"exception_executions=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"executions","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"executions=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"initialize","singleton":false,"visibility":"private","parameters":[["rest","arguments"],["keyrest","**"]]},
+     {"name":"job_id","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"job_id=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"locale","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"locale=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"priority=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"provider_job_id","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"provider_job_id=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"queue_name=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"scheduled_at","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"scheduled_at=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"serialize","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"serialize_arguments","singleton":false,"visibility":"private","parameters":[["req","arguments"]]},
+     {"name":"serialize_arguments_if_needed","singleton":false,"visibility":"private","parameters":[["req","arguments"]]},
+     {"name":"serialized_arguments=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"set","singleton":false,"visibility":"public","parameters":[["opt","options"]]},
+     {"name":"successfully_enqueued=","singleton":false,"visibility":"public","parameters":[["req"]]},
+     {"name":"successfully_enqueued?","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"timezone","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"timezone=","singleton":false,"visibility":"public","parameters":[["req"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::Core::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"deserialize","singleton":false,"visibility":"public","parameters":[["req","job_data"]]},
+     {"name":"set","singleton":false,"visibility":"public","parameters":[["opt","options"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::EnqueueAfterTransactionCommit",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"raw_enqueue","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"included","singleton":true,"visibility":"public","parameters":[["req","base"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::EnqueueAfterTransactionCommit::ActiveJobMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [{"name":"perform_all_later","singleton":false,"visibility":"public","parameters":[["rest","jobs"]]}],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::Enqueuing",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"_raw_enqueue","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"enqueue","singleton":false,"visibility":"public","parameters":[["opt","options"]]},
+     {"name":"raw_enqueue","singleton":false,"visibility":"private","parameters":[]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::Enqueuing::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"job_or_instantiate","singleton":false,"visibility":"private","parameters":[["rest","args"],["keyrest","**"],["block","&"]]},
+     {"name":"perform_later","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::Exceptions",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {
+      "name": "determine_delay",
+      "singleton": false,
+      "visibility": "private",
+      "parameters": [["keyreq","seconds_or_duration_or_algorithm"],["keyreq","executions"],["key","jitter"]]
+     },
+     {"name":"determine_jitter_for_delay","singleton":false,"visibility":"private","parameters":[["req","delay"],["req","jitter"]]},
+     {"name":"executions_for","singleton":false,"visibility":"private","parameters":[["req","exceptions"]]},
+     {"name":"retry_job","singleton":false,"visibility":"public","parameters":[["opt","options"]]},
+     {"name":"run_after_discard_procs","singleton":false,"visibility":"private","parameters":[["req","exception"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::Exceptions::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"after_discard","singleton":false,"visibility":"public","parameters":[["block","blk"]]},
+     {"name":"discard_on","singleton":false,"visibility":"public","parameters":[["rest","exceptions"],["key","report"]]},
+     {
+      "name": "retry_on",
+      "singleton": false,
+      "visibility": "public",
+      "parameters": [["rest","exceptions"],["key","wait"],["key","attempts"],["key","queue"],["key","priority"],["key","jitter"],["key","report"]]
+     }
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::Execution",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"_perform_job","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"perform","singleton":false,"visibility":"public","parameters":[["rest","*"]]},
+     {"name":"perform_now","singleton":false,"visibility":"public","parameters":[]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::Execution::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"execute","singleton":false,"visibility":"public","parameters":[["req","job_data"]]},
+     {"name":"perform_now","singleton":false,"visibility":"public","parameters":[["rest","*"],["keyrest","**"],["block","&"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::ExecutionState",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [{"name":"perform_now","singleton":false,"visibility":"public","parameters":[]}],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::Instrumentation",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"_perform_job","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"halted_callback_hook","singleton":false,"visibility":"private","parameters":[["rest","*"]]},
+     {"name":"instrument","singleton":false,"visibility":"public","parameters":[["req","operation"],["opt","payload"],["block","block"]]},
+     {"name":"perform_now","singleton":false,"visibility":"public","parameters":[]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::Logging",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"logger_tagged_by_active_job?","singleton":false,"visibility":"private","parameters":[]},
+     {"name":"perform_now","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"tag_logger","singleton":false,"visibility":"private","parameters":[["rest","tags"],["block","block"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::QueueAdapter",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::QueueAdapter::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": ["QUEUE_ADAPTER_METHODS"],
+    "defined_methods": [
+     {"name":"assign_adapter","singleton":false,"visibility":"private","parameters":[["req","adapter_name"],["req","queue_adapter"]]},
+     {"name":"queue_adapter","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"queue_adapter=","singleton":false,"visibility":"public","parameters":[["req","name_or_adapter"]]},
+     {"name":"queue_adapter?","singleton":false,"visibility":"private","parameters":[["req","object"]]},
+     {"name":"queue_adapter_name","singleton":false,"visibility":"public","parameters":[]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::QueueName",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [{"name":"queue_name","singleton":false,"visibility":"public","parameters":[]}],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::QueueName::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"default_queue_name","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"default_queue_name=","singleton":false,"visibility":"public","parameters":[["req","val"]]},
+     {"name":"queue_as","singleton":false,"visibility":"public","parameters":[["opt","part_name"],["block","block"]]},
+     {"name":"queue_name_from_part","singleton":false,"visibility":"public","parameters":[["req","part_name"]]},
+     {"name":"default_queue_name","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"default_queue_name=","singleton":true,"visibility":"public","parameters":[["req","val"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::QueuePriority",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": ["ActiveSupport::Concern"],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [{"name":"priority","singleton":false,"visibility":"public","parameters":[]}],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
+    "name": "ActiveJob::QueuePriority::ClassMethods",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [
+     {"name":"default_priority","singleton":false,"visibility":"public","parameters":[]},
+     {"name":"default_priority=","singleton":false,"visibility":"public","parameters":[["req","val"]]},
+     {"name":"queue_with_priority","singleton":false,"visibility":"public","parameters":[["opt","priority"],["block","block"]]},
+     {"name":"default_priority","singleton":true,"visibility":"public","parameters":[]},
+     {"name":"default_priority=","singleton":true,"visibility":"public","parameters":[["req","val"]]}
+    ],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  }
+ ],
+ "typed_methods": [
+  {
+   "owner": "ActiveJob::ConfiguredJob",
+   "name": "perform_later",
+   "state": "defined",
+   "path": "lib/active_job/configured_job.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveJob::Core::ClassMethods",
+   "name": "set",
+   "state": "defined",
+   "path": "lib/active_job/core.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveJob::Enqueuing",
+   "name": "enqueue",
+   "state": "defined",
+   "path": "lib/active_job/enqueuing.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveJob::Enqueuing::ClassMethods",
+   "name": "job_or_instantiate",
+   "state": "defined",
+   "path": "lib/active_job/enqueuing.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  },
+  {
+   "owner": "ActiveJob::Enqueuing::ClassMethods",
+   "name": "perform_later",
+   "state": "defined",
+   "path": "lib/active_job/enqueuing.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": []
+  }
+ ],
  "bodies": [
   {
    "path": "lib/active_job/arguments.rb",
@@ -27,6 +824,48 @@
    "path": "lib/active_job/arguments.rb",
    "key": "ActiveJob::Arguments#serialize_argument@0",
    "digest": "4d2e9fb4a31778f8137596cb2fac4ee4a703aca6c49151751635c0cc4816c219",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_job/configured_job.rb",
+   "key": "ActiveJob::ConfiguredJob#initialize@0",
+   "digest": "73927156ccda17cf3cd0b7a83d26996426620a9ce38d1d07ef29b409c173254a",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_job/configured_job.rb",
+   "key": "ActiveJob::ConfiguredJob#perform_later@0",
+   "digest": "05d6436c08c9ca8017a3e3deff498fec6f57787f3797460ab21ebab0b627fa8b",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_job/core.rb",
+   "key": "ActiveJob::Core::ClassMethods#set@0",
+   "digest": "21bbbed7f0eaeff2ec3de52e2c6e77c09f76cd0255026d20df97daa73ef34f51",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_job/enqueuing.rb",
+   "key": "ActiveJob::Enqueuing#enqueue@0",
+   "digest": "845e13e98c785ef6583359b385c7e69888b3168e7a85118890a43b9d71e8ad6e",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_job/enqueuing.rb",
+   "key": "ActiveJob::Enqueuing::ClassMethods#job_or_instantiate@0",
+   "digest": "2d96107dd0669f68b19408ba338db461efea70d4b24196fe0349b55cf91ecfd3",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_job/enqueuing.rb",
+   "key": "ActiveJob::Enqueuing::ClassMethods#perform_later@0",
+   "digest": "c32ab15a00a02d5b10ae7a2bbe09001394b6ec636b9fbed363a0c7e521629d4c",
    "state": "active",
    "detail": null
   },

@@ -4399,6 +4399,27 @@
   },
   {
    "namespace": {
+    "name": "ActiveRecord::Railties::JobRuntime",
+    "kind": "module",
+    "superclass": null,
+    "includes": [],
+    "extends": [],
+    "self_type": null,
+    "constants": [],
+    "defined_methods": [{"name":"instrument","singleton":false,"visibility":"public","parameters":[["req","operation"],["opt","payload"],["block","block"]]}],
+    "record": null,
+    "url_helpers": null,
+    "generated_methods": [],
+    "mailer_actions": [],
+    "mailer_prefixes": [],
+    "prepends": [],
+    "gem_methods": [],
+    "delivered_later": null
+   },
+   "app_methods": []
+  },
+  {
+   "namespace": {
     "name": "ActiveRecord::ReadonlyAttributes",
     "kind": "module",
     "superclass": null,
@@ -6130,6 +6151,17 @@
   },
   {
    "owner": "Comment",
+   "name": "destroy",
+   "state": "defined",
+   "path": "lib/active_record/transactions.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Comment",
    "name": "destroy!",
    "state": "defined",
    "path": "lib/active_record/persistence.rb",
@@ -6204,6 +6236,17 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","attribute"]]
+  },
+  {
+   "owner": "Comment",
+   "name": "touch",
+   "state": "defined",
+   "path": "lib/active_record/no_touching.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"]]
   },
   {
    "owner": "Comment",
@@ -6296,6 +6339,28 @@
   {
    "owner": "Comment::<<self",
    "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Comment::<<self",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Comment::<<self",
+   "name": "destroy_by",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
    "defined_as": "statement",
@@ -6592,6 +6657,17 @@
   },
   {
    "owner": "Comment::<<self",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Comment::<<self",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
@@ -6633,6 +6709,39 @@
    "reads": null,
    "ahead": [],
    "parameters": [["opt","column_name"]]
+  },
+  {
+   "owner": "Comment::ActiveRecord_AssociationRelation",
+   "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Comment::ActiveRecord_AssociationRelation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Comment::ActiveRecord_AssociationRelation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Comment::ActiveRecord_AssociationRelation",
@@ -6989,6 +7098,39 @@
   {
    "owner": "Comment::ActiveRecord_AssociationRelation",
    "name": "unscope",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Comment::ActiveRecord_AssociationRelation",
+   "name": "update_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "Comment::ActiveRecord_AssociationRelation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Comment::ActiveRecord_AssociationRelation",
+   "name": "with_recursive",
    "state": "defined",
    "path": "lib/active_record/relation/query_methods.rb",
    "defined_as": "def",
@@ -7406,6 +7548,28 @@
   },
   {
    "owner": "Comment::ActiveRecord_Associations_CollectionProxy",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Comment::ActiveRecord_Associations_CollectionProxy",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Comment::ActiveRecord_Associations_CollectionProxy",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/associations/collection_proxy.rb",
@@ -7458,6 +7622,28 @@
    "reads": null,
    "ahead": [],
    "parameters": []
+  },
+  {
+   "owner": "Comment::ActiveRecord_Relation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Comment::ActiveRecord_Relation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Comment::ActiveRecord_Relation",
@@ -7843,6 +8029,28 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "Comment::ActiveRecord_Relation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Comment::ActiveRecord_Relation",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Comment::ActiveRecord_Relation",
@@ -7879,6 +8087,17 @@
   },
   {
    "owner": "Coupon",
+   "name": "destroy",
+   "state": "defined",
+   "path": "lib/active_record/transactions.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Coupon",
    "name": "destroy!",
    "state": "defined",
    "path": "lib/active_record/persistence.rb",
@@ -7953,6 +8172,17 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","attribute"]]
+  },
+  {
+   "owner": "Coupon",
+   "name": "touch",
+   "state": "defined",
+   "path": "lib/active_record/no_touching.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"]]
   },
   {
    "owner": "Coupon",
@@ -8045,6 +8275,28 @@
   {
    "owner": "Coupon::<<self",
    "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Coupon::<<self",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Coupon::<<self",
+   "name": "destroy_by",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
    "defined_as": "statement",
@@ -8341,6 +8593,17 @@
   },
   {
    "owner": "Coupon::<<self",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Coupon::<<self",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
@@ -8382,6 +8645,39 @@
    "reads": null,
    "ahead": [],
    "parameters": [["opt","column_name"]]
+  },
+  {
+   "owner": "Coupon::ActiveRecord_AssociationRelation",
+   "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Coupon::ActiveRecord_AssociationRelation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Coupon::ActiveRecord_AssociationRelation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Coupon::ActiveRecord_AssociationRelation",
@@ -8738,6 +9034,39 @@
   {
    "owner": "Coupon::ActiveRecord_AssociationRelation",
    "name": "unscope",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Coupon::ActiveRecord_AssociationRelation",
+   "name": "update_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "Coupon::ActiveRecord_AssociationRelation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Coupon::ActiveRecord_AssociationRelation",
+   "name": "with_recursive",
    "state": "defined",
    "path": "lib/active_record/relation/query_methods.rb",
    "defined_as": "def",
@@ -9155,6 +9484,28 @@
   },
   {
    "owner": "Coupon::ActiveRecord_Associations_CollectionProxy",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Coupon::ActiveRecord_Associations_CollectionProxy",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Coupon::ActiveRecord_Associations_CollectionProxy",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/associations/collection_proxy.rb",
@@ -9207,6 +9558,28 @@
    "reads": null,
    "ahead": [],
    "parameters": []
+  },
+  {
+   "owner": "Coupon::ActiveRecord_Relation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Coupon::ActiveRecord_Relation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Coupon::ActiveRecord_Relation",
@@ -9592,6 +9965,28 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "Coupon::ActiveRecord_Relation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Coupon::ActiveRecord_Relation",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Coupon::ActiveRecord_Relation",
@@ -9628,6 +10023,17 @@
   },
   {
    "owner": "Customer",
+   "name": "destroy",
+   "state": "defined",
+   "path": "lib/active_record/transactions.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Customer",
    "name": "destroy!",
    "state": "defined",
    "path": "lib/active_record/persistence.rb",
@@ -9702,6 +10108,17 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","attribute"]]
+  },
+  {
+   "owner": "Customer",
+   "name": "touch",
+   "state": "defined",
+   "path": "lib/active_record/no_touching.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"]]
   },
   {
    "owner": "Customer",
@@ -9794,6 +10211,28 @@
   {
    "owner": "Customer::<<self",
    "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Customer::<<self",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Customer::<<self",
+   "name": "destroy_by",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
    "defined_as": "statement",
@@ -10090,6 +10529,17 @@
   },
   {
    "owner": "Customer::<<self",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Customer::<<self",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
@@ -10131,6 +10581,39 @@
    "reads": null,
    "ahead": [],
    "parameters": [["opt","column_name"]]
+  },
+  {
+   "owner": "Customer::ActiveRecord_AssociationRelation",
+   "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Customer::ActiveRecord_AssociationRelation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Customer::ActiveRecord_AssociationRelation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Customer::ActiveRecord_AssociationRelation",
@@ -10487,6 +10970,39 @@
   {
    "owner": "Customer::ActiveRecord_AssociationRelation",
    "name": "unscope",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Customer::ActiveRecord_AssociationRelation",
+   "name": "update_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "Customer::ActiveRecord_AssociationRelation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Customer::ActiveRecord_AssociationRelation",
+   "name": "with_recursive",
    "state": "defined",
    "path": "lib/active_record/relation/query_methods.rb",
    "defined_as": "def",
@@ -10904,6 +11420,28 @@
   },
   {
    "owner": "Customer::ActiveRecord_Associations_CollectionProxy",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Customer::ActiveRecord_Associations_CollectionProxy",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Customer::ActiveRecord_Associations_CollectionProxy",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/associations/collection_proxy.rb",
@@ -10956,6 +11494,28 @@
    "reads": null,
    "ahead": [],
    "parameters": []
+  },
+  {
+   "owner": "Customer::ActiveRecord_Relation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Customer::ActiveRecord_Relation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Customer::ActiveRecord_Relation",
@@ -11341,6 +11901,28 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "Customer::ActiveRecord_Relation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Customer::ActiveRecord_Relation",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Customer::ActiveRecord_Relation",
@@ -11377,6 +11959,17 @@
   },
   {
    "owner": "GiftCoupon",
+   "name": "destroy",
+   "state": "defined",
+   "path": "lib/active_record/transactions.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "GiftCoupon",
    "name": "destroy!",
    "state": "defined",
    "path": "lib/active_record/persistence.rb",
@@ -11451,6 +12044,17 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","attribute"]]
+  },
+  {
+   "owner": "GiftCoupon",
+   "name": "touch",
+   "state": "defined",
+   "path": "lib/active_record/no_touching.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"]]
   },
   {
    "owner": "GiftCoupon",
@@ -11543,6 +12147,28 @@
   {
    "owner": "GiftCoupon::<<self",
    "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "GiftCoupon::<<self",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "GiftCoupon::<<self",
+   "name": "destroy_by",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
    "defined_as": "statement",
@@ -11839,6 +12465,17 @@
   },
   {
    "owner": "GiftCoupon::<<self",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "GiftCoupon::<<self",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
@@ -11880,6 +12517,39 @@
    "reads": null,
    "ahead": [],
    "parameters": [["opt","column_name"]]
+  },
+  {
+   "owner": "GiftCoupon::ActiveRecord_AssociationRelation",
+   "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "GiftCoupon::ActiveRecord_AssociationRelation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "GiftCoupon::ActiveRecord_AssociationRelation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "GiftCoupon::ActiveRecord_AssociationRelation",
@@ -12236,6 +12906,39 @@
   {
    "owner": "GiftCoupon::ActiveRecord_AssociationRelation",
    "name": "unscope",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "GiftCoupon::ActiveRecord_AssociationRelation",
+   "name": "update_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "GiftCoupon::ActiveRecord_AssociationRelation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "GiftCoupon::ActiveRecord_AssociationRelation",
+   "name": "with_recursive",
    "state": "defined",
    "path": "lib/active_record/relation/query_methods.rb",
    "defined_as": "def",
@@ -12653,6 +13356,28 @@
   },
   {
    "owner": "GiftCoupon::ActiveRecord_Associations_CollectionProxy",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "GiftCoupon::ActiveRecord_Associations_CollectionProxy",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "GiftCoupon::ActiveRecord_Associations_CollectionProxy",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/associations/collection_proxy.rb",
@@ -12705,6 +13430,28 @@
    "reads": null,
    "ahead": [],
    "parameters": []
+  },
+  {
+   "owner": "GiftCoupon::ActiveRecord_Relation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "GiftCoupon::ActiveRecord_Relation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "GiftCoupon::ActiveRecord_Relation",
@@ -13090,6 +13837,28 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "GiftCoupon::ActiveRecord_Relation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "GiftCoupon::ActiveRecord_Relation",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "GiftCoupon::ActiveRecord_Relation",
@@ -13126,6 +13895,17 @@
   },
   {
    "owner": "LineItem",
+   "name": "destroy",
+   "state": "defined",
+   "path": "lib/active_record/transactions.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "LineItem",
    "name": "destroy!",
    "state": "defined",
    "path": "lib/active_record/persistence.rb",
@@ -13200,6 +13980,17 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","attribute"]]
+  },
+  {
+   "owner": "LineItem",
+   "name": "touch",
+   "state": "defined",
+   "path": "lib/active_record/no_touching.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"]]
   },
   {
    "owner": "LineItem",
@@ -13292,6 +14083,28 @@
   {
    "owner": "LineItem::<<self",
    "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "LineItem::<<self",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "LineItem::<<self",
+   "name": "destroy_by",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
    "defined_as": "statement",
@@ -13588,6 +14401,17 @@
   },
   {
    "owner": "LineItem::<<self",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "LineItem::<<self",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
@@ -13629,6 +14453,39 @@
    "reads": null,
    "ahead": [],
    "parameters": [["opt","column_name"]]
+  },
+  {
+   "owner": "LineItem::ActiveRecord_AssociationRelation",
+   "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "LineItem::ActiveRecord_AssociationRelation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "LineItem::ActiveRecord_AssociationRelation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "LineItem::ActiveRecord_AssociationRelation",
@@ -13985,6 +14842,39 @@
   {
    "owner": "LineItem::ActiveRecord_AssociationRelation",
    "name": "unscope",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "LineItem::ActiveRecord_AssociationRelation",
+   "name": "update_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "LineItem::ActiveRecord_AssociationRelation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "LineItem::ActiveRecord_AssociationRelation",
+   "name": "with_recursive",
    "state": "defined",
    "path": "lib/active_record/relation/query_methods.rb",
    "defined_as": "def",
@@ -14402,6 +15292,28 @@
   },
   {
    "owner": "LineItem::ActiveRecord_Associations_CollectionProxy",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "LineItem::ActiveRecord_Associations_CollectionProxy",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "LineItem::ActiveRecord_Associations_CollectionProxy",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/associations/collection_proxy.rb",
@@ -14454,6 +15366,28 @@
    "reads": null,
    "ahead": [],
    "parameters": []
+  },
+  {
+   "owner": "LineItem::ActiveRecord_Relation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "LineItem::ActiveRecord_Relation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "LineItem::ActiveRecord_Relation",
@@ -14839,6 +15773,28 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "LineItem::ActiveRecord_Relation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "LineItem::ActiveRecord_Relation",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "LineItem::ActiveRecord_Relation",
@@ -14875,6 +15831,17 @@
   },
   {
    "owner": "Order",
+   "name": "destroy",
+   "state": "defined",
+   "path": "lib/active_record/transactions.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Order",
    "name": "destroy!",
    "state": "defined",
    "path": "lib/active_record/persistence.rb",
@@ -14949,6 +15916,17 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","attribute"]]
+  },
+  {
+   "owner": "Order",
+   "name": "touch",
+   "state": "defined",
+   "path": "lib/active_record/no_touching.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"]]
   },
   {
    "owner": "Order",
@@ -15041,6 +16019,28 @@
   {
    "owner": "Order::<<self",
    "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Order::<<self",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Order::<<self",
+   "name": "destroy_by",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
    "defined_as": "statement",
@@ -15337,6 +16337,17 @@
   },
   {
    "owner": "Order::<<self",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Order::<<self",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
@@ -15378,6 +16389,39 @@
    "reads": null,
    "ahead": [],
    "parameters": [["opt","column_name"]]
+  },
+  {
+   "owner": "Order::ActiveRecord_AssociationRelation",
+   "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Order::ActiveRecord_AssociationRelation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Order::ActiveRecord_AssociationRelation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Order::ActiveRecord_AssociationRelation",
@@ -15734,6 +16778,39 @@
   {
    "owner": "Order::ActiveRecord_AssociationRelation",
    "name": "unscope",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Order::ActiveRecord_AssociationRelation",
+   "name": "update_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "Order::ActiveRecord_AssociationRelation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Order::ActiveRecord_AssociationRelation",
+   "name": "with_recursive",
    "state": "defined",
    "path": "lib/active_record/relation/query_methods.rb",
    "defined_as": "def",
@@ -16151,6 +17228,28 @@
   },
   {
    "owner": "Order::ActiveRecord_Associations_CollectionProxy",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Order::ActiveRecord_Associations_CollectionProxy",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Order::ActiveRecord_Associations_CollectionProxy",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/associations/collection_proxy.rb",
@@ -16203,6 +17302,28 @@
    "reads": null,
    "ahead": [],
    "parameters": []
+  },
+  {
+   "owner": "Order::ActiveRecord_Relation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Order::ActiveRecord_Relation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Order::ActiveRecord_Relation",
@@ -16588,6 +17709,28 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "Order::ActiveRecord_Relation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Order::ActiveRecord_Relation",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Order::ActiveRecord_Relation",
@@ -16624,6 +17767,17 @@
   },
   {
    "owner": "Tracking::Scan",
+   "name": "destroy",
+   "state": "defined",
+   "path": "lib/active_record/transactions.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Tracking::Scan",
    "name": "destroy!",
    "state": "defined",
    "path": "lib/active_record/persistence.rb",
@@ -16698,6 +17852,17 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","attribute"]]
+  },
+  {
+   "owner": "Tracking::Scan",
+   "name": "touch",
+   "state": "defined",
+   "path": "lib/active_record/no_touching.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"]]
   },
   {
    "owner": "Tracking::Scan",
@@ -16790,6 +17955,28 @@
   {
    "owner": "Tracking::Scan::<<self",
    "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Tracking::Scan::<<self",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Tracking::Scan::<<self",
+   "name": "destroy_by",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
    "defined_as": "statement",
@@ -17086,6 +18273,17 @@
   },
   {
    "owner": "Tracking::Scan::<<self",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Tracking::Scan::<<self",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
@@ -17127,6 +18325,39 @@
    "reads": null,
    "ahead": [],
    "parameters": [["opt","column_name"]]
+  },
+  {
+   "owner": "Tracking::Scan::ActiveRecord_AssociationRelation",
+   "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Tracking::Scan::ActiveRecord_AssociationRelation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Tracking::Scan::ActiveRecord_AssociationRelation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Tracking::Scan::ActiveRecord_AssociationRelation",
@@ -17483,6 +18714,39 @@
   {
    "owner": "Tracking::Scan::ActiveRecord_AssociationRelation",
    "name": "unscope",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Tracking::Scan::ActiveRecord_AssociationRelation",
+   "name": "update_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "Tracking::Scan::ActiveRecord_AssociationRelation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Tracking::Scan::ActiveRecord_AssociationRelation",
+   "name": "with_recursive",
    "state": "defined",
    "path": "lib/active_record/relation/query_methods.rb",
    "defined_as": "def",
@@ -17900,6 +19164,28 @@
   },
   {
    "owner": "Tracking::Scan::ActiveRecord_Associations_CollectionProxy",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Tracking::Scan::ActiveRecord_Associations_CollectionProxy",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Tracking::Scan::ActiveRecord_Associations_CollectionProxy",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/associations/collection_proxy.rb",
@@ -17952,6 +19238,28 @@
    "reads": null,
    "ahead": [],
    "parameters": []
+  },
+  {
+   "owner": "Tracking::Scan::ActiveRecord_Relation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Tracking::Scan::ActiveRecord_Relation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Tracking::Scan::ActiveRecord_Relation",
@@ -18337,6 +19645,28 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "Tracking::Scan::ActiveRecord_Relation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Tracking::Scan::ActiveRecord_Relation",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Tracking::Scan::ActiveRecord_Relation",
@@ -18373,6 +19703,17 @@
   },
   {
    "owner": "Tracking::Shipment",
+   "name": "destroy",
+   "state": "defined",
+   "path": "lib/active_record/transactions.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Tracking::Shipment",
    "name": "destroy!",
    "state": "defined",
    "path": "lib/active_record/persistence.rb",
@@ -18447,6 +19788,17 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","attribute"]]
+  },
+  {
+   "owner": "Tracking::Shipment",
+   "name": "touch",
+   "state": "defined",
+   "path": "lib/active_record/no_touching.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"]]
   },
   {
    "owner": "Tracking::Shipment",
@@ -18539,6 +19891,28 @@
   {
    "owner": "Tracking::Shipment::<<self",
    "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Tracking::Shipment::<<self",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Tracking::Shipment::<<self",
+   "name": "destroy_by",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
    "defined_as": "statement",
@@ -18835,6 +20209,17 @@
   },
   {
    "owner": "Tracking::Shipment::<<self",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/querying.rb",
+   "defined_as": "statement",
+   "defined_by": "a65334e84bddc221819231ffa9eb37bf7da6b85e1f48b94bfad287c7280097f4",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Tracking::Shipment::<<self",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/querying.rb",
@@ -18876,6 +20261,39 @@
    "reads": null,
    "ahead": [],
    "parameters": [["opt","column_name"]]
+  },
+  {
+   "owner": "Tracking::Shipment::ActiveRecord_AssociationRelation",
+   "name": "delete_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Tracking::Shipment::ActiveRecord_AssociationRelation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Tracking::Shipment::ActiveRecord_AssociationRelation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Tracking::Shipment::ActiveRecord_AssociationRelation",
@@ -19232,6 +20650,39 @@
   {
    "owner": "Tracking::Shipment::ActiveRecord_AssociationRelation",
    "name": "unscope",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Tracking::Shipment::ActiveRecord_AssociationRelation",
+   "name": "update_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "Tracking::Shipment::ActiveRecord_AssociationRelation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Tracking::Shipment::ActiveRecord_AssociationRelation",
+   "name": "with_recursive",
    "state": "defined",
    "path": "lib/active_record/relation/query_methods.rb",
    "defined_as": "def",
@@ -19649,6 +21100,28 @@
   },
   {
    "owner": "Tracking::Shipment::ActiveRecord_Associations_CollectionProxy",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Tracking::Shipment::ActiveRecord_Associations_CollectionProxy",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/associations/collection_proxy.rb",
+   "defined_as": "statement",
+   "defined_by": "9b9dfe23caf18c9ecd263739add8288c6e6e1b343c2485307de08db9394919a5",
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","*"],["keyrest","**"],["block","&"]]
+  },
+  {
+   "owner": "Tracking::Shipment::ActiveRecord_Associations_CollectionProxy",
    "name": "without",
    "state": "defined",
    "path": "lib/active_record/associations/collection_proxy.rb",
@@ -19701,6 +21174,28 @@
    "reads": null,
    "ahead": [],
    "parameters": []
+  },
+  {
+   "owner": "Tracking::Shipment::ActiveRecord_Relation",
+   "name": "destroy_all",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": []
+  },
+  {
+   "owner": "Tracking::Shipment::ActiveRecord_Relation",
+   "name": "destroy_by",
+   "state": "defined",
+   "path": "lib/active_record/relation.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Tracking::Shipment::ActiveRecord_Relation",
@@ -20086,6 +21581,28 @@
    "reads": null,
    "ahead": [],
    "parameters": [["req","updates"]]
+  },
+  {
+   "owner": "Tracking::Shipment::ActiveRecord_Relation",
+   "name": "with",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
+  },
+  {
+   "owner": "Tracking::Shipment::ActiveRecord_Relation",
+   "name": "with_recursive",
+   "state": "defined",
+   "path": "lib/active_record/relation/query_methods.rb",
+   "defined_as": "def",
+   "defined_by": null,
+   "reads": null,
+   "ahead": [],
+   "parameters": [["rest","args"]]
   },
   {
    "owner": "Tracking::Shipment::ActiveRecord_Relation",
@@ -20318,6 +21835,13 @@
    "detail": null
   },
   {
+   "path": "lib/active_record/callbacks.rb",
+   "key": "ActiveRecord::Callbacks#touch@0",
+   "digest": "e85c515eca07e4a77e820eec63e6b2a4864f15949472e5b4c9c079434f2d7b96",
+   "state": "active",
+   "detail": null
+  },
+  {
    "path": "lib/active_record/connection_adapters/abstract/connection_pool.rb",
    "key": "ActiveRecord::ConnectionAdapters::ConnectionPool#with_connection@0",
    "digest": "6884e9bed4f0327f628f133f406d66f6275cfd8469f0682cd8b6393681656930",
@@ -20333,17 +21857,10 @@
   },
   {
    "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
-   "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_delete@0",
-   "digest": "79f30fb7d77d62a8f8dc1915b4839e6b522a8995ef39baa33da623f15403ba6a",
-   "state": "active",
-   "detail": null
-  },
-  {
-   "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
-   "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#exec_update@0",
-   "digest": "1052fb924b99f6877df2de7316724a16ffe2a2de31c10ab8d65f98511c19f51a",
-   "state": "active",
-   "detail": null
+   "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#execute_intent@0",
+   "digest": null,
+   "state": "unwritten",
+   "detail": "the file has no such def"
   },
   {
    "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
@@ -20351,6 +21868,13 @@
    "digest": "07a415c7fbc4b53a51f9873fcdf7e2ebfd6f28359561a1e94d3a44d4d5d8883c",
    "state": "active",
    "detail": null
+  },
+  {
+   "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
+   "key": "ActiveRecord::ConnectionAdapters::DatabaseStatements#perform_sync_attempt@0",
+   "digest": null,
+   "state": "unwritten",
+   "detail": "the file has no such def"
   },
   {
    "path": "lib/active_record/connection_adapters/abstract/database_statements.rb",
@@ -20470,6 +21994,48 @@
    "digest": "bb8491e8618fc028b3cdd2127ac840f8d0912fef92d5423aad4ff794a6205eab",
    "state": "unloaded",
    "detail": "the app cannot load ActiveRecord::ConnectionAdapters::PostgreSQL::SchemaStatements"
+  },
+  {
+   "path": "lib/active_record/connection_adapters/query_intent.rb",
+   "key": "ActiveRecord::ConnectionAdapters::QueryIntent#affected_rows@0",
+   "digest": null,
+   "state": "unwritten",
+   "detail": "the gem has no such file"
+  },
+  {
+   "path": "lib/active_record/connection_adapters/query_intent.rb",
+   "key": "ActiveRecord::ConnectionAdapters::QueryIntent#deliver_result@0",
+   "digest": null,
+   "state": "unwritten",
+   "detail": "the gem has no such file"
+  },
+  {
+   "path": "lib/active_record/connection_adapters/query_intent.rb",
+   "key": "ActiveRecord::ConnectionAdapters::QueryIntent#ensure_result@0",
+   "digest": null,
+   "state": "unwritten",
+   "detail": "the gem has no such file"
+  },
+  {
+   "path": "lib/active_record/connection_adapters/query_intent.rb",
+   "key": "ActiveRecord::ConnectionAdapters::QueryIntent#execute!@0",
+   "digest": null,
+   "state": "unwritten",
+   "detail": "the gem has no such file"
+  },
+  {
+   "path": "lib/active_record/connection_adapters/query_intent.rb",
+   "key": "ActiveRecord::ConnectionAdapters::QueryIntent#run_query!@0",
+   "digest": null,
+   "state": "unwritten",
+   "detail": "the gem has no such file"
+  },
+  {
+   "path": "lib/active_record/connection_adapters/query_intent.rb",
+   "key": "ActiveRecord::ConnectionAdapters::QueryIntent#write_query?@0",
+   "digest": null,
+   "state": "unwritten",
+   "detail": "the gem has no such file"
   },
   {
    "path": "lib/active_record/connection_adapters/sqlite3/database_statements.rb",
@@ -20752,6 +22318,13 @@
    "detail": null
   },
   {
+   "path": "lib/active_record/no_touching.rb",
+   "key": "ActiveRecord::NoTouching#touch@0",
+   "digest": "f4cae6d5d1a24ca9624dd50f52a2b354731876d026ae50eae647b5c768bd5d8b",
+   "state": "active",
+   "detail": null
+  },
+  {
    "path": "lib/active_record/persistence.rb",
    "key": "ActiveRecord::Persistence#create_or_update@0",
    "digest": "00462942451b271d55c77dd22fbc0585abacf2f45a46c7f3a2555f7385dcc184",
@@ -20830,6 +22403,13 @@
   },
   {
    "path": "lib/active_record/persistence.rb",
+   "key": "ActiveRecord::Persistence#touch@0",
+   "digest": "1e9217c1d4a5738b77e16591c425a47692a56ec992fdb9ed5026f9f0e6cf7ec0",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/persistence.rb",
    "key": "ActiveRecord::Persistence#update!@0",
    "digest": "d1a0d6333f9297eb2e41b9d8757757aae62bf66ccf45dad404879a5e1d3afa34",
    "state": "active",
@@ -20888,6 +22468,20 @@
    "path": "lib/active_record/relation.rb",
    "key": "ActiveRecord::Relation#delete_all@0",
    "digest": "88dfb4c86d8fe7a1391f7ca64dedc630f4c4013f8fada110c68b27d0ed56f1f5",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/relation.rb",
+   "key": "ActiveRecord::Relation#destroy_all@0",
+   "digest": "5e98ed4e74f118ed99ff006f324d7107174b3f6fcc9328e967393f15dd2fa2b2",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/relation.rb",
+   "key": "ActiveRecord::Relation#destroy_by@0",
+   "digest": "e5edc5a51e0dc2d1a208d734e16f31ed8e7d10f9e87aa0d35ee58e5fad3e06db",
    "state": "active",
    "detail": null
   },
@@ -21257,6 +22851,20 @@
   },
   {
    "path": "lib/active_record/relation/query_methods.rb",
+   "key": "ActiveRecord::QueryMethods#_with!@0",
+   "digest": null,
+   "state": "unwritten",
+   "detail": "the file has no such def"
+  },
+  {
+   "path": "lib/active_record/relation/query_methods.rb",
+   "key": "ActiveRecord::QueryMethods#_with_recursive!@0",
+   "digest": null,
+   "state": "unwritten",
+   "detail": "the file has no such def"
+  },
+  {
+   "path": "lib/active_record/relation/query_methods.rb",
    "key": "ActiveRecord::QueryMethods#annotate!@0",
    "digest": "879bd738fbf2eda35738fd75a3cb09ade44f785cf78c99e0cdc01437fd9de7b0",
    "state": "active",
@@ -21424,6 +23032,41 @@
    "detail": null
   },
   {
+   "path": "lib/active_record/relation/query_methods.rb",
+   "key": "ActiveRecord::QueryMethods#where@0",
+   "digest": "dae9c9973dcc4c50fd66e69474351046e7a9d520ae00cbf07f6c72a136c7eb86",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/relation/query_methods.rb",
+   "key": "ActiveRecord::QueryMethods#with!@0",
+   "digest": "97cc6c630dea878d1a6b2046ae462d493dc228edffc82377005e19f60762db39",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/relation/query_methods.rb",
+   "key": "ActiveRecord::QueryMethods#with@0",
+   "digest": "ecbdccec6cdc0678dac5ba84455c0ff39aee48a1f7dd16bf501299a4ea0ca91d",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/relation/query_methods.rb",
+   "key": "ActiveRecord::QueryMethods#with_recursive!@0",
+   "digest": "8dee3b80b30ccf0f3ec420582ab58e079dbedfa1588e5b998b53edc26c895871",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/relation/query_methods.rb",
+   "key": "ActiveRecord::QueryMethods#with_recursive@0",
+   "digest": "b2591d1027b0ac8206c4c7fb643726b5d8fefc5391a81a759fef29e876bfc430",
+   "state": "active",
+   "detail": null
+  },
+  {
    "path": "lib/active_record/relation/spawn_methods.rb",
    "key": "ActiveRecord::SpawnMethods#except@0",
    "digest": "e231b22ca3b664aa7aaa4536166042672b93bfe7d2b9ab1bf2a115dc38121ff6",
@@ -21571,6 +23214,13 @@
    "detail": null
   },
   {
+   "path": "lib/active_record/touch_later.rb",
+   "key": "ActiveRecord::TouchLater#touch@0",
+   "digest": "69cbbd91ce6ec22647f7a1b063007b596b13398ee8603b7c1bbf603b2cf32911",
+   "state": "active",
+   "detail": null
+  },
+  {
    "path": "lib/active_record/transactions.rb",
    "key": "ActiveRecord::Transactions#destroy@0",
    "digest": "eb42eae4301a897c2be5b14b18e3178eae2861f435c8cb906f9c4d5dac70e64b",
@@ -21588,6 +23238,13 @@
    "path": "lib/active_record/transactions.rb",
    "key": "ActiveRecord::Transactions#save@0",
    "digest": "04ddc6372853042514824c6539be8f3ce6f857c08d86fbe0da1591a35e8b769a",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_record/transactions.rb",
+   "key": "ActiveRecord::Transactions#touch@0",
+   "digest": "57157491642f7444fa3b1cc8372aa2bceb38eb2e85f22316b68017966ec32092",
    "state": "active",
    "detail": null
   },
