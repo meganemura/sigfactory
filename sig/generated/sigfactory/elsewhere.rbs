@@ -118,6 +118,32 @@ module Sigfactory
     # : (Prism::Node) -> [String, String]?
     def self.ends: (Prism::Node) -> [ String, String ]?
 
+    # The keys under which a macro of Rails takes the name of a method that it
+    # calls with an argument: `rescue_from Lost, with: name`,
+    # `validates :title, with: name`, `has_many :rows, before_add: name`,
+    # `accepts_nested_attributes_for :rows, reject_if: name`. A callback takes
+    # its name in its place, but Rails gives that method no argument.
+    HANDLERS: Array[String]
+
+    # The calls of Capybara that write `with:` for the text of a field.
+    FIELDS: Array[Symbol]
+
+    # The places where a text puts a value that it computes under one of these
+    # keys. Any hash counts, since it may be a macro's options later, and so
+    # does any call, since it may hand them on.
+    # @rbs tree: Prism::Node
+    # : (Prism::Node) -> Array[Prism::Node]
+    def self.handlers: (Prism::Node) -> Array[Prism::Node]
+
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.handler?: (Prism::Node) -> bool
+
+    # Whether a value may be the name of a method that the text does not say.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.names?: (Prism::Node) -> bool
+
     # How many arguments a send hands the method it names, nil where the
     # text does not say.
     # @rbs node: Prism::CallNode

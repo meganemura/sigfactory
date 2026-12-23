@@ -99,6 +99,8 @@ module Sigfactory
 
       @words: Hash[String, Regexp]
 
+      @any: Regexp
+
       @found: Hash[[ String, parameters ], Integer]
 
       # @rbs asked: Hash[String, Array[parameters]]
@@ -112,6 +114,8 @@ module Sigfactory
 
       private
 
+      NONE: Array[untyped]
+
       NOTHING: Passed
 
       # @rbs name: String
@@ -123,9 +127,9 @@ module Sigfactory
       # Reads what one call runs, and returns the names in it that run
       # nothing more.
       # @rbs node: Prism::CallNode
-      # @rbs line: Integer
-      # : (Prism::CallNode, Integer) -> Array[Prism::Node?]
-      def call: (Prism::CallNode, Integer) -> Array[Prism::Node?]
+      # @rbs line: Integer?
+      # : (Prism::CallNode, Integer?) -> Array[Prism::Node?]
+      def call: (Prism::CallNode, Integer?) -> Array[Prism::Node?]
 
       # @rbs node: Prism::Node?
       # : (Prism::Node?) -> String?
@@ -134,9 +138,10 @@ module Sigfactory
       # A string may be the name, or code that a library runs. A piece that
       # is no code alone counts where the name stands as a call does in it.
       # @rbs text: String
-      # @rbs line: Integer
-      # : (String, Integer) -> void
-      def string: (String, Integer) -> void
+      # @rbs node: Prism::Node
+      # @rbs line: Integer?
+      # : (String, Prism::Node, Integer?) -> void
+      def string: (String, Prism::Node, Integer?) -> void
 
       # @rbs arguments: Array[Prism::Node]
       # : (Array[Prism::Node]) -> Passed

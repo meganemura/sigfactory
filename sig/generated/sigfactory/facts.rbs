@@ -883,7 +883,8 @@ module Sigfactory
     # The facts with the outside classes and modules of the test libraries
     # among the outside ones, less the ones the boot read already: the
     # ones the checked code names, and the modules asked about where a
-    # spec group can include them.
+    # spec group can include them. While an app waits for the collection it
+    # names, it holds no class outside it, and none is added.
     # @rbs groups: bool
     # : (groups: bool) -> Facts
     def tested: (groups: bool) -> Facts

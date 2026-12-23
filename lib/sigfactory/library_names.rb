@@ -135,6 +135,7 @@ module Sigfactory
     class Reading
       # @rbs @asked: Hash[String, Array[parameters]]
       # @rbs @words: Hash[String, Regexp]
+      # @rbs @any: Regexp
       # @rbs @found: Hash[[String, parameters], Integer]
 
       # @rbs asked: Hash[String, Array[parameters]]
@@ -142,6 +143,7 @@ module Sigfactory
       def initialize(asked)
         @asked = asked
         @words = asked.keys.to_h { [_1, LibraryNames.word(_1)] }
+        @any = Regexp.union(*@words.values)
         @found = {}
       end
 
@@ -150,25 +152,34 @@ module Sigfactory
       #: (Prism::Node, ?Integer?) -> Hash[[String, parameters], Integer]
       def read(tree, line = nil)
         settled = Set.new.compare_by_identity #: Set[Prism::Node?]
-        # Each node with the name of the method whose body it is in.
-        queue = [[tree, nil]] #: Array[[Prism::Node, String?]]
-        while (node, method = queue.shift)
-          at = line || node.location.start_line
+        # Each node, and beside it the name of the method whose body it is
+        # in. The place is asked where a name counts alone: a library's text
+        # holds many more nodes than that.
+        nodes = [tree] #: Array[Prism::Node]
+        methods = [nil] #: Array[String?]
+        index = 0
+        while (node = nodes[index])
+          method = methods[index]
+          index += 1
           case node
           when Prism::DefNode then method = node.name.to_s
-          when Prism::SuperNode, Prism::ForwardingSuperNode then open(method, at) if method
-          when Prism::CallNode then settled.merge(call(node, at))
-          when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then open(node.read_name.to_s, at, NOTHING)
-          when Prism::SymbolNode then open(node.unescaped, at) unless settled.include?(node)
-          when Prism::StringNode, Prism::XStringNode then string(node.unescaped, at) unless settled.include?(node)
+          when Prism::SuperNode, Prism::ForwardingSuperNode then open(method, line || node.location.start_line) if method
+          when Prism::CallNode then settled.merge(call(node, line))
+          when Prism::CallOperatorWriteNode, Prism::CallOrWriteNode, Prism::CallAndWriteNode then open(node.read_name.to_s, line || node.location.start_line, NOTHING)
+          when Prism::SymbolNode then open(node.unescaped, line || node.location.start_line) if @asked.key?(node.unescaped) && !settled.include?(node)
+          when Prism::StringNode, Prism::XStringNode then string(node.unescaped, node, line) unless settled.include?(node)
           end
-          node.compact_child_nodes.each { queue << [_1, method] }
+          node.compact_child_nodes.each do |part|
+            nodes << part
+            methods << method
+          end
         end
         @found
       end
 
       private
 
+      NONE = Array.new(0).freeze #: Array[untyped]
       NOTHING = Passed.new(count: 0, keywords: [], spread: false, keyword_spread: false) #: Passed
 
       # @rbs name: String
@@ -182,26 +193,27 @@ module Sigfactory
       # Reads what one call runs, and returns the names in it that run
       # nothing more.
       # @rbs node: Prism::CallNode
-      # @rbs line: Integer
-      #: (Prism::CallNode, Integer) -> Array[Prism::Node?]
+      # @rbs line: Integer?
+      #: (Prism::CallNode, Integer?) -> Array[Prism::Node?]
       def call(node, line)
-        arguments = node.arguments&.arguments || [] #: Array[Prism::Node]
+        arguments = node.arguments&.arguments || NONE
         first = arguments.first
-        open(node.name.to_s, line, passed(arguments)) if @asked.key?(node.name.to_s)
-        settled = [] #: Array[Prism::Node?]
+        called = node.name.to_s
+        open(called, line || node.location.start_line, passed(arguments)) if @asked.key?(called)
+        settled = nil #: Array[Prism::Node?]?
         if (name = written(first))
           if ClosedWorld::SENDS.include?(node.name) || ClosedWorld::TRIES.include?(node.name)
-            open(name, line, passed(arguments.drop(1)))
-            settled << first
-          elsif node.name == :respond_to? then settled << first
+            open(name, line || node.location.start_line, passed(arguments.drop(1)))
+            settled = [first]
+          elsif node.name == :respond_to? then settled = [first]
           end
         end
         block = node.block
         if block.is_a?(Prism::BlockArgumentNode) && (name = written(block.expression)) && YIELDING.include?(node.name)
-          [0, 1].each { |count| open(name, line, NOTHING.with(count:)) }
-          settled << block.expression
+          [0, 1].each { |count| open(name, line || node.location.start_line, NOTHING.with(count:)) }
+          settled = [*settled, block.expression]
         end
-        settled
+        settled || NONE
       end
 
       # @rbs node: Prism::Node?
@@ -211,15 +223,17 @@ module Sigfactory
       # A string may be the name, or code that a library runs. A piece that
       # is no code alone counts where the name stands as a call does in it.
       # @rbs text: String
-      # @rbs line: Integer
-      #: (String, Integer) -> void
-      def string(text, line)
-        return open(text, line) if @asked.key?(text)
+      # @rbs node: Prism::Node
+      # @rbs line: Integer?
+      #: (String, Prism::Node, Integer?) -> void
+      def string(text, node, line)
+        return open(text, line || node.location.start_line) if @asked.key?(text)
 
         raw = text.b
-        held = @words.select { |name, word| raw.include?(name.b) && raw.match?(word) }.keys
-        return if held.empty?
+        return unless raw.match?(@any)
 
+        line ||= node.location.start_line
+        held = @words.select { |_, word| raw.match?(word) }.keys
         code = Prism.parse(text)
         return Reading.new(@asked.slice(*held)).read(code.value, line).each { |key, at| @found[key] ||= at } if code.success?
 

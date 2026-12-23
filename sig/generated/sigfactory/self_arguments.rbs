@@ -1,0 +1,31 @@
+# Generated from lib/sigfactory/self_arguments.rb with RBS::Inline
+
+module Sigfactory
+  # The class of the `self` that a method passes on, as `Ledger.note(self)`
+  # does in a method of Order. The checker says `self` there, which names the
+  # caller's own object and is no type for the parameter it goes to. In a def
+  # of a class that object is one of the class, or of a class below it.
+  #
+  # It is pure: the defs of the app's methods in, and for each file, line, and
+  # method name the class that `self` is in every call of the name there, out.
+  # In a module's def, in a def or a block that may run on another object, and
+  # outside of a def, it says nothing.
+  module SelfArguments
+    # @rbs texts: Hash[String, String]
+    # @rbs owners: Hash[[String, Integer], String] -- the type of self in a def of the app, by the def's file and where it starts
+    # @rbs iterators: Array[String] -- the methods that run their block on the self around it
+    # : (Hash[String, String], Hash[[String, Integer], String], Array[String]) -> Hash[[String, Integer, String], String?]
+    def self.of: (Hash[String, String], Hash[[ String, Integer ], String], Array[String]) -> Hash[[ String, Integer, String ], String?]
+
+    # The call with the class in the place of each `self` that it passes.
+    # @rbs call: Parameters::Call
+    # @rbs type: String?
+    # : (Parameters::Call, String?) -> Parameters::Call
+    def self.named: (Parameters::Call, String?) -> Parameters::Call
+
+    # @rbs given: String
+    # @rbs type: String
+    # : (String, String) -> String
+    def self.in_place: (String, String) -> String
+  end
+end

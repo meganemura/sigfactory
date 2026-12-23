@@ -11,6 +11,7 @@ require_relative "elsewhere"
 require_relative "facts"
 require_relative "captured_self"
 require_relative "results"
+require_relative "placed_arguments"
 require_relative "ruby_calls"
 require_relative "settled_sends"
 
@@ -50,8 +51,25 @@ module Sigfactory
       :reached, #: Array[String]
       :arguments, #: Array[[String, String]]
       :keywords, #: Hash[String, String]
-      :spread #: String?
+      :spread, #: String?
+      :placed #: PlacedArguments::Placed?
     )
+
+    class Call
+      # @rbs path: String
+      # @rbs line: Integer
+      # @rbs name: String
+      # @rbs kind: String
+      # @rbs receiver: String?
+      # @rbs receiver_type: String?
+      # @rbs reached: Array[String]
+      # @rbs arguments: Array[[String, String]]
+      # @rbs keywords: Hash[String, String]
+      # @rbs spread: String?
+      # @rbs placed: PlacedArguments::Placed? -- what a splat leaves in its place, nil where that is not known
+      #: (path: String, line: Integer, name: String, kind: String, receiver: String?, receiver_type: String?, reached: Array[String], arguments: Array[[String, String]], keywords: Hash[String, String], spread: String?, ?placed: PlacedArguments::Placed?) -> void
+      def initialize(path:, line:, name:, kind:, receiver:, receiver_type:, reached:, arguments:, keywords:, spread:, placed: nil) = super
+    end
 
     # The methods a typed call reached. The checkers write the places of a
     # tuple and the keys of a record as methods of their own and name no
@@ -121,6 +139,10 @@ module Sigfactory
     # passes a call of the model class method name to that method, so a
     # call that reaches one of them reaches the method too. above holds the
     # superclasses and modules the callers' instances also run code of.
+    # unfollowed gives, by the kind of a rest (`rest`, `keyrest`), why the
+    # body may change the list of values or hand it on whole (Rests), nil
+    # where it does neither: a type of each value then says nothing of what
+    # the body reads.
     Method = Data.define(
       :owner, #: String
       :name, #: String
@@ -128,7 +150,8 @@ module Sigfactory
       :callers, #: Array[String]
       :open, #: String?
       :forwarders, #: Array[String]
-      :above #: Array[String]
+      :above, #: Array[String]
+      :unfollowed #: Hash[String, String]
     )
 
     class Method
@@ -139,8 +162,9 @@ module Sigfactory
       # @rbs open: String?
       # @rbs forwarders: Array[String]
       # @rbs above: Array[String]
-      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String]) -> void
-      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: [], above: []) = super
+      # @rbs unfollowed: Hash[String, String]
+      #: (owner: String, name: String, parameters: Array[Facts::Parameter], callers: Array[String], open: String?, ?forwarders: Array[String], ?above: Array[String], ?unfollowed: Hash[String, String]) -> void
+      def initialize(owner:, name:, parameters:, callers:, open:, forwarders: [], above: [], unfollowed: {}) = super
     end
 
     # Where a node is written: the kind of the body around it, and the def
@@ -192,7 +216,8 @@ module Sigfactory
                    map map! collect flat_map filter_map select select! filter filter! reject reject! partition group_by index_by
                    find detect find_index index rindex any? all? none? one? count sum inject reduce min_by max_by minmax_by sort sort_by
                    sort_by! uniq zip to_h to_set transform_values transform_values! transform_keys delete_if keep_if take_while
-                   drop_while chunk_while slice_when times upto downto step loop tap then fetch].freeze #: Array[String]
+                   drop_while chunk_while slice_when times upto downto step loop tap then fetch
+                   find_each find_in_batches in_batches].freeze #: Array[String]
 
     # The classes whose methods every object runs, and the top of a file,
     # where a def is a method of Object.
@@ -204,9 +229,17 @@ module Sigfactory
     # The types of a receiver that may be an instance of any class.
     ANY = %w[untyped top ::Object ::BasicObject ::Kernel].freeze #: Array[String]
 
-    # The kinds of parameters a type is written for. A rest, a keyword
-    # rest, and a block stay untyped.
-    TYPED_KINDS = %w[req opt keyreq key].freeze #: Array[String]
+    # The kinds of parameters a type is written for: a block stays untyped.
+    # The type of a rest is the type of each value in it.
+    TYPED_KINDS = %w[req opt keyreq key rest keyrest].freeze #: Array[String]
+
+    # The kinds that hold any number of values.
+    RESTS = %w[rest keyrest].freeze #: Array[String]
+
+    # A type with a list or a hash in it. The body reads each value of a rest
+    # under the name that a block gives it, and a change of the value by that
+    # name is not followed back to the call.
+    CHANGEABLE = /::(?:Array|Hash|Set)\b|\A[\[{]|\| [\[{]/ #: Regexp
 
     # The decisions for the parameters of the methods.
     # @rbs methods: Array[Method]
@@ -622,7 +655,7 @@ module Sigfactory
       relay = names.find { _1.how == "relay" }
       return "a dispatch at #{relay.path}:#{relay.line} can forward another method name, #{left}" if relay
 
-      if RubyCalls.may_call?(method.name)
+      if RubyCalls.may_run?(method.name, method.parameters.map(&:kind))
         return "Ruby itself may call a method named #{method.name}, private or not, #{left}"
       end
 
@@ -841,17 +874,17 @@ module Sigfactory
       # The checker holds a default to the type, whether a call leaves the
       # parameter out or not.
       passed = typed.to_h { [_1.name.to_s, [defaults.fetch([method.owner, method.name, _1.name.to_s], nil)].compact] } #: Hash[String, Array[String]]
-      refused = {} #: Hash[String, String]
+      refused = typed.filter_map do |parameter|
+        why = method.unfollowed[parameter.kind] and [parameter.name.to_s, "#{why}, #{left}"]
+      end.to_h #: Hash[String, String]
       sure = calls.to_set(&:object_id)
       known = {} #: Hash[String, Array[String]]
       (calls.sort_by { [_1.path, _1.line] } + loose.sort_by { [_1.path, _1.line] }).each do |call|
         place = "#{call.path}:#{call.line}"
-        if call.spread
-          typed.each { refused[_1.name.to_s] ||= "the call at #{place} passes #{call.spread}, which sigfactory does not match to parameters, #{left}" }
-          next
-        end
-        matched = match(method.parameters, call)
-        unless matched
+        matched = call.spread ? in_place(method.parameters, call) : match(method.parameters, call)
+        if call.spread && matched
+          typed.each { |each| refused[each.name.to_s] ||= "the call at #{place} passes #{call.spread}, which sigfactory does not match to parameters, #{left}" unless matched.key?(each.name.to_s) }
+        elsif matched.nil?
           typed.each { refused[_1.name.to_s] ||= "the arguments of the call at #{place} do not match its parameters, #{left}" }
           next
         end
@@ -862,11 +895,22 @@ module Sigfactory
         # stays untyped rather than take a nil it may never get. A type is
         # matched to the argument by its text, which can only refuse more.
         held = call.arguments.filter_map { _2 if public && _1 == "ivar" && Results.arms(_2).include?("nil") }
+        more = beyond(method.parameters, call)
+        given = [] #: Array[[String, String?]]
         typed.each do |parameter|
           name = parameter.name.to_s
-          type = matched[name] || defaults.fetch([method.owner, method.name, name], nil)
+          if RESTS.include?(parameter.kind)
+            more.fetch(parameter.kind).each { given << [name, _1] }
+          elsif matched.key?(name)
+            given << [name, matched[name] || defaults.fetch([method.owner, method.name, name], nil)]
+          end
+        end
+        lists = typed.select { RESTS.include?(_1.kind) }.map { _1.name.to_s }
+        given.each do |name, type|
           if type.nil?
             refused[name] ||= "the call at #{place} leaves it to its default, #{left}"
+          elsif lists.include?(name) && type.match?(CHANGEABLE)
+            refused[name] ||= "the value passed at #{place} is a list or a hash, which the body may change, #{left}"
           elsif held.include?(type)
             refused[name] ||= "the value passed at #{place} is an instance variable that may be nil there, and a guard may hold it, which sigfactory notes only after the rounds, #{left}"
           elsif (refusal = Results.unwritten(type))
@@ -893,9 +937,36 @@ module Sigfactory
       typed.map do |parameter|
         name = parameter.name.to_s
         next [name, [nil, refused[name]]] if refused.key?(name)
+        next [name, [nil, "no call that sigfactory reads passes a value to it, #{left}"]] if RESTS.include?(parameter.kind) && passed.fetch(name).empty?
 
-        [name, Results.typed(Results.union(passed.fetch(name)), "its type", ", #{left}")]
+        type = Results.union(passed.fetch(name))
+        # Each value has its own place in the list, and the body may read each
+        # by its place. A type of all of them together would refuse that body.
+        next [name, [nil, "its calls pass values of several classes (#{type}), and each may have its own place, #{left}"]] if RESTS.include?(parameter.kind) && Results.arms(type.to_s).size > 1
+
+        [name, Results.typed(type, "its type", ", #{left}")]
       end
+    end
+
+    # The types that a call with a splat surely passes, by the parameter:
+    # those in front of every splat, and the keywords behind the last one.
+    # Where only keywords are splatted into a method that takes keywords,
+    # each plain argument has its place.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    #: (Array[Facts::Parameter], Call) -> Hash[String, String?]
+    def self.in_place(parameters, call)
+      placed = call.placed or return {}
+
+      keyed = parameters.any? { %w[key keyreq keyrest].include?(_1.kind) }
+      found = if placed.moving || !keyed
+                parameters.take_while { _1.kind == "req" }.first(placed.count).zip(call.arguments).to_h { |parameter, given| [parameter.name.to_s, given&.last] }
+              else
+                match(parameters.reject { %w[key keyreq].include?(_1.kind) }, call.with(keywords: {})) || {}
+              end #: Hash[String, String?]
+      named = parameters.select { %w[key keyreq].include?(_1.kind) }.map { _1.name.to_s }
+      (placed.keywords & named).each { found[_1] = call.keywords[_1] }
+      found
     end
 
     # The type each typed parameter gets from the call, nil for one the
@@ -928,6 +999,19 @@ module Sigfactory
       found
     end
 
+    # The types of the values that a call which fits the parameters passes
+    # beyond the ones with a name, by the kind of the rest that takes them.
+    # @rbs parameters: Array[Facts::Parameter]
+    # @rbs call: Call
+    #: (Array[Facts::Parameter], Call) -> Hash[String, Array[String]]
+    def self.beyond(parameters, call)
+      ahead = parameters.take_while { _1.kind != "rest" }.count { %w[req opt].include?(_1.kind) }
+      behind = parameters.drop_while { _1.kind != "rest" }.count { _1.kind == "req" }
+      named = parameters.select { %w[keyreq key].include?(_1.kind) }.map { _1.name.to_s }
+      given = call.arguments.map(&:last)
+      { "rest" => given[ahead...(given.size - behind)] || [], "keyrest" => call.keywords.except(*named).values.compact }
+    end
+
     # The names with the ones that the texts settle in their place: what each
     # caller writes for a send, and what the code of a string calls once the
     # callers' names stand in it. A send on another receiver is no name of
@@ -956,8 +1040,11 @@ module Sigfactory
     #: (String, String) -> Array[Name]
     def self.names_in(path, text)
       found = [] #: Array[Name]
-      walk(Prism.parse(text).value, [], path, found, false, nil, Frame.new(kind: "loose", name: nil))
-      found
+      tree = Prism.parse(text).value
+      walk(tree, [], path, found, false, nil, Frame.new(kind: "loose", name: nil))
+      # The macro that takes the name may stand in any class, since a hash or
+      # a call can hand it on.
+      found + Elsewhere.handlers(tree).map { Name.new(path: path, line: _1.location.start_line, owner: nil, name: nil, how: "loose", passes: nil, around: []) }
     end
 
     # A literal chain ending at an ordinary selector already contributes
@@ -996,12 +1083,22 @@ module Sigfactory
         inner = nesting + [node.constant_path.slice.delete_prefix("::")]
         above = node.is_a?(Prism::ClassNode) ? node.superclass : nil
         plain = above.nil? || above.is_a?(Prism::ConstantReadNode) || above.is_a?(Prism::ConstantPathNode) || record?(above)
-        kind = node.is_a?(Prism::ModuleNode) ? "module" : (plain ? "class" : "loose")
+        kind = node.is_a?(Prism::ModuleNode) ? (concern?(node) ? "concern" : "module") : (plain ? "class" : "loose")
         node.compact_child_nodes.each { walk(_1, inner, path, found, false, nil, Frame.new(kind: kind, name: nil)) }
         return
       when Prism::SingletonClassNode
         node.compact_child_nodes.each { walk(_1, nesting, path, found, false, blocked, Frame.new(kind: "loose", name: nil)) }
         return
+      when Prism::ConstantWriteNode
+        # `Line = Data.define(:sku) do` runs its block on the class it
+        # makes, as the body of a class statement does (Outline).
+        value = node.value
+        if !blocked && frame.name.nil? && value.is_a?(Prism::CallNode) && record?(value) && (body = value.block).is_a?(Prism::BlockNode) &&
+           (value.arguments&.arguments || []).all?(Prism::SymbolNode)
+          value.arguments&.then { walk(_1, nesting, path, found, false, nil, frame) }
+          walk(body, nesting + [node.name.to_s], path, found, false, nil, Frame.new(kind: "class", name: nil))
+          return
+        end
       when Prism::AssocNode
         # `render inline: "<%= label(1) %>"` runs a template that no file
         # holds. The key counts in any hash, which a call may take later.
@@ -1041,7 +1138,7 @@ module Sigfactory
           end
         end
         own = node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode)
-        # An enumerator, a second name, and a handler run the method that a
+        # An enumerator and a second name run the method that a
         # later argument names, with what the text does not say.
         found << Name.new(path: path, line: node.location.start_line, owner: owner, name: nil, how: "dynamic", passes: nil, around: []) if own && names_later?(node)
         note = ->(name, how) { found << Name.new(path: path, line: node.location.start_line, owner: owner, name: name, how: how, passes: nil, around: []) }
@@ -1052,6 +1149,12 @@ module Sigfactory
         taken = (blocked || []) | [ITERATORS.include?(node.name.to_s) ? node.name.to_s : ANY_CALL]
         hushed = VISIBILITY.include?(node.name.to_s) && node.receiver.nil?
         (given_names(node) & ITERATORS).each { note.(_1, "defines") }
+        # Active Support runs the block of a concern's `class_methods do` on
+        # the module ClassMethods, whose methods the classes answer.
+        if node.name == :class_methods && frame.kind == "concern" && frame.name.nil? && !blocked && node.receiver.nil? && node.arguments.nil? && (body = node.block).is_a?(Prism::BlockNode)
+          walk(body, nesting + ["ClassMethods"], path, found, false, nil, Frame.new(kind: "module", name: nil))
+          return
+        end
         node.compact_child_nodes.each do |part|
           block = part.is_a?(Prism::BlockNode)
           walk(part, nesting, path, found, hushed && part.equal?(node.arguments), block ? taken : blocked, block ? block_frame(node, frame) : frame)
@@ -1179,12 +1282,8 @@ module Sigfactory
       given = node.arguments&.arguments || [] #: Array[Prism::Node]
       plain = ->(part) { part.is_a?(Prism::SymbolNode) || part.is_a?(Prism::StringNode) } #: ^(Prism::Node?) -> bool
       return given.any? && !plain.(given.first) if ComputedNames::ENUMERATORS.include?(node.name)
-      return given.any? && !plain.(given[1]) if node.name == :alias_method
-      return false unless node.name == :rescue_from
 
-      last = given.last
-      handler = last.elements.find { _1.is_a?(Prism::AssocNode) && _1.key.slice == "with:" } if last.is_a?(Prism::KeywordHashNode)
-      handler.is_a?(Prism::AssocNode) && !plain.(handler.value) && !handler.value.is_a?(Prism::LambdaNode)
+      node.name == :alias_method && given.any? && !plain.(given[1])
     end
 
     # The names of the methods that a write through a reader calls.
@@ -1211,6 +1310,16 @@ module Sigfactory
         return Frame.new(kind: "loose", name: literal)
       end
       frame.name ? frame : Frame.new(kind: record?(call) ? "class" : "loose", name: nil)
+    end
+
+    # Whether the module's body extends Active Support's Concern.
+    # @rbs node: Prism::ModuleNode
+    #: (Prism::ModuleNode) -> bool
+    def self.concern?(node)
+      body = node.body
+      body.is_a?(Prism::StatementsNode) && body.body.any? do |line|
+        line.is_a?(Prism::CallNode) && line.name == :extend && line.receiver.nil? && (line.arguments&.arguments || []).any? { _1.slice.delete_prefix("::") == "ActiveSupport::Concern" }
+      end
     end
 
     # Whether the node makes a class of Ruby's own Data or Struct. A super

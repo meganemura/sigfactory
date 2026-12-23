@@ -140,6 +140,55 @@ module Sigfactory
       [head, tail] unless TAKES.any? { |name| ends?([head, tail], name.to_s) }
     end
 
+    # The keys under which a macro of Rails takes the name of a method that it
+    # calls with an argument: `rescue_from Lost, with: name`,
+    # `validates :title, with: name`, `has_many :rows, before_add: name`,
+    # `accepts_nested_attributes_for :rows, reject_if: name`. A callback takes
+    # its name in its place, but Rails gives that method no argument.
+    HANDLERS = %w[with before_add after_add before_remove after_remove reject_if constructor converter].freeze #: Array[String]
+
+    # The calls of Capybara that write `with:` for the text of a field.
+    FIELDS = %i[fill_in fill_in_rich_text_area has_field? has_no_field? have_field assert_field assert_no_field find_field].freeze #: Array[Symbol]
+
+    # The places where a text puts a value that it computes under one of these
+    # keys. Any hash counts, since it may be a macro's options later, and so
+    # does any call, since it may hand them on.
+    # @rbs tree: Prism::Node
+    #: (Prism::Node) -> Array[Prism::Node]
+    def self.handlers(tree)
+      found = [] #: Array[Prism::Node]
+      nodes = [[tree, false]] #: Array[[Prism::Node, bool]]
+      nodes.each do |node, text|
+        inside = case node
+                 when Prism::KeywordHashNode, Prism::HashNode, Prism::ArgumentsNode then text
+                 when Prism::CallNode
+                   found << node if %i[[]= store].include?(node.name) && node.arguments&.arguments&.then { |given| given.size == 2 && handler?(given.fetch(0)) && names?(given.fetch(1)) }
+                   FIELDS.include?(node.name)
+                 when Prism::AssocNode
+                   found << node if !text && handler?(node.key) && names?(node.value)
+                   # `format: { with: PATTERN }` holds a pattern.
+                   node.key.is_a?(Prism::SymbolNode) && (_ = node.key).unescaped == "format"
+                 else false
+                 end #: bool
+        node.compact_child_nodes.each { nodes << [_1, inside] }
+      end
+      found
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.handler?(node) = (node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode)) && HANDLERS.include?(node.unescaped)
+    private_class_method :handler?
+
+    # Whether a value may be the name of a method that the text does not say.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.names?(node)
+      [Prism::SymbolNode, Prism::StringNode, Prism::LambdaNode, Prism::RegularExpressionNode, Prism::InterpolatedRegularExpressionNode,
+       Prism::TrueNode, Prism::FalseNode, Prism::NilNode, Prism::IntegerNode, Prism::FloatNode].none? { node.is_a?(_1) }
+    end
+    private_class_method :names?
+
     # How many arguments a send hands the method it names, nil where the
     # text does not say.
     # @rbs node: Prism::CallNode
@@ -327,6 +376,8 @@ module Sigfactory
       # by a name the text does not give.
       by_value = ComputedNames.new(Set.new, Set.new).places(root).first
       @private_calls[nil] ||= "#{path}:#{by_value.first.location.start_line}" if by_value
+      handler = Elsewhere.handlers(root).first
+      @private_calls[nil] ||= "#{path}:#{handler.location.start_line}" if handler
       left = [root] #: Array[Prism::Node]
       while (node = left.pop)
         left.concat(node.compact_child_nodes)

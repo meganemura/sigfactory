@@ -111,7 +111,7 @@ RBS
       assert_equal 0, status, err
       # initialize's base settles in the first round, @base in the second,
       # and scaled's value in the third; the fourth changes nothing.
-      assert_includes out, "and 6 parameters from their calls, in 4 rounds"
+      assert_includes out, "and 7 parameters from their calls, in 4 rounds"
 
       tally = File.read(File.join(dir, "sig/sigfactory/tally.rbs"))
       assert_equal "def initialize: (::Integer base, ?::Integer step) ?{ (?) -> untyped } -> void", line_of(tally, "initialize")
@@ -120,7 +120,9 @@ RBS
       %w[padded defaulted unused].each { assert_match(/\(\??untyped \w+\)/, line_of(tally, _1)) }
       assert_includes tally, "  @base: ::Integer\n"
       hopper = File.read(File.join(dir, "sig/sigfactory/hopper.rbs"))
-      %w[hop hooked].each { assert_match(/\(untyped value\)/, line_of(hopper, _1)) }
+      # `send(name)` passes nothing, so it raises on hop before its body.
+      assert_match(/\(::Integer value\)/, line_of(hopper, "hop"))
+      assert_match(/\(untyped value\)/, line_of(hopper, "hooked"))
       assert_match(/\(untyped detail\)/, line_of(File.read(File.join(dir, "sig/sigfactory/fault.rbs")), "initialize"))
 
       kept = JSON.parse(File.read(File.join(dir, Sigfactory::Workspace::RESULTS))).fetch("parameters")
@@ -132,7 +134,6 @@ RBS
       [
         "Fault parameter detail of method initialize: Fault inherits from StandardError, whose code may build it, #{left}",
         "Hopper parameter value of method hooked: :hooked at app/models/hopper.rb:2 names it, and something may call it by that name, #{left}",
-        "Hopper parameter value of method hop: a call at app/models/hopper.rb:4 names the method it calls at run time, #{left}",
         "Tally parameter width of method defaulted: the call at app/models/tally.rb:15 leaves it to its default, so sigfactory leaves it untyped",
         "Tally parameter value of method padded: the value passed at app/models/tally.rb:13 is untyped, so sigfactory leaves it untyped",
         "Tally parameter value of method unused: no call the checker read reaches it, #{left}"

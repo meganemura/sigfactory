@@ -72,6 +72,19 @@ class LibraryCallsTest < Minitest::Test
     [["kit = new(rows)", "kit = rows"], ["def inject", "def fold"], ["    kit.inject", "    kit = rows\n    kit.inject"], ["def self.go", "def go"]].each { |from, to| assert_equal [[], [nil]], passed(own.sub(from, to)), to }
   end
 
+  def test_a_module_with_an_inject_of_its_own
+    kit = "module Kit\n  module Logger\n    class << self\n      def inject(items) = items\n    end\n  end\nend\n"
+    call = "def go = Kit::Logger.inject(Kit.pick)\n"
+    read = ->(*texts) { Sigfactory::LibraryCalls.in(call, { "load" => ["Page"] }, Set["Object"], *[Sigfactory::LibraryCalls::SENDS, Sigfactory::LibraryValues.none(["load"])], [//], Set.new, Sigfactory::LibraryCalls.injectors([call, *texts])).fetch("load", []) }
+    assert_empty read.(kit)
+    assert_empty read.("class Kit::Logger\n  def self.inject(items) = items\nend\n")
+    assert_equal [[], [nil]], read.(), "no module of the name"
+    assert_equal [[], [nil]], read.(kit.sub("class << self", "class Other")), "a method of its objects"
+    assert_equal [[], [nil]], read.(kit.sub("def inject", "def reduce"))
+    assert_equal [[], [nil]], read.(kit, "module Box\n  module Kit\n    class Logger < Array\n    end\n  end\nend\n"), "another module that the path may name"
+    assert_equal [[], [nil]], read.(kit, "Kit::Logger = rows\n"), "a constant with a value"
+  end
+
   # The name of the method may be a value for a while too: each name that
   # the text writes counts as the one, with what the send passes.
   def test_a_name_that_the_text_holds_as_a_value

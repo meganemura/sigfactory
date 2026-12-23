@@ -111,10 +111,17 @@ module Sigfactory
     # : (Needs::Method, Symbol) -> Array[[Prism::CallNode, Needs::place]]?
     def reads: (Needs::Method, Symbol) -> Array[[ Prism::CallNode, Needs::place ]]?
 
+    # The same for a rest, whose values are what the loops over it give: nil
+    # where a value goes elsewhere, or is asked for a method.
     # @rbs node: Prism::DefNode
+    # @rbs uses: Rests::Uses
+    # : (Prism::DefNode, Rests::Uses) -> Array[[Prism::CallNode, Needs::place]]?
+    def looped: (Prism::DefNode, Rests::Uses) -> Array[[ Prism::CallNode, Needs::place ]]?
+
+    # @rbs parts: Array[Prism::node?] -- where the name is the parameter's
     # @rbs parameter: Symbol
-    # : (Prism::DefNode, Symbol) -> Array[[Prism::CallNode, Needs::place]]?
-    def handed: (Prism::DefNode, Symbol) -> Array[[ Prism::CallNode, Needs::place ]]?
+    # : (Array[Prism::node?], Symbol) -> Array[[Prism::CallNode, Needs::place]]?
+    def handed: (Array[Prism::node?], Symbol) -> Array[[ Prism::CallNode, Needs::place ]]?
 
     # Whether a node is a read of the parameter. In `parameter || other` the
     # test does nothing with the value.

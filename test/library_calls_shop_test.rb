@@ -42,6 +42,18 @@ class LibraryCallsShopTest < Minitest::Test
         assert_match(/^1 send read for the names that the app's callers pass; up to \d+ types from the code of methods may stand on it$/, err)
         _, out, = Shop.sigfactory(dir, "assumed", "--json")
         assert_includes out.lines(chomp: true), JSON.generate({ path: "app/models/named_packer.rb", line: 2, assumed: premise })
+        # So does a send in a method of an object, and code in a string. A
+        # name that the text gives in part stands on no caller.
+        # Each takes two arguments, since the gems' sends of any name pass one.
+        Probe.write(dir, "app/models/named_relay.rb", "class NamedRelay\n  def relay(row, target) = row.send(target)\n  def go = relay(NamedCrate.new, :weight)\n  def self.mark(word, kept) = class_eval(\"def \#{word}_mark = 1\")\n  mark :red, 1\n  def part(word) = NamedCrate.new.send(\"\#{word}ght\")\nend\n")
+        begin
+          ENV["SIGFACTORY_SEEN_CALLERS"] = "1"
+          _, out, = Shop.sigfactory(dir, "assumed")
+          assert_equal %w[named_packer.rb:2 named_relay.rb:2 named_relay.rb:4], out.lines.grep(/library names/).map { _1[/\w+\.rb:\d+/] }
+        ensure
+          ENV.delete("SIGFACTORY_SEEN_CALLERS")
+        end
+        FileUtils.rm_f(File.join(dir, "app/models/named_relay.rb"))
         config = File.join(dir, "config/sigfactory.rb")
         kept = File.read(config)
         File.write(config, "#{kept}Sigfactory.does_not_hold #{premise.inspect}\n")
