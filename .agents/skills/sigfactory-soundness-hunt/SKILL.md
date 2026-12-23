@@ -9,7 +9,7 @@ Work from the sigfactory root. Read [the repository instructions](../../../AGENT
 
 ## What counts
 
-sigfactory's rule is that a type is exact or `untyped`, never close. A hole is a run-time value that the written type does not hold. A hole is worse than a miss: `untyped` is always sound, so a change that leaves more `untyped` is never a hole.
+sigfactory's rule is that what it writes about a value, a class or an interface, is true of every value the code can hold there, and the rest is `untyped`. A hole is a run-time value that the written type does not hold. A hole is worse than a miss: `untyped` is always sound, so a change that leaves more `untyped` is never a hole.
 
 `bin/probe` gives one verdict for each case and checker:
 
