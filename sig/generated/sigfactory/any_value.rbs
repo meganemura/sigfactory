@@ -156,7 +156,8 @@ module Sigfactory
     # : (Symbol name, Array[Prism::node] arguments) -> bool
     def fits?: (Symbol name, Array[Prism::node] arguments) -> bool
 
-    # Whether a node is nothing but a read of the value.
+    # Whether a node is a read of the value, or one of two of which the
+    # other asks nothing: in `x || other` the left one is only tested.
     # : (Prism::node node) -> bool
     def named?: (Prism::node node) -> bool
 

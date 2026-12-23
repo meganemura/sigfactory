@@ -171,6 +171,26 @@ class AnyValueTest < Minitest::Test
     assert found.takes?("::Q#two", 1)
   end
 
+  def test_a_value_handed_on_with_another_in_place_of_nil
+    source = lambda do |argument|
+      <<~RUBY
+        class Q
+          def one(x, y = nil) = two(1, #{argument})
+          def two(a, x) = x.to_s
+          def three(x, y = nil) = five(#{argument})
+          def five(x) = x.name
+        end
+      RUBY
+    end
+    reached = { two: ["::Q#two"], five: ["::Q#five"] }
+    ["x || 1", "y || x", "x && y", "x || y || x"].each do |argument|
+      found = any(source.call(argument), reached)
+      assert found.takes?("::Q#one", 0), argument
+      refute found.takes?("::Q#three", 0), argument
+    end
+    ["x || x.name", "x.name || x", "x || [x]", "x || y.name(x)"].each { refute any(source.call(_1), reached).takes?("::Q#one", 0), _1 }
+  end
+
   def test_every_def_of_a_method_has_to_take_it
     source = "class Q\n  def m(x) = x.to_s\nend\nclass Q\n  def m(x) = x.name\nend\n"
     refute any(source).takes?("::Q#m", 0)
