@@ -3474,7 +3474,11 @@ found_records = mailer_parameters ? Workspace.found_records(facts) : Set.new #: 
         # Which names hold a collection is the checker's to say, and each
         # round may type more of them.
         assigned = project.assignments(typed)
-        grown = CollectionFlow.typed(project.local_writes(typed), assigned, observed)
+        written = project.local_writes(typed)
+        # A record that a call takes where it is made has no other name, so
+        # what the call does with it changes nothing the code reads.
+        alone = Hash.new { |known, type| known[type] = RecordEnds.fresh?(type.to_s, written, results, keyed, handed) } #: Hash[String, bool]
+        grown = CollectionFlow.typed(written, assigned, observed) { |call, place, type| !!handed[call.path]&.places&.include?([call.line, call.name, place]) && RecordEnds.record?(type) && alone[type] }
         now = grown
         # A note takes the elements' types away, so what an earlier round
         # called a collection stays one.

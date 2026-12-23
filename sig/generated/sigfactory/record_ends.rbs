@@ -171,6 +171,11 @@ module Sigfactory
     # : (String, Array[Reassigned::LocalWrite], Array[Results::Result], Hash[[String, Integer, String], Array[Symbol]], Hash[String, Handed]) -> bool
     def self.fresh?: (String, Array[Reassigned::LocalWrite], Array[Results::Result], Hash[[ String, Integer, String ], Array[Symbol]], Hash[String, Handed]) -> bool
 
+    # Whether each value of the type is a record, or nil.
+    # @rbs type: String
+    # : (String) -> bool
+    def self.record?: (String) -> bool
+
     # What the method is declared as while the checker reads the values.
     # @rbs keys: Array[Symbol]
     # : (Array[Symbol]) -> String

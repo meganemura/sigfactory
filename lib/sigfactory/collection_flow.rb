@@ -55,7 +55,8 @@ module Sigfactory
     # one, and variables that of each such write of an instance variable.
     # stores has the calls by line whose every store it accepted, and
     # refused the other stores in what it typed as a collection. handed has
-    # the calls that are given a tuple or a record, which they may change.
+    # the calls that are given a tuple or a record, which they may change, but
+    # for a new hash that nothing else holds.
     # places has where the checker typed a variable as one of those: a write
     # of a local by its column, one of an instance variable by its name, and
     # a call by its name, whose receiver is one. nested has the same of a
@@ -146,8 +147,8 @@ module Sigfactory
     # @rbs writes: Array[Reassigned::LocalWrite]
     # @rbs assignments: Array[Results::Assignment]
     # @rbs calls: Array[Parameters::Call]
-    #: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) -> Typed
-    def self.typed(writes, assignments, calls)
+    #: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) ?{ (Parameters::Call, Integer | String, String) -> bool } -> Typed
+    def self.typed(writes, assignments, calls, &made)
       collection = holding(calls)
       stored = calls.select { STORES.include?(_1.name.to_sym) }.group_by { [_1.path, _1.line, _1.name] }
       accepted = Set.new #: Set[[String, Integer, String]]
@@ -168,7 +169,10 @@ module Sigfactory
         read = PLACE_READS.include?(row.name.to_sym) && !(ASKING.include?(row.name.to_sym) && given.any? { !_1.match?(ASKED) })
         places << [row.path, row.line, row.name] if row.receiver_type.to_s.match?(PLACES)
         refused << [row.path, row.line, row.name] if row.receiver_type.to_s.match?(PLACES) && (!read || given.include?("untyped"))
-        handed << [row.path, row.line, row.name] if !read && given.any? { _1.match?(PLACES) }
+        next if read
+
+        passed = [*row.arguments.each_with_index.map { |(_, type), index| [index, type] }, *row.keywords.to_a] #: Array[[Integer | String, String]]
+        handed << [row.path, row.line, row.name] if passed.any? { |place, type| type.match?(PLACES) && !made&.call(row, place, type) }
       end
       writes.each { places << [_1.path, _1.line, _1.column] if _1.type.match?(PLACES) }
       assignments.each { places << [_1.path, _1.line, _1.name] if _1.type.to_s.match?(PLACES) }

@@ -292,6 +292,11 @@ module Sigfactory
         results.none? { |row| [row.body, *row.returns].any? { held.call(_1) } && !keyed.key?([row.path, row.line, row.name]) }
     end
 
+    # Whether each value of the type is a record, or nil.
+    # @rbs type: String
+    #: (String) -> bool
+    def self.record?(type) = (Results.spelled(type) - ["nil"]).then { |arms| arms.any? && arms.all? { _1.start_with?("{") } }
+
     # What the method is declared as while the checker reads the values.
     # @rbs keys: Array[Symbol]
     #: (Array[Symbol]) -> String

@@ -50,7 +50,8 @@ module Sigfactory
     # one, and variables that of each such write of an instance variable.
     # stores has the calls by line whose every store it accepted, and
     # refused the other stores in what it typed as a collection. handed has
-    # the calls that are given a tuple or a record, which they may change.
+    # the calls that are given a tuple or a record, which they may change, but
+    # for a new hash that nothing else holds.
     # places has where the checker typed a variable as one of those: a write
     # of a local by its column, one of an instance variable by its name, and
     # a call by its name, whose receiver is one. nested has the same of a
@@ -137,8 +138,8 @@ module Sigfactory
     # @rbs writes: Array[Reassigned::LocalWrite]
     # @rbs assignments: Array[Results::Assignment]
     # @rbs calls: Array[Parameters::Call]
-    # : (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) -> Typed
-    def self.typed: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) -> Typed
+    # : (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) ?{ (Parameters::Call, Integer | String, String) -> bool } -> Typed
+    def self.typed: (Array[Reassigned::LocalWrite], Array[Results::Assignment], Array[Parameters::Call]) ?{ (Parameters::Call, Integer | String, String) -> bool } -> Typed
 
     attr_reader defs: Set[[ String, Integer ]]
 
