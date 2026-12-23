@@ -394,6 +394,9 @@ def self.check_scripts = @check_scripts
       unresolved = (referenced || []).reject { reader.resolve(_1.fetch("path"), _1.fetch("nesting")) || reader.resolve(_1.fetch("path"), _1.fetch("nesting"), old: true) }
       patches = declared ? reader.patches(namespaces, declared) : [] #: Array[Hash[Symbol, untyped]]
       helpers = namespaces.select { _1[:self_type] == Namespaces::VIEW }.to_set { _1[:name] }
+      # Before the views are read: a library may define their methods as the
+      # routes load, as Devise's `user_signed_in?`.
+      helpers_of_routes = route_helpers
       view_classes = reader.views(helpers, namespaces.to_set { _1[:name] }, declared)
       compiled = templates(root, views)
       # The checker reads the templates only where the app turns them on,
@@ -418,9 +421,8 @@ def self.check_scripts = @check_scripts
       endpoints = endpoints(root)
       forms = forms(root)
       graphql = graphql()
-      helpers_of_routes = route_helpers
       facts = {
-        sigfactory: 105,
+        sigfactory: 108,
         read_from: "app",
         ruby: Inputs::RUBY,
         rails: Rails.version,
@@ -1012,6 +1014,28 @@ def self.check_scripts = @check_scripts
       ActiveRecord::Base.singleton_class.prepend(refuse)
     end
 
+    # The class that Rails mixes the fixtures of the tests into.
+    FIXTURE_TEST = "ActiveSupport::TestCase" #: String
+
+    # What `rails/test_help` mixes into the class of the app's tests, so that
+    # `fixtures :all` and `self.use_transactional_tests = false` stand there.
+    # The file itself is not required, since it keeps the test database's
+    # schema; its line for the fixtures is run in this process instead, which
+    # ends after the requires. The modules the signatures do not declare are
+    # described; the class is read again with every row a require changed.
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs seen: Set[String]
+    #: (Namespaces, Set[String], Set[String]) -> Array[Hash[Symbol, untyped]]
+    def self.fixture_tests(reader, declared, seen)
+      return [] unless defined?(::ActiveRecord::Base) && reader.holds?(FIXTURE_TEST)
+
+      Object.const_get(FIXTURE_TEST).include(Object.const_get("ActiveRecord::TestFixtures"))
+      reader.outside([], declared, ["ActiveRecord::TestFixtures", "ActiveRecord::TestFixtures::ClassMethods"]).reject { seen.include?(_1.dig(:namespace, :name)) }
+    rescue NameError, DatabaseRefused, ActiveRecord::ConnectionNotEstablished
+      []
+    end
+
     # What the child writes back: each asked file, required where it may
     # be, with the modules that answer from then on.
     # @rbs requires: Array[Hash[String, String]]
@@ -1036,7 +1060,13 @@ def self.check_scripts = @check_scripts
         entry = { feature: feature, helper: wanted.fetch("helper"), gem: nil, skipped: nil, error: nil, modules: [], group_modules: [], group_bodies: [], group_dependencies: {}, outside: [], named: [], patch_bodies: [], patch_methods: [], patches: [], includes: [], changed: [] } #: Hash[Symbol, untyped]
         spec = Gem.loaded_specs.each_value.find { |gem| gem.full_require_paths.any? { File.file?(File.join(_1, "#{feature}.rb")) } }
         next entry.merge(skipped: "it is no lib file of a gem in the app's bundle") unless spec
-        next entry.merge(gem: spec.name, skipped: "it is a file of a Rails component, whose test parts come from contracts, not from a require") if RAILS_GEMS.include?(spec.name)
+        if RAILS_GEMS.include?(spec.name)
+          fixtures = feature == "rails/test_help" ? fixture_tests(reader, declared, seen) : [] #: Array[Hash[Symbol, untyped]]
+          mixed = reader.mixed(declared) if fixtures.any?
+          seen.merge(fixtures.map { _1.dig(:namespace, :name) })
+          rows.concat(fixtures)
+          next entry.merge(gem: spec.name, named: fixtures, skipped: "it is a file of a Rails component, whose test parts come from contracts, not from a require")
+        end
 
         begin
           require feature
@@ -1148,7 +1178,8 @@ def self.check_scripts = @check_scripts
       # before it, as capybara/rspec gives RSpec itself `feature`. Only the
       # rows it changed are kept, once every require has run. The parts of
       # Rails stay as the boot left them: the app's own code runs on those.
-      read = rows.reject { RAILS_GEMS.include?(_1[:library].to_s) }.to_h { [_1.dig(:namespace, :name), _1] } #: Hash[String, Hash[Symbol, untyped]]
+      # The class of its tests is none of them (fixture_tests).
+      read = rows.reject { RAILS_GEMS.include?(_1[:library].to_s) && _1.dig(:namespace, :name) != FIXTURE_TEST }.to_h { [_1.dig(:namespace, :name), _1] } #: Hash[String, Hash[Symbol, untyped]]
       changed = reader.outside([], declared, read.keys).select { (row = read[_1.dig(:namespace, :name)]) && row[:namespace].except(:constants) != _1[:namespace].except(:constants) }
       libraries.last&.store(:changed, changed)
       # A later helper can replace a method the first one supplied.

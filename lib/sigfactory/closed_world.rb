@@ -845,7 +845,5 @@ module Sigfactory
   end
 end
 
-# Redefined and PlainShadows read these lists at load, so they come after them.
+# Redefined reads these lists at load, so it comes after them.
 require_relative "redefined"
-require_relative "given_names"
-require_relative "plain_shadows"

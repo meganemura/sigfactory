@@ -453,6 +453,21 @@ module Sigfactory
     # : () -> void
     def self.refuse_databases: () -> void
 
+    # The class that Rails mixes the fixtures of the tests into.
+    FIXTURE_TEST: String
+
+    # What `rails/test_help` mixes into the class of the app's tests, so that
+    # `fixtures :all` and `self.use_transactional_tests = false` stand there.
+    # The file itself is not required, since it keeps the test database's
+    # schema; its line for the fixtures is run in this process instead, which
+    # ends after the requires. The modules the signatures do not declare are
+    # described; the class is read again with every row a require changed.
+    # @rbs reader: Namespaces
+    # @rbs declared: Set[String]
+    # @rbs seen: Set[String]
+    # : (Namespaces, Set[String], Set[String]) -> Array[Hash[Symbol, untyped]]
+    def self.fixture_tests: (Namespaces, Set[String], Set[String]) -> Array[Hash[Symbol, untyped]]
+
     # What the child writes back: each asked file, required where it may
     # be, with the modules that answer from then on.
     # @rbs requires: Array[Hash[String, String]]

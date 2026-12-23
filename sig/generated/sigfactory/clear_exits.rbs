@@ -19,8 +19,9 @@ module Sigfactory
     # for dead. They leave a dead arm of a `case` out.
     ARMS: Array[singleton(Prism::Node)]
 
-    # What a test may narrow beside a local.
-    NARROWED: Array[singleton(Prism::Node)]
+    # The statements of these are read one by one, each for what it names
+    # itself. Those of any other node belong to the statement around it.
+    BRANCHES: Array[singleton(Prism::Node)]
 
     # A value the def can return, with the nodes around it from the def's
     # own statement inward.
@@ -62,18 +63,32 @@ module Sigfactory
     # : (Prism::Node) -> Set[Symbol]
     def self.named: (Prism::Node) -> Set[Symbol]
 
+    # The held locals and the asked names (narrowed), each grown by the
+    # other: a local written from a value that a held one narrowed is held.
+    # @rbs statements: Array[Prism::Node]
+    # @rbs held: Set[Symbol]
+    # : (Array[Prism::Node], Set[Symbol]) -> [Set[Symbol], Set[Symbol]]
+    def self.joined: (Array[Prism::Node], Set[Symbol]) -> [ Set[Symbol], Set[Symbol] ]
+
+    # The name of each call, instance variable, and constant that stands in
+    # a statement that reads a held local: the checker may narrow it by that
+    # local from there on, as `kind == x or raise` and `case kind when x`
+    # do. The name counts and not the text, since `kind` and `self.kind()`
+    # are one call.
     # @rbs statements: Array[Prism::Node]
     # @rbs held: Set[Symbol]
     # : (Array[Prism::Node], Set[Symbol]) -> Set[Symbol]
-    def self.joined: (Array[Prism::Node], Set[Symbol]) -> Set[Symbol]
+    def self.narrowed: (Array[Prism::Node], Set[Symbol]) -> Set[Symbol]
 
-    # The text of each call, instance variable, and constant that stands in
-    # a test beside a held local: the checker may narrow it by that local,
-    # as `kind == x` does, from there on.
-    # @rbs statements: Array[Prism::Node]
-    # @rbs held: Set[Symbol]
-    # : (Array[Prism::Node], Set[Symbol]) -> Set[String]
-    def self.narrowed: (Array[Prism::Node], Set[Symbol]) -> Set[String]
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def self.read: (Prism::Node) -> Symbol?
+
+    # The name by which a node asks for a value that another node of the
+    # same name gives again.
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> Symbol?
+    def self.asking: (Prism::Node) -> Symbol?
 
     # The statements the def's body can end with.
     # @rbs body: Prism::Node
@@ -94,8 +109,8 @@ module Sigfactory
 
     # @rbs each: Exit
     # @rbs held: Set[Symbol]
-    # @rbs spelled: Set[String]
-    # : (Exit, Set[Symbol], Set[String]) -> bool
-    def self.clean?: (Exit, Set[Symbol], Set[String]) -> bool
+    # @rbs asked: Set[Symbol]
+    # : (Exit, Set[Symbol], Set[Symbol]) -> bool
+    def self.clean?: (Exit, Set[Symbol], Set[Symbol]) -> bool
   end
 end

@@ -95,6 +95,35 @@ class RequiredConstantsTest < Minitest::Test
     end
   end
 
+  # A constant the file writes at its top is there below the assignment.
+  def test_a_file_has_the_constants_it_writes_at_its_top
+    assert_equal ["1 LIMITS", "2 LIMITS", "3 LIMITS", "4 LIMITS"], brought("LIMITS = %w[a b]\nLIMITS.each { |limit| p LIMTS, limit }\ndef limit = LIMITS.first\n::LIMITS.size\nOTHER.size\n")
+    assert_equal ["1 A", "1 B", "2 C", "3 D", "3 E", "4 A", "4 B", "4 C", "4 D", "4 E"], brought("A, B = 1, 2\nC ||= 3\nD = E = 4\np A, B, C, D, E\n")
+    assert_equal ["1 LIMIT", "2 LIMIT", "3 LIMIT"], brought("LIMIT = 1\nLIMIT = 2\np LIMIT\n", "spec/other_spec.rb" => "LIMIT = 3\nOrder.new.public_send(name)\n"), "written again"
+  end
+
+  def test_a_name_the_assignment_does_not_show_keeps_its_finding
+    { "above it" => "p LIMIT\ndef limit = LIMIT\nLIMIT = 1\n", "in its own value" => "LIMIT = [LIMIT, 1]\n", "asked of a value" => "LIMIT = 1\nLIMIT::Red\n::LIMIT::Red\nObject.new::LIMIT\n",
+      "asked of a class" => "LIMIT = 1\nself.class::LIMIT\nString::LIMIT\n" }.each do |why, text|
+      assert_equal ["LIMIT"], brought(text).map { _1.split.last }, why
+    end
+    { "under a condition" => "LIMIT = 1 if ENV[\"LIMIT\"]\np LIMIT\n", "in a rescue" => "begin\n  LIMIT = Integer(\"a\")\nrescue ArgumentError\nend\np LIMIT\n", "in a class" => "class Seed\n  LIMIT = 1\nend\np LIMIT\n",
+      "in a block" => "names.each { LIMIT = 1 }\np LIMIT\n", "by an operator that reads it" => "LIMIT &&= 1\np LIMIT\n" }.each do |why, text|
+      assert_empty brought(text), why
+    end
+    assert_equal ["1 LIMIT"], brought("LIMIT = 1\nclass Seed < BasicObject\n  def limit = LIMIT\nend\n"), "a class may not reach the top"
+    assert_empty brought("p LIMIT\n", "spec/limit_spec.rb" => "LIMIT = 1\n"), "another file's"
+  end
+
+  def test_a_written_constant_the_app_may_take_away_keeps_its_finding
+    ["Object.send(:remove_const, :LIMIT)", "Object.send(:remove_const, name)", "Object.private_constant(\"LIMIT\")"].each do |change|
+      assert_empty brought("LIMIT = 1\n#{change}\np LIMIT\n"), change
+      assert_empty brought("LIMIT = 1\np LIMIT\n", "lib/wipe.rb" => change), "elsewhere: #{change}"
+    end
+    assert_empty brought("LIMIT = 1\nObject.send(name, :LIMIT)\np LIMIT\n")
+    assert_equal ["1 LIMIT", "2 LIMIT"], brought("LIMIT = 1\np LIMIT\n", "lib/wipe.rb" => "Object.send(:remove_const, :OTHER)")
+  end
+
   def test_the_booted_shop_says_which_constants_a_seed_file_brings
     Dir.mktmpdir do |dir|
       Shop.copy(dir, database: true)
@@ -106,11 +135,15 @@ class RequiredConstantsTest < Minitest::Test
         RSpec::Mocks.space
         RSpec::Moks.space
         RSpc.configure
+
+        LIMITS = [1, 2]
+        LIMITS.each { |limit| puts limit }
+        LIMTS.each { |limit| puts limit }
       RUBY
       File.write(File.join(dir, "app/models/mocked.rb"), "class Mocked\n  def space = RSpec::Mocks.space\nend\n")
       _, out, = Shop.sigfactory(dir, "check", "--no-baseline")
       found = out.lines.grep(/constant/).map { "#{_1[/\A[^:]+:\d+/]} #{_1[/constant: `(\w+)`/, 1]}" }
-      assert_equal ["config/routes.rb:4 OrdersController", "app/models/mocked.rb:2 RSpec", "db/seeds.rb:5 RSpec", "db/seeds.rb:6 RSpc"], found, out
+      assert_equal ["config/routes.rb:4 OrdersController", "app/models/mocked.rb:2 RSpec", "db/seeds.rb:5 RSpec", "db/seeds.rb:6 RSpc", "db/seeds.rb:10 LIMTS"], found, out
 
       facts = Sigfactory::Facts.load(File.join(dir, ".sigfactory/facts.json"))
       assert_equal [["RSpec::Mocks"], []], facts.required_constants.values_at("rspec/mocks", "sigfactory_has_no_such_file")

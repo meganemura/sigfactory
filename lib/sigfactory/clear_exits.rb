@@ -24,8 +24,9 @@ module Sigfactory
     # for dead. They leave a dead arm of a `case` out.
     ARMS = [Prism::StatementsNode, Prism::ParenthesesNode, Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::BeginNode,
             Prism::RescueNode, Prism::EnsureNode, Prism::WhileNode, Prism::UntilNode, Prism::ReturnNode].freeze #: Array[singleton(Prism::Node)]
-    # What a test may narrow beside a local.
-    NARROWED = [Prism::CallNode, Prism::InstanceVariableReadNode, Prism::ConstantReadNode, Prism::ConstantPathNode].freeze #: Array[singleton(Prism::Node)]
+    # The statements of these are read one by one, each for what it names
+    # itself. Those of any other node belong to the statement around it.
+    BRANCHES = [Prism::IfNode, Prism::UnlessNode, Prism::ElseNode, Prism::WhileNode, Prism::UntilNode, Prism::WhenNode, Prism::InNode].freeze #: Array[singleton(Prism::Node)]
 
     # A value the def can return, with the nodes around it from the def's
     # own statement inward.
@@ -50,11 +51,10 @@ module Sigfactory
       return false if nodes(body).any? { |node| node.is_a?(Prism::CallNode) && Reassigned::OPENERS.include?(node.name) }
 
       statements = parts(body)
-      held = joined(statements, names.to_set)
-      spelled = narrowed(statements, held)
+      held, asked = joined(statements, names.to_set)
       last = ending(body)
       statements.all? do |statement|
-        exits(statement, last).all? { |each| clean?(each, held, spelled) }
+        exits(statement, last).all? { |each| clean?(each, held, asked) }
       end
     end
 
@@ -102,33 +102,70 @@ module Sigfactory
       end.to_set
     end
 
+    # The held locals and the asked names (narrowed), each grown by the
+    # other: a local written from a value that a held one narrowed is held.
     # @rbs statements: Array[Prism::Node]
     # @rbs held: Set[Symbol]
-    #: (Array[Prism::Node], Set[Symbol]) -> Set[Symbol]
+    #: (Array[Prism::Node], Set[Symbol]) -> [Set[Symbol], Set[Symbol]]
     def self.joined(statements, held)
-      each = statements.map { named(_1) }
+      locals = statements.map { named(_1) }
+      asks = statements.map { |each| nodes(each).filter_map { asking(_1) }.to_set }
+      asked = Set.new #: Set[Symbol]
       loop do
-        grown = each.select { _1.intersect?(held) }.reduce(held) { |all, names| all | names }
-        return held if grown.size == held.size
+        grown = locals.zip(asks).select { |names, calls| names.intersect?(held) || calls&.intersect?(asked) }.reduce(held) { |all, (names, _)| all | names }
+        wider = narrowed(statements, grown)
+        return [grown, wider] if grown.size == held.size && wider.size == asked.size
 
         held = grown
+        asked = wider
       end
     end
 
-    # The text of each call, instance variable, and constant that stands in
-    # a test beside a held local: the checker may narrow it by that local,
-    # as `kind == x` does, from there on.
+    # The name of each call, instance variable, and constant that stands in
+    # a statement that reads a held local: the checker may narrow it by that
+    # local from there on, as `kind == x or raise` and `case kind when x`
+    # do. The name counts and not the text, since `kind` and `self.kind()`
+    # are one call.
     # @rbs statements: Array[Prism::Node]
     # @rbs held: Set[Symbol]
-    #: (Array[Prism::Node], Set[Symbol]) -> Set[String]
+    #: (Array[Prism::Node], Set[Symbol]) -> Set[Symbol]
     def self.narrowed(statements, held)
-      tests = statements.flat_map { nodes(_1) }.filter_map do |node|
-        case node
-        when Prism::IfNode, Prism::UnlessNode, Prism::WhileNode, Prism::UntilNode then node.predicate
+      asked = Set.new #: Set[Symbol]
+      queue = statements.dup
+      while (statement = queue.shift)
+        found = [statement] #: Array[Prism::Node]
+        found.each do |node|
+          next if Reassigned::SCOPES.any? { node.is_a?(_1) }
+
+          node.compact_child_nodes.each do |child|
+            child.is_a?(Prism::StatementsNode) && BRANCHES.any? { node.is_a?(_1) } ? queue.concat(child.body) : found << child
+          end
         end
+        asked.merge(found.filter_map { asking(_1) }) if found.any? { |node| read(node)&.then { held.include?(_1) } }
       end
-      tests.select { named(_1).intersect?(held) }.flat_map { nodes(_1) }
-           .select { |node| NARROWED.any? { node.is_a?(_1) } }.to_set(&:slice)
+      asked
+    end
+
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Symbol?
+    def self.read(node)
+      case node
+      when Prism::LocalVariableReadNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode then node.name
+      when Prism::ItLocalVariableReadNode then :it
+      end
+    end
+
+    # The name by which a node asks for a value that another node of the
+    # same name gives again.
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> Symbol?
+    def self.asking(node)
+      case node
+      when Prism::CallNode, Prism::InstanceVariableReadNode, Prism::ConstantReadNode, Prism::ConstantPathNode,
+           Prism::InstanceVariableOrWriteNode, Prism::InstanceVariableAndWriteNode, Prism::InstanceVariableOperatorWriteNode then node.name
+      when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode then node.read_name
+      when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode then :[]
+      end
     end
 
     # The statements the def's body can end with.
@@ -187,11 +224,11 @@ module Sigfactory
 
     # @rbs each: Exit
     # @rbs held: Set[Symbol]
-    # @rbs spelled: Set[String]
-    #: (Exit, Set[Symbol], Set[String]) -> bool
-    def self.clean?(each, held, spelled)
+    # @rbs asked: Set[Symbol]
+    #: (Exit, Set[Symbol], Set[Symbol]) -> bool
+    def self.clean?(each, held, asked)
       return false if named(each.value).intersect?(held)
-      return false if nodes(each.value).any? { |node| NARROWED.any? { node.is_a?(_1) } && spelled.include?(node.slice) }
+      return false if nodes(each.value).any? { |node| asking(node)&.then { asked.include?(_1) } }
 
       each.around.all? { |node| ARMS.any? { node.is_a?(_1) } || !named(node).intersect?(held) }
     end

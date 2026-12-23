@@ -131,6 +131,12 @@ module Sigfactory
     # : (Facts) -> bool
     def other_ruby?: (Facts) -> bool
 
+    # Whether a checked file defines Rake's tasks: a Rake file, or a `.rb`
+    # file that calls `task` at its top level, which a Rake file requires.
+    # @rbs checked: Array[String]
+    # : (Array[String]) -> bool
+    def tasks?: (Array[String]) -> bool
+
     # Boots the app in a child process, reads its models, asks it about
     # each name the claims of the app's own signature files name, and
     # writes the facts. The child writes to a scratch file, and the facts
@@ -332,6 +338,14 @@ module Sigfactory
     # Whether the facts are to say what the texts of the libraries hold.
     # : () -> bool
     def reads_library_texts?: () -> bool
+
+    # What the app is asked: whether what its own signature files claim is
+    # so, and what the methods take that the checked code calls on a class of
+    # a library and no signature declares (UnsaidMethods).
+    # @rbs declared: Declarations
+    # @rbs checked: Array[String]
+    # : (Declarations, Array[String]) -> FalseSignatures::Claims
+    def asking: (Declarations, Array[String]) -> FalseSignatures::Claims
 
     # The facts with the values a run fills from the checked files
     # (Contracts::CHECKED_EXPANSIONS), which the facts never keep: the

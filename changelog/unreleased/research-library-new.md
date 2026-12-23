@@ -1,0 +1,2 @@
+- `sigfactory check` no longer refuses a call that the signature of a standard library leaves out, as `Net::HTTPResponse.new("1.1", "200", "OK")` or a private method the app calls where it reopens the class. The booted app says which parameters the method takes, so a call with too few or too many arguments is still reported, and so is a method the class does not have.
+- `sigfactory check` no longer reports its own signature of a test that mixes a view helper in.

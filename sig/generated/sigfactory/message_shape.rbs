@@ -1,0 +1,51 @@
+# Generated from lib/sigfactory/message_shape.rb with RBS::Inline
+
+module Sigfactory
+  # A diagnostic's message as two runs over the same code both give it.
+  # Between two runs the checker can print one type in two ways: the members
+  # of a union or an intersection in another order, and a fresh type
+  # variable with another number, since the counter moves with all the code
+  # checked before. The shape reads neither, so what a person decided about
+  # a message (the shelf, a grading) still holds when only those moved.
+  # Pure: a text in, a text out. It knows how the checker prints a type and
+  # nothing of what the message says.
+  module MessageShape
+    OPENING: Hash[String, String]
+
+    # It numbers the fresh variables of the whole message by where they
+    # first stand, sorts the members of each type, and does both again,
+    # since sorting can move the first.
+    # @rbs message: String
+    # : (String) -> String
+    def self.of: (String) -> String
+
+    # @rbs text: String
+    # : (String) -> String
+    def self.fresh: (String) -> String
+
+    # The text with the members of each union and intersection sorted, in
+    # every group and at the top. Text whose brackets do not close is kept
+    # as it is.
+    # @rbs text: String
+    # : (String) -> String
+    def self.sorted: (String) -> String
+
+    # Where the bracket at the place closes.
+    # @rbs text: String
+    # @rbs from: Integer
+    # : (String, Integer) -> Integer?
+    def self.closing: (String, Integer) -> Integer?
+
+    # A group's members in order, when the group is one union or one
+    # intersection. A list (parameters, type arguments) is not reordered.
+    # @rbs text: String
+    # : (String) -> String
+    def self.members: (String) -> String
+
+    # The parts of text between each sign that is outside every bracket.
+    # @rbs text: String
+    # @rbs sign: String
+    # : (String, String) -> Array[String]
+    def self.split: (String, String) -> Array[String]
+  end
+end
