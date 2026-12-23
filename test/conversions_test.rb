@@ -25,6 +25,14 @@ class ConversionsTest < Minitest::Test
     }.each { |text, names| assert_equal names, strange(text), text }
   end
 
+  # A block on the last call may leave it with a value of its own.
+  def test_a_block_that_leaves_the_call_it_is_on
+    ["def to_i = super { break \"none\" }", "def to_i = super() { |v| break \"none\" if v }", "def to_i = value.to_i { break \"none\" }", "def to_i = Integer(code) { next \"none\" }",
+     "def to_i\n  super do\n    list.each { throw :done, \"none\" }\n  end\nend", "def to_i = super { return \"none\" }"].each { |text| assert_equal %w[to_i], strange(text), text }
+    assert_equal %w[to_i to_f to_d], strange("def method_missing(name, *) = super { break 1 }")
+    ["def to_i = super { |value| log(value) }", "def to_i = super(&nil)", "def to_i = super { return 3 }", "def to_i\n  list.each { break 1 }\n  super\nend"].each { |text| assert_empty strange(text), text }
+  end
+
   def test_a_body_whose_every_end_shows_the_class
     [
       "def to_s = value.to_s", "def to_s = nil", "def to_s = \"\#{a} b\"", "def to_s\n  return if empty?\n  \"a\"\nend", "def to_s = super", "def to_s = String(name)", "def to_s\nend",

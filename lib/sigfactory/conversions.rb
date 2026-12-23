@@ -128,7 +128,7 @@ module Sigfactory
       return [] unless GIVES.key?(name) || name == MISSING
 
       given = ends(node.body) + returned(node.body)
-      return given.any? && given.all? { above?(_1) } ? [] : [name] if name == MISSING
+      return given.any? && given.all? { above?(_1) && !left?(_1) } ? [] : [name] if name == MISSING
 
       given.all? { shown?(_1, name, defined) } ? [] : [name]
     end
@@ -147,12 +147,29 @@ module Sigfactory
     # @rbs defined: Array[Symbol]
     #: (Prism::Node, String, Array[Symbol]) -> bool
     def self.shown?(node, name, defined)
+      return false if left?(node)
       return true if node.is_a?(Prism::NilNode) || above?(node) || GIVES.fetch(name).include?(node.class)
       return false unless node.is_a?(Prism::CallNode)
 
       node.receiver ? node.name.to_s == name : (node.name == KERNEL.fetch(name) || node.name == :raise) && !defined.include?(node.name)
     end
     private_class_method :shown?
+
+    # Whether the block written on a call may end the call with a value of
+    # its own, as in `super { break "none" }`. A call that hands a value to
+    # its block may give back what `next` gives there. What a `return` in
+    # the block gives is an end of the def (returned).
+    # @rbs node: Prism::Node
+    #: (Prism::Node) -> bool
+    def self.left?(node)
+      return false unless node.is_a?(Prism::CallNode) || above?(node)
+
+      block = node.compact_child_nodes.find { _1.is_a?(Prism::BlockNode) }
+      nodes = [block].compact #: Array[Prism::Node]
+      nodes.each { |inside| nodes.concat(inside.compact_child_nodes) }
+      nodes.any? { |inside| inside.is_a?(Prism::BreakNode) || inside.is_a?(Prism::NextNode) || (inside.is_a?(Prism::CallNode) && inside.name == :throw) }
+    end
+    private_class_method :left?
 
     # The expressions that a body may end with. One that is not taken apart
     # here is an end itself.

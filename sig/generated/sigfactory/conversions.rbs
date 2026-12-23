@@ -79,6 +79,14 @@ module Sigfactory
     # : (Prism::Node, String, Array[Symbol]) -> bool
     def self.shown?: (Prism::Node, String, Array[Symbol]) -> bool
 
+    # Whether the block written on a call may end the call with a value of
+    # its own, as in `super { break "none" }`. A call that hands a value to
+    # its block may give back what `next` gives there. What a `return` in
+    # the block gives is an end of the def (returned).
+    # @rbs node: Prism::Node
+    # : (Prism::Node) -> bool
+    def self.left?: (Prism::Node) -> bool
+
     # The expressions that a body may end with. One that is not taken apart
     # here is an end itself.
     # @rbs node: Prism::Node?
