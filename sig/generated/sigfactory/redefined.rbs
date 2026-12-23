@@ -9,7 +9,7 @@ module Sigfactory
   # reads only what the texts write; it knows no load order, so another
   # file's definition always counts.
   module Redefined
-    self.@read: [ [ Integer, String?, String? ], [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ] ]?
+    self.@read: Hash[[ Integer, String?, String? ], [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]]?
 
     # Calls that define the names their arguments give.
     DEFINERS: Array[Symbol]
@@ -323,9 +323,13 @@ module Sigfactory
     # How many places a reason names.
     SHOWN: Integer
 
+    # How many sets of texts keep what was read of them.
+    KEPT: Integer
+
     # The definitions, the runners' aliases, and the places that make an
-    # alias of any name, of the last texts read, kept since Redefined and
-    # PlainShadows read the same texts in one run.
+    # alias of any name, of the last sets of texts read (KEPT), kept since
+    # each rule asks the same few sets in turn: the checked files, those
+    # with the rest of the app's code, those with its templates.
     # @rbs texts: Hash[String, String]
     # : (Hash[String, String]) -> [Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String]]
     def self.read: (Hash[String, String]) -> [ Array[Definition], Hash[Symbol | Regexp, Symbol], Array[String] ]
@@ -1134,6 +1138,8 @@ module Sigfactory
       @module_function: bool
 
       @aliases: Hash[Symbol | Regexp, Symbol]
+
+      @looked_up: Hash[Symbol, [ Symbol?, bool ]]
 
       @pairs: Array[[ Array[String | Regexp]?, Array[String | Regexp]? | Symbol, String ]]
 

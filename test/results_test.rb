@@ -411,7 +411,7 @@ class ResultsTest < Minitest::Test
 # declares the variable.
 def test_a_concern_callback_declares_its_variable_on_the_topmost_class
   hierarchy = Sigfactory::Receivers::Hierarchy.new(parents: { "Parcel" => nil, "Letter" => "Parcel" }, modules: Set["Signed"], mixins: { "Parcel" => ["Signed"] },
-                                                   closed: Set.new, open: Set.new, hosts: { "Signed" => ["Parcel"] }, views: Set.new)
+                                                   closed: Set.new, open: Set.new, hosts: { "Signed" => ["Parcel"] }, below: { "Parcel" => ["Letter"] }, views: Set.new)
   concerns = [OWNER, "::Letter"].map do |owner|
     Sigfactory::Assigned::Concern.new(owner:, name: "@signer", source: "::Signed", method_name: "sign", path: "app/models/parcel.rb", line: 5, reason: nil)
   end

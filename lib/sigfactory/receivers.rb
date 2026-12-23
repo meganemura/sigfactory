@@ -24,7 +24,8 @@ module Sigfactory
     # this hierarchy, which only a reading of the whole program can say.
     # open: the modules that code outside this hierarchy may mix into
     # something. hosts: what mixes each module in, which `hierarchy` works
-    # out from mixins. views: the view classes Rails makes at run time for
+    # out from mixins. below: the classes right below each class, worked
+    # out from parents the same way. views: the view classes Rails makes at run time for
     # the controllers and mailers, one each, as subclasses of
     # ActionView::Base with no name, which no class can inherit from.
     Hierarchy = Data.define(
@@ -34,6 +35,7 @@ module Sigfactory
       :closed, #: Set[String]
       :open, #: Set[String]
       :hosts, #: Hash[String, Array[String]]
+      :below, #: Hash[String, Array[String]]
       :views #: Set[String]
     )
 
@@ -60,7 +62,16 @@ module Sigfactory
     def self.hierarchy(parents:, modules:, mixins:, closed: Set.new, open: Set.new, views: Set.new)
       hosts = {} #: Hash[String, Array[String]]
       mixins.each { |host, names| names.each { (hosts[_1] ||= []) << host } }
-      Hierarchy.new(parents:, modules:, mixins:, closed:, open:, hosts:, views:)
+      Hierarchy.new(parents:, modules:, mixins:, closed:, open:, hosts:, below: below(parents), views:)
+    end
+
+    # The classes right below each class.
+    # @rbs parents: Hash[String, String?]
+    #: (Hash[String, String?]) -> Hash[String, Array[String]]
+    def self.below(parents)
+      found = {} #: Hash[String, Array[String]]
+      parents.each { |klass, parent| (found[parent] ||= []) << klass if parent }
+      found
     end
 
     # The known classes below one class.
@@ -68,8 +79,10 @@ module Sigfactory
     # @rbs klass: String
     #: (Hierarchy, String) -> Array[String]
     def self.descendants(hierarchy, klass)
-      parents = hierarchy.parents
-      parents.keys.select { ancestry(parents, _1).first.drop(1).include?(klass) }
+      found = Set[klass] #: Set[String]
+      pending = [klass]
+      pending.each { |name| hierarchy.below.fetch(name, []).each { pending << _1 if found.add?(_1) } }
+      pending.drop(1)
     end
 
     # A class and its ancestors as far as they are known, the first unknown

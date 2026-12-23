@@ -1571,6 +1571,8 @@ module Sigfactory
         end
       end.to_set.compare_by_identity
       any = definitions.select { _1.names.nil? && (_1.label.start_with?("define_singleton_method") || (anywhere.include?(_1) && !_1.label.start_with?("prepend"))) }
+      # Asked of every definition below, and an Array compares each by value.
+      of_any_name = any.to_set.compare_by_identity
       found = {} #: Hash[String, String]
       asked = typed.map { [_1.name, _1.owner, _1.method_name] } + typed.flat_map(&:makes).uniq.map { ["new", Contracts.factory(_1), "#{Contracts.factory(_1)}#new"] } #: Array[[String, String, String]]
       typed.flat_map { _1.calls + _1.core }.uniq.each do |call|
@@ -1621,7 +1623,7 @@ module Sigfactory
       end
       # The boot ran the def of a module that code after it mixes in, and
       # the facts hold no more than that: the mixing comes later.
-      late = definitions.reject { _1.names.nil? ? !any.include?(_1) : held.(_1) && !anywhere.include?(_1) }
+      late = definitions.reject { _1.names.nil? ? !of_any_name.include?(_1) : held.(_1) && !anywhere.include?(_1) }
       made.each do |owner|
         late.each do |definition|
           next unless anywhere.include?(definition) || replaces?(definition, owner, chains, kinds, parents, boot: false, ran: booted.include?(definition.path))
@@ -2330,7 +2332,8 @@ module Sigfactory
         libraries.key?(name) || !parent.nil? || asked.include?(name)
       end
       opened = libraries.slice(*shown.keys).reject { |name, _| booted.include?(name) }
-      hierarchy.with(parents: shown.merge(opened), closed: hierarchy.closed.select { shown.key?(_1) && !opened.key?(_1) }.to_set)
+      parents = shown.merge(opened)
+      hierarchy.with(parents:, below: Receivers.below(parents), closed: hierarchy.closed.select { shown.key?(_1) && !opened.key?(_1) }.to_set)
     end
 
     # The tag builder as the checked code calls it: an element method for
@@ -2843,7 +2846,7 @@ module Sigfactory
         parents[name] = nil
         mixins[name] = own.select { hierarchy.modules.include?(_1) }
       end
-      hierarchy.with(hosts:, parents:, mixins:)
+      hierarchy.with(hosts:, parents:, below: Receivers.below(parents), mixins:)
     end
 
     # A module's def that a text mixes in where no static mixin says so
