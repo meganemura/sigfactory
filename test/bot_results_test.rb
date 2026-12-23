@@ -32,6 +32,14 @@ class BotResultsTest < Minitest::Test
     ].each { assert_nil ends(_1), _1 }
   end
 
+  # Where the question is only whether the body gives a value, a raise that
+  # stands for a class below counts too.
+  def test_the_defs_that_only_raise
+    raising = ->(text) { Sigfactory::BotResults.raising(text) }
+    assert_equal [[1, 1], [2, 4], [6, 6]], raising.("def a = raise(NotImplementedError)\ndef b\n  raise \"x\"\nend\ndef c = 1 # raise\ndef d = fail\ndef e = oops\ndef f(x) = x ? raise(\"x\") : 1\n")
+    assert_empty raising.("def a = 1")
+  end
+
   # The switch writes them, and a caller that stops on nil is then clean. A
   # method whose `bot` would refuse a caller that runs keeps its type.
   def test_a_project_with_the_switch_on

@@ -82,9 +82,10 @@ module Sigfactory
     # @rbs readers: Hash[[String, String], String]
     # @rbs delegations: Array[Results::Delegation]
     # @rbs aliases: Hash[[String, String, bool], String]
+    # @rbs asked: Array[Results::Method]
     # @rbs hypotheses: Hash[String, Array[String]]
-    #: (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[String, String], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[String, String, bool], String], ?hypotheses: Hash[String, Array[String]]) -> Array[Row]
-    def self.rows(decisions:, results:, calls:, assignments:, texts:, readers: {}, delegations: [], aliases: {}, hypotheses: {})
+    #: (decisions: Results::Decisions, results: Array[Results::Result], calls: Array[Parameters::Call], assignments: Array[Results::Assignment], texts: Hash[String, String], ?readers: Hash[[String, String], String], ?delegations: Array[Results::Delegation], ?aliases: Hash[[String, String, bool], String], ?asked: Array[Results::Method], ?hypotheses: Hash[String, Array[String]]) -> Array[Row]
+    def self.rows(decisions:, results:, calls:, assignments:, texts:, readers: {}, delegations: [], aliases: {}, asked: [], hypotheses: {})
       defs = texts.flat_map { |path, text| defs_of(path, text) }
       by_path = defs.group_by(&:path)
       calls_in = calls.group_by { |call| innermost(by_path.fetch(call.path, []), call.line) }
@@ -146,6 +147,8 @@ module Sigfactory
           traced << id
         end
       end
+      # The type of a method holds what the methods ahead of it give too.
+      asked.each { |method| method.ahead.each { |other| reading[method_id(method.owner, method.name, method.singleton)] << method_id(other, method.name, method.singleton) } }
       delegations.each do |delegation|
         id = method_id(delegation.owner, delegation.name, false)
         next unless methods.key?(id)

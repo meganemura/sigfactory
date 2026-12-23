@@ -72,10 +72,13 @@ module Sigfactory
 
     private
 
+    # Known are the names that a local holds, where every caller shows them,
+    # by the offset of its read.
     # @rbs path: String
     # @rbs root: Prism::Node
-    # : (String, Prism::Node) -> void
-    def read: (String, Prism::Node) -> void
+    # @rbs known: Hash[Integer, Array[String]]
+    # : (String, Prism::Node, ?Hash[Integer, Array[String]]) -> void
+    def read: (String, Prism::Node, ?Hash[Integer, Array[String]]) -> void
 
     # Which methods the call may reach by a name, or code, that it takes
     # from a value the text does not spell: any one, a public one alone, or

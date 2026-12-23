@@ -150,7 +150,7 @@ class SignaturesPropertyTest < Minitest::Test
       routes: [], route_extensions: [], route_helpers: tc.draw(arrays(sampled_from(%w[root_path root_url order_path order_url]), max_size: 4, unique: true)).sort,
       namespaces: namespaces.sort_by(&:name), models: models,
       tableless: tc.draw(subsequences(others)).map { Sigfactory::Facts::Tableless.new(name: _1, table: _1.downcase) },
-      unloaded: [], outside: [], referenced: [], indexed: {}, views: [], controllers: [], templates: [], config_options: [], load_hooks: [], binding_writer: nil, association_targets: {}, stand_ins: [], nil_answers: nil, patches: [],
+      unloaded: [], outside: [], referenced: [], indexed: {}, views: [], controllers: [], templates: [], config_options: [], load_hooks: [], binding_writer: nil, other_raises: [], association_targets: {}, stand_ins: [], nil_answers: nil, patches: [],
       bodies: nil, typed_methods: nil, expansions: nil,
       libraries: tc.draw(booleans) ? nil : Sigfactory::Facts::Libraries.new(asked: LIBRARIES, loaded: tc.draw(subsequences(LIBRARIES)), read: tc.draw(subsequences(LIBRARIES))),
       answers: [], infer_types: false, check_templates: false, check_tests: false, check_db: false, check_scripts: false, untyped_constants: [], constants: [], installations: {}, held_constants: {}, library_calls: {}, anonymous_concerns: [], application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, route_overrides: {}
@@ -279,7 +279,7 @@ class SignaturesPropertyTest < Minitest::Test
       signatures = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new)
       name = tc.draw(sampled_from(%w[first last take]))
       facts.models.each do |model|
-        next if model.scopes.include?(name)
+        next if model.scopes.include?(name) || answered_below?(facts, model, [name, "#{name}!", "or"])
 
         text = signatures.fetch(Sigfactory::Signatures.path_of(model.name))
         owner = "::#{model.name}"
@@ -306,11 +306,20 @@ class SignaturesPropertyTest < Minitest::Test
     end
   end
 
+  # Whether a model below this one may answer one of these class methods
+  # another way, which leaves them untyped here. Its own test reads which.
+  def answered_below?(facts, model, names)
+    below = Sigfactory::ModelsBelow.new(facts.models, facts.namespaces, {attribute: [], alias: [], association: []}).answers[[model.name, true]] || {}
+    below.key?(nil) || names.any? { below.key?(_1) }
+  end
+
   def test_every_column_is_a_condition_keyword_and_an_order_literal
     Hegel.test(**SETTINGS) do |tc|
       facts = draw_facts(tc)
       signatures = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new)
       facts.models.each do |model|
+        next if answered_below?(facts, model, %w[where order])
+
         text = signatures.fetch(Sigfactory::Signatures.path_of(model.name))
         where, = keywords_and_symbols(text, model.name, :where)
         _, order = keywords_and_symbols(text, model.name, :order)
@@ -436,7 +445,7 @@ class SignaturesPropertyTest < Minitest::Test
       ]
       facts = Sigfactory::Facts.new(read_from: "app", ruby: "4.0", rails: "8.1.4.1", inputs: Sigfactory::Inputs.new(digest: "0" * 64, patterns: ["db/schema.rb"], files: { "db/schema.rb" => "1" * 64 }, rendering: nil),
                                  routes: [], route_extensions: [], route_helpers: [], namespaces: namespaces, models: [model], tableless: [], unloaded: [], outside: [],
-                                 referenced: [], indexed: {}, libraries: nil, bodies: nil, typed_methods: nil, expansions: nil, views: [], controllers: [], templates: [], config_options: [], load_hooks: [], binding_writer: nil, association_targets: {}, stand_ins: [], nil_answers: nil, patches: [], answers: [], infer_types: false, check_templates: false, check_tests: false, check_db: false, check_scripts: false, untyped_constants: [], constants: [], installations: {}, held_constants: {}, library_calls: {}, anonymous_concerns: [], application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, route_overrides: {})
+                                 referenced: [], indexed: {}, libraries: nil, bodies: nil, typed_methods: nil, expansions: nil, views: [], controllers: [], templates: [], config_options: [], load_hooks: [], binding_writer: nil, other_raises: [], association_targets: {}, stand_ins: [], nil_answers: nil, patches: [], answers: [], infer_types: false, check_templates: false, check_tests: false, check_db: false, check_scripts: false, untyped_constants: [], constants: [], installations: {}, held_constants: {}, library_calls: {}, anonymous_concerns: [], application_object: nil, endpoints: nil, forms: nil, graphql: nil, test_libraries: nil, rake_files: nil, required_constants: {}, library_files: nil, route_overrides: {})
       text = Sigfactory::Signatures.of(facts, Sigfactory::Declarations.new).fetch("order.rbs")
       decls = RBS::Parser.parse_signature(text)[2]
       record, unsaved = %w[_Record _Unsaved].map do |name|
