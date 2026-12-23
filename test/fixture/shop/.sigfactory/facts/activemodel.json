@@ -1265,6 +1265,13 @@
  ],
  "bodies": [
   {
+   "path": "lib/active_model/api.rb",
+   "key": "ActiveModel::API#initialize@0",
+   "digest": "008f1dc78489b24b8f90788c5430f3a2d3c162f4ce2fded62371fb3956de67ce",
+   "state": "active",
+   "detail": null
+  },
+  {
    "path": "lib/active_model/attribute.rb",
    "key": "ActiveModel::Attribute#_value_for_database@0",
    "digest": "01ed812fae15234862ca997be7516ee9b1c7d03b2f68df3a21486a85fdb40f14",
@@ -1378,6 +1385,13 @@
   },
   {
    "path": "lib/active_model/attribute_assignment.rb",
+   "key": "ActiveModel::AttributeAssignment#_assign_attribute@0",
+   "digest": "6d7a30a6dafcc129b4e6a6f367930de0f33abc278f1c76a09b7eb1ef7a2c428a",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/attribute_assignment.rb",
    "key": "ActiveModel::AttributeAssignment#assign_attributes@0",
    "digest": "3fd789b33d66b845419f26df117b78198463dbc3fc80ec9ff713ef16062cd89a",
    "state": "active",
@@ -1464,6 +1478,13 @@
    "path": "lib/active_model/errors.rb",
    "key": "ActiveModel::Errors#add@0",
    "digest": "7ab6d1a3cf8a2f75703750e4c432cc3ac8c6db6e68f84116a1abf0efa70692ed",
+   "state": "active",
+   "detail": null
+  },
+  {
+   "path": "lib/active_model/forbidden_attributes_protection.rb",
+   "key": "ActiveModel::ForbiddenAttributesProtection#sanitize_for_mass_assignment@0",
+   "digest": "31f3db36945013db4cf8cf2e30f7804280da7532e000743730f8313c1f0ca609",
    "state": "active",
    "detail": null
   },
