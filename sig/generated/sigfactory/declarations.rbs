@@ -121,6 +121,14 @@ module Sigfactory
     # : (Array[String]) -> Set[Symbol]
     def self.mixed_blocks: (Array[String]) -> Set[Symbol]
 
+    # The methods that some text declares with type parameters of their own,
+    # or with a result that may be nil though its type does not say so, by
+    # name, with their aliases. What a call of one gives does not stand in
+    # its type alone.
+    # @rbs texts: Array[String]
+    # : (Array[String]) -> Set[Symbol]
+    def self.unsaid: (Array[String]) -> Set[Symbol]
+
     # Whether a type, or one in it, has a self of its own.
     # @rbs type: untyped -- a method type, or a type
     # : (untyped) -> bool

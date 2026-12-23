@@ -452,6 +452,10 @@ module Sigfactory
     # The interfaces of what a body asks of its parameters (Interfaces).
     NEEDS_PATH: String
 
+    # The interfaces of the methods whose result their argument decides
+    # (ArgumentAnswers).
+    ANSWERS_PATH: String
+
     # What a test helper's require mixes into a class that was there before
     # it, which holds in the test process only. Only the target that checks
     # the tests reads this folder (Project#with_tests). No class name maps
@@ -822,10 +826,11 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      # What a decision holds for a method that gives back its argument.
+      # What a decision holds for a method that gives back its argument, or
+      # what a call on it gives.
       GIVEN: Array[String]
 
-      @models: Hash[String, Model]
+      @relation_names: Array[String]?
 
       @shared: Hash[String, Array[String]]
 
@@ -859,7 +864,7 @@ module Sigfactory
 
       @tested_routes: Array[String]?
 
-      @relation_names: Array[String]?
+      @booted: Set[String]
 
       @graphql_names: Array[String]?
 
@@ -892,6 +897,8 @@ module Sigfactory
       @library: Hash[String, Facts::Outside]
 
       @facts: Facts
+
+      @models: Hash[String, Model]
 
       @record_hosts: Set[String]?
 
@@ -927,8 +934,6 @@ module Sigfactory
 
       @resting: Array[[ String, Contracts::Contract ]]
 
-      @booted: Set[String]
-
       @test_lines: Raises::Lines?
 
       @ahead_answers: Hash[[ Array[String], String ], String?]
@@ -954,6 +959,8 @@ module Sigfactory
       @prepended: Set[String]?
 
       @from_calls: Hash[[ String, String ], Facts::Method]?
+
+      @answers: Array[ArgumentAnswers::Row]
 
       @blocks: Hash[[ String, bool, String ], Array[String]]
 
@@ -1878,6 +1885,14 @@ module Sigfactory
       # @rbs method: String
       # : (String, bool, String) -> bool
       def library_above?: (String, bool, String) -> bool
+
+      # Whether a library's signatures give the method to a class or module
+      # above the app's, Object among them.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      # : (String, bool, String) -> bool
+      def replaces?: (String, bool, String) -> bool
 
       # The classes and modules outside the app's code that mix the module
       # in, each with the side it answers on, and the class of the views

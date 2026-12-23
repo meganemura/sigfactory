@@ -268,7 +268,8 @@ module Sigfactory
     # are Parameters' decisions, each for a parameter of a method, and
     # interfaces those of Interfaces, made after the last round for the
     # parameters that have none, and blocks what the blocks of the methods
-    # take (BlockTypes), made last.
+    # take (BlockTypes), and answers the methods whose result their argument
+    # decides (ArgumentAnswers), made last.
     class Decisions < Data
       attr_reader methods(): Array[Decision]
 
@@ -280,12 +281,14 @@ module Sigfactory
 
       attr_reader blocks(): Array[Block]
 
-      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters, Array[Interfaces::Decision] interfaces, Array[Block] blocks) -> instance
-                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], interfaces: Array[Interfaces::Decision], blocks: Array[Block]) -> instance
+      attr_reader answers(): Array[ArgumentAnswers::Row]
 
-      def self.members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks ]
+      def self.new: (Array[Decision] methods, Array[Variable] variables, Array[Parameters::Decision] parameters, Array[Interfaces::Decision] interfaces, Array[Block] blocks, Array[ArgumentAnswers::Row] answers) -> instance
+                  | (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], interfaces: Array[Interfaces::Decision], blocks: Array[Block], answers: Array[ArgumentAnswers::Row]) -> instance
 
-      def members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks ]
+      def self.members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers ]
+
+      def members: () -> [ :methods, :variables, :parameters, :interfaces, :blocks, :answers ]
     end
 
     class Decisions
@@ -294,8 +297,9 @@ module Sigfactory
       # @rbs parameters: Array[Parameters::Decision]
       # @rbs interfaces: Array[Interfaces::Decision]
       # @rbs blocks: Array[Block]
-      # : (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block]) -> void
-      def initialize: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block]) -> void
+      # @rbs answers: Array[ArgumentAnswers::Row]
+      # : (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row]) -> void
+      def initialize: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row]) -> void
     end
 
     NONE: Decisions

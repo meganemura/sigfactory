@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # rbs_inline: enabled
 
+require_relative "argument_answers"
 require_relative "captured_self"
 require_relative "controller_tests"
 require_relative "contracts"
@@ -590,6 +591,9 @@ module Sigfactory
     GUARDS_PATH = "_guards.rbs" #: String
     # The interfaces of what a body asks of its parameters (Interfaces).
     NEEDS_PATH = "_needs.rbs" #: String
+    # The interfaces of the methods whose result their argument decides
+    # (ArgumentAnswers).
+    ANSWERS_PATH = "_answers.rbs" #: String
     # What a test helper's require mixes into a class that was there before
     # it, which holds in the test process only. Only the target that checks
     # the tests reads this folder (Project#with_tests). No class name maps
@@ -1309,8 +1313,9 @@ module Sigfactory
     # Writes every file and gathers what it leaves untyped, in one pass, so
     # the two never disagree.
     class Writer
-      # What a decision holds for a method that gives back its argument.
-      GIVEN = [KeptArguments::TYPE, "#{KeptArguments::TYPE}?"].freeze #: Array[String]
+      # What a decision holds for a method that gives back its argument, or
+      # what a call on it gives.
+      GIVEN = [KeptArguments::TYPE, "#{KeptArguments::TYPE}?", ArgumentAnswers::TYPE].freeze #: Array[String]
 
       # @rbs @relation_names: Array[String]?
       # @rbs @graphql_names: Array[String]?
@@ -1360,6 +1365,7 @@ module Sigfactory
       # @rbs @holders: Hash[[String, Symbol], Set[[String, Symbol]]]?
       # @rbs @prepended: Set[String]?
       # @rbs @from_calls: Hash[[String, String], Facts::Method]?
+      # @rbs @answers: Array[ArgumentAnswers::Row]
       # @rbs @blocks: Hash[[String, bool, String], Array[String]]
       # @rbs @parameters: Hash[[String, String], Hash[String, String]]
       # @rbs @writer_chains: Array[[Array[String], Array[String]]]?
@@ -1584,6 +1590,7 @@ module Sigfactory
           leave(decision.owner.delete_prefix("::"), "parameter #{decision.parameter} of method #{decision.method}", asked && Interfaces.any?(asked) ? Interfaces::ANY : reason)
         end
         needing(decisions.interfaces)
+        @answers = decisions.answers
         @blocks = decisions.blocks.to_h { [[_1.owner, _1.singleton, _1.name], _1.types] }
         decisions.methods.each do |decision|
           reason = decision.reason or next
@@ -1628,6 +1635,7 @@ module Sigfactory
           (@parameters[[decision.owner, decision.method]] ||= {})[decision.parameter] = type if type
         end
         needing(decisions.interfaces)
+        @answers = decisions.answers
         @blocks = decisions.blocks.to_h { [[_1.owner, _1.singleton, _1.name], _1.types] }
         @models = {}
         @shared = {}
@@ -3302,6 +3310,14 @@ module Sigfactory
         above = [[owner, side], *held].uniq.flat_map { |name, kind| ancestors_of(name, kind == :singleton) } + outer.flat_map { |name, kind| [[name, kind], *ancestors_of(name, kind == :singleton)] } #: Array[[String, Symbol]]
         above.uniq.any? { |name, kind| outside?(name) && answers?(name, kind, method) }
       end
+
+      # Whether a library's signatures give the method to a class or module
+      # above the app's, Object among them.
+      # @rbs owner: String
+      # @rbs singleton: bool
+      # @rbs method: String
+      #: (String, bool, String) -> bool
+      def replaces?(owner, singleton, method) = ancestors_of(owner, singleton).any? { |above, kind| @declared.library?(above) && answers?(above, kind, method) }
 
       # The classes and modules outside the app's code that mix the module
       # in, each with the side it answers on, and the class of the views
@@ -5397,6 +5413,7 @@ module Sigfactory
         (views = view_classes) && texts[VIEWS_PATH] = [views]
         (interfaces = guard_interfaces) && texts[GUARDS_PATH] = [interfaces]
         (needs = Interfaces.declarations(@needs || {}, opened: @overloads.any? { |_, each| each.any?(&:alone) })) && texts[NEEDS_PATH] = [needs]
+        (answers = ArgumentAnswers.declarations(@answers)) && texts[ANSWERS_PATH] = [answers]
         (object = application_object) && texts[APPLICATION_OBJECT_PATH] = [object]
         (endpoints = endpoint_classes) && texts[ENDPOINTS_PATH] = [endpoints]
         (definition = graphql_definition) && texts[GRAPHQL_PATH] = [definition]
@@ -6383,7 +6400,7 @@ module Sigfactory
           @writer.from_body(@name, method) if own && !initialize
           @writer.from_calls(@name, method) if own
           result = initialize ? "void" : given || @writer.result_type(@name, method) || "untyped"
-          head = "#{head}[#{KeptArguments::TYPE}] " if given
+          head = "#{head}[#{given.delete_suffix("?")}] " if given
           shapes = @writer.overloads(@name, method, block)
           shapes = ["#{Signatures.parameters(method.parameters, types: @writer.parameter_types(@name, method))} #{block}"] if shapes.empty?
           written = "#{head}#{shapes.map { "#{_1} -> #{result}" }.join("\n#{" " * (head.size - 2)}| ")}"

@@ -211,6 +211,30 @@ module Sigfactory
       end
     end
 
+    # The methods that some text declares with type parameters of their own,
+    # or with a result that may be nil though its type does not say so, by
+    # name, with their aliases. What a call of one gives does not stand in
+    # its type alone.
+    # @rbs texts: Array[String]
+    #: (Array[String]) -> Set[Symbol]
+    def self.unsaid(texts)
+      names = Set.new #: Set[Symbol]
+      texts.each do |text|
+        next unless text.match?(/\[[^\]]*\]\s*[({]|implicitly-returns-nil/)
+
+        queue = parse(RBS::Buffer.new(name: Pathname("signatures"), content: text)).last #: Array[untyped]
+        while (row = queue.shift)
+          queue.concat(row.members) if row.respond_to?(:members)
+          next unless row.is_a?(RBS::AST::Members::MethodDefinition)
+
+          names << row.name if row.overloads.any? { !_1.method_type.type_params.empty? } || [row, *row.overloads].any? { |each| each.annotations.any? { _1.string == "implicitly-returns-nil" } }
+        end
+      end
+      pairs = texts.flat_map { _1.scan(/^\s*alias\s+(?:self\.)?`?([^\s`]+)`?\s+(?:self\.)?`?([^\s`]+)`?/) }.map { |pair| Array(pair).map { _1.to_s.to_sym } }
+      nil while pairs.reject! { |pair| names.include?(pair.last) && names.add(pair.first) }
+      names
+    end
+
     # Whether a type, or one in it, has a self of its own.
     # @rbs type: untyped -- a method type, or a type
     #: (untyped) -> bool

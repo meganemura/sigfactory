@@ -281,6 +281,7 @@ module Sigfactory
         variables = done.decisions.variables.count(&:type)
         # A parameter that its method gives back takes what each caller has.
         same, typed = done.decisions.parameters.select(&:type).partition { Signatures::Writer::GIVEN.include?(_1.type) }
+        answered, typed = typed.partition { ArgumentAnswers.type?(_1.type) }
         parameters = typed.size
         said << "typed #{count(methods, "method")} and #{count(variables, "instance variable")} from their bodies, " \
                 "and #{count(parameters, "parameter")} from their calls, in #{count(done.rounds, "round")}"
@@ -297,6 +298,7 @@ module Sigfactory
         said << "wrote void for #{count(unread, "method")} whose value no call by name reads" unless unread.zero?
         said << "wrote bot for #{count(stops, "method")} that always #{stops == 1 ? "raises" : "raise"}" unless stops.zero?
         said << "wrote a type parameter for #{count(same.size, "method")} that #{same.size == 1 ? "gives" : "give"} back what #{same.size == 1 ? "it is" : "they are"} handed" unless same.empty?
+        said << "wrote the caller's own type for #{count(answered.size, "method")} that #{answered.size == 1 ? "returns" : "return"} what a call on an argument gives" unless answered.empty?
         said << "the types still changed after #{Workspace::ROUNDS} rounds; the ones that changed in the last round stay untyped" if done.bounded
       end
       answering.failed.sort.each { |path, raised| said << unanswered(path, raised) }

@@ -2,6 +2,7 @@
 # rbs_inline: enabled
 
 require "rbs"
+require_relative "argument_answers"
 require_relative "captured_self"
 require_relative "kept_arguments"
 
@@ -188,13 +189,15 @@ module Sigfactory
     # are Parameters' decisions, each for a parameter of a method, and
     # interfaces those of Interfaces, made after the last round for the
     # parameters that have none, and blocks what the blocks of the methods
-    # take (BlockTypes), made last.
+    # take (BlockTypes), and answers the methods whose result their argument
+    # decides (ArgumentAnswers), made last.
     Decisions = Data.define(
       :methods, #: Array[Decision]
       :variables, #: Array[Variable]
       :parameters, #: Array[Parameters::Decision]
       :interfaces, #: Array[Interfaces::Decision]
-      :blocks #: Array[Block]
+      :blocks, #: Array[Block]
+      :answers #: Array[ArgumentAnswers::Row]
     )
 
     class Decisions
@@ -203,11 +206,12 @@ module Sigfactory
       # @rbs parameters: Array[Parameters::Decision]
       # @rbs interfaces: Array[Interfaces::Decision]
       # @rbs blocks: Array[Block]
-      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block]) -> void
-      def initialize(methods:, variables:, parameters:, interfaces: [], blocks: []) = super
+      # @rbs answers: Array[ArgumentAnswers::Row]
+      #: (methods: Array[Decision], variables: Array[Variable], parameters: Array[Parameters::Decision], ?interfaces: Array[Interfaces::Decision], ?blocks: Array[Block], ?answers: Array[ArgumentAnswers::Row]) -> void
+      def initialize(methods:, variables:, parameters:, interfaces: [], blocks: [], answers: []) = super
     end
 
-    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: [], blocks: []) #: Decisions
+    NONE = Decisions.new(methods: [], variables: [], parameters: [], interfaces: [], blocks: [], answers: []) #: Decisions
 
     # The types a result or a variable may not be. untyped as a whole would
     # say nothing; self, instance, and class mean another type in each
